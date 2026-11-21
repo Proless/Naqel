@@ -17,7 +17,8 @@ public sealed class TestPlugin : INaqelPlugin
         registry.AddSettings(
         [
             new SettingDefinition("greeting", "Greeting", SettingKind.Text) { Default = "hello" },
-            new SettingDefinition("fail", "Fail while registering", SettingKind.Boolean) { Default = "false" }
+            new SettingDefinition("fail", "Fail while registering", SettingKind.Boolean) { Default = "false" },
+            new SettingDefinition("token", "Token", SettingKind.Secret)
         ]);
         if (context.Settings.GetValue("fail") == "true")
         {

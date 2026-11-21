@@ -96,11 +96,10 @@ public sealed class PluginHost
     {
         ArgumentException.ThrowIfNullOrEmpty(pluginId);
         ArgumentException.ThrowIfNullOrEmpty(key);
-        await _options.Settings.SetAsync(pluginId, key, value, cancellationToken).ConfigureAwait(false);
-        if (_settings.TryGetValue(pluginId, out var settings))
-        {
-            settings.Set(key, value);
-        }
+        _settings.TryGetValue(pluginId, out var settings);
+        var secret = settings?.Definitions.FirstOrDefault(definition => definition.Key == key)?.Kind == SettingKind.Secret;
+        await _options.Settings.SetAsync(pluginId, key, value, secret, cancellationToken).ConfigureAwait(false);
+        settings?.Set(key, value);
     }
 
     /// <summary>

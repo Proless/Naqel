@@ -19,7 +19,7 @@ public sealed class MemorySettingsStore : ISettingsStore
     }
 
     /// <inheritdoc />
-    public Task SetAsync(string scope, string key, string? value, CancellationToken cancellationToken)
+    public Task SetAsync(string scope, string key, string? value, bool secret, CancellationToken cancellationToken)
     {
         lock (_lock)
         {

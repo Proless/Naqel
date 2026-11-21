@@ -130,8 +130,8 @@ public sealed class PluginHostTests : IAsyncDisposable
     public async Task A_plugin_reads_its_settings_and_hears_when_they_change()
     {
         Install("test-plugin");
-        var settings = new MemorySettingsStore();
-        await settings.SetAsync("Naqel.TestPlugin", "greeting", "hi", Token);
+        var settings = new RecordingSettingsStore();
+        await settings.SetAsync("Naqel.TestPlugin", "greeting", "hi", secret: false, Token);
         var host = Host(settings);
 
         var set = await host.LoadAsync(Token);
@@ -145,11 +145,30 @@ public sealed class PluginHostTests : IAsyncDisposable
         var second = await manager.AddAsync(new Uri("greeting:second"), Output, cancellationToken: Token);
         await CompletedAsync(manager, second.Id);
 
-        Assert.Equal(["greeting", "fail"], plugin.SettingDefinitions.Select(definition => definition.Key));
+        await host.SetSettingAsync("Naqel.TestPlugin", "token", "t0ken", Token);
+
+        Assert.Equal(["greeting", "fail", "token"], plugin.SettingDefinitions.Select(definition => definition.Key));
         Assert.Equal("hi", File.ReadAllText(Path.Combine(_temp, "out", "first.txt")));
         Assert.Equal("hey", File.ReadAllText(Path.Combine(_temp, "out", "second.txt")));
-        Assert.Equal(["greeting"], changed);
+        Assert.Equal(["greeting", "token"], changed);
         Assert.Equal("hey", (await settings.GetAllAsync("Naqel.TestPlugin", Token))["greeting"]);
+        // The store hears which values are secret, so it can keep them encrypted
+        Assert.Equal([("greeting", false), ("greeting", false), ("token", true)], settings.Kept);
+    }
+
+    private sealed class RecordingSettingsStore : ISettingsStore
+    {
+        private readonly MemorySettingsStore _inner = new();
+
+        public List<(string Key, bool Secret)> Kept { get; } = [];
+
+        public Task<IReadOnlyDictionary<string, string>> GetAllAsync(string scope, CancellationToken cancellationToken) => _inner.GetAllAsync(scope, cancellationToken);
+
+        public Task SetAsync(string scope, string key, string? value, bool secret, CancellationToken cancellationToken)
+        {
+            Kept.Add((key, secret));
+            return _inner.SetAsync(scope, key, value, secret, cancellationToken);
+        }
     }
 
     [Fact]
@@ -163,7 +182,7 @@ public sealed class PluginHostTests : IAsyncDisposable
         File.WriteAllText(Path.Combine(Install("f-broken", id: "Broken"), PluginManifest.FileName), "{ not json");
         Install("g-failing", id: "Failing");
         var settings = new MemorySettingsStore();
-        await settings.SetAsync("Failing", "fail", "true", Token);
+        await settings.SetAsync("Failing", "fail", "true", secret: false, Token);
         Directory.CreateDirectory(Path.Combine(Plugins, ".pending"));
 
         var set = await Host(settings).LoadAsync(Token);
