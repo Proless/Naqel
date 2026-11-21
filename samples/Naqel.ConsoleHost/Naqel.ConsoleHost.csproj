@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<!-- Drives the job manager from the console, see Program.cs for how to run it -->
+	<!-- Runs Naqel from the console through its contracts, see Program.cs for how to run it -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
@@ -10,7 +10,7 @@
 
 	<ItemGroup>
 		<!-- No Naqel.Http: HTTP comes through its plugin, which the catalog installs -->
-		<ProjectReference Include="..\..\src\Naqel.Manager\Naqel.Manager.csproj" />
+		<ProjectReference Include="..\..\src\Naqel.Application\Naqel.Application.csproj" />
 	</ItemGroup>
 
 </Project>

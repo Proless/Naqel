@@ -1,19 +1,21 @@
-// Drives the job manager from the console, with Naqel's own engine and the plugins installed in its data folder:
+// Runs Naqel from the console, on its data folder, through Naqel.Contracts only, as a UI would:
 //   Naqel.ConsoleHost <link or path> [<link or path> ...] [--to <folder>] [--jobs <n>] [--connections <n>] [--data <folder>]
 //   Naqel.ConsoleHost plugins list [--data <folder>]
-//   Naqel.ConsoleHost plugins search [<text>] --source <feed> [--data <folder>]
-//   Naqel.ConsoleHost plugins install <id> [--version <v>] --source <feed> [--data <folder>]
+//   Naqel.ConsoleHost plugins search [<text>] [--source <feed>] [--data <folder>]
+//   Naqel.ConsoleHost plugins install <id> [--version <v>] [--source <feed>] [--data <folder>]
 //   Naqel.ConsoleHost plugins remove <id> [--data <folder>]
-// Files and folders work without plugins; HTTP links need the HTTP plugin (Naqel.Http.Plugin), which the catalog
-// installs from a feed, such as a folder holding its package. Installs and removals take effect on the next run.
-// Every link becomes a job; at most --jobs of them run at once (default 2), each over --connections connections
-// (default 4). The folder is a storage location named "downloads", so the jobs save to location://downloads/. While
-// they run, press p to pause all, r to resume all, and q to quit; a plugin's question is asked on the console.
+// The data folder (default ./naqel-data) keeps the database, the plugins and the keys for secrets, so jobs, storage
+// locations, settings and accounts survive from one run to the next. Files and folders work without plugins; HTTP
+// links need the HTTP plugin (Naqel.Http.Plugin), which the catalog installs from a feed, such as a folder holding
+// its package; --source makes the feed the catalog's source from then on. Installs and removals take effect on the
+// next run. Every link becomes a job; at most --jobs run at once (default 2), each over at most --connections
+// connections (default 4). The folder (default ./downloads) is the storage location "downloads", so the jobs save to
+// location://downloads/. While they run, press p to pause them, r to resume them, and q to quit; questions from
+// plugins are asked on the console.
 
 using System.Globalization;
-using Naqel;
-using Naqel.Files;
-using Naqel.Manager;
+using Naqel.Application;
+using Naqel.Contracts;
 using Naqel.Plugins;
 
 var positional = new List<string>();
@@ -50,188 +52,230 @@ for (var i = 0; i < args.Length; i++)
             break;
     }
 }
-var plugins = Path.Combine(data, "plugins");
-
-if (positional is ["plugins", .. var command])
-{
-    return await PluginsAsync([.. command], new PluginCatalog(plugins, source == null ? [] : [Path.GetFullPath(source)]), version);
-}
 if (positional.Count == 0)
 {
     Console.WriteLine("Usage: Naqel.ConsoleHost <link or path> [...] [--to <folder>] [--jobs <n>] [--connections <n>] [--data <folder>]");
-    Console.WriteLine("       Naqel.ConsoleHost plugins list | search [<text>] --source <feed> | install <id> --source <feed> | remove <id>");
+    Console.WriteLine("       Naqel.ConsoleHost plugins list | search [<text>] | install <id> [--version <v>] | remove <id> [--source <feed>]");
     return 2;
 }
 
-// What the host builds in: its storage locations, which name the sites jobs save to, and local files
-var locations = new StorageLocations();
-locations.Add("downloads", new FileStorage(folder));
-var host = new PluginHost(new PluginHostOptions { PluginsDirectory = plugins, DataDirectory = Path.Combine(data, "plugin-data") });
-host.AddBuiltIn("naqel.builtin", registry =>
+await using var app = await NaqelApp.StartAsync(new NaqelAppOptions { DataDirectory = data });
+INaqel naqel = app;
+var settings = await naqel.Settings.GetAsync();
+if (source != null)
 {
-    registry.AddSourceResolver(locations, ResolverRole.Site);
-    registry.AddTargetResolver(locations, ResolverRole.Site);
-    registry.AddSourceResolver(new FileSourceResolver(), ResolverRole.Protocol);
-    registry.AddTargetResolver(new FileTargetResolver(), ResolverRole.Protocol);
-});
-var set = await host.LoadAsync();
-foreach (var failure in set.Failures)
-{
-    Console.WriteLine($"Plugin {failure.Manifest?.Id ?? Path.GetFileName(failure.Directory)} didn't load: {failure.Reason}");
+    var feed = Uri.TryCreate(source, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" ? source : Path.GetFullPath(source);
+    settings = await naqel.Settings.SetAsync(settings with { PluginSources = [feed] });
 }
-Console.WriteLine($"Plugins: {string.Join(", ", set.Plugins.Where(plugin => plugin.Directory != null).Select(plugin => $"{plugin.Manifest.Name} {plugin.Manifest.Version}").DefaultIfEmpty("none"))}");
+if (positional is ["plugins", .. var command])
+{
+    return await PluginsAsync(naqel, [.. command], version);
+}
 
-var engineOptions = new NaqelEngineOptions { TransferOptions = new TransferOptions { MaxConnections = connections } };
-set.ApplyTo(engineOptions);
-var managerOptions = new JobManagerOptions { MaxActiveJobs = maxJobs, Locations = locations };
-managerOptions.Engines.Add(new NaqelEngine(engineOptions));
-managerOptions.Observers.Add(new ConsoleObserver());
-set.ApplyTo(managerOptions);
+foreach (var plugin in await naqel.Plugins.ListAsync())
+{
+    if (plugin.Status == PluginStatus.Failed)
+    {
+        Console.WriteLine($"Plugin {plugin.Id} didn't load: {plugin.Problem}");
+    }
+}
+Console.WriteLine($"Plugins: {string.Join(", ", (await naqel.Plugins.ListAsync()).Where(plugin => plugin is { BuiltIn: false, Status: PluginStatus.Loaded }).Select(plugin => $"{plugin.Name} {plugin.Version}").DefaultIfEmpty("none"))}");
 
-await using var manager = new JobManager(managerOptions);
-host.Bind(manager.Accounts);
+// The folder is the location "downloads"; a different folder than last time replaces it
+var downloads = (await naqel.Locations.ListAsync()).FirstOrDefault(location => location.Name == "downloads");
+if (downloads?.Settings.GetValueOrDefault("path") != folder)
+{
+    if (downloads != null)
+    {
+        await naqel.Locations.RemoveAsync("downloads");
+    }
+    downloads = await naqel.Locations.AddAsync(new AddLocationRequest("downloads", NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = folder } });
+}
+if (settings.MaxActiveJobs != maxJobs)
+{
+    await naqel.Settings.SetAsync(settings with { MaxActiveJobs = maxJobs });
+}
+
+using var quitting = new CancellationTokenSource();
 var interactive = !Console.IsInputRedirected;
-manager.Interactions.Asked += question => _ = AskAsync(manager, question, interactive);
-await manager.StartAsync();
+var added = new HashSet<string>(StringComparer.Ordinal);
+var watching = WatchAsync(naqel, interactive, quitting.Token);
 
-var destination = StorageLocations.UriOf("downloads");
 foreach (var link in positional.Select(text => Uri.TryCreate(text, UriKind.Absolute, out var uri) ? uri : new Uri(Path.GetFullPath(text))))
 {
     try
     {
-        await manager.AddAsync(link, destination);
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(link) { Destination = downloads.Uri, Limits = new JobLimits { MaxConnections = connections } });
+        added.Add(job.Id);
     }
-    catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unsupported)
+    catch (NaqelException ex) when (ex.Code == NaqelErrorCode.UnsupportedLink)
     {
         Console.WriteLine($"Can't add {link}: {ex.Message}; for HTTP links, install the HTTP plugin");
     }
 }
-if (manager.Jobs.Count == 0)
+if (added.Count == 0)
 {
     return 1;
 }
-Console.WriteLine($"{manager.Jobs.Count} jobs, saving to {folder}. Keys: p pause all, r resume all, q quit.");
+Console.WriteLine($"{added.Count} jobs, saving to {folder}. Keys: p pause, r resume, q quit.");
 
-while (true)
+try
 {
-    if (interactive && Console.KeyAvailable)
+    while (true)
     {
-        switch (Console.ReadKey(intercept: true).KeyChar)
+        var jobs = (await naqel.Jobs.ListAsync()).Where(job => added.Contains(job.Id)).ToList();
+        if (interactive && Console.KeyAvailable)
         {
-            case 'p':
-                foreach (var job in manager.Jobs.Where(job => job.State is not (JobState.Paused or JobState.Completed or JobState.Failed or JobState.Finishing)))
+            switch (Console.ReadKey(intercept: true).KeyChar)
+            {
+                case 'p':
+                    foreach (var job in jobs.Where(job => job.State is not (JobState.Paused or JobState.Completed or JobState.Failed or JobState.Finishing)))
+                    {
+                        await naqel.Jobs.PauseAsync(job.Id);
+                    }
+                    break;
+                case 'r':
+                    foreach (var job in jobs.Where(job => job.State is JobState.Paused or JobState.Failed))
+                    {
+                        await naqel.Jobs.ResumeAsync(job.Id);
+                    }
+                    break;
+                case 'q':
+                    return 0;
+            }
+        }
+        if (jobs.All(job => job.State is JobState.Completed or JobState.Failed))
+        {
+            return jobs.Any(job => job.State == JobState.Failed) ? 1 : 0;
+        }
+        foreach (var job in jobs.Where(job => job.State == JobState.Transferring))
+        {
+            Console.WriteLine($"  {Name(job),-30} {Percent(job.Progress),5} {job.Progress.Rate / 1024 / 1024,6:0.00} MB/s");
+        }
+        await Task.Delay(1_000);
+    }
+}
+finally
+{
+    await quitting.CancelAsync();
+    await watching;
+}
+
+static async Task<int> PluginsAsync(INaqel naqel, string[] command, string? version)
+{
+    try
+    {
+        switch (command)
+        {
+            case ["list"]:
+                foreach (var plugin in (await naqel.Plugins.ListAsync()).Where(plugin => !plugin.BuiltIn))
                 {
-                    await manager.PauseAsync(job.Id);
+                    var status = plugin.Status switch
+                    {
+                        PluginStatus.Failed => $"  (didn't load: {plugin.Problem})",
+                        PluginStatus.Pending => "  (installed on the next run)",
+                        _ => ""
+                    };
+                    var change = plugin.PendingRemoval ? "  (removed on the next run)" : plugin.PendingVersion is { } next && plugin.Status != PluginStatus.Pending ? $"  (updated to {next} on the next run)" : "";
+                    Console.WriteLine($"{plugin.Id} {plugin.PendingVersion ?? plugin.Version}  {plugin.Name}{status}{change}");
                 }
-                break;
-            case 'r':
-                foreach (var job in manager.Jobs.Where(job => job.State is JobState.Paused or JobState.Failed))
-                {
-                    await manager.ResumeAsync(job.Id);
-                }
-                break;
-            case 'q':
                 return 0;
+            case ["search", .. var text]:
+                foreach (var package in await naqel.Plugins.SearchAsync(string.Join(' ', text)))
+                {
+                    Console.WriteLine($"{package.Id} {package.Version}  {package.Title}{(package.Compatible ? "" : "  (built for another Naqel)")}");
+                }
+                return 0;
+            case ["install", var id]:
+                await naqel.Plugins.InstallAsync(id, version);
+                Console.WriteLine($"{id} is installed on the next run");
+                return 0;
+            case ["remove", var id]:
+                await naqel.Plugins.RemoveAsync(id);
+                Console.WriteLine($"{id} is removed on the next run");
+                return 0;
+            default:
+                Console.WriteLine("Usage: plugins list | search [<text>] | install <id> [--version <v>] | remove <id> [--source <feed>]");
+                return 2;
         }
     }
-
-    var jobs = manager.Jobs;
-    if (jobs.All(job => job.State is JobState.Completed or JobState.Failed))
+    catch (NaqelException ex)
     {
-        return jobs.Any(job => job.State == JobState.Failed) ? 1 : 0;
+        Console.WriteLine($"{ex.Code}: {ex.Message}");
+        return 1;
     }
-    foreach (var job in jobs.Where(job => job.State == JobState.Transferring))
-    {
-        Console.WriteLine($"  {Name(job),-30} {Percent(job.Progress),5} {job.Progress.Rate / 1024 / 1024,6:0.00} MB/s");
-    }
-    await Task.Delay(1_000);
 }
 
-static async Task<int> PluginsAsync(string[] command, PluginCatalog catalog, string? version)
+// Shows what happens to the jobs as it happens, also to those of earlier runs that continue, and asks plugins'
+// questions on the console, or declines them when there's no one to answer
+static async Task WatchAsync(INaqel naqel, bool interactive, CancellationToken cancellationToken)
 {
-    switch (command)
+    try
     {
-        case ["list"]:
-            foreach (var installed in catalog.Installed)
+        await foreach (var naqelEvent in naqel.SubscribeAsync(cancellationToken))
+        {
+            switch (naqelEvent)
             {
-                Console.WriteLine($"{installed.Id} {installed.Version}  {installed.Name}");
+                case JobChanged changed when Describe(changed) is { } what:
+                    Console.WriteLine($"{changed.Time.ToLocalTime():HH:mm:ss} job {changed.Job.Id[..6]} {what}");
+                    break;
+                case InteractionAsked asked:
+                    _ = AnswerAsync(naqel, asked.Interaction, interactive);
+                    break;
             }
-            foreach (var change in catalog.Pending)
-            {
-                Console.WriteLine(change.IsRemoval ? $"{change.Id}: removed on the next run" : $"{change.Id} {change.Version}: installed on the next run");
-            }
-            return 0;
-        case ["search", .. var text] when catalog.Sources.Count > 0:
-            foreach (var entry in await catalog.SearchAsync(string.Join(' ', text)))
-            {
-                Console.WriteLine($"{entry.Id} {entry.Version}  {entry.Title}{(entry.Compatible ? "" : "  (built for another Naqel)")}");
-            }
-            return 0;
-        case ["install", var id] when catalog.Sources.Count > 0:
-            var manifest = await catalog.InstallAsync(id, version);
-            Console.WriteLine($"{manifest.Name} {manifest.Version} is installed on the next run");
-            return 0;
-        case ["remove", var id]:
-            catalog.Remove(id);
-            Console.WriteLine($"{id} is removed on the next run");
-            return 0;
-        default:
-            Console.WriteLine("Usage: plugins list | search [<text>] --source <feed> | install <id> [--version <v>] --source <feed> | remove <id>");
-            return 2;
+        }
+    }
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+    {
+        // Quitting
     }
 }
 
-// Asks a plugin's question on the console, or declines it when there's no one to answer
-static async Task AskAsync(JobManager manager, PendingInteraction question, bool interactive)
+static string? Describe(JobChanged changed) => changed.Kind switch
+{
+    JobEventKind.Started => "started",
+    JobEventKind.StateChanged => changed.Job.State.ToString().ToLowerInvariant(),
+    JobEventKind.Completed => $"completed: {string.Join(", ", changed.Job.Progress.Files.Select(file => file.Location))}",
+    JobEventKind.Failed => $"failed: {changed.Job.Error?.Kind}, {changed.Job.Error?.Message}",
+    JobEventKind.Removed => "removed",
+    _ => null
+};
+
+static async Task AnswerAsync(INaqel naqel, InteractionInfo question, bool interactive)
 {
     await Task.Yield();
     var request = question.Request;
+    InteractionAnswer answer;
     if (!interactive)
     {
-        manager.Interactions.Answer(question.Id, InteractionAnswer.Declined);
-        return;
+        answer = InteractionAnswer.Declined;
     }
-    Console.WriteLine();
-    Console.WriteLine(request.Title + (request.Message is { } message ? $" ({message})" : ""));
-    if (request.Url is { } url)
+    else
     {
-        Console.WriteLine($"Open {url}");
+        Console.WriteLine();
+        Console.WriteLine(request.Title + (request.Message is { } message ? $" ({message})" : ""));
+        if (request.Url is { } url)
+        {
+            Console.WriteLine($"Open {url}");
+        }
+        if (request.Choices.Count > 0)
+        {
+            Console.WriteLine("Choices: " + string.Join(", ", request.Choices));
+        }
+        Console.Write("> ");
+        var text = Console.ReadLine();
+        answer = string.IsNullOrEmpty(text) ? InteractionAnswer.Declined : new InteractionAnswer(text);
     }
-    if (request.Choices.Count > 0)
+    try
     {
-        Console.WriteLine("Choices: " + string.Join(", ", request.Choices));
+        await naqel.Interactions.AnswerAsync(question.Id, answer);
     }
-    Console.Write("> ");
-    var answer = Console.ReadLine();
-    manager.Interactions.Answer(question.Id, string.IsNullOrEmpty(answer) ? InteractionAnswer.Declined : new InteractionAnswer(answer));
+    catch (NaqelException ex) when (ex.Code == NaqelErrorCode.NotFound)
+    {
+        // It stopped waiting meanwhile, such as when its job was paused
+    }
 }
 
 static string Name(JobInfo job) => job.Progress.Files is [var file] ? file.Name : job.Reference.Segments[^1];
 
 static string Percent(JobSnapshot progress) => progress.Total is > 0 ? $"{(double)progress.Transferred / progress.Total.Value:P0}" : "?";
-
-/// <summary>
-/// Shows what happens to the jobs as it happens.
-/// </summary>
-internal sealed class ConsoleObserver : IJobObserver
-{
-    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
-    {
-        var job = jobEvent.Job;
-        var what = jobEvent.Kind switch
-        {
-            JobEventKind.Added => $"added {job.Reference}",
-            JobEventKind.Started => "started",
-            JobEventKind.StateChanged => job.State.ToString().ToLowerInvariant(),
-            JobEventKind.Completed => $"completed: {string.Join(", ", job.Progress.Files.Select(file => file.Location))}",
-            JobEventKind.Failed => $"failed: {job.Error?.Kind}, {job.Error?.Message}",
-            JobEventKind.Removed => "removed",
-            _ => null
-        };
-        if (what != null)
-        {
-            Console.WriteLine($"{jobEvent.Time.ToLocalTime():HH:mm:ss} job {job.Id[..6]} {what}");
-        }
-        return Task.CompletedTask;
-    }
-}
