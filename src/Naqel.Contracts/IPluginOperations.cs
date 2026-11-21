@@ -1,0 +1,124 @@
+using Naqel.Plugins;
+
+namespace Naqel.Contracts;
+
+/// <summary>
+/// Plugins: those loaded, the catalog that installs more, and their settings. Installing and removing take effect
+/// when Naqel starts next.
+/// </summary>
+public interface IPluginOperations
+{
+    /// <summary>
+    /// The plugins: those loaded, those that failed to load, and those waiting to be installed.
+    /// </summary>
+    Task<IReadOnlyList<PluginInfo>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Searches the catalog's sources (<see cref="NaqelSettings.PluginSources"/>) for plugins.
+    /// </summary>
+    Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Installs a plugin from the catalog, or updates it, on the next start.
+    /// </summary>
+    /// <param name="pluginId">The plugin's id</param>
+    /// <param name="version">The version, or <c>null</c> for the newest built for this Naqel</param>
+    /// <param name="cancellationToken">Stops installing</param>
+    Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes a plugin on the next start.
+    /// </summary>
+    Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A loaded plugin's settings, with their values. Secret values aren't shown, only whether they're set.
+    /// </summary>
+    Task<IReadOnlyList<SettingValue>> GetSettingsAsync(string pluginId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Changes a loaded plugin's setting, or resets it to its default with <c>null</c>.
+    /// </summary>
+    /// <exception cref="NaqelException">The plugin has no such setting, or the value isn't valid for it
+    /// (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A plugin.
+/// </summary>
+/// <param name="Id">Its id</param>
+/// <param name="Name">What the UIs call it</param>
+/// <param name="Version">Its version, empty for one built into Naqel</param>
+public sealed record PluginInfo(string Id, string Name, string Version)
+{
+    /// <summary>What it does.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>Who made it.</summary>
+    public string? Authors { get; init; }
+
+    /// <summary>Whether it's part of Naqel, rather than installed.</summary>
+    public bool BuiltIn { get; init; }
+
+    /// <summary>Whether it's loaded.</summary>
+    public PluginStatus Status { get; init; }
+
+    /// <summary>Why it didn't load, or <c>null</c>.</summary>
+    public string? Problem { get; init; }
+
+    /// <summary>The version it's updated to on the next start, or <c>null</c>.</summary>
+    public string? PendingVersion { get; init; }
+
+    /// <summary>Whether it's removed on the next start.</summary>
+    public bool PendingRemoval { get; init; }
+}
+
+/// <summary>
+/// Whether a plugin is loaded.
+/// </summary>
+public enum PluginStatus
+{
+    /// <summary>Loaded, and in use.</summary>
+    Loaded,
+
+    /// <summary>It didn't load; <see cref="PluginInfo.Problem"/> says why.</summary>
+    Failed,
+
+    /// <summary>Installed since Naqel started, and loaded on the next start.</summary>
+    Pending
+}
+
+/// <summary>
+/// A plugin package in the catalog.
+/// </summary>
+/// <param name="Id">The plugin's id</param>
+/// <param name="Version">The package's version</param>
+/// <param name="Title">What the UIs call it</param>
+public sealed record PluginPackage(string Id, string Version, string Title)
+{
+    /// <summary>What it does.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>Who made it.</summary>
+    public string? Authors { get; init; }
+
+    /// <summary>The source it's from.</summary>
+    public string Source { get; init; } = "";
+
+    /// <summary>Whether it's built for this Naqel, so it can be installed.</summary>
+    public bool Compatible { get; init; }
+}
+
+/// <summary>
+/// A setting and its value.
+/// </summary>
+/// <param name="Definition">What the setting is</param>
+public sealed record SettingValue(SettingDefinition Definition)
+{
+    /// <summary>Its value, the default when it isn't set; always <c>null</c> for a secret setting.</summary>
+    public string? Value { get; init; }
+
+    /// <summary>Whether it's set, rather than at its default.</summary>
+    public bool IsSet { get; init; }
+}

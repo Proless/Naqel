@@ -1,0 +1,29 @@
+using Naqel.Plugins;
+
+namespace Naqel.Contracts;
+
+/// <summary>
+/// The questions plugins ask the user, such as a password for a protected link. A job with a question waiting needs
+/// attention until it's answered.
+/// </summary>
+public interface IInteractionOperations
+{
+    /// <summary>
+    /// The questions waiting for an answer, oldest first.
+    /// </summary>
+    Task<IReadOnlyList<InteractionInfo>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Answers a waiting question, or declines it with <see cref="InteractionAnswer.Declined"/>.
+    /// </summary>
+    /// <exception cref="NaqelException">The question isn't waiting any more (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    Task AnswerAsync(string interactionId, InteractionAnswer answer, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A question waiting for the user's answer.
+/// </summary>
+/// <param name="Id">Its id, for answering it</param>
+/// <param name="Request">What's asked, and about which job</param>
+/// <param name="Asked">When it was asked</param>
+public sealed record InteractionInfo(string Id, InteractionRequest Request, DateTimeOffset Asked);

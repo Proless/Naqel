@@ -1,0 +1,69 @@
+namespace Naqel.Contracts;
+
+/// <summary>
+/// An operation that couldn't be done, and why. It's the same in-process and over the server's API.
+/// </summary>
+public sealed class NaqelException : Exception
+{
+    /// <summary>
+    /// An operation that failed for no reason more specific than <see cref="NaqelErrorCode.Failed"/>.
+    /// </summary>
+    public NaqelException()
+    {
+    }
+
+    /// <summary>
+    /// An operation that failed, with <see cref="NaqelErrorCode.Failed"/>.
+    /// </summary>
+    public NaqelException(string message) : base(message)
+    {
+    }
+
+    /// <summary>
+    /// An operation that failed because of <paramref name="innerException"/>, with <see cref="NaqelErrorCode.Failed"/>.
+    /// </summary>
+    public NaqelException(string message, Exception? innerException) : base(message, innerException)
+    {
+    }
+
+    /// <summary>
+    /// An operation that failed for the reason <paramref name="code"/> names.
+    /// </summary>
+    public NaqelException(NaqelErrorCode code, string message, Exception? innerException = null) : base(message, innerException)
+    {
+        Code = code;
+    }
+
+    /// <summary>Why it failed.</summary>
+    public NaqelErrorCode Code { get; } = NaqelErrorCode.Failed;
+}
+
+/// <summary>
+/// Why an operation failed.
+/// </summary>
+public enum NaqelErrorCode
+{
+    /// <summary>For no reason more specific.</summary>
+    Failed,
+
+    /// <summary>What it's about isn't there, such as a job that was removed.</summary>
+    NotFound,
+
+    /// <summary>Something with the same name is already there.</summary>
+    AlreadyExists,
+
+    /// <summary>A value isn't valid.</summary>
+    InvalidArgument,
+
+    /// <summary>It can't be done in the state it's in, such as resuming a completed job.</summary>
+    InvalidState,
+
+    /// <summary>What does it can't, such as an engine that can't pause.</summary>
+    NotSupported,
+
+    /// <summary>Nothing handles the link, such as one of a protocol no plugin offers.</summary>
+    UnsupportedLink,
+
+    /// <summary>The events weren't read fast enough, and some were lost.</summary>
+    FellBehind
+}

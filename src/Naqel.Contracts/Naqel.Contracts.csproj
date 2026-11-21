@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Everything the user can do with Naqel, and the events that report changes: what the desktop UI uses, what the
+		server's API offers, and what both Naqel.Application and Naqel.Client implement
+	-->
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Description>The operations and events of the Naqel app, the same in-process and over the server's API.</Description>
+		<!-- A package once Naqel.Client is one; until then the contracts still change -->
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- The data the plugin contracts already describe, such as jobs and questions, is the same here -->
+		<ProjectReference Include="..\Naqel.Plugins\Naqel.Plugins.csproj" />
+	</ItemGroup>
+
+</Project>

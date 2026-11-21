@@ -1,0 +1,65 @@
+namespace Naqel.Contracts;
+
+/// <summary>
+/// Naqel's own settings.
+/// </summary>
+public interface ISettingsOperations
+{
+    /// <summary>
+    /// The settings as they are.
+    /// </summary>
+    Task<NaqelSettings> GetAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Changes the settings; they take effect right away.
+    /// </summary>
+    /// <returns>The settings as they are now</returns>
+    /// <exception cref="NaqelException">A value isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task<NaqelSettings> SetAsync(NaqelSettings settings, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Naqel's own settings.
+/// </summary>
+public sealed record NaqelSettings
+{
+    /// <summary>How many jobs may transfer at once.</summary>
+    public int MaxActiveJobs { get; init; } = 3;
+
+    /// <summary>The most bytes per second all jobs together may transfer, or 0 for no limit.</summary>
+    public long MaxBytesPerSecond { get; init; }
+
+    /// <summary>Where jobs save to when they're added without a destination, or <c>null</c>.</summary>
+    public Uri? DefaultDestination { get; init; }
+
+    /// <summary>The catalog's sources, such as NuGet feeds or folders of packages.</summary>
+    public IReadOnlyList<string> PluginSources { get; init; } = [];
+}
+
+/// <summary>
+/// Which Naqel this is.
+/// </summary>
+/// <param name="Version">Naqel's version</param>
+public sealed record NaqelInfo(string Version)
+{
+    /// <summary>The versions of these contracts it supports.</summary>
+    public IReadOnlyList<int> ContractVersions { get; init; } = [NaqelContract.Version];
+
+    /// <summary>
+    /// Whether jobs may read and save local files anywhere, as on the desktop; otherwise only through storage
+    /// locations, as on a server.
+    /// </summary>
+    public bool LocalFiles { get; init; }
+}
+
+/// <summary>
+/// The version of these contracts.
+/// </summary>
+public static class NaqelContract
+{
+    /// <summary>
+    /// The version, which changes when an operation or event changes in a way that older clients or servers don't
+    /// understand.
+    /// </summary>
+    public const int Version = 1;
+}

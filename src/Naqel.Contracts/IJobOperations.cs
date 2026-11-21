@@ -1,0 +1,72 @@
+using Naqel.Plugins;
+
+namespace Naqel.Contracts;
+
+/// <summary>
+/// Adding jobs, and what can be done with them.
+/// </summary>
+public interface IJobOperations
+{
+    /// <summary>
+    /// Every job, in the order they were added.
+    /// </summary>
+    Task<IReadOnlyList<JobInfo>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// One job.
+    /// </summary>
+    /// <exception cref="NaqelException">There's no such job (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds a job, which waits in the queue until it may start.
+    /// </summary>
+    /// <returns>The job, as it was added</returns>
+    /// <exception cref="NaqelException">Nothing handles its link (<see cref="NaqelErrorCode.UnsupportedLink"/>), or
+    /// its destination isn't one this Naqel saves to (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pauses a job, so it continues where it stopped when resumed.
+    /// </summary>
+    Task PauseAsync(string jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Continues a paused job, or tries a failed one again; it waits in the queue for its turn.
+    /// </summary>
+    Task ResumeAsync(string jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stops a job for good and forgets it. With <paramref name="deleteData"/>, what it transferred is deleted too.
+    /// </summary>
+    Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Changes a job's own limits, also while it runs.
+    /// </summary>
+    Task SetLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Replaces a job's labels.
+    /// </summary>
+    Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A job to add.
+/// </summary>
+/// <param name="Reference">What to transfer, such as a link</param>
+public sealed record AddJobRequest(Uri Reference)
+{
+    /// <summary>
+    /// Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for
+    /// <see cref="NaqelSettings.DefaultDestination"/>.
+    /// </summary>
+    public Uri? Destination { get; init; }
+
+    /// <summary>Labels for the job.</summary>
+    public IReadOnlyList<string> Labels { get; init; } = [];
+
+    /// <summary>The job's own limits, or <c>null</c> for none.</summary>
+    public JobLimits? Limits { get; init; }
+}
