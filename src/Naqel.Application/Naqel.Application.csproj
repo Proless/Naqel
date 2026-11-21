@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The app's core in-process: Naqel.Contracts on the manager, the plugins and the database. The desktop app and the server run it -->
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<IsPackable>false</IsPackable>
+		<TrackPublicApi>false</TrackPublicApi>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="Naqel.Application.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Naqel.Contracts\Naqel.Contracts.csproj" />
+		<ProjectReference Include="..\Naqel.Data\Naqel.Data.csproj" />
+		<ProjectReference Include="..\Naqel.Manager\Naqel.Manager.csproj" />
+	</ItemGroup>
+
+</Project>

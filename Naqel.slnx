@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Naqel.Application/Naqel.Application.csproj" />
     <Project Path="src/Naqel.Contracts/Naqel.Contracts.csproj" />
     <Project Path="src/Naqel.Core/Naqel.Core.csproj" />
     <Project Path="src/Naqel.Data/Naqel.Data.csproj" />
@@ -16,6 +17,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Naqel.Soak/Naqel.Soak.csproj" />
+    <Project Path="tests/Naqel.Application.Tests/Naqel.Application.Tests.csproj" />
     <Project Path="tests/Naqel.Core.Tests/Naqel.Core.Tests.csproj" />
     <Project Path="tests/Naqel.Manager.Tests/Naqel.Manager.Tests.csproj" />
     <Project Path="tests/Naqel.TestPlugin/Naqel.TestPlugin.csproj" />

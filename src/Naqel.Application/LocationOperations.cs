@@ -1,0 +1,101 @@
+using Naqel.Contracts;
+using Naqel.Data;
+using Naqel.Manager;
+using Naqel.Plugins;
+using Naqel.Storage;
+
+namespace Naqel.Application;
+
+internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
+{
+    public Task<IReadOnlyList<LocationInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<LocationInfo>>([.. app.LocationEntries.Select(ToInfo)]);
+
+    public Task<IReadOnlyList<StorageKindInfo>> ListKindsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<StorageKindInfo>>([.. app.PluginSet.StorageKinds.Select(kind => new StorageKindInfo(kind.Kind, kind.Title, kind.Settings))]);
+
+    public Task<LocationInfo> AddAsync(AddLocationRequest request, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (app.LocationEntries.Any(entry => entry.Stored.Name == request.Name))
+        {
+            throw new NaqelException(NaqelErrorCode.AlreadyExists, $"There's a location {request.Name} already");
+        }
+        var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
+            ?? throw Errors.Invalid($"No plugin offers storage of the kind {request.Kind}");
+        SettingRules.CheckAll(kind.Settings, request.Settings);
+        var settings = WithDefaults(kind, request.Settings);
+
+        IStorage storage;
+        try
+        {
+            storage = kind.Create(settings);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw Errors.Invalid($"The storage couldn't be made: {ex.Message}");
+        }
+        app.StorageLocations.Add(request.Name, storage, request.Mode);
+
+        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
+        var stored = new StoredLocation(request.Name, request.Kind)
+        {
+            Mode = request.Mode,
+            Settings = settings.Where(setting => !secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal),
+            Secrets = settings.Where(setting => secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal)
+        };
+        try
+        {
+            await app.Database.SaveLocationAsync(stored, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            app.StorageLocations.Remove(request.Name);
+            throw;
+        }
+        var entry = new LocationEntry(stored, Problem: null);
+        app.SetLocationEntries([.. app.LocationEntries, entry]);
+        app.Events.Publish(new LocationsChanged { Time = app.Now });
+        return ToInfo(entry);
+    }, cancellationToken);
+
+    public Task RemoveAsync(string name, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        if (app.LocationEntries.All(entry => entry.Stored.Name != name))
+        {
+            throw Errors.NotFound($"There's no location {name}");
+        }
+        await app.Database.DeleteLocationAsync(name, cancellationToken).ConfigureAwait(false);
+        app.StorageLocations.Remove(name);
+        app.SetLocationEntries([.. app.LocationEntries.Where(entry => entry.Stored.Name != name)]);
+        app.Events.Publish(new LocationsChanged { Time = app.Now });
+    }, cancellationToken);
+
+    internal static Dictionary<string, string> AllSettings(StoredLocation stored)
+    {
+        var all = new Dictionary<string, string>(stored.Settings, StringComparer.Ordinal);
+        foreach (var (key, value) in stored.Secrets)
+        {
+            all[key] = value;
+        }
+        return all;
+    }
+
+    private static Dictionary<string, string> WithDefaults(StorageKind kind, IReadOnlyDictionary<string, string> values)
+    {
+        var settings = new Dictionary<string, string>(values, StringComparer.Ordinal);
+        foreach (var definition in kind.Settings.Where(definition => definition.Default != null && !settings.ContainsKey(definition.Key)))
+        {
+            settings[definition.Key] = definition.Default!;
+        }
+        return settings;
+    }
+
+    private static LocationInfo ToInfo(LocationEntry entry) => new(entry.Stored.Name, entry.Stored.Kind, StorageLocations.UriOf(entry.Stored.Name))
+    {
+        Mode = entry.Stored.Mode,
+        Settings = entry.Stored.Settings,
+        Available = entry.Problem == null,
+        Problem = entry.Problem
+    };
+}

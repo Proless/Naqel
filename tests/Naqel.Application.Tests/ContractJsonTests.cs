@@ -1,0 +1,101 @@
+using System.Text.Json;
+using Naqel.Contracts;
+using Naqel.Plugins;
+using Naqel.Storage;
+
+namespace Naqel.Application.Tests;
+
+/// <summary>
+/// The contracts' data as JSON, as the server's API and its clients write it: everything comes back as it was, and
+/// events come back as the kind they are.
+/// </summary>
+public sealed class ContractJsonTests
+{
+    private static T RoundTrip<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, NaqelJson.Options), NaqelJson.Options)!;
+
+    private static readonly JobInfo Job = new()
+    {
+        Id = "job-1",
+        Reference = new Uri("https://example.test/a.bin"),
+        Destination = new Uri("location://downloads/"),
+        Engine = "naqel",
+        State = JobState.NeedsAttention,
+        Added = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero),
+        Progress = new JobSnapshot { Transferred = 5, Total = 10, Files = [new JobFile("", "a.bin", 10, 5, Done: false)] },
+        Limits = new JobLimits { MaxConnections = 2 },
+        Labels = new HashSet<string>(["video"]),
+        Data = new Dictionary<string, string> { ["k"] = "v" },
+        Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true)
+    };
+
+    [Fact]
+    public void A_job_comes_back_whole()
+    {
+        var back = RoundTrip(Job);
+
+        Assert.Equal(Job.Id, back.Id);
+        Assert.Equal(Job.Reference, back.Reference);
+        Assert.Equal(JobState.NeedsAttention, back.State);
+        Assert.Equal(Job.Progress.Files, back.Progress.Files);
+        Assert.Equal(Job.Limits, back.Limits);
+        Assert.Equal(["video"], back.Labels);
+        Assert.Equal("v", back.Data["k"]);
+        Assert.Equal(Job.Error, back.Error);
+    }
+
+    [Fact]
+    public void Enums_are_written_by_name_and_names_in_camel_case()
+    {
+        var json = JsonSerializer.Serialize(new LocationInfo("downloads", "folder", new Uri("location://downloads/")) { Mode = WriteMode.KeepBoth }, NaqelJson.Options);
+
+        Assert.Contains("\"mode\":\"KeepBoth\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"name\":\"downloads\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_event_comes_back_as_the_kind_it_is()
+    {
+        var time = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
+        var question = new InteractionInfo("q1", new InteractionRequest(InteractionKind.Captcha, "Solve it") { Image = new byte[] { 1, 2, 3 }, ImageType = "image/png", JobId = "job-1" }, time);
+        NaqelEvent[] events =
+        [
+            new JobChanged { Time = time, Kind = JobEventKind.StateChanged, Job = Job, PreviousState = JobState.Transferring },
+            new JobsProgressed { Time = time, Jobs = [new JobProgress("job-1", Job.Progress)] },
+            new InteractionAsked { Time = time, Interaction = question },
+            new InteractionEnded { Time = time, InteractionId = "q1" },
+            new LocationsChanged { Time = time },
+            new AccountsChanged { Time = time },
+            new PluginsChanged { Time = time },
+            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = ["feed"] } }
+        ];
+
+        var back = events.Select(RoundTrip).ToList();
+
+        Assert.Equal(events.Select(e => e.GetType()), back.Select(e => e.GetType()));
+        Assert.All(back, e => Assert.Equal(time, e.Time));
+        var changed = Assert.IsType<JobChanged>(back[0]);
+        Assert.Equal(JobState.Transferring, changed.PreviousState);
+        Assert.Equal("job-1", changed.Job.Id);
+        Assert.Equal(10, Assert.Single(Assert.IsType<JobsProgressed>(back[1]).Jobs).Progress.Total);
+        var asked = Assert.IsType<InteractionAsked>(back[2]).Interaction;
+        Assert.Equal([1, 2, 3], asked.Request.Image.ToArray());
+        Assert.Equal("job-1", asked.Request.JobId);
+        Assert.Equal(["feed"], Assert.IsType<SettingsChanged>(back[7]).Settings.PluginSources);
+        Assert.Contains("\"type\":\"job\"", JsonSerializer.Serialize(events[0], NaqelJson.Options), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Requests_and_answers_come_back_whole()
+    {
+        var add = RoundTrip(new AddJobRequest(new Uri("https://example.test/a.bin")) { Labels = ["x"], Limits = new JobLimits { MaxBytesPerSecond = 10 } });
+        var declined = RoundTrip(InteractionAnswer.Declined);
+        var plugin = RoundTrip(new PluginInfo("p", "P", "1.0") { Status = PluginStatus.Failed, Problem = "broken", PendingRemoval = true });
+
+        Assert.Equal(["x"], add.Labels);
+        Assert.Equal(10, add.Limits!.MaxBytesPerSecond);
+        Assert.Null(add.Destination);
+        Assert.True(declined.IsDeclined);
+        Assert.Equal(PluginStatus.Failed, plugin.Status);
+        Assert.True(plugin.PendingRemoval);
+    }
+}

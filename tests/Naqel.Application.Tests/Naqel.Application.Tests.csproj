@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Naqel.Application, Naqel.Data and Naqel.Contracts: the app on a real database in a temporary folder -->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="xunit.v3" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\Naqel.Application\Naqel.Application.csproj" />
+		<!-- Built first, but not referenced: the tests copy it into a plugins folder and load it from there -->
+		<ProjectReference Include="..\Naqel.TestPlugin\Naqel.TestPlugin.csproj" ReferenceOutputAssembly="false" Private="false" />
+	</ItemGroup>
+
+	<!-- The manager tests' fakes, shared rather than copied -->
+	<ItemGroup>
+		<Compile Include="..\Naqel.Manager.Tests\Fakes\FakeAccountProvider.cs" Link="Fakes\FakeAccountProvider.cs" />
+		<Compile Include="..\Naqel.Manager.Tests\Fakes\PluginPackages.cs" Link="Fakes\PluginPackages.cs" />
+		<Compile Include="..\Naqel.Manager.Tests\Fakes\ProtectedResolver.cs" Link="Fakes\ProtectedResolver.cs" />
+		<Compile Include="..\Naqel.Manager.Tests\Fakes\SlowSource.cs" Link="Fakes\SlowSource.cs" />
+	</ItemGroup>
+
+	<Target Name="CopyTestPlugin" AfterTargets="Build">
+		<Copy SourceFiles="..\Naqel.TestPlugin\bin\$(Configuration)\net10.0\Naqel.TestPlugin.dll" DestinationFolder="$(OutDir)test-plugin" SkipUnchangedFiles="true" />
+	</Target>
+
+</Project>
