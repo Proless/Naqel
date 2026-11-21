@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows, macOS and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server, a NAS or Docker. The desktop app works on its own, and can also connect to a Naqel Server and manage it. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent.
 
-> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app and the server are planned; [the architecture plan](docs/architecture.md) describes them and the order they'll be built in.
+> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The app's core runs from the console: jobs, storage locations, plugins from a catalog, accounts and settings, kept in a database. The desktop app and the server come next; [the architecture plan](docs/architecture.md) describes them and the order they'll be built in.
 
 ## What Naqel will do
 
@@ -52,10 +52,11 @@ They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything net
 |---|---|
 | `src/Naqel.Core`, `src/Naqel.Http` | The libraries |
 | `src/Naqel.Plugins`, `src/Naqel.Manager` | The app's plugin contracts, and its job manager with Naqel's own engine, the plugin host and the plugin catalog |
+| `src/Naqel.Contracts`, `src/Naqel.Application`, `src/Naqel.Data` | Everything the UIs can do and the events they hear, implemented in-process on the manager and a SQLite database |
 | `plugins/Naqel.Http.Plugin` | HTTP and HTTPS as a plugin for the app |
 | `samples/Naqel.Samples` | A console app that uses the libraries against real servers |
-| `samples/Naqel.ConsoleHost` | A console app that runs the job manager with real links, on installed plugins |
-| `tests` | Unit and property-based tests of the libraries and the manager, and a soak test against real servers |
+| `samples/Naqel.ConsoleHost` | A console app that runs Naqel with real links through its contracts, on installed plugins |
+| `tests` | Unit and property-based tests of the libraries, the manager and the app, and a soak test against real servers |
 | `docs/architecture.md` | The plan for the desktop app, the server and plugins |
 | `docs/design.md` | How the libraries work and why |
 

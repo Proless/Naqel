@@ -9,7 +9,7 @@ Both are for one user with one setup: the server isn't a multi-user system, just
 
 The libraries both build on, `Naqel.Core` and `Naqel.Http`, are described in [design.md](design.md). They stay usable on their own, without either app.
 
-Nothing in this document is built yet. The phases at the end say in which order it would be. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
+The phases at the end say what's built and in which order the rest follows; sections 6.5 to 6.7 describe the parts built so far as they are. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
 
 ## 1. Goals
 
@@ -68,11 +68,13 @@ Everything below the UIs is the same in the desktop app and the server: the oper
   - **Desktop:** the desktop UI's view models live in `Naqel.Presentation`, which knows no UI framework. They can be tested without a window.
   - **Web:** the web UI's TypeScript client is generated from the server's OpenAPI description, so a change to the API shows up as a type error in the web UI, not as a bug.
   - **Both:** plugin settings, choices and requests for input are described as data, and each UI renders them. A plugin brings no UI code, and works in both UIs without changes.
-- **Host differences behind small interfaces**, which `Naqel.Application` asks its host for:
-  - how to ask the user something
-  - where credentials are kept
-  - how notifications reach the user
-  - which paths may be written
+- **Host differences in a few options**, which each host gives `Naqel.Application` (`NaqelAppOptions`):
+  - the one data folder everything is kept in
+  - how secrets are encrypted (`ISecretProtector`)
+  - whether jobs may read and save local files anywhere (`LocalFiles`): yes on the desktop; on the server, only through its storage locations
+  - what the host builds in besides Naqel's own, registered like a plugin
+
+  Asking the user and notifications aren't host interfaces: they come from the contracts' events, so the desktop app shows them for a connected server's jobs the same way as for its own.
 
 ### 3.2 Naqel Desktop
 
@@ -104,8 +106,8 @@ The desktop app and a server it connects to may be different versions. The REST 
 
 ### 3.5 Data
 
-- **The job store** keeps jobs with their labels and plugin data, the queue, storage locations, accounts, installed plugins and settings in a SQL database through EF Core: SQLite by default in both, and PostgreSQL as an option for the server.
-- **Credentials** are encrypted: with the OS's secure storage on the desktop, and with ASP.NET Data Protection keys on the server, never in plain text.
+- **The database** keeps jobs with their labels and plugin data, the engines' state for them, storage locations, accounts, settings and secrets, through EF Core with migrations: SQLite by default in both, and PostgreSQL as an option for the server later. Installed plugins are the plugins folder itself, so the database doesn't keep a second list of them.
+- **Credentials** are encrypted, never in plain text: account secrets, secret plugin settings and the secret settings of storage locations. By default with ASP.NET Core data protection, its keys in the data folder and, on Windows, encrypted for the user with DPAPI; the desktop app can switch to the OS's secure storage through `ISecretProtector`. A secret whose key is gone reads as missing, so its account asks to sign in again.
 - **Engine state:** an engine with its own resume data keeps it; the job store keeps which engine runs a job and the engine's id for it. Naqel's own engine keeps its checkpoints in the job store through `ICheckpointStore`.
 
 ## 4. Projects
@@ -262,7 +264,33 @@ public interface IPluginRegistry
 
 - **Accounts:** `IAccountProvider` signs in to a service and hands out fresh credentials, such as the token function `BearerTokenHandler` takes. The manager's `Accounts` signs in through the providers, keeps each account's secrets, such as a refresh token, in an `ISecretStore`, and gives plugins tokens through `IAccounts`. Sign-ins that need a browser, such as OAuth, open it on the desktop, and use a redirect back to the web UI on the server.
 - **Asking the user:** a plugin can raise a request instead of failing: a password for a protected link, choosing a format, confirming an overwrite, opening a sign-in page, or a captcha the user solves themself. A request is data (`InteractionRequest`), so both UIs show it. Naqel's engine passes resolvers a `JobContext` in their `ResolveContext`, whose `IInteraction` asks about that job. The manager's `Interactions` keeps a request until a UI or the API answers it; the job needs attention meanwhile and keeps its place in the queue, and removing or pausing it stops the wait. Plugins never solve captchas themselves.
-- **Until phase 4,** settings, secrets and accounts live in memory stores; phase 4 keeps them, encrypted where they're secret.
+- **Kept:** settings, secrets and accounts are in the database (section 3.5), encrypted where they're secret.
+
+### 6.7 Operations and events (in Naqel.Contracts and Naqel.Application)
+
+Phase 4 built them as follows:
+
+```csharp
+public interface INaqel
+{
+    IJobOperations Jobs { get; }                       // list, get, add, pause, resume, remove, limits, labels
+    ILocationOperations Locations { get; }             // list, the kinds of storage, add, remove
+    IInteractionOperations Interactions { get; }       // the questions waiting, and answering them
+    IAccountOperations Accounts { get; }               // accounts, the services, signing in and out
+    IPluginOperations Plugins { get; }                 // loaded, failed and pending plugins; search, install, remove; settings
+    ISettingsOperations Settings { get; }              // jobs at once, the speed limit, the default destination, the catalog's sources
+    Task<NaqelInfo> GetInfoAsync(CancellationToken cancellationToken = default);
+    IAsyncEnumerable<NaqelEvent> SubscribeAsync(CancellationToken cancellationToken = default);
+}
+```
+
+- **The data** is the plugin contracts' own where they describe it already, such as `JobInfo`, `InteractionRequest` and `SettingDefinition`, so a job looks the same to a plugin, a UI and the API. The rest are records of their own, such as `LocationInfo`, `PluginInfo` and `NaqelSettings`. `NaqelJson` is how all of it is written as JSON, for the server's API and its clients.
+- **Errors:** an operation that can't be done throws `NaqelException` with a code that says why: not found, already there, an invalid value, the wrong state, not supported, a link nothing handles. The server's API can map each code to an HTTP status, and `Naqel.Client` back to the same exception.
+- **Events:** one stream per subscriber, of jobs that changed, progress a few times a second for the jobs that moved, questions asked and ended, and locations, accounts, plugins or settings that changed. Each subscriber has a queue of its own; one that falls too far behind is told so (`FellBehind`), lists what it shows again and subscribes anew, while the others go on.
+- **`NaqelApp`** implements `INaqel` on the job manager, the plugin host and catalog, and the database, all in one data folder: `naqel.db`, `plugins`, `plugin-data` and `keys`. What it builds in registers like a plugin: a folder of this computer as a kind of storage location, the storage locations as site resolvers, and local files where the host allows them.
+- **Storage locations are kept** with their kind and settings, and made again on the next start through the plugin that offers their kind. A location whose plugin is gone stays listed as unavailable, and works again once its plugin is back.
+- **Checked before they're done:** settings against their definitions, a job's destination against the storage locations and whether local files are allowed, so a mistake fails the operation, not the job later.
+- **Operations for plugins** (section 6.4) come with the first plugin that needs them: a plugin would reference `Naqel.Contracts` and get `INaqel` from the plugin host.
 
 ## 7. How a link becomes a job
 
@@ -279,7 +307,7 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 1. **Manager foundations (done).** `Naqel.Plugins` with the engine contract and the hooks; `Naqel.Manager` with jobs, the queue, routing, job events, completion steps and job data; the Naqel engine adapter. Tested with fake plugins and a fake engine, and driven from a small console host.
 2. **Storage (done).** `IStorage` and the generic storage resolvers in `Naqel.Core`, tested against a fake storage service; storage locations in the manager.
 3. **Plugin host (done).** The catalog with NuGet sources, manifests, a load context per plugin, ordering, plugin settings, accounts and asking the user. The protocol packages install and load as plugins.
-4. **Contracts, application and data.** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
+4. **Contracts, application and data (done).** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
 5. **Desktop.** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows, macOS and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links with format choices, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers.
 6. **Server.** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image.
 7. **Web UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server.
