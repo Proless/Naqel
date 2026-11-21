@@ -1,0 +1,86 @@
+using Naqel.Plugins;
+using Naqel.Storage;
+
+namespace Naqel.Data;
+
+// The tables, one class each. JSON columns hold what's never queried, such as a job's progress and labels.
+
+internal sealed class JobRow
+{
+    // The order jobs were added in
+    public long Position { get; set; }
+
+    public string Id { get; set; } = "";
+
+    public string Reference { get; set; } = "";
+
+    public string Destination { get; set; } = "";
+
+    public string Engine { get; set; } = "";
+
+    public string? EngineJobId { get; set; }
+
+    public JobState State { get; set; }
+
+    public DateTimeOffset Added { get; set; }
+
+    public DateTimeOffset? Completed { get; set; }
+
+    public string Progress { get; set; } = "";
+
+    public string Limits { get; set; } = "";
+
+    public string Labels { get; set; } = "";
+
+    public string Data { get; set; } = "";
+
+    public string? Error { get; set; }
+}
+
+internal sealed class EngineStateRow
+{
+    public string JobId { get; set; } = "";
+
+    public string Key { get; set; } = "";
+
+    public string Value { get; set; } = "";
+}
+
+internal sealed class SettingRow
+{
+    public string Scope { get; set; } = "";
+
+    public string Key { get; set; } = "";
+
+    // Encrypted when the setting is secret
+    public string Value { get; set; } = "";
+
+    public bool Secret { get; set; }
+}
+
+internal sealed class SecretRow
+{
+    public string Scope { get; set; } = "";
+
+    public string Key { get; set; } = "";
+
+    // Always encrypted
+    public string Value { get; set; } = "";
+}
+
+internal sealed class LocationRow
+{
+    // The order locations were added in
+    public long Position { get; set; }
+
+    public string Name { get; set; } = "";
+
+    public string Kind { get; set; } = "";
+
+    public WriteMode Mode { get; set; }
+
+    public string Settings { get; set; } = "";
+
+    // The secret settings as JSON, encrypted
+    public string? Secrets { get; set; }
+}

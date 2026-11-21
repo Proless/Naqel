@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Naqel.Core/Naqel.Core.csproj" />
+    <Project Path="src/Naqel.Data/Naqel.Data.csproj" />
     <Project Path="src/Naqel.Http/Naqel.Http.csproj" />
     <Project Path="src/Naqel.Manager/Naqel.Manager.csproj" />
     <Project Path="src/Naqel.Plugins/Naqel.Plugins.csproj" />

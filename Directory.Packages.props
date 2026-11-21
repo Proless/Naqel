@@ -24,6 +24,13 @@
 		<PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
 	</ItemGroup>
 
+	<!-- The job store, in SQLite through EF Core, with its secrets encrypted by data protection -->
+	<ItemGroup Label="Data">
+		<PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+	</ItemGroup>
+
 	<ItemGroup Label="Build">
 		<PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.0.0" />
 	</ItemGroup>
