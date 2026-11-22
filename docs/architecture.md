@@ -9,7 +9,7 @@ Both are for one user with one setup: the server isn't a multi-user system, just
 
 The libraries both build on, `Naqel.Core` and `Naqel.Http`, are described in [design.md](design.md). They stay usable on their own, without either app.
 
-The phases at the end say what's built and in which order the rest follows; sections 6.5 to 6.7 describe the parts built so far as they are. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
+The phases at the end say what's built and in which order the rest follows; sections 6.5 to 6.8 describe the parts built so far as they are. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
 
 ## 1. Goals
 
@@ -291,6 +291,18 @@ public interface INaqel
 - **Storage locations are kept** with their kind and settings, and made again on the next start through the plugin that offers their kind. A location whose plugin is gone stays listed as unavailable, and works again once its plugin is back.
 - **Checked before they're done:** settings against their definitions, a job's destination against the storage locations and whether local files are allowed, so a mistake fails the operation, not the job later.
 - **Operations for plugins** (section 6.4) come with the first plugin that needs them: a plugin would reference `Naqel.Contracts` and get `INaqel` from the plugin host.
+- **Connections:** a job that doesn't say how many connections it may use gets the setting's (4 by default), kept in its limits, so it shows and can be changed per job.
+- **Parts:** while a file of a job moves over several connections, `JobFile.Parts` has each part's range, bytes moved and state, so the UIs can show per-part progress.
+
+### 6.8 The desktop app (in Naqel.Presentation and Naqel.Desktop)
+
+Phase 5a built it as follows:
+
+- **View models** in `Naqel.Presentation`, on `INaqel` only and CommunityToolkit.Mvvm, with no UI framework: the window (`MainViewModel`) with its sections for downloads, locations, plugins, accounts and settings, a job with its files and their parts, adding links, a plugin's questions and Naqel's own confirmations. They follow the events and list everything again after falling behind, so they show this computer's Naqel or a server's the same way. What they need from the desktop, `IDesktopServices`, is the UI thread, a folder picker, the browser and notifications.
+- **Settings as inputs:** a plugin's settings and a storage kind's are shown by their definitions, as text, a hidden secret, a number, a switch or a choice. A secret is never shown back: its input says whether one is kept, and leaving it empty keeps it.
+- **The app** in `Naqel.Desktop` is Avalonia 12 with the Fluent theme, in light and dark. It starts Naqel in-process on its data folder (Naqel's folder in the user's local application data, or `--data`), shows its window, and keeps a tray icon: closing the window hides it while the jobs go on, and the tray brings it back, pauses or resumes everything, or quits. Links on the command line open in the dialog for adding links. A lock file keeps a second app from running on the same data folder.
+- **Dialogs** are part of the window, not windows of their own: adding links, a plugin's question, and confirming before what can't be undone, such as deleting a job's files.
+- **Tests:** the view models run on a real Naqel with a UI thread of the tests' own; the window renders headless through Skia, and its tests save screenshots of what they checked.
 
 ## 7. How a link becomes a job
 
@@ -308,7 +320,7 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 2. **Storage (done).** `IStorage` and the generic storage resolvers in `Naqel.Core`, tested against a fake storage service; storage locations in the manager.
 3. **Plugin host (done).** The catalog with NuGet sources, manifests, a load context per plugin, ordering, plugin settings, accounts and asking the user. The protocol packages install and load as plugins.
 4. **Contracts, application and data (done).** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
-5. **Desktop.** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows, macOS and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links with format choices, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers.
+5. **Desktop (5a done).** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows, macOS and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links with format choices, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers. 5a built the view models and the window with everything in it, the tray and the folder picker. 5b follows: the system's own notifications, starting with the system, one app that takes over links from a second start, and opening `magnet:` links and `.torrent` files. Format choices come with content kinds in phase 10.
 6. **Server.** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image.
 7. **Web UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server.
 8. **Desktop connected to a server.** Server connections and the connection switcher in the desktop app, through `Naqel.Client`, with version checks.

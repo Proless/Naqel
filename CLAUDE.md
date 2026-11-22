@@ -15,7 +15,8 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `src/Naqel.Application` | `NaqelApp`: the contracts in-process, on the manager, the plugins and the database, in one data folder |
 | `src/Naqel.Data` | The database: SQLite through EF Core with migrations, secrets encrypted with data protection |
 | `src/Naqel.Client` | Planned: the contracts over the server's API |
-| `src/Naqel.Presentation`, `Naqel.Desktop` | Planned: the desktop UI's view models, and the desktop app with an Avalonia UI |
+| `src/Naqel.Presentation` | The desktop UI's view models, on the contracts and CommunityToolkit.Mvvm, with no UI framework |
+| `src/Naqel.Desktop` | The desktop app (assembly `Naqel`): Avalonia 12, the window, dialogs and tray, running `NaqelApp` in-process |
 | `src/Naqel.Server`, `Naqel.Web` | Planned: the server (REST API, SignalR), and its Vue.js web UI |
 | `plugins/Naqel.Http.Plugin` | Naqel.Http as a plugin for the app; packs with `-p:PackPlugins=true` |
 | `samples/Naqel.Samples` | Console sample against real public servers |
@@ -24,6 +25,8 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `tests/Naqel.Core.Tests` | Tests for both libraries: net10.0 (net8.0 build) and net48 (netstandard2.0 build) |
 | `tests/Naqel.Manager.Tests` | The manager with fake engines, Naqel's engine with real files, the plugin host and catalog |
 | `tests/Naqel.Application.Tests` | The app through its contracts on a real database, the database's stores, the contracts' JSON |
+| `tests/Naqel.Presentation.Tests` | The view models on a real `NaqelApp`, with a UI thread of the tests' own |
+| `tests/Naqel.Desktop.Tests` | The window rendered headless through Skia; saves screenshots to its output's `screenshots` folder |
 | `tests/Naqel.TestPlugin` | A plugin the host's tests load from a folder, never referenced directly |
 | `tests/Naqel.Soak` | Long runs against real servers, net10.0 and net48 |
 | `docs/architecture.md` | The plan for the app: plugin kinds, contracts, engines, phases |
@@ -38,6 +41,7 @@ dotnet test --project tests/Naqel.Core.Tests -f net10.0 -p:NaqelTarget=netstanda
 dotnet pack Naqel.slnx -c Release -o artifacts
 dotnet run --project samples/Naqel.Samples -- all
 dotnet run --project samples/Naqel.ConsoleHost -- <links> --to ./downloads
+dotnet run --project src/Naqel.Desktop -- [<links>] [--data <folder>]
 dotnet pack plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 dotnet run --project samples/Naqel.ConsoleHost -- plugins install Naqel.Http.Plugin --source feed
 pwsh tools/Sync-PublicApi.ps1
@@ -78,6 +82,8 @@ The plan is [docs/architecture.md](docs/architecture.md); its phases, in order:
 - [x] 3. Plugin host: the catalog with NuGet sources, manifests, a load context per plugin, ordering, plugin settings, accounts and asking the user.
 - [x] 4. Contracts, application and data: `Naqel.Contracts` with every operation and event, `Naqel.Application` implementing it, `Naqel.Data` with EF Core and SQLite.
 - [ ] 5. Desktop: `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows, macOS and Linux, tray, notifications, link handling and file pickers.
+  - [x] 5a. The view models and the window: downloads with per-part progress and limits, adding links, locations, plugins, accounts, settings, questions, the tray and the folder picker.
+  - [ ] 5b. The system's notifications, starting with the system, one app that takes over links from a second start, `magnet:` and `.torrent` registration.
 - [ ] 6. Server: `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image.
 - [ ] 7. Web UI: `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description.
 - [ ] 8. Desktop connected to a server, through `Naqel.Client`, with version checks.

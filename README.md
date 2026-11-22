@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows, macOS and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server, a NAS or Docker. The desktop app works on its own, and can also connect to a Naqel Server and manage it. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent.
 
-> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The app's core runs from the console: jobs, storage locations, plugins from a catalog, accounts and settings, kept in a database. The desktop app and the server come next; [the architecture plan](docs/architecture.md) describes them and the order they'll be built in.
+> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database; its integration with the system comes next, then the server; [the architecture plan](docs/architecture.md) describes them and the order they'll be built in.
 
 ## What Naqel will do
 
@@ -53,10 +53,11 @@ They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything net
 | `src/Naqel.Core`, `src/Naqel.Http` | The libraries |
 | `src/Naqel.Plugins`, `src/Naqel.Manager` | The app's plugin contracts, and its job manager with Naqel's own engine, the plugin host and the plugin catalog |
 | `src/Naqel.Contracts`, `src/Naqel.Application`, `src/Naqel.Data` | Everything the UIs can do and the events they hear, implemented in-process on the manager and a SQLite database |
+| `src/Naqel.Presentation`, `src/Naqel.Desktop` | The desktop app: its view models, and its Avalonia UI for Windows, macOS and Linux |
 | `plugins/Naqel.Http.Plugin` | HTTP and HTTPS as a plugin for the app |
 | `samples/Naqel.Samples` | A console app that uses the libraries against real servers |
 | `samples/Naqel.ConsoleHost` | A console app that runs Naqel with real links through its contracts, on installed plugins |
-| `tests` | Unit and property-based tests of the libraries, the manager and the app, and a soak test against real servers |
+| `tests` | Unit and property-based tests of the libraries, the manager and the app, headless tests of the desktop window, and a soak test against real servers |
 | `docs/architecture.md` | The plan for the desktop app, the server and plugins |
 | `docs/design.md` | How the libraries work and why |
 
@@ -67,6 +68,18 @@ Requires the .NET 10 SDK or later.
 ```bash
 dotnet build
 dotnet test
+```
+
+To run the desktop app, which keeps its data in Naqel's folder in your local application data:
+
+```bash
+dotnet run --project src/Naqel.Desktop
+```
+
+It starts without plugins; HTTP links need the HTTP plugin, which isn't on NuGet yet. Pack it into a folder, add the folder as a plugin source in the settings, install it from the Plugins section, and restart Naqel:
+
+```bash
+dotnet pack plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 ```
 
 Tests run on Microsoft.Testing.Platform, on .NET 10 against the net8.0 build and, on Windows, on .NET Framework 4.8 against the netstandard2.0 build. Besides examples, they include property-based tests (with CsCheck) that generate transfers with random faults and cancellations; a failure prints the seed to replay it. To test the netstandard2.1 build, which no current runtime picks by itself:
