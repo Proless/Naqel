@@ -11,4 +11,20 @@ namespace Naqel.Plugins;
 /// <param name="Done">Whether all of it was moved</param>
 /// <param name="Location">Where it ended up once done, such as a file path or a URL, as
 /// <see cref="TransferResult.Location"/> says</param>
-public sealed record JobFile(string Path, string Name, long? Length, long Transferred, bool Done, string? Location = null);
+public sealed record JobFile(string Path, string Name, long? Length, long Transferred, bool Done, string? Location = null)
+{
+    /// <summary>
+    /// The parts it moves over connections of their own while it's being transferred, for showing each part's
+    /// progress; empty when it isn't, or when its engine doesn't say.
+    /// </summary>
+    public IReadOnlyList<JobPart> Parts { get; init; } = [];
+}
+
+/// <summary>
+/// One part of a file being transferred, moved over a connection of its own.
+/// </summary>
+/// <param name="Start">Where in the file it starts</param>
+/// <param name="Length">How many bytes it has, or <c>null</c> for the rest of a file of unknown length</param>
+/// <param name="Transferred">The bytes of it moved so far</param>
+/// <param name="State">Whether it waits, runs, retries or is done</param>
+public sealed record JobPart(long Start, long? Length, long Transferred, PartState State);

@@ -75,7 +75,11 @@ public sealed class DatabaseTests : IAsyncLifetime
             Transferred = 500,
             Total = 1_000,
             Rate = 12.5,
-            Files = [new JobFile("a b.bin", "a b.bin", 1_000, 500, Done: false), new JobFile("c.bin", "c.bin", null, 0, Done: true, "/downloads/c.bin")]
+            Files =
+            [
+                new JobFile("a b.bin", "a b.bin", 1_000, 500, Done: false) { Parts = [new JobPart(0, 500, 500, PartState.Done), new JobPart(500, 500, 0, PartState.Waiting)] },
+                new JobFile("c.bin", "c.bin", null, 0, Done: true, "/downloads/c.bin")
+            ]
         },
         Limits = new JobLimits { MaxBytesPerSecond = 2_048, MaxConnections = 2 },
         Labels = new HashSet<string>(["video", "later"], StringComparer.Ordinal),
@@ -87,13 +91,17 @@ public sealed class DatabaseTests : IAsyncLifetime
     private static readonly HashSet<string> NoLabels = [];
     private static readonly Dictionary<string, string> NoData = [];
     private static readonly JobFile[] NoFiles = [];
+    private static readonly JobPart[] NoParts = [];
+
+    private static IEnumerable<(JobFile File, string Parts)> Shape(IEnumerable<JobFile> files) =>
+        files.Select(file => (file with { Parts = NoParts }, string.Join("; ", file.Parts)));
 
     private static void AssertSame(JobInfo expected, JobInfo actual)
     {
         Assert.Equal(expected with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData },
             actual with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData });
         Assert.Equal(expected.Progress with { Files = NoFiles }, actual.Progress with { Files = NoFiles });
-        Assert.Equal(expected.Progress.Files, actual.Progress.Files);
+        Assert.Equal(Shape(expected.Progress.Files), Shape(actual.Progress.Files));
         Assert.Equal(expected.Labels.Order(), actual.Labels.Order());
         Assert.Equal(expected.Data, actual.Data);
     }

@@ -49,7 +49,7 @@ internal sealed class NaqelJob : IEngineJob
     public async Task PauseAsync(CancellationToken cancellationToken)
     {
         await StopAsync().ConfigureAwait(false);
-        Report(_snapshot with { State = JobState.Paused, Rate = 0 });
+        Report(Stopped(_snapshot) with { State = JobState.Paused });
     }
 
     public Task ResumeAsync(CancellationToken cancellationToken)
@@ -213,7 +213,7 @@ internal sealed class NaqelJob : IEngineJob
                 {
                     result = await operation.RunAsync(new InlineProgress(progress =>
                     {
-                        files[index] = files[index] with { Transferred = progress.Transferred, Length = progress.Total ?? files[index].Length };
+                        files[index] = files[index] with { Transferred = progress.Transferred, Length = progress.Total ?? files[index].Length, Parts = PartsOf(progress) };
                         Report(Summarize(files, JobState.Transferring, progress.CurrentRate));
                     }), token).ConfigureAwait(false);
                 }
@@ -225,7 +225,7 @@ internal sealed class NaqelJob : IEngineJob
                     }
                 }
 
-                files[index] = files[index] with { Transferred = result.Transferred, Length = result.Transferred, Done = true, Location = result.Location };
+                files[index] = files[index] with { Transferred = result.Transferred, Length = result.Transferred, Done = true, Location = result.Location, Parts = [] };
                 done[item.Path] = new FinishedFile(result.Transferred, result.Location);
                 await State.SetAsync(Id, DoneKey, JsonSerializer.Serialize(done), token).ConfigureAwait(false);
                 Report(Summarize(files, JobState.Transferring, rate: 0));
@@ -239,7 +239,7 @@ internal sealed class NaqelJob : IEngineJob
         }
         catch (Exception ex)
         {
-            Report(_snapshot with { State = JobState.Failed, Rate = 0, Error = JobError.From(ex) });
+            Report(Stopped(_snapshot) with { State = JobState.Failed, Error = JobError.From(ex) });
         }
     }
 
@@ -259,6 +259,13 @@ internal sealed class NaqelJob : IEngineJob
         }
         return [];
     }
+
+    // A job that stopped moves nothing, over no part
+    private static JobSnapshot Stopped(JobSnapshot snapshot) =>
+        snapshot with { Rate = 0, Files = [.. snapshot.Files.Select(file => file.Parts.Count == 0 ? file : file with { Parts = [] })] };
+
+    private static JobPart[] PartsOf(TransferProgress progress) =>
+        [.. progress.Parts.Select(part => new JobPart(part.Range.Start, part.Range.Length, part.Transferred, part.State))];
 
     private void Report(JobSnapshot snapshot)
     {

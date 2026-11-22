@@ -169,6 +169,36 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_file_moving_over_several_connections_shows_its_parts_until_it_stops()
+    {
+        Slow("big.bin", 200_000);
+        var manager = await StartAsync(new TransferOptions
+        {
+            MaxConnections = 4,
+            BufferSize = 1_000,
+            MinSplitPartSize = 1_000,
+            ProgressInterval = TimeSpan.FromMilliseconds(10),
+            Retry = new RetryPolicy { MaxRetries = 0 }
+        });
+        var job = await manager.AddAsync(new Uri("slow:big.bin"), Output, cancellationToken: Token);
+
+        var running = await EventuallyAsync(manager, job.Id, job => job.Progress.Files is [{ Parts.Count: 4 }], "the file was split into its parts");
+        var parts = running.Progress.Files[0].Parts;
+        Assert.Equal(0, parts[0].Start);
+        Assert.Equal(200_000, parts.Sum(part => part.Length));
+        Assert.Contains(parts, part => part.State == PartState.Running);
+
+        await manager.PauseAsync(job.Id, Token);
+        await StateAsync(manager, job.Id, JobState.Paused);
+        await Task.Delay(50, Token);
+        Assert.Empty(manager.Find(job.Id)!.Progress.Files[0].Parts);
+
+        await manager.ResumeAsync(job.Id, Token);
+        var done = await StateAsync(manager, job.Id, JobState.Completed);
+        Assert.Empty(done.Progress.Files[0].Parts);
+    }
+
+    [Fact]
     public async Task After_a_restart_a_job_continues_from_its_checkpoint_and_skips_finished_files()
     {
         var first = Slow("a.bin", 5_000, seed: 1, delayMs: 0);

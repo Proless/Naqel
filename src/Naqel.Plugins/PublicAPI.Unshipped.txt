@@ -395,3 +395,23 @@ Naqel.Plugins.PluginManifest.Description.get -> string?
 Naqel.Plugins.IAccounts.OfService(string! service) -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.AccountInfo!>!
 Naqel.Plugins.IPluginRegistry.AddCompletionStep(Naqel.Plugins.ICompletionStep! completionStep) -> void
 Naqel.Plugins.IPluginSettings.GetValue(string! key) -> string?
+Naqel.Plugins.JobPart.Transferred.get -> long
+Naqel.Plugins.JobPart.State.get -> Naqel.PartState
+Naqel.Plugins.JobPart.Length.get -> long?
+Naqel.Plugins.JobPart.Start.get -> long
+Naqel.Plugins.JobPart.Transferred.init -> void
+Naqel.Plugins.JobPart.Length.init -> void
+Naqel.Plugins.JobPart.State.init -> void
+Naqel.Plugins.JobPart.Start.init -> void
+Naqel.Plugins.JobPart
+override Naqel.Plugins.JobPart.ToString() -> string!
+static Naqel.Plugins.JobPart.operator !=(Naqel.Plugins.JobPart? left, Naqel.Plugins.JobPart? right) -> bool
+static Naqel.Plugins.JobPart.operator ==(Naqel.Plugins.JobPart? left, Naqel.Plugins.JobPart? right) -> bool
+override Naqel.Plugins.JobPart.GetHashCode() -> int
+override Naqel.Plugins.JobPart.Equals(object? obj) -> bool
+Naqel.Plugins.JobPart.Equals(Naqel.Plugins.JobPart? other) -> bool
+Naqel.Plugins.JobPart.<Clone>$() -> Naqel.Plugins.JobPart!
+Naqel.Plugins.JobPart.Deconstruct(out long Start, out long? Length, out long Transferred, out Naqel.PartState State) -> void
+Naqel.Plugins.JobFile.Parts.init -> void
+Naqel.Plugins.JobFile.Parts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobPart!>!
+Naqel.Plugins.JobPart.JobPart(long Start, long? Length, long Transferred, Naqel.PartState State) -> void

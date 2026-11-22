@@ -21,12 +21,23 @@ public sealed class ContractJsonTests
         Engine = "naqel",
         State = JobState.NeedsAttention,
         Added = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero),
-        Progress = new JobSnapshot { Transferred = 5, Total = 10, Files = [new JobFile("", "a.bin", 10, 5, Done: false)] },
+        Progress = new JobSnapshot
+        {
+            Transferred = 5,
+            Total = 10,
+            Files = [new JobFile("", "a.bin", 10, 5, Done: false) { Parts = [new JobPart(0, 5, 5, PartState.Done), new JobPart(5, null, 0, PartState.Running)] }]
+        },
         Limits = new JobLimits { MaxConnections = 2 },
         Labels = new HashSet<string>(["video"]),
         Data = new Dictionary<string, string> { ["k"] = "v" },
         Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true)
     };
+
+    // A record compares its lists by reference, so a file is compared apart from its parts
+    private static readonly JobPart[] NoParts = [];
+
+    private static IEnumerable<(JobFile File, string Parts)> Shape(IEnumerable<JobFile> files) =>
+        files.Select(file => (file with { Parts = NoParts }, string.Join("; ", file.Parts)));
 
     [Fact]
     public void A_job_comes_back_whole()
@@ -36,7 +47,7 @@ public sealed class ContractJsonTests
         Assert.Equal(Job.Id, back.Id);
         Assert.Equal(Job.Reference, back.Reference);
         Assert.Equal(JobState.NeedsAttention, back.State);
-        Assert.Equal(Job.Progress.Files, back.Progress.Files);
+        Assert.Equal(Shape(Job.Progress.Files), Shape(back.Progress.Files));
         Assert.Equal(Job.Limits, back.Limits);
         Assert.Equal(["video"], back.Labels);
         Assert.Equal("v", back.Data["k"]);
