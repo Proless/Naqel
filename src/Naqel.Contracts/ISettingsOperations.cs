@@ -26,6 +26,9 @@ public sealed record NaqelSettings
     /// <summary>How many jobs may transfer at once.</summary>
     public int MaxActiveJobs { get; init; } = 3;
 
+    /// <summary>How many connections a new job uses at most, unless it says otherwise.</summary>
+    public int ConnectionsPerJob { get; init; } = 4;
+
     /// <summary>The most bytes per second all jobs together may transfer, or 0 for no limit.</summary>
     public long MaxBytesPerSecond { get; init; }
 

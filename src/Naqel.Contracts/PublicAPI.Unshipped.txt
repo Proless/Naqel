@@ -394,3 +394,5 @@ Naqel.Contracts.NaqelSettings.DefaultDestination.get -> System.Uri?
 Naqel.Contracts.SettingsChanged.Settings.get -> Naqel.Contracts.NaqelSettings!
 Naqel.Contracts.PluginPackage.Id.get -> string!
 Naqel.Contracts.PluginPackage.Id.init -> void
+Naqel.Contracts.NaqelSettings.ConnectionsPerJob.get -> int
+Naqel.Contracts.NaqelSettings.ConnectionsPerJob.init -> void

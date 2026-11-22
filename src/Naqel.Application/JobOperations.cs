@@ -21,7 +21,13 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         var destination = request.Destination ?? app.CurrentSettings.DefaultDestination
             ?? throw Errors.Invalid("The job has no destination, and there's no default destination");
         CheckDestination(destination);
-        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, request.Limits, cancellationToken).ConfigureAwait(false);
+        // A job that doesn't say how many connections it may use gets the setting's, kept with it
+        var limits = request.Limits ?? JobLimits.None;
+        if (limits.MaxConnections == null)
+        {
+            limits = limits with { MaxConnections = app.CurrentSettings.ConnectionsPerJob };
+        }
+        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, cancellationToken).ConfigureAwait(false);
     });
 
     public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>

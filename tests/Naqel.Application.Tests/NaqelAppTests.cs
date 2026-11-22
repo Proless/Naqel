@@ -164,6 +164,23 @@ public sealed class NaqelAppTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_job_that_doesnt_say_how_many_connections_it_uses_gets_the_settings_and_keeps_them()
+    {
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var plain = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = ToDownloads, Limits = new JobLimits { MaxBytesPerSecond = 10 } }, Token);
+        var own = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/b.txt", "b"))) { Destination = ToDownloads, Limits = new JobLimits { MaxConnections = 1 } }, Token);
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { ConnectionsPerJob = 0 }, Token)));
+        await naqel.Settings.SetAsync(new NaqelSettings { ConnectionsPerJob = 8 }, Token);
+        var later = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/c.txt", "c"))) { Destination = ToDownloads }, Token);
+
+        Assert.Equal((4, 10L), (plain.Limits.MaxConnections, plain.Limits.MaxBytesPerSecond));
+        Assert.Equal(1, own.Limits.MaxConnections);
+        Assert.Equal(8, later.Limits.MaxConnections);
+        Assert.Equal(4, (await naqel.Jobs.GetAsync(plain.Id, Token)).Limits.MaxConnections);
+    }
+
+    [Fact]
     public async Task What_cant_be_done_fails_with_a_code_that_says_why()
     {
         var naqel = await StartAsync();

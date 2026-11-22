@@ -14,6 +14,10 @@ internal sealed class SettingsOperations(NaqelApp app) : ISettingsOperations
         {
             throw Errors.Invalid("At least one job needs to be able to run");
         }
+        if (settings.ConnectionsPerJob <= 0)
+        {
+            throw Errors.Invalid("A job needs at least one connection");
+        }
         if (settings.MaxBytesPerSecond < 0)
         {
             throw Errors.Invalid("A limit can't be negative");

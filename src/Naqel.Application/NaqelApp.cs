@@ -203,6 +203,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     {
         var store = Database.Settings;
         await store.SetAsync(SettingsScope, "maxActiveJobs", settings.MaxActiveJobs.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "connectionsPerJob", settings.ConnectionsPerJob.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources), secret: false, cancellationToken).ConfigureAwait(false);
@@ -300,6 +301,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         if (values.TryGetValue("maxActiveJobs", out var maxActiveJobs) && int.TryParse(maxActiveJobs, System.Globalization.CultureInfo.InvariantCulture, out var jobs) && jobs > 0)
         {
             settings = settings with { MaxActiveJobs = jobs };
+        }
+        if (values.TryGetValue("connectionsPerJob", out var perJob) && int.TryParse(perJob, System.Globalization.CultureInfo.InvariantCulture, out var connections) && connections > 0)
+        {
+            settings = settings with { ConnectionsPerJob = connections };
         }
         if (values.TryGetValue("maxBytesPerSecond", out var maxBytes) && long.TryParse(maxBytes, System.Globalization.CultureInfo.InvariantCulture, out var bytes) && bytes >= 0)
         {
