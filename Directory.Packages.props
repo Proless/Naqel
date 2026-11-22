@@ -31,6 +31,11 @@
 		<PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
 	</ItemGroup>
 
+	<!-- The desktop app: its UI, and the view models under it -->
+	<ItemGroup Label="Desktop">
+		<PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+	</ItemGroup>
+
 	<ItemGroup Label="Build">
 		<PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.0.0" />
 	</ItemGroup>
