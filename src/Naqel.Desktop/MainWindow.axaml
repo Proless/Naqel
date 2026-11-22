@@ -1,0 +1,84 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Naqel.Presentation"
+        xmlns:views="using:Naqel.Desktop.Views"
+        xmlns:local="using:Naqel.Desktop"
+        x:Class="Naqel.Desktop.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Naqel" Width="1120" Height="720" MinWidth="760" MinHeight="500"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:JobsViewModel"><views:JobsView /></DataTemplate>
+        <DataTemplate DataType="vm:LocationsViewModel"><views:LocationsView /></DataTemplate>
+        <DataTemplate DataType="vm:PluginsViewModel"><views:PluginsView /></DataTemplate>
+        <DataTemplate DataType="vm:AccountsViewModel"><views:AccountsView /></DataTemplate>
+        <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
+    </Window.DataTemplates>
+
+    <Panel>
+        <!-- Until Naqel has started, or when it couldn't -->
+        <StackPanel x:Name="Starting" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+            <Image x:Name="Logo" Width="64" Height="64" />
+            <TextBlock x:Name="StartingText" Text="Starting Naqel…" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="480" TextAlignment="Center" />
+        </StackPanel>
+
+        <DockPanel x:Name="Main" IsVisible="False">
+            <Border DockPanel.Dock="Left" Width="200" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="20,22,20,18">
+                        <Image x:Name="SideLogo" Width="28" Height="28" />
+                        <TextBlock Text="Naqel" Classes="h1" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="20" Spacing="2">
+                        <TextBlock Text="{Binding Jobs.RunningCount, StringFormat='{}{0} running'}" Classes="dim small" />
+                        <TextBlock Text="{Binding Jobs.TotalRateText}" Classes="small" />
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}" Background="Transparent" Margin="8,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:Section">
+                                <TextBlock Text="{Binding Title}" Margin="6,6" FontSize="14" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <ContentControl Content="{Binding Section.Content}" Margin="28,22,28,20" />
+        </DockPanel>
+
+        <!-- A plugin's question -->
+        <Border Classes="overlay" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Classes="dialog" Width="460" DataContext="{Binding Question}">
+                <StackPanel x:DataType="vm:QuestionViewModel" Spacing="12">
+                    <TextBlock Text="{Binding Title}" Classes="h2" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding JobName, StringFormat='About {0}'}" Classes="dim" IsVisible="{Binding JobName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Image Source="{Binding Image, Converter={x:Static local:Converters.Image}}" IsVisible="{Binding HasImage}" MaxHeight="160" HorizontalAlignment="Left" />
+                    <Button Content="Open the page" Command="{Binding OpenUrlCommand}" IsVisible="{Binding HasUrl}" />
+                    <TextBox Text="{Binding Answer}" IsVisible="{Binding NeedsText}" PlaceholderText="Your answer" />
+                    <TextBox Text="{Binding Answer}" IsVisible="{Binding NeedsSecret}" PasswordChar="●" PlaceholderText="Password" />
+                    <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Answer}" IsVisible="{Binding NeedsChoice}" HorizontalAlignment="Stretch" />
+                    <TextBlock Text="{Binding Error}" Classes="error" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="Decline" Command="{Binding DeclineCommand}" />
+                        <Button Content="OK" Classes="accent" Command="{Binding SubmitCommand}" IsDefault="True" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- Naqel's own confirmations -->
+        <Border Classes="overlay" IsVisible="{Binding Confirmation, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Classes="dialog" Width="420" DataContext="{Binding Confirmation}">
+                <StackPanel x:DataType="vm:ConfirmationViewModel" Spacing="14">
+                    <TextBlock Text="{Binding Title}" Classes="h2" />
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Command="{Binding NoCommand}" IsCancel="True" />
+                        <Button Content="Yes" Classes="accent" Command="{Binding YesCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Panel>
+</Window>

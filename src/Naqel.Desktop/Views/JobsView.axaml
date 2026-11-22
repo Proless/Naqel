@@ -1,0 +1,142 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Naqel.Presentation"
+             x:Class="Naqel.Desktop.Views.JobsView"
+             x:DataType="vm:JobsViewModel">
+    <Panel>
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                <TextBlock Text="Downloads" Classes="h1" VerticalAlignment="Center" Margin="0,0,20,0" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="Pause all" Command="{Binding PauseAllCommand}" />
+                    <Button Content="Resume all" Command="{Binding ResumeAllCommand}" />
+                    <Button Content="Clear completed" Command="{Binding RemoveCompletedCommand}" />
+                    <Button Content="Add links" Classes="accent" Command="{Binding AddCommand}" />
+                </StackPanel>
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Error}" Classes="error" Margin="0,0,0,8"
+                       IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+            <!-- The selected job's details -->
+            <Border DockPanel.Dock="Bottom" Classes="panel" Margin="0,12,0,0" IsVisible="{Binding HasSelection}" MaxHeight="300">
+                <ContentControl Content="{Binding Selected}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:JobViewModel">
+                            <Grid ColumnDefinitions="*,24,280">
+                                <ScrollViewer Grid.Column="0">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Text="{Binding Name}" Classes="h2" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Job.Reference}" Classes="dim small" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ErrorText}" Classes="error" IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        <ItemsControl ItemsSource="{Binding Files}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:FileViewModel">
+                                                    <StackPanel Spacing="4" Margin="0,4">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" Classes="dim small" />
+                                                        </Grid>
+                                                        <ProgressBar Value="{Binding Fraction}" Maximum="1" />
+                                                        <TextBlock Text="{Binding Location}" Classes="dim small" TextTrimming="CharacterEllipsis"
+                                                                   IsVisible="{Binding Location, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                        <TextBlock Text="{Binding PartsText}" Classes="dim small" IsVisible="{Binding Parts.Count}" />
+                                                        <ItemsControl ItemsSource="{Binding Parts}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="vm:PartViewModel">
+                                                                    <ProgressBar Classes="part" Value="{Binding Fraction}" Maximum="1" Margin="0,2,6,2" ToolTip.Tip="{Binding Text}" />
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                                <StackPanel Grid.Column="2" Spacing="8">
+                                    <TextBlock Text="Limits" Classes="h2" />
+                                    <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto">
+                                        <TextBlock Text="Speed (KB/s)" Classes="dim small" />
+                                        <TextBlock Grid.Column="2" Text="Connections" Classes="dim small" />
+                                        <TextBox Grid.Row="1" Text="{Binding LimitText}" PlaceholderText="No limit" />
+                                        <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding ConnectionsText}" PlaceholderText="Default" />
+                                    </Grid>
+                                    <Button Content="Apply limits" Command="{Binding ApplyLimitsCommand}" />
+                                    <TextBlock Text="{Binding Error}" Classes="error small" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Classes="dim small" Text="{Binding Job.Destination, StringFormat='Saves to {0}'}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </Border>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0" IsVisible="{Binding HasSelection}">
+                <Button Content="Remove" Command="{Binding RemoveCommand}" />
+                <Button Content="Remove and delete files" Command="{Binding RemoveWithDataCommand}" />
+            </StackPanel>
+
+            <Panel>
+                <TextBlock Text="No downloads yet. Add links to start." Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding !Jobs.Count}" />
+                <ListBox ItemsSource="{Binding Jobs}" SelectedItem="{Binding Selected}" IsVisible="{Binding Jobs.Count}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:JobViewModel">
+                            <Grid ColumnDefinitions="*,220,100,90,96" Margin="2,4">
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding StateText}" Classes="dim small" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                    <ProgressBar Value="{Binding Fraction}" Maximum="1" IsIndeterminate="{Binding IsSizeUnknown}" />
+                                    <TextBlock Text="{Binding SizeText}" Classes="dim small" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding RateText}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="3" Text="{Binding RemainingText}" Classes="dim" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                <Panel Grid.Column="4" HorizontalAlignment="Right">
+                                    <Button Content="Pause" Command="{Binding PauseCommand}" IsVisible="{Binding CanPause}" />
+                                    <Button Content="Resume" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}" />
+                                </Panel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Panel>
+        </DockPanel>
+
+        <!-- Adding links -->
+        <Border Classes="overlay" Margin="-28,-22,-28,-20" IsVisible="{Binding AddLinks, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Classes="dialog" Width="560" DataContext="{Binding AddLinks}">
+                <StackPanel x:DataType="vm:AddLinksViewModel" Spacing="12">
+                    <TextBlock Text="Add links" Classes="h2" />
+                    <TextBox Text="{Binding Links}" AcceptsReturn="True" TextWrapping="NoWrap" Height="140" PlaceholderText="One link per line" />
+                    <TextBlock Text="Save to" Classes="dim small" />
+                    <Grid ColumnDefinitions="*,8,Auto">
+                        <ComboBox ItemsSource="{Binding Destinations}" SelectedItem="{Binding Destination}" HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DestinationChoice">
+                                    <TextBlock Text="{Binding Title}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="2" Content="Choose folder…" Command="{Binding PickFolderCommand}" IsVisible="{Binding CanPickFolder}" />
+                    </Grid>
+                    <TextBox Text="{Binding Labels}" PlaceholderText="Labels, separated by commas" />
+                    <ItemsControl ItemsSource="{Binding Problems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" Classes="error small" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+                        <Button Content="Start" Classes="accent" Command="{Binding StartCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Panel>
+</UserControl>

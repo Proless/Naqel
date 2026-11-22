@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Naqel.Presentation"
+             xmlns:c="using:Naqel.Contracts"
+             xmlns:local="using:Naqel.Desktop"
+             x:Class="Naqel.Desktop.Views.PluginsView"
+             x:DataType="vm:PluginsViewModel">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Plugins" Classes="h1" Margin="0,0,0,6" />
+        <TextBlock DockPanel.Dock="Top" Text="Protocols, sites and services Naqel supports through plugins." Classes="dim" Margin="0,0,0,14" />
+        <Border DockPanel.Dock="Top" Classes="panel" Margin="0,0,0,12" IsVisible="{Binding RestartNeeded}">
+            <TextBlock Text="Restart Naqel to finish installing or removing plugins." />
+        </Border>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Error}" Classes="error" Margin="0,0,0,8"
+                   IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <!-- The catalog -->
+        <Border DockPanel.Dock="Bottom" Classes="panel" Margin="0,14,0,0" MaxHeight="240">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,8,Auto" Margin="0,0,0,8">
+                    <TextBox Text="{Binding Query}" PlaceholderText="Search the catalog" />
+                    <Button Grid.Column="2" Content="Search" Command="{Binding SearchCommand}" IsDefault="True" />
+                </Grid>
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Found}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="c:PluginPackage">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                                    <StackPanel>
+                                        <TextBlock>
+                                            <Run Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <Run Text="{Binding Version}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Description}" Classes="dim small" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Install" IsEnabled="{Binding Compatible}"
+                                            Command="{Binding $parent[UserControl].((vm:PluginsViewModel)DataContext).InstallCommand}" CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Grid ColumnDefinitions="*,24,320">
+            <Panel>
+                <TextBlock Text="No plugins installed. Search the catalog to add some, such as HTTP." Classes="dim" TextWrapping="Wrap"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Plugins.Count}" />
+                <ListBox ItemsSource="{Binding Plugins}" SelectedItem="{Binding Selected}" IsVisible="{Binding Plugins.Count}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="c:PluginInfo">
+                            <StackPanel Margin="2,4" Spacing="2">
+                                <TextBlock>
+                                    <Run Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <Run Text="{Binding Version}" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding Converter={x:Static local:Converters.PluginStatus}}" Classes="dim small" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Panel>
+            <Border Grid.Column="2" Classes="panel" VerticalAlignment="Top" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{Binding Selected.Name}" Classes="h2" />
+                    <TextBlock Text="{Binding Selected.Description}" Classes="dim" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Settings}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="Remove" Command="{Binding RemoveCommand}" />
+                        <Button Content="Save settings" Classes="accent" Command="{Binding SaveSettingsCommand}" IsVisible="{Binding Settings.Count}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

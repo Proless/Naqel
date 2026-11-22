@@ -1,0 +1,29 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Naqel.Presentation"
+             x:Class="Naqel.Desktop.App"
+             Name="Naqel"
+             RequestedThemeVariant="Default">
+    <!-- A plugin's setting as an input of its kind, wherever settings are shown -->
+    <Application.DataTemplates>
+        <DataTemplate DataType="vm:SettingEditorViewModel">
+            <StackPanel Spacing="4" Margin="0,0,0,6">
+                <TextBlock Text="{Binding Title}" Classes="dim small" IsVisible="{Binding !IsBoolean}" />
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsText}">
+                    <TextBox Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" />
+                    <Button Grid.Column="1" Content="Browse…" Margin="8,0,0,0" Command="{Binding BrowseCommand}" IsVisible="{Binding CanBrowse}" />
+                </Grid>
+                <TextBox Text="{Binding Value}" PasswordChar="●" PlaceholderText="{Binding Placeholder}" IsVisible="{Binding IsSecret}" />
+                <CheckBox Content="{Binding Title}" IsChecked="{Binding IsOn}" IsVisible="{Binding IsBoolean}" />
+                <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value}" IsVisible="{Binding IsChoice}" HorizontalAlignment="Stretch" />
+                <TextBlock Text="{Binding Description}" Classes="dim small" TextWrapping="Wrap"
+                           IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </DataTemplate>
+    </Application.DataTemplates>
+
+    <Application.Styles>
+        <FluentTheme />
+        <StyleInclude Source="avares://Naqel/Styles.axaml" />
+    </Application.Styles>
+</Application>
