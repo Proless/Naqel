@@ -1,5 +1,6 @@
+using System.Reactive.Linq;
 using System.Security;
-using CommunityToolkit.Mvvm.ComponentModel;
+using ReactiveUI.SourceGenerators;
 
 namespace Naqel.Presentation;
 
@@ -29,7 +30,8 @@ public interface IDesktopIntegration
 }
 
 /// <summary>
-/// The desktop app's own options, which belong to this computer rather than to the Naqel it shows.
+/// The desktop app's own options, which belong to this computer rather than to the Naqel it shows. Each one takes
+/// effect as it's switched.
 /// </summary>
 public sealed partial class DesktopOptionsViewModel : ViewModel
 {
@@ -42,10 +44,14 @@ public sealed partial class DesktopOptionsViewModel : ViewModel
     public DesktopOptionsViewModel(IDesktopIntegration integration)
     {
         _integration = integration ?? throw new ArgumentNullException(nameof(integration));
-        _applying = true;
         StartsWithSystem = integration.StartsWithSystem;
         OpensTorrents = integration.OpensTorrents;
-        _applying = false;
+
+        // Switched by the user, from here on, each goes to the system
+        this.WhenAnyValue(static x => x.StartsWithSystem).Skip(1)
+            .Subscribe(start => Apply(() => _integration.SetStartsWithSystem(start), () => StartsWithSystem = _integration.StartsWithSystem));
+        this.WhenAnyValue(static x => x.OpensTorrents).Skip(1)
+            .Subscribe(open => Apply(() => _integration.SetOpensTorrents(open), () => OpensTorrents = _integration.OpensTorrents));
     }
 
     /// <summary>Whether Naqel can start with the system here.</summary>
@@ -55,18 +61,12 @@ public sealed partial class DesktopOptionsViewModel : ViewModel
     public bool CanOpenTorrents => _integration.CanOpenTorrents;
 
     /// <summary>Whether Naqel starts with the system; changing it changes the system's at once.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial bool StartsWithSystem { get; set; }
 
     /// <summary>Whether magnet links and torrent files open with Naqel; changing it changes the system's at once.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial bool OpensTorrents { get; set; }
-
-    partial void OnStartsWithSystemChanged(bool value) =>
-        Apply(() => _integration.SetStartsWithSystem(value), () => StartsWithSystem = _integration.StartsWithSystem);
-
-    partial void OnOpensTorrentsChanged(bool value) =>
-        Apply(() => _integration.SetOpensTorrents(value), () => OpensTorrents = _integration.OpensTorrents);
 
     // What the system refused shows as an error, and the switch goes back to what the system has
     private void Apply(Action change, Action reread)

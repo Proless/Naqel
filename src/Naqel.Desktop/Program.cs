@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Naqel.Desktop.Integration;
+using ReactiveUI.Avalonia.Reactive;
 
 namespace Naqel.Desktop;
 
@@ -27,7 +28,7 @@ internal static class Program
     }
 
     // Also what the designer and the tests use
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().UseReactiveUI(_ => { }).LogToTrace();
 }
 
 /// <summary>

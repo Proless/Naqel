@@ -1,9 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using System.Reactive.Linq;
 using Naqel.Contracts;
 using Naqel.Plugins;
+using ReactiveUI.Reactive;
+using ReactiveUI.SourceGenerators;
 
 namespace Naqel.Presentation;
 
@@ -13,6 +14,9 @@ namespace Naqel.Presentation;
 public sealed partial class JobViewModel : ViewModel
 {
     private readonly INaqel _naqel;
+    private readonly IObservable<bool> _canPause;
+    private readonly IObservable<bool> _canResume;
+    private readonly IObservable<bool> _canApplyLimits;
 
     /// <summary>
     /// A view of <paramref name="job"/>.
@@ -23,48 +27,60 @@ public sealed partial class JobViewModel : ViewModel
         ArgumentNullException.ThrowIfNull(job);
         Id = job.Id;
         Job = job;
+        LimitText = KilobytesText(job.Limits);
+        ConnectionsText = ConnectionsTextOf(job.Limits);
         Update(job);
+
+        // Both follow the state, which raises their notifications too
+        _canPause = this.WhenAnyValue(static x => x.CanPause);
+        _canResume = this.WhenAnyValue(static x => x.CanResume);
+
+        // The limits as typed: why they can't be applied, or whether they differ from the job's own
+        var typed = this.WhenAnyValue(static x => x.LimitText, static x => x.ConnectionsText, static x => x.Job)
+            .Select(static values => (Parsed: ParseLimits(values.Property1, values.Property2), values.Property3.Limits));
+        _limitsProblemHelper = typed.Select(static typed => typed.Parsed.Problem).ToProperty(this, static x => x.LimitsProblem);
+        _canApplyLimits = typed.Select(static typed => typed.Parsed.Limits is { } limits && limits != typed.Limits);
+
+        ShowErrorsOf(PauseCommand, ResumeCommand, ApplyLimitsCommand);
     }
 
     /// <summary>The job's id.</summary>
     public string Id { get; }
 
     /// <summary>The job as it was last reported.</summary>
-    [ObservableProperty]
+    [Reactive(nameof(Rate))]
     public partial JobInfo Job { get; private set; }
 
     /// <summary>What to call it: its file's name, or the last part of its link.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string Name { get; private set; } = "";
 
     /// <summary>Its state.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StateText), nameof(CanPause), nameof(CanResume), nameof(IsRunning))]
-    [NotifyCanExecuteChangedFor(nameof(PauseCommand), nameof(ResumeCommand))]
+    [Reactive(nameof(StateText), nameof(CanPause), nameof(CanResume), nameof(IsRunning))]
     public partial JobState State { get; private set; }
 
     /// <summary>How far it got, from 0 to 1.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial double Fraction { get; private set; }
 
     /// <summary>Whether its whole size isn't known yet, so its progress can't be shown as a fraction.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial bool IsSizeUnknown { get; private set; }
 
     /// <summary>How much moved, such as 12 MB of 40 MB.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string SizeText { get; private set; } = "";
 
     /// <summary>How fast it moves, or empty.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string RateText { get; private set; } = "";
 
     /// <summary>How long is left, or empty.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string RemainingText { get; private set; } = "";
 
     /// <summary>Why it failed, or <c>null</c>.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string? ErrorText { get; private set; }
 
     /// <summary>How fast it moves, in bytes per second.</summary>
@@ -73,13 +89,20 @@ public sealed partial class JobViewModel : ViewModel
     /// <summary>Its files, with their parts.</summary>
     public ObservableCollection<FileViewModel> Files { get; } = [];
 
-    /// <summary>The job's own speed limit, in KB/s, as typed; empty or 0 for none.</summary>
-    [ObservableProperty]
+    /// <summary>
+    /// The job's own speed limit, in KB/s, as typed; empty or 0 for none. What's typed stays while the job reports
+    /// on, until it's applied.
+    /// </summary>
+    [Reactive]
     public partial string LimitText { get; set; } = "";
 
     /// <summary>The most connections the job may use, as typed; empty for Naqel's default.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string ConnectionsText { get; set; } = "";
+
+    /// <summary>Why the limits as typed can't be applied, or <c>null</c>.</summary>
+    [ObservableAsProperty]
+    public partial string? LimitsProblem { get; }
 
     /// <summary>Its state, as the UI says it.</summary>
     public string StateText => State switch
@@ -104,14 +127,15 @@ public sealed partial class JobViewModel : ViewModel
     public void Update(JobInfo job)
     {
         ArgumentNullException.ThrowIfNull(job);
+        // Limits typed but not applied stay; those that show the job's limits follow them
+        if (LimitText == KilobytesText(Job.Limits) && ConnectionsText == ConnectionsTextOf(Job.Limits))
+        {
+            LimitText = KilobytesText(job.Limits);
+            ConnectionsText = ConnectionsTextOf(job.Limits);
+        }
         Job = job;
         State = job.State;
         ErrorText = job.Error is { } error ? $"{error.Message} ({error.Kind})" : null;
-        if (!IsEditingLimits)
-        {
-            LimitText = job.Limits.MaxBytesPerSecond > 0 ? (job.Limits.MaxBytesPerSecond / 1024).ToString(CultureInfo.CurrentCulture) : "";
-            ConnectionsText = job.Limits.MaxConnections?.ToString(CultureInfo.CurrentCulture) ?? "";
-        }
         UpdateProgress(job.Progress);
     }
 
@@ -130,7 +154,6 @@ public sealed partial class JobViewModel : ViewModel
             : Format.Bytes(progress.Transferred);
         RateText = State == JobState.Transferring ? Format.Rate(progress.Rate) : "";
         RemainingText = State == JobState.Transferring ? Format.Remaining(progress.Transferred, progress.Total, progress.Rate) : "";
-        OnPropertyChanged(nameof(Rate));
 
         // The files keep their view models, so a UI that shows them doesn't start over on every report
         for (var i = 0; i < progress.Files.Count; i++)
@@ -154,42 +177,42 @@ public sealed partial class JobViewModel : ViewModel
         }
     }
 
-    // Typing a limit mustn't be undone by the next report of the job
-    internal bool IsEditingLimits { get; set; }
+    [ReactiveCommand(CanExecute = nameof(_canPause))]
+    private Task PauseAsync() => _naqel.Jobs.PauseAsync(Id);
 
-    partial void OnLimitTextChanged(string value) => IsEditingLimits = true;
+    [ReactiveCommand(CanExecute = nameof(_canResume))]
+    private Task ResumeAsync() => _naqel.Jobs.ResumeAsync(Id);
 
-    partial void OnConnectionsTextChanged(string value) => IsEditingLimits = true;
-
-    [RelayCommand(CanExecute = nameof(CanPause))]
-    private Task PauseAsync() => RunAsync(() => _naqel.Jobs.PauseAsync(Id));
-
-    [RelayCommand(CanExecute = nameof(CanResume))]
-    private Task ResumeAsync() => RunAsync(() => _naqel.Jobs.ResumeAsync(Id));
-
-    /// <summary>Applies the limits as typed.</summary>
-    [RelayCommand]
+    [ReactiveCommand(CanExecute = nameof(_canApplyLimits))]
     private async Task ApplyLimitsAsync()
     {
-        long kilobytes = 0;
-        int connections = 0;
-        if ((LimitText.Length > 0 && !long.TryParse(LimitText, NumberStyles.Integer, CultureInfo.CurrentCulture, out kilobytes)) || kilobytes < 0)
+        if (ParseLimits(LimitText, ConnectionsText).Limits is { } limits)
         {
-            Error = "The speed limit is a number of KB/s";
-            return;
-        }
-        if ((ConnectionsText.Length > 0 && !int.TryParse(ConnectionsText, NumberStyles.Integer, CultureInfo.CurrentCulture, out connections)) || connections < 0)
-        {
-            Error = "The connections are a whole number";
-            return;
-        }
-        var limits = new JobLimits { MaxBytesPerSecond = kilobytes * 1024, MaxConnections = connections > 0 ? connections : null };
-        if (await TryRunAsync(() => _naqel.Jobs.SetLimitsAsync(Id, limits)).ConfigureAwait(true))
-        {
-            IsEditingLimits = false;
+            await _naqel.Jobs.SetLimitsAsync(Id, limits).ConfigureAwait(true);
             Job = Job with { Limits = limits };
         }
     }
+
+    // The limits as typed, or why they aren't limits
+    private static (JobLimits? Limits, string? Problem) ParseLimits(string limitText, string connectionsText)
+    {
+        long kilobytes = 0;
+        int connections = 0;
+        if ((limitText.Length > 0 && !long.TryParse(limitText, NumberStyles.Integer, CultureInfo.CurrentCulture, out kilobytes)) || kilobytes < 0 || kilobytes > long.MaxValue / 1024)
+        {
+            return (null, "The speed limit is a number of KB/s");
+        }
+        if ((connectionsText.Length > 0 && !int.TryParse(connectionsText, NumberStyles.Integer, CultureInfo.CurrentCulture, out connections)) || connections < 0)
+        {
+            return (null, "The connections are a whole number");
+        }
+        return (new JobLimits { MaxBytesPerSecond = kilobytes * 1024, MaxConnections = connections > 0 ? connections : null }, null);
+    }
+
+    private static string KilobytesText(JobLimits limits) =>
+        limits.MaxBytesPerSecond > 0 ? (limits.MaxBytesPerSecond / 1024).ToString(CultureInfo.CurrentCulture) : "";
+
+    private static string ConnectionsTextOf(JobLimits limits) => limits.MaxConnections?.ToString(CultureInfo.CurrentCulture) ?? "";
 
     private static string NameOf(Uri reference)
     {
@@ -206,7 +229,7 @@ public sealed partial class JobViewModel : ViewModel
 /// <summary>
 /// One file of a job, with its parts while it's transferred.
 /// </summary>
-public sealed partial class FileViewModel : ObservableObject
+public sealed partial class FileViewModel : ReactiveObject
 {
     /// <summary>A view of <paramref name="file"/>.</summary>
     public FileViewModel(JobFile file)
@@ -220,31 +243,31 @@ public sealed partial class FileViewModel : ObservableObject
     public string Path { get; }
 
     /// <summary>Its name.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string Name { get; private set; } = "";
 
     /// <summary>How far it got, from 0 to 1.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial double Fraction { get; private set; }
 
     /// <summary>How much moved.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string SizeText { get; private set; } = "";
 
     /// <summary>Where it ended up, once done.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string? Location { get; private set; }
 
     /// <summary>Its parts while it's transferred: each one's share of the file and how far it got.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial IReadOnlyList<PartViewModel> Parts { get; private set; } = [];
 
     /// <summary>How many of its parts move bytes now.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial int ActiveParts { get; private set; }
 
     /// <summary>Its parts and how many are connected, such as 4 parts, 3 connected; empty without parts.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string PartsText { get; private set; } = "";
 
     /// <summary>Takes in the file as it's now.</summary>

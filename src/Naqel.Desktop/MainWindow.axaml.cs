@@ -6,14 +6,12 @@ namespace Naqel.Desktop;
 /// <summary>
 /// The window: what it shows comes from <see cref="MainViewModel"/>; until Naqel has started, it says so.
 /// </summary>
-internal sealed partial class MainWindow : Window
+internal sealed partial class MainWindow : NaqelWindow
 {
     public MainWindow()
     {
         InitializeComponent();
-        Icon = AppIcon.Create();
         Logo.Source = AppIcon.Render(128);
-        SideLogo.Source = AppIcon.Render(64);
     }
 
     /// <summary>Says why Naqel can't be shown, in place of it.</summary>

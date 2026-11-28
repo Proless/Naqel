@@ -1,48 +1,41 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+using System.Reactive.Linq;
 using Naqel.Contracts;
+using ReactiveUI;
+using ReactiveUI.Reactive;
+using ReactiveUI.SourceGenerators;
 
 namespace Naqel.Presentation;
 
 /// <summary>
-/// What every view model has: whether it's busy, and the last error to show.
+/// What every view model has: the last error its commands met, to show.
 /// </summary>
-public abstract partial class ViewModel : ObservableObject
+public abstract partial class ViewModel : ReactiveObject
 {
-    /// <summary>The last operation's error, to show, or <c>null</c>.</summary>
-    [ObservableProperty]
+    /// <summary>The last command's error, to show, or <c>null</c>; it goes when a command starts again.</summary>
+    [Reactive]
     public partial string? Error { get; set; }
 
-    /// <summary>Whether an operation is running.</summary>
-    [ObservableProperty]
-    public partial bool IsBusy { get; set; }
-
     /// <summary>
-    /// Runs an operation, showing what it can't do as <see cref="Error"/> rather than failing.
+    /// Shows what <paramref name="commands"/> can't do as <see cref="Error"/> rather than failing: Naqel's own errors,
+    /// such as a link no plugin handles. Anything else is a bug, and goes on to ReactiveUI's handler.
     /// </summary>
-    protected async Task RunAsync(Func<Task> operation) => await TryRunAsync(operation).ConfigureAwait(true);
-
-    /// <summary>
-    /// Runs an operation, showing what it can't do as <see cref="Error"/> rather than failing.
-    /// </summary>
-    /// <returns>Whether it succeeded</returns>
-    protected async Task<bool> TryRunAsync(Func<Task> operation)
+    protected void ShowErrorsOf(params IReactiveCommand[] commands)
     {
-        ArgumentNullException.ThrowIfNull(operation);
-        Error = null;
-        IsBusy = true;
-        try
+        ArgumentNullException.ThrowIfNull(commands);
+        foreach (var command in commands)
         {
-            await operation().ConfigureAwait(true);
-            return true;
-        }
-        catch (NaqelException ex)
-        {
-            Error = ex.Message;
-            return false;
-        }
-        finally
-        {
-            IsBusy = false;
+            command.IsExecuting.Where(executing => executing).Subscribe(_ => Error = null);
+            command.ThrownExceptions.Subscribe(ex =>
+            {
+                if (ex is NaqelException naqel)
+                {
+                    Error = naqel.Message;
+                }
+                else
+                {
+                    RxState.DefaultExceptionHandler.OnNext(ex);
+                }
+            });
         }
     }
 }

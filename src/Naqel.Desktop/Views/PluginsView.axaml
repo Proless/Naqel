@@ -24,16 +24,17 @@
                 <ScrollViewer>
                     <ItemsControl ItemsSource="{Binding Found}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="c:PluginPackage">
+                            <DataTemplate x:DataType="vm:FoundPlugin">
                                 <Grid ColumnDefinitions="*,Auto" Margin="0,4">
                                     <StackPanel>
                                         <TextBlock>
-                                            <Run Text="{Binding Title}" FontWeight="SemiBold" />
-                                            <Run Text="{Binding Version}" />
+                                            <Run Text="{Binding Package.Title}" FontWeight="SemiBold" />
+                                            <Run Text="{Binding Package.Version}" />
                                         </TextBlock>
-                                        <TextBlock Text="{Binding Description}" Classes="dim small" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Package.Description}" Classes="dim small" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Content="Install" IsEnabled="{Binding Compatible}"
+                                    <!-- Only one that fits this Naqel and isn't the version installed already -->
+                                    <Button Grid.Column="1" Content="{Binding Action}" IsEnabled="{Binding CanInstall}"
                                             Command="{Binding $parent[UserControl].((vm:PluginsViewModel)DataContext).InstallCommand}" CommandParameter="{Binding}" />
                                 </Grid>
                             </DataTemplate>

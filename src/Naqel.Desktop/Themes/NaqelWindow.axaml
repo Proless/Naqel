@@ -1,0 +1,117 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:chrome="using:Avalonia.Controls.Chrome"
+                    xmlns:local="using:Naqel.Desktop">
+    <!-- Every window of Naqel's: a title bar of its own in place of the system's, with the app's icon and title, what
+         the window puts there, and the window buttons; the content below it. The title bar tells the system where it
+         is and where its buttons are, so dragging, double-clicking, snapping and resizing work as with any window. -->
+
+    <!-- A window button: minimize, maximize or close, drawn in thin lines like the system's -->
+    <ControlTheme x:Key="CaptionButton" TargetType="Button">
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Height" Value="{x:Static local:NaqelWindow.TitleBarHeight}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource SemiColorText1}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Background" Background="{TemplateBinding Background}">
+                    <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SemiColorFill1}" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource SemiColorFill2}" />
+        </Style>
+        <Style Selector="^.close:pointerover">
+            <Setter Property="Background" Value="#C42B1C" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="^.close:pressed">
+            <Setter Property="Background" Value="#C83C30" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type local:NaqelWindow}" TargetType="local:NaqelWindow" BasedOn="{StaticResource {x:Type Window}}">
+        <Setter Property="Background" Value="{DynamicResource SemiColorBackground0}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Name="PART_TransparencyFallback" IsHitTestVisible="False" />
+                    <Border Background="{TemplateBinding Background}" IsHitTestVisible="False" />
+                    <VisualLayerManager>
+                        <Grid RowDefinitions="Auto,*">
+                            <!-- The title bar; its empty parts drag the window -->
+                            <Grid Name="PART_TitleBar" Height="{x:Static local:NaqelWindow.TitleBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto,Auto"
+                                  Background="{TemplateBinding TitleBarBackground}" chrome:WindowDecorationProperties.ElementRole="TitleBar">
+                                <StackPanel Name="PART_Heading" Orientation="Horizontal" Spacing="10" Margin="14,0,4,0"
+                                            IsVisible="{TemplateBinding ShowsTitle}" IsHitTestVisible="False">
+                                    <Image Source="{TemplateBinding TitleIcon}" Width="16" Height="16" VerticalAlignment="Center" />
+                                    <TextBlock Text="{TemplateBinding Title}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}" />
+                                </StackPanel>
+                                <!-- The window's own content, in three areas that take the pointer where they have content -->
+                                <ContentPresenter Name="PART_TitleBarLeft" Grid.Column="1" Content="{TemplateBinding TitleBarLeftContent}"
+                                                  HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                  chrome:WindowDecorationProperties.ElementRole="User" />
+                                <ContentPresenter Name="PART_TitleBarCenter" Grid.Column="2" Content="{TemplateBinding TitleBarCenterContent}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  chrome:WindowDecorationProperties.ElementRole="User" />
+                                <ContentPresenter Name="PART_TitleBarRight" Grid.Column="3" Content="{TemplateBinding TitleBarRightContent}"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                  chrome:WindowDecorationProperties.ElementRole="User" />
+                                <StackPanel Name="PART_CaptionButtons" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top"
+                                            IsVisible="{TemplateBinding ShowsCaptionButtons}">
+                                    <Button Name="PART_Minimize" Theme="{StaticResource CaptionButton}" ToolTip.Tip="Minimize"
+                                            chrome:WindowDecorationProperties.ElementRole="MinimizeButton">
+                                        <Path Data="M0,5.5 H10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" />
+                                    </Button>
+                                    <Button Name="PART_Maximize" Theme="{StaticResource CaptionButton}" ToolTip.Tip="Maximize"
+                                            chrome:WindowDecorationProperties.ElementRole="MaximizeButton">
+                                        <Panel>
+                                            <Path Name="PART_MaximizeGlyph" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" />
+                                            <Path Name="PART_RestoreGlyph" Data="M0.5,2.5 H7.5 V9.5 H0.5 Z M2.5,2.5 V0.5 H9.5 V7.5 H7.5" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" IsVisible="False" />
+                                        </Panel>
+                                    </Button>
+                                    <Button Name="PART_Close" Classes="close" Theme="{StaticResource CaptionButton}" ToolTip.Tip="Close"
+                                            chrome:WindowDecorationProperties.ElementRole="CloseButton">
+                                        <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                            <ContentPresenter Name="PART_ContentPresenter" Grid.Row="1"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Content="{TemplateBinding Content}"
+                                              Margin="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Grid>
+                    </VisualLayerManager>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+
+        <!-- Maximized, the button restores -->
+        <Style Selector="^:maximized /template/ Path#PART_MaximizeGlyph">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:maximized /template/ Path#PART_RestoreGlyph">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:maximized /template/ Button#PART_Maximize">
+            <Setter Property="ToolTip.Tip" Value="Restore" />
+        </Style>
+        <!-- On macOS the system's buttons sit at the left, over the title bar -->
+        <Style Selector="^:macos /template/ StackPanel#PART_Heading">
+            <Setter Property="Margin" Value="78,0,4,0" />
+        </Style>
+        <!-- An inactive window's title bar is quieter -->
+        <Style Selector="^:inactive /template/ StackPanel#PART_Heading, ^:inactive /template/ StackPanel#PART_CaptionButtons">
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

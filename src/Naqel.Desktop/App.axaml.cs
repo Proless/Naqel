@@ -102,9 +102,9 @@ internal sealed partial class App : Avalonia.Application
         var show = new NativeMenuItem("Show Naqel");
         show.Click += (_, _) => ShowWindow();
         var pauseAll = new NativeMenuItem("Pause all");
-        pauseAll.Click += (_, _) => _main?.Jobs.PauseAllCommand.Execute(null);
+        pauseAll.Click += (_, _) => Run(_main?.Jobs.PauseAllCommand);
         var resumeAll = new NativeMenuItem("Resume all");
-        resumeAll.Click += (_, _) => _main?.Jobs.ResumeAllCommand.Execute(null);
+        resumeAll.Click += (_, _) => Run(_main?.Jobs.ResumeAllCommand);
         var quit = new NativeMenuItem("Quit");
         quit.Click += (_, _) => _ = QuitAsync();
 
@@ -116,6 +116,15 @@ internal sealed partial class App : Avalonia.Application
         };
         tray.Clicked += (_, _) => ShowWindow();
         TrayIcon.SetIcons(this, [tray]);
+    }
+
+    // A tray item runs its command as a button would: only when it can, with its errors shown in the window
+    private static void Run(System.Windows.Input.ICommand? command)
+    {
+        if (command?.CanExecute(null) == true)
+        {
+            command.Execute(null);
+        }
     }
 
     private void ShowWindow()

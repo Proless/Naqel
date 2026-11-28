@@ -1,7 +1,8 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using System.Reactive.Linq;
 using Naqel.Contracts;
 using Naqel.Plugins;
+using ReactiveUI.Reactive;
+using ReactiveUI.SourceGenerators;
 
 namespace Naqel.Presentation;
 
@@ -13,6 +14,8 @@ public sealed partial class QuestionViewModel : ViewModel
 {
     private readonly INaqel _naqel;
     private readonly IDesktopServices _services;
+    private readonly IObservable<bool> _canSubmit;
+    private readonly IObservable<bool> _canOpenUrl;
 
     internal QuestionViewModel(INaqel naqel, IDesktopServices services, InteractionInfo question, string? jobName)
     {
@@ -21,6 +24,13 @@ public sealed partial class QuestionViewModel : ViewModel
         Question = question;
         JobName = jobName;
         Answer = question.Request.Choices.Count > 0 ? question.Request.Choices[0] : "";
+
+        // A confirmation is answered by the button alone; everything else needs an answer typed or chosen
+        _canSubmit = Kind == InteractionKind.Confirm
+            ? Observable.Return(true)
+            : this.WhenAnyValue(static x => x.Answer).Select(static answer => !string.IsNullOrWhiteSpace(answer));
+        _canOpenUrl = Observable.Return(question.Request.Url != null);
+        ShowErrorsOf(SubmitCommand, DeclineCommand, OpenUrlCommand);
     }
 
     /// <summary>The question.</summary>
@@ -66,24 +76,24 @@ public sealed partial class QuestionViewModel : ViewModel
     public bool HasImage => !Image.IsEmpty;
 
     /// <summary>The answer as typed or chosen.</summary>
-    [ObservableProperty]
+    [Reactive]
     public partial string Answer { get; set; }
 
-    [RelayCommand]
+    [ReactiveCommand(CanExecute = nameof(_canOpenUrl))]
     private Task OpenUrlAsync() => Url == null ? Task.CompletedTask : _services.OpenUrlAsync(Url);
 
-    [RelayCommand]
+    [ReactiveCommand(CanExecute = nameof(_canSubmit))]
     private Task SubmitAsync() =>
-        RunAsync(() => _naqel.Interactions.AnswerAsync(Id, Kind == InteractionKind.Confirm ? new InteractionAnswer("yes") : new InteractionAnswer(Answer)));
+        _naqel.Interactions.AnswerAsync(Id, Kind == InteractionKind.Confirm ? new InteractionAnswer("yes") : new InteractionAnswer(Answer));
 
-    [RelayCommand]
-    private Task DeclineAsync() => RunAsync(() => _naqel.Interactions.AnswerAsync(Id, InteractionAnswer.Declined));
+    [ReactiveCommand]
+    private Task DeclineAsync() => _naqel.Interactions.AnswerAsync(Id, InteractionAnswer.Declined);
 }
 
 /// <summary>
 /// A question Naqel's own UI asks before doing something that can't be undone.
 /// </summary>
-public sealed partial class ConfirmationViewModel(string title, string message) : ObservableObject
+public sealed partial class ConfirmationViewModel(string title, string message) : ReactiveObject
 {
     private readonly TaskCompletionSource<bool> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -95,9 +105,9 @@ public sealed partial class ConfirmationViewModel(string title, string message) 
 
     internal Task<bool> Answer => _answer.Task;
 
-    [RelayCommand]
+    [ReactiveCommand]
     private void Yes() => _answer.TrySetResult(true);
 
-    [RelayCommand]
+    [ReactiveCommand]
     private void No() => _answer.TrySetResult(false);
 }

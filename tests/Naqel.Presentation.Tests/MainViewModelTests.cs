@@ -75,14 +75,14 @@ public sealed class MainViewModelTests : IAsyncLifetime
         await StartAsync();
         var file = WriteFile("a.txt", "hello");
 
-        Main.Jobs.AddCommand.Execute(null);
+        await Main.Jobs.AddCommand.RunAsync();
         var add = Main.Jobs.AddLinks!;
         await Eventually.Async(() => add.Destination != null, "the destinations were listed");
         Assert.Equal("downloads", add.Destination!.Title);
         Assert.True(add.CanPickFolder);
         add.Links = new Uri(file) + Environment.NewLine + "  " + Environment.NewLine;
         add.Labels = "docs, later";
-        await add.StartCommand.ExecuteAsync(null);
+        await add.StartCommand.RunAsync();
 
         Assert.Null(Main.Jobs.AddLinks);
         await Eventually.Async(() => Main.Jobs.Jobs.Count == 1, "the job was listed");
@@ -96,6 +96,56 @@ public sealed class MainViewModelTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task The_side_bar_lists_downloads_by_state_with_counts_and_new_links_show_them_all() => _desktop.RunAsync(async () =>
+    {
+        var protectedFiles = new ProtectedResolver("open sesame");
+        protectedFiles.Files["secret.bin"] = [1, 2, 3];
+        await StartAsync(new BuiltInPlugin("test.protected", registry => registry.AddSourceResolver(protectedFiles, ResolverRole.Site)));
+        var downloads = Main.Navigation[0];
+        var active = downloads.Children.Single(item => item.Filter == JobFilter.Active);
+        var completed = downloads.Children.Single(item => item.Filter == JobFilter.Completed);
+        var failed = downloads.Children.Single(item => item.Filter == JobFilter.Failed);
+        Assert.Null(downloads.Section);
+        Assert.Same(Main.Sections[0], Main.Section);
+
+        Main.Jobs.OpenAddLinks(new Uri(WriteFile("done.txt", "done")) + Environment.NewLine + "protected:secret.bin");
+        var add = Main.Jobs.AddLinks!;
+        await Eventually.Async(() => add.Destination != null, "the destinations were listed");
+        await add.StartCommand.RunAsync();
+        await Eventually.Async(() => Main.Jobs.CompletedCount == 1 && Main.Jobs.ActiveCount == 1, "one completed and one waits for an answer");
+        Assert.Equal("1", completed.Badge);
+        Assert.Equal("1", active.Badge);
+        Assert.Null(failed.Badge);
+
+        Main.SelectedNavigation = completed;
+        Assert.Same(Main.Sections[0], Main.Section);
+        Assert.Equal("Completed downloads", Main.Jobs.Title);
+        Assert.Equal(["done.txt"], Main.Jobs.Shown.Select(job => job.Name));
+
+        Main.SelectedNavigation = active;
+        Assert.Equal(["secret.bin"], Main.Jobs.Shown.Select(job => job.Name));
+
+        // Declining fails the job, which then leaves the active ones for the failed
+        await Eventually.Async(() => Main.Question != null, "the question was asked");
+        await Main.Question!.DeclineCommand.RunAsync();
+        await Eventually.Async(() => Main.Jobs.FailedCount == 1, "the job failed");
+        Assert.Empty(Main.Jobs.Shown);
+        Assert.True(Main.Jobs.IsFilteredEmpty);
+        Assert.Null(active.Badge);
+        Assert.Equal("1", failed.Badge);
+        Assert.Equal("1", completed.Badge);
+
+        // Another section, then links handed over: the downloads come back with all of them
+        Main.Section = Main.Sections[2];
+        Assert.Equal("Plugins", Main.SelectedNavigation!.Title);
+        Main.AddLinks([]);
+        Assert.Same(Main.Sections[0], Main.Section);
+        Assert.Equal(JobFilter.All, Main.Jobs.Filter);
+        Assert.Equal(2, Main.Jobs.Shown.Count);
+        await Main.Jobs.AddLinks!.CancelCommand.RunAsync();
+    });
+
+    [Fact]
     public Task Links_that_cant_be_added_stay_with_why_and_the_others_are_added() => _desktop.RunAsync(async () =>
     {
         await StartAsync();
@@ -104,13 +154,13 @@ public sealed class MainViewModelTests : IAsyncLifetime
         var add = Main.Jobs.AddLinks!;
         await Eventually.Async(() => add.Destination != null, "the destinations were listed");
 
-        await add.StartCommand.ExecuteAsync(null);
+        await add.StartCommand.RunAsync();
 
         Assert.Same(add, Main.Jobs.AddLinks);
         Assert.Equal(2, add.Problems.Count);
         Assert.Equal(["not a link", "nothing://handles/this"], add.Links.Split(Environment.NewLine));
         await Eventually.Async(() => Main.Jobs.Jobs.Count == 1, "the good link was added");
-        add.CancelCommand.Execute(null);
+        await add.CancelCommand.RunAsync();
         Assert.Null(Main.Jobs.AddLinks);
     });
 
@@ -123,7 +173,7 @@ public sealed class MainViewModelTests : IAsyncLifetime
         Main.Jobs.OpenAddLinks("protected:secret.bin");
         var add = Main.Jobs.AddLinks!;
         await Eventually.Async(() => add.Destination != null, "the destinations were listed");
-        await add.StartCommand.ExecuteAsync(null);
+        await add.StartCommand.RunAsync();
 
         await Eventually.Async(() => Main.Question != null, "the question was asked");
         var question = Main.Question!;
@@ -131,11 +181,77 @@ public sealed class MainViewModelTests : IAsyncLifetime
         Assert.Equal("secret.bin", question.JobName);
         await Eventually.Async(() => Main.Jobs.Jobs.Single().State == JobState.NeedsAttention, "the job needs attention");
         question.Answer = "open sesame";
-        await question.SubmitCommand.ExecuteAsync(null);
+        await question.SubmitCommand.RunAsync();
 
         await Eventually.Async(() => Main.Question == null, "the question went away");
         await CompletedAsync(Main.Jobs.Jobs.Single());
         Assert.Contains(_desktop.Notified, n => n.Title == "Naqel needs an answer");
+    });
+
+    [Fact]
+    public Task Each_button_is_enabled_only_while_it_has_something_to_do() => _desktop.RunAsync(async () =>
+    {
+        var protectedFiles = new ProtectedResolver("open sesame");
+        protectedFiles.Files["secret.bin"] = [1, 2, 3];
+        await StartAsync(new BuiltInPlugin("test.protected", registry => registry.AddSourceResolver(protectedFiles, ResolverRole.Site)));
+        var jobs = Main.Jobs;
+
+        // Nothing yet: only adding links
+        Assert.True(jobs.AddCommand.CanRun());
+        Assert.False(jobs.PauseAllCommand.CanRun());
+        Assert.False(jobs.ResumeAllCommand.CanRun());
+        Assert.False(jobs.RemoveCompletedCommand.CanRun());
+        Assert.False(jobs.RemoveCommand.CanRun());
+
+        // Adding needs links, and somewhere to put them
+        await jobs.AddCommand.RunAsync();
+        var add = jobs.AddLinks!;
+        await Eventually.Async(() => add.Destination != null, "the destinations were listed");
+        Assert.False(add.StartCommand.CanRun());
+        add.Links = "  " + Environment.NewLine;
+        Assert.False(add.StartCommand.CanRun());
+        add.Links = new Uri(WriteFile("done.txt", "done")) + Environment.NewLine + "protected:secret.bin";
+        Assert.True(add.StartCommand.CanRun());
+        await add.StartCommand.RunAsync();
+
+        // A job done can be cleared; one waiting for an answer can be paused
+        await Eventually.Async(() => jobs.CompletedCount == 1 && jobs.Jobs.Any(job => job.State == JobState.NeedsAttention), "one done, one waiting");
+        Assert.True(jobs.RemoveCompletedCommand.CanRun());
+        Assert.True(jobs.PauseAllCommand.CanRun());
+        Assert.False(jobs.ResumeAllCommand.CanRun());
+
+        // The question's OK needs an answer
+        await Eventually.Async(() => Main.Question != null, "the question was asked");
+        var question = Main.Question!;
+        Assert.False(question.SubmitCommand.CanRun());
+        question.Answer = "open sesame";
+        Assert.True(question.SubmitCommand.CanRun());
+        question.Answer = " ";
+        Assert.False(question.SubmitCommand.CanRun());
+        Assert.True(question.DeclineCommand.CanRun());
+        Assert.False(question.OpenUrlCommand.CanRun());
+
+        // Paused, it can be resumed and not paused again; resumed, the other way round
+        await jobs.PauseAllCommand.RunAsync();
+        await Eventually.Async(() => jobs.Jobs.Any(job => job.State == JobState.Paused), "the job paused");
+        Assert.False(jobs.PauseAllCommand.CanRun());
+        Assert.True(jobs.ResumeAllCommand.CanRun());
+        var paused = jobs.Jobs.Single(job => job.State == JobState.Paused);
+        Assert.False(paused.PauseCommand.CanRun());
+        Assert.True(paused.ResumeCommand.CanRun());
+        await jobs.ResumeAllCommand.RunAsync();
+        await Eventually.Async(() => paused.State != JobState.Paused, "the job resumed");
+        Assert.False(jobs.ResumeAllCommand.CanRun());
+
+        // Removing needs a job selected
+        jobs.Selected = jobs.Jobs.Single(job => job.State == JobState.Completed);
+        Assert.True(jobs.RemoveCommand.CanRun());
+        Assert.True(jobs.RemoveWithDataCommand.CanRun());
+        await jobs.RemoveCompletedCommand.RunAsync();
+        await Eventually.Async(() => jobs.CompletedCount == 0, "the completed job went away");
+        Assert.Null(jobs.Selected);
+        Assert.False(jobs.RemoveCommand.CanRun());
+        Assert.False(jobs.RemoveCompletedCommand.CanRun());
     });
 
     [Fact]
@@ -146,16 +262,16 @@ public sealed class MainViewModelTests : IAsyncLifetime
         await Eventually.Async(() => Main.Jobs.Jobs.Any(j => j.Id == job.Id && j.State == JobState.Completed), "the job completed");
         Main.Jobs.Selected = Main.Jobs.Jobs.Single();
 
-        var no = Main.Jobs.RemoveWithDataCommand.ExecuteAsync(null);
+        var no = Main.Jobs.RemoveWithDataCommand.RunAsync();
         await Eventually.Async(() => Main.Confirmation != null, "it asked");
-        Main.Confirmation!.NoCommand.Execute(null);
+        await Main.Confirmation!.NoCommand.RunAsync();
         await no;
         Assert.Single(Main.Jobs.Jobs);
         Assert.Null(Main.Confirmation);
 
-        var yes = Main.Jobs.RemoveWithDataCommand.ExecuteAsync(null);
+        var yes = Main.Jobs.RemoveWithDataCommand.RunAsync();
         await Eventually.Async(() => Main.Confirmation != null, "it asked again");
-        Main.Confirmation!.YesCommand.Execute(null);
+        await Main.Confirmation!.YesCommand.RunAsync();
         await yes;
         await Eventually.Async(() => Main.Jobs.Jobs.Count == 0, "the job went away");
         Assert.Null(Main.Jobs.Selected);
@@ -173,18 +289,25 @@ public sealed class MainViewModelTests : IAsyncLifetime
         await Eventually.Async(() => Main.Jobs.Jobs.SingleOrDefault()?.State == JobState.NeedsAttention, "the job waits");
         var view = Main.Jobs.Jobs.Single();
 
+        // Nothing to apply until the limits change, and limits that aren't numbers say why instead
+        Assert.False(view.ApplyLimitsCommand.CanRun());
         view.LimitText = "fast";
-        await view.ApplyLimitsCommand.ExecuteAsync(null);
-        Assert.NotNull(view.Error);
+        Assert.False(view.ApplyLimitsCommand.CanRun());
+        Assert.Equal("The speed limit is a number of KB/s", view.LimitsProblem);
+        view.LimitText = "";
+        view.ConnectionsText = "-1";
+        Assert.Equal("The connections are a whole number", view.LimitsProblem);
 
         view.LimitText = "256";
         view.ConnectionsText = "2";
-        await view.ApplyLimitsCommand.ExecuteAsync(null);
+        Assert.Null(view.LimitsProblem);
+        await view.ApplyLimitsCommand.RunAsync();
 
         Assert.Null(view.Error);
         var limits = (await _app.Jobs.GetAsync(job.Id)).Limits;
         Assert.Equal((256 * 1024L, (int?)2), (limits.MaxBytesPerSecond, limits.MaxConnections));
         Assert.Equal("256", view.LimitText);
+        Assert.False(view.ApplyLimitsCommand.CanRun());
     });
 
     [Fact]
@@ -198,22 +321,28 @@ public sealed class MainViewModelTests : IAsyncLifetime
         _desktop.FolderToPick = Path.Combine(_temp, "music");
 
         locations.NewName = "music";
-        await path.BrowseCommand.ExecuteAsync(null);
-        await locations.AddCommand.ExecuteAsync(null);
+        await path.BrowseCommand.RunAsync();
+        await locations.AddCommand.RunAsync();
 
         Assert.Null(locations.Error);
         await Eventually.Async(() => locations.Locations.Any(location => location.Name == "music"), "the location was listed");
         Assert.Equal(_desktop.FolderToPick, locations.Locations.Single(location => location.Name == "music").Settings["path"]);
         Assert.Equal("", locations.NewName);
 
-        locations.NewName = "music";
-        await locations.AddCommand.ExecuteAsync(null);
-        Assert.NotNull(locations.Error);
+        // A name a location has can't be added again, whatever its case; a new one can, with its folder
+        Assert.False(locations.AddCommand.CanRun());
+        locations.NewSettings.Single().Value = Path.Combine(_temp, "videos");
+        locations.NewName = "videos";
+        Assert.True(locations.AddCommand.CanRun());
+        locations.NewName = "Music";
+        Assert.False(locations.AddCommand.CanRun());
+        locations.NewName = "  ";
+        Assert.False(locations.AddCommand.CanRun());
 
         locations.Selected = locations.Locations.Single(location => location.Name == "music");
-        var removing = locations.RemoveCommand.ExecuteAsync(null);
+        var removing = locations.RemoveCommand.RunAsync();
         await Eventually.Async(() => Main.Confirmation != null, "it asked");
-        Main.Confirmation!.YesCommand.Execute(null);
+        await Main.Confirmation!.YesCommand.RunAsync();
         await removing;
         await Eventually.Async(() => locations.Locations.All(location => location.Name != "music"), "the location went away");
     });
@@ -241,9 +370,13 @@ public sealed class MainViewModelTests : IAsyncLifetime
         var fail = plugins.Settings.Single(setting => setting.Definition.Key == "fail");
         var token = plugins.Settings.Single(setting => setting.Definition.Key == "token");
         Assert.Equal(("hello", false, SettingKind.Boolean), (greeting.Value, fail.IsOn, fail.Kind));
+        // Nothing to save until a setting changes
+        Assert.False(plugins.SaveSettingsCommand.CanRun());
+        Assert.True(plugins.RemoveCommand.CanRun());
         greeting.Value = "hi";
+        Assert.True(plugins.SaveSettingsCommand.CanRun());
         token.Value = "t0ken";
-        await plugins.SaveSettingsCommand.ExecuteAsync(null);
+        await plugins.SaveSettingsCommand.RunAsync();
 
         await Eventually.Async(() => plugins.Settings.Count == 3 && plugins.Settings.Single(s => s.Definition.Key == "token").IsSet, "the settings were listed again");
         Assert.Equal("hi", plugins.Settings.Single(setting => setting.Definition.Key == "greeting").Value);
@@ -251,6 +384,7 @@ public sealed class MainViewModelTests : IAsyncLifetime
         Assert.Null(kept.Value);
         Assert.False(kept.IsChanged);
         Assert.Equal("Kept; type to replace", kept.Placeholder);
+        Assert.False(plugins.SaveSettingsCommand.CanRun());
         var values = await _app!.Plugins.GetSettingsAsync("Naqel.TestPlugin");
         Assert.True(values.Single(value => value.Definition.Key == "token").IsSet);
     });
@@ -263,9 +397,12 @@ public sealed class MainViewModelTests : IAsyncLifetime
         Assert.Equal(3, settings.MaxActiveJobs);
         Assert.Equal(["downloads"], settings.Destinations.Select(destination => destination.Title));
 
+        // Nothing to save until something changes, and nothing that isn't valid
+        Assert.False(settings.SaveCommand.CanRun());
         settings.MaxActiveJobs = 0;
-        await settings.SaveCommand.ExecuteAsync(null);
-        Assert.NotNull(settings.Error);
+        Assert.False(settings.SaveCommand.CanRun());
+        settings.MaxActiveJobs = null;
+        Assert.False(settings.SaveCommand.CanRun());
         Assert.False(settings.Saved);
 
         settings.MaxActiveJobs = 4;
@@ -273,7 +410,7 @@ public sealed class MainViewModelTests : IAsyncLifetime
         settings.LimitKilobytes = 512;
         settings.DefaultDestination = settings.Destinations[0];
         settings.PluginSources = "https://feed.test/a" + Environment.NewLine + Environment.NewLine + " https://feed.test/b ";
-        await settings.SaveCommand.ExecuteAsync(null);
+        await settings.SaveCommand.RunAsync();
 
         Assert.True(settings.Saved);
         var kept = await _app!.Settings.GetAsync();

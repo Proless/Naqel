@@ -1,6 +1,8 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using System.Globalization;
+using System.Reactive.Linq;
 using Naqel.Plugins;
+using ReactiveUI.Reactive;
+using ReactiveUI.SourceGenerators;
 
 namespace Naqel.Presentation;
 
@@ -8,10 +10,11 @@ namespace Naqel.Presentation;
 /// One setting a plugin describes, as an input: text, a secret, a number, a switch or a choice. The views pick the
 /// input by <see cref="Kind"/>, so a plugin's settings need no UI code of their own.
 /// </summary>
-public sealed partial class SettingEditorViewModel : ObservableObject
+public sealed partial class SettingEditorViewModel : ReactiveObject
 {
     private readonly IDesktopServices? _browse;
     private readonly string? _original;
+    private readonly IObservable<bool> _canBrowse;
 
     /// <summary>
     /// An input for <paramref name="definition"/>, with its value as it is.
@@ -25,6 +28,7 @@ public sealed partial class SettingEditorViewModel : ObservableObject
         Definition = definition ?? throw new ArgumentNullException(nameof(definition));
         _browse = browse;
         _original = value;
+        _canBrowse = Observable.Return(browse != null);
         Value = value ?? (definition.Kind == SettingKind.Secret ? null : definition.Default);
         IsSet = isSet;
     }
@@ -66,8 +70,7 @@ public sealed partial class SettingEditorViewModel : ObservableObject
     public string? Placeholder => Kind == SettingKind.Secret && IsSet ? "Kept; type to replace" : Definition.Default;
 
     /// <summary>The value as typed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOn))]
+    [Reactive(nameof(IsOn), nameof(IsChanged), nameof(IsValid), nameof(Result))]
     public partial string? Value { get; set; }
 
     /// <summary>The value of a switch.</summary>
@@ -82,10 +85,18 @@ public sealed partial class SettingEditorViewModel : ObservableObject
     /// </summary>
     public bool IsChanged => Kind == SettingKind.Secret ? !string.IsNullOrEmpty(Value) : Value != (_original ?? Definition.Default);
 
+    /// <summary>
+    /// Whether it can be kept as it is: a required setting has a value, or a secret one kept, and a number is a number.
+    /// </summary>
+    public bool IsValid =>
+        string.IsNullOrWhiteSpace(Value)
+            ? !Definition.Required || (Kind == SettingKind.Secret && IsSet)
+            : Kind != SettingKind.Number || decimal.TryParse(Value, NumberStyles.Number, CultureInfo.CurrentCulture, out _);
+
     /// <summary>The value to keep: empty means none.</summary>
     public string? Result => string.IsNullOrEmpty(Value) ? null : Value;
 
-    [RelayCommand]
+    [ReactiveCommand(CanExecute = nameof(_canBrowse))]
     private async Task BrowseAsync()
     {
         if (_browse != null && await _browse.PickFolderAsync(Definition.Title).ConfigureAwait(true) is { } folder)

@@ -1,20 +1,22 @@
-<Window xmlns="https://github.com/avaloniaui"
+<local:NaqelWindow xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Naqel.Presentation"
         xmlns:views="using:Naqel.Desktop.Views"
         xmlns:local="using:Naqel.Desktop"
+        xmlns:u="https://irihi.tech/ursa"
         x:Class="Naqel.Desktop.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Naqel" Width="1120" Height="720" MinWidth="760" MinHeight="500"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        TitleBarBackground="{DynamicResource SemiColorFill0}">
 
-    <Window.DataTemplates>
+    <local:NaqelWindow.DataTemplates>
         <DataTemplate DataType="vm:JobsViewModel"><views:JobsView /></DataTemplate>
         <DataTemplate DataType="vm:LocationsViewModel"><views:LocationsView /></DataTemplate>
         <DataTemplate DataType="vm:PluginsViewModel"><views:PluginsView /></DataTemplate>
         <DataTemplate DataType="vm:AccountsViewModel"><views:AccountsView /></DataTemplate>
         <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
-    </Window.DataTemplates>
+    </local:NaqelWindow.DataTemplates>
 
     <Panel>
         <!-- Until Naqel has started, or when it couldn't -->
@@ -23,31 +25,68 @@
             <TextBlock x:Name="StartingText" Text="Starting Naqel…" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="480" TextAlignment="Center" />
         </StackPanel>
 
-        <DockPanel x:Name="Main" IsVisible="False">
-            <Border DockPanel.Dock="Left" Width="200" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="20,22,20,18">
-                        <Image x:Name="SideLogo" Width="28" Height="28" />
-                        <TextBlock Text="Naqel" Classes="h1" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="20" Spacing="2">
-                        <TextBlock Text="{Binding Jobs.RunningCount, StringFormat='{}{0} running'}" Classes="dim small" />
-                        <TextBlock Text="{Binding Jobs.TotalRateText}" Classes="small" />
-                    </StackPanel>
-                    <ListBox ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}" Background="Transparent" Margin="8,0">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:Section">
-                                <TextBlock Text="{Binding Title}" Margin="6,6" FontSize="14" />
+        <DockPanel x:Name="Main" IsVisible="False" Background="{DynamicResource SemiColorFill0}">
+            <!-- The side bar: groups that fold open, and the whole bar folds to its icons -->
+            <Border DockPanel.Dock="Left" Classes="sidebar">
+                <DockPanel Margin="0,6,0,0">
+                    <!-- What runs now, as dots when folded -->
+                    <Border DockPanel.Dock="Bottom" Classes="status" Margin="10,10,10,14">
+                        <Panel>
+                            <StackPanel Spacing="2" IsVisible="{Binding !#Nav.IsHorizontalCollapsed}">
+                                <TextBlock Text="{Binding Jobs.RunningCount, StringFormat='{}{0} running'}" Classes="dim small" />
+                                <StackPanel Orientation="Horizontal" Spacing="6"
+                                            IsVisible="{Binding Jobs.TotalRateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <PathIcon Data="{StaticResource SemiIconArrowDown}" Classes="accent" Width="12" Height="12" />
+                                    <TextBlock Text="{Binding Jobs.TotalRateText}" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Jobs.RunningCount}" HorizontalAlignment="Center" FontWeight="SemiBold"
+                                       IsVisible="{Binding #Nav.IsHorizontalCollapsed}" ToolTip.Tip="{Binding Jobs.TotalRateText}" />
+                        </Panel>
+                    </Border>
+
+                    <!-- Folds the side bar to its icons, and opens it again -->
+                    <ToggleButton x:Name="Fold" DockPanel.Dock="Bottom" Classes="fold" Margin="6,0"
+                                  ToolTip.Tip="{Binding $self.IsChecked, Converter={x:Static local:Converters.FoldTip}}">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Panel Width="16" Height="16">
+                                <PathIcon Data="{StaticResource SemiIconDoubleChevronLeft}" Width="14" Height="14" IsVisible="{Binding !#Fold.IsChecked}" />
+                                <PathIcon Data="{StaticResource SemiIconDoubleChevronRight}" Width="14" Height="14" IsVisible="{Binding #Fold.IsChecked}" />
+                            </Panel>
+                            <TextBlock Text="Collapse" VerticalAlignment="Center" IsVisible="{Binding !#Fold.IsChecked}" />
+                        </StackPanel>
+                    </ToggleButton>
+
+                    <u:NavMenu x:Name="Nav" x:CompileBindings="False" Classes="side" Margin="6,0"
+                               ItemsSource="{Binding Navigation}" SelectedItem="{Binding SelectedNavigation, Mode=TwoWay}"
+                               HeaderBinding="{Binding}" IconBinding="{Binding Icon}" SubMenuBinding="{Binding Children}"
+                               ExpandWidth="224" CollapseWidth="60" IsHorizontalCollapsed="{Binding #Fold.IsChecked}">
+                        <u:NavMenu.IconTemplate>
+                            <DataTemplate>
+                                <PathIcon Data="{Binding Converter={x:Static local:Converters.NavigationIcon}}" Width="16" Height="16" />
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                        </u:NavMenu.IconTemplate>
+                        <u:NavMenu.HeaderTemplate>
+                            <DataTemplate x:DataType="vm:NavigationItem">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Border Grid.Column="1" Classes="badge" Margin="8,0,0,0"
+                                            IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <TextBlock Text="{Binding Badge}" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </u:NavMenu.HeaderTemplate>
+                    </u:NavMenu>
                 </DockPanel>
             </Border>
-            <ContentControl Content="{Binding Section.Content}" Margin="28,22,28,20" />
+            <Border Classes="page">
+                <ContentControl Content="{Binding Section.Content}" Margin="28,22,28,20" />
+            </Border>
         </DockPanel>
 
         <!-- A plugin's question -->
-        <Border Classes="overlay" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Border Classes="overlay" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
             <Border Classes="dialog" Width="460" DataContext="{Binding Question}">
                 <StackPanel x:DataType="vm:QuestionViewModel" Spacing="12">
                     <TextBlock Text="{Binding Title}" Classes="h2" TextWrapping="Wrap" />
@@ -68,7 +107,7 @@
         </Border>
 
         <!-- Naqel's own confirmations -->
-        <Border Classes="overlay" IsVisible="{Binding Confirmation, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Border Classes="overlay" IsVisible="{Binding Confirmation, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
             <Border Classes="dialog" Width="420" DataContext="{Binding Confirmation}">
                 <StackPanel x:DataType="vm:ConfirmationViewModel" Spacing="14">
                     <TextBlock Text="{Binding Title}" Classes="h2" />
@@ -81,4 +120,4 @@
             </Border>
         </Border>
     </Panel>
-</Window>
+</local:NaqelWindow>

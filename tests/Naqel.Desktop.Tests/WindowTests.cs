@@ -2,8 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Naqel.Application;
 using Naqel.Contracts;
@@ -11,6 +14,8 @@ using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
 using Naqel.Desktop.Integration;
 using Naqel.Presentation;
+using Naqel.Presentation.Tests;
+using ReactiveUI.Avalonia.Reactive;
 
 namespace Naqel.Desktop.Tests;
 
@@ -20,7 +25,7 @@ namespace Naqel.Desktop.Tests;
 public static class TestApp
 {
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont();
+        AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont().UseReactiveUI(_ => { });
 }
 
 /// <summary>
@@ -66,6 +71,120 @@ public sealed class WindowTests
     });
 
     [Fact]
+    public Task The_side_bar_lists_downloads_by_state_and_folds_to_its_icons() => OnUiAsync(async () =>
+    {
+        await using var window = await TestWindow.StartAsync();
+        await window.Naqel.Jobs.AddAsync(new AddJobRequest(new Uri(window.WriteFile("report.pdf", "report"))));
+        await window.UntilAsync(() => window.Main.Jobs.CompletedCount == 1, "the job completed");
+
+        // The groups are open, with how many downloads each list has
+        Assert.True(window.Shows("Downloads"));
+        Assert.True(window.Shows("Manage"));
+        Assert.True(window.Shows("Locations"));
+        Assert.True(window.Shows("1"));
+        window.Main.SelectedNavigation = window.Main.Navigation[0].Children.Single(item => item.Filter == JobFilter.Completed);
+        await window.UntilAsync(() => window.Shows("Completed downloads"), "the completed list shows");
+        window.Save("side-bar");
+
+        window.Main.SelectedNavigation = window.Main.Navigation[0].Children.Single(item => item.Filter == JobFilter.Failed);
+        await window.UntilAsync(() => window.Shows("Nothing here"), "the empty list says so");
+
+        // Folded, the side bar keeps its icons but not its titles
+        var nav = window.Window.FindControl<Ursa.Controls.NavMenu>("Nav")!;
+        window.Window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("Fold")!.IsChecked = true;
+        await window.UntilAsync(() => nav.IsHorizontalCollapsed && nav.Bounds.Width < 80, "the side bar folded");
+        // Folded, the group of the list shown is marked, as its entries don't show
+        var groups = nav.GetVisualDescendants().OfType<Ursa.Controls.NavMenuItem>().Where(item => item.Classes.Contains(":first-level")).ToList();
+        Assert.Equal(3, groups.Count);
+        IBrush? Fill(Ursa.Controls.NavMenuItem item) => item.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Border").Background;
+        await window.UntilAsync(() => Fill(groups[0]) is ISolidColorBrush { Color.A: > 0 }, "the downloads are marked");
+        Assert.True(Fill(groups[1]) is null or ISolidColorBrush { Color.A: 0 });
+        window.Save("side-bar-folded");
+
+        // Clicked open again, then an entry clicked, folded and opened by its button: the entry stays selected
+        var fold = window.Window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("Fold")!;
+        window.Click(fold);
+        await window.UntilAsync(() => !nav.IsHorizontalCollapsed && nav.Bounds.Width > 200, "the side bar opened");
+        var completed = window.Main.Navigation[0].Children.Single(item => item.Filter == JobFilter.Completed);
+        Ursa.Controls.NavMenuItem Entry(NavigationItem item) =>
+            nav.GetVisualDescendants().OfType<Ursa.Controls.NavMenuItem>().Single(entry => entry.DataContext == item);
+        window.Click(Entry(completed));
+        await window.UntilAsync(() => window.Shows("Completed downloads"), "the completed list shows");
+        Assert.Contains(":selected", Entry(completed).Classes);
+        window.Click(fold);
+        await window.UntilAsync(() => nav.IsHorizontalCollapsed && nav.Bounds.Width < 80, "the side bar folded again");
+        // Its arrow sits in the middle of the folded bar, like the icons above it
+        var arrow = fold.GetVisualDescendants().OfType<PathIcon>().Single(icon => icon.IsEffectivelyVisible);
+        double Middle(Control control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window.Window)!.Value.X;
+        double MiddleY(Control control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window.Window)!.Value.Y;
+        Assert.InRange(Middle(arrow) - Middle(fold), -1, 1);
+        Assert.InRange(MiddleY(arrow) - MiddleY(fold), -1, 1);
+        Assert.InRange(Middle(arrow) - Middle(groups[0].GetVisualDescendants().OfType<PathIcon>().First()), -2, 2);
+        window.Click(fold);
+        await window.UntilAsync(() => !nav.IsHorizontalCollapsed && nav.Bounds.Width > 200, "the side bar opened again");
+        Assert.Same(completed, window.Main.SelectedNavigation);
+        Assert.True(window.Shows("Completed downloads"));
+        await window.UntilAsync(() => Entry(completed).Classes.Contains(":selected"), "the entry is still selected");
+    });
+
+    [Fact]
+    public Task A_windows_title_bar_has_its_title_its_buttons_and_three_areas_for_its_own_content() => OnUiAsync(() =>
+    {
+        var clicked = 0;
+        var refresh = new Button { Content = "Refresh" };
+        refresh.Click += (_, _) => clicked++;
+        var window = new NaqelWindow
+        {
+            Title = "Plugin settings",
+            Width = 720,
+            Height = 240,
+            TitleBarLeftContent = new TextBlock { Text = "Left" },
+            TitleBarCenterContent = new TextBox { Text = "Search", Width = 200 },
+            TitleBarRightContent = refresh,
+            Content = new TextBlock { Text = "The window's content", Margin = new Thickness(16) }
+        };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(TestWindow.Shows(window, "Plugin settings"));
+            Assert.True(TestWindow.Shows(window, "Left"));
+            var buttons = window.GetVisualDescendants().OfType<Button>().Where(button => button.Name is "PART_Minimize" or "PART_Maximize" or "PART_Close").ToList();
+            Assert.Equal(3, buttons.Count);
+
+            // The center is in the middle; the right area ends where the window buttons start
+            var center = window.GetVisualDescendants().OfType<TextBox>().Single();
+            var middle = center.TranslatePoint(new Point(center.Bounds.Width / 2, 0), window)!.Value.X;
+            Assert.InRange(middle, 300, 420);
+            var minimize = buttons.Single(button => button.Name == "PART_Minimize");
+            var rightEnd = refresh.TranslatePoint(new Point(refresh.Bounds.Width, 0), window)!.Value.X;
+            Assert.InRange(minimize.TranslatePoint(default, window)!.Value.X - rightEnd, 0, 12);
+            // The content starts below the title bar
+            var content = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "The window's content");
+            Assert.True(content.TranslatePoint(default, window)!.Value.Y >= NaqelWindow.TitleBarHeight);
+
+            var at = refresh.TranslatePoint(new Point(refresh.Bounds.Width / 2, refresh.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            Assert.Equal(1, clicked);
+
+            window.WindowState = WindowState.Maximized;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(":maximized", window.Classes);
+            window.WindowState = WindowState.Normal;
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "screenshots"));
+            window.CaptureRenderedFrame()?.Save(Path.Combine(AppContext.BaseDirectory, "screenshots", "title-bar.png"), PngBitmapEncoderOptions.Default);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Adding_links_opens_a_dialog_with_the_links_and_where_they_go() => OnUiAsync(async () =>
     {
         await using var window = await TestWindow.StartAsync();
@@ -93,7 +212,7 @@ public sealed class WindowTests
         Assert.True(window.Shows("Decline"));
         window.Save("question");
         window.Main.Question!.Answer = "open sesame";
-        await window.Main.Question.SubmitCommand.ExecuteAsync(null);
+        await window.Main.Question.SubmitCommand.RunAsync();
         await window.UntilAsync(() => window.Main.Question == null && !window.Shows("The password for secret.bin"), "the dialog closed");
     });
 
@@ -105,10 +224,10 @@ public sealed class WindowTests
         await window.UntilAsync(() => window.Main.Jobs.Jobs.FirstOrDefault()?.State == JobState.Completed, "the job completed");
         window.Main.Jobs.Selected = window.Main.Jobs.Jobs[0];
 
-        var removing = window.Main.Jobs.RemoveWithDataCommand.ExecuteAsync(null);
+        var removing = window.Main.Jobs.RemoveWithDataCommand.RunAsync();
         await window.UntilAsync(() => window.Shows("Remove old.txt and delete what it transferred?"), "it asked");
         window.Save("confirmation");
-        window.Main.Confirmation!.NoCommand.Execute(null);
+        await window.Main.Confirmation!.NoCommand.RunAsync();
         await removing;
 
         Assert.Single(window.Main.Jobs.Jobs);
@@ -261,6 +380,15 @@ internal sealed class TestWindow : IAsyncDisposable
     }
 
     public bool Shows(string text) => Shows(Window, text);
+
+    // Clicks the middle of a control with the mouse, as the user would
+    public void Click(Control control)
+    {
+        var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, Math.Min(control.Bounds.Height / 2, 16)), Window)!.Value;
+        Window.MouseDown(at, MouseButton.Left);
+        Window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     public bool ButtonEnabled(string content)
     {

@@ -29,6 +29,7 @@
 	<ItemGroup>
 		<Compile Include="..\Naqel.Manager.Tests\Fakes\ProtectedResolver.cs" Link="Fakes\ProtectedResolver.cs" />
 		<Compile Include="..\Naqel.Manager.Tests\Fakes\SlowSource.cs" Link="Fakes\SlowSource.cs" />
+		<Compile Include="..\Naqel.Presentation.Tests\Commands.cs" Link="Commands.cs" />
 	</ItemGroup>
 
 </Project>
