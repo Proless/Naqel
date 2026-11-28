@@ -75,31 +75,7 @@ Test output on this machine is in German ("gesamt", "fehlgeschlagen").
 
 ### The manager app
 
-The plan is [docs/architecture.md](docs/architecture.md); its phases, in order:
-
-- [x] 1. Manager foundations: `Naqel.Plugins` with the engine contract and hooks, `Naqel.Manager` with jobs, queue, routing, job events, completion steps and job data, the Naqel engine adapter, and a console host.
-- [x] 2. Storage: `IStorage` and generic storage resolvers in `Naqel.Core`, tested against a fake storage service; storage locations in the manager.
-- [x] 3. Plugin host: the catalog with NuGet sources, manifests, a load context per plugin, ordering, plugin settings, accounts and asking the user.
-- [x] 4. Contracts, application and data: `Naqel.Contracts` with every operation and event, `Naqel.Application` implementing it, `Naqel.Data` with EF Core and SQLite.
-- [x] 5. Desktop: `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows, macOS and Linux, tray, notifications, link handling and file pickers.
-  - [x] 5a. The view models and the window: downloads with per-part progress and limits, adding links, locations, plugins, accounts, settings, questions, the tray and the folder picker.
-  - [x] 5b. The system's notifications, starting with the system, one app that takes over links from a second start, `magnet:` and `.torrent` registration.
-- [ ] 6. Server: `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image.
-- [ ] 7. Web UI: `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description.
-- [ ] 8. Desktop connected to a server, through `Naqel.Client`, with version checks.
-- [ ] 9. BitTorrent with MonoTorrent.
-- [ ] 10. Content kinds and choices, `Naqel.Hls`, and a first site plugin, such as a podcast feed.
-- [ ] 11. More protocols and services, and the browser extension.
-
-Decisions, also in section 9 of the plan:
-
-- The desktop app uses Avalonia, for Windows, macOS and Linux. The server's web UI is Vue.js, not wrapped in a desktop shell.
-- The desktop app shows one connection at a time (this computer or one server), with no combined view.
-- One user and one setup, on the desktop and the server; a password on the server is optional.
-- MonoTorrent is the first engine besides Naqel's own.
-- Plugins come from a catalog of sources such as NuGet feeds, each in its own `AssemblyLoadContext`.
-- No scheduling.
-- Features planned for later versions build on the hooks (job events, completion steps, job data, operations for plugins). Keep the core abstractions open for them, without designing those features into the core.
+The plan is [docs/architecture.md](docs/architecture.md): section 8 lists its phases and which are done, section 9 its decisions.
 
 ### Libraries
 
