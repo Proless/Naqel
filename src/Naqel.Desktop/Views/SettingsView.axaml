@@ -33,6 +33,15 @@
                 <TextBlock Text="Saved" Classes="notice" VerticalAlignment="Center" IsVisible="{Binding Saved}" />
             </StackPanel>
             <TextBlock Text="{Binding Error}" Classes="error" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+            <!-- This computer's own options, which take effect as they're switched -->
+            <StackPanel Spacing="8" Margin="0,18,0,0" DataContext="{Binding Desktop}" IsVisible="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).Desktop, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="This computer" Classes="h2" x:DataType="vm:DesktopOptionsViewModel" />
+                <CheckBox x:DataType="vm:DesktopOptionsViewModel" Content="Start Naqel when I sign in, in the tray" IsChecked="{Binding StartsWithSystem}" IsVisible="{Binding CanStartWithSystem}" />
+                <CheckBox x:DataType="vm:DesktopOptionsViewModel" Content="Open magnet links and torrent files with Naqel" IsChecked="{Binding OpensTorrents}" IsVisible="{Binding CanOpenTorrents}" />
+                <TextBlock x:DataType="vm:DesktopOptionsViewModel" Text="They download once a plugin for BitTorrent is installed." Classes="dim small" Margin="28,-6,0,0" IsVisible="{Binding CanOpenTorrents}" />
+                <TextBlock x:DataType="vm:DesktopOptionsViewModel" Text="{Binding Error}" Classes="error" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

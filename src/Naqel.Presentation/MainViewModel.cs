@@ -16,9 +16,10 @@ public sealed partial class MainViewModel : ViewModel, IAsyncDisposable
     private Task? _events;
 
     /// <summary>
-    /// A window onto <paramref name="naqel"/>, on the desktop <paramref name="services"/> provides.
+    /// A window onto <paramref name="naqel"/>, on the desktop <paramref name="services"/> provides, with the desktop's
+    /// own options when <paramref name="integration"/> is given.
     /// </summary>
-    public MainViewModel(INaqel naqel, IDesktopServices services)
+    public MainViewModel(INaqel naqel, IDesktopServices services, IDesktopIntegration? integration = null)
     {
         _naqel = naqel ?? throw new ArgumentNullException(nameof(naqel));
         Services = services ?? throw new ArgumentNullException(nameof(services));
@@ -26,7 +27,7 @@ public sealed partial class MainViewModel : ViewModel, IAsyncDisposable
         Locations = new LocationsViewModel(naqel, this);
         Plugins = new PluginsViewModel(naqel);
         Accounts = new AccountsViewModel(naqel);
-        Settings = new SettingsViewModel(naqel);
+        Settings = new SettingsViewModel(naqel) { Desktop = integration == null ? null : new DesktopOptionsViewModel(integration) };
         Sections = [new("Downloads", Jobs), new("Locations", Locations), new("Plugins", Plugins), new("Accounts", Accounts), new("Settings", Settings)];
         Section = Sections[0];
     }

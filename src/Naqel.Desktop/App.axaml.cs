@@ -3,14 +3,16 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Avalonia.Media.Imaging;
 using Naqel.Application;
+using Naqel.Desktop.Integration;
 using Naqel.Presentation;
 
 namespace Naqel.Desktop;
 
 /// <summary>
 /// The app: starts Naqel on its data folder, shows the window, and keeps a tray icon, so closing the window hides it
-/// while the jobs go on.
+/// while the jobs go on. Links another start of Naqel hands over open in the window.
 /// </summary>
 // Avalonia never disposes the application; QuitAsync stops what it holds before the app ends
 #pragma warning disable CA1001
@@ -21,18 +23,19 @@ internal sealed partial class App : Avalonia.Application
     private MainWindow? _window;
     private NaqelApp? _naqel;
     private MainViewModel? _main;
-    private DataLock? _lock;
     private bool _quitting;
+
+    /// <summary>What <see cref="Program"/> started the app with; the tests leave it unset.</summary>
+    public static AppStartup? Startup { get; set; }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         // The tests run the views without a desktop; only the real app starts Naqel
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && Startup is { } startup)
         {
             _desktop = desktop;
-            var command = CommandLine.Parse(desktop.Args ?? []);
             _window = new MainWindow();
             _window.Closing += (_, e) =>
             {
@@ -45,31 +48,46 @@ internal sealed partial class App : Avalonia.Application
             };
             desktop.MainWindow = _window;
             AddTrayIcon();
-            _window.Show();
-            _ = StartAsync(command);
+            // Started with the system, Naqel waits in the tray
+            if (!startup.Command.Minimized || startup.Instance == null)
+            {
+                _window.Show();
+            }
+            _ = StartAsync(startup);
         }
         base.OnFrameworkInitializationCompleted();
     }
 
-    private async Task StartAsync(CommandLine command)
+    private async Task StartAsync(AppStartup startup)
     {
+        var command = startup.Command;
         try
         {
-            _lock = DataLock.TryTake(command.DataDirectory);
-            if (_lock == null)
+            if (startup.Instance is not { } instance)
             {
-                _window!.ShowProblem($"Naqel is already running on {command.DataDirectory}.");
+                _window!.ShowProblem($"Naqel is already running on {command.DataDirectory}, but didn't answer.");
                 return;
             }
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
             _naqel = await Task.Run(() => NaqelApp.StartAsync(new NaqelAppOptions { DataDirectory = command.DataDirectory })).ConfigureAwait(true);
-            _main = new MainViewModel(_naqel, new DesktopServices(_window!));
+            var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
+            var integration = SystemIntegration.Create(Launch.Current(command.DataArguments));
+            _main = new MainViewModel(_naqel, new DesktopServices(_window!, notifier), integration);
             _window!.DataContext = _main;
             await _main.StartAsync().ConfigureAwait(true);
             if (command.Links.Count > 0)
             {
                 _main.AddLinks(command.Links);
             }
+            // Another start of Naqel shows the window, with the links it was given
+            instance.OnLinks(links => Dispatcher.UIThread.Post(() =>
+            {
+                ShowWindow();
+                if (links.Count > 0)
+                {
+                    _main?.AddLinks(links);
+                }
+            }));
         }
 #pragma warning disable CA1031 // Whatever stops Naqel from starting, the window says what it was
         catch (Exception ex)
@@ -127,7 +145,15 @@ internal sealed partial class App : Avalonia.Application
         {
             await _naqel.DisposeAsync().ConfigureAwait(true);
         }
-        _lock?.Dispose();
         Dispatcher.UIThread.Post(() => _desktop?.Shutdown());
+    }
+
+    // The icon notifications show, as a file the system can read
+    private static string SaveIcon(string dataDirectory)
+    {
+        var path = Path.Combine(dataDirectory, "naqel-icon.png");
+        using var icon = AppIcon.Render(128);
+        icon.Save(path, PngBitmapEncoderOptions.Default);
+        return path;
     }
 }

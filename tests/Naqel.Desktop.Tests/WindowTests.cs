@@ -9,6 +9,7 @@ using Naqel.Application;
 using Naqel.Contracts;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
+using Naqel.Desktop.Integration;
 using Naqel.Presentation;
 
 namespace Naqel.Desktop.Tests;
@@ -117,7 +118,7 @@ public sealed class WindowTests
     [Fact]
     public Task Each_section_shows_what_Naqel_has() => OnUiAsync(async () =>
     {
-        await using var window = await TestWindow.StartAsync();
+        await using var window = await TestWindow.StartAsync(new FakeIntegration(), notifier: null);
 
         window.Main.Section = window.Main.Sections.Single(section => section.Title == "Locations");
         await window.UntilAsync(() => window.Shows("New location"), "the locations show");
@@ -136,7 +137,39 @@ public sealed class WindowTests
 
         window.Main.Section = window.Main.Sections.Single(section => section.Title == "Settings");
         await window.UntilAsync(() => window.Shows("Connections per new download"), "the settings show");
+        Assert.True(window.Shows("This computer"));
+        Assert.True(window.Shows("Start Naqel when I sign in, in the tray"));
+        Assert.True(window.Shows("Open magnet links and torrent files with Naqel"));
         window.Save("settings");
+    });
+
+    [Fact]
+    public Task Notifications_go_through_the_system_while_the_window_isnt_in_front() => OnUiAsync(async () =>
+    {
+        var notifier = new FakeNotifier();
+        await using var window = await TestWindow.StartAsync(integration: null, notifier);
+        var looking = false;
+        var services = new DesktopServices(window.Window, notifier, () => looking);
+
+        services.Notify("Download complete", "behind.iso");
+        await window.UntilAsync(() => notifier.Shown.Contains("behind.iso"), "the system showed it");
+
+        looking = true;
+        services.Notify("Download complete", "looking.iso");
+        await window.UntilAsync(() => window.Shows("looking.iso"), "the window showed it");
+        Assert.DoesNotContain("looking.iso", notifier.Shown);
+    });
+
+    [Fact]
+    public Task Without_the_system_notifications_show_in_the_window() => OnUiAsync(async () =>
+    {
+        var notifier = new FakeNotifier { Works = false };
+        await using var window = await TestWindow.StartAsync(integration: null, notifier);
+        var services = new DesktopServices(window.Window, notifier, () => false);
+
+        services.Notify("Download complete", "fallback.iso");
+
+        await window.UntilAsync(() => window.Shows("fallback.iso"), "the window showed it");
     });
 
     [Fact]
@@ -194,7 +227,9 @@ internal sealed class TestWindow : IAsyncDisposable
 
     public MainViewModel Main { get; }
 
-    public static async Task<TestWindow> StartAsync(params BuiltInPlugin[] builtIns)
+    public static Task<TestWindow> StartAsync(params BuiltInPlugin[] builtIns) => StartAsync(null, null, builtIns);
+
+    public static async Task<TestWindow> StartAsync(IDesktopIntegration? integration, ISystemNotifier? notifier, params BuiltInPlugin[] builtIns)
     {
         var temp = Path.Combine(Path.GetTempPath(), "NaqelDesktopTests", Guid.NewGuid().ToString("N"));
         var options = new NaqelAppOptions { DataDirectory = Path.Combine(temp, "data"), DefaultPluginSources = [], ProgressInterval = TimeSpan.FromMilliseconds(20) };
@@ -210,7 +245,7 @@ internal sealed class TestWindow : IAsyncDisposable
         await naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = downloads.Uri });
 
         var window = new MainWindow();
-        var main = new MainViewModel(naqel, new DesktopServices(window));
+        var main = new MainViewModel(naqel, new DesktopServices(window, notifier), integration);
         window.DataContext = main;
         window.Show();
         await main.StartAsync();
@@ -279,5 +314,36 @@ internal sealed class TestWindow : IAsyncDisposable
         {
             // Left for the system to clean up
         }
+    }
+}
+
+internal sealed class FakeIntegration : IDesktopIntegration
+{
+    public bool CanStartWithSystem => true;
+
+    public bool StartsWithSystem { get; private set; }
+
+    public bool CanOpenTorrents => true;
+
+    public bool OpensTorrents { get; private set; }
+
+    public void SetStartsWithSystem(bool start) => StartsWithSystem = start;
+
+    public void SetOpensTorrents(bool open) => OpensTorrents = open;
+}
+
+internal sealed class FakeNotifier : ISystemNotifier
+{
+    public bool Works { get; init; } = true;
+
+    public List<string> Shown { get; } = [];
+
+    public bool TryShow(string title, string message)
+    {
+        if (Works)
+        {
+            Shown.Add(message);
+        }
+        return Works;
     }
 }

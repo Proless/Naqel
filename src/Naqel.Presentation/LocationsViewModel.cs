@@ -293,6 +293,9 @@ public sealed partial class SettingsViewModel : ViewModel
     [ObservableProperty]
     public partial string PluginSources { get; set; } = "";
 
+    /// <summary>The desktop app's own options, or <c>null</c> where there are none.</summary>
+    public DesktopOptionsViewModel? Desktop { get; init; }
+
     /// <summary>Whether the last save worked, to say so.</summary>
     [ObservableProperty]
     public partial bool Saved { get; private set; }

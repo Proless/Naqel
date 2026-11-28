@@ -2,7 +2,9 @@
 
 	<!-- The desktop app's window, rendered headless through Skia on a real NaqelApp, with screenshots of what it shows -->
 	<PropertyGroup>
+		<!-- The same framework as the app's, which targets Windows when built on it -->
 		<TargetFramework>net10.0</TargetFramework>
+		<TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$(NaqelPortable)' != 'true'">net10.0-windows10.0.19041.0</TargetFramework>
 		<OutputType>Exe</OutputType>
 		<IsPackable>false</IsPackable>
 		<ImplicitUsings>enable</ImplicitUsings>
