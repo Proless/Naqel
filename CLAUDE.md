@@ -16,7 +16,7 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `src/Naqel.Data` | The database: SQLite through EF Core with migrations, secrets encrypted with data protection |
 | `src/Naqel.Client` | Planned: the contracts over the server's API |
 | `src/Naqel.Presentation` | The desktop UI's view models, on the contracts, ReactiveUI with its source generators and DynamicData, with no UI framework |
-| `src/Naqel.Desktop` | The desktop app (assembly `Naqel`): Avalonia 12, the window, dialogs and tray, running `NaqelApp` in-process; `Integration` has one app per data folder, autostart, torrent registration and system notifications. Targets `net10.0-windows10.0.19041.0` when built on Windows (`-p:NaqelPortable=true` for `net10.0`) |
+| `src/Naqel.Desktop` | The desktop app (assembly `Naqel`): Avalonia 12 with Semi.Avalonia and Ursa, the window, dialogs and tray, running `NaqelApp` in-process; every window is a `NaqelWindow`, with its own title bar (`Themes/NaqelWindow.axaml`); `Integration` has one app per data folder, autostart, torrent registration and system notifications. Targets `net10.0-windows10.0.19041.0` when built on Windows (`-p:NaqelPortable=true` for `net10.0`) |
 | `src/Naqel.Server`, `Naqel.Web` | Planned: the server (REST API, SignalR), and its Vue.js web UI |
 | `plugins/Naqel.Http.Plugin` | Naqel.Http as a plugin for the app; packs with `-p:PackPlugins=true` |
 | `samples/Naqel.Samples` | Console sample against real public servers |
