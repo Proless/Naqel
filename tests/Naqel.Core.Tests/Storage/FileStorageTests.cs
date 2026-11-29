@@ -79,7 +79,7 @@ public sealed class FileStorageTests : IDisposable
     {
         Create("Photos/Trip/A.jpg");
         var storage = new FileStorage(Root);
-        var ignores = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) || RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
+        var ignores = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
         var item = await storage.GetAsync("photos/trip/a.jpg", Token);
 

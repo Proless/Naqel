@@ -110,8 +110,6 @@ internal static class Polyfills
     extension(OperatingSystem)
     {
         public static bool IsWindows() => RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
-
-        public static bool IsMacOS() => RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
     }
 
     extension(Path)

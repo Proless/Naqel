@@ -6,7 +6,7 @@ namespace Naqel.Storage;
 public sealed record StorageCapabilities
 {
     /// <summary>
-    /// Paths match whatever their case, as on Windows, macOS and most cloud drives.
+    /// Paths match whatever their case, as on Windows and most cloud drives.
     /// </summary>
     public bool IgnoresCase { get; init; }
 

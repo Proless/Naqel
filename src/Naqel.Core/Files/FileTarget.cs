@@ -142,7 +142,7 @@ public sealed class FileTarget : ITransferTarget
     /// </summary>
     private bool IsOwnPartialFile(string token)
     {
-        var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (!token.EndsWith(PartialExtension, comparison) || !System.IO.Path.IsPathFullyQualified(token) ||
             !string.Equals(System.IO.Path.GetFullPath(token), token, comparison))
         {

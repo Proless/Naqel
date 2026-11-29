@@ -16,7 +16,7 @@ namespace Naqel.Files;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>Paths ignore case on Windows and macOS, as their file systems usually do, and keep it on Linux.</item>
+/// <item>Paths ignore case on Windows, as its file systems usually do, and keep it elsewhere.</item>
 /// <item>Files a transfer is still writing (<see cref="FileTarget.PartialExtension"/>) and checkpoints
 /// (<see cref="FileCheckpointStore.Extension"/>) aren't listed, since they aren't content.</item>
 /// <item>Written names are made safe for every OS, as <see cref="FileTarget.InDirectory"/> does.</item>
@@ -24,7 +24,7 @@ namespace Naqel.Files;
 /// </remarks>
 public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy
 {
-    private static readonly bool IgnoresCase = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) || RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
+    private static readonly bool IgnoresCase = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
     /// <summary>
     /// The folder <paramref name="root"/> as a storage. It needn't exist yet; writing creates it.
