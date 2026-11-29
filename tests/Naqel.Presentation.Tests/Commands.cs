@@ -14,10 +14,18 @@ internal static class Commands
     public static bool CanRun<TParam, TResult>(this ReactiveCommand<TParam, TResult> command) =>
         command.CanExecute.FirstAsync().Wait();
 
-    /// <summary>Runs the command, which must be able to run, and waits for it.</summary>
-    public static async Task RunAsync<TParam, TResult>(this ReactiveCommand<TParam, TResult> command, TParam parameter = default!)
+    /// <summary>
+    /// Runs the command, which must be able to run, and waits for it. Whether it can run is checked before this
+    /// returns, so a test that only awaits it later still fails here.
+    /// </summary>
+    public static Task RunAsync<TParam, TResult>(this ReactiveCommand<TParam, TResult> command, TParam parameter = default!)
     {
         Assert.True(command.CanRun(), "the command can run");
+        return ExecuteAsync(command, parameter);
+    }
+
+    private static async Task ExecuteAsync<TParam, TResult>(ReactiveCommand<TParam, TResult> command, TParam parameter)
+    {
         try
         {
             await command.Execute(parameter).DefaultIfEmpty();
