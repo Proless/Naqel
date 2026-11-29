@@ -1,6 +1,6 @@
 # Naqel
 
-Naqel (ناقل, "carrier") is becoming a download and upload manager with two implementations that share all their logic. The desktop app is complete on its own, and can also connect to a Naqel Server and act as its UI. The server is the same app as a self-hosted service, with a REST API and a web UI. Both are for one user with one setup, and build on reusable .NET libraries that anyone can use on their own. The libraries and the desktop app exist; the server doesn't yet.
+Naqel (ناقل, "carrier") is becoming a download and upload manager with two implementations that share all their logic. The desktop app is complete on its own, and can also connect to a Naqel Server and act as its UI. The server is the same app as a self-hosted service, with a REST API and a web UI. Both are for one user with one setup, and build on reusable .NET libraries that anyone can use on their own. The libraries and the desktop app exist; the server doesn't yet. The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms (macOS, iOS) aren't supported, so don't add code for them.
 
 ## Layout
 

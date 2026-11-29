@@ -110,7 +110,7 @@ internal sealed class SingleInstance : IDisposable
     internal static string PipeNameOf(string dataDirectory)
     {
         var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDirectory));
-        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+        if (OperatingSystem.IsWindows())
         {
             path = path.ToUpperInvariant();
         }

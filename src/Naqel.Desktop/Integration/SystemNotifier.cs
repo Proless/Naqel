@@ -23,21 +23,12 @@ internal static class SystemNotifier
             return WindowsToastNotifier.Create(iconPath);
         }
 #endif
-        if (OperatingSystem.IsMacOS())
-        {
-            return new CommandNotifier("osascript", (title, message) =>
-                ["-e", $"display notification {AppleScriptString(message)} with title {AppleScriptString(title)}"]);
-        }
         if (OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD())
         {
             return new CommandNotifier("notify-send", (title, message) => ["--app-name=Naqel", $"--icon={iconPath}", title, message]);
         }
         return null;
     }
-
-    // An AppleScript string literal: quoted, with its backslashes and quotes escaped
-    internal static string AppleScriptString(string text) =>
-        "\"" + text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
 }
 
 /// <summary>

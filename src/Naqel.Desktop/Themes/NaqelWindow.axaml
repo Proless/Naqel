@@ -64,8 +64,7 @@
                                 <ContentPresenter Name="PART_TitleBarRight" Grid.Column="3" Content="{TemplateBinding TitleBarRightContent}"
                                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
                                                   chrome:WindowDecorationProperties.ElementRole="User" />
-                                <StackPanel Name="PART_CaptionButtons" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top"
-                                            IsVisible="{TemplateBinding ShowsCaptionButtons}">
+                                <StackPanel Name="PART_CaptionButtons" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top">
                                     <Button Name="PART_Minimize" Theme="{StaticResource CaptionButton}" ToolTip.Tip="Minimize"
                                             chrome:WindowDecorationProperties.ElementRole="MinimizeButton">
                                         <Path Data="M0,5.5 H10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" />
@@ -104,10 +103,6 @@
         </Style>
         <Style Selector="^:maximized /template/ Button#PART_Maximize">
             <Setter Property="ToolTip.Tip" Value="Restore" />
-        </Style>
-        <!-- On macOS the system's buttons sit at the left, over the title bar -->
-        <Style Selector="^:macos /template/ StackPanel#PART_Heading">
-            <Setter Property="Margin" Value="78,0,4,0" />
         </Style>
         <!-- An inactive window's title bar is quieter -->
         <Style Selector="^:inactive /template/ StackPanel#PART_Heading, ^:inactive /template/ StackPanel#PART_CaptionButtons">

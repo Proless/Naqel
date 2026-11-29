@@ -13,7 +13,6 @@ internal sealed class SystemIntegration(IAutostart? autostart, ITorrentRegistrat
 
     public void SetStartsWithSystem(bool start) => (autostart ?? throw new InvalidOperationException("Naqel can't start with this system")).Set(start);
 
-    // macOS opens links and files with an app by its bundle, so that comes with packaging Naqel as one
     public bool CanOpenTorrents => torrents != null;
 
     public bool OpensTorrents => torrents?.IsOn == true;
@@ -30,10 +29,6 @@ internal sealed class SystemIntegration(IAutostart? autostart, ITorrentRegistrat
             return new SystemIntegration(new WindowsAutostart(launch), new WindowsTorrentRegistration(launch));
         }
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (OperatingSystem.IsMacOS())
-        {
-            return new SystemIntegration(new MacAutostart(launch, home), torrents: null);
-        }
         var config = XdgFolder("XDG_CONFIG_HOME", Path.Combine(home, ".config"));
         var data = XdgFolder("XDG_DATA_HOME", Path.Combine(home, ".local", "share"));
         return new SystemIntegration(new LinuxAutostart(launch, config), new LinuxTorrentRegistration(launch, data, config));

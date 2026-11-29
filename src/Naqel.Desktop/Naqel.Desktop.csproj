@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<!-- The desktop app: Avalonia on Windows, macOS and Linux, over Naqel.Presentation and Naqel running in-process -->
+	<!-- The desktop app: Avalonia on Windows and Linux, over Naqel.Presentation and Naqel running in-process -->
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
 		<TargetFrameworks>net10.0</TargetFrameworks>

@@ -169,12 +169,6 @@ public sealed class IntegrationTests : IDisposable
     }
 
     [Fact]
-    public void An_apple_script_string_escapes_quotes_and_backslashes()
-    {
-        Assert.Equal(@"""say \""hi\"" \\ bye""", SystemNotifier.AppleScriptString(@"say ""hi"" \ bye"));
-    }
-
-    [Fact]
     public void A_notifier_whose_command_is_missing_says_so_and_doesnt_try_again()
     {
         var calls = 0;
@@ -239,26 +233,6 @@ public sealed class IntegrationTests : IDisposable
         autostart.Set(false);
         Assert.False(autostart.IsOn);
         Assert.False(File.Exists(Path.Combine(config, "autostart", "naqel.desktop")));
-    }
-
-    [Fact]
-    public void On_macos_a_launch_agent_starts_naqel_in_the_tray()
-    {
-        var autostart = new MacAutostart(Naqel with { Arguments = ["--data", "/data/a&b"] }, Folder("home"));
-
-        autostart.Set(true);
-
-        Assert.True(autostart.IsOn);
-        var agent = File.ReadAllText(Path.Combine(Folder("home"), "Library", "LaunchAgents", "io.github.proless.naqel.plist"));
-        Assert.Contains("<string>/data/a&amp;b</string>", agent, StringComparison.Ordinal);
-        Assert.Contains("<string>--minimized</string>", agent, StringComparison.Ordinal);
-        Assert.Contains("<key>RunAtLoad</key>", agent, StringComparison.Ordinal);
-
-        // Another Naqel's agent, on another data folder, isn't removed by this one
-        new MacAutostart(Naqel with { Arguments = ["--data", "/elsewhere"] }, Folder("home")).Set(false);
-        Assert.True(autostart.IsOn);
-        autostart.Set(false);
-        Assert.False(autostart.IsOn);
     }
 
     [Fact]

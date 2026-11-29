@@ -36,10 +36,6 @@ internal class NaqelWindow : Window
     public static readonly StyledProperty<IImage?> TitleIconProperty =
         AvaloniaProperty.Register<NaqelWindow, IImage?>(nameof(TitleIcon));
 
-    /// <summary>Defines <see cref="ShowsCaptionButtons"/>.</summary>
-    public static readonly StyledProperty<bool> ShowsCaptionButtonsProperty =
-        AvaloniaProperty.Register<NaqelWindow, bool>(nameof(ShowsCaptionButtons), defaultValue: !OperatingSystem.IsMacOS());
-
     /// <summary>The title bar's height.</summary>
     public const double TitleBarHeight = 40;
 
@@ -51,12 +47,8 @@ internal class NaqelWindow : Window
     {
         ExtendClientAreaToDecorationsHint = true;
         ExtendClientAreaTitleBarHeightHint = TitleBarHeight;
-        // A window with a title bar gets one drawn over its own; only its border, for resizing, stays. macOS keeps
-        // its buttons, which sit over the title bar's left end
-        if (!OperatingSystem.IsMacOS())
-        {
-            WindowDecorations = WindowDecorations.BorderOnly;
-        }
+        // A window with a title bar gets one drawn over its own; only its border, for resizing, stays
+        WindowDecorations = WindowDecorations.BorderOnly;
         Icon = AppIcon.Create();
         TitleIcon = AppIcon.Render(32);
         UpdateState();
@@ -107,16 +99,6 @@ internal class NaqelWindow : Window
         set => SetValue(TitleIconProperty, value);
     }
 
-    /// <summary>
-    /// Whether the title bar has its own minimize, maximize and close buttons; not on macOS, which keeps its own at the
-    /// left of a window like this.
-    /// </summary>
-    public bool ShowsCaptionButtons
-    {
-        get => GetValue(ShowsCaptionButtonsProperty);
-        set => SetValue(ShowsCaptionButtonsProperty, value);
-    }
-
     protected override Type StyleKeyOverride => typeof(NaqelWindow);
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -151,7 +133,6 @@ internal class NaqelWindow : Window
     private void UpdateState()
     {
         PseudoClasses.Set(":maximized", WindowState == WindowState.Maximized);
-        PseudoClasses.Set(":macos", OperatingSystem.IsMacOS());
         PseudoClasses.Set(":inactive", !IsActive);
     }
 
