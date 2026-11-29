@@ -118,30 +118,53 @@ internal sealed class SingleInstance : IDisposable
         return "naqel-" + Convert.ToHexStringLower(hash.AsSpan(0, 12));
     }
 
+    // The next pipe is made as soon as a sender connects, before its pipe closes: on Linux a pipe is a socket, and
+    // while none listens, a sender is refused or connects to one that's closing and loses its links
     private async Task ListenAsync()
     {
-        while (!_stopping.IsCancellationRequested)
+        var next = Listen();
+        try
         {
-            try
+            while (!_stopping.IsCancellationRequested)
             {
-                await using var pipe = new NamedPipeServerStream(_pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
-                await pipe.WaitForConnectionAsync(_stopping.Token).ConfigureAwait(false);
-                var links = await ReadAsync(pipe, _stopping.Token).ConfigureAwait(false);
-                if (links != null)
+                var pipe = next;
+                try
                 {
-                    Deliver(links);
+                    await pipe.WaitForConnectionAsync(_stopping.Token).ConfigureAwait(false);
+                    next = Listen();
+                    var links = await ReadAsync(pipe, _stopping.Token).ConfigureAwait(false);
+                    if (links != null)
+                    {
+                        Deliver(links);
+                    }
+                }
+                catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (IOException)
+                {
+                    // A sender that went away halfway; the next one is listened for
+                }
+                finally
+                {
+                    await pipe.DisposeAsync().ConfigureAwait(false);
+                }
+                if (pipe == next)
+                {
+                    // It broke before a sender came
+                    next = Listen();
                 }
             }
-            catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (IOException)
-            {
-                // A sender that went away halfway; the next one is listened for
-            }
+        }
+        finally
+        {
+            await next.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    private NamedPipeServerStream Listen() =>
+        new(_pipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
 
     // A message is the header, then a link per line; anything else is ignored
     private static async Task<List<string>?> ReadAsync(Stream pipe, CancellationToken cancellationToken)
