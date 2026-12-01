@@ -3,16 +3,13 @@
 	<!-- Repository-wide settings -->
 	<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
-	<!-- Package metadata shared by every library; all packages are released together with the same version -->
+	<!--
+		What every project under src shares: the libraries, the app, the desktop app, the server and the plugins. Each
+		group's own Directory.Build.props adds what only it needs, such as the libraries' target frameworks.
+	-->
+
+	<!-- Everything is released together with the same version; the suffix marks a prerelease, which CI can override -->
 	<PropertyGroup>
-		<!--
-			netstandard2.0 serves .NET Framework 4.6.2 and later; netstandard2.1 serves .NET 5 to 7, .NET Core 3.x, Mono and
-			Unity; net8.0 serves .NET 8 and later with no dependencies. The app's own projects, such as Naqel.Plugins and
-			Naqel.Manager, set their own TargetFrameworks to net10.0 only.
-		-->
-		<TargetFrameworks>netstandard2.0;netstandard2.1;net8.0</TargetFrameworks>
-		<IsNetStandard>$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)').Equals('.NETStandard'))</IsNetStandard>
-		<!-- The suffix marks a prerelease; CI can override it, for example with -p:VersionSuffix= for a stable release -->
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<VersionSuffix>preview.1</VersionSuffix>
 		<Authors>Proless</Authors>
@@ -21,11 +18,10 @@
 		<RepositoryType>git</RepositoryType>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageReleaseNotes>https://github.com/Proless/Naqel/blob/main/CHANGELOG.md</PackageReleaseNotes>
 	</PropertyGroup>
 
-	<!-- The recommended .NET analyzer rules for the libraries; like every warning, they fail the build -->
+	<!-- The recommended .NET analyzer rules; like every warning, they fail the build -->
 	<PropertyGroup>
 		<AnalysisMode>Recommended</AnalysisMode>
 	</PropertyGroup>
@@ -33,7 +29,7 @@
 	<!--
 		The public API is listed in PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt next to each project, so a change to it
 		fails the build until the list says so. New members go to Unshipped; once a version is published, they move to Shipped.
-		A project that isn't a package, such as Naqel.Manager, sets TrackPublicApi to false.
+		A project whose API isn't for others, such as Naqel.Manager, sets TrackPublicApi to false.
 	-->
 	<ItemGroup Condition="'$(TrackPublicApi)' != 'false'">
 		<PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
@@ -46,49 +42,12 @@
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 	</PropertyGroup>
 
-	<!-- Debugging into the library: symbols go into a separate .snupkg, sources are linked to the repository -->
-	<PropertyGroup>
-		<IncludeSymbols>true</IncludeSymbols>
-		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
-		<EmbedUntrackedSources>true</EmbedUntrackedSources>
-		<!-- Checks the package against the rules of its target framework before it's published -->
-		<EnablePackageValidation>true</EnablePackageValidation>
-	</PropertyGroup>
-
 	<!--
-		Release packages are built by GitHub Actions. There the build is deterministic, with paths that don't depend on
-		the machine, and SourceLink points to the commit on GitHub.
+		Release builds come from GitHub Actions. There the build is deterministic, with paths that don't depend on the
+		machine, and SourceLink points to the commit on GitHub.
 	-->
 	<PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
 		<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
 	</PropertyGroup>
-
-	<!--
-		What the netstandard builds lack: PolySharp adds the types newer C# features need (records, init, nullable
-		attributes) at build time only, and DiagnosticSource brings ActivitySource and Meter. Its 8.0 version is the newest
-		that still supports .NET 6 and 7, which use the netstandard2.1 build, without warnings.
-	-->
-	<ItemGroup Condition="'$(IsNetStandard)' == 'true'">
-		<PackageReference Include="PolySharp" PrivateAssets="all" />
-		<PackageReference Include="System.Diagnostics.DiagnosticSource" />
-	</ItemGroup>
-
-	<!-- netstandard2.0 also needs Span and Memory, ValueTask, IAsyncDisposable and HashCode from packages -->
-	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
-		<PackageReference Include="System.Memory" />
-		<PackageReference Include="System.Threading.Tasks.Extensions" />
-		<PackageReference Include="Microsoft.Bcl.AsyncInterfaces" />
-		<PackageReference Include="Microsoft.Bcl.HashCode" />
-	</ItemGroup>
-
-	<!-- The newer .NET APIs the libraries use, as internal fallbacks each library compiles for itself on netstandard -->
-	<ItemGroup Condition="'$(IsNetStandard)' == 'true'">
-		<Compile Include="$(MSBuildThisFileDirectory)Compat\*.cs" Link="Compat\%(Filename)%(Extension)" />
-	</ItemGroup>
-
-	<!-- The packages get the libraries' own readme; the repository's README is about the whole of Naqel -->
-	<ItemGroup>
-		<None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
-	</ItemGroup>
 
 </Project>

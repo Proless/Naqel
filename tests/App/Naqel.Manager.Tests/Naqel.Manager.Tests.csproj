@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The manager and Naqel's engine adapter, against fake engines and in-memory or temporary files -->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="xunit.v3" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
+		<!-- Built first, but not referenced: the tests copy it into a plugins folder and load it from there -->
+		<ProjectReference Include="..\Naqel.TestPlugin\Naqel.TestPlugin.csproj" ReferenceOutputAssembly="false" Private="false" />
+		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Http.Plugin\Naqel.Http.Plugin.csproj" ReferenceOutputAssembly="false" Private="false" />
+	</ItemGroup>
+
+	<Target Name="CopyTestPlugin" AfterTargets="Build">
+		<Copy SourceFiles="..\Naqel.TestPlugin\bin\$(Configuration)\net10.0\Naqel.TestPlugin.dll" DestinationFolder="$(OutDir)test-plugin" SkipUnchangedFiles="true" />
+		<ItemGroup>
+			<HttpPluginFiles Include="..\..\..\src\Plugins\Naqel.Http.Plugin\bin\$(Configuration)\net10.0\*.*" />
+		</ItemGroup>
+		<Copy SourceFiles="@(HttpPluginFiles)" DestinationFolder="$(OutDir)http-plugin" SkipUnchangedFiles="true" />
+	</Target>
+
+</Project>

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The desktop app's window, rendered headless through Skia on a real NaqelApp, with screenshots of what it shows -->
+	<PropertyGroup>
+		<!-- The same framework as the app's, which targets Windows when built on it -->
+		<TargetFramework>net10.0</TargetFramework>
+		<TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$(NaqelPortable)' != 'true'">net10.0-windows10.0.19041.0</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="xunit.v3" />
+		<!-- Not Avalonia.Headless.XUnit, which is built for an older xunit.v3: the tests start their own headless session -->
+		<PackageReference Include="Avalonia.Headless" />
+		<PackageReference Include="Avalonia.Skia" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\src\Desktop\Naqel.Desktop\Naqel.Desktop.csproj" />
+	</ItemGroup>
+
+	<!-- The manager tests' fakes, shared rather than copied -->
+	<ItemGroup>
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\ProtectedResolver.cs" Link="Fakes\ProtectedResolver.cs" />
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\SlowSource.cs" Link="Fakes\SlowSource.cs" />
+		<Compile Include="..\Naqel.Presentation.Tests\Commands.cs" Link="Commands.cs" />
+	</ItemGroup>
+
+</Project>

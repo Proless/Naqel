@@ -1,32 +1,46 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Naqel.Application/Naqel.Application.csproj" />
-    <Project Path="src/Naqel.Client/Naqel.Client.csproj" />
-    <Project Path="src/Naqel.Contracts/Naqel.Contracts.csproj" />
-    <Project Path="src/Naqel.Core/Naqel.Core.csproj" />
-    <Project Path="src/Naqel.Data/Naqel.Data.csproj" />
-    <Project Path="src/Naqel.Desktop/Naqel.Desktop.csproj" />
-    <Project Path="src/Naqel.Http/Naqel.Http.csproj" />
-    <Project Path="src/Naqel.Manager/Naqel.Manager.csproj" />
-    <Project Path="src/Naqel.Plugins/Naqel.Plugins.csproj" />
-    <Project Path="src/Naqel.Presentation/Naqel.Presentation.csproj" />
-    <Project Path="src/Naqel.Server/Naqel.Server.csproj" />
+  <Folder Name="/src/" />
+  <Folder Name="/src/Libraries/">
+    <Project Path="src/Libraries/Naqel.Core/Naqel.Core.csproj" />
+    <Project Path="src/Libraries/Naqel.Http/Naqel.Http.csproj" />
   </Folder>
-  <Folder Name="/plugins/">
-    <Project Path="plugins/Naqel.Http.Plugin/Naqel.Http.Plugin.csproj" />
+  <Folder Name="/src/App/">
+    <Project Path="src/App/Naqel.Application/Naqel.Application.csproj" />
+    <Project Path="src/App/Naqel.Client/Naqel.Client.csproj" />
+    <Project Path="src/App/Naqel.Contracts/Naqel.Contracts.csproj" />
+    <Project Path="src/App/Naqel.Data/Naqel.Data.csproj" />
+    <Project Path="src/App/Naqel.Manager/Naqel.Manager.csproj" />
+    <Project Path="src/App/Naqel.Plugins/Naqel.Plugins.csproj" />
+  </Folder>
+  <Folder Name="/src/Desktop/">
+    <Project Path="src/Desktop/Naqel.Desktop/Naqel.Desktop.csproj" />
+    <Project Path="src/Desktop/Naqel.Presentation/Naqel.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Server/">
+    <Project Path="src/Server/Naqel.Server/Naqel.Server.csproj" />
+  </Folder>
+  <Folder Name="/src/Plugins/">
+    <Project Path="src/Plugins/Naqel.Http.Plugin/Naqel.Http.Plugin.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Libraries/">
+    <Project Path="tests/Libraries/Naqel.Core.Tests/Naqel.Core.Tests.csproj" />
+    <Project Path="tests/Libraries/Naqel.Soak/Naqel.Soak.csproj" />
+  </Folder>
+  <Folder Name="/tests/App/">
+    <Project Path="tests/App/Naqel.Application.Tests/Naqel.Application.Tests.csproj" />
+    <Project Path="tests/App/Naqel.Manager.Tests/Naqel.Manager.Tests.csproj" />
+    <Project Path="tests/App/Naqel.TestPlugin/Naqel.TestPlugin.csproj" />
+  </Folder>
+  <Folder Name="/tests/Desktop/">
+    <Project Path="tests/Desktop/Naqel.Desktop.Tests/Naqel.Desktop.Tests.csproj" />
+    <Project Path="tests/Desktop/Naqel.Presentation.Tests/Naqel.Presentation.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Server/">
+    <Project Path="tests/Server/Naqel.Server.Tests/Naqel.Server.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Naqel.ConsoleHost/Naqel.ConsoleHost.csproj" />
     <Project Path="samples/Naqel.Samples/Naqel.Samples.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Naqel.Soak/Naqel.Soak.csproj" />
-    <Project Path="tests/Naqel.Application.Tests/Naqel.Application.Tests.csproj" />
-    <Project Path="tests/Naqel.Core.Tests/Naqel.Core.Tests.csproj" />
-    <Project Path="tests/Naqel.Desktop.Tests/Naqel.Desktop.Tests.csproj" />
-    <Project Path="tests/Naqel.Manager.Tests/Naqel.Manager.Tests.csproj" />
-    <Project Path="tests/Naqel.Presentation.Tests/Naqel.Presentation.Tests.csproj" />
-    <Project Path="tests/Naqel.Server.Tests/Naqel.Server.Tests.csproj" />
-    <Project Path="tests/Naqel.TestPlugin/Naqel.TestPlugin.csproj" />
   </Folder>
 </Solution>

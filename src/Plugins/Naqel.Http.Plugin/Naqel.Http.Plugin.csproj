@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Naqel.Http as a plugin for the Naqel app. Its build output, with the manifest, is a plugin folder the host loads;
+		its package, made with -p:PackPlugins=true, is what the plugin catalog installs: the manifest at the root and
+		the assemblies in plugin/, without Naqel.Core and Naqel.Plugins, which Naqel brings itself.
+	-->
+	<PropertyGroup>
+		<Title>HTTP</Title>
+		<Description>HTTP and HTTPS downloads and uploads for the Naqel app, as a plugin.</Description>
+		<PackageTags>naqel-plugin naqel-contract-1</PackageTags>
+		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+		<NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+		<TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddPluginFiles</TargetsForTfmSpecificContentInPackage>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Libraries\Naqel.Http\Naqel.Http.csproj" />
+		<ProjectReference Include="..\..\App\Naqel.Plugins\Naqel.Plugins.csproj" Private="false" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" />
+	</ItemGroup>
+
+	<Target Name="AddPluginFiles">
+		<ItemGroup>
+			<TfmSpecificPackageFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Core.dll;$(OutDir)Naqel.Plugins.dll" PackagePath="plugin/" />
+		</ItemGroup>
+	</Target>
+
+</Project>

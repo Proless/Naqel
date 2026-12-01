@@ -427,8 +427,8 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
-# The web UI, built into the server by npm run build in src/Naqel.Web
-src/Naqel.Server/wwwroot/
+# The web UI, built into the server by npm run build in src/Server/Naqel.Web
+src/Server/Naqel.Server/wwwroot/
 
 # The web UI's browser tests' results
-src/Naqel.Web/test-results/
+src/Server/Naqel.Web/test-results/

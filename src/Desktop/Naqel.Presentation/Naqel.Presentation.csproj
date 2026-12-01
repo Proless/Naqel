@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The desktop UI's view models, on Naqel.Contracts only: no UI framework, so they're tested without a window -->
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<IsPackable>false</IsPackable>
+		<TrackPublicApi>false</TrackPublicApi>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\App\Naqel.Contracts\Naqel.Contracts.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="DynamicData" />
+		<PackageReference Include="ReactiveUI.Reactive" />
+	</ItemGroup>
+
+</Project>
