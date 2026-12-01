@@ -305,7 +305,7 @@ public sealed class MainViewModelTests : IAsyncLifetime
 
         Assert.Null(view.Error);
         var limits = (await _app.Jobs.GetAsync(job.Id)).Limits;
-        Assert.Equal((256 * 1024L, (int?)2), (limits.MaxBytesPerSecond, limits.MaxConnections));
+        Assert.Equal((256 * 1000L, (int?)2), (limits.MaxBytesPerSecond, limits.MaxConnections));
         Assert.Equal("256", view.LimitText);
         Assert.False(view.ApplyLimitsCommand.CanRun());
     });
@@ -414,7 +414,7 @@ public sealed class MainViewModelTests : IAsyncLifetime
 
         Assert.True(settings.Saved);
         var kept = await _app!.Settings.GetAsync();
-        Assert.Equal((4, 512 * 1024L, new Uri("location://downloads/")), (kept.MaxActiveJobs, kept.MaxBytesPerSecond, kept.DefaultDestination));
+        Assert.Equal((4, 512 * 1000L, new Uri("location://downloads/")), (kept.MaxActiveJobs, kept.MaxBytesPerSecond, kept.DefaultDestination));
         Assert.Equal(["https://feed.test/a", "https://feed.test/b"], kept.PluginSources);
         Assert.Equal(6, kept.ConnectionsPerJob);
     });
