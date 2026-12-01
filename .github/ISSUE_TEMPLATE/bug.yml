@@ -1,0 +1,46 @@
+name: Bug
+description: Something in Naqel doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what happened, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps, links (if they're public) or code that show it.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - The libraries (Naqel.Core, Naqel.Http)
+        - The desktop app
+        - The server or its API
+        - The web UI
+        - The Docker image
+        - A plugin
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Naqel's version
+      description: From the web UI's header, /api/info, or the commit you built.
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Such as Windows 11, Ubuntu 24.04, Docker on a Synology NAS (arm64).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or errors
+      description: Without passwords, tokens or API keys.
+      render: text
