@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { JobInfo } from '../../api/client'
-import BaseBadge from '../ui/BaseBadge.vue'
-import BaseProgress from '../ui/BaseProgress.vue'
-import BaseTooltip from '../ui/BaseTooltip.vue'
 import {
   absoluteTime,
   bytes,
@@ -75,10 +72,13 @@ const meta = computed(() => {
 
 const bar = computed(() => {
   if (done.value || state.value === 'Queued') return null
-  if (state.value === 'Failed') return 'danger' as const
+  if (state.value === 'Failed') return 'error' as const
   if (state.value === 'Paused') return 'neutral' as const
-  return 'accent' as const
+  return 'primary' as const
 })
+/** The bar's value: null shows it moving without a share, while the size isn't known */
+const barValue = computed(() => (share.value === null ? (isRunning(state.value) ? null : 0) : Math.floor(share.value)))
+const badgeColor = { neutral: 'neutral', accent: 'primary', success: 'success', warning: 'warning', danger: 'error' } as const
 </script>
 
 <template>
@@ -88,28 +88,32 @@ const bar = computed(() => {
     </span>
     <div class="row__main">
       <div class="row__title">
-        <BaseTooltip :text="`${name}\n${job.reference}`">
+        <UTooltip :text="`${name} · ${job.reference}`">
           <span class="row__name" tabindex="0">{{ middleTruncate(name) }}</span>
-        </BaseTooltip>
-        <BaseBadge :tone="stateTone(state)" dot>{{ stateText(state) }}</BaseBadge>
+        </UTooltip>
+        <UBadge :color="badgeColor[stateTone(state)]" variant="soft" class="row__badge">
+          <span class="row__dot" aria-hidden="true" />{{ stateText(state) }}
+        </UBadge>
       </div>
       <p class="row__meta tabular" :class="{ 'row__meta--error': state === 'Failed' }">
         <template v-if="state === 'Failed'">{{ job.error?.message ?? 'It failed without saying why' }}</template>
         <template v-else>{{ meta }}</template>
         <template v-if="state === 'Completed' && completed">
           · finished
-          <BaseTooltip :text="absoluteTime(completed)">
+          <UTooltip :text="absoluteTime(completed)">
             <time :datetime="job.completed ?? undefined" tabindex="0">{{ relativeTime(completed, now) }}</time>
-          </BaseTooltip>
+          </UTooltip>
           · <span class="mono">{{ job.destination }}</span>
         </template>
       </p>
-      <BaseProgress
+      <UProgress
         v-if="bar"
+        v-model="barValue"
         class="row__bar"
-        :value="share === null && isRunning(state) ? null : (share ?? 0)"
-        :tone="bar"
-        :label="name"
+        :color="bar"
+        size="sm"
+        :aria-label="name"
+        :ui="bar === 'neutral' ? { indicator: 'bg-(--color-text-subtle)' } : undefined"
       />
     </div>
     <span class="row__value tabular">
@@ -173,6 +177,17 @@ const bar = computed(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   border-radius: var(--radius-sm);
+}
+.row__badge {
+  flex: none;
+  border-radius: var(--radius-full);
+}
+.row__dot {
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: var(--radius-full);
+  background: currentColor;
 }
 .row__meta {
   overflow: hidden;

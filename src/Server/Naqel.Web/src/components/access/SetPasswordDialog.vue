@@ -1,16 +1,14 @@
 <script setup lang="ts">
+import { useToast } from '@nuxt/ui/composables'
 import { ref, watch } from 'vue'
-import BaseButton from '../ui/BaseButton.vue'
-import BaseDialog from '../ui/BaseDialog.vue'
-import BaseInput from '../ui/BaseInput.vue'
+import PasswordInput from './PasswordInput.vue'
 import { NaqelError } from '../../api/client'
 import { useServer } from '../../stores/server'
-import { useToasts } from '../../composables/useToasts'
 
 // Gives a server without a password one; this browser stays signed in with it
 const open = defineModel<boolean>('open', { default: false })
 const server = useServer()
-const toasts = useToasts()
+const toast = useToast()
 
 const minLength = 8
 const password = ref('')
@@ -44,7 +42,7 @@ async function save(): Promise<void> {
   try {
     await server.setPassword(password.value)
     open.value = false
-    toasts.show({ tone: 'success', title: 'The server has a password now', description: 'Apps sign in with it, or with an API key.' })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: 'The server has a password now', description: 'Apps sign in with it, or with an API key.' })
   } catch (error) {
     errors.value = { form: error instanceof NaqelError ? error.message : String(error) }
   } finally {
@@ -54,22 +52,29 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <BaseDialog
+  <UModal
     v-model:open="open"
-    width="form"
     title="Set a password"
     description="From now on, the web UI, the desktop app and other apps need it, or one of the server's API keys."
   >
-    <form class="form" novalidate @submit.prevent="save">
-      <BaseInput v-model="password" label="Password" type="password" autocomplete="new-password" :help="`At least ${minLength} characters.`" :error="errors.password" autofocus @blur="check('password')" />
-      <BaseInput v-model="repeated" label="Password again" type="password" autocomplete="new-password" :error="errors.repeated" @blur="repeated && check('repeated')" />
-      <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+    <template #body>
+      <form id="set-password" class="form" novalidate @submit.prevent="save">
+        <UFormField label="Password" :help="`At least ${minLength} characters.`" :error="errors.password">
+          <PasswordInput v-model="password" autocomplete="new-password" autofocus @blur="check('password')" />
+        </UFormField>
+        <UFormField label="Password again" :error="errors.repeated">
+          <PasswordInput v-model="repeated" autocomplete="new-password" @blur="repeated && check('repeated')" />
+        </UFormField>
+        <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+      </form>
+    </template>
+    <template #footer>
       <div class="form__actions">
-        <BaseButton @click="open = false">Cancel</BaseButton>
-        <BaseButton variant="primary" type="submit" :loading="saving">Set password</BaseButton>
+        <UButton color="neutral" variant="outline" @click="open = false">Cancel</UButton>
+        <UButton type="submit" form="set-password" :loading="saving">Set password</UButton>
       </div>
-    </form>
-  </BaseDialog>
+    </template>
+  </UModal>
 </template>
 
 <style scoped>
@@ -77,7 +82,6 @@ async function save(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  margin-top: var(--space-6);
 }
 .form__error {
   color: var(--color-danger);
@@ -86,5 +90,6 @@ async function save(): Promise<void> {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+  width: 100%;
 }
 </style>

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { api, dataOf, onUnauthorized, type AccessInfo, type NaqelInfo } from '../api/client'
 import { followEvents, type EventsStatus } from '../api/events'
 import { useDownloads } from './downloads'
-import { useToasts } from '../composables/useToasts'
+import { useToast } from '@nuxt/ui/composables'
 import { jobName } from '../lib/format'
 import type { Router } from 'vue-router'
 
@@ -29,7 +29,7 @@ export const useServer = defineStore('server', () => {
 
   function follow(): void {
     const downloads = useDownloads()
-    const toasts = useToasts()
+    const toast = useToast()
     stopFollowing?.()
     stopFollowing = followEvents({
       onEvent(event) {
@@ -37,10 +37,24 @@ export const useServer = defineStore('server', () => {
         if (ended && router) {
           const name = jobName(ended.job)
           const go = router
-          toasts.show(
+          // A failure stays until it's dismissed; a finished download goes after a few seconds
+          toast.add(
             ended.failed
-              ? { tone: 'danger', title: `${name} failed`, description: ended.job.error?.message, action: { label: 'Show', run: () => go.push('/downloads/failed') } }
-              : { tone: 'success', title: `${name} finished`, action: { label: 'Show', run: () => go.push('/downloads/completed') } },
+              ? {
+                  color: 'error',
+                  icon: 'i-lucide-circle-x',
+                  title: `${name} failed`,
+                  description: ended.job.error?.message,
+                  duration: Infinity,
+                  progress: false,
+                  actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/downloads/failed') }],
+                }
+              : {
+                  color: 'success',
+                  icon: 'i-lucide-circle-check',
+                  title: `${name} finished`,
+                  actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/downloads/completed') }],
+                },
           )
         }
         if (event.type === 'settings') {

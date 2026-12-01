@@ -10,7 +10,7 @@
       try {
         var chosen = localStorage.getItem('naqel-theme')
         var dark = chosen === 'dark' || ((!chosen || chosen === 'auto') && matchMedia('(prefers-color-scheme: dark)').matches)
-        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+        if (dark) document.documentElement.classList.add('dark')
       } catch (e) {}
     </script>
   </head>

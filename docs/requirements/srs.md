@@ -261,7 +261,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | NFR-SEC-04 | Guessing the password must be slowed: ten tries a minute per client address. | Must | Done | `AccessTests` |
 | NFR-SEC-05 | Plugins must be installed only by the user, from sources the user added; Naqel must never run a program without the user agreeing. | Must | Done | `PluginCatalogTests` |
 | NFR-SEC-06 | The server's container must not run as root. | Must | Done | *by design* (`deploy/docker/Dockerfile`) |
-| NFR-SEC-07 | Naqel must send nothing about the user anywhere: no telemetry. | Must | Done | *by design* |
+| NFR-SEC-07 | Naqel must send nothing about the user anywhere: no telemetry, and the web UI asks nothing of any host but its server (fonts and icons are bundled). | Must | Done | e2e `privacy.spec.ts`; *by design* |
 | NFR-SEC-08 | The web UI's sign-in cookie must be HTTP-only and same-site strict. | Must | Done | `AccessTests` |
 
 ### 5.3 Reliability
@@ -278,7 +278,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | NFR-PRF-01 | Progress must reach the UIs a few times a second (every 500 ms by default), batched for all jobs that moved. | Must | Done | `NaqelContractTests` |
-| NFR-PRF-02 | The web UI's libraries should stay under 200 KB compressed (about 104 KB now), in a file browsers keep across versions. | Should | Done | the web UI's build |
+| NFR-PRF-02 | The web UI's libraries should stay under 200 KB compressed (about 195 KB with Nuxt UI, plus 30 KB of CSS), in a file browsers keep across versions. | Should | Done | the web UI's build |
 
 ### 5.5 Compatibility
 

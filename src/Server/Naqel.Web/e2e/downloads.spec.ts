@@ -55,18 +55,19 @@ test('downloads show, change and go as they happen, with a toast when one finish
 test('the theme follows the system until the user picks one, which stays', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/downloads/all')
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  const html = page.locator('html')
+  await expect(html).not.toHaveClass(/\bdark\b/)
 
   await page.getByRole('button', { name: 'Switch to dark mode' }).click()
 
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(html).toHaveClass(/\bdark\b/)
   await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(html).toHaveClass(/\bdark\b/)
   await expect(page.getByText('No downloads yet')).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/downloads-dark.png` })
   await page.getByRole('button', { name: 'Switch to light mode' }).click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(html).not.toHaveClass(/\bdark\b/)
 })
 
 test('on a phone the side bar is a drawer', async ({ page }) => {
@@ -76,7 +77,7 @@ test('on a phone the side bar is a drawer', async ({ page }) => {
   await expect(sidebar(page)).toHaveCount(0)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/phone.png` })
-  await page.getByRole('button', { name: 'Open the menu' }).click()
+  await page.getByRole('button', { name: 'Open sidebar' }).click()
   await expect(sidebar(page)).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/phone-drawer.png` })
