@@ -1,0 +1,34 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { api, type InteractionInfo } from '../api/client'
+import type { NaqelEvent } from '../api/events'
+
+/**
+ * The questions plugins ask, such as a password for a protected link, oldest first: listed with the downloads, then
+ * kept up to date by the events. A job with one waiting needs attention until it's answered or declined.
+ */
+export const useQuestions = defineStore('questions', () => {
+  const waiting = ref<InteractionInfo[]>([])
+  const oldest = computed(() => waiting.value[0] ?? null)
+
+  return {
+    waiting,
+    oldest,
+    forJob: (jobId: string) => waiting.value.find((question) => question.request.jobId === jobId) ?? null,
+    reset(questions: InteractionInfo[]): void {
+      waiting.value = questions
+    },
+    take(event: NaqelEvent): void {
+      if (event.type === 'asked' && !waiting.value.some((question) => question.id === event.interaction.id)) {
+        waiting.value = [...waiting.value, event.interaction]
+      } else if (event.type === 'ended') {
+        waiting.value = waiting.value.filter((question) => question.id !== event.interactionId)
+      }
+    },
+    /** Answers a question; null declines it. */
+    async answer(id: string, value: string | null): Promise<void> {
+      await api.POST('/api/v1/interactions/{interactionId}/answer', { params: { path: { interactionId: id } }, body: { value } })
+      waiting.value = waiting.value.filter((question) => question.id !== id)
+    },
+  }
+})

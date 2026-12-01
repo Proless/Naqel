@@ -1,0 +1,174 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { ensureLocations, screenshots, servers, settled } from './servers'
+
+test.use({ baseURL: servers.actions })
+
+/** A download that takes about 40 s, at 50 KB/s, so it can be paused and resumed while it runs */
+async function slowJob(request: APIRequestContext): Promise<string> {
+  const added = await request.post('/api/v1/jobs', {
+    data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', limits: { maxBytesPerSecond: 50_000 } },
+  })
+  expect(added.status()).toBe(201)
+  return ((await added.json()) as { id: string }).id
+}
+
+async function removeAll(request: APIRequestContext): Promise<void> {
+  for (const job of (await (await request.get('/api/v1/jobs')).json()) as { id: string }[]) {
+    await request.delete(`/api/v1/jobs/${job.id}`)
+  }
+}
+
+const row = (page: Page, id: string) => page.locator(`[data-job="${id}"]`)
+
+test.beforeEach(async ({ request }) => {
+  await ensureLocations(request)
+  await removeAll(request)
+})
+
+test('New download adds links to a location, and keeps those it could not add with why', async ({ page, request }) => {
+  await page.goto('/downloads/all')
+  await expect(page.getByText('No downloads yet')).toBeVisible()
+
+  // N opens it, as the button does
+  await page.keyboard.press('n')
+  const dialog = page.getByRole('dialog', { name: 'New download' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin\nnothing://handles/this')
+  await dialog.getByRole('combobox').click()
+  await page.getByRole('option', { name: /e2e-out/ }).click()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-download.png` })
+  await dialog.getByRole('button', { name: 'Add 2 downloads' }).click()
+
+  await expect(page.getByText('Added a download', { exact: true })).toBeVisible()
+  await expect(dialog.getByText(/nothing:\/\/handles\/this/).last()).toBeVisible()
+  await expect(dialog.getByLabel('Links')).toHaveValue('nothing://handles/this')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  const jobs = (await (await request.get('/api/v1/jobs')).json()) as { id: string; destination: string }[]
+  expect(jobs).toHaveLength(1)
+  expect(jobs[0]!.destination).toBe('location://e2e-out/')
+  await expect(row(page, jobs[0]!.id).getByText('Completed')).toBeVisible({ timeout: 15_000 })
+
+  // Pasting one link in the bar opens the dialog with it
+  await page.getByLabel('Paste a link to download').fill('location://e2e-in/hello.bin')
+  await page.getByLabel('Paste a link to download').press('Enter')
+  await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
+})
+
+test('a download pauses, resumes, shows its details, takes labels and limits, and is removed with its files', async ({ page, request }) => {
+  const id = await slowJob(request)
+  await page.goto('/downloads/all')
+  const download = row(page, id)
+  await expect(download.getByText('Transferring')).toBeVisible({ timeout: 15_000 })
+
+  await download.getByRole('button', { name: 'Pause' }).click()
+  await expect(download.getByText('Paused', { exact: true })).toBeVisible()
+  await expect(download).toContainText('Paused at')
+  await download.getByRole('button', { name: 'Resume' }).click()
+  await expect(download.getByText('Transferring')).toBeVisible()
+
+  // The details: its link, labels and limits, changed from here
+  await download.getByRole('button', { name: 'hello.bin', exact: true }).click()
+  const details = page.getByTestId('details')
+  await expect(details).toBeVisible()
+  await expect(details).toContainText('location://e2e-in/hello.bin')
+  await expect(details).toContainText('location://e2e-out/')
+  await details.getByLabel('Labels').fill('e2e-label')
+  await details.getByLabel('Labels').press('Enter')
+  await details.getByRole('button', { name: 'Save' }).click()
+  await details.getByRole('spinbutton').first().fill('100')
+  await details.getByRole('button', { name: 'Apply limits' }).click()
+  await expect(page.getByText('Limits changed', { exact: true })).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/details.png` })
+  const job = (await (await request.get(`/api/v1/jobs/${id}`)).json()) as { labels: string[]; limits: { maxBytesPerSecond: number } }
+  expect(job.labels).toEqual(['e2e-label'])
+  expect(job.limits.maxBytesPerSecond).toBe(100_000)
+  await page.keyboard.press('Escape')
+
+  // Removing with its files asks first
+  await download.getByRole('button', { name: 'More for hello.bin' }).click()
+  await page.getByRole('menuitem', { name: 'Remove and delete files' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Remove hello.bin?' })
+  await expect(confirm.getByRole('checkbox', { name: /Also delete/ })).toBeChecked()
+  await confirm.getByRole('button', { name: 'Remove and delete' }).click()
+  await expect(download).toHaveCount(0)
+  expect((await request.get(`/api/v1/jobs/${id}`)).status()).toBe(404)
+})
+
+test('several downloads are selected, paused and removed together', async ({ page, request }) => {
+  const ids = [await slowJob(request), await slowJob(request)]
+  await page.goto('/downloads/all')
+  for (const id of ids) await expect(row(page, id).getByText(/Transferring|Queued|Preparing/)).toBeVisible({ timeout: 15_000 })
+
+  await page.getByRole('checkbox', { name: 'Select all' }).click()
+  await expect(page.getByText('2 selected')).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/selection.png` })
+  const toolbar = page.getByRole('toolbar', { name: 'Selected downloads' })
+  await toolbar.getByRole('button', { name: 'Pause', exact: true }).click()
+  for (const id of ids) await expect(row(page, id).getByText('Paused', { exact: true })).toBeVisible()
+
+  await toolbar.getByRole('button', { name: 'Remove', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Remove 2 downloads?' }).getByRole('button', { name: 'Remove', exact: true }).click()
+  for (const id of ids) await expect(row(page, id)).toHaveCount(0)
+})
+
+test('the toolbar searches, sorts and changes the density', async ({ page, request }) => {
+  const first = await slowJob(request)
+  const second = await slowJob(request)
+  await request.post(`/api/v1/jobs/${second}/pause`)
+  await page.goto('/downloads/all')
+  await expect(page.locator('[data-job]')).toHaveCount(2)
+
+  // Newest first by default
+  await expect(page.locator('[data-job]').first()).toHaveAttribute('data-job', second)
+  await page.getByRole('combobox', { name: 'Sort' }).click()
+  await page.getByRole('option', { name: 'Oldest first' }).click()
+  await expect(page.locator('[data-job]').first()).toHaveAttribute('data-job', first)
+
+  await page.getByLabel('Filter by name').fill('nothing like it')
+  await expect(page.getByText('Nothing matches')).toBeVisible()
+  await page.getByLabel('Filter by name').fill('hello')
+  await expect(page.locator('[data-job]')).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Compact' }).click()
+  await expect(page.locator('[data-job]').first()).toHaveClass(/row--compact/)
+  await page.reload()
+  await expect(page.locator('[data-job]').first()).toHaveClass(/row--compact/)
+  await page.getByRole('button', { name: 'Comfortable' }).click()
+})
+
+test("a plugin's questions are asked, answered and declined", async ({ page }) => {
+  const questions = [
+    { id: 'q1', request: { kind: 'Secret', title: 'This link needs a password', message: 'The file is protected.', choices: [], url: null, image: '', imageType: null, jobId: null }, asked: new Date().toISOString() },
+    { id: 'q2', request: { kind: 'Choice', title: 'Which quality?', message: null, choices: ['1080p', '720p'], url: null, image: '', imageType: null, jobId: null }, asked: new Date().toISOString() },
+  ]
+  const answers: { id: string; body: unknown }[] = []
+  await page.route('**/api/v1/interactions', (route) => route.fulfill({ json: questions }))
+  await page.route('**/api/v1/interactions/*/answer', async (route) => {
+    answers.push({ id: route.request().url().split('/').at(-2)!, body: route.request().postDataJSON() })
+    await route.fulfill({ status: 204 })
+  })
+  await page.goto('/downloads/all')
+
+  const secret = page.getByRole('dialog', { name: 'This link needs a password' })
+  await expect(secret).toBeVisible()
+  await expect(secret).toContainText('The file is protected.')
+  await secret.getByLabel('Answer').fill('open sesame')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/question.png` })
+  await secret.getByRole('button', { name: 'Answer' }).click()
+
+  const choice = page.getByRole('dialog', { name: 'Which quality?' })
+  await expect(choice).toBeVisible()
+  await expect(choice.getByRole('radio', { name: '1080p' })).toBeChecked()
+  await choice.getByRole('button', { name: 'Decline' }).click()
+  await expect(choice).toHaveCount(0)
+
+  expect(answers).toEqual([
+    { id: 'q1', body: { value: 'open sesame' } },
+    { id: 'q2', body: { value: null } },
+  ])
+})

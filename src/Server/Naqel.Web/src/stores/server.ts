@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api, dataOf, onUnauthorized, type AccessInfo, type NaqelInfo } from '../api/client'
 import { followEvents, type EventsStatus } from '../api/events'
 import { useDownloads } from './downloads'
+import { useQuestions } from './questions'
 import { useToast } from '@nuxt/ui/composables'
 import { jobName } from '../lib/format'
 import type { Router } from 'vue-router'
@@ -29,10 +30,12 @@ export const useServer = defineStore('server', () => {
 
   function follow(): void {
     const downloads = useDownloads()
+    const questions = useQuestions()
     const toast = useToast()
     stopFollowing?.()
     stopFollowing = followEvents({
       onEvent(event) {
+        questions.take(event)
         const ended = downloads.take(event)
         if (ended && router) {
           const name = jobName(ended.job)
@@ -62,8 +65,9 @@ export const useServer = defineStore('server', () => {
         }
       },
       load: async () => {
-        const [jobs] = await Promise.all([api.GET('/api/v1/jobs'), loadSettings()])
+        const [jobs, waiting] = await Promise.all([api.GET('/api/v1/jobs'), api.GET('/api/v1/interactions'), loadSettings()])
         downloads.reset(dataOf(jobs))
+        questions.reset(dataOf(waiting))
       },
       onStatus: (value) => (status.value = value),
       onUnauthorized: () => void signedOut(),

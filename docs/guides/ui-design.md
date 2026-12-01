@@ -15,7 +15,7 @@ The guidelines and the mockup above are where the web UI's design starts; the we
 - **Inter is bundled** with the UI, not loaded from a font service: Naqel sends nothing anywhere the user didn't ask for.
 - **The header** shows how many downloads are *running* and their speed; the side bar's *Active* counts everything not finished or failed, as on the desktop.
 - **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, needs attention, paused, finishing, seeding, completed, failed). A completed row shows the storage location it went to, as the server has no "folder to show"; "Show in folder" belongs to the desktop app. Its file tile is neutral, green when done and red when failed, as colour shows state only.
-- **Not yet built:** the toolbar (search, sort, density), selection and bulk actions, row actions and the details drawer, and "New download" come with phase 7b; the command palette and keyboard shortcuts after it. `@tanstack/vue-virtual` once lists can grow into the hundreds.
+- **Not yet built:** the command palette (§4.12) and shortcuts besides N for New download; `@tanstack/vue-virtual` once lists can grow into the hundreds. The queue position of a waiting download isn't known to the UI, so it says "Waiting in the queue".
 
 The guidelines as given:
 

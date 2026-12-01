@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the web UI's browser tests (src/Server/Naqel.Web/e2e) against the server's Docker image: one server without a
-# password, with folders to copy between, one with a password, and one a test gives a password, and Playwright's own image to drive Chromium, all
+# password, with folders to copy between, one more like it for the tests that change downloads, one with a password,
+# and one a test gives a password, and Playwright's own image to drive Chromium, all
 # on a network of their own. Screenshots and failures go to src/Server/Naqel.Web/test-results. Needs only docker.
 #
 #   docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/e2e-web.sh naqel:dev
@@ -16,7 +17,7 @@ files="$(mktemp -d)"
 results="$web/test-results"
 
 cleanup() {
-    docker rm -f "$run-open" "$run-protected" "$run-fresh" >/dev/null 2>&1 || true
+    docker rm -f "$run-open" "$run-actions" "$run-protected" "$run-fresh" >/dev/null 2>&1 || true
     docker network rm "$run" >/dev/null 2>&1 || true
     rm -rf "$files"
 }
@@ -30,13 +31,14 @@ rm -rf "$results" && mkdir -p "$results"
 
 docker network create "$run" >/dev/null
 docker run -d --name "$run-open" --network "$run" -v "$files:/e2e" "$image" >/dev/null
+docker run -d --name "$run-actions" --network "$run" -v "$files:/e2e" "$image" >/dev/null
 docker run -d --name "$run-protected" --network "$run" -e NAQEL_PASSWORD=e2e-password "$image" >/dev/null
 docker run -d --name "$run-fresh" --network "$run" "$image" >/dev/null
 
 # The tests run on a copy of the web project, with its packages installed in the container, not the one here
 status=0
 docker run --rm --network "$run" --ipc=host \
-    -e NAQEL_OPEN="http://$run-open:8080" -e NAQEL_PROTECTED="http://$run-protected:8080" -e NAQEL_FRESH="http://$run-fresh:8080" -e NAQEL_PASSWORD=e2e-password \
+    -e NAQEL_OPEN="http://$run-open:8080" -e NAQEL_ACTIONS="http://$run-actions:8080" -e NAQEL_PROTECTED="http://$run-protected:8080" -e NAQEL_FRESH="http://$run-fresh:8080" -e NAQEL_PASSWORD=e2e-password \
     -e NAQEL_RESULTS=/results -v "$web:/web:ro" -v "$results:/results" "$playwright" \
     bash -c "mkdir /e2e && cd /web && tar --exclude=node_modules --exclude=test-results -cf - . | tar -xf - -C /e2e && cd /e2e \
         && npm ci --no-audit --no-fund --loglevel=error && npx playwright test" || status=$?

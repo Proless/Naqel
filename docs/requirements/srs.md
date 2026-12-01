@@ -153,7 +153,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ACC-01 | The user must be able to sign in to services that account providers offer, list accounts and sign out. | Must | Done | `NaqelContractTests` |
 | FR-ACC-02 | Account secrets must be kept encrypted and survive a restart. | Must | Done | `NaqelContractTests` |
 | FR-INT-01 | A plugin must be able to ask the user (a secret, a choice, a confirmation, opening a page, a captcha) instead of failing; the job needs attention and keeps its place meanwhile. | Must | Done | `InteractionTests`, `NaqelContractTests` |
-| FR-INT-02 | Every UI must list the questions waiting and answer or decline them; answering one twice must fail as not found. | Must | Partial: desktop and API done; web UI in phase 7b | `NaqelContractTests`, `MainViewModelTests`, `ServerTests` |
+| FR-INT-02 | Every UI must list the questions waiting and answer or decline them; answering one twice must fail as not found. | Must | Done | `NaqelContractTests`, `MainViewModelTests`, `ServerTests`, e2e `actions.spec.ts` |
 
 ### 3.6 Settings and events
 
@@ -211,8 +211,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-01 | The server must serve the web UI at its address ([ADR-0012](../adr/0012-vue-web-ui-typed-from-openapi.md)). | Must | Done | `ServerTests`, e2e |
 | FR-WEB-02 | It must ask for the password when there's one and return the user where they were going; without one it must warn that the server is open. | Must | Done | e2e `sign-in.spec.ts`, `downloads.spec.ts` |
 | FR-WEB-03 | It must show the downloads live, with the desktop app's filters and counts, every state's progress and details, reconnecting on its own. | Must | Done | `jobs.test.ts`, e2e `downloads.spec.ts`, `gallery.spec.ts` |
-| FR-WEB-04 | It must add links and pause, resume, retry and remove downloads, and show a job's files, parts and limits. | Must | Planned (phase 7b) | — |
-| FR-WEB-05 | It must answer plugins' questions. | Must | Planned (phase 7b) | — |
+| FR-WEB-04 | It must add links and pause, resume, retry and remove downloads, one at a time or several together, and show a job's files, parts, limits and labels, and change its limits and labels. | Must | Done | e2e `actions.spec.ts`; `actions.test.ts` |
+| FR-WEB-05 | It must answer plugins' questions. | Must | Done | e2e `actions.spec.ts` |
 | FR-WEB-06 | It must manage locations, plugins, accounts and settings. | Must | Planned (phase 7c) | — |
 | FR-WEB-07 | It must manage the server's password and API keys. | Must | Partial: setting a password from the banner; changing it and API keys in phase 7c | e2e `password.spec.ts` |
 | FR-WEB-08 | It should work on a phone's screen, in light and dark, following the system until the user picks a theme. | Should | Done | e2e `downloads.spec.ts` (phone, theme) |
