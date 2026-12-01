@@ -3,7 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>Naqel</title>
+    <script>
+      // The theme before anything draws, so a dark page doesn't flash light: the user's choice, else the system's
+      try {
+        var chosen = localStorage.getItem('naqel-theme')
+        var dark = chosen === 'dark' || ((!chosen || chosen === 'auto') && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

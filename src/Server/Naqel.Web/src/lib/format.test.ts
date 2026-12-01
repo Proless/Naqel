@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import type { JobInfo } from '../api/client'
+import {
+  bytes,
+  clampPercent,
+  extensionOf,
+  jobName,
+  middleTruncate,
+  percent,
+  rate,
+  relativeTime,
+  remaining,
+  sourceOf,
+  stateText,
+  stateTone,
+} from './format'
+
+// Numbers follow the user's language: 1.5 in English, 1,5 in German
+const decimal = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)
+
+const job = (reference: string, names: string[] = []) =>
+  ({ reference, progress: { files: names.map((name) => ({ name })) } }) as unknown as JobInfo
+
+describe('formats', () => {
+  it('writes sizes in decimal units with one decimal at most', () => {
+    expect(bytes(0)).toBe('0 B')
+    expect(bytes(999)).toBe('999 B')
+    expect(bytes(1500)).toBe(`${decimal(1.5)} KB`)
+    expect(bytes(5_000_000)).toBe('5 MB')
+    expect(bytes(2_097_152)).toBe(`${decimal(2.1)} MB`)
+    expect(bytes(5.8e9)).toBe(`${decimal(5.8)} GB`)
+    expect(bytes(-1)).toBe('0 B')
+  })
+
+  it('writes a speed only while something moves', () => {
+    expect(rate(0)).toBe('')
+    expect(rate(12_400_000)).toBe(`${decimal(12.4)} MB/s`)
+  })
+
+  it('says how long is left only when it can be told', () => {
+    expect(remaining(0, null, 100)).toBe('')
+    expect(remaining(0, 100, 0)).toBe('')
+    expect(remaining(100, 100, 10)).toBe('')
+    expect(remaining(0, 10, 100)).toBe('1 s')
+    expect(remaining(0, 200, 1)).toBe('3 min 20 s')
+    expect(remaining(0, 2 * 3600 + 5 * 60, 1)).toBe('2 h 5 min')
+  })
+
+  it('keeps shares between 0 and 100, and has none without a whole', () => {
+    expect(clampPercent(120)).toBe(100)
+    expect(clampPercent(-3)).toBe(0)
+    expect(clampPercent(Number.NaN)).toBe(0)
+    expect(percent(5, null)).toBeNull()
+    expect(percent(5, 0)).toBeNull()
+    expect(percent(21, 100)).toBe(21)
+    expect(percent(150, 100)).toBe(100)
+  })
+
+  it('says times relative to now', () => {
+    const now = new Date('2026-12-01T12:00:00Z')
+    const words = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+    expect(relativeTime(new Date('2026-12-01T11:57:00Z'), now)).toBe(words.format(-3, 'minute'))
+    expect(relativeTime(new Date('2026-11-29T12:00:00Z'), now)).toBe(words.format(-2, 'day'))
+  })
+
+  it('shortens long names in the middle, keeping the extension', () => {
+    expect(middleTruncate('short.zip')).toBe('short.zip')
+    const long = `${'very-long-name-'.repeat(8)}part2.zip`
+    const shortened = middleTruncate(long, 40)
+    expect(shortened).toHaveLength(40)
+    expect(shortened).toContain('…')
+    expect(shortened.endsWith('part2.zip')).toBe(true)
+  })
+
+  it('names a file tile by its extension', () => {
+    expect(extensionOf('ubuntu-24.04.iso')).toBe('ISO')
+    expect(extensionOf('data.parquet')).toBe('FILE')
+    expect(extensionOf('README')).toBe('FILE')
+    expect(extensionOf('.hidden')).toBe('FILE')
+  })
+
+  it("says where a job comes from: a link's host, or a location's name", () => {
+    expect(sourceOf('https://releases.ubuntu.com/24.04/ubuntu.iso')).toBe('releases.ubuntu.com')
+    expect(sourceOf('location://inbox/a.bin')).toBe('inbox')
+    expect(sourceOf('magnet:?xt=urn:btih:abc')).toBe('magnet')
+    expect(sourceOf('not a link')).toBe('')
+  })
+
+  it("names a job after its one file, or else its link's last part", () => {
+    expect(jobName(job('https://example.test/a/b.iso', ['b (1).iso']))).toBe('b (1).iso')
+    expect(jobName(job('https://example.test/files/my%20file.zip'))).toBe('my file.zip')
+    expect(jobName(job('location://downloads/movies/'))).toBe('movies')
+    expect(jobName(job('https://example.test/'))).toBe('example.test')
+  })
+
+  it('says and colours states by what they mean', () => {
+    expect(stateText('NeedsAttention')).toBe('Needs attention')
+    expect(stateTone('Transferring')).toBe('accent')
+    expect(stateTone('Seeding')).toBe('success')
+    expect(stateTone('Failed')).toBe('danger')
+    expect(stateTone('NeedsAttention')).toBe('warning')
+    expect(stateTone('Queued')).toBe('neutral')
+    expect(stateTone('Paused')).toBe('neutral')
+  })
+})
