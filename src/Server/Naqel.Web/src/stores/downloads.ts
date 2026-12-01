@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, shallowRef } from 'vue'
-import type { JobInfo } from '../api/client'
+import { api, dataOf, NaqelError, type JobInfo } from '../api/client'
+import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
 import { activity, apply, counts, matches, outcome, type JobFilter } from '../lib/jobs'
 
@@ -33,5 +34,38 @@ export const useDownloads = defineStore('downloads', () => {
     return outcome(event)
   }
 
-  return { all, counts: filterCounts, activity: now, loaded, filtered, reset, take, get: (id: string) => byId.get(id) }
+  /** Adds each link as a job, to the destination or the default one; says for each whether it was added, or why not. */
+  async function add(links: string[], destination: string | null): Promise<{ link: string; error?: string }[]> {
+    const results: { link: string; error?: string }[] = []
+    for (const link of links) {
+      try {
+        await api.POST('/api/v1/jobs', { body: { reference: link, destination } })
+        results.push({ link })
+      } catch (error) {
+        results.push({ link, error: error instanceof NaqelError ? error.message : String(error) })
+      }
+    }
+    return results
+  }
+
+  const path = (id: string) => ({ params: { path: { jobId: id } } })
+
+  return {
+    all,
+    counts: filterCounts,
+    activity: now,
+    loaded,
+    filtered,
+    reset,
+    take,
+    get: (id: string) => byId.get(id),
+    add,
+    pause: (id: string) => api.POST('/api/v1/jobs/{jobId}/pause', path(id)),
+    resume: (id: string) => api.POST('/api/v1/jobs/{jobId}/resume', path(id)),
+    remove: (id: string, deleteData: boolean) =>
+      api.DELETE('/api/v1/jobs/{jobId}', { params: { path: { jobId: id }, query: { deleteData } } }),
+    setLimits: (id: string, limits: components['schemas']['JobLimits']) =>
+      api.PUT('/api/v1/jobs/{jobId}/limits', { ...path(id), body: limits }),
+    setLabels: (id: string, labels: string[]) => api.PUT('/api/v1/jobs/{jobId}/labels', { ...path(id), body: labels }),
+  }
 })

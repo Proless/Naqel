@@ -1,6 +1,8 @@
 /** The servers the tests run against, which tools/docker/e2e-web.sh starts. */
 export const servers = {
   open: process.env.NAQEL_OPEN ?? 'http://localhost:8080',
+  // Like open, for the tests that add, pause and remove downloads, so they don't change what the others see
+  actions: process.env.NAQEL_ACTIONS ?? 'http://localhost:8083',
   protected: process.env.NAQEL_PROTECTED ?? 'http://localhost:8081',
   // A server without a password that a test gives one, so it's used by that test only
   fresh: process.env.NAQEL_FRESH ?? 'http://localhost:8082',
@@ -23,4 +25,14 @@ export async function settled(page: import('@playwright/test').Page): Promise<vo
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   )
+}
+
+/** The storage locations the tests copy between, added once per server. */
+export async function ensureLocations(request: import('@playwright/test').APIRequestContext): Promise<void> {
+  for (const [name, path] of [['e2e-in', servers.input], ['e2e-out', servers.output]]) {
+    const added = await request.post('/api/v1/locations', { data: { name, kind: 'folder', settings: { path } } })
+    if (!added.ok() && added.status() !== 409) {
+      throw new Error(`Adding ${name} failed: ${added.status()} ${await added.text()}`)
+    }
+  }
 }

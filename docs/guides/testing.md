@@ -15,7 +15,7 @@ Every change comes with tests, and each new test is proven able to fail: plant t
 | `tests/Desktop/Naqel.Desktop.Tests` | The window rendered headless through Skia, saving screenshots; the system integration on a temporary home and registry key | .NET 10 |
 | `tests/Server/Naqel.Server.Tests` | The server in-process as in production; `Naqel.Client` against it, through the app's contract tests with and without a password; access | .NET 10 |
 | `src/Server/Naqel.Web/src/**/*.test.ts` | The web UI's logic, with Vitest | Node.js |
-| `src/Server/Naqel.Web/e2e` | The web UI in Chromium with Playwright, against the Docker image: three servers (open, with a password, and one a test gives a password), a gallery of every row state served by intercepting the list, and that the page asks nothing of any host but the server | Playwright's image |
+| `src/Server/Naqel.Web/e2e` | The web UI in Chromium with Playwright, against the Docker image: four servers (open, another open one for the tests that add and remove downloads, one with a password, and one a test gives a password), a gallery of every row state served by intercepting the list, and that the page asks nothing of any host but the server | Playwright's image |
 | `deploy/docker/smoke-test.sh` | The Docker image as a user runs it, down to a download over HTTP | Docker |
 
 The contract tests (`NaqelContractTests`) are the app's behaviour through `INaqel`; they run in-process (`NaqelAppTests`) and through `NaqelClient` against a server (`ClientContractTests`, `ProtectedClientContractTests`), so both implementations behave the same.

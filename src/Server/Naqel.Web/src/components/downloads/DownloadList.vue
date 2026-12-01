@@ -3,10 +3,21 @@ import { useIntervalFn } from '@vueuse/core'
 import { shallowRef } from 'vue'
 import type { JobInfo } from '../../api/client'
 import DownloadRow from './DownloadRow.vue'
+import { useQuestions } from '../../stores/questions'
 
-// The downloads as rows divided by lines; skeleton rows until the first list arrives, and a footer that says where
-// they save
-defineProps<{ jobs: JobInfo[]; loaded: boolean; of: number; destination: string | null }>()
+// The downloads as rows divided by lines, under their toolbar; skeleton rows until the first list arrives, and a footer
+// that says where they save
+defineProps<{ jobs: JobInfo[]; loaded: boolean; of: number; destination: string | null; selected: Set<string>; compact: boolean }>()
+const emit = defineEmits<{
+  select: [id: string, selected: boolean]
+  open: [job: JobInfo]
+  pause: [job: JobInfo]
+  resume: [job: JobInfo]
+  answer: [job: JobInfo]
+  copy: [job: JobInfo]
+  remove: [job: JobInfo, deleteData: boolean]
+}>()
+const questions = useQuestions()
 // "3 minutes ago" moves on by itself
 const now = shallowRef(new Date())
 useIntervalFn(() => (now.value = new Date()), 30_000)
@@ -14,6 +25,7 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
 
 <template>
   <section class="download-list" aria-label="Downloads">
+    <slot name="toolbar" />
     <div v-if="!loaded" aria-busy="true" aria-label="Loading downloads">
       <div v-for="row in 4" :key="row" class="skeleton-row">
         <USkeleton class="skeleton-row__tile" />
@@ -26,7 +38,23 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
     </div>
     <template v-else>
       <TransitionGroup name="row" tag="ul" class="download-list__rows" data-testid="jobs">
-        <DownloadRow v-for="job in jobs" :key="job.id" :job="job" :now="now" />
+        <DownloadRow
+          v-for="job in jobs"
+          :key="job.id"
+          :job="job"
+          :now="now"
+          :selected="selected.has(job.id)"
+          :selecting="selected.size > 0"
+          :compact="compact"
+          :asking="questions.forJob(job.id) !== null"
+          @select="(value) => emit('select', job.id, value)"
+          @open="emit('open', job)"
+          @pause="emit('pause', job)"
+          @resume="emit('resume', job)"
+          @answer="emit('answer', job)"
+          @copy="emit('copy', job)"
+          @remove="(deleteData) => emit('remove', job, deleteData)"
+        />
       </TransitionGroup>
       <slot />
     </template>
