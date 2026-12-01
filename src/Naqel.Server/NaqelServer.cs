@@ -46,6 +46,8 @@ internal static class NaqelServer
 
         builder.Services.ConfigureHttpJsonOptions(options => ServerJson.Apply(options.SerializerOptions));
         builder.Services.AddProblemDetails();
+        // A request the API can't read throws in production too, so it's answered with the contracts' InvalidArgument
+        builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         builder.Services.AddExceptionHandler<ErrorHandler>();
         builder.Services.AddOpenApi(ApiVersion, options => options.AddDocumentTransformer((document, _, _) =>
         {

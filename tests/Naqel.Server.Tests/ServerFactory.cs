@@ -43,6 +43,8 @@ internal sealed class ServerFactory(NaqelAppOptions options) : WebApplicationFac
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        // As in production
+        builder.UseEnvironment("Production");
         if (Password != null)
         {
             builder.UseSetting("Password", Password);
