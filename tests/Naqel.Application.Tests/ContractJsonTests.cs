@@ -109,4 +109,17 @@ public sealed class ContractJsonTests
         Assert.Equal(PluginStatus.Failed, plugin.Status);
         Assert.True(plugin.PendingRemoval);
     }
+
+    [Fact]
+    public void Links_come_back_absolute_also_when_made_from_a_local_path()
+    {
+        var local = new Uri(Path.Combine(Path.GetTempPath(), "in", "a b.txt"));
+        var links = RoundTrip(new[] { local, new Uri("location://downloads/movies/"), new Uri("relative/path", UriKind.Relative) });
+
+        Assert.True(links[0].IsAbsoluteUri);
+        Assert.Equal(local, links[0]);
+        Assert.Equal(local.LocalPath, links[0].LocalPath);
+        Assert.Equal(new Uri("location://downloads/movies/"), links[1]);
+        Assert.Equal(("relative/path", false), (links[2].OriginalString, links[2].IsAbsoluteUri));
+    }
 }

@@ -4,8 +4,8 @@ using System.Text.Json.Serialization;
 namespace Naqel.Contracts;
 
 /// <summary>
-/// How the contracts' data is written as JSON, the same for the server's API and its clients: camel case, and enums
-/// by name.
+/// How the contracts' data is written as JSON, the same for the server's API and its clients: camel case, enums by
+/// name, and links absolute as they are, also ones made from a local path.
 /// </summary>
 public static class NaqelJson
 {
@@ -18,10 +18,21 @@ public static class NaqelJson
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
         {
-            Converters = { new JsonStringEnumConverter(), new ReadOnlySetConverter() }
+            Converters = { new JsonStringEnumConverter(), new ReadOnlySetConverter(), new UriConverter() }
         };
         options.MakeReadOnly(populateMissingResolver: true);
         return options;
+    }
+
+    // A link made from a local path, such as new Uri("/home/me/a.txt"), is a file: link, but System.Text.Json writes the
+    // path it was made from, which reads back as a relative link on Linux; an absolute link is written as one
+    private sealed class UriConverter : JsonConverter<Uri>
+    {
+        public override Uri Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            new(reader.GetString()!, UriKind.RelativeOrAbsolute);
+
+        public override void Write(Utf8JsonWriter writer, Uri value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value.IsAbsoluteUri ? value.AbsoluteUri : value.OriginalString);
     }
 
     // Sets, such as a job's labels, are written as arrays; System.Text.Json can't read an IReadOnlySet back by itself
