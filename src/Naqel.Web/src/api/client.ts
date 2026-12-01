@@ -1,0 +1,97 @@
+import createClient, { type Middleware } from 'openapi-fetch'
+import type { components, paths } from './schema'
+
+type Schemas = components['schemas']
+
+/**
+ * What the server answers, complete: the OpenAPI description marks properties with defaults as optional, as the same
+ * records are also requests, but the server always writes every property.
+ */
+export type Complete<T> = T extends readonly (infer Item)[]
+  ? Complete<Item>[]
+  : T extends object
+    ? { [K in keyof T]-?: Complete<T[K]> }
+    : T
+
+export type JobInfo = Complete<Schemas['JobInfo']>
+export type JobSnapshot = Complete<Schemas['JobSnapshot']>
+export type JobState = Schemas['JobState']
+export type InteractionInfo = Complete<Schemas['InteractionInfo']>
+export type NaqelInfo = Complete<Schemas['NaqelInfo']>
+export type AccessInfo = Complete<Schemas['AccessInfo']>
+
+/** Why an operation can't be done, as the contracts' NaqelErrorCode says; Failed for anything else. */
+export type NaqelErrorCode =
+  | 'Failed'
+  | 'NotFound'
+  | 'AlreadyExists'
+  | 'InvalidArgument'
+  | 'InvalidState'
+  | 'NotSupported'
+  | 'UnsupportedLink'
+  | 'FellBehind'
+  | 'Unauthorized'
+  | 'TooManyRequests'
+
+/** An operation the server couldn't do, with its problem details' code and message. */
+export class NaqelError extends Error {
+  constructor(
+    readonly code: NaqelErrorCode,
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+    this.name = 'NaqelError'
+  }
+}
+
+/** Turns an answer that isn't a success into a NaqelError, from the server's problem details where it has them. */
+export async function errorOf(response: Response): Promise<NaqelError> {
+  if (response.status === 429) {
+    return new NaqelError('TooManyRequests', 'Too many tries; wait a minute and try again', 429)
+  }
+  let code: NaqelErrorCode = 'Failed'
+  let message = `The server answered ${response.status} ${response.statusText}`
+  try {
+    const problem = (await response.clone().json()) as { code?: string; detail?: string }
+    if (typeof problem.code === 'string') {
+      code = problem.code as NaqelErrorCode
+    }
+    if (typeof problem.detail === 'string') {
+      message = problem.detail
+    }
+  } catch {
+    // Not problem details
+  }
+  return new NaqelError(code, message, response.status)
+}
+
+const listeners = new Set<() => void>()
+
+/** Calls back when the server turns a request away for want of a sign-in, such as after the password changed. */
+export function onUnauthorized(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+const failures: Middleware = {
+  async onResponse({ response }) {
+    if (response.ok) {
+      return undefined
+    }
+    const error = await errorOf(response)
+    if (error.code === 'Unauthorized') {
+      listeners.forEach((listener) => listener())
+    }
+    throw error
+  },
+}
+
+/** The server's REST API, typed from its OpenAPI description; a failed request throws a NaqelError. */
+export const api = createClient<paths>({ baseUrl: '', credentials: 'same-origin' })
+api.use(failures)
+
+/** The data of an answer that succeeded, which openapi-fetch types as possibly missing. */
+export function dataOf<T>(result: { data?: T }): Complete<T> {
+  return result.data as Complete<T>
+}

@@ -89,6 +89,19 @@ internal static class NaqelServer
         var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+
+        // The web UI's files, open to anyone like any web page; what it shows comes from the API, which isn't. Vite
+        // names its assets by their content, so they never change and are kept for good
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            OnPrepareResponse = file =>
+            {
+                if (file.Context.Request.Path.StartsWithSegments("/assets", StringComparison.Ordinal))
+                {
+                    file.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                }
+            }
+        });
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
@@ -108,6 +121,16 @@ internal static class NaqelServer
         api.MapSettings();
         api.MapAccess();
         app.MapHub<EventsHub>($"/api/{ApiVersion}/events");
+
+        // An address under /api that's no operation is a problem, not the web UI's page
+        app.MapFallback("/api/{**rest}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: "There's no such operation in Naqel's API"))
+            .AllowAnonymous().ExcludeFromDescription();
+        // Every other address is one of the web UI's own, which it shows itself; its page is never kept, so a new
+        // version shows at once
+        app.MapFallbackToFile("index.html", new StaticFileOptions
+        {
+            OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache"
+        }).AllowAnonymous().WithMetadata(new HttpMethodMetadata(["GET", "HEAD"]));
         return app;
     }
 }

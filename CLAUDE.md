@@ -1,6 +1,6 @@
 # Naqel
 
-Naqel (ناقل, "carrier") is becoming a download and upload manager with two implementations that share all their logic. The desktop app is complete on its own, and can also connect to a Naqel Server and act as its UI. The server is the same app as a self-hosted service, with a REST API and a web UI. Both are for one user with one setup, and build on reusable .NET libraries that anyone can use on their own. The libraries, the desktop app and the server exist; the server's web UI comes next (phase 7). The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms (macOS, iOS) aren't supported, so don't add code for them.
+Naqel (ناقل, "carrier") is becoming a download and upload manager with two implementations that share all their logic. The desktop app is complete on its own, and can also connect to a Naqel Server and act as its UI. The server is the same app as a self-hosted service, with a REST API and a web UI. Both are for one user with one setup, and build on reusable .NET libraries that anyone can use on their own. The libraries, the desktop app and the server exist; the server's web UI is being built (phase 7). The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms (macOS, iOS) aren't supported, so don't add code for them.
 
 ## Layout
 
@@ -18,7 +18,7 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `src/Naqel.Presentation` | The desktop UI's view models, on the contracts, ReactiveUI with its source generators and DynamicData, with no UI framework |
 | `src/Naqel.Desktop` | The desktop app (assembly `Naqel`): Avalonia 12 with Semi.Avalonia and Ursa, the window, dialogs and tray, running `NaqelApp` in-process; every window is a `NaqelWindow`, with its own title bar (`Themes/NaqelWindow.axaml`); `Integration` has one app per data folder, autostart, torrent registration and system notifications. Targets `net10.0-windows10.0.19041.0` when built on Windows (`-p:NaqelPortable=true` for `net10.0`) |
 | `src/Naqel.Server` | The server: `NaqelApp` on its data folder (`--data`, `NAQEL_DATA`), with jobs saved only to storage locations; the contracts as a REST API under `/api/v1` with an OpenAPI description, errors as problem details with the contract's code, and the events as a SignalR stream; an optional password (`--password`, or set through the API) with a sign-in cookie, and API keys (`Access`), kept as hashes in `server-access.json`. Its Docker image is the `Dockerfile` at the root, for linux/amd64 and linux/arm64, with the HTTP plugin in a feed of its own; `tools/docker/smoke-server.sh` checks it as a user would |
-| `Naqel.Web` | Planned: the server's Vue.js web UI |
+| `src/Naqel.Web` | The server's web UI: Vue 3, TypeScript, Vite and Naive UI, built into the server's `wwwroot`; its client typed from `openapi/naqel.json`, which the server's build writes, through `src/api/schema.d.ts`, which `npm run generate` writes (both checked in); Vitest unit tests next to the code, Playwright browser tests in `e2e` |
 | `plugins/Naqel.Http.Plugin` | Naqel.Http as a plugin for the app; packs with `-p:PackPlugins=true` |
 | `samples/Naqel.Samples` | Console sample against real public servers |
 | `samples/Naqel.ConsoleHost` | Runs `NaqelApp` from the console through the contracts, on its data folder; `plugins search/install/remove/list` |
@@ -45,7 +45,9 @@ dotnet run --project samples/Naqel.Samples -- all
 dotnet run --project samples/Naqel.ConsoleHost -- <links> --to ./downloads
 dotnet run --project src/Naqel.Desktop -- [<links>] [--data <folder>] [--minimized]
 dotnet run --project src/Naqel.Server -- [--data <folder>] [--urls http://0.0.0.0:5080]
-docker build -t naqel:dev . && tools/docker/smoke-server.sh naqel:dev
+cd src/Naqel.Web && npm ci && npm run generate && npm run check && npm test && npm run build
+cd src/Naqel.Web && npm run dev    # the UI with hot reload, its /api sent to a server on port 5080 (or NAQEL_SERVER)
+docker build -t naqel:dev . && tools/docker/smoke-server.sh naqel:dev && tools/docker/e2e-web.sh naqel:dev
 dotnet pack plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 dotnet run --project samples/Naqel.ConsoleHost -- plugins install Naqel.Http.Plugin --source feed
 pwsh tools/Sync-PublicApi.ps1
@@ -64,7 +66,7 @@ NAQEL_DOCKER_ARGS="-p 127.0.0.1:5080:5080" tools/dotnet.sh run --project src/Naq
 tools/dotnet.sh --shell -c "pwsh tools/Sync-PublicApi.ps1"
 ```
 
-Every test passes there, the headless window tests included; the desktop app itself needs a display, so it isn't run on the server. On Windows, run the tests on Linux in a container on a copy without `bin`, `obj` and `.git` (from the repository's folder, in PowerShell):
+Node is on this machine (through nvm) for the web UI. Every test passes there, the headless window tests included; the desktop app itself needs a display, so it isn't run on the server. On Windows, run the tests on Linux in a container on a copy without `bin`, `obj` and `.git` (from the repository's folder, in PowerShell):
 
 ```powershell
 docker run --rm --cpus=2 -v "${PWD}:/repo:ro" mcr.microsoft.com/dotnet/sdk:10.0 bash -c "mkdir /src && cd /repo && tar --exclude=bin --exclude=obj --exclude=.vs --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /src && cd /src && dotnet test --project tests/Naqel.Desktop.Tests -c Release"

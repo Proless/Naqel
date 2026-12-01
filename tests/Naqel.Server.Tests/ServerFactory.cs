@@ -41,10 +41,14 @@ internal sealed class ServerFactory(NaqelAppOptions options) : WebApplicationFac
     /// <summary>The password in the server's configuration, as <c>--password</c> sets it, or <c>null</c>.</summary>
     public string? Password { get; init; }
 
+    /// <summary>The folder the web UI is served from, instead of the server's own <c>wwwroot</c>, or <c>null</c>.</summary>
+    public string? WebRoot { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // As in production
+        // As in production, and with a web root of the test's own, not whatever web UI was built into the project
         builder.UseEnvironment("Production");
+        builder.UseWebRoot(WebRoot ?? Directory.CreateDirectory(options.DataDirectory + "-web").FullName);
         if (Password != null)
         {
             builder.UseSetting("Password", Password);
