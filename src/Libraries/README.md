@@ -47,7 +47,7 @@ Console.WriteLine($"{result.Transferred} bytes in {result.Duration} to {result.L
 Download over four connections with a speed limit and progress:
 
 ```csharp
-var progress = new Progress<TransferProgress>(p => Console.WriteLine($"{p.Fraction:P0} at {p.CurrentRate / 1024:0} KB/s"));
+var progress = new Progress<TransferProgress>(p => Console.WriteLine($"{p.Fraction:P0} at {p.CurrentRate / 1000:0} KB/s"));
 
 await Transfer
     .From(HttpSource.Get(uri))

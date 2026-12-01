@@ -1,6 +1,6 @@
 # 0012. A Vue web UI with Naive UI, typed from the OpenAPI description
 
-- **Status:** Accepted
+- **Status:** Accepted; its choice of Naive UI superseded by [ADR-0017](0017-own-components-on-reka-ui-with-design-tokens.md)
 - **Date:** 2026-12-01
 - **Requirements:** FR-WEB-01 to FR-WEB-08
 

@@ -34,7 +34,7 @@ A pull request is ready when:
 ## Code style
 
 - **C#:** nullable on, file-scoped namespaces, XML docs on every public member, `ConfigureAwait(false)` outside UI code, one type per file where it's public. Names and comments say what something is for the user, in plain English. The analyzers in `src/Directory.Build.props` are the rules.
-- **TypeScript and Vue:** `<script setup lang="ts">`, Naive UI's components, no hand-written API types (they're generated), logic that can be tested without a browser in plain modules with Vitest tests next to them.
+- **TypeScript and Vue:** `<script setup lang="ts">`, the components in `src/components/ui` and the design tokens only (no hard-coded colours, sizes or shadows), following [the UI design guidelines](docs/guides/ui-design.md) and their review checklist, no hand-written API types (they're generated), logic that can be tested without a browser in plain modules with Vitest tests next to them.
 - **Files** are UTF-8 with LF in the repository; shell scripts stay LF on every system.
 
 ## Reporting a bug or asking for a feature
