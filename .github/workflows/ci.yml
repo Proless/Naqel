@@ -1,5 +1,5 @@
-# Builds and tests every push and pull request on Linux and Windows, for every target framework, packs the NuGet
-# packages, and builds and checks the server's Docker image.
+# Builds and tests every push and pull request on Linux and Windows, for every target framework, checks, tests and
+# builds the web UI, packs the NuGet packages, and builds and checks the server's Docker image, web UI included.
 # Pushing a tag such as v0.1.0-preview.1 also publishes them to nuget.org, which needs a NUGET_API_KEY secret, and the
 # server's image to ghcr.io, which needs nothing more.
 name: CI
@@ -30,6 +30,29 @@ jobs:
 
       - name: Build
         run: dotnet build Naqel.slnx --configuration Release
+
+      # The build writes the server's OpenAPI description, which the web UI's client is generated from
+      - name: Check that the OpenAPI description is up to date
+        if: matrix.os == 'ubuntu-latest'
+        run: git diff --exit-code -- src/Naqel.Web/openapi
+
+      - uses: actions/setup-node@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Naqel.Web/package-lock.json
+
+      - name: Check, test and build the web UI
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: src/Naqel.Web
+        run: |
+          npm ci
+          npm run generate
+          git diff --exit-code -- src/api/schema.d.ts
+          npm run check
+          npm test
+          npm run build
 
       # On Windows this also runs the tests on .NET Framework 4.8, against the netstandard2.0 build
       - name: Test
@@ -74,6 +97,16 @@ jobs:
 
       - name: Run it and check it works
         run: tools/docker/smoke-server.sh naqel:ci
+
+      - name: Run the web UI's browser tests against it
+        run: tools/docker/e2e-web.sh naqel:ci
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-ui-test-results
+          path: src/Naqel.Web/test-results
+          if-no-files-found: ignore
 
   # A tag also publishes the server's image to GitHub's container registry, for linux/amd64 and linux/arm64: tagged
   # with the version, and latest unless it's a prerelease

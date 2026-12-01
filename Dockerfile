@@ -1,4 +1,4 @@
-# Naqel Server: Naqel as a service, with its REST API and events, for Linux.
+# Naqel Server: Naqel as a service, with its web UI, REST API and events, for Linux.
 #
 #   docker build -t naqel .
 #   docker run -d -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD=... naqel
@@ -6,6 +6,14 @@
 # Its data (the database, plugins, keys and access) is in the /data volume. Jobs save only to the storage locations
 # set up on the server, so mount the folders it may use, such as /downloads, and add them as locations. The HTTP
 # plugin isn't on NuGet yet, so the image brings it in a feed of its own, one of the catalog's sources at first.
+
+# The web UI, built where the image is built; it's the same files on every platform
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web
+WORKDIR /src/src/Naqel.Web
+COPY src/Naqel.Web/package.json src/Naqel.Web/package-lock.json ./
+RUN npm ci
+COPY src/Naqel.Web/ ./
+RUN npm run build
 
 # The SDK runs on the machine's own platform and builds for the image's: linux/amd64 or linux/arm64
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -31,6 +39,7 @@ RUN case "$TARGETARCH" in arm64) echo linux-arm64 ;; *) echo linux-x64 ;; esac >
 
 COPY src/ src/
 COPY plugins/Naqel.Http.Plugin/ plugins/Naqel.Http.Plugin/
+COPY --from=web /src/src/Naqel.Server/wwwroot/ src/Naqel.Server/wwwroot/
 # For the image's platform only, so it brings only that platform's native SQLite
 RUN dotnet publish src/Naqel.Server/Naqel.Server.csproj -c Release -f net10.0 -r "$(cat /rid)" --self-contained false -o /app --no-restore \
     && dotnet pack plugins/Naqel.Http.Plugin/Naqel.Http.Plugin.csproj -c Release -p:PackPlugins=true -o /app/feed --no-restore \

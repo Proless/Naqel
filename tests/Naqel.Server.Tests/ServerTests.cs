@@ -235,6 +235,40 @@ public sealed class ServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_web_ui_is_served_to_anyone_with_its_page_for_its_own_addresses_and_its_assets_kept()
+    {
+        var web = Folder("web");
+        Directory.CreateDirectory(Path.Combine(web, "assets"));
+        await File.WriteAllTextAsync(Path.Combine(web, "index.html"), "<div id=app></div>", Token);
+        await File.WriteAllTextAsync(Path.Combine(web, "assets", "index-abc123.js"), "console.log(1)", Token);
+        var server = new ServerFactory(Path.Combine(_temp, "data")) { WebRoot = web, Password = "a password" };
+        _servers.Add(server);
+        var browser = server.CreateClient();
+
+        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings" })
+        {
+            using var response = await browser.GetAsync(new Uri(page, UriKind.Relative), Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("<div id=app></div>", await response.Content.ReadAsStringAsync(Token));
+            Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
+        }
+        using (var asset = await browser.GetAsync(new Uri("/assets/index-abc123.js", UriKind.Relative), Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
+            Assert.Equal("public, max-age=31536000, immutable", asset.Headers.CacheControl?.ToString());
+        }
+
+        // The API isn't the UI: an unknown operation is a problem, and what the server has still needs a sign-in
+        using (var unknown = await browser.GetAsync(new Uri("/api/v1/nothing/here", UriKind.Relative), Token))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+            Assert.Equal("application/problem+json", unknown.Content.Headers.ContentType?.MediaType);
+        }
+        using var jobs = await browser.GetAsync(new Uri("/api/v1/jobs", UriKind.Relative), Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, jobs.StatusCode);
+    }
+
+    [Fact]
     public async Task The_openapi_description_names_every_operation()
     {
         var api = Start();

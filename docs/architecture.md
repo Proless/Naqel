@@ -11,7 +11,7 @@ Naqel runs on Windows and Linux. Later, an Android app will manage and use a Naq
 
 The libraries both build on, `Naqel.Core` and `Naqel.Http`, are described in [design.md](design.md). They stay usable on their own, without either app.
 
-The phases at the end say what's built and in which order the rest follows; sections 6.5 to 6.9 describe the parts built so far as they are. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
+The phases at the end say what's built and in which order the rest follows; sections 6.5 to 6.10 describe the parts built so far as they are. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
 
 ## 1. Goals
 
@@ -350,6 +350,17 @@ Phase 6d built the Docker image:
 - **Its log** has Naqel's own messages and ASP.NET Core's warnings, not every request (`appsettings.json`).
 - **Checked like a user would:** `tools/docker/smoke-server.sh` runs the image with a password, checks it keeps others out, makes an API key, installs the HTTP plugin from the image's feed, restarts, and downloads the server's own OpenAPI description over HTTP into a mounted folder. CI builds the image and runs it on every push.
 
+### 6.10 The web UI (in Naqel.Web)
+
+Phase 7a built its frame:
+
+- **Vue 3 with TypeScript, Vite and Naive UI**, in light or dark as the system is. It's built into the server's `wwwroot` (`npm run build`), and the server serves it: its assets, named by their content, are kept for good; every other address that isn't the API's gets its page, which is never kept, so a new version shows at once. Like any web page it's open to anyone; what it shows comes from the API, which isn't. The libraries are a file of their own, about 180 KB compressed, so browsers keep them across versions of Naqel's own code.
+- **Typed from the API:** the server's build writes its OpenAPI description to `src/Naqel.Web/openapi/naqel.json`, without starting Naqel, and `npm run generate` writes the TypeScript types from it, which `openapi-fetch` checks every request against. Both are checked in, so a change to the API shows in their diff, and CI fails while either is out of date. The description says what the server writes: numbers as numbers, as the server reads them strictly, links as strings, and sets as arrays. Properties with defaults are optional in it, as the same records are also requests, so the UI reads answers as complete.
+- **Signing in:** the UI starts by asking the server who may use it (`GET /api/v1/auth`). With a password and no sign-in, every address leads to the sign-in page, which goes on to where the user was going; a request turned away later, such as after the password changed elsewhere, leads there too. Without a password, every page warns that anyone who reaches the server can use it.
+- **The layout** has the desktop app's sections: the downloads, all, active, completed and failed, with how many each has, then locations, plugins and accounts, and the settings. Sections that come in 7b and 7c say so.
+- **The downloads** show as cards, as on the desktop: the name, the state coloured by what it means, the progress, the size, the speed and the time left. They follow the events over SignalR like the desktop's view models: subscribe, list everything once the subscription is in place, then apply the events, holding back those that come while the list loads; a lost connection is tried again, with the list loaded anew, and the header shows whether the UI is connected.
+- **Tests:** Vitest checks the formats and how the downloads follow the events. The browser tests (`src/Naqel.Web/e2e`) run Playwright against the server's Docker image, one server open and one with a password, through `tools/docker/e2e-web.sh`: a download added through the API shows, completes and goes away again without reloading, the side bar counts and filters it, and signing in with a wrong and a right password, a reload and signing out behave. They save screenshots, and CI runs them on every push.
+
 ## 7. How a link becomes a job
 
 1. The user adds a link in the UI or through the API, the browser extension hands one over, or a site plugin hands over several. In the desktop app, it goes to this computer or to the connected server.
@@ -368,7 +379,7 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 4. **Contracts, application and data (done).** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
 5. **Desktop (done).** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers. 5a built the view models and the window, the tray and the folder picker; 5b the system's own notifications, starting with the system, one app that takes over links from a second start, and opening `magnet:` links and `.torrent` files. Format choices come with content kinds in phase 10.
 6. **Server (done).** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image. 6a built the REST API, its errors, the events over SignalR and the OpenAPI description, 6b `Naqel.Client`, with the app's contract tests run against it as well as in-process, 6c the optional password and API keys, and 6d the Docker image (section 6.9).
-7. **Web UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server.
+7. **Web UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server. 7a built the frame: the project, the typed client, serving it, signing in, the layout and the live downloads (section 6.10); 7b brings what's done with downloads, and 7c managing locations, plugins, accounts, settings and the server's access.
 8. **Desktop connected to a server.** Server connections and the connection switcher in the desktop app, through `Naqel.Client`, with version checks.
 9. **BitTorrent.** The MonoTorrent engine, including the chain from a `.torrent` file downloaded over HTTP.
 10. **Content with choices.** Content kinds and choices in `Naqel.Core`, `Naqel.Hls`, and a first site plugin that uses them. A podcast feed is a good first one: standard formats, no sign-in.
@@ -381,7 +392,7 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 |---|---|
 | Desktop platforms and framework | Windows and Linux, with Avalonia; macOS isn't supported |
 | Mobile | Later, an Android app for a Naqel Server; iOS isn't supported |
-| Server UI | A Vue.js web app, not wrapped in a desktop shell |
+| Server UI | A Vue.js web app, not wrapped in a desktop shell, with Naive UI's components |
 | The desktop's own jobs and a server's | One connection at a time, with a switcher; no combined view |
 | Users | One user and one setup, on the desktop and the server; a password on the server is optional |
 | First engine besides Naqel's own | MonoTorrent, for BitTorrent |
