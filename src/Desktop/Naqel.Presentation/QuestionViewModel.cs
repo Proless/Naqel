@@ -48,8 +48,12 @@ public sealed partial class QuestionViewModel : ViewModel
     /// <summary>More about it, or <c>null</c>.</summary>
     public string? Message => Question.Request.Message;
 
-    /// <summary>The job it's about, or <c>null</c> for one that isn't about a job, such as signing in.</summary>
-    public string? JobName { get; }
+    /// <summary>
+    /// The job it's about, or <c>null</c> for one that isn't about a job, such as signing in, or whose job isn't listed
+    /// yet: a question can come before the event that adds its job, and the name follows when it does.
+    /// </summary>
+    [Reactive]
+    public partial string? JobName { get; internal set; }
 
     /// <summary>The choices, for a choice.</summary>
     public IReadOnlyList<string> Choices => Question.Request.Choices;

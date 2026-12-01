@@ -265,6 +265,11 @@ public sealed partial class MainViewModel : ViewModel, IAsyncDisposable
         {
             case JobChanged changed:
                 Jobs.Apply(changed);
+                // A question asked before its job was listed names it now
+                foreach (var question in _questionsView.Where(question => question.JobName == null && question.Question.Request.JobId == changed.Job.Id))
+                {
+                    question.JobName = Jobs.Jobs.FirstOrDefault(job => job.Id == changed.Job.Id)?.Name;
+                }
                 break;
             case JobsProgressed progressed:
                 Jobs.Apply(progressed);

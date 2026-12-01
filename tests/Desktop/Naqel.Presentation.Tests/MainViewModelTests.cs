@@ -178,7 +178,8 @@ public sealed class MainViewModelTests : IAsyncLifetime
         await Eventually.Async(() => Main.Question != null, "the question was asked");
         var question = Main.Question!;
         Assert.True(question.NeedsSecret);
-        Assert.Equal("secret.bin", question.JobName);
+        // The question can come before its job is listed; its name follows then
+        await Eventually.Async(() => question.JobName == "secret.bin", "the question names its job");
         await Eventually.Async(() => Main.Jobs.Jobs.Single().State == JobState.NeedsAttention, "the job needs attention");
         question.Answer = "open sesame";
         await question.SubmitCommand.RunAsync();
@@ -186,6 +187,27 @@ public sealed class MainViewModelTests : IAsyncLifetime
         await Eventually.Async(() => Main.Question == null, "the question went away");
         await CompletedAsync(Main.Jobs.Jobs.Single());
         Assert.Contains(_desktop.Notified, n => n.Title == "Naqel needs an answer");
+    });
+
+    [Fact]
+    public Task A_question_asked_before_its_job_is_listed_names_the_job_once_it_is() => _desktop.RunAsync(async () =>
+    {
+        await StartAsync();
+        var job = new JobInfo
+        {
+            Id = "late-job",
+            Reference = new Uri("https://example.test/late.bin"),
+            Destination = new Uri("location://downloads/"),
+            Engine = "naqel",
+            State = JobState.NeedsAttention
+        };
+
+        // A question can come before the event that adds its job, which goes through the manager's observers
+        Main.Apply(new InteractionAsked { Interaction = new InteractionInfo("late-question", new InteractionRequest(InteractionKind.Secret, "Password?") { JobId = job.Id }, DateTimeOffset.UtcNow) });
+        Assert.Null(Main.Question!.JobName);
+        Main.Apply(new JobChanged { Kind = JobEventKind.Added, Job = job });
+
+        Assert.Equal("late.bin", Main.Question!.JobName);
     });
 
     [Fact]
