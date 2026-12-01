@@ -198,7 +198,7 @@ public sealed partial class JobViewModel : ViewModel
     {
         long kilobytes = 0;
         int connections = 0;
-        if ((limitText.Length > 0 && !long.TryParse(limitText, NumberStyles.Integer, CultureInfo.CurrentCulture, out kilobytes)) || kilobytes < 0 || kilobytes > long.MaxValue / 1024)
+        if ((limitText.Length > 0 && !long.TryParse(limitText, NumberStyles.Integer, CultureInfo.CurrentCulture, out kilobytes)) || kilobytes < 0 || kilobytes > long.MaxValue / 1000)
         {
             return (null, "The speed limit is a number of KB/s");
         }
@@ -206,11 +206,11 @@ public sealed partial class JobViewModel : ViewModel
         {
             return (null, "The connections are a whole number");
         }
-        return (new JobLimits { MaxBytesPerSecond = kilobytes * 1024, MaxConnections = connections > 0 ? connections : null }, null);
+        return (new JobLimits { MaxBytesPerSecond = kilobytes * 1000, MaxConnections = connections > 0 ? connections : null }, null);
     }
 
     private static string KilobytesText(JobLimits limits) =>
-        limits.MaxBytesPerSecond > 0 ? (limits.MaxBytesPerSecond / 1024).ToString(CultureInfo.CurrentCulture) : "";
+        limits.MaxBytesPerSecond > 0 ? (limits.MaxBytesPerSecond / 1000).ToString(CultureInfo.CurrentCulture) : "";
 
     private static string ConnectionsTextOf(JobLimits limits) => limits.MaxConnections?.ToString(CultureInfo.CurrentCulture) ?? "";
 

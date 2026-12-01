@@ -9,14 +9,14 @@ public static class Format
 {
     private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB"];
 
-    /// <summary>A size, such as 1.5 MB, in units of 1024.</summary>
+    /// <summary>A size, such as 1.5 MB, in decimal units of 1000, as the web UI shows it.</summary>
     public static string Bytes(long bytes)
     {
         double value = bytes;
         var unit = 0;
-        while (Math.Abs(value) >= 1024 && unit < Units.Length - 1)
+        while (Math.Abs(value) >= 1000 && unit < Units.Length - 1)
         {
-            value /= 1024;
+            value /= 1000;
             unit++;
         }
         return unit == 0

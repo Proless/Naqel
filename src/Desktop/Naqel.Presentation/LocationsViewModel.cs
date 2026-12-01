@@ -326,7 +326,7 @@ public sealed partial class SettingsViewModel : ViewModel
             typed.Numbers.Property1 >= 1 && typed.Numbers.Property2 >= 1 && typed.Numbers.Property3 >= 0
             && (typed.Others.Property3 is not { } kept
                 || kept.MaxActiveJobs != typed.Numbers.Property1 || kept.ConnectionsPerJob != typed.Numbers.Property2
-                || kept.MaxBytesPerSecond != (long)(typed.Numbers.Property3 ?? 0) * 1024 || kept.DefaultDestination != typed.Others.Property1?.Uri
+                || kept.MaxBytesPerSecond != (long)(typed.Numbers.Property3 ?? 0) * 1000 || kept.DefaultDestination != typed.Others.Property1?.Uri
                 || !kept.PluginSources.SequenceEqual(SourcesOf(typed.Others.Property2))));
 
         // A change after saving takes back the word that it was saved; Naqel reporting what was saved isn't one
@@ -381,7 +381,7 @@ public sealed partial class SettingsViewModel : ViewModel
     {
         MaxActiveJobs = settings.MaxActiveJobs;
         ConnectionsPerJob = settings.ConnectionsPerJob;
-        LimitKilobytes = settings.MaxBytesPerSecond / 1024;
+        LimitKilobytes = settings.MaxBytesPerSecond / 1000;
         PluginSources = string.Join(Environment.NewLine, settings.PluginSources);
         if (locations != null)
         {
@@ -403,7 +403,7 @@ public sealed partial class SettingsViewModel : ViewModel
         {
             MaxActiveJobs = (int)(MaxActiveJobs ?? 0),
             ConnectionsPerJob = (int)(ConnectionsPerJob ?? 0),
-            MaxBytesPerSecond = (long)(LimitKilobytes ?? 0) * 1024,
+            MaxBytesPerSecond = (long)(LimitKilobytes ?? 0) * 1000,
             DefaultDestination = DefaultDestination?.Uri,
             PluginSources = SourcesOf(PluginSources)
         };

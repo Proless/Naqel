@@ -75,11 +75,11 @@ public sealed class JobViewModelTests
     [Fact]
     public void A_limit_being_typed_isnt_undone_by_the_next_report()
     {
-        var view = View(Job with { Limits = new JobLimits { MaxBytesPerSecond = 100 * 1024 } });
+        var view = View(Job with { Limits = new JobLimits { MaxBytesPerSecond = 100 * 1000 } });
         Assert.Equal("100", view.LimitText);
 
         view.LimitText = "20";
-        view.Update(Job with { Limits = new JobLimits { MaxBytesPerSecond = 100 * 1024 } });
+        view.Update(Job with { Limits = new JobLimits { MaxBytesPerSecond = 100 * 1000 } });
 
         Assert.Equal("20", view.LimitText);
     }
@@ -88,7 +88,9 @@ public sealed class JobViewModelTests
     public void Sizes_speeds_and_times_read_as_people_say_them()
     {
         Assert.Equal("512 B", Format.Bytes(512));
-        Assert.Equal(Format.Bytes(1536), $"{1.5:0.#} KB");
+        Assert.Equal(Format.Bytes(1500), $"{1.5:0.#} KB");
+        Assert.Equal("5 MB", Format.Bytes(5_000_000));
+        Assert.Equal("999 B", Format.Bytes(999));
         Assert.Equal("", Format.Rate(0));
         Assert.Equal("", Format.Remaining(10, null, 100));
         Assert.Equal("2 h 0 min", Format.Remaining(0, 7_200, 1));
