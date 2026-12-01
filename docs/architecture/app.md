@@ -388,6 +388,8 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 
 ## 9. Decisions
 
+The decisions in short; each is recorded with its reasons and the alternatives weighed in the [architecture decision records](../adr/README.md).
+
 | Question | Decision |
 |---|---|
 | Desktop platforms and framework | Windows and Linux, with Avalonia; macOS isn't supported |
