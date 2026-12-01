@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Naqel.Application;
 using Naqel.Contracts;
@@ -209,6 +211,27 @@ public sealed class ServerTests : IAsyncLifetime
         await events.WaitForAsync<JobsProgressed>(e => e.Jobs.Any(progress => progress.JobId == job.Id), "its progress was reported");
         Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Path.Combine(downloads, "secret.bin"), Token));
         Assert.Empty(await api.GetAsync<List<InteractionInfo>>("interactions"));
+    }
+
+    [Fact]
+    public async Task The_configuration_sets_the_data_folder_and_the_catalogs_first_sources()
+    {
+        // As the Docker image configures it: NAQEL_DATA and NAQEL_PLUGINSOURCES__0, without the tests' own options
+        var data = Path.Combine(_temp, "configured");
+        await using var server = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Data", data);
+            builder.UseSetting("PluginSources:0", "/app/feed");
+            builder.UseSetting("PluginSources:1", "https://api.nuget.org/v3/index.json");
+        });
+        var api = server.CreateClient();
+
+        var settings = await api.GetAsync<NaqelSettings>("api/v1/settings");
+        var info = await api.GetAsync<NaqelInfo>("api/info");
+
+        Assert.Equal(["/app/feed", "https://api.nuget.org/v3/index.json"], settings.PluginSources);
+        Assert.False(info.LocalFiles);
+        Assert.True(File.Exists(Path.Combine(data, "naqel.db")));
     }
 
     [Fact]

@@ -28,11 +28,18 @@ internal static class Authentication
     {
         services.AddSingleton<ServerAccess>();
 
-        // The cookie's keys stay in the data folder, so sign-ins survive a restart
+        // The cookie's keys stay in the data folder, so sign-ins survive a restart. As with Naqel's own keys, Windows
+        // encrypts them for the user; elsewhere the data folder's permissions keep them
         services.AddDataProtection().SetApplicationName("Naqel Server");
-        services.AddOptions<KeyManagementOptions>().Configure<NaqelAppOptions>((keys, app) =>
+        services.AddOptions<KeyManagementOptions>().Configure<NaqelAppOptions, ILoggerFactory>((keys, app, logging) =>
+        {
             keys.XmlRepository = new Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository(
-                new DirectoryInfo(Path.Combine(app.DataDirectory, "server-keys")), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance));
+                new DirectoryInfo(Path.Combine(app.DataDirectory, "server-keys")), logging);
+            if (OperatingSystem.IsWindows())
+            {
+                keys.XmlEncryptor = new Microsoft.AspNetCore.DataProtection.XmlEncryption.DpapiXmlEncryptor(protectToLocalMachine: false, logging);
+            }
+        });
 
         services.AddAuthentication(Scheme)
             .AddPolicyScheme(Scheme, "A sign-in cookie or an API key", options => options.ForwardDefaultSelector = context =>

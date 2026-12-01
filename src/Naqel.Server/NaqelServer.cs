@@ -21,17 +21,25 @@ internal static class NaqelServer
     public static string DefaultDataDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Naqel Server");
 
+    /// <summary>
+    /// Naqel's options from the configuration: the data folder (<c>Data</c>), and the plugin catalog's sources until
+    /// the user changes them (<c>PluginSources</c>, such as <c>NAQEL_PLUGINSOURCES__0</c>). A server reaches files only
+    /// through its storage locations.
+    /// </summary>
+    public static NaqelAppOptions Options(IConfiguration configuration)
+    {
+        var data = configuration["Data"] is { Length: > 0 } folder ? Path.GetFullPath(folder) : DefaultDataDirectory;
+        return configuration.GetSection("PluginSources").Get<string[]>() is { Length: > 0 } sources
+            ? new NaqelAppOptions { DataDirectory = data, LocalFiles = false, DefaultPluginSources = sources }
+            : new NaqelAppOptions { DataDirectory = data, LocalFiles = false };
+    }
+
     public static WebApplication Create(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Configuration.AddEnvironmentVariables("NAQEL_");
 
-        // A server reaches files only through its storage locations
-        builder.Services.AddSingleton(_ => new NaqelAppOptions
-        {
-            DataDirectory = builder.Configuration["Data"] is { Length: > 0 } data ? Path.GetFullPath(data) : DefaultDataDirectory,
-            LocalFiles = false
-        });
+        builder.Services.AddSingleton(_ => Options(builder.Configuration));
         builder.Services.AddSingleton<NaqelHost>();
         builder.Services.AddHostedService(services => services.GetRequiredService<NaqelHost>());
         builder.Services.AddSingleton<INaqel>(services => services.GetRequiredService<NaqelHost>().Naqel);
