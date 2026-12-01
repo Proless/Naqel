@@ -1,0 +1,226 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Naqel.Client;
+using Naqel.Contracts;
+using Naqel.Server.Access;
+
+namespace Naqel.Server.Tests;
+
+/// <summary>
+/// Who may use the server: open without a password; with one, only a signed-in browser or an app with an API key,
+/// while what tells a client how to sign in stays open. Passwords change and end earlier sign-ins, keys end when
+/// removed, both survive a restart as hashes only, and guessing the password is slowed down.
+/// </summary>
+public sealed class AccessTests : IAsyncLifetime
+{
+    private const string ConfiguredPassword = "configured-pass";
+
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelAccessTests", Guid.NewGuid().ToString("N"));
+    private readonly List<ServerFactory> _servers = [];
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private string Data => Path.Combine(_temp, "data");
+
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var server in _servers)
+        {
+            await server.DisposeAsync();
+        }
+        try
+        {
+            Directory.Delete(_temp, recursive: true);
+        }
+        catch (IOException)
+        {
+            // SQLite may still be letting go of the database
+        }
+    }
+
+    private ServerFactory Start(string? password = null)
+    {
+        var server = new ServerFactory(Data) { Password = password };
+        _servers.Add(server);
+        return server;
+    }
+
+    private static NaqelClient Client(ServerFactory server, string? apiKey) =>
+        new(server.Server.BaseAddress, new NaqelClientOptions { CreateHandler = server.Server.CreateHandler, ApiKey = apiKey });
+
+    private static async Task<HttpStatusCode> StatusAsync(Task<HttpResponseMessage> request)
+    {
+        using var response = await request;
+        return response.StatusCode;
+    }
+
+    private static Task<HttpStatusCode> JobsAsync(HttpClient api) => StatusAsync(api.GetAsync(new Uri("jobs", UriKind.Relative), Token));
+
+    private static Task<HttpStatusCode> SignInAsync(HttpClient api, string password) => StatusAsync(api.PostAsync("auth/sign-in", new { password }));
+
+    private static Task<HttpStatusCode> SetPasswordAsync(HttpClient api, string? current, string? password) =>
+        StatusAsync(api.PutAsync("auth/password", new { currentPassword = current, password }));
+
+    [Fact]
+    public async Task Without_a_password_the_server_is_open_and_says_so()
+    {
+        var api = Start().Api();
+
+        var access = await api.GetAsync<JsonElement>("auth");
+
+        Assert.False(access.GetProperty("passwordSet").GetBoolean());
+        Assert.False(access.GetProperty("passwordFromConfiguration").GetBoolean());
+        Assert.True(access.GetProperty("allowed").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, await JobsAsync(api));
+    }
+
+    [Fact]
+    public async Task A_password_lets_in_only_who_signs_in_and_a_new_one_ends_the_sign_ins_made_with_the_old()
+    {
+        var server = Start();
+        var owner = server.Api();
+        var other = server.Api();
+
+        Assert.Equal(HttpStatusCode.BadRequest, await SetPasswordAsync(owner, null, "short"));
+        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, null, "first password"));
+
+        // The one who set it stays signed in; anyone else is turned away, but can still learn how to sign in
+        Assert.Equal(HttpStatusCode.OK, await JobsAsync(owner));
+        using (var refused = await other.GetAsync(new Uri("jobs", UriKind.Relative), Token))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+            Assert.Equal("Bearer", refused.Headers.WwwAuthenticate.ToString());
+            Assert.Equal(nameof(NaqelErrorCode.Unauthorized), (await refused.ProblemAsync()).GetProperty("code").GetString());
+        }
+        Assert.False((await other.GetAsync<JsonElement>("auth")).GetProperty("allowed").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(other.GetAsync(new Uri("/api/info", UriKind.Relative), Token)));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(other.GetAsync(new Uri("/api/openapi/v1.json", UriKind.Relative), Token)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SetPasswordAsync(other, "first password", null));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(other, "wrong password"));
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(other, "first password"));
+        Assert.Equal(HttpStatusCode.OK, await JobsAsync(other));
+
+        // Changing it needs the current one, and ends every other sign-in
+        Assert.Equal(HttpStatusCode.BadRequest, await SetPasswordAsync(owner, "not it", "second password"));
+        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, "first password", "second password"));
+        Assert.Equal(HttpStatusCode.OK, await JobsAsync(owner));
+        Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(other));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(other, "first password"));
+
+        Assert.Equal(HttpStatusCode.NoContent, await StatusAsync(owner.PostAsync(new Uri("auth/sign-out", UriKind.Relative), null, Token)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(owner));
+
+        // Removing it opens the server again
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(owner, "second password"));
+        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, "second password", null));
+        Assert.Equal(HttpStatusCode.OK, await JobsAsync(other));
+    }
+
+    [Fact]
+    public async Task An_api_key_opens_the_api_and_the_events_until_it_is_removed()
+    {
+        var server = Start(ConfiguredPassword);
+        var owner = server.Api();
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(owner, ConfiguredPassword));
+
+        using var created = await owner.PostAsync("auth/keys", new { name = "desktop" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var key = (await created.ReadAsync<JsonElement>()).GetProperty("key").GetString()!;
+        Assert.StartsWith(ServerAccess.KeyPrefix, key, StringComparison.Ordinal);
+        var listed = await owner.GetStringAsync(new Uri("auth/keys", UriKind.Relative), Token);
+        Assert.Contains("desktop", listed, StringComparison.Ordinal);
+        Assert.DoesNotContain(key, listed, StringComparison.Ordinal);
+
+        await using (var client = Client(server, key))
+        {
+            await using var events = client.SubscribeAsync(Token).GetAsyncEnumerator(Token);
+            var moving = events.MoveNextAsync();
+            await client.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 2 }, Token);
+            Assert.True(await moving.AsTask().WaitAsync(TimeSpan.FromSeconds(10), Token));
+            Assert.Equal(2, Assert.IsType<SettingsChanged>(events.Current).Settings.MaxActiveJobs);
+        }
+
+        // A browser can't send a header to the events, so they also take the key as access_token
+        var negotiate = $"events/negotiate?negotiateVersion=1&access_token={Uri.EscapeDataString(key)}";
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(server.Api().PostAsync(new Uri(negotiate, UriKind.Relative), null, Token)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(server.Api().PostAsync(new Uri("events/negotiate?negotiateVersion=1", UriKind.Relative), null, Token)));
+
+        foreach (var wrong in new string?[] { null, ServerAccess.KeyPrefix + "nope" })
+        {
+            await using var refused = Client(server, wrong);
+            Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => refused.Jobs.ListAsync(Token))).Code);
+            var error = await Assert.ThrowsAsync<NaqelException>(async () =>
+            {
+                await foreach (var _ in refused.SubscribeAsync(Token))
+                {
+                }
+            });
+            Assert.Equal(NaqelErrorCode.Unauthorized, error.Code);
+        }
+
+        var id = (await owner.GetAsync<List<JsonElement>>("auth/keys")).Single().GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusAsync(owner.DeleteAsync(new Uri($"auth/keys/{id}", UriKind.Relative), Token)));
+        await using var removed = Client(server, key);
+        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => removed.Jobs.ListAsync(Token))).Code);
+    }
+
+    [Fact]
+    public async Task A_password_in_the_configuration_cant_be_changed_through_the_api()
+    {
+        var owner = Start(ConfiguredPassword).Api();
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(owner, ConfiguredPassword));
+
+        var access = await owner.GetAsync<JsonElement>("auth");
+
+        Assert.True(access.GetProperty("passwordSet").GetBoolean());
+        Assert.True(access.GetProperty("passwordFromConfiguration").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, await SetPasswordAsync(owner, ConfiguredPassword, "another password"));
+        Assert.Equal(HttpStatusCode.OK, await JobsAsync(owner));
+    }
+
+    [Fact]
+    public async Task The_password_keys_and_sign_ins_survive_a_restart_with_only_hashes_kept()
+    {
+        var first = Start();
+        var owner = first.Api();
+        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, null, "kept password"));
+        using var created = await owner.PostAsync("auth/keys", new { name = "kept" });
+        var key = (await created.ReadAsync<JsonElement>()).GetProperty("key").GetString()!;
+        using var signedIn = await first.Api().PostAsync("auth/sign-in", new { password = "kept password" });
+        var cookie = signedIn.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        await first.DisposeAsync();
+        _servers.Remove(first);
+
+        var stored = await File.ReadAllTextAsync(Path.Combine(Data, ServerAccess.FileName), Token);
+        Assert.DoesNotContain("kept password", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain(key, stored, StringComparison.Ordinal);
+
+        var again = Start();
+        Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(again.Api()));
+        await using (var client = Client(again, key))
+        {
+            Assert.NotNull(await client.Jobs.ListAsync(Token));
+        }
+        var withCookie = again.Api();
+        withCookie.DefaultRequestHeaders.Add("Cookie", cookie);
+        Assert.Equal(HttpStatusCode.OK, await JobsAsync(withCookie));
+    }
+
+    [Fact]
+    public async Task Signing_in_from_one_address_is_limited_so_the_password_cant_be_guessed_quickly()
+    {
+        var api = Start(ConfiguredPassword).Api();
+
+        for (var i = 0; i < AccessEndpoints.SignInsPerMinute; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(api, $"guess {i}"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInAsync(api, ConfiguredPassword));
+        Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(api));
+    }
+}

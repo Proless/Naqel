@@ -1,0 +1,112 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.RateLimiting;
+using Naqel.Contracts;
+using Naqel.Server.Api;
+
+namespace Naqel.Server.Access;
+
+/// <summary>
+/// The server's own access under <c>/auth</c>: whether it has a password and the caller may use it, signing in and
+/// out, the password, and the API keys. These are the server's, not the contracts', as Naqel in-process has no sign-in.
+/// </summary>
+internal static class AccessEndpoints
+{
+    private const string SignInLimit = "sign-in";
+
+    /// <summary>Tries at signing in from one address, per minute, so a password can't be guessed quickly.</summary>
+    public const int SignInsPerMinute = 10;
+
+    public static void AddSignInLimit(this IServiceCollection services) => services.AddRateLimiter(limiter =>
+    {
+        limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        limiter.AddPolicy(SignInLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = SignInsPerMinute, Window = TimeSpan.FromMinutes(1) }));
+    });
+
+    public static void MapAccess(this IEndpointRouteBuilder api)
+    {
+        var auth = api.MapGroup("/auth").WithTags("Access");
+
+        auth.MapGet("/", (ServerAccess access, HttpContext context) => new AccessInfo(access.PasswordSet, access.PasswordFromConfiguration,
+                !access.PasswordSet || context.User.Identity?.IsAuthenticated == true))
+            .AllowAnonymous().WithName("GetAccess")
+            .WithSummary("Whether the server has a password, and whether this caller may use it.");
+
+        auth.MapPost("/sign-in", async Task<NoContent> (SignInRequest request, ServerAccess access, HttpContext context) =>
+        {
+            if (!access.PasswordSet)
+            {
+                throw new NaqelException(NaqelErrorCode.InvalidState, "This Naqel Server has no password, so there's nothing to sign in with");
+            }
+            if (!access.CheckPassword(request.Password))
+            {
+                throw new NaqelException(NaqelErrorCode.Unauthorized, "That isn't the server's password");
+            }
+            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Authentication.SignedIn(access)).ConfigureAwait(false);
+            return TypedResults.NoContent();
+        }).AllowAnonymous().RequireRateLimiting(SignInLimit).WithName("SignInToServer")
+            .WithSummary("Signs in with the server's password, for a cookie that the web UI's requests carry.");
+
+        auth.MapPost("/sign-out", async Task<NoContent> (HttpContext context) =>
+        {
+            await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).ConfigureAwait(false);
+            return TypedResults.NoContent();
+        }).AllowAnonymous().WithName("SignOutOfServer").WithSummary("Ends the sign-in of this browser.");
+
+        auth.MapPut("/password", async Task<NoContent> (PasswordRequest request, ServerAccess access, HttpContext context) =>
+        {
+            access.SetPassword(request.CurrentPassword, request.Password);
+            // Sign-ins with the old password end; the caller's goes on with the new one
+            if (access.PasswordSet)
+            {
+                await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Authentication.SignedIn(access)).ConfigureAwait(false);
+            }
+            else
+            {
+                await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).ConfigureAwait(false);
+            }
+            return TypedResults.NoContent();
+        }).WithName("SetServerPassword")
+            .WithSummary("Sets, changes or, with a null password, removes the server's password; once it has one, this needs it.");
+
+        auth.MapGet("/keys", (ServerAccess access) => access.ListKeys())
+            .WithName("ListApiKeys").WithSummary("The server's API keys, without the keys themselves.");
+
+        auth.MapPost("/keys", (CreateKeyRequest request, ServerAccess access, HttpContext context) =>
+        {
+            var key = access.CreateKey(request.Name);
+            return TypedResults.Created($"{context.Request.PathBase}/api/{NaqelServer.ApiVersion}/auth/keys/{Uri.EscapeDataString(key.Id)}", key);
+        }).WithName("CreateApiKey").WithSummary("Makes an API key for an app; the key is in this answer only.");
+
+        auth.MapDelete("/keys/{id}", (string id, ServerAccess access) =>
+        {
+            access.RemoveKey(id);
+            return TypedResults.NoContent();
+        }).WithName("RemoveApiKey").WithSummary("Removes an API key, so the app that used it can't any more.");
+    }
+}
+
+/// <summary>
+/// The server's access, as the caller sees it.
+/// </summary>
+/// <param name="PasswordSet">Whether the server has a password; without one, anyone who reaches it can use it</param>
+/// <param name="PasswordFromConfiguration">Whether the password is set in the server's configuration, not through the API</param>
+/// <param name="Allowed">Whether this caller may use the server: it has no password, or the caller signed in or sent an API key</param>
+internal sealed record AccessInfo(bool PasswordSet, bool PasswordFromConfiguration, bool Allowed);
+
+/// <summary>Signing in with the server's password.</summary>
+/// <param name="Password">The password</param>
+internal sealed record SignInRequest(string Password);
+
+/// <summary>A new password, or <c>null</c> for none; changing one needs the current one.</summary>
+/// <param name="CurrentPassword">The current password, while there's one</param>
+/// <param name="Password">The new password, at least eight characters, or <c>null</c> to remove it</param>
+internal sealed record PasswordRequest(string? CurrentPassword, string? Password);
+
+/// <summary>A new API key.</summary>
+/// <param name="Name">What it's for, such as the app that uses it</param>
+internal sealed record CreateKeyRequest(string Name);

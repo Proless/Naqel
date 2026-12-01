@@ -65,5 +65,11 @@ public enum NaqelErrorCode
     UnsupportedLink,
 
     /// <summary>The events weren't read fast enough, and some were lost.</summary>
-    FellBehind
+    FellBehind,
+
+    /// <summary>
+    /// A Naqel Server with a password wasn't given it or one of its API keys, or not a valid one. Only an operation
+    /// over a server's API fails this way.
+    /// </summary>
+    Unauthorized
 }

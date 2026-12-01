@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server, a NAS or Docker. The desktop app works on its own, and can also connect to a Naqel Server and manage it. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent. Later, an Android app will manage a Naqel Server. macOS and iOS aren't supported.
 
-> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own on Windows and Linux, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database, and works with the system: a tray icon, its notifications, starting with it, and one app that takes the links. The server is being built: it runs Naqel as a service, with its operations as a REST API with an OpenAPI description and its events over SignalR, and `Naqel.Client` uses it from .NET the same way as Naqel in-process; a password, API keys, a Docker image and the web UI come next. [The architecture plan](docs/architecture.md) describes them and the order they'll be built in.
+> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own on Windows and Linux, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database, and works with the system: a tray icon, its notifications, starting with it, and one app that takes the links. The server is being built: it runs Naqel as a service, with its operations as a REST API with an OpenAPI description and its events over SignalR, and `Naqel.Client` uses it from .NET the same way as Naqel in-process; it can have a password, with API keys for apps. A Docker image and the web UI come next. [The architecture plan](docs/architecture.md) describes them and the order they'll be built in.
 
 ## What Naqel will do
 
@@ -88,6 +88,16 @@ Its API is under `/api/v1`, described at `/api/openapi/v1.json`, and `/api/info`
 ```bash
 curl -X POST localhost:5080/api/v1/locations -H 'content-type: application/json' -d '{"name":"downloads","kind":"folder","settings":{"path":"/srv/downloads"}}'
 ```
+
+Without a password, anyone who can reach the server can use it. Give it one with `--password` (or `NAQEL_PASSWORD`), or through the API, where it can be changed later; apps then use API keys, made at `/api/v1/auth/keys` and sent as `Authorization: Bearer`:
+
+```bash
+curl -X PUT localhost:5080/api/v1/auth/password -H 'content-type: application/json' -d '{"password":"a long password"}' -c cookies
+curl -X POST localhost:5080/api/v1/auth/keys -H 'content-type: application/json' -d '{"name":"scripts"}' -b cookies
+curl localhost:5080/api/v1/jobs -H 'authorization: Bearer naqel_...'
+```
+
+A forgotten password is reset by deleting `server-access.json` from the data folder while the server is stopped; that also forgets the API keys.
 
 Both start without plugins; HTTP links need the HTTP plugin, which isn't on NuGet yet. Pack it into a folder, add the folder as a plugin source in the settings, install it from the Plugins section, and restart Naqel (on the server, through the API's settings and plugins):
 

@@ -21,6 +21,7 @@ internal sealed class ErrorHandler(IProblemDetailsService problems) : IException
         NaqelErrorCode.AlreadyExists or NaqelErrorCode.InvalidState => StatusCodes.Status409Conflict,
         NaqelErrorCode.InvalidArgument => StatusCodes.Status400BadRequest,
         NaqelErrorCode.NotSupported or NaqelErrorCode.UnsupportedLink => StatusCodes.Status422UnprocessableEntity,
+        NaqelErrorCode.Unauthorized => StatusCodes.Status401Unauthorized,
         _ => StatusCodes.Status500InternalServerError
     };
 

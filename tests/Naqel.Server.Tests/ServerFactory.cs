@@ -38,8 +38,17 @@ internal sealed class ServerFactory(NaqelAppOptions options) : WebApplicationFac
         return options;
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    /// <summary>The password in the server's configuration, as <c>--password</c> sets it, or <c>null</c>.</summary>
+    public string? Password { get; init; }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        if (Password != null)
+        {
+            builder.UseSetting("Password", Password);
+        }
         builder.ConfigureTestServices(services => services.AddSingleton(options));
+    }
 
     /// <summary>The app the server runs.</summary>
     public NaqelApp App => (NaqelApp)Services.GetRequiredService<INaqel>();

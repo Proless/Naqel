@@ -1,13 +1,14 @@
 using Microsoft.AspNetCore.SignalR;
 using Naqel.Application;
 using Naqel.Contracts;
+using Naqel.Server.Access;
 using Naqel.Server.Api;
 
 namespace Naqel.Server;
 
 /// <summary>
 /// Builds the server: Naqel in-process on its data folder, its contracts as a REST API under <c>/api/v1</c>, their
-/// events as a SignalR stream, and the API's OpenAPI description.
+/// events as a SignalR stream, the API's OpenAPI description, and its optional password and API keys.
 /// </summary>
 internal static class NaqelServer
 {
@@ -44,16 +45,22 @@ internal static class NaqelServer
             document.Info.Description = "Everything the user can do with a Naqel Server.";
             return Task.CompletedTask;
         }));
+        builder.Services.AddNaqelAccess();
+        builder.Services.AddSignInLimit();
         builder.Services.AddSignalR(options => options.AddFilter<HubErrorFilter>())
             .AddJsonProtocol(options => ServerJson.Apply(options.PayloadSerializerOptions));
 
         var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.UseRateLimiter();
 
-        app.MapOpenApi("/api/openapi/{documentName}.json");
+        // Open to anyone, so a client learns what the server is and how to sign in before it has
+        app.MapOpenApi("/api/openapi/{documentName}.json").AllowAnonymous();
         app.MapGet("/api/info", (INaqel naqel, CancellationToken cancellationToken) => naqel.GetInfoAsync(cancellationToken))
-            .WithName("GetInfo").WithTags("Info")
+            .AllowAnonymous().WithName("GetInfo").WithTags("Info")
             .WithSummary("Which Naqel this is: its version, and the versions of the contracts it supports.");
 
         var api = app.MapGroup("/api/" + ApiVersion);
@@ -63,6 +70,7 @@ internal static class NaqelServer
         api.MapAccounts();
         api.MapPlugins();
         api.MapSettings();
+        api.MapAccess();
         app.MapHub<EventsHub>($"/api/{ApiVersion}/events");
         return app;
     }

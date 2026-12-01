@@ -214,6 +214,7 @@ Naqel.Contracts.NaqelErrorCode.NotSupported = 5 -> Naqel.Contracts.NaqelErrorCod
 Naqel.Contracts.JobProgress.Progress.get -> Naqel.Plugins.JobSnapshot!
 Naqel.Contracts.JobProgress.Progress.init -> void
 Naqel.Contracts.NaqelErrorCode.FellBehind = 7 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.Unauthorized = 8 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.PluginsChanged
 override Naqel.Contracts.PluginsChanged.ToString() -> string!
 Naqel.Contracts.NaqelException

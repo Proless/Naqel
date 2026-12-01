@@ -15,3 +15,5 @@ Naqel.Client.NaqelClient.Settings.get -> Naqel.Contracts.ISettingsOperations!
 Naqel.Client.NaqelClient.SubscribeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Contracts.NaqelEvent!>!
 Naqel.Client.NaqelClient.GetInfoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.NaqelInfo!>!
 Naqel.Client.NaqelClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Naqel.Client.NaqelClientOptions.ApiKey.get -> string?
+Naqel.Client.NaqelClientOptions.ApiKey.init -> void

@@ -11,4 +11,11 @@ public sealed class NaqelClientOptions
     /// long polling, as WebSockets don't go through a handler.
     /// </summary>
     public Func<HttpMessageHandler>? CreateHandler { get; init; }
+
+    /// <summary>
+    /// One of the server's API keys, for a server with a password, sent with every request; <c>null</c> for a server
+    /// without one. Without a valid key, such a server's operations fail with
+    /// <see cref="Contracts.NaqelErrorCode.Unauthorized"/>.
+    /// </summary>
+    public string? ApiKey { get; init; }
 }

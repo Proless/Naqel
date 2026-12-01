@@ -57,10 +57,18 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
 #pragma warning restore CA2000
         _http.BaseAddress = api;
         _http.Timeout = Timeout.InfiniteTimeSpan;
+        if (options.ApiKey is { } apiKey)
+        {
+            _http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+        }
 
         _hub = new HubConnectionBuilder()
             .WithUrl(new Uri(api, "events"), connection =>
             {
+                if (options.ApiKey is { } key)
+                {
+                    connection.AccessTokenProvider = () => Task.FromResult<string?>(key);
+                }
                 if (options.CreateHandler is { } create)
                 {
                     connection.HttpMessageHandlerFactory = _ => create();
@@ -225,6 +233,10 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
             {
                 await _hub.StartAsync(cancellationToken).ConfigureAwait(false);
             }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            throw new NaqelException(NaqelErrorCode.Unauthorized, $"The Naqel Server at {Server} has a password, and needs one of its API keys", ex);
         }
         catch (HttpRequestException ex)
         {
