@@ -6,6 +6,9 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<IsPackable>false</IsPackable>
 		<TrackPublicApi>false</TrackPublicApi>
+		<!-- The build writes the OpenAPI description where the web UI generates its client from; a change to the API shows in its diff -->
+		<OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../Naqel.Web/openapi</OpenApiDocumentsDirectory>
+		<OpenApiGenerateDocumentsOptions>--file-name naqel</OpenApiGenerateDocumentsOptions>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -14,6 +17,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+		<PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
 	</ItemGroup>
 
 	<ItemGroup>

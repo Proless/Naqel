@@ -1,0 +1,1976 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Naqel",
+    "description": "Everything the user can do with a Naqel Server.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/info": {
+      "get": {
+        "tags": [
+          "Info"
+        ],
+        "summary": "Which Naqel this is: its version, and the versions of the contracts it supports.",
+        "operationId": "GetInfo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NaqelInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Every job, in the order they were added.",
+        "operationId": "ListJobs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Adds a job, which waits in the queue until it may start.",
+        "operationId": "AddJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "One job.",
+        "operationId": "GetJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Stops a job for good and forgets it; with deleteData, what it transferred is deleted too.",
+        "operationId": "RemoveJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "deleteData",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}/pause": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Pauses a job, so it continues where it stopped when resumed.",
+        "operationId": "PauseJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}/resume": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Continues a paused job, or tries a failed one again.",
+        "operationId": "ResumeJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}/limits": {
+      "put": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Changes a job's own limits, also while it runs.",
+        "operationId": "SetJobLimits",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobLimits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}/labels": {
+      "put": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Replaces a job's labels.",
+        "operationId": "SetJobLabels",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/storage-kinds": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "The kinds of storage a location can be, and the settings each needs.",
+        "operationId": "ListStorageKinds",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StorageKindInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Every storage location, in the order they were added.",
+        "operationId": "ListLocations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Adds a storage location.",
+        "operationId": "AddLocation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}": {
+      "delete": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Removes a storage location; jobs that save to it fail when they next need it.",
+        "operationId": "RemoveLocation",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/interactions": {
+      "get": {
+        "tags": [
+          "Interactions"
+        ],
+        "summary": "The questions waiting for an answer, oldest first.",
+        "operationId": "ListInteractions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InteractionInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/interactions/{interactionId}/answer": {
+      "post": {
+        "tags": [
+          "Interactions"
+        ],
+        "summary": "Answers a waiting question; a null value declines it.",
+        "operationId": "AnswerInteraction",
+        "parameters": [
+          {
+            "name": "interactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/accounts": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "The accounts signed in to.",
+        "operationId": "ListAccounts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/services": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "The services an account can sign in to.",
+        "operationId": "ListServices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{service}": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Signs in to a service; answers come in while it waits, through the interactions.",
+        "operationId": "SignIn",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{service}/{accountId}": {
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Signs out of an account and forgets its credentials.",
+        "operationId": "SignOut",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/plugins": {
+      "get": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "The plugins loaded, failed and waiting for a restart.",
+        "operationId": "ListPlugins",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/catalog": {
+      "get": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Searches the catalog's sources for plugins.",
+        "operationId": "SearchPlugins",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginPackage"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/{pluginId}/install": {
+      "post": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Installs or updates a plugin from the catalog on the next start, the newest version unless one is given.",
+        "operationId": "InstallPlugin",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/{pluginId}": {
+      "delete": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Removes a plugin.",
+        "operationId": "RemovePlugin",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/{pluginId}/settings": {
+      "get": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "A plugin's settings with their values; secret values aren't returned.",
+        "operationId": "GetPluginSettings",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SettingValue"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/{pluginId}/settings/{key}": {
+      "put": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Sets one of a plugin's settings; a null value returns it to its default.",
+        "operationId": "SetPluginSetting",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Naqel's own settings.",
+        "operationId": "GetSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NaqelSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Replaces Naqel's settings, and returns them as they're kept.",
+        "operationId": "SetSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NaqelSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NaqelSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth": {
+      "get": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Whether the server has a password, and whether this caller may use it.",
+        "operationId": "GetAccess",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sign-in": {
+      "post": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Signs in with the server's password, for a cookie that the web UI's requests carry.",
+        "operationId": "SignInToServer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sign-out": {
+      "post": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Ends the sign-in of this browser.",
+        "operationId": "SignOutOfServer",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password": {
+      "put": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Sets, changes or, with a null password, removes the server's password; once it has one, this needs it.",
+        "operationId": "SetServerPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/keys": {
+      "get": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "The server's API keys, without the keys themselves.",
+        "operationId": "ListApiKeys",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiKeyInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Makes an API key for an app; the key is in this answer only.",
+        "operationId": "CreateApiKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewApiKey"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/keys/{id}": {
+      "delete": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Removes an API key, so the app that used it can't any more.",
+        "operationId": "RemoveApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccessInfo": {
+        "required": [
+          "passwordSet",
+          "passwordFromConfiguration",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "passwordSet": {
+            "type": "boolean",
+            "description": "Whether the server has a password; without one, anyone who reaches it can use it"
+          },
+          "passwordFromConfiguration": {
+            "type": "boolean",
+            "description": "Whether the password is set in the server's configuration, not through the API"
+          },
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether this caller may use the server: it has no password, or the caller signed in or sent an API key"
+          }
+        },
+        "description": "The server's access, as the caller sees it."
+      },
+      "AccountInfo": {
+        "required": [
+          "service",
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "The service, as its provider names it (string IAccountProvider.Service), such as `dropbox`"
+          },
+          "id": {
+            "type": "string",
+            "description": "The account's stable id at the service"
+          },
+          "name": {
+            "type": "string",
+            "description": "The account's name, to show, such as an email address"
+          }
+        },
+        "description": "An account the user signed in to."
+      },
+      "AddJobRequest": {
+        "required": [
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "What to transfer, such as a link",
+            "format": "uri"
+          },
+          "destination": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where to put it, such as `location://downloads/`, or `null` for\nUri? NaqelSettings.DefaultDestination.",
+            "format": "uri"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Labels for the job."
+          },
+          "limits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The job's own limits, or `null` for none.",
+                "$ref": "#/components/schemas/JobLimits"
+              }
+            ]
+          }
+        },
+        "description": "A job to add."
+      },
+      "AddLocationRequest": {
+        "required": [
+          "name",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name: letters, digits, dots, dashes and underscores"
+          },
+          "kind": {
+            "type": "string",
+            "description": "The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken))"
+          },
+          "mode": {
+            "description": "What happens when a file is already there.",
+            "$ref": "#/components/schemas/WriteMode"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The settings the kind needs, secret ones included."
+          }
+        },
+        "description": "A storage location to add."
+      },
+      "ApiKeyInfo": {
+        "required": [
+          "id",
+          "name",
+          "created"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id, for removing it"
+          },
+          "name": {
+            "type": "string",
+            "description": "What it's for, such as the app that uses it"
+          },
+          "created": {
+            "type": "string",
+            "description": "When it was made",
+            "format": "date-time"
+          }
+        },
+        "description": "One of the server's API keys, without the key itself."
+      },
+      "CreateKeyRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What it's for, such as the app that uses it"
+          }
+        },
+        "description": "A new API key."
+      },
+      "InteractionAnswer": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The answer: the text, the choice, `yes` or `no`, or what a page handed back; `null`\n            when the user declined"
+          },
+          "isDeclined": {
+            "type": "boolean",
+            "description": "Whether the user declined to answer."
+          }
+        },
+        "description": "The user's answer to an InteractionRequest."
+      },
+      "InteractionInfo": {
+        "required": [
+          "id",
+          "request",
+          "asked"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id, for answering it"
+          },
+          "request": {
+            "description": "What's asked, and about which job",
+            "$ref": "#/components/schemas/InteractionRequest"
+          },
+          "asked": {
+            "type": "string",
+            "description": "When it was asked",
+            "format": "date-time"
+          }
+        },
+        "description": "A question waiting for the user's answer."
+      },
+      "InteractionKind": {
+        "enum": [
+          "Text",
+          "Secret",
+          "Choice",
+          "Confirm",
+          "OpenUrl",
+          "Captcha"
+        ],
+        "description": "What a plugin asks the user, which decides how the UIs show it."
+      },
+      "InteractionRequest": {
+        "required": [
+          "kind",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What is asked",
+            "$ref": "#/components/schemas/InteractionKind"
+          },
+          "title": {
+            "type": "string",
+            "description": "The question, to show"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "More about it, to show."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The answers to choose from, for InteractionKind.Choice."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The page to open, for InteractionKind.OpenUrl.",
+            "format": "uri"
+          },
+          "image": {
+            "description": "The image to show, for InteractionKind.Captcha.",
+            "$ref": "#/components/schemas/ReadOnlyMemoryOfbyte"
+          },
+          "imageType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The image's media type, such as `image/png`."
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The job it's about, if any; that job needs attention until the user answers."
+          }
+        },
+        "description": "Something a plugin asks the user, described as data so both UIs can show it without code of the plugin's own."
+      },
+      "IReadOnlySetOfstring": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "JobError": {
+        "required": [
+          "kind",
+          "message",
+          "isTransient"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What kind of error it is",
+            "$ref": "#/components/schemas/TransferErrorKind"
+          },
+          "message": {
+            "type": "string",
+            "description": "What went wrong, for the user"
+          },
+          "isTransient": {
+            "type": "boolean",
+            "description": "Whether trying again later can succeed"
+          }
+        },
+        "description": "Why a job failed, in the same terms as a failed transfer, whatever engine ran it."
+      },
+      "JobFile": {
+        "required": [
+          "path",
+          "name",
+          "length",
+          "transferred",
+          "done"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where it belongs within the job, in the form RelativePath describes; empty for a\n            job of one file"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, to show"
+          },
+          "length": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Its length in bytes, or `null` while unknown",
+            "format": "int64"
+          },
+          "transferred": {
+            "type": "integer",
+            "description": "The bytes of it moved so far",
+            "format": "int64"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "Whether all of it was moved"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where it ended up once done, such as a file path or a URL, as\n            string? TransferResult.Location says"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobPart"
+            },
+            "description": "The parts it moves over connections of their own while it's being transferred, for showing each part's\nprogress; empty when it isn't, or when its engine doesn't say."
+          }
+        },
+        "description": "One file of a job, such as one file of a folder or of a torrent."
+      },
+      "JobInfo": {
+        "required": [
+          "id",
+          "reference",
+          "destination",
+          "engine"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The manager's id for the job."
+          },
+          "reference": {
+            "type": "string",
+            "description": "What to transfer, as it was added.",
+            "format": "uri"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Where to put it.",
+            "format": "uri"
+          },
+          "engine": {
+            "type": "string",
+            "description": "The name of the engine that runs the job (string ITransferEngine.Name)."
+          },
+          "state": {
+            "description": "Where the job stands.",
+            "$ref": "#/components/schemas/JobState"
+          },
+          "progress": {
+            "description": "What the engine last reported: progress, files, and the error of a failed job.",
+            "$ref": "#/components/schemas/JobSnapshot"
+          },
+          "limits": {
+            "description": "The job's own limits.",
+            "$ref": "#/components/schemas/JobLimits"
+          },
+          "labels": {
+            "description": "Labels the user gave the job, such as `work`, for grouping and filtering.",
+            "$ref": "#/components/schemas/IReadOnlySetOfstring"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Data plugins keep with the job, such as what a completion step did with it. Keys start with the plugin's name,\nsuch as `myplugin.moved`; keys starting with `naqel.` belong to Naqel itself."
+          },
+          "added": {
+            "type": "string",
+            "description": "When the job was added.",
+            "format": "date-time"
+          },
+          "completed": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the job completed, or `null`.",
+            "format": "date-time"
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the job failed, when its state is JobState.Failed.",
+                "$ref": "#/components/schemas/JobError"
+              }
+            ]
+          }
+        },
+        "description": "A job as the manager knows it, at a moment: what was added, where it stands, and the data kept with it."
+      },
+      "JobLimits": {
+        "type": "object",
+        "properties": {
+          "maxBytesPerSecond": {
+            "type": "integer",
+            "description": "The highest average rate in bytes per second, or 0 for no limit of the job's own.",
+            "format": "int64"
+          },
+          "maxConnections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many connections the job may use at once, or `null` for the engine's default.",
+            "format": "int32"
+          }
+        },
+        "description": "Limits for one job, which can change while it runs."
+      },
+      "JobPart": {
+        "required": [
+          "start",
+          "length",
+          "transferred",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "description": "Where in the file it starts",
+            "format": "int64"
+          },
+          "length": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many bytes it has, or `null` for the rest of a file of unknown length",
+            "format": "int64"
+          },
+          "transferred": {
+            "type": "integer",
+            "description": "The bytes of it moved so far",
+            "format": "int64"
+          },
+          "state": {
+            "description": "Whether it waits, runs, retries or is done",
+            "$ref": "#/components/schemas/PartState"
+          }
+        },
+        "description": "One part of a file being transferred, moved over a connection of its own."
+      },
+      "JobSnapshot": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "Where the job stands.",
+            "$ref": "#/components/schemas/JobState"
+          },
+          "transferred": {
+            "type": "integer",
+            "description": "The bytes moved so far, across all files.",
+            "format": "int64"
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The bytes of all files, or `null` while any length is unknown.",
+            "format": "int64"
+          },
+          "rate": {
+            "type": "number",
+            "description": "The current rate in bytes per second.",
+            "format": "double"
+          },
+          "contentComplete": {
+            "type": "boolean",
+            "description": "Whether every file is complete. It can be `true` while the job still runs, such as a torrent that seeds."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobFile"
+            },
+            "description": "The job's files, as far as they're known."
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the job failed, when its state is JobState.Failed.",
+                "$ref": "#/components/schemas/JobError"
+              }
+            ]
+          }
+        },
+        "description": "What an engine says about one of its jobs at a moment."
+      },
+      "JobState": {
+        "enum": [
+          "Queued",
+          "Preparing",
+          "Checking",
+          "Transferring",
+          "NeedsAttention",
+          "Paused",
+          "Finishing",
+          "Seeding",
+          "Completed",
+          "Failed"
+        ],
+        "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued and JobState.Finishing, which no engine reports."
+      },
+      "LocationInfo": {
+        "required": [
+          "name",
+          "kind",
+          "uri"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name"
+          },
+          "kind": {
+            "type": "string",
+            "description": "The kind of storage, such as `folder`"
+          },
+          "uri": {
+            "type": "string",
+            "description": "How jobs refer to it, `location://name/`",
+            "format": "uri"
+          },
+          "mode": {
+            "description": "What happens when a file is already there.",
+            "$ref": "#/components/schemas/WriteMode"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its settings, without the secret ones."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Whether jobs can use it now; not when the plugin for its kind isn't loaded, for example."
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it isn't available, or `null`."
+          }
+        },
+        "description": "A storage location."
+      },
+      "NaqelInfo": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Naqel's version"
+          },
+          "contractVersions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The versions of these contracts it supports."
+          },
+          "localFiles": {
+            "type": "boolean",
+            "description": "Whether jobs may read and save local files anywhere, as on the desktop; otherwise only through storage\nlocations, as on a server."
+          }
+        },
+        "description": "Which Naqel this is."
+      },
+      "NaqelSettings": {
+        "type": "object",
+        "properties": {
+          "maxActiveJobs": {
+            "type": "integer",
+            "description": "How many jobs may transfer at once.",
+            "format": "int32"
+          },
+          "connectionsPerJob": {
+            "type": "integer",
+            "description": "How many connections a new job uses at most, unless it says otherwise.",
+            "format": "int32"
+          },
+          "maxBytesPerSecond": {
+            "type": "integer",
+            "description": "The most bytes per second all jobs together may transfer, or 0 for no limit.",
+            "format": "int64"
+          },
+          "defaultDestination": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where jobs save to when they're added without a destination, or `null`.",
+            "format": "uri"
+          },
+          "pluginSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The catalog's sources, such as NuGet feeds or folders of packages."
+          }
+        },
+        "description": "Naqel's own settings."
+      },
+      "NewApiKey": {
+        "required": [
+          "id",
+          "name",
+          "created",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id, for removing it"
+          },
+          "name": {
+            "type": "string",
+            "description": "What it's for"
+          },
+          "created": {
+            "type": "string",
+            "description": "When it was made",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "description": "The key, sent as `Authorization: Bearer`"
+          }
+        },
+        "description": "A new API key, with the key itself, which is shown only this once."
+      },
+      "PartState": {
+        "enum": [
+          "Waiting",
+          "Running",
+          "Retrying",
+          "Done",
+          "Failed"
+        ],
+        "description": "What one part of a transfer is doing."
+      },
+      "PasswordRequest": {
+        "required": [
+          "currentPassword",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The current password, while there's one"
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new password, at least eight characters, or `null` to remove it"
+          }
+        },
+        "description": "A new password, or `null` for none; changing one needs the current one."
+      },
+      "PluginInfo": {
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the UIs call it"
+          },
+          "version": {
+            "type": "string",
+            "description": "Its version, empty for one built into Naqel"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it does."
+          },
+          "authors": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who made it."
+          },
+          "builtIn": {
+            "type": "boolean",
+            "description": "Whether it's part of Naqel, rather than installed."
+          },
+          "status": {
+            "description": "Whether it's loaded.",
+            "$ref": "#/components/schemas/PluginStatus"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it didn't load, or `null`."
+          },
+          "pendingVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The version it's updated to on the next start, or `null`."
+          },
+          "pendingRemoval": {
+            "type": "boolean",
+            "description": "Whether it's removed on the next start."
+          }
+        },
+        "description": "A plugin."
+      },
+      "PluginPackage": {
+        "required": [
+          "id",
+          "version",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The plugin's id"
+          },
+          "version": {
+            "type": "string",
+            "description": "The package's version"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the UIs call it"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it does."
+          },
+          "authors": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who made it."
+          },
+          "source": {
+            "type": "string",
+            "description": "The source it's from."
+          },
+          "compatible": {
+            "type": "boolean",
+            "description": "Whether it's built for this Naqel, so it can be installed."
+          }
+        },
+        "description": "A plugin package in the catalog."
+      },
+      "PluginStatus": {
+        "enum": [
+          "Loaded",
+          "Failed",
+          "Pending"
+        ],
+        "description": "Whether a plugin is loaded."
+      },
+      "ReadOnlyMemoryOfbyte": {
+        "type": "string"
+      },
+      "ServiceInfo": {
+        "required": [
+          "service",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Its name, such as `dropbox`"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the UIs call it"
+          }
+        },
+        "description": "A service accounts can be signed in to."
+      },
+      "SettingDefinition": {
+        "required": [
+          "key",
+          "title",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The setting's stable key, such as `userAgent`"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its name, to show"
+          },
+          "kind": {
+            "description": "What kind of value it holds",
+            "$ref": "#/components/schemas/SettingKind"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it does, to show."
+          },
+          "default": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its value until the user sets one, or `null` for none."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values a SettingKind.Choice setting can have."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether it needs a value before it's used, such as a location's folder."
+          }
+        },
+        "description": "One setting, described as data so both UIs can show it without code of the plugin's own."
+      },
+      "SettingKind": {
+        "enum": [
+          "Text",
+          "Secret",
+          "Number",
+          "Boolean",
+          "Choice"
+        ],
+        "description": "What kind of value a setting holds, which decides how the UIs ask for it."
+      },
+      "SettingRequest": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value, or `null` for the setting's default"
+          }
+        },
+        "description": "A setting's new value."
+      },
+      "SettingValue": {
+        "required": [
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "definition": {
+            "description": "What the setting is",
+            "$ref": "#/components/schemas/SettingDefinition"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its value, the default when it isn't set; always `null` for a secret setting."
+          },
+          "isSet": {
+            "type": "boolean",
+            "description": "Whether it's set, rather than at its default."
+          }
+        },
+        "description": "A setting and its value."
+      },
+      "SignInRequest": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The password"
+          }
+        },
+        "description": "Signing in with the server's password."
+      },
+      "StorageKindInfo": {
+        "required": [
+          "kind",
+          "title",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Its name, such as `folder`"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the UIs call it"
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingDefinition"
+            },
+            "description": "The settings a location of this kind needs"
+          }
+        },
+        "description": "A kind of storage a location can be."
+      },
+      "TransferErrorKind": {
+        "enum": [
+          "Unknown",
+          "NotFound",
+          "AccessDenied",
+          "Network",
+          "Timeout",
+          "Protocol",
+          "SourceChanged",
+          "Integrity",
+          "InsufficientStorage",
+          "AlreadyExists",
+          "Unsupported",
+          "Unauthorized",
+          "RateLimited",
+          "QuotaExceeded",
+          "Expired"
+        ],
+        "description": "What went wrong in a transfer."
+      },
+      "WriteMode": {
+        "enum": [
+          "Overwrite",
+          "Fail",
+          "KeepBoth"
+        ],
+        "description": "What a write does when a file is there already."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Info"
+    },
+    {
+      "name": "Jobs"
+    },
+    {
+      "name": "Locations"
+    },
+    {
+      "name": "Interactions"
+    },
+    {
+      "name": "Accounts"
+    },
+    {
+      "name": "Plugins"
+    },
+    {
+      "name": "Settings"
+    },
+    {
+      "name": "Access"
+    }
+  ]
+}

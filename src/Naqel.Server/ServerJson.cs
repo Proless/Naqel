@@ -11,6 +11,8 @@ internal static class ServerJson
 {
     public static void Apply(JsonSerializerOptions options)
     {
+        // Numbers are numbers, as the contracts write them, so the OpenAPI description and its clients say so
+        options.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict;
         foreach (var converter in NaqelJson.Options.Converters)
         {
             options.Converters.Add(converter);
