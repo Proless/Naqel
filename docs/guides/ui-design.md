@@ -8,7 +8,9 @@ Modern UI guidelines for the Naqel web app (Vue 3). The goal is an interface tha
 
 The guidelines and the mockup above are where the web UI's design starts; the web UI follows them as closely as the app allows ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)). Where it differs, and why:
 
-- **Tokens** are in `src/Server/Naqel.Web/src/styles/tokens.css`, with the values below, plus a few the app needs: a stronger accent for accent-coloured text (contrast), header and sidebar sizes, and, in dark, raised surfaces lighter than the page.
+- **Tokens** are in `src/Server/Naqel.Web/src/styles/tokens.css`, with the values below, plus a few the app needs: a stronger accent for accent-coloured text (contrast), header and sidebar sizes, and, in dark, raised surfaces lighter than the page. Dark is the class `dark` on `<html>`, not `data-theme`.
+- **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled.
+- **The layout** is Nuxt UI's dashboard: the logo and version sit at the top of the side bar rather than in a header across the page, and below 1024px the side bar is a drawer rather than folded to icons.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
 - **Inter is bundled** with the UI, not loaded from a font service: Naqel sends nothing anywhere the user didn't ask for.
 - **The header** shows how many downloads are *running* and their speed; the side bar's *Active* counts everything not finished or failed, as on the desktop.

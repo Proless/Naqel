@@ -1,7 +1,7 @@
 /*
- * Naqel's design tokens: every colour, size, radius, shadow and duration the web UI uses. Components only ever use
- * var(--…). Light is the default; [data-theme="dark"] on <html> switches to dark (see composables/useTheme.ts).
- * From docs/guides/ui-design.md.
+ * Naqel's design tokens: every colour, size, radius, shadow and duration the web UI uses, from docs/guides/ui-design.md.
+ * Light is the default; the class dark on <html> switches to dark (see composables/useTheme.ts). Nuxt UI's theme is
+ * set from them at the end, so its components follow them too; our own styles use var(--…) only.
  */
 :root {
   /* Neutrals */
@@ -100,7 +100,7 @@
   color-scheme: light;
 }
 
-:root[data-theme='dark'] {
+:root.dark {
   /* Raised surfaces (cards, the header, dialogs) are lighter than the page in dark, as light shows depth there */
   --color-bg: #121826;
   --color-bg-subtle: #0c111d;
@@ -137,4 +137,39 @@
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
 
   color-scheme: dark;
+}
+
+/*
+ * Nuxt UI's theme, from the tokens: its text, backgrounds, borders, brand and status colours, and radius. Unlayered,
+ * so they win over its defaults, and following the tokens into dark.
+ */
+:root {
+  --ui-primary: var(--color-accent);
+  --ui-success: var(--color-success);
+  --ui-warning: var(--color-warning-icon);
+  --ui-error: var(--color-danger);
+  --ui-info: var(--color-info);
+
+  --ui-text-dimmed: var(--color-text-subtle);
+  --ui-text-muted: var(--color-text-muted);
+  --ui-text-toned: var(--color-text-muted);
+  --ui-text: var(--color-text);
+  --ui-text-highlighted: var(--color-text);
+  --ui-text-inverted: var(--color-accent-text);
+
+  --ui-bg: var(--color-bg);
+  --ui-bg-muted: var(--color-bg-subtle);
+  --ui-bg-elevated: var(--color-bg-muted);
+  --ui-bg-accented: var(--color-border-strong);
+  --ui-bg-inverted: var(--color-tooltip-bg);
+
+  --ui-border: var(--color-border);
+  --ui-border-muted: var(--color-border);
+  --ui-border-accented: var(--color-border-strong);
+  --ui-border-inverted: var(--color-text);
+
+  /* Nuxt UI's medium radius is 1.5 of this: 8px, as --radius-md */
+  --ui-radius: calc(var(--radius-md) / 1.5);
+  --ui-header-height: var(--header-height);
+  --font-sans: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
 }

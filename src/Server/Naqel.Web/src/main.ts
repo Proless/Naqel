@@ -1,16 +1,20 @@
 import '@fontsource-variable/inter'
-import './styles/tokens.css'
-import './styles/base.css'
+import './styles/main.css'
+import { _api as iconify } from '@iconify/vue'
+import ui from '@nuxt/ui/vue-plugin'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { createNaqelRouter } from './router'
 import { useServer } from './stores/server'
 
+// Every icon is bundled; Iconify must never fetch one from its servers, as Naqel sends nothing anywhere unasked
+iconify.setFetch(() => Promise.reject(new Error('Icons are bundled with the UI')))
+
 const app = createApp(App)
 const pinia = createPinia()
 const router = createNaqelRouter()
-app.use(pinia).use(router)
+app.use(pinia).use(router).use(ui)
 
 // Who may use the server decides where the UI starts: signing in, or the downloads
 const server = useServer(pinia)

@@ -3,7 +3,6 @@ import { useIntervalFn } from '@vueuse/core'
 import { shallowRef } from 'vue'
 import type { JobInfo } from '../../api/client'
 import DownloadRow from './DownloadRow.vue'
-import SkeletonRows from '../ui/SkeletonRows.vue'
 
 // The downloads as rows divided by lines; skeleton rows until the first list arrives, and a footer that says where
 // they save
@@ -15,7 +14,16 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
 
 <template>
   <section class="download-list" aria-label="Downloads">
-    <SkeletonRows v-if="!loaded" />
+    <div v-if="!loaded" aria-busy="true" aria-label="Loading downloads">
+      <div v-for="row in 4" :key="row" class="skeleton-row">
+        <USkeleton class="skeleton-row__tile" />
+        <div class="skeleton-row__lines">
+          <USkeleton class="h-3 w-2/5" />
+          <USkeleton class="h-2.5 w-3/5" />
+          <USkeleton class="h-1.5 w-full" />
+        </div>
+      </div>
+    </div>
     <template v-else>
       <TransitionGroup name="row" tag="ul" class="download-list__rows" data-testid="jobs">
         <DownloadRow v-for="job in jobs" :key="job.id" :job="job" :now="now" />
@@ -37,6 +45,26 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
   background: var(--color-bg);
   overflow: hidden;
   transition: opacity var(--duration-base) var(--ease-out);
+}
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--row-height);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.skeleton-row__tile {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--radius-md);
+}
+.skeleton-row__lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 .download-list__rows {
   margin: 0;

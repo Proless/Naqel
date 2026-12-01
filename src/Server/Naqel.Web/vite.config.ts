@@ -1,14 +1,27 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import ui from '@nuxt/ui/vite'
 
 // Built into the server's wwwroot, which serves it; `npm run dev` serves it here and sends /api to a running server
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    ui({
+      // The theme switch is ours (composables/useTheme.ts), as index.html applies it before anything draws
+      colorMode: false,
+      ui: {
+        colors: { primary: 'green', neutral: 'slate' },
+      },
+      // Every icon is bundled from the installed Lucide collection, so the page never fetches one: Naqel sends
+      // nothing anywhere the user didn't ask for
+      icon: { clientBundle: { scan: true } },
+      dts: true,
+    }),
+  ],
   build: {
     outDir: '../Naqel.Server/wwwroot',
     emptyOutDir: true,
-    // The libraries in a file of their own, which browsers keep across versions of Naqel's own code; Vue, Naive UI
-    // and SignalR together are about 180 KB compressed
+    // The libraries in a file of their own, which browsers keep across versions of Naqel's own code
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -16,7 +29,7 @@ export default defineConfig({
         },
       },
     },
-    chunkSizeWarningLimit: 700,
+    chunkSizeWarningLimit: 900,
   },
   server: {
     proxy: {

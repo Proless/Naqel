@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AppLogo from '../components/layout/AppLogo.vue'
-import BaseButton from '../components/ui/BaseButton.vue'
-import BaseInput from '../components/ui/BaseInput.vue'
+import PasswordInput from '../components/access/PasswordInput.vue'
 import { NaqelError } from '../api/client'
 import { useServer } from '../stores/server'
 
@@ -42,13 +40,20 @@ async function signIn(): Promise<void> {
 
 <template>
   <main class="sign-in">
-    <form class="sign-in__card" novalidate @submit.prevent="signIn">
-      <div class="sign-in__brand"><AppLogo /><span>Naqel</span></div>
-      <h1 class="sign-in__title">Sign in</h1>
-      <p class="sign-in__text">This server has a password.</p>
-      <BaseInput v-model="password" label="Password" type="password" autocomplete="current-password" :error="problem" autofocus />
-      <BaseButton variant="primary" type="submit" block :loading="signingIn">Sign in</BaseButton>
-    </form>
+    <UCard class="sign-in__card">
+      <form class="sign-in__form" novalidate @submit.prevent="signIn">
+        <div class="sign-in__brand">
+          <span class="sign-in__logo" aria-hidden="true"><UIcon name="i-lucide-arrow-down-to-line" /></span>
+          <span>Naqel</span>
+        </div>
+        <h1 class="sign-in__title">Sign in</h1>
+        <p class="sign-in__text">This server has a password.</p>
+        <UFormField label="Password" :error="problem ?? undefined">
+          <PasswordInput v-model="password" autocomplete="current-password" autofocus />
+        </UFormField>
+        <UButton type="submit" block :loading="signingIn">Sign in</UButton>
+      </form>
+    </UCard>
   </main>
 </template>
 
@@ -61,16 +66,14 @@ async function signIn(): Promise<void> {
   padding: var(--space-4);
 }
 .sign-in__card {
+  width: 100%;
+  max-width: 380px;
+}
+.sign-in__form {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  width: 100%;
-  max-width: 380px;
-  padding: var(--space-8);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg);
-  box-shadow: var(--shadow-sm);
+  padding: var(--space-2);
 }
 .sign-in__brand {
   display: flex;
@@ -78,6 +81,17 @@ async function signIn(): Promise<void> {
   gap: var(--space-2);
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
+}
+.sign-in__logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: 18px;
 }
 .sign-in__title {
   margin-top: var(--space-2);
