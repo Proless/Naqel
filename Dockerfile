@@ -51,4 +51,4 @@ ENV NAQEL_DATA=/data \
     ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 USER $APP_UID
-ENTRYPOINT ["dotnet", "naqel-server.dll"]
+ENTRYPOINT ["dotnet", "Naqel.Server.dll"]

@@ -6,8 +6,6 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<IsPackable>false</IsPackable>
 		<TrackPublicApi>false</TrackPublicApi>
-		<AssemblyName>naqel-server</AssemblyName>
-		<RootNamespace>Naqel.Server</RootNamespace>
 	</PropertyGroup>
 
 	<ItemGroup>
