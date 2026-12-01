@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The server in-process through WebApplicationFactory, on a real NaqelApp in a temporary folder: its REST API, its errors, its events over SignalR and its OpenAPI description -->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+		<PackageReference Include="xunit.v3" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\Naqel.Server\Naqel.Server.csproj" />
+	</ItemGroup>
+
+	<!-- The manager tests' fakes, shared rather than copied -->
+	<ItemGroup>
+		<Compile Include="..\Naqel.Manager.Tests\Fakes\ProtectedResolver.cs" Link="Fakes\ProtectedResolver.cs" />
+		<Compile Include="..\Naqel.Manager.Tests\Fakes\SlowSource.cs" Link="Fakes\SlowSource.cs" />
+	</ItemGroup>
+
+</Project>

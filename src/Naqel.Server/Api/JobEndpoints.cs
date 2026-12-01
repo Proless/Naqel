@@ -1,0 +1,48 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Naqel.Contracts;
+using Naqel.Plugins;
+
+namespace Naqel.Server.Api;
+
+/// <summary>
+/// <see cref="IJobOperations"/> under <c>/jobs</c>.
+/// </summary>
+internal static class JobEndpoints
+{
+    public static void MapJobs(this IEndpointRouteBuilder api)
+    {
+        var jobs = api.MapGroup("/jobs").WithTags("Jobs");
+
+        jobs.MapGet("/", (INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.ListAsync(cancellationToken))
+            .WithName("ListJobs").WithSummary("Every job, in the order they were added.");
+
+        jobs.MapGet("/{jobId}", (string jobId, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.GetAsync(jobId, cancellationToken))
+            .WithName("GetJob").WithSummary("One job.");
+
+        jobs.MapPost("/", async Task<Created<JobInfo>> (AddJobRequest request, INaqel naqel, HttpContext context, CancellationToken cancellationToken) =>
+        {
+            var job = await naqel.Jobs.AddAsync(request, cancellationToken).ConfigureAwait(false);
+            return TypedResults.Created($"{context.Request.PathBase}/api/{NaqelServer.ApiVersion}/jobs/{Uri.EscapeDataString(job.Id)}", job);
+        }).WithName("AddJob").WithSummary("Adds a job, which waits in the queue until it may start.");
+
+        jobs.MapPost("/{jobId}/pause", (string jobId, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Jobs.PauseAsync(jobId, cancellationToken)))
+            .WithName("PauseJob").WithSummary("Pauses a job, so it continues where it stopped when resumed.");
+
+        jobs.MapPost("/{jobId}/resume", (string jobId, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Jobs.ResumeAsync(jobId, cancellationToken)))
+            .WithName("ResumeJob").WithSummary("Continues a paused job, or tries a failed one again.");
+
+        jobs.MapDelete("/{jobId}", (string jobId, INaqel naqel, CancellationToken cancellationToken, bool deleteData = false) =>
+            Endpoints.Done(naqel.Jobs.RemoveAsync(jobId, deleteData, cancellationToken)))
+            .WithName("RemoveJob").WithSummary("Stops a job for good and forgets it; with deleteData, what it transferred is deleted too.");
+
+        jobs.MapPut("/{jobId}/limits", (string jobId, JobLimits limits, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Jobs.SetLimitsAsync(jobId, limits, cancellationToken)))
+            .WithName("SetJobLimits").WithSummary("Changes a job's own limits, also while it runs.");
+
+        jobs.MapPut("/{jobId}/labels", (string jobId, string[] labels, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Jobs.SetLabelsAsync(jobId, labels, cancellationToken)))
+            .WithName("SetJobLabels").WithSummary("Replaces a job's labels.");
+    }
+}

@@ -11,7 +11,7 @@ Naqel runs on Windows and Linux. Later, an Android app will manage and use a Naq
 
 The libraries both build on, `Naqel.Core` and `Naqel.Http`, are described in [design.md](design.md). They stay usable on their own, without either app.
 
-The phases at the end say what's built and in which order the rest follows; sections 6.5 to 6.8 describe the parts built so far as they are. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
+The phases at the end say what's built and in which order the rest follows; sections 6.5 to 6.9 describe the parts built so far as they are. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
 
 ## 1. Goals
 
@@ -313,6 +313,18 @@ Phase 5 built it as follows:
 - **Notifications** show in the window while the user looks at it, and through the system otherwise: toasts on Windows, under Naqel's own app id with its name and icon; `notify-send` on Linux. Where the system can't, they show in the window. On Windows the app targets `net10.0-windows10.0.19041.0` for the toasts; elsewhere it's `net10.0`.
 - **Tests:** the view models run on a real Naqel with a UI thread of the tests' own; the window renders headless through Skia, and its tests save screenshots of what they checked, including where a title bar's areas and buttons are and how the side bar folds. What the system does with the title bar, dragging, snapping and the buttons, can't be rendered headless; it was tried on Windows by hand, and is still to be tried on Linux. The integration writes to a temporary home folder and a registry key of the tests' own, and the Linux parts, being files, are tested on every system. A real toast is tested only when asked for, with `NAQEL_TOAST_SMOKE=1`.
 
+### 6.9 The server (in Naqel.Server)
+
+Phase 6a built its API as follows:
+
+- **Naqel as a service:** ASP.NET Core with minimal APIs, running `NaqelApp` for as long as the server runs: it starts before the server takes requests, and stops, pausing its jobs where they are, when the server stops. The data folder is `--data`, `NAQEL_DATA`, or Naqel Server's folder in the local application data. Local files are off: jobs save to and read from the server's storage locations only.
+- **The REST API** is the contracts, one endpoint per operation, under `/api/v1`: `jobs` (with `pause`, `resume`, `limits` and `labels` below a job), `locations` and `storage-kinds`, `interactions` (with `answer`), `accounts` (signing in to a service is `POST accounts/{service}`), `plugins` (with `catalog`, `install` and `settings`) and `settings`. `/api/info` stays outside the version, so a client of any version learns which contract versions a server supports before it uses one. The JSON is `NaqelJson`'s, so a client reads what it would read from the contracts themselves.
+- **Errors** are problem details, with the `NaqelErrorCode` as `code` and an HTTP status that fits it: 404 for not found, 409 for already there or the wrong state, 400 for an invalid value, 422 for a link nothing handles or what's not supported, and 500 for anything else. A request the API can't read, such as malformed JSON or a limit the contracts' records refuse, is an invalid value too.
+- **Events** are a SignalR stream: a client calls `Subscribe` on the hub at `/api/v1/events` and reads the contracts' events, with their `type`, until it stops. A subscriber that falls behind gets an error whose message starts with `FellBehind:`, as SignalR passes on only the messages of its own exceptions.
+- **The OpenAPI description** is at `/api/openapi/v1.json`, with an operation id for every operation, named after it, so the web UI's generated client reads like the contracts.
+- **Signing in** may ask the user, such as to open a sign-in page, so its request lasts until those questions are answered through `interactions`, from the web UI, the desktop app or another client.
+- **Tests** run the server in-process through `WebApplicationFactory` on a real `NaqelApp` in a temporary folder: a job from adding to removing, locations, settings, every error code's status, a question asked over the events and answered through the API while its job waits, and every operation in the OpenAPI description.
+
 ## 7. How a link becomes a job
 
 1. The user adds a link in the UI or through the API, the browser extension hands one over, or a site plugin hands over several. In the desktop app, it goes to this computer or to the connected server.
@@ -330,7 +342,7 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 3. **Plugin host (done).** The catalog with NuGet sources, manifests, a load context per plugin, ordering, plugin settings, accounts and asking the user. The protocol packages install and load as plugins.
 4. **Contracts, application and data (done).** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
 5. **Desktop (done).** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers. 5a built the view models and the window, the tray and the folder picker; 5b the system's own notifications, starting with the system, one app that takes over links from a second start, and opening `magnet:` links and `.torrent` files. Format choices come with content kinds in phase 10.
-6. **Server.** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image.
+6. **Server.** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image. 6a built the REST API, its errors, the events over SignalR and the OpenAPI description (section 6.9); 6b brings `Naqel.Client`, with the app's contract tests run against it as well as in-process; 6c the optional password and API keys; 6d the Docker image.
 7. **Web UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server.
 8. **Desktop connected to a server.** Server connections and the connection switcher in the desktop app, through `Naqel.Client`, with version checks.
 9. **BitTorrent.** The MonoTorrent engine, including the chain from a `.torrent` file downloaded over HTTP.

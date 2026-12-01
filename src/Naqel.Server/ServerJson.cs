@@ -1,0 +1,19 @@
+using System.Text.Json;
+using Naqel.Contracts;
+
+namespace Naqel.Server;
+
+/// <summary>
+/// The API writes JSON as <see cref="NaqelJson"/> does, so <c>Naqel.Client</c> and the web UI read what they'd read
+/// from the contracts themselves.
+/// </summary>
+internal static class ServerJson
+{
+    public static void Apply(JsonSerializerOptions options)
+    {
+        foreach (var converter in NaqelJson.Options.Converters)
+        {
+            options.Converters.Add(converter);
+        }
+    }
+}

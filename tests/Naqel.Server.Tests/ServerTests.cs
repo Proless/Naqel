@@ -1,0 +1,331 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.AspNetCore.SignalR.Client;
+using Naqel.Application;
+using Naqel.Contracts;
+using Naqel.Manager.Tests.Fakes;
+using Naqel.Plugins;
+
+namespace Naqel.Server.Tests;
+
+/// <summary>
+/// The server through its API, as any client sees it: jobs from adding to removing, storage locations, questions
+/// answered while their job waits, settings, errors as problem details with the contracts' codes, the events over
+/// SignalR, and the OpenAPI description.
+/// </summary>
+public sealed class ServerTests : IAsyncLifetime
+{
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelServerTests", Guid.NewGuid().ToString("N"));
+    private readonly List<ServerFactory> _servers = [];
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var server in _servers)
+        {
+            await server.DisposeAsync();
+        }
+        try
+        {
+            Directory.Delete(_temp, recursive: true);
+        }
+        catch (IOException)
+        {
+            // SQLite may still be letting go of the database
+        }
+    }
+
+    private HttpClient Start(params BuiltInPlugin[] builtIns)
+    {
+        var server = new ServerFactory(Path.Combine(_temp, "data"), builtIns);
+        _servers.Add(server);
+        return server.Api();
+    }
+
+    private string Folder(string name) => Directory.CreateDirectory(Path.Combine(_temp, name)).FullName;
+
+    private static async Task<LocationInfo> FolderAsync(HttpClient api, string name, string path)
+    {
+        using var response = await api.PostAsync("locations", new AddLocationRequest(name, NaqelApp.FolderKind)
+        {
+            Settings = new Dictionary<string, string> { ["path"] = path }
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.ReadAsync<LocationInfo>())!;
+    }
+
+    private static async Task<JobInfo> JobInStateAsync(HttpClient api, string jobId, JobState state)
+    {
+        JobInfo? job = null;
+        await Eventually.Async(async () => (job = await api.GetAsync<JobInfo>($"jobs/{jobId}")).State == state, $"the job is {state}");
+        return job!;
+    }
+
+    [Fact]
+    public async Task Info_says_which_naqel_it_is_and_that_it_saves_only_to_its_locations()
+    {
+        var api = Start();
+
+        var info = await api.GetAsync<NaqelInfo>("/api/info");
+
+        Assert.Equal("1.2.3-test", info.Version);
+        Assert.Equal([NaqelContract.Version], info.ContractVersions);
+        Assert.False(info.LocalFiles);
+    }
+
+    [Fact]
+    public async Task A_job_is_added_followed_changed_and_removed_through_the_api()
+    {
+        var api = Start();
+        var input = Folder("in");
+        var output = Folder("out");
+        await File.WriteAllTextAsync(Path.Combine(input, "a.txt"), "hello server", Token);
+        await FolderAsync(api, "in", input);
+        var location = await FolderAsync(api, "out", output);
+        Assert.Equal(new Uri("location://out/"), location.Uri);
+
+        using var added = await api.PostAsync("jobs", new AddJobRequest(new Uri("location://in/a.txt")) { Destination = location.Uri, Labels = ["first"] });
+
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var job = (await added.ReadAsync<JobInfo>())!;
+        Assert.Equal($"/api/v1/jobs/{job.Id}", added.Headers.Location?.OriginalString);
+        Assert.Equal(["first"], job.Labels);
+        await JobInStateAsync(api, job.Id, JobState.Completed);
+        Assert.Equal("hello server", await File.ReadAllTextAsync(Path.Combine(output, "a.txt"), Token));
+        Assert.Equal([job.Id], (await api.GetAsync<List<JobInfo>>("jobs")).Select(j => j.Id));
+
+        using (var labels = await api.PutAsync($"jobs/{job.Id}/labels", new[] { "a", "b" }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, labels.StatusCode);
+        }
+        using (var limits = await api.PutAsync($"jobs/{job.Id}/limits", new JobLimits { MaxBytesPerSecond = 1000, MaxConnections = 2 }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, limits.StatusCode);
+        }
+        var changed = await api.GetAsync<JobInfo>($"jobs/{job.Id}");
+        Assert.Equal(["a", "b"], changed.Labels.Order());
+        Assert.Equal(new JobLimits { MaxBytesPerSecond = 1000, MaxConnections = 2 }, changed.Limits);
+
+        using (var removed = await api.DeleteAsync(new Uri($"jobs/{job.Id}?deleteData=true", UriKind.Relative), Token))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        }
+        using var gone = await api.GetAsync(new Uri($"jobs/{job.Id}", UriKind.Relative), Token);
+        Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        Assert.False(File.Exists(Path.Combine(output, "a.txt")));
+    }
+
+    [Fact]
+    public async Task Locations_and_their_kinds_are_listed_and_removed()
+    {
+        var api = Start();
+        await FolderAsync(api, "media", Folder("media"));
+
+        var kinds = await api.GetAsync<List<StorageKindInfo>>("storage-kinds");
+        var locations = await api.GetAsync<List<LocationInfo>>("locations");
+
+        Assert.Contains(kinds, kind => kind.Kind == NaqelApp.FolderKind && kind.Settings.Any(setting => setting.Key == "path"));
+        Assert.Equal(["media"], locations.Select(location => location.Name));
+        using var removed = await api.DeleteAsync(new Uri("locations/media", UriKind.Relative), Token);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.Empty(await api.GetAsync<List<LocationInfo>>("locations"));
+    }
+
+    [Fact]
+    public async Task Settings_are_read_and_replaced()
+    {
+        var api = Start();
+
+        using var response = await api.PutAsync("settings", new NaqelSettings { MaxActiveJobs = 5, ConnectionsPerJob = 2, MaxBytesPerSecond = 4096 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var settings = await api.GetAsync<NaqelSettings>("settings");
+        Assert.Equal((5, 2, 4096L), (settings.MaxActiveJobs, settings.ConnectionsPerJob, settings.MaxBytesPerSecond));
+    }
+
+    [Fact]
+    public async Task What_cant_be_done_comes_back_as_problem_details_with_the_contracts_code()
+    {
+        var api = Start();
+        await FolderAsync(api, "downloads", Folder("downloads"));
+
+        await AssertProblemAsync(HttpStatusCode.NotFound, NaqelErrorCode.NotFound, api.GetAsync(new Uri("jobs/nothing", UriKind.Relative), Token));
+        await AssertProblemAsync(HttpStatusCode.Conflict, NaqelErrorCode.AlreadyExists,
+            api.PostAsync("locations", new AddLocationRequest("downloads", NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = Folder("other") } }));
+        await AssertProblemAsync(HttpStatusCode.UnprocessableEntity, NaqelErrorCode.UnsupportedLink,
+            api.PostAsync("jobs", new AddJobRequest(new Uri("nothing://handles/this")) { Destination = new Uri("location://downloads/") }));
+        // A server saves only to its storage locations
+        await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument,
+            api.PostAsync("jobs", new AddJobRequest(new Uri("location://downloads/a.txt")) { Destination = new Uri(Folder("elsewhere")) }));
+        await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument, api.PutAsync("settings", new NaqelSettings { ConnectionsPerJob = 0 }));
+        await AssertProblemAsync(HttpStatusCode.NotFound, NaqelErrorCode.NotFound,
+            api.PostAsync("interactions/nothing/answer", new InteractionAnswer("yes")));
+
+        // What the API can't read: malformed JSON, and a value the contracts' records refuse
+        await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument,
+            api.PostAsync(new Uri("jobs", UriKind.Relative), new StringContent("{", System.Text.Encoding.UTF8, "application/json"), Token));
+        await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument,
+            api.PutAsync(new Uri("jobs/any/limits", UriKind.Relative), new StringContent("""{"maxConnections":0}""", System.Text.Encoding.UTF8, "application/json"), Token));
+    }
+
+    private static async Task AssertProblemAsync(HttpStatusCode status, NaqelErrorCode code, Task<HttpResponseMessage> request)
+    {
+        using var response = await request;
+        Assert.Equal(status, response.StatusCode);
+        var problem = await response.ProblemAsync();
+        Assert.Equal((int)status, problem.GetProperty("status").GetInt32());
+        Assert.Equal(code.ToString(), problem.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrEmpty(problem.GetProperty("detail").GetString()));
+    }
+
+    [Fact]
+    public async Task A_question_comes_with_the_events_and_its_job_waits_until_it_is_answered_through_the_api()
+    {
+        var protectedFiles = new ProtectedResolver("open sesame");
+        protectedFiles.Files["secret.bin"] = [1, 2, 3];
+        var api = Start(new BuiltInPlugin("test.protected", registry => registry.AddSourceResolver(protectedFiles, ResolverRole.Site)));
+        var downloads = Folder("downloads");
+        await FolderAsync(api, "downloads", downloads);
+        await using var events = await HubEvents.SubscribeAsync(_servers[^1], api);
+
+        using var added = await api.PostAsync("jobs", new AddJobRequest(new Uri("protected:secret.bin")) { Destination = new Uri("location://downloads/") });
+        var job = (await added.ReadAsync<JobInfo>())!;
+
+        var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.JobId == job.Id, "the question was asked");
+        Assert.Equal(InteractionKind.Secret, asked.Interaction.Request.Kind);
+        Assert.Equal([asked.Interaction.Id], (await api.GetAsync<List<InteractionInfo>>("interactions")).Select(question => question.Id));
+        await JobInStateAsync(api, job.Id, JobState.NeedsAttention);
+
+        using (var answered = await api.PostAsync($"interactions/{asked.Interaction.Id}/answer", new InteractionAnswer("open sesame")))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, answered.StatusCode);
+        }
+
+        await events.WaitForAsync<InteractionEnded>(e => e.InteractionId == asked.Interaction.Id, "the question ended");
+        await events.WaitForAsync<JobChanged>(e => e.Job.Id == job.Id && e.Kind == JobEventKind.Completed, "the job completed");
+        await events.WaitForAsync<JobsProgressed>(e => e.Jobs.Any(progress => progress.JobId == job.Id), "its progress was reported");
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Path.Combine(downloads, "secret.bin"), Token));
+        Assert.Empty(await api.GetAsync<List<InteractionInfo>>("interactions"));
+    }
+
+    [Fact]
+    public async Task The_openapi_description_names_every_operation()
+    {
+        var api = Start();
+
+        var document = await api.GetAsync<JsonElement>("/api/openapi/v1.json");
+
+        var operations = document.GetProperty("paths").EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject().Select(operation => operation.Value.GetProperty("operationId").GetString()))
+            .ToHashSet();
+        Assert.Equal("Naqel", document.GetProperty("info").GetProperty("title").GetString());
+        string[] expected =
+        [
+            "GetInfo", "ListJobs", "GetJob", "AddJob", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels",
+            "ListStorageKinds", "ListLocations", "AddLocation", "RemoveLocation", "ListInteractions", "AnswerInteraction",
+            "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "SearchPlugins", "InstallPlugin", "RemovePlugin",
+            "GetPluginSettings", "SetPluginSetting", "GetSettings", "SetSettings"
+        ];
+        Assert.Equal(expected.Order(), operations.Order());
+    }
+}
+
+/// <summary>
+/// The server's events read over SignalR in the background, so a test can wait for one.
+/// </summary>
+internal sealed class HubEvents : IAsyncDisposable
+{
+    private readonly HubConnection _connection;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Lock _lock = new();
+    private readonly List<NaqelEvent> _events = [];
+    private readonly Task _reading;
+
+    private HubEvents(HubConnection connection)
+    {
+        _connection = connection;
+        var stream = connection.StreamAsync<NaqelEvent>("Subscribe", _stop.Token);
+        _reading = Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var naqelEvent in stream)
+                {
+                    lock (_lock)
+                    {
+                        _events.Add(naqelEvent);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopped
+            }
+        });
+    }
+
+    /// <summary>
+    /// Subscribes, and returns once the subscription is in place: once a change to the settings comes through it.
+    /// </summary>
+    public static async Task<HubEvents> SubscribeAsync(ServerFactory server, HttpClient api)
+    {
+        var events = new HubEvents(await server.EventsAsync());
+        var settings = await api.GetAsync<NaqelSettings>("settings");
+        await Eventually.Async(async () =>
+        {
+            (await api.PutAsync("settings", settings)).Dispose();
+            return events.Events.OfType<SettingsChanged>().Any();
+        }, "the subscription is in place");
+        return events;
+    }
+
+    public IReadOnlyList<NaqelEvent> Events
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _events];
+            }
+        }
+    }
+
+    public async Task<T> WaitForAsync<T>(Func<T, bool> match, string because) where T : NaqelEvent
+    {
+        T? found = null;
+        await Eventually.Async(() => Task.FromResult((found = Events.OfType<T>().FirstOrDefault(match)) != null), because);
+        return found!;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        await _reading;
+        await _connection.DisposeAsync();
+        _stop.Dispose();
+    }
+}
+
+internal static class Eventually
+{
+    public static async Task Async(Func<Task<bool>> condition, string because)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!await condition())
+        {
+            try
+            {
+                await Task.Delay(20, timeout.Token);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                Assert.Fail($"Timed out waiting until {because}");
+            }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # Naqel
 
-Naqel (ناقل, "carrier") is becoming a download and upload manager with two implementations that share all their logic. The desktop app is complete on its own, and can also connect to a Naqel Server and act as its UI. The server is the same app as a self-hosted service, with a REST API and a web UI. Both are for one user with one setup, and build on reusable .NET libraries that anyone can use on their own. The libraries and the desktop app exist; the server doesn't yet. The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms (macOS, iOS) aren't supported, so don't add code for them.
+Naqel (ناقل, "carrier") is becoming a download and upload manager with two implementations that share all their logic. The desktop app is complete on its own, and can also connect to a Naqel Server and act as its UI. The server is the same app as a self-hosted service, with a REST API and a web UI. Both are for one user with one setup, and build on reusable .NET libraries that anyone can use on their own. The libraries and the desktop app exist; the server is being built (phase 6). The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms (macOS, iOS) aren't supported, so don't add code for them.
 
 ## Layout
 
@@ -17,7 +17,8 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `src/Naqel.Client` | Planned: the contracts over the server's API |
 | `src/Naqel.Presentation` | The desktop UI's view models, on the contracts, ReactiveUI with its source generators and DynamicData, with no UI framework |
 | `src/Naqel.Desktop` | The desktop app (assembly `Naqel`): Avalonia 12 with Semi.Avalonia and Ursa, the window, dialogs and tray, running `NaqelApp` in-process; every window is a `NaqelWindow`, with its own title bar (`Themes/NaqelWindow.axaml`); `Integration` has one app per data folder, autostart, torrent registration and system notifications. Targets `net10.0-windows10.0.19041.0` when built on Windows (`-p:NaqelPortable=true` for `net10.0`) |
-| `src/Naqel.Server`, `Naqel.Web` | Planned: the server (REST API, SignalR), and its Vue.js web UI |
+| `src/Naqel.Server` | The server (assembly `naqel-server`): `NaqelApp` on its data folder (`--data`, `NAQEL_DATA`), with jobs saved only to storage locations; the contracts as a REST API under `/api/v1` with an OpenAPI description, errors as problem details with the contract's code, and the events as a SignalR stream. A password, API keys and its Docker image come next |
+| `Naqel.Web` | Planned: the server's Vue.js web UI |
 | `plugins/Naqel.Http.Plugin` | Naqel.Http as a plugin for the app; packs with `-p:PackPlugins=true` |
 | `samples/Naqel.Samples` | Console sample against real public servers |
 | `samples/Naqel.ConsoleHost` | Runs `NaqelApp` from the console through the contracts, on its data folder; `plugins search/install/remove/list` |
@@ -27,6 +28,7 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `tests/Naqel.Application.Tests` | The app through its contracts on a real database, the database's stores, the contracts' JSON |
 | `tests/Naqel.Presentation.Tests` | The view models on a real `NaqelApp`, with a UI thread of the tests' own; `Schedulers.cs` makes ReactiveUI surface changes at once on it, as the app's dispatcher does |
 | `tests/Naqel.Desktop.Tests` | The window rendered headless through Skia, saving screenshots to its output's `screenshots` folder; the system integration on a temporary home and registry key. `NAQEL_TOAST_SMOKE=1` also shows a real toast |
+| `tests/Naqel.Server.Tests` | The server in-process through `WebApplicationFactory`, on a real `NaqelApp`: its API, errors, events over SignalR and OpenAPI description |
 | `tests/Naqel.TestPlugin` | A plugin the host's tests load from a folder, never referenced directly |
 | `tests/Naqel.Soak` | Long runs against real servers, net10.0 and net48 |
 | `docs/architecture.md` | The plan for the app: plugin kinds, contracts, engines, phases |
@@ -42,6 +44,7 @@ dotnet pack Naqel.slnx -c Release -o artifacts
 dotnet run --project samples/Naqel.Samples -- all
 dotnet run --project samples/Naqel.ConsoleHost -- <links> --to ./downloads
 dotnet run --project src/Naqel.Desktop -- [<links>] [--data <folder>] [--minimized]
+dotnet run --project src/Naqel.Server -- [--data <folder>] [--urls http://0.0.0.0:5080]
 dotnet pack plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 dotnet run --project samples/Naqel.ConsoleHost -- plugins install Naqel.Http.Plugin --source feed
 pwsh tools/Sync-PublicApi.ps1

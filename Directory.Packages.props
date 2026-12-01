@@ -46,6 +46,13 @@
 		<PackageVersion Include="Semi.Avalonia" Version="12.1.0.2" />
 	</ItemGroup>
 
+	<!-- The server: its OpenAPI description, and the SignalR client its tests and Naqel.Client use -->
+	<ItemGroup Label="Server">
+		<PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
+	</ItemGroup>
+
 	<ItemGroup Label="Build">
 		<PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.0.0" />
 	</ItemGroup>

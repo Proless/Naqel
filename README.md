@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server, a NAS or Docker. The desktop app works on its own, and can also connect to a Naqel Server and manage it. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent. Later, an Android app will manage a Naqel Server. macOS and iOS aren't supported.
 
-> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own on Windows and Linux, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database, and works with the system: a tray icon, its notifications, starting with it, and one app that takes the links. The server comes next; [the architecture plan](docs/architecture.md) describes them and the order they'll be built in.
+> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own on Windows and Linux, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database, and works with the system: a tray icon, its notifications, starting with it, and one app that takes the links. The server is being built: it runs Naqel as a service, with its operations as a REST API with an OpenAPI description and its events over SignalR; a password, API keys, a Docker image and the web UI come next. [The architecture plan](docs/architecture.md) describes them and the order they'll be built in.
 
 ## What Naqel will do
 
@@ -54,6 +54,7 @@ They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything net
 | `src/Naqel.Plugins`, `src/Naqel.Manager` | The app's plugin contracts, and its job manager with Naqel's own engine, the plugin host and the plugin catalog |
 | `src/Naqel.Contracts`, `src/Naqel.Application`, `src/Naqel.Data` | Everything the UIs can do and the events they hear, implemented in-process on the manager and a SQLite database |
 | `src/Naqel.Presentation`, `src/Naqel.Desktop` | The desktop app: its view models, and its Avalonia UI for Windows and Linux |
+| `src/Naqel.Server` | The server: Naqel as a service, with a REST API and its events over SignalR |
 | `plugins/Naqel.Http.Plugin` | HTTP and HTTPS as a plugin for the app |
 | `samples/Naqel.Samples` | A console app that uses the libraries against real servers |
 | `samples/Naqel.ConsoleHost` | A console app that runs Naqel with real links through its contracts, on installed plugins |
@@ -76,7 +77,19 @@ To run the desktop app, which keeps its data in Naqel's folder in your local app
 dotnet run --project src/Naqel.Desktop
 ```
 
-It starts without plugins; HTTP links need the HTTP plugin, which isn't on NuGet yet. Pack it into a folder, add the folder as a plugin source in the settings, install it from the Plugins section, and restart Naqel:
+To run the server, which keeps its data in the folder given with `--data` (or `NAQEL_DATA`), and otherwise in Naqel Server's folder in your local application data:
+
+```bash
+dotnet run --project src/Naqel.Server -- --data ./server-data --urls http://localhost:5080
+```
+
+Its API is under `/api/v1`, described at `/api/openapi/v1.json`, and `/api/info` says which Naqel it is. It saves only to the storage locations set up on it, so add one before adding jobs:
+
+```bash
+curl -X POST localhost:5080/api/v1/locations -H 'content-type: application/json' -d '{"name":"downloads","kind":"folder","settings":{"path":"/srv/downloads"}}'
+```
+
+Both start without plugins; HTTP links need the HTTP plugin, which isn't on NuGet yet. Pack it into a folder, add the folder as a plugin source in the settings, install it from the Plugins section, and restart Naqel (on the server, through the API's settings and plugins):
 
 ```bash
 dotnet pack plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed

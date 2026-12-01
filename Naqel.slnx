@@ -9,6 +9,7 @@
     <Project Path="src/Naqel.Manager/Naqel.Manager.csproj" />
     <Project Path="src/Naqel.Plugins/Naqel.Plugins.csproj" />
     <Project Path="src/Naqel.Presentation/Naqel.Presentation.csproj" />
+    <Project Path="src/Naqel.Server/Naqel.Server.csproj" />
   </Folder>
   <Folder Name="/plugins/">
     <Project Path="plugins/Naqel.Http.Plugin/Naqel.Http.Plugin.csproj" />
@@ -24,6 +25,7 @@
     <Project Path="tests/Naqel.Desktop.Tests/Naqel.Desktop.Tests.csproj" />
     <Project Path="tests/Naqel.Manager.Tests/Naqel.Manager.Tests.csproj" />
     <Project Path="tests/Naqel.Presentation.Tests/Naqel.Presentation.Tests.csproj" />
+    <Project Path="tests/Naqel.Server.Tests/Naqel.Server.Tests.csproj" />
     <Project Path="tests/Naqel.TestPlugin/Naqel.TestPlugin.csproj" />
   </Folder>
 </Solution>

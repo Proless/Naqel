@@ -1,0 +1,90 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Naqel.Application;
+using Naqel.Contracts;
+
+namespace Naqel.Server.Tests;
+
+/// <summary>
+/// The server in-process, on a data folder of its own in a temporary folder, with what a test builds in.
+/// </summary>
+internal sealed class ServerFactory(string data, params BuiltInPlugin[] builtIns) : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        builder.ConfigureTestServices(services => services.AddSingleton(_ =>
+        {
+            var options = new NaqelAppOptions
+            {
+                DataDirectory = data,
+                LocalFiles = false,
+                DefaultPluginSources = [],
+                ProgressInterval = TimeSpan.FromMilliseconds(20),
+                Version = "1.2.3-test"
+            };
+            foreach (var builtIn in builtIns)
+            {
+                options.BuiltIns.Add(builtIn);
+            }
+            return options;
+        }));
+
+    /// <summary>A client for the API, under <c>/api/v1/</c>.</summary>
+    public HttpClient Api()
+    {
+        var client = CreateClient();
+        client.BaseAddress = new Uri(client.BaseAddress!, "api/v1/");
+        return client;
+    }
+
+    /// <summary>A connection to the events hub, started.</summary>
+    public async Task<HubConnection> EventsAsync()
+    {
+        var connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(Server.BaseAddress, "api/v1/events"), options =>
+            {
+                options.HttpMessageHandlerFactory = _ => Server.CreateHandler();
+                options.Transports = HttpTransportType.LongPolling;
+            })
+            .AddJsonProtocol(options =>
+            {
+                foreach (var converter in NaqelJson.Options.Converters)
+                {
+                    options.PayloadSerializerOptions.Converters.Add(converter);
+                }
+            })
+            .Build();
+        await connection.StartAsync(TestContext.Current.CancellationToken);
+        return connection;
+    }
+}
+
+internal static class Json
+{
+    public static Task<T?> ReadAsync<T>(this HttpResponseMessage response) =>
+        response.Content.ReadFromJsonAsync<T>(NaqelJson.Options, TestContext.Current.CancellationToken);
+
+    public static Task<HttpResponseMessage> PostAsync<T>(this HttpClient client, string path, T value) =>
+        client.PostAsJsonAsync(path, value, NaqelJson.Options, TestContext.Current.CancellationToken);
+
+    public static Task<HttpResponseMessage> PutAsync<T>(this HttpClient client, string path, T value) =>
+        client.PutAsJsonAsync(path, value, NaqelJson.Options, TestContext.Current.CancellationToken);
+
+    public static async Task<T> GetAsync<T>(this HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.ReadAsync<T>())!;
+    }
+
+    public static async Task<JsonElement> ProblemAsync(this HttpResponseMessage response)
+    {
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+    }
+}

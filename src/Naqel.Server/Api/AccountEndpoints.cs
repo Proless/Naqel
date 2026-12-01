@@ -1,0 +1,28 @@
+using Naqel.Contracts;
+
+namespace Naqel.Server.Api;
+
+/// <summary>
+/// <see cref="IAccountOperations"/> under <c>/accounts</c>.
+/// </summary>
+internal static class AccountEndpoints
+{
+    public static void MapAccounts(this IEndpointRouteBuilder api)
+    {
+        var accounts = api.MapGroup("/accounts").WithTags("Accounts");
+
+        accounts.MapGet("/", (INaqel naqel, CancellationToken cancellationToken) => naqel.Accounts.ListAsync(cancellationToken))
+            .WithName("ListAccounts").WithSummary("The accounts signed in to.");
+
+        accounts.MapGet("/services", (INaqel naqel, CancellationToken cancellationToken) => naqel.Accounts.ListServicesAsync(cancellationToken))
+            .WithName("ListServices").WithSummary("The services an account can sign in to.");
+
+        // Signing in may ask the user, so the request lasts until the questions are answered through the API
+        accounts.MapPost("/{service}", (string service, INaqel naqel, CancellationToken cancellationToken) => naqel.Accounts.SignInAsync(service, cancellationToken))
+            .WithName("SignIn").WithSummary("Signs in to a service; answers come in while it waits, through the interactions.");
+
+        accounts.MapDelete("/{service}/{accountId}", (string service, string accountId, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Accounts.SignOutAsync(service, accountId, cancellationToken)))
+            .WithName("SignOut").WithSummary("Signs out of an account and forgets its credentials.");
+    }
+}
