@@ -1,0 +1,270 @@
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Naqel.Contracts;
+
+namespace Naqel.Client;
+
+/// <summary>
+/// A Naqel Server, through its REST API and its events over SignalR, as <see cref="INaqel"/>: a UI that uses the
+/// contracts manages a server with it the same way as Naqel in-process.
+/// </summary>
+/// <remarks>
+/// <para>
+/// An operation fails with the <see cref="NaqelException"/> the server threw, with the same
+/// <see cref="NaqelErrorCode"/>; one the server can't be reached for, or that it answers with something other than
+/// Naqel's problem details, fails with <see cref="NaqelErrorCode.Failed"/>.
+/// </para>
+/// <para>
+/// Requests have no timeout of their own, as some last until the user answers, such as signing in; their cancellation
+/// tokens stop them.
+/// </para>
+/// </remarks>
+public sealed class NaqelClient : INaqel, IAsyncDisposable
+{
+    // Events the reader hasn't taken yet; a reader that falls further behind is told so, as in-process
+    private const int MaxWaitingEvents = 10_000;
+
+    private readonly HttpClient _http;
+    private readonly HubConnection _hub;
+    private readonly SemaphoreSlim _connecting = new(1, 1);
+    private readonly CancellationTokenSource _disposed = new();
+    private readonly Lock _lock = new();
+    private readonly List<Task> _subscribing = [];
+
+    /// <summary>
+    /// A client for the server at <paramref name="server"/>, such as <c>http://nas:5080/</c>. Nothing is sent until
+    /// the first operation or subscription.
+    /// </summary>
+    /// <param name="server">The server's address, with the path it's served under behind a proxy, if any</param>
+    /// <param name="options">How to reach it, or <c>null</c> for the defaults</param>
+    public NaqelClient(Uri server, NaqelClientOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        if (!server.IsAbsoluteUri)
+        {
+            throw new ArgumentException("The server's address must be absolute, such as http://nas:5080/", nameof(server));
+        }
+        options ??= new NaqelClientOptions();
+        Server = server.AbsoluteUri.EndsWith('/') ? server : new Uri(server.AbsoluteUri + "/");
+        var api = new Uri(Server, "api/v1/");
+
+#pragma warning disable CA2000 // The HttpClient disposes the handler
+        _http = options.CreateHandler is { } createHandler ? new HttpClient(createHandler(), disposeHandler: true) : new HttpClient();
+#pragma warning restore CA2000
+        _http.BaseAddress = api;
+        _http.Timeout = Timeout.InfiniteTimeSpan;
+
+        _hub = new HubConnectionBuilder()
+            .WithUrl(new Uri(api, "events"), connection =>
+            {
+                if (options.CreateHandler is { } create)
+                {
+                    connection.HttpMessageHandlerFactory = _ => create();
+                    connection.Transports = HttpTransportType.ServerSentEvents | HttpTransportType.LongPolling;
+                }
+            })
+            .AddJsonProtocol(json =>
+            {
+                foreach (var converter in NaqelJson.Options.Converters)
+                {
+                    json.PayloadSerializerOptions.Converters.Add(converter);
+                }
+            })
+            .Build();
+
+        var serverApi = new ServerApi(_http, WaitForSubscriptionsAsync);
+        _info = serverApi;
+        Jobs = new JobOperations(serverApi);
+        Locations = new LocationOperations(serverApi);
+        Interactions = new InteractionOperations(serverApi);
+        Accounts = new AccountOperations(serverApi);
+        Plugins = new PluginOperations(serverApi);
+        Settings = new SettingsOperations(serverApi);
+    }
+
+    private readonly ServerApi _info;
+
+    /// <summary>The server's address.</summary>
+    public Uri Server { get; }
+
+    /// <inheritdoc/>
+    public IJobOperations Jobs { get; }
+
+    /// <inheritdoc/>
+    public ILocationOperations Locations { get; }
+
+    /// <inheritdoc/>
+    public IInteractionOperations Interactions { get; }
+
+    /// <inheritdoc/>
+    public IAccountOperations Accounts { get; }
+
+    /// <inheritdoc/>
+    public IPluginOperations Plugins { get; }
+
+    /// <inheritdoc/>
+    public ISettingsOperations Settings { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>It's outside the API's version, so it answers whichever versions the server supports.</remarks>
+    public Task<NaqelInfo> GetInfoAsync(CancellationToken cancellationToken = default) =>
+        _info.GetAsync<NaqelInfo>("../info", cancellationToken);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The subscription starts as this is called: the client's operations wait until the server has it in place, so
+    /// it hears what they change. Losing the connection ends the events with <see cref="NaqelErrorCode.Failed"/>.
+    /// </remarks>
+    public IAsyncEnumerable<NaqelEvent> SubscribeAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed.IsCancellationRequested, this);
+        var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposed.Token);
+        var subscribing = SubscribeCoreAsync(stop.Token);
+        lock (_lock)
+        {
+            _subscribing.RemoveAll(task => task.IsCompleted);
+            _subscribing.Add(subscribing);
+        }
+        return ReadAsync(subscribing, stop, cancellationToken);
+    }
+
+    private async Task<ChannelReader<NaqelEvent?>> SubscribeCoreAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ConnectAsync(cancellationToken).ConfigureAwait(false);
+            var reader = await _hub.StreamAsChannelAsync<NaqelEvent?>("Subscribe", cancellationToken).ConfigureAwait(false);
+            // The stream starts with null once the server has the subscription in place
+            if (!await reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false) || !reader.TryRead(out var first) || first != null)
+            {
+                throw new NaqelException(NaqelErrorCode.Failed, "The server's events didn't start as Naqel's do");
+            }
+            return reader;
+        }
+        catch (Exception ex) when (ToNaqelException(ex, cancellationToken) is { } mapped)
+        {
+            throw mapped;
+        }
+    }
+
+    private async IAsyncEnumerable<NaqelEvent> ReadAsync(Task<ChannelReader<NaqelEvent?>> subscribing, CancellationTokenSource stop,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var _ = stop;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop.Token);
+        try
+        {
+            var reader = await subscribing.ConfigureAwait(false);
+            while (true)
+            {
+                NaqelEvent? item;
+                try
+                {
+                    if (!await reader.WaitToReadAsync(linked.Token).ConfigureAwait(false))
+                    {
+                        yield break;
+                    }
+                    if (reader.CanCount && reader.Count > MaxWaitingEvents)
+                    {
+                        throw new NaqelException(NaqelErrorCode.FellBehind, "The events weren't read fast enough; list what's shown again and subscribe anew");
+                    }
+                    if (!reader.TryRead(out item) || item == null)
+                    {
+                        continue;
+                    }
+                }
+                catch (Exception ex) when (ToNaqelException(ex, linked.Token) is { } mapped)
+                {
+                    throw mapped;
+                }
+                yield return item;
+            }
+        }
+        finally
+        {
+            // Ends the server's stream too, also when the reader stops early
+            await stop.CancelAsync().ConfigureAwait(false);
+        }
+    }
+
+    // What ends the events: the server's own error by its code, a lost connection as failed; cancelling stays cancelling
+    private NaqelException? ToNaqelException(Exception exception, CancellationToken cancellationToken) => exception switch
+    {
+        NaqelException => null,
+        OperationCanceledException when cancellationToken.IsCancellationRequested => null,
+        ObjectDisposedException when _disposed.IsCancellationRequested => null,
+        HubException hub => FromHub(hub),
+        _ => new NaqelException(NaqelErrorCode.Failed, $"Lost the connection to the Naqel Server's events at {Server}: {exception.Message}", exception)
+    };
+
+    // The server's hub passes on a NaqelException as a message that starts with its code, such as "FellBehind: ..."
+    private static NaqelException FromHub(HubException exception)
+    {
+        foreach (var code in Enum.GetValues<NaqelErrorCode>())
+        {
+            var prefix = code + ": ";
+            var at = exception.Message.IndexOf(prefix, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                return new NaqelException(code, exception.Message[(at + prefix.Length)..], exception);
+            }
+        }
+        return new NaqelException(NaqelErrorCode.Failed, exception.Message, exception);
+    }
+
+    private async Task ConnectAsync(CancellationToken cancellationToken)
+    {
+        await _connecting.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_hub.State == HubConnectionState.Disconnected)
+            {
+                await _hub.StartAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new NaqelException(NaqelErrorCode.Failed, $"Can't reach the Naqel Server's events at {Server}: {ex.Message}", ex);
+        }
+        finally
+        {
+            _connecting.Release();
+        }
+    }
+
+    // Operations wait for the subscriptions started before them, so those hear what the operations change
+    private async Task WaitForSubscriptionsAsync()
+    {
+        Task[] pending;
+        lock (_lock)
+        {
+            _subscribing.RemoveAll(task => task.IsCompleted);
+            pending = [.. _subscribing];
+        }
+        if (pending.Length > 0)
+        {
+            // A subscription that fails tells its reader why; the operation goes on
+            await Task.WhenAll(pending).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    /// <summary>
+    /// Ends the subscriptions and the connection.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed.IsCancellationRequested)
+        {
+            return;
+        }
+        await _disposed.CancelAsync().ConfigureAwait(false);
+        await _hub.DisposeAsync().ConfigureAwait(false);
+        _http.Dispose();
+        _connecting.Dispose();
+        _disposed.Dispose();
+    }
+}

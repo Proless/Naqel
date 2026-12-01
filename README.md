@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server, a NAS or Docker. The desktop app works on its own, and can also connect to a Naqel Server and manage it. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent. Later, an Android app will manage a Naqel Server. macOS and iOS aren't supported.
 
-> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own on Windows and Linux, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database, and works with the system: a tray icon, its notifications, starting with it, and one app that takes the links. The server is being built: it runs Naqel as a service, with its operations as a REST API with an OpenAPI description and its events over SignalR; a password, API keys, a Docker image and the web UI come next. [The architecture plan](docs/architecture.md) describes them and the order they'll be built in.
+> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own on Windows and Linux, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database, and works with the system: a tray icon, its notifications, starting with it, and one app that takes the links. The server is being built: it runs Naqel as a service, with its operations as a REST API with an OpenAPI description and its events over SignalR, and `Naqel.Client` uses it from .NET the same way as Naqel in-process; a password, API keys, a Docker image and the web UI come next. [The architecture plan](docs/architecture.md) describes them and the order they'll be built in.
 
 ## What Naqel will do
 
@@ -54,7 +54,7 @@ They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything net
 | `src/Naqel.Plugins`, `src/Naqel.Manager` | The app's plugin contracts, and its job manager with Naqel's own engine, the plugin host and the plugin catalog |
 | `src/Naqel.Contracts`, `src/Naqel.Application`, `src/Naqel.Data` | Everything the UIs can do and the events they hear, implemented in-process on the manager and a SQLite database |
 | `src/Naqel.Presentation`, `src/Naqel.Desktop` | The desktop app: its view models, and its Avalonia UI for Windows and Linux |
-| `src/Naqel.Server` | The server: Naqel as a service, with a REST API and its events over SignalR |
+| `src/Naqel.Server`, `src/Naqel.Client` | The server: Naqel as a service, with a REST API and its events over SignalR; and its .NET client, with the same operations as the app in-process |
 | `plugins/Naqel.Http.Plugin` | HTTP and HTTPS as a plugin for the app |
 | `samples/Naqel.Samples` | A console app that uses the libraries against real servers |
 | `samples/Naqel.ConsoleHost` | A console app that runs Naqel with real links through its contracts, on installed plugins |

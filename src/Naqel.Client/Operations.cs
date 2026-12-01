@@ -1,0 +1,104 @@
+using Naqel.Contracts;
+using Naqel.Plugins;
+using static Naqel.Client.ServerApi;
+
+namespace Naqel.Client;
+
+internal sealed class JobOperations(ServerApi api) : IJobOperations
+{
+    public Task<IReadOnlyList<JobInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<JobInfo>>("jobs", cancellationToken);
+
+    public Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
+        api.GetAsync<JobInfo>($"jobs/{Segment(jobId)}", cancellationToken);
+
+    public Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<JobInfo>(HttpMethod.Post, "jobs", request, cancellationToken);
+
+    public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"jobs/{Segment(jobId)}/pause", cancellationToken);
+
+    public Task ResumeAsync(string jobId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"jobs/{Segment(jobId)}/resume", cancellationToken);
+
+    public Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"jobs/{Segment(jobId)}?deleteData={(deleteData ? "true" : "false")}", cancellationToken);
+
+    public Task SetLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Put, $"jobs/{Segment(jobId)}/limits", cancellationToken, limits);
+
+    public Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Put, $"jobs/{Segment(jobId)}/labels", cancellationToken, labels.ToArray());
+}
+
+internal sealed class LocationOperations(ServerApi api) : ILocationOperations
+{
+    public Task<IReadOnlyList<LocationInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<LocationInfo>>("locations", cancellationToken);
+
+    public Task<IReadOnlyList<StorageKindInfo>> ListKindsAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<StorageKindInfo>>("storage-kinds", cancellationToken);
+
+    public Task<LocationInfo> AddAsync(AddLocationRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationInfo>(HttpMethod.Post, "locations", request, cancellationToken);
+
+    public Task RemoveAsync(string name, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}", cancellationToken);
+}
+
+internal sealed class InteractionOperations(ServerApi api) : IInteractionOperations
+{
+    public Task<IReadOnlyList<InteractionInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<InteractionInfo>>("interactions", cancellationToken);
+
+    public Task AnswerAsync(string interactionId, InteractionAnswer answer, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"interactions/{Segment(interactionId)}/answer", cancellationToken, answer);
+}
+
+internal sealed class AccountOperations(ServerApi api) : IAccountOperations
+{
+    public Task<IReadOnlyList<AccountInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<AccountInfo>>("accounts", cancellationToken);
+
+    public Task<IReadOnlyList<ServiceInfo>> ListServicesAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<ServiceInfo>>("accounts/services", cancellationToken);
+
+    public Task<AccountInfo> SignInAsync(string service, CancellationToken cancellationToken = default) =>
+        api.SendAsync<AccountInfo>(HttpMethod.Post, $"accounts/{Segment(service)}", null, cancellationToken);
+
+    public Task SignOutAsync(string service, string accountId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"accounts/{Segment(service)}/{Segment(accountId)}", cancellationToken);
+}
+
+internal sealed class PluginOperations(ServerApi api) : IPluginOperations
+{
+    public Task<IReadOnlyList<PluginInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<PluginInfo>>("plugins", cancellationToken);
+
+    public Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<PluginPackage>>($"plugins/catalog?query={Segment(query)}", cancellationToken);
+
+    public Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"plugins/{Segment(pluginId)}/install{(version == null ? "" : "?version=" + Segment(version))}", cancellationToken);
+
+    public Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"plugins/{Segment(pluginId)}", cancellationToken);
+
+    public Task<IReadOnlyList<SettingValue>> GetSettingsAsync(string pluginId, CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<SettingValue>>($"plugins/{Segment(pluginId)}/settings", cancellationToken);
+
+    public Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Put, $"plugins/{Segment(pluginId)}/settings/{Segment(key)}", cancellationToken, new SettingRequest(value));
+
+    // The body of setting a plugin's setting, as the server reads it
+    private sealed record SettingRequest(string? Value);
+}
+
+internal sealed class SettingsOperations(ServerApi api) : ISettingsOperations
+{
+    public Task<NaqelSettings> GetAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<NaqelSettings>("settings", cancellationToken);
+
+    public Task<NaqelSettings> SetAsync(NaqelSettings settings, CancellationToken cancellationToken = default) =>
+        api.SendAsync<NaqelSettings>(HttpMethod.Put, "settings", settings, cancellationToken);
+}

@@ -189,7 +189,7 @@ public sealed class ServerTests : IAsyncLifetime
         var api = Start(new BuiltInPlugin("test.protected", registry => registry.AddSourceResolver(protectedFiles, ResolverRole.Site)));
         var downloads = Folder("downloads");
         await FolderAsync(api, "downloads", downloads);
-        await using var events = await HubEvents.SubscribeAsync(_servers[^1], api);
+        await using var events = await HubEvents.SubscribeAsync(_servers[^1]);
 
         using var added = await api.PostAsync("jobs", new AddJobRequest(new Uri("protected:secret.bin")) { Destination = new Uri("location://downloads/") });
         var job = (await added.ReadAsync<JobInfo>())!;
@@ -244,16 +244,23 @@ internal sealed class HubEvents : IAsyncDisposable
     private readonly List<NaqelEvent> _events = [];
     private readonly Task _reading;
 
+    private readonly TaskCompletionSource _subscribed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private HubEvents(HubConnection connection)
     {
         _connection = connection;
-        var stream = connection.StreamAsync<NaqelEvent>("Subscribe", _stop.Token);
+        var stream = connection.StreamAsync<NaqelEvent?>("Subscribe", _stop.Token);
         _reading = Task.Run(async () =>
         {
             try
             {
                 await foreach (var naqelEvent in stream)
                 {
+                    if (naqelEvent == null)
+                    {
+                        _subscribed.TrySetResult();
+                        continue;
+                    }
                     lock (_lock)
                     {
                         _events.Add(naqelEvent);
@@ -268,17 +275,13 @@ internal sealed class HubEvents : IAsyncDisposable
     }
 
     /// <summary>
-    /// Subscribes, and returns once the subscription is in place: once a change to the settings comes through it.
+    /// Subscribes, and returns once the subscription is in place, as the stream's first item, <c>null</c>, says.
     /// </summary>
-    public static async Task<HubEvents> SubscribeAsync(ServerFactory server, HttpClient api)
+    public static async Task<HubEvents> SubscribeAsync(ServerFactory server)
     {
         var events = new HubEvents(await server.EventsAsync());
-        var settings = await api.GetAsync<NaqelSettings>("settings");
-        await Eventually.Async(async () =>
-        {
-            (await api.PutAsync("settings", settings)).Dispose();
-            return events.Events.OfType<SettingsChanged>().Any();
-        }, "the subscription is in place");
+        await events._subscribed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Empty(events.Events);
         return events;
     }
 

@@ -8,13 +8,23 @@ using Naqel.Files;
 namespace Naqel.Application.Tests;
 
 /// <summary>
-/// Naqel in-process through its contracts, on a real database and real files in a temporary folder: jobs, storage
-/// locations, questions, accounts, plugins and settings, and what survives a restart.
+/// Naqel through its contracts, on a real database and real files in a temporary folder: jobs, storage locations,
+/// questions, accounts, plugins and settings, and what survives a restart. Each implementation of the contracts runs
+/// them: <see cref="NaqelAppTests"/> in-process, and <c>Naqel.Client</c> over a server's API in its own tests.
 /// </summary>
-public sealed class NaqelAppTests : IAsyncLifetime
+public abstract class NaqelContractTests : IAsyncLifetime
 {
-    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelAppTests", Guid.NewGuid().ToString("N"));
-    private readonly List<NaqelApp> _apps = [];
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelContractTests", Guid.NewGuid().ToString("N"));
+    private readonly List<INaqel> _running = [];
+
+    /// <summary>Starts Naqel on <paramref name="options"/>, and returns its contracts.</summary>
+    protected abstract Task<INaqel> StartNaqelAsync(NaqelAppOptions options);
+
+    /// <summary>Stops a Naqel <see cref="StartNaqelAsync"/> started.</summary>
+    protected abstract ValueTask StopNaqelAsync(INaqel naqel);
+
+    /// <summary>The app behind <paramref name="naqel"/>, for what only shows inside it.</summary>
+    protected abstract NaqelApp AppOf(INaqel naqel);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -28,9 +38,9 @@ public sealed class NaqelAppTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var app in _apps)
+        foreach (var naqel in _running)
         {
-            await app.DisposeAsync();
+            await StopNaqelAsync(naqel);
         }
         try
         {
@@ -42,7 +52,7 @@ public sealed class NaqelAppTests : IAsyncLifetime
         }
     }
 
-    private async Task<NaqelApp> StartAsync(bool localFiles = true, params BuiltInPlugin[] builtIns)
+    private async Task<INaqel> StartAsync(bool localFiles = true, params BuiltInPlugin[] builtIns)
     {
         var options = new NaqelAppOptions
         {
@@ -56,15 +66,15 @@ public sealed class NaqelAppTests : IAsyncLifetime
         {
             options.BuiltIns.Add(builtIn);
         }
-        var app = await NaqelApp.StartAsync(options, Token);
-        _apps.Add(app);
-        return app;
+        var naqel = await StartNaqelAsync(options);
+        _running.Add(naqel);
+        return naqel;
     }
 
-    private async Task StopAsync(NaqelApp app)
+    private async Task StopAsync(INaqel naqel)
     {
-        _apps.Remove(app);
-        await app.DisposeAsync();
+        _running.Remove(naqel);
+        await StopNaqelAsync(naqel);
     }
 
     private static Task<LocationInfo> FolderAsync(INaqel naqel, string name, string path) =>
@@ -435,7 +445,7 @@ public sealed class NaqelAppTests : IAsyncLifetime
         var set = await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1 }, Token);
 
         Assert.Equal(1, set.MaxActiveJobs);
-        Assert.Equal(1, naqel.Manager.MaxActiveJobs);
+        Assert.Equal(1, AppOf(naqel).Manager.MaxActiveJobs);
         Assert.Equal(1, (await events.WaitForAsync<SettingsChanged>(_ => true, "the settings changed")).Settings.MaxActiveJobs);
         var info = await naqel.GetInfoAsync(Token);
         Assert.Equal(("1.2.3-test", true), (info.Version, info.LocalFiles));
@@ -443,4 +453,17 @@ public sealed class NaqelAppTests : IAsyncLifetime
     }
 
     #endregion
+}
+
+/// <summary>
+/// The contracts in-process, on <see cref="NaqelApp"/> itself.
+/// </summary>
+public sealed class NaqelAppTests : NaqelContractTests
+{
+    protected override async Task<INaqel> StartNaqelAsync(NaqelAppOptions options) =>
+        await NaqelApp.StartAsync(options, TestContext.Current.CancellationToken);
+
+    protected override ValueTask StopNaqelAsync(INaqel naqel) => ((NaqelApp)naqel).DisposeAsync();
+
+    protected override NaqelApp AppOf(INaqel naqel) => (NaqelApp)naqel;
 }

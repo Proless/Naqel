@@ -1,0 +1,109 @@
+using Naqel.Client;
+using Naqel.Contracts;
+
+namespace Naqel.Server.Tests;
+
+/// <summary>
+/// What only <see cref="NaqelClient"/> has to get right, beyond the contract tests: failing as Naqel does when the
+/// server isn't Naqel or can't be reached, and its events following the server and the reader.
+/// </summary>
+public sealed class ClientTests : IAsyncLifetime
+{
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelClientTests", Guid.NewGuid().ToString("N"));
+    private ServerFactory? _server;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_server != null)
+        {
+            await _server.DisposeAsync();
+        }
+        try
+        {
+            Directory.Delete(_temp, recursive: true);
+        }
+        catch (IOException)
+        {
+            // SQLite may still be letting go of the database
+        }
+    }
+
+    private NaqelClient Connect(string path = "")
+    {
+        _server ??= new ServerFactory(Path.Combine(_temp, "data"));
+        var test = _server.Server;
+        return new NaqelClient(new Uri(test.BaseAddress, path), new NaqelClientOptions { CreateHandler = test.CreateHandler });
+    }
+
+    [Fact]
+    public async Task An_answer_that_isnt_naqels_fails_as_failed_and_says_what_came_back()
+    {
+        // As behind a proxy that serves something else at that path
+        await using var client = Connect("elsewhere/");
+
+        var error = await Assert.ThrowsAsync<NaqelException>(() => client.Jobs.GetAsync("any", Token));
+
+        Assert.Equal(NaqelErrorCode.Failed, error.Code);
+        Assert.Contains("404", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_server_that_cant_be_reached_fails_its_operations_and_events_as_failed()
+    {
+        // Nothing listens on port 1
+        await using var client = new NaqelClient(new Uri("http://127.0.0.1:1/"));
+
+        Assert.Equal(NaqelErrorCode.Failed, (await Assert.ThrowsAsync<NaqelException>(() => client.GetInfoAsync(Token))).Code);
+        var events = client.SubscribeAsync(Token);
+        var error = await Assert.ThrowsAsync<NaqelException>(async () =>
+        {
+            await foreach (var _ in events)
+            {
+            }
+        });
+        Assert.Equal(NaqelErrorCode.Failed, error.Code);
+        // A subscription that failed doesn't hold up the operations
+        Assert.Equal(NaqelErrorCode.Failed, (await Assert.ThrowsAsync<NaqelException>(() => client.Settings.GetAsync(Token))).Code);
+    }
+
+    [Fact]
+    public async Task A_reader_that_stops_ends_its_subscription_on_the_server()
+    {
+        await using var client = Connect();
+        await using (var events = client.SubscribeAsync(Token).GetAsyncEnumerator(Token))
+        {
+            var moving = events.MoveNextAsync();
+            await client.Settings.SetAsync(new NaqelSettings(), Token);
+            Assert.True(await moving.AsTask().WaitAsync(TimeSpan.FromSeconds(10), Token));
+            Assert.IsType<SettingsChanged>(events.Current);
+            Assert.True(_server!.App.Events.HasSubscribers);
+        }
+
+        await Eventually.Async(() => Task.FromResult(!_server.App.Events.HasSubscribers), "the server's subscription ended");
+    }
+
+    [Fact]
+    public async Task When_the_server_stops_the_events_end()
+    {
+        await using var client = Connect();
+        var events = client.SubscribeAsync(Token);
+        await client.Settings.GetAsync(Token);
+        var reading = Task.Run(async () =>
+        {
+            await foreach (var _ in events)
+            {
+            }
+        }, Token);
+
+        await _server!.DisposeAsync();
+        _server = null;
+
+        // Ending is enough: as the server stopped, or as the connection went with it
+        var ended = await Record.ExceptionAsync(() => reading.WaitAsync(TimeSpan.FromSeconds(10), Token));
+        Assert.True(ended is null or NaqelException { Code: NaqelErrorCode.Failed }, $"The events ended with {ended}");
+    }
+}

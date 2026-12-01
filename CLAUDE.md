@@ -14,7 +14,7 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `src/Naqel.Contracts` | Every operation and event the UIs use, with the data they carry (net10.0, API list kept, not packed yet) |
 | `src/Naqel.Application` | `NaqelApp`: the contracts in-process, on the manager, the plugins and the database, in one data folder |
 | `src/Naqel.Data` | The database: SQLite through EF Core with migrations, secrets encrypted with data protection |
-| `src/Naqel.Client` | Planned: the contracts over the server's API |
+| `src/Naqel.Client` | `NaqelClient`: the contracts over a server's REST API, and its events over SignalR (net10.0, API list kept, not packed yet) |
 | `src/Naqel.Presentation` | The desktop UI's view models, on the contracts, ReactiveUI with its source generators and DynamicData, with no UI framework |
 | `src/Naqel.Desktop` | The desktop app (assembly `Naqel`): Avalonia 12 with Semi.Avalonia and Ursa, the window, dialogs and tray, running `NaqelApp` in-process; every window is a `NaqelWindow`, with its own title bar (`Themes/NaqelWindow.axaml`); `Integration` has one app per data folder, autostart, torrent registration and system notifications. Targets `net10.0-windows10.0.19041.0` when built on Windows (`-p:NaqelPortable=true` for `net10.0`) |
 | `src/Naqel.Server` | The server (assembly `naqel-server`): `NaqelApp` on its data folder (`--data`, `NAQEL_DATA`), with jobs saved only to storage locations; the contracts as a REST API under `/api/v1` with an OpenAPI description, errors as problem details with the contract's code, and the events as a SignalR stream. A password, API keys and its Docker image come next |
@@ -25,10 +25,10 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `tools/Sync-PublicApi.ps1` | Updates the `PublicAPI.Unshipped.txt` lists from the build |
 | `tests/Naqel.Core.Tests` | Tests for both libraries: net10.0 (net8.0 build) and net48 (netstandard2.0 build) |
 | `tests/Naqel.Manager.Tests` | The manager with fake engines, Naqel's engine with real files, the plugin host and catalog |
-| `tests/Naqel.Application.Tests` | The app through its contracts on a real database, the database's stores, the contracts' JSON |
+| `tests/Naqel.Application.Tests` | The app through its contracts on a real database (`NaqelContractTests`, run in-process by `NaqelAppTests`), the database's stores, the contracts' JSON |
 | `tests/Naqel.Presentation.Tests` | The view models on a real `NaqelApp`, with a UI thread of the tests' own; `Schedulers.cs` makes ReactiveUI surface changes at once on it, as the app's dispatcher does |
 | `tests/Naqel.Desktop.Tests` | The window rendered headless through Skia, saving screenshots to its output's `screenshots` folder; the system integration on a temporary home and registry key. `NAQEL_TOAST_SMOKE=1` also shows a real toast |
-| `tests/Naqel.Server.Tests` | The server in-process through `WebApplicationFactory`, on a real `NaqelApp`: its API, errors, events over SignalR and OpenAPI description |
+| `tests/Naqel.Server.Tests` | The server in-process through `WebApplicationFactory`, on a real `NaqelApp`: its API, errors, events over SignalR and OpenAPI description; `NaqelClient` against it, through the app's contract tests (`ClientContractTests`) and its own |
 | `tests/Naqel.TestPlugin` | A plugin the host's tests load from a folder, never referenced directly |
 | `tests/Naqel.Soak` | Long runs against real servers, net10.0 and net48 |
 | `docs/architecture.md` | The plan for the app: plugin kinds, contracts, engines, phases |

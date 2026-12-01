@@ -1,0 +1,97 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Naqel.Contracts;
+
+namespace Naqel.Client;
+
+/// <summary>
+/// Sends the operations to the server's REST API, and turns its problem details back into the
+/// <see cref="NaqelException"/> the server threw.
+/// </summary>
+internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
+{
+    /// <summary>One segment of a path, such as a job's id, escaped.</summary>
+    public static string Segment(string value) => Uri.EscapeDataString(value);
+
+    public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, path, null, cancellationToken).ConfigureAwait(false);
+        return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(method, path, body, cancellationToken).ConfigureAwait(false);
+        return await ReadAsync<T>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SendAsync(HttpMethod method, string path, CancellationToken cancellationToken, object? body = null)
+    {
+        using var response = await SendAsync(method, path, body, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
+    {
+        await beforeSending().ConfigureAwait(false);
+        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+        if (body != null)
+        {
+            request.Content = JsonContent.Create(body, body.GetType(), options: NaqelJson.Options);
+        }
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new NaqelException(NaqelErrorCode.Failed, $"Can't reach the Naqel Server at {http.BaseAddress}: {ex.Message}", ex);
+        }
+        if (!response.IsSuccessStatusCode)
+        {
+            using (response)
+            {
+                throw await ErrorOfAsync(response, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        return response;
+    }
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(NaqelJson.Options, cancellationToken).ConfigureAwait(false)
+                ?? throw new NaqelException(NaqelErrorCode.Failed, $"The server answered {response.RequestMessage?.RequestUri} with nothing");
+        }
+        catch (JsonException ex)
+        {
+            throw new NaqelException(NaqelErrorCode.Failed, $"The server's answer to {response.RequestMessage?.RequestUri} isn't what Naqel expects: {ex.Message}", ex);
+        }
+    }
+
+    // Only problem details with a code are the server's own errors; anything else, such as a proxy's 404, fails as itself
+    private static async Task<NaqelException> ErrorOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var what = $"The server answered {response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} with {(int)response.StatusCode} {response.ReasonPhrase}";
+        if (response.Content.Headers.ContentType?.MediaType is "application/problem+json" or "application/json")
+        {
+            try
+            {
+                var problem = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken).ConfigureAwait(false);
+                if (problem.ValueKind == JsonValueKind.Object
+                    && problem.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String
+                    && Enum.TryParse<NaqelErrorCode>(code.GetString(), out var parsed))
+                {
+                    var detail = problem.TryGetProperty("detail", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
+                    return new NaqelException(parsed, detail ?? what);
+                }
+            }
+            catch (JsonException)
+            {
+                // Not problem details after all
+            }
+        }
+        return new NaqelException(NaqelErrorCode.Failed, what);
+    }
+}

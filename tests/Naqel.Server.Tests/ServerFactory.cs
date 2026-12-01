@@ -12,27 +12,37 @@ using Naqel.Contracts;
 namespace Naqel.Server.Tests;
 
 /// <summary>
-/// The server in-process, on a data folder of its own in a temporary folder, with what a test builds in.
+/// The server in-process, on Naqel with the options a test gives it.
 /// </summary>
-internal sealed class ServerFactory(string data, params BuiltInPlugin[] builtIns) : WebApplicationFactory<Program>
+internal sealed class ServerFactory(NaqelAppOptions options) : WebApplicationFactory<Program>
 {
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.ConfigureTestServices(services => services.AddSingleton(_ =>
+    /// <summary>A server on a data folder of its own, with what a test builds in, as a server runs: without local files.</summary>
+    public ServerFactory(string data, params BuiltInPlugin[] builtIns) : this(Options(data, builtIns))
+    {
+    }
+
+    private static NaqelAppOptions Options(string data, BuiltInPlugin[] builtIns)
+    {
+        var options = new NaqelAppOptions
         {
-            var options = new NaqelAppOptions
-            {
-                DataDirectory = data,
-                LocalFiles = false,
-                DefaultPluginSources = [],
-                ProgressInterval = TimeSpan.FromMilliseconds(20),
-                Version = "1.2.3-test"
-            };
-            foreach (var builtIn in builtIns)
-            {
-                options.BuiltIns.Add(builtIn);
-            }
-            return options;
-        }));
+            DataDirectory = data,
+            LocalFiles = false,
+            DefaultPluginSources = [],
+            ProgressInterval = TimeSpan.FromMilliseconds(20),
+            Version = "1.2.3-test"
+        };
+        foreach (var builtIn in builtIns)
+        {
+            options.BuiltIns.Add(builtIn);
+        }
+        return options;
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        builder.ConfigureTestServices(services => services.AddSingleton(options));
+
+    /// <summary>The app the server runs.</summary>
+    public NaqelApp App => (NaqelApp)Services.GetRequiredService<INaqel>();
 
     /// <summary>A client for the API, under <c>/api/v1/</c>.</summary>
     public HttpClient Api()
