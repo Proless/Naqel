@@ -34,6 +34,9 @@ internal static class NaqelServer
             : new NaqelAppOptions { DataDirectory = data, LocalFiles = false };
     }
 
+    private static bool IsWritingOpenApiDescription =>
+        System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+
     public static WebApplication Create(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
@@ -41,7 +44,11 @@ internal static class NaqelServer
 
         builder.Services.AddSingleton(_ => Options(builder.Configuration));
         builder.Services.AddSingleton<NaqelHost>();
-        builder.Services.AddHostedService(services => services.GetRequiredService<NaqelHost>());
+        // The build runs the server to write its OpenAPI description, without starting Naqel on a data folder
+        if (!IsWritingOpenApiDescription)
+        {
+            builder.Services.AddHostedService(services => services.GetRequiredService<NaqelHost>());
+        }
         builder.Services.AddSingleton<INaqel>(services => services.GetRequiredService<NaqelHost>().Naqel);
 
         builder.Services.ConfigureHttpJsonOptions(options => ServerJson.Apply(options.SerializerOptions));
@@ -49,13 +56,32 @@ internal static class NaqelServer
         // A request the API can't read throws in production too, so it's answered with the contracts' InvalidArgument
         builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         builder.Services.AddExceptionHandler<ErrorHandler>();
-        builder.Services.AddOpenApi(ApiVersion, options => options.AddDocumentTransformer((document, _, _) =>
+        builder.Services.AddOpenApi(ApiVersion, options =>
         {
-            document.Info.Title = "Naqel";
-            document.Info.Description = "Everything the user can do with a Naqel Server.";
-            return Task.CompletedTask;
-        }));
-        builder.Services.AddNaqelAccess();
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info.Title = "Naqel";
+                document.Info.Description = "Everything the user can do with a Naqel Server.";
+                return Task.CompletedTask;
+            });
+            // Sets, such as a job's labels, are written as arrays, and links as strings
+            options.AddSchemaTransformer((schema, context, _) =>
+            {
+                if (context.JsonTypeInfo.Type == typeof(IReadOnlySet<string>))
+                {
+                    schema.Type = Microsoft.OpenApi.JsonSchemaType.Array;
+                    schema.Items = new Microsoft.OpenApi.OpenApiSchema { Type = Microsoft.OpenApi.JsonSchemaType.String };
+                }
+                else if (context.JsonTypeInfo.Type == typeof(Uri))
+                {
+                    schema.Type = context.JsonPropertyInfo is { IsGetNullable: true }
+                        ? Microsoft.OpenApi.JsonSchemaType.String | Microsoft.OpenApi.JsonSchemaType.Null
+                        : Microsoft.OpenApi.JsonSchemaType.String;
+                }
+                return Task.CompletedTask;
+            });
+        });
+        builder.Services.AddNaqelAccess(keepKeys: !IsWritingOpenApiDescription);
         builder.Services.AddSignInLimit();
         builder.Services.AddSignalR(options => options.AddFilter<HubErrorFilter>())
             .AddJsonProtocol(options => ServerJson.Apply(options.PayloadSerializerOptions));

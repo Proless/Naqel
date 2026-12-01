@@ -24,7 +24,10 @@ internal static class Authentication
     public const string ApiKeyScheme = "ApiKey";
     public const string StampClaim = "naqel:stamp";
 
-    public static void AddNaqelAccess(this IServiceCollection services)
+    /// <param name="services">The server's services</param>
+    /// <param name="keepKeys">Whether to keep the cookie's keys in the data folder; not while the build only writes the
+    /// OpenAPI description</param>
+    public static void AddNaqelAccess(this IServiceCollection services, bool keepKeys)
     {
         services.AddSingleton<ServerAccess>();
 
@@ -33,6 +36,11 @@ internal static class Authentication
         services.AddDataProtection().SetApplicationName("Naqel Server");
         services.AddOptions<KeyManagementOptions>().Configure<NaqelAppOptions, ILoggerFactory>((keys, app, logging) =>
         {
+            if (!keepKeys)
+            {
+                keys.XmlRepository = new KeysInMemory();
+                return;
+            }
             keys.XmlRepository = new Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository(
                 new DirectoryInfo(Path.Combine(app.DataDirectory, "server-keys")), logging);
             if (OperatingSystem.IsWindows())
@@ -79,6 +87,16 @@ internal static class Authentication
     // Browsers can't send headers with WebSockets or server-sent events, so the hub also takes the key as access_token
     private static bool IsEventsWithToken(HttpRequest request) =>
         request.Path.StartsWithSegments($"/api/{NaqelServer.ApiVersion}/events", StringComparison.Ordinal) && request.Query.ContainsKey("access_token");
+
+    /// <summary>Keys that are forgotten when the process ends, so writing the OpenAPI description leaves no files.</summary>
+    private sealed class KeysInMemory : Microsoft.AspNetCore.DataProtection.Repositories.IXmlRepository
+    {
+        private readonly List<System.Xml.Linq.XElement> _elements = [];
+
+        public IReadOnlyCollection<System.Xml.Linq.XElement> GetAllElements() => [.. _elements];
+
+        public void StoreElement(System.Xml.Linq.XElement element, string friendlyName) => _elements.Add(element);
+    }
 
     /// <summary>An API key, from <c>Authorization: Bearer</c>, or <c>access_token</c> on the events hub.</summary>
     private sealed class ApiKeyHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ServerAccess access)
