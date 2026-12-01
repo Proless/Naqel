@@ -2,7 +2,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager with two implementations that share all their logic: a desktop app, complete on its own, that can also act as a Naqel Server's UI; and the server, the same app as a self-hosted service with a REST API and a web UI. Both are for one user with one setup, and build on .NET libraries (`Naqel.Core`, `Naqel.Http`) anyone can use on their own. The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms aren't supported, so don't add code for them.
 
-What's built and what's next: the phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases) and the status column of [docs/requirements/srs.md](docs/requirements/srs.md). Why things are the way they are: [docs/adr](docs/adr/README.md).
+One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and becomes the desktop app's ([ADR-0018](docs/adr/0018-one-web-ui-for-desktop-and-server.md), [ADR-0019](docs/adr/0019-nuxt-ui-for-the-web-ui.md)); build UI features there only. What's built and what's next: the phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases) and the status column of [docs/requirements/srs.md](docs/requirements/srs.md). Why things are the way they are: [docs/adr](docs/adr/README.md).
 
 ## Where things are
 

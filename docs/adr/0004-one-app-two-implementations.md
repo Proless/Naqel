@@ -1,6 +1,6 @@
 # 0004. One app, two implementations sharing one contract
 
-- **Status:** Accepted
+- **Status:** Accepted; that the UIs are written twice is superseded by [ADR-0018](0018-one-web-ui-for-desktop-and-server.md)
 - **Date:** 2026-12-01 (recorded; decided with the architecture plan)
 - **Requirements:** FR-DSK-01, FR-SRV-01, FR-CLI-01, NFR-MNT-02
 

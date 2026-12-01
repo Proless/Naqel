@@ -1,6 +1,6 @@
 # 0008. Avalonia for the desktop, view models without a UI framework
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0018](0018-one-web-ui-for-desktop-and-server.md): the desktop app will show the web UI; Avalonia stays as its window and tray
 - **Date:** 2026-12-01 (recorded; decided in phase 5)
 - **Requirements:** FR-DSK-01 to FR-DSK-10, NFR-PLT-01, NFR-USA-01
 

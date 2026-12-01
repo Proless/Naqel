@@ -380,12 +380,12 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 4. **Contracts, application and data (done).** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
 5. **Desktop (done).** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers. 5a built the view models and the window, the tray and the folder picker; 5b the system's own notifications, starting with the system, one app that takes over links from a second start, and opening `magnet:` links and `.torrent` files. Format choices come with content kinds in phase 10.
 6. **Server (done).** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image. 6a built the REST API, its errors, the events over SignalR and the OpenAPI description, 6b `Naqel.Client`, with the app's contract tests run against it as well as in-process, 6c the optional password and API keys, and 6d the Docker image (section 6.9).
-7. **Web UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server. 7a built the frame: the project, the typed client, serving it, signing in, the layout and the live downloads (section 6.10); 7b brings what's done with downloads, and 7c managing locations, plugins, accounts, settings and the server's access.
-8. **Desktop connected to a server.** Server connections and the connection switcher in the desktop app, through `Naqel.Client`, with version checks.
+7. **Web UI, the only UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server. 7a built the frame: the project, the typed client, serving it, signing in, the layout and the live downloads (section 6.10), then redesigned it after the design guidelines. By [ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md) it becomes the desktop app's UI too, and by [ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md) it's built on Nuxt UI: 7b brings what's done with downloads, on Nuxt UI; 7c managing locations, plugins, accounts, settings and the server's access; 7d the desktop app showing it, as [the evaluation](ui-frameworks.md#if-a-is-chosen-the-way-there) describes: serving the API on the loopback address, an Avalonia window with the system's web view and a bridge to the host, and then removing `Naqel.Presentation` and the Avalonia views.
+8. **Desktop connected to a server.** Server connections and the connection switcher in the desktop app: its window pointed at a server, which serves the same UI, the server's key in the OS's secure storage, its notifications through `Naqel.Client`, with version checks.
 9. **BitTorrent.** The MonoTorrent engine, including the chain from a `.torrent` file downloaded over HTTP.
 10. **Content with choices.** Content kinds and choices in `Naqel.Core`, `Naqel.Hls`, and a first site plugin that uses them. A podcast feed is a good first one: standard formats, no sign-in.
 11. **More protocols and services.** FTP, SFTP, WebDAV, SMB, S3 and tus, more site plugins, and the browser extension.
-12. **Android app.** An app that manages and uses a Naqel Server through its REST API, the way the desktop app does when connected to one.
+12. **Android app.** An app that manages and uses a Naqel Server, starting from the web UI: installable on a phone, or in a thin web view app.
 
 ## 9. Decisions
 
@@ -393,9 +393,9 @@ The decisions in short; each is recorded with its reasons and the alternatives w
 
 | Question | Decision |
 |---|---|
-| Desktop platforms and framework | Windows and Linux, with Avalonia; macOS isn't supported |
+| Desktop platforms and framework | Windows and Linux; the web UI in an Avalonia window with the system's web view (ADR-0018); macOS isn't supported |
 | Mobile | Later, an Android app for a Naqel Server; iOS isn't supported |
-| Server UI | A Vue.js web app, not wrapped in a desktop shell, with components of its own on Reka UI and design tokens |
+| UI | One Vue.js web UI for the server and the desktop app, on Nuxt UI themed by the design tokens (ADR-0018, ADR-0019) |
 | The desktop's own jobs and a server's | One connection at a time, with a switcher; no combined view |
 | Users | One user and one setup, on the desktop and the server; a password on the server is optional |
 | First engine besides Naqel's own | MonoTorrent, for BitTorrent |

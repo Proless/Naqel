@@ -179,6 +179,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-DSK-08 | It should open `magnet:` links and `.torrent` files when the user asks. | Should | Done | `IntegrationTests` |
 | FR-DSK-09 | It must manage a Naqel Server through `Naqel.Client`, one connection at a time with a switcher, checking versions. | Must | Planned (phase 8) | — |
 | FR-DSK-10 | Its windows must draw their own title bar, keeping the system's dragging and snapping. | Should | Done | `WindowTests`; *by hand* (snapping) |
+| FR-DSK-11 | It must show the web UI, the same as the server's, in its window, with its API private to that window, and pick local folders and take links handed over through a bridge to the host ([ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md)). | Must | Planned (phase 7d) | — |
 
 ### 3.8 Server
 
