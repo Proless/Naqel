@@ -25,11 +25,11 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-one-model-for-every-transfer.md) | One transfer model for downloads, uploads and copies | Accepted |
 | [0003](0003-resolvers-instead-of-a-url-registry.md) | Resolvers instead of a URL registry | Accepted |
-| [0004](0004-one-app-two-implementations.md) | One app, two implementations sharing one contract | Accepted |
+| [0004](0004-one-app-two-implementations.md) | One app, two implementations sharing one contract | Accepted; two UIs superseded by 0018 |
 | [0005](0005-windows-and-linux-only.md) | Windows and Linux only | Accepted |
 | [0006](0006-plugins-from-nuget-in-their-own-load-context.md) | Plugins from NuGet feeds, each in its own load context | Accepted |
 | [0007](0007-sqlite-through-ef-core.md) | SQLite through EF Core, with secrets encrypted | Accepted |
-| [0008](0008-avalonia-desktop-with-framework-free-view-models.md) | Avalonia for the desktop, view models without a UI framework | Accepted |
+| [0008](0008-avalonia-desktop-with-framework-free-view-models.md) | Avalonia for the desktop, view models without a UI framework | Superseded by 0018 |
 | [0009](0009-rest-api-with-problem-details.md) | A versioned REST API with problem details | Accepted |
 | [0010](0010-events-over-signalr.md) | Events over a SignalR stream | Accepted |
 | [0011](0011-optional-password-and-api-keys.md) | An optional password and API keys | Accepted |
@@ -38,6 +38,6 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0014](0014-monotorrent-as-first-external-engine.md) | MonoTorrent as the first engine besides Naqel's own | Accepted |
 | [0015](0015-repository-layout-by-area.md) | The repository laid out by area | Accepted |
 | [0016](0016-pull-requests-by-convention.md) | Pull requests by convention, keeping topic commits | Accepted |
-| [0017](0017-own-components-on-reka-ui-with-design-tokens.md) | The web UI's own components on Reka UI, with design tokens | Accepted |
-| [0018](0018-one-web-ui-for-desktop-and-server.md) | One web UI for the desktop app and the server | Proposed |
-| [0019](0019-nuxt-ui-for-the-web-ui.md) | Nuxt UI for the web UI's components | Proposed |
+| [0017](0017-own-components-on-reka-ui-with-design-tokens.md) | The web UI's own components on Reka UI, with design tokens | Accepted; components superseded by 0019 |
+| [0018](0018-one-web-ui-for-desktop-and-server.md) | One web UI for the desktop app and the server | Accepted |
+| [0019](0019-nuxt-ui-for-the-web-ui.md) | Nuxt UI for the web UI's components | Accepted |

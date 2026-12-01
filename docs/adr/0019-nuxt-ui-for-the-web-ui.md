@@ -1,8 +1,8 @@
 # 0019. Nuxt UI for the web UI's components
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
-- **Would supersede:** the components of our own in [ADR-0017](0017-own-components-on-reka-ui-with-design-tokens.md); its design tokens and guidelines stay
+- **Supersedes:** the components of our own in [ADR-0017](0017-own-components-on-reka-ui-with-design-tokens.md); its design tokens and guidelines stay
 - **Requirements:** FR-WEB-04 to FR-WEB-07, NFR-USA-05, NFR-USA-06
 - **Evaluation:** [docs/architecture/ui-frameworks.md](../architecture/ui-frameworks.md#the-web-uis-components-if-a-is-chosen)
 

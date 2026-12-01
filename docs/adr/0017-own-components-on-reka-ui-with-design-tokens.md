@@ -1,6 +1,6 @@
 # 0017. The web UI's own components on Reka UI, with design tokens
 
-- **Status:** Accepted
+- **Status:** Accepted; its own components superseded by [ADR-0019](0019-nuxt-ui-for-the-web-ui.md), its design tokens and guidelines stay
 - **Date:** 2026-12-01
 - **Supersedes:** the choice of Naive UI in [ADR-0012](0012-vue-web-ui-typed-from-openapi.md)
 - **Requirements:** FR-WEB-01 to FR-WEB-10, NFR-USA-01, NFR-USA-04, NFR-USA-05

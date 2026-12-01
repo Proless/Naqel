@@ -1,5 +1,7 @@
 # src/Desktop
 
+**Being replaced:** by [ADR-0018](../../docs/adr/0018-one-web-ui-for-desktop-and-server.md), the desktop app will show the web UI in an Avalonia window; `Naqel.Presentation` and the Avalonia views go in phase 7d, while `Integration`, the tray and the window stay. Until then, keep them working and tested, but build new UI features in the web UI only.
+
 - **Logic goes in the view models** (`Naqel.Presentation`), on `INaqel` and `IDesktopServices` only, never in code-behind. Each command says when it can run from streams of its state, so buttons are enabled only when they have something to do. View models follow the events and list everything again after `FellBehind`, so they work the same for this computer and, in phase 8, a server.
 - **ReactiveUI** with its source generators (`[Reactive]`, `[ObservableAsProperty]`) and the System.Reactive flavour; DynamicData for lists.
 - **Every window is a `NaqelWindow`,** drawing its own title bar (`Themes/NaqelWindow.axaml`): the app's icon and title, three content areas, and its own buttons. Dialogs are part of the window, not windows of their own. Styles use Semi's colours so light and dark both work; icons are Semi's.

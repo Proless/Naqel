@@ -1,7 +1,7 @@
 # Evaluating the UI frameworks
 
 - **Date:** 2026-12-01
-- **Status:** for decision; proposes [ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md) and [ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)
+- **Status:** decided on 2026-12-01: option A and Nuxt UI, accepted as [ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md) and [ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)
 
 Naqel has two UIs today: the desktop app's, native with Avalonia 12, Semi.Avalonia and Ursa over the view models in `Naqel.Presentation` ([ADR-0008](../adr/0008-avalonia-desktop-with-framework-free-view-models.md)), and the server's web UI, Vue with components of its own on Reka UI ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)). [ADR-0004](../adr/0004-one-app-two-implementations.md) shares all logic below the UIs but writes the UIs twice, and an Android app (phase 12) would be a third.
 

@@ -1,8 +1,8 @@
 # 0018. One web UI for the desktop app and the server
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
-- **Would supersede:** [ADR-0008](0008-avalonia-desktop-with-framework-free-view-models.md), and in [ADR-0004](0004-one-app-two-implementations.md) that the UIs are written twice
+- **Supersedes:** [ADR-0008](0008-avalonia-desktop-with-framework-free-view-models.md), and in [ADR-0004](0004-one-app-two-implementations.md) that the UIs are written twice
 - **Requirements:** FR-DSK-01 to FR-DSK-10, FR-WEB-01 to FR-WEB-10, FR-MOB-01, NFR-MNT-02
 - **Evaluation:** [docs/architecture/ui-frameworks.md](../architecture/ui-frameworks.md)
 
