@@ -1,0 +1,16 @@
+# Tests
+
+The tests, in the same groups as `src`. [Testing](../docs/guides/testing.md) describes each project, how to run them and what CI runs.
+
+| Folder | Projects |
+|---|---|
+| `Libraries` | `Naqel.Core.Tests` (both libraries, .NET 10 and .NET Framework 4.8), `Naqel.Soak` (long runs against real servers) |
+| `App` | `Naqel.Manager.Tests`, `Naqel.Application.Tests` (the app through its contracts), `Naqel.TestPlugin` (loaded from a folder by the others) |
+| `Desktop` | `Naqel.Presentation.Tests` (view models), `Naqel.Desktop.Tests` (the window headless, the system integration) |
+| `Server` | `Naqel.Server.Tests` (the server as in production, the client through the contract tests, access) |
+
+The web UI's tests live with it in `src/Server/Naqel.Web`, as usual for JavaScript: Vitest next to the code, Playwright in `e2e`.
+
+```bash
+dotnet test --solution Naqel.slnx
+```
