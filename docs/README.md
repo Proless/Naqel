@@ -9,6 +9,7 @@
 | [guides/development.md](guides/development.md) | Setting up, building and running every part |
 | [guides/testing.md](guides/testing.md) | The tests, running them, and CI |
 | [guides/deployment.md](guides/deployment.md) | Running the server: Docker, a reverse proxy, configuration, backups |
+| [guides/ui-design.md](guides/ui-design.md) | How the web UI looks and behaves: principles, design tokens, components, accessibility, and a review checklist |
 | [guides/releasing.md](guides/releasing.md) | Releasing the packages and the image |
 
 How changes are made, and what each one needs, is in [CONTRIBUTING.md](../CONTRIBUTING.md).

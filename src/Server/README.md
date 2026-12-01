@@ -5,7 +5,7 @@ Naqel Server: the app as a self-hosted service, with a REST API, live events and
 | Project | What |
 |---|---|
 | `Naqel.Server` | ASP.NET Core: `NaqelApp` on its data folder, the contracts as a REST API under `/api/v1`, the events over SignalR, access (password and API keys), and serving the web UI |
-| `Naqel.Web` | The web UI: Vue 3, TypeScript, Vite and Naive UI, on a client typed from the server's OpenAPI description |
+| `Naqel.Web` | The web UI: Vue 3, TypeScript and Vite, with components of its own on Reka UI and design tokens, on a client typed from the server's OpenAPI description; designed after [the UI design guidelines](../../docs/guides/ui-design.md) |
 
 ## Running it
 

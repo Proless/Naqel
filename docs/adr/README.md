@@ -33,8 +33,9 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0009](0009-rest-api-with-problem-details.md) | A versioned REST API with problem details | Accepted |
 | [0010](0010-events-over-signalr.md) | Events over a SignalR stream | Accepted |
 | [0011](0011-optional-password-and-api-keys.md) | An optional password and API keys | Accepted |
-| [0012](0012-vue-web-ui-typed-from-openapi.md) | A Vue web UI with Naive UI, typed from the OpenAPI description | Accepted |
+| [0012](0012-vue-web-ui-typed-from-openapi.md) | A Vue web UI with Naive UI, typed from the OpenAPI description | Accepted; Naive UI superseded by 0017 |
 | [0013](0013-docker-image-for-linux.md) | A Docker image for Linux, published to GitHub | Accepted |
 | [0014](0014-monotorrent-as-first-external-engine.md) | MonoTorrent as the first engine besides Naqel's own | Accepted |
 | [0015](0015-repository-layout-by-area.md) | The repository laid out by area | Accepted |
 | [0016](0016-pull-requests-by-convention.md) | Pull requests by convention, keeping topic commits | Accepted |
+| [0017](0017-own-components-on-reka-ui-with-design-tokens.md) | The web UI's own components on Reka UI, with design tokens | Accepted |
