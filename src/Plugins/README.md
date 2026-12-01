@@ -1,0 +1,25 @@
+# Plugins
+
+The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, hooks or account providers to the app, through the contracts in [`Naqel.Plugins`](../App/Naqel.Plugins) ([ADR-0006](../../docs/adr/0006-plugins-from-nuget-in-their-own-load-context.md)).
+
+| Plugin | What |
+|---|---|
+| `Naqel.Http.Plugin` | HTTP and HTTPS downloads and uploads, from `Naqel.Http`, with a User-Agent setting |
+
+## Packing and installing
+
+```bash
+dotnet pack src/Plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
+```
+
+Add the `feed` folder as a plugin source in the app's settings, install the plugin from the catalog, and restart Naqel. The Docker image brings this feed built in.
+
+## Writing a plugin
+
+A plugin is a .NET 10 class library with:
+
+- a class implementing `INaqelPlugin`, whose `Register` adds what it offers to the `IPluginRegistry`;
+- `naqel-plugin.json`: its id, name, version, main assembly, and the plugin contract version it's built for;
+- a package tagged `naqel-plugin` and `naqel-contract-1`, with the manifest at its root and every assembly it needs, except `Naqel.Core` and `Naqel.Plugins`, in `plugin/`.
+
+`Naqel.Http.Plugin`'s project shows how to pack that layout. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelplugins) describes loading, ordering, settings and trust.

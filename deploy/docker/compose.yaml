@@ -1,0 +1,26 @@
+# Naqel Server with Docker Compose. Copy this file where you keep your server's setup, change the password and the
+# folders, run docker compose up -d, and open http://<host>:8080. See docs/guides/deployment.md for the first steps,
+# permissions and a reverse proxy.
+services:
+  naqel:
+    image: ghcr.io/proless/naqel:latest
+    # Until a release is published, build it from the repository instead, with
+    # docker compose -f deploy/docker/compose.yaml up -d --build
+    # build:
+    #   context: ../..
+    #   dockerfile: deploy/docker/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Without a password anyone who reaches the server can use it; or set one through the API instead
+      NAQEL_PASSWORD: "change this to a long password"
+      # Behind a reverse proxy that gives it HTTPS:
+      # ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      - naqel-data:/data
+      # Folders to save to, writable by the server's user (id 1654), added as storage locations
+      - /srv/downloads:/downloads
+
+volumes:
+  naqel-data:

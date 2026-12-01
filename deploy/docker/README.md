@@ -1,0 +1,20 @@
+# Docker
+
+The Naqel Server image: the server with its web UI built in, for linux/amd64 and linux/arm64 ([ADR-0013](../../docs/adr/0013-docker-image-for-linux.md)).
+
+| File | What |
+|---|---|
+| `Dockerfile` | Builds the image from the repository's root: the web UI with Node, the server and the HTTP plugin's feed with the SDK, onto ASP.NET Core's runtime image |
+| `Dockerfile.dockerignore` | What the build leaves out of its context: build output, packages, history |
+| `compose.yaml` | An example for running it with Docker Compose |
+| `smoke-test.sh` | Runs an image as a user would, and checks it works down to a download over HTTP into a mounted folder |
+| `e2e-web.sh` | Runs the web UI's browser tests against an image, with Playwright's image |
+
+```bash
+docker build -f deploy/docker/Dockerfile -t naqel:dev .
+deploy/docker/smoke-test.sh naqel:dev
+deploy/docker/e2e-web.sh naqel:dev
+docker run -d -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD='a long password' naqel:dev
+```
+
+Releases are published as `ghcr.io/proless/naqel`. Running it for real, with a reverse proxy, permissions and backups, is in [deployment](../../docs/guides/deployment.md).

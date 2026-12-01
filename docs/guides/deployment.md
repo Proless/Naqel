@@ -1,0 +1,117 @@
+# Deployment
+
+How to run Naqel Server for real: in Docker, which suits a home server or a NAS, or as a program. The desktop app has no installer yet; it runs from source ([development](development.md#the-desktop-app)).
+
+## Docker
+
+Each release publishes the image to GitHub's container registry as `ghcr.io/proless/naqel`, for linux/amd64 and linux/arm64, tagged with its version, and `latest` for releases that aren't prereleases. None is released yet, so for now build it from the repository's root:
+
+```bash
+docker build -f deploy/docker/Dockerfile -t naqel .
+docker run -d --name naqel --restart unless-stopped -p 8080:8080 \
+  -v naqel-data:/data -v /srv/downloads:/downloads \
+  -e NAQEL_PASSWORD='a long password' naqel
+```
+
+Or with Compose: copy [deploy/docker/compose.yaml](../../deploy/docker/compose.yaml) where you keep your server's setup, change the password and the folders in it, and run `docker compose up -d`.
+
+Then open `http://<host>:8080`.
+
+### First steps
+
+1. **The password:** without one, anyone who can reach the server can use it, and the web UI warns about it. Set `NAQEL_PASSWORD`, which can't be changed through the API, or leave it out and set one through the API (`PUT /api/v1/auth/password`), where it can be changed later.
+2. **A storage location:** the server saves only to its locations. Mount the folders it may use, such as `/downloads`, and add each as a location of kind `folder` with its path inside the container.
+3. **The HTTP plugin:** the image brings it in a feed of its own, the catalog's first source. Install it (`POST /api/v1/plugins/Naqel.Http.Plugin/install`) and restart the container; plugins change on the next start.
+
+```bash
+curl -X POST localhost:8080/api/v1/locations -H 'content-type: application/json' -H 'authorization: Bearer naqel_…' \
+  -d '{"name":"downloads","kind":"folder","settings":{"path":"/downloads"}}'
+```
+
+API keys for scripts and apps are made by a signed-in caller at `POST /api/v1/auth/keys`; the key is shown only then.
+
+### Folders and permissions
+
+The server runs as the image's own user, id 1654, not as root. A named volume for `/data` takes the right owner by itself. A folder mounted from the host, such as `/srv/downloads`, must be writable by that user:
+
+```bash
+sudo chown -R 1654:1654 /srv/downloads
+```
+
+### HTTPS and a reverse proxy
+
+The server speaks plain HTTP; HTTPS comes from a reverse proxy in front. Tell the server to trust the proxy's forwarded headers, so it sees the clients' addresses, which signing in is limited by, and that they came over HTTPS: set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`. Set it only behind a proxy, as clients could otherwise send those headers themselves.
+
+The events use WebSockets, which the proxy must pass on. With Caddy, `reverse_proxy` does:
+
+```
+naqel.example.com {
+    reverse_proxy naqel:8080
+}
+```
+
+With nginx:
+
+```nginx
+location / {
+    proxy_pass http://naqel:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $http_connection;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+### Upgrading, backing up and resetting
+
+- **Upgrading:** pull or build the new image and recreate the container with the same volumes. The database migrates by itself on start.
+- **Backing up:** stop the container and copy the `/data` volume. Everything is in it: the database, plugins and their data, keys, access.
+- **A forgotten password:** stop the container and delete `server-access.json` from `/data`; that also forgets the API keys. With `NAQEL_PASSWORD`, change the variable instead.
+
+## Without Docker
+
+Publish the server, with its web UI built in first:
+
+```bash
+(cd src/Server/Naqel.Web && npm ci && npm run build)
+dotnet publish src/Server/Naqel.Server -c Release -f net10.0 -o /opt/naqel
+dotnet pack src/Plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o /opt/naqel/feed
+```
+
+It needs the ASP.NET Core 10 runtime. On Linux, a systemd unit runs it as a user of its own:
+
+```ini
+[Unit]
+Description=Naqel Server
+After=network-online.target
+
+[Service]
+User=naqel
+ExecStart=/usr/bin/dotnet /opt/naqel/Naqel.Server.dll --urls http://127.0.0.1:5080
+Environment=NAQEL_DATA=/var/lib/naqel
+Environment=NAQEL_PLUGINSOURCES__0=/opt/naqel/feed
+Environment=NAQEL_PLUGINSOURCES__1=https://api.nuget.org/v3/index.json
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+The data folder must be private to that user: on Linux, its keys aren't encrypted.
+
+## Configuration
+
+Every setting can be a command-line option or an environment variable.
+
+| Setting | Option | Environment | Default |
+|---|---|---|---|
+| The data folder | `--data` | `NAQEL_DATA` | Naqel Server's folder in the local application data; `/data` in the image |
+| A fixed password | `--password` | `NAQEL_PASSWORD` | none: the API sets one, or the server stays open |
+| The catalog's first sources | `--PluginSources:0=…` | `NAQEL_PLUGINSOURCES__0`, `__1`, … | nuget.org; the image's feed and nuget.org in the image |
+| Addresses to listen on | `--urls` | `ASPNETCORE_URLS`, `ASPNETCORE_HTTP_PORTS` | port 5000; 8080 in the image |
+| Trusting a proxy | — | `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` | off |
+| Logging | `--Logging:LogLevel:Default=…` | `Logging__LogLevel__Default` | Naqel's messages and ASP.NET Core's warnings |
+
+The data folder holds `naqel.db`, `plugins`, `plugin-data`, `keys`, `server-access.json` and `server-keys`.
