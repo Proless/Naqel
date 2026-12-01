@@ -1,0 +1,21 @@
+name: Feature
+description: Something Naqel should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you're trying to do, and what's in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would solve it
+      description: How you'd like it to work, from your side.
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+      description: Other ways you've considered, sites or services involved, links.
