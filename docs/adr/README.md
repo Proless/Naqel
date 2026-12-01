@@ -39,3 +39,5 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0015](0015-repository-layout-by-area.md) | The repository laid out by area | Accepted |
 | [0016](0016-pull-requests-by-convention.md) | Pull requests by convention, keeping topic commits | Accepted |
 | [0017](0017-own-components-on-reka-ui-with-design-tokens.md) | The web UI's own components on Reka UI, with design tokens | Accepted |
+| [0018](0018-one-web-ui-for-desktop-and-server.md) | One web UI for the desktop app and the server | Proposed |
+| [0019](0019-nuxt-ui-for-the-web-ui.md) | Nuxt UI for the web UI's components | Proposed |
