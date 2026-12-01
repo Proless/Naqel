@@ -99,7 +99,7 @@ Everything below the UIs is the same in the desktop app and the server: the oper
 - **The web UI:** `Naqel.Web`, a Vue.js app with TypeScript, which the server serves to browsers, so it can be managed without the desktop app, such as from a phone. It talks to the same REST API and live updates as any other client, so the API always covers what the web UI can do.
 - **One user, optional sign-in:** like the desktop app, the server has one user and one setup. A password is optional. With one, the web UI asks for it, and the desktop app and other apps use it or an API key. Without one, anyone who can reach the server can use it, so the web UI says so, for a server that's reachable beyond a trusted network.
 - **Paths:** the server saves to the storage locations set up on it, which can be any of its folders.
-- **Running it:** usually as a Docker image, on Linux or Windows. Data such as the database, plugins and settings lives in one data folder, a volume in Docker. HTTPS comes from a reverse proxy in front.
+- **Running it:** usually as a Docker image, for Linux on amd64 and arm64; on Windows, it runs as a program. Data such as the database, plugins and settings lives in one data folder, a volume in Docker. HTTPS comes from a reverse proxy in front.
 - **Asking the user** doesn't block: a job that needs input, such as a password or a format choice, waits as "needs attention" until the user answers, in the web UI, the desktop app or through the API.
 
 ### 3.4 Versions
@@ -341,6 +341,15 @@ Phase 6c built the server's optional password and its API keys:
 - **Apps use API keys:** made by a signed-in caller at `POST /api/v1/auth/keys` with a name, such as the app that uses it, shown in that answer only, and kept as a hash. They're sent as `Authorization: Bearer`; browsers, which can't send a header with WebSockets or server-sent events, may give the events hub the key as `access_token`. Removing a key ends it at once. `NaqelClientOptions.ApiKey` sends one with every request and the events; the desktop app will keep its own in the OS's secure storage, in phase 8.
 - **Tests:** the access tests go through opening and closing the server, signing in and out, changing and removing the password, a key on the API and the events, a password from the configuration, a restart, and the limit on signing in; the contract tests run a third time, on a server with a password through a client with an API key.
 
+Phase 6d built the Docker image:
+
+- **The `Dockerfile`** at the repository's root publishes the server for the image's platform, linux/amd64 or linux/arm64, onto ASP.NET Core's runtime image. The SDK runs on the building machine's own platform and nothing runs in the final stage, so an arm64 image, for a NAS or a Raspberry Pi, builds without emulation. Publishing for one platform keeps only its native SQLite.
+- **Running it:** as the image's `app` user, not root, on port 8080, with its data in the `/data` volume (`NAQEL_DATA`). Jobs save only to storage locations, so the folders it may use are mounted, such as `/downloads`, and added as locations. `NAQEL_PASSWORD` gives it a fixed password.
+- **The HTTP plugin** isn't on NuGet yet, so the image brings it, packed into a feed in `/app/feed` that's the catalog's first source until the user changes them, before nuget.org. The server takes these first sources from its configuration (`PluginSources`, such as `NAQEL_PLUGINSOURCES__0`).
+- **Behind a reverse proxy,** `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes it see the clients' addresses, which signing in is limited by, and that they came over HTTPS.
+- **Its log** has Naqel's own messages and ASP.NET Core's warnings, not every request (`appsettings.json`).
+- **Checked like a user would:** `tools/docker/smoke-server.sh` runs the image with a password, checks it keeps others out, makes an API key, installs the HTTP plugin from the image's feed, restarts, and downloads the server's own OpenAPI description over HTTP into a mounted folder. CI builds the image and runs it on every push.
+
 ## 7. How a link becomes a job
 
 1. The user adds a link in the UI or through the API, the browser extension hands one over, or a site plugin hands over several. In the desktop app, it goes to this computer or to the connected server.
@@ -358,7 +367,7 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 3. **Plugin host (done).** The catalog with NuGet sources, manifests, a load context per plugin, ordering, plugin settings, accounts and asking the user. The protocol packages install and load as plugins.
 4. **Contracts, application and data (done).** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
 5. **Desktop (done).** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers. 5a built the view models and the window, the tray and the folder picker; 5b the system's own notifications, starting with the system, one app that takes over links from a second start, and opening `magnet:` links and `.torrent` files. Format choices come with content kinds in phase 10.
-6. **Server.** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image. 6a built the REST API, its errors, the events over SignalR and the OpenAPI description, 6b `Naqel.Client`, with the app's contract tests run against it as well as in-process, and 6c the optional password and API keys (section 6.9); 6d brings the Docker image.
+6. **Server (done).** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image. 6a built the REST API, its errors, the events over SignalR and the OpenAPI description, 6b `Naqel.Client`, with the app's contract tests run against it as well as in-process, 6c the optional password and API keys, and 6d the Docker image (section 6.9).
 7. **Web UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server.
 8. **Desktop connected to a server.** Server connections and the connection switcher in the desktop app, through `Naqel.Client`, with version checks.
 9. **BitTorrent.** The MonoTorrent engine, including the chain from a `.torrent` file downloaded over HTTP.

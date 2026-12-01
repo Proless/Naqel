@@ -1,6 +1,6 @@
 # Naqel
 
-Naqel (ناقل, "carrier") is becoming a download and upload manager with two implementations that share all their logic. The desktop app is complete on its own, and can also connect to a Naqel Server and act as its UI. The server is the same app as a self-hosted service, with a REST API and a web UI. Both are for one user with one setup, and build on reusable .NET libraries that anyone can use on their own. The libraries and the desktop app exist; the server is being built (phase 6). The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms (macOS, iOS) aren't supported, so don't add code for them.
+Naqel (ناقل, "carrier") is becoming a download and upload manager with two implementations that share all their logic. The desktop app is complete on its own, and can also connect to a Naqel Server and act as its UI. The server is the same app as a self-hosted service, with a REST API and a web UI. Both are for one user with one setup, and build on reusable .NET libraries that anyone can use on their own. The libraries, the desktop app and the server exist; the server's web UI comes next (phase 7). The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms (macOS, iOS) aren't supported, so don't add code for them.
 
 ## Layout
 
@@ -17,7 +17,7 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `src/Naqel.Client` | `NaqelClient`: the contracts over a server's REST API, and its events over SignalR (net10.0, API list kept, not packed yet) |
 | `src/Naqel.Presentation` | The desktop UI's view models, on the contracts, ReactiveUI with its source generators and DynamicData, with no UI framework |
 | `src/Naqel.Desktop` | The desktop app (assembly `Naqel`): Avalonia 12 with Semi.Avalonia and Ursa, the window, dialogs and tray, running `NaqelApp` in-process; every window is a `NaqelWindow`, with its own title bar (`Themes/NaqelWindow.axaml`); `Integration` has one app per data folder, autostart, torrent registration and system notifications. Targets `net10.0-windows10.0.19041.0` when built on Windows (`-p:NaqelPortable=true` for `net10.0`) |
-| `src/Naqel.Server` | The server (assembly `naqel-server`): `NaqelApp` on its data folder (`--data`, `NAQEL_DATA`), with jobs saved only to storage locations; the contracts as a REST API under `/api/v1` with an OpenAPI description, errors as problem details with the contract's code, and the events as a SignalR stream; an optional password (`--password`, or set through the API) with a sign-in cookie, and API keys (`Access`), kept as hashes in `server-access.json`. Its Docker image comes next |
+| `src/Naqel.Server` | The server (assembly `naqel-server`): `NaqelApp` on its data folder (`--data`, `NAQEL_DATA`), with jobs saved only to storage locations; the contracts as a REST API under `/api/v1` with an OpenAPI description, errors as problem details with the contract's code, and the events as a SignalR stream; an optional password (`--password`, or set through the API) with a sign-in cookie, and API keys (`Access`), kept as hashes in `server-access.json`. Its Docker image is the `Dockerfile` at the root, for linux/amd64 and linux/arm64, with the HTTP plugin in a feed of its own; `tools/docker/smoke-server.sh` checks it as a user would |
 | `Naqel.Web` | Planned: the server's Vue.js web UI |
 | `plugins/Naqel.Http.Plugin` | Naqel.Http as a plugin for the app; packs with `-p:PackPlugins=true` |
 | `samples/Naqel.Samples` | Console sample against real public servers |
@@ -45,6 +45,7 @@ dotnet run --project samples/Naqel.Samples -- all
 dotnet run --project samples/Naqel.ConsoleHost -- <links> --to ./downloads
 dotnet run --project src/Naqel.Desktop -- [<links>] [--data <folder>] [--minimized]
 dotnet run --project src/Naqel.Server -- [--data <folder>] [--urls http://0.0.0.0:5080]
+docker build -t naqel-server:dev . && tools/docker/smoke-server.sh naqel-server:dev
 dotnet pack plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 dotnet run --project samples/Naqel.ConsoleHost -- plugins install Naqel.Http.Plugin --source feed
 pwsh tools/Sync-PublicApi.ps1
