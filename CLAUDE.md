@@ -50,20 +50,30 @@ dotnet ef migrations add <Name> --project src/Naqel.Data --framework net10.0 --o
 dotnet run --project tests/Naqel.Soak -f net10.0 -- --minutes 2
 ```
 
-To run tests on Linux from here, start Docker Desktop and run them in a container on a copy without `bin`, `obj` and `.git` (from the repository's folder, in PowerShell):
+On a Linux machine without the .NET SDK, such as the Linux server with Docker that work continues on, `tools/dotnet.sh` runs any `dotnet` command above in a container on the repository (`tools/docker/sdk.Dockerfile`: the SDK, with fontconfig for Skia), as the calling user, with NuGet's packages kept in `~/.cache/naqel-sdk`:
+
+```bash
+tools/dotnet.sh build Naqel.slnx
+tools/dotnet.sh test --solution Naqel.slnx
+NAQEL_DOCKER_ARGS="--cpus=2" tools/dotnet.sh test --project tests/Naqel.Manager.Tests
+NAQEL_DOCKER_ARGS="-p 127.0.0.1:5080:5080" tools/dotnet.sh run --project src/Naqel.Server -- --urls http://0.0.0.0:5080 --data /home/naqel/server-data
+tools/dotnet.sh --shell -c "pwsh tools/Sync-PublicApi.ps1"
+```
+
+Every test passes there, the headless window tests included; the desktop app itself needs a display, so it isn't run on the server. On Windows, run the tests on Linux in a container on a copy without `bin`, `obj` and `.git` (from the repository's folder, in PowerShell):
 
 ```powershell
 docker run --rm --cpus=2 -v "${PWD}:/repo:ro" mcr.microsoft.com/dotnet/sdk:10.0 bash -c "mkdir /src && cd /repo && tar --exclude=bin --exclude=obj --exclude=.vs --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /src && cd /src && dotnet test --project tests/Naqel.Desktop.Tests -c Release"
 ```
 
-The container lacks Skia's native libraries and git, so the headless window tests and a plugin catalog test fail there; that's the container, not the code.
+That plain SDK image lacks Skia's native libraries and git, so the headless window tests and a plugin catalog test fail there; that's the container, not the code.
 
-Test output on this machine is in German ("gesamt", "fehlgeschlagen").
+Test output on the Windows machine is in German ("gesamt", "fehlgeschlagen").
 
 ## Conventions
 
 - **Commits:** the repository is public. Use the repo-local identity (`61435433+Proless@users.noreply.github.com`) and no AI attribution or co-author lines. One commit per topic. Don't push, tag or publish unless asked.
-- **Line endings:** files are CRLF. The Write tool and `sed -i` produce LF, so normalize new or edited files: `perl -pi -e 's/(?<!\r)\n/\r\n/' <files>`.
+- **Line endings:** the repository stores LF. On Windows, files are checked out as CRLF, and the Write tool and `sed -i` produce LF, so normalize new or edited files there: `perl -pi -e 's/(?<!\r)\n/\r\n/' <files>`. On Linux, files stay LF; leave them so, as a shell script with CRLF doesn't run.
 - **Public API:** every public member is listed in each package's `PublicAPI.Unshipped.txt`. A change fails the build with RS0016 (missing) or RS0017 (removed) until the list matches; `pwsh tools/Sync-PublicApi.ps1` updates the lists (run it until it reports no changes), then review the diff.
 - **Build rules:** warnings are errors, and the libraries use `AnalysisMode=Recommended`. Every public member needs XML docs.
 - **Targets:** the libraries build for netstandard2.0, netstandard2.1 and net8.0, with the same API. Consumers need C# 9 or later.
