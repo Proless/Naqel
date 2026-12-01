@@ -25,7 +25,7 @@ Naqel (ناقل, "carrier") is becoming a download and upload manager with two i
 | `tests/Naqel.Core.Tests` | Tests for both libraries: net10.0 (net8.0 build) and net48 (netstandard2.0 build) |
 | `tests/Naqel.Manager.Tests` | The manager with fake engines, Naqel's engine with real files, the plugin host and catalog |
 | `tests/Naqel.Application.Tests` | The app through its contracts on a real database, the database's stores, the contracts' JSON |
-| `tests/Naqel.Presentation.Tests` | The view models on a real `NaqelApp`, with a UI thread of the tests' own |
+| `tests/Naqel.Presentation.Tests` | The view models on a real `NaqelApp`, with a UI thread of the tests' own; `Schedulers.cs` makes ReactiveUI surface changes at once on it, as the app's dispatcher does |
 | `tests/Naqel.Desktop.Tests` | The window rendered headless through Skia, saving screenshots to its output's `screenshots` folder; the system integration on a temporary home and registry key. `NAQEL_TOAST_SMOKE=1` also shows a real toast |
 | `tests/Naqel.TestPlugin` | A plugin the host's tests load from a folder, never referenced directly |
 | `tests/Naqel.Soak` | Long runs against real servers, net10.0 and net48 |
@@ -50,6 +50,14 @@ dotnet ef migrations add <Name> --project src/Naqel.Data --framework net10.0 --o
 dotnet run --project tests/Naqel.Soak -f net10.0 -- --minutes 2
 ```
 
+To run tests on Linux from here, start Docker Desktop and run them in a container on a copy without `bin`, `obj` and `.git` (from the repository's folder, in PowerShell):
+
+```powershell
+docker run --rm --cpus=2 -v "${PWD}:/repo:ro" mcr.microsoft.com/dotnet/sdk:10.0 bash -c "mkdir /src && cd /repo && tar --exclude=bin --exclude=obj --exclude=.vs --exclude=TestResults --exclude=.git -cf - . | tar -xf - -C /src && cd /src && dotnet test --project tests/Naqel.Desktop.Tests -c Release"
+```
+
+The container lacks Skia's native libraries and git, so the headless window tests and a plugin catalog test fail there; that's the container, not the code.
+
 Test output on this machine is in German ("gesamt", "fehlgeschlagen").
 
 ## Conventions
@@ -61,6 +69,7 @@ Test output on this machine is in German ("gesamt", "fehlgeschlagen").
 - **Targets:** the libraries build for netstandard2.0, netstandard2.1 and net8.0, with the same API. Consumers need C# 9 or later.
 - **Packages:** local I/O with no dependencies stays in `Naqel.Core`. Every remote protocol or service gets its own package built only on the public contracts. Resolvers are core abstractions; there is no registry.
 - **Tests:** prefer deterministic fakes (in-memory sources and targets, fake `HttpMessageHandler`s). Prove a new test can fail by planting the bug it guards against, then restore the code. Also run the samples or soak test against real servers when HTTP behavior changes.
+- **CI** builds and tests on Linux and Windows (`.github/workflows/ci.yml`). Races and platform behavior, such as named pipes being Unix sockets on Linux, often show only on Linux: reproduce them in the container above, with `--cpus` limited and the tests run in a loop, before fixing.
 - **Docs:** update `docs/design.md`, `src/README.md` (the packages' readme), `README.md` (about Naqel as a whole) and `CHANGELOG.md` with every user-visible change.
 - **Working style:** one phase at a time, with tests. Explain the change and wait for review before moving on.
 
