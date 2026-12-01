@@ -99,7 +99,7 @@ curl localhost:5080/api/v1/jobs -H 'authorization: Bearer naqel_...'
 
 A forgotten password is reset by deleting `server-access.json` from the data folder while the server is stopped; that also forgets the API keys.
 
-To run the server in Docker, on Linux (amd64 or arm64), build its image from the repository's root:
+To run the server in Docker, on Linux (amd64 or arm64), use the image each release publishes, `ghcr.io/proless/naqel-server` (none is released yet), or build it from the repository's root:
 
 ```bash
 docker build -t naqel-server .
