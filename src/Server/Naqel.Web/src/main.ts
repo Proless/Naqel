@@ -1,16 +1,23 @@
+import '@fontsource-variable/inter'
+import './styles/tokens.css'
+import './styles/base.css'
+import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { createNaqelRouter } from './router'
-import { createNaqel, naqelKey } from './state/naqel'
+import { useServer } from './stores/server'
 
+const app = createApp(App)
+const pinia = createPinia()
 const router = createNaqelRouter()
-const naqel = createNaqel(router)
+app.use(pinia).use(router)
 
 // Who may use the server decides where the UI starts: signing in, or the downloads
-const started = naqel.start()
+const server = useServer(pinia)
+const started = server.start(router)
 router.beforeEach(async (to) => {
   await started.catch(() => undefined)
-  const allowed = naqel.access.value?.allowed ?? false
+  const allowed = server.access?.allowed ?? false
   if (!allowed && to.name !== 'sign-in') {
     return { name: 'sign-in', query: to.fullPath === '/' ? {} : { next: to.fullPath } }
   }
@@ -20,4 +27,4 @@ router.beforeEach(async (to) => {
   return true
 })
 
-createApp(App).use(router).provide(naqelKey, naqel).mount('#app')
+app.mount('#app')

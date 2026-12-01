@@ -1,0 +1,152 @@
+import type { JobInfo, JobState } from '../api/client'
+
+const units = ['B', 'KB', 'MB', 'GB', 'TB']
+const oneDecimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+
+/** A size in decimal units, such as 1.5 MB, as the desktop app shows it too. */
+export function bytes(count: number): string {
+  if (!Number.isFinite(count) || count < 0) {
+    return '0 B'
+  }
+  let value = count
+  let unit = 0
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000
+    unit++
+  }
+  return unit === 0 ? `${Math.trunc(count)} B` : `${oneDecimal.format(value)} ${units[unit]}`
+}
+
+/** A speed, such as 2.3 MB/s, or empty when nothing moves. */
+export function rate(bytesPerSecond: number): string {
+  return bytesPerSecond > 0 ? `${bytes(bytesPerSecond)}/s` : ''
+}
+
+/** How long is left, such as 3 min 20 s, or empty when it can't be told. */
+export function remaining(transferred: number, total: number | null, bytesPerSecond: number): string {
+  if (total === null || bytesPerSecond <= 0 || transferred >= total) {
+    return ''
+  }
+  const seconds = (total - transferred) / bytesPerSecond
+  if (seconds >= 3600) {
+    return `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`
+  }
+  if (seconds >= 60) {
+    return `${Math.floor(seconds / 60)} min ${Math.floor(seconds % 60)} s`
+  }
+  return `${Math.max(1, Math.floor(seconds))} s`
+}
+
+/** A share from 0 to 100, kept inside that range. */
+export function clampPercent(value: number): number {
+  return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0
+}
+
+/** How much of a whole moved, from 0 to 100, or null while the whole isn't known. */
+export function percent(transferred: number, total: number | null): number | null {
+  return total !== null && total > 0 ? clampPercent((transferred / total) * 100) : null
+}
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+const absolute = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** A time as "3 minutes ago", for the tooltip of which absoluteTime gives the exact time. */
+export function relativeTime(date: Date, now = new Date()): string {
+  const seconds = Math.round((date.getTime() - now.getTime()) / 1000)
+  const size = Math.abs(seconds)
+  if (size < 60) {
+    return relative.format(seconds, 'second')
+  }
+  if (size < 3600) {
+    return relative.format(Math.round(seconds / 60), 'minute')
+  }
+  if (size < 86400) {
+    return relative.format(Math.round(seconds / 3600), 'hour')
+  }
+  return relative.format(Math.round(seconds / 86400), 'day')
+}
+
+export function absoluteTime(date: Date): string {
+  return absolute.format(date)
+}
+
+/** A long name shortened in its middle, so its end, the extension, stays visible: very-long-na…part2.zip. */
+export function middleTruncate(name: string, max = 64): string {
+  if (name.length <= max) {
+    return name
+  }
+  const dot = name.lastIndexOf('.')
+  const tail = Math.max(8, dot > 0 && name.length - dot <= 10 ? name.length - dot + 5 : 12)
+  const head = max - tail - 1
+  return `${name.slice(0, head)}…${name.slice(name.length - tail)}`
+}
+
+/** A file's extension in capitals, such as ISO, for its tile; FILE when it has none. */
+export function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.')
+  const extension = dot > 0 ? name.slice(dot + 1) : ''
+  return /^[a-z0-9]{1,4}$/i.test(extension) ? extension.toUpperCase() : 'FILE'
+}
+
+/** Where a job comes from, for its meta line: a link's host, or a storage location's name. */
+export function sourceOf(reference: string): string {
+  try {
+    const url = new URL(reference)
+    return url.host || url.protocol.replace(/:$/, '')
+  } catch {
+    return ''
+  }
+}
+
+/** A job's name: its one file's, or the last part of its link. */
+export function jobName(job: Pick<JobInfo, 'reference' | 'progress'>): string {
+  const files = job.progress.files
+  if (files.length === 1) {
+    return files[0]!.name
+  }
+  try {
+    const url = new URL(job.reference)
+    const path = decodeURIComponent(url.pathname.replace(/\/+$/, ''))
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    return name || url.host || job.reference
+  } catch {
+    return job.reference
+  }
+}
+
+/** A job's state, as the UI says it. */
+export function stateText(state: JobState): string {
+  return state === 'NeedsAttention' ? 'Needs attention' : state
+}
+
+export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
+
+/** The colour of a job's state: what it means for the user, never decoration. */
+export function stateTone(state: JobState): Tone {
+  switch (state) {
+    case 'Transferring':
+    case 'Preparing':
+    case 'Checking':
+    case 'Finishing':
+      return 'accent'
+    case 'Completed':
+    case 'Seeding':
+      return 'success'
+    case 'Failed':
+      return 'danger'
+    case 'NeedsAttention':
+      return 'warning'
+    default:
+      return 'neutral'
+  }
+}
+
+/** Whether a job moves bytes, or is about to. */
+export function isRunning(state: JobState): boolean {
+  return state === 'Preparing' || state === 'Checking' || state === 'Transferring' || state === 'NeedsAttention'
+}
+
+/** Whether a job's content is all there. */
+export function isDone(state: JobState): boolean {
+  return state === 'Completed' || state === 'Seeding'
+}

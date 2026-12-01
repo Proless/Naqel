@@ -1,0 +1,140 @@
+/*
+ * Naqel's design tokens: every colour, size, radius, shadow and duration the web UI uses. Components only ever use
+ * var(--…). Light is the default; [data-theme="dark"] on <html> switches to dark (see composables/useTheme.ts).
+ * From docs/guides/ui-design.md.
+ */
+:root {
+  /* Neutrals */
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f7f8fa; /* sidebar, toolbar, page */
+  --color-bg-muted: #eef0f3; /* hover, progress track */
+  --color-border: #e4e7ec;
+  --color-border-strong: #d0d5dd;
+  --color-text: #101828;
+  --color-text-muted: #475467;
+  --color-text-subtle: #667085;
+
+  /* Accent: one hue only */
+  --color-accent: #0e9f6e;
+  --color-accent-hover: #0b8a5f;
+  --color-accent-strong: #067a52; /* accent as text on light backgrounds, for contrast */
+  --color-accent-soft: #e7f6ef; /* selected nav item, soft badges */
+  --color-accent-text: #ffffff; /* text on accent */
+
+  /* Status: only for status */
+  --color-success: #079455;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #b54708;
+  --color-warning-icon: #f79009;
+  --color-warning-soft: #fffaeb;
+  --color-warning-border: #fedf89;
+  --color-danger: #d92d20;
+  --color-danger-soft: #fef3f2;
+  --color-info: #1570ef;
+  --color-info-soft: #eff8ff;
+
+  --color-tooltip-bg: #101828;
+  --color-tooltip-text: #f2f4f7;
+  --color-overlay: rgba(16, 24, 40, 0.45);
+
+  --color-focus-ring: color-mix(in srgb, var(--color-accent) 45%, transparent);
+
+  /* Typography */
+  --font-sans: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Spacing: a 4px scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Radius, shadows */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.14);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+
+  /* Layers */
+  --z-sticky: 10;
+  --z-dropdown: 50;
+  --z-overlay: 90;
+  --z-dialog: 100;
+  --z-toast: 200;
+
+  /* Layout */
+  --header-height: 56px;
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 64px;
+  --content-max-width: 1200px;
+  --control-sm: 32px;
+  --control-md: 36px;
+  --control-lg: 44px;
+  --row-height: 64px;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  /* Raised surfaces (cards, the header, dialogs) are lighter than the page in dark, as light shows depth there */
+  --color-bg: #121826;
+  --color-bg-subtle: #0c111d;
+  --color-bg-muted: #1d2433;
+  --color-border: #252d3d;
+  --color-border-strong: #333d52;
+  --color-text: #f2f4f7;
+  --color-text-muted: #a3acbd;
+  --color-text-subtle: #7d879b;
+
+  --color-accent: #2fbf8a;
+  --color-accent-hover: #4ccc9c;
+  --color-accent-strong: #4ccc9c;
+  --color-accent-soft: rgba(47, 191, 138, 0.14);
+  --color-accent-text: #04140d;
+
+  --color-success: #32d583;
+  --color-success-soft: rgba(18, 183, 106, 0.14);
+  --color-warning: #fdb022;
+  --color-warning-icon: #fdb022;
+  --color-warning-soft: rgba(247, 144, 9, 0.12);
+  --color-warning-border: rgba(247, 144, 9, 0.4);
+  --color-danger: #f97066;
+  --color-danger-soft: rgba(240, 68, 56, 0.14);
+  --color-info: #53b1fd;
+  --color-info-soft: rgba(46, 144, 250, 0.14);
+
+  --color-tooltip-bg: #f2f4f7;
+  --color-tooltip-text: #101828;
+  --color-overlay: rgba(0, 0, 0, 0.6);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
