@@ -99,11 +99,11 @@ curl localhost:5080/api/v1/jobs -H 'authorization: Bearer naqel_...'
 
 A forgotten password is reset by deleting `server-access.json` from the data folder while the server is stopped; that also forgets the API keys.
 
-To run the server in Docker, on Linux (amd64 or arm64), use the image each release publishes, `ghcr.io/proless/naqel-server` (none is released yet), or build it from the repository's root:
+To run the server in Docker, on Linux (amd64 or arm64), use the image each release publishes, `ghcr.io/proless/naqel` (none is released yet), or build it from the repository's root:
 
 ```bash
-docker build -t naqel-server .
-docker run -d --name naqel -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD='a long password' naqel-server
+docker build -t naqel .
+docker run -d --name naqel -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD='a long password' naqel
 ```
 
 Its data is in the `/data` volume. It runs as a user of its own (id 1654), not as root, so a folder mounted for its downloads must be writable by that user. The HTTP plugin isn't on NuGet yet, so the image brings it: install it through the API (`POST /api/v1/plugins/Naqel.Http.Plugin/install`) and restart the container. Behind a reverse proxy, which gives it HTTPS, add `-e ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, so it sees the clients' addresses. `tools/docker/smoke-server.sh` checks an image the way a user would.

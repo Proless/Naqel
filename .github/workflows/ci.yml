@@ -70,10 +70,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build the server's image
-        run: docker build --tag naqel-server:ci .
+        run: docker build --tag naqel:ci .
 
       - name: Run it and check it works
-        run: tools/docker/smoke-server.sh naqel-server:ci
+        run: tools/docker/smoke-server.sh naqel:ci
 
   # A tag also publishes the server's image to GitHub's container registry, for linux/amd64 and linux/arm64: tagged
   # with the version, and latest unless it's a prerelease
@@ -110,7 +110,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/naqel-server
+          images: ghcr.io/${{ github.repository_owner }}/naqel
           tags: type=semver,pattern={{version}}
           labels: |
             org.opencontainers.image.title=Naqel Server

@@ -4,10 +4,10 @@
 # downloads over HTTP into a mounted folder. The download is the server's own OpenAPI description, so nothing outside
 # is needed. Needs docker, curl and python3.
 #
-#   docker build -t naqel-server:dev . && tools/docker/smoke-server.sh naqel-server:dev
+#   docker build -t naqel:dev . && tools/docker/smoke-server.sh naqel:dev
 set -euo pipefail
 
-image="${1:-naqel-server:dev}"
+image="${1:-naqel:dev}"
 name="naqel-smoke-$$"
 password="smoke-password"
 downloads="$(mktemp -d)"

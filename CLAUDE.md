@@ -45,7 +45,7 @@ dotnet run --project samples/Naqel.Samples -- all
 dotnet run --project samples/Naqel.ConsoleHost -- <links> --to ./downloads
 dotnet run --project src/Naqel.Desktop -- [<links>] [--data <folder>] [--minimized]
 dotnet run --project src/Naqel.Server -- [--data <folder>] [--urls http://0.0.0.0:5080]
-docker build -t naqel-server:dev . && tools/docker/smoke-server.sh naqel-server:dev
+docker build -t naqel:dev . && tools/docker/smoke-server.sh naqel:dev
 dotnet pack plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 dotnet run --project samples/Naqel.ConsoleHost -- plugins install Naqel.Http.Plugin --source feed
 pwsh tools/Sync-PublicApi.ps1

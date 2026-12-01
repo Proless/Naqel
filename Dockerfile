@@ -1,7 +1,7 @@
 # Naqel Server: Naqel as a service, with its REST API and events, for Linux.
 #
-#   docker build -t naqel-server .
-#   docker run -d -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD=... naqel-server
+#   docker build -t naqel .
+#   docker run -d -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD=... naqel
 #
 # Its data (the database, plugins, keys and access) is in the /data volume. Jobs save only to the storage locations
 # set up on the server, so mount the folders it may use, such as /downloads, and add them as locations. The HTTP
