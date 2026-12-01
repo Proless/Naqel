@@ -1,0 +1,315 @@
+# Naqel software requirements specification
+
+- **Version:** 1.0, 2026-12-01
+- **Status:** living document: requirements are added and their status updated in the pull request that changes them
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+This document states what Naqel must do and how well, so that the design ([architecture](../architecture/app.md), [libraries](../architecture/libraries.md)), the decisions ([ADRs](../adr/README.md)) and the tests can be traced to a requirement. It's for the maintainer, contributors, and Claude working on the code.
+
+### 1.2 Scope
+
+Naqel (ناقل, "carrier") is a download and upload manager, in two implementations that share all their logic:
+
+- **Naqel Desktop**, complete on its own on Windows and Linux, which can also manage a Naqel Server;
+- **Naqel Server**, the same app as a self-hosted service with a REST API and a web UI, usually in Docker;
+
+and the .NET libraries they're built on, `Naqel.Core` and `Naqel.Http`, which anyone can use on their own. Later, an Android app manages a server.
+
+Out of scope: see section 7.
+
+### 1.3 Definitions
+
+| Term | Meaning |
+|---|---|
+| Source, target | Where a transfer reads from and writes to, such as an HTTP URL and a file |
+| Transfer | Bytes moving from a source to a target, with parts, retries, limits and checkpoints |
+| Job | What the user adds and the app manages: one or more transfers, or an external engine's work, with a state, limits and labels |
+| Engine | What runs jobs: Naqel's own engine over the libraries, or another one such as BitTorrent |
+| Resolver | Turns a reference (a link) into sources, further references or choices, or a destination into a target |
+| Storage location | A named place set up once to save to and read from, such as a folder, referred to as `location://name/` |
+| Plugin | A package that adds protocols, sites, storage kinds, engines, hooks or account providers |
+| Interaction | A question a plugin asks the user, such as a password, while its job waits |
+| Contracts | `INaqel`: every operation and event the UIs use, in-process or over the API |
+
+### 1.4 Conventions
+
+Each requirement has an ID (`FR-` functional, `NFR-` non-functional, then the area), a priority, a status and how it's verified.
+
+- **Priority:** **Must** (the product isn't usable without it), **Should** (expected; left out only for a reason), **Could** (wanted if it fits).
+- **Status:** **Done** (built and tested), **Partial** (some of it built), **Planned (phase N)** (the phase of the [architecture plan](../architecture/app.md#8-phases) it comes in).
+- **Verified by:** the test classes or scripts that check it; `—` where it's not built yet, and *by hand* where it can't be tested automatically.
+
+Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
+
+### 1.5 References
+
+- [The app's architecture](../architecture/app.md) and [the libraries' design](../architecture/libraries.md)
+- [Architecture decision records](../adr/README.md)
+- [Contributing](../../CONTRIBUTING.md), [development](../guides/development.md), [testing](../guides/testing.md), [deployment](../guides/deployment.md)
+
+## 2. Overall description
+
+### 2.1 Product perspective
+
+```
+ Naqel Desktop (Avalonia)        Naqel Server (REST API, SignalR, Vue web UI)      Android app (later)
+        │ in-process                     │ in-process                                     │ over the API
+        └────────────── Naqel.Contracts ─┴─────────────────────── Naqel.Client ──────────┘
+                              │
+            Naqel.Application · Naqel.Manager · Naqel.Data · plugins and engines
+                              │
+                     Naqel.Core · Naqel.Http (libraries, on NuGet)
+```
+
+### 2.2 Users
+
+| User | Needs |
+|---|---|
+| **The user** | One person, with one setup, on a desktop or managing a server: adds links, follows and controls downloads, sets up where files go, plugins, accounts and settings. There are no other users or roles. |
+| **Integrator** | Scripts and apps using the server's REST API, with an API key. |
+| **Plugin author** | Writes plugins against `Naqel.Plugins`, packs them for the catalog. |
+| **Library user** | A .NET developer using `Naqel.Core` and `Naqel.Http` without the app. |
+
+### 2.3 Operating environment
+
+- Desktop: Windows 10 1809 and later, and Linux desktops, on x64.
+- Server: Linux in Docker on amd64 and arm64; Windows and Linux as a program with .NET 10.
+- Web UI: current browsers; tested in Chromium.
+- Libraries: .NET Framework 4.6.2 and later, .NET Core 3.x, .NET 5 and later, Mono and Unity, through netstandard2.0, netstandard2.1 and net8.0.
+
+### 2.4 Constraints
+
+- No support for Apple's platforms ([ADR-0005](../adr/0005-windows-and-linux-only.md)).
+- Open source under the MIT license; dependencies must be compatible with it.
+- .NET 10 for the app, Node.js 24 to build the web UI.
+- The libraries keep the same API on every target framework, and depend on nothing beyond what netstandard lacks.
+
+### 2.5 Assumptions
+
+- The server is reached over a trusted network, or through a reverse proxy that gives it HTTPS.
+- Sites and services are reached in ways their terms allow; Naqel doesn't break DRM.
+
+## 3. Functional requirements
+
+### 3.1 Libraries (`Naqel.Core`, `Naqel.Http`)
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-LIB-01 | A transfer must move bytes from any source to any target through one engine, so downloads, uploads and copies between servers are the same operation. | Must | Done | `Naqel.Core.Tests` (Transfers) |
+| FR-LIB-02 | The engine must transfer in parallel parts, retry with backoff continuing a part where it stopped, time out responses and stalled reads, limit speed per transfer or shared, and report progress with every part. | Must | Done | `Naqel.Core.Tests` (Transfers, PropertyTests) |
+| FR-LIB-03 | A transfer must be able to continue after a restart from a checkpoint, only for the same content (identity, version, length). | Must | Done | `Naqel.Core.Tests` (Transfers, PropertyTests) |
+| FR-LIB-04 | A transfer should verify a checksum, and content that fails it must never appear under its real name. | Should | Done | `Naqel.Core.Tests` (Transfers) |
+| FR-LIB-05 | References must be resolved into sources and targets by resolvers the caller chooses, with no global registry ([ADR-0003](../adr/0003-resolvers-instead-of-a-url-registry.md)). | Must | Done | `Naqel.Core.Tests` (Transfers, Storage) |
+| FR-LIB-06 | Files, streams and HTTP(S) must be sources and targets; HTTP must use ranges, `If-Range`, the name from `Content-Disposition` and digests, and refuse compressed content. | Must | Done | `Naqel.Core.Tests` (Files, Streams, Http); soak test |
+| FR-LIB-07 | Uploads through sessions, such as Drive's or tus, should continue from what the server acknowledged (`ChunkedUploadTarget`). | Should | Done | `Naqel.Core.Tests` (Http) |
+| FR-LIB-08 | Drive-like storages should be one contract (`IStorage`) with ids and paths, and generic resolvers. | Should | Done | `Naqel.Core.Tests` (Storage) |
+| FR-LIB-09 | The speed limit and the number of connections should change while a transfer runs. | Should | Done | `Naqel.Core.Tests` (Transfers) |
+| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 10) | — |
+| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | Planned (phase 11) | — |
+
+### 3.2 Jobs and the queue
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-JOB-01 | The user must be able to add a job from a link, to a destination or the default one, with labels and limits. | Must | Done | `NaqelContractTests` (in-process and over the API) |
+| FR-JOB-02 | Jobs must wait in a queue and start as many at once as the settings allow. | Must | Done | `JobManagerTests` |
+| FR-JOB-03 | The user must be able to pause, resume, retry a failed job, and remove a job, optionally with its data. | Must | Done | `JobManagerTests`, `NaqelContractTests` |
+| FR-JOB-04 | A job must show its state, progress, speed, time left, files, and each file's parts. | Must | Done | `NaqelEngineTests`, `JobViewModelTests` |
+| FR-JOB-05 | The user should be able to change a job's speed limit and connections while it runs. | Should | Done | `NaqelEngineTests`, `NaqelContractTests` |
+| FR-JOB-06 | A link no engine or resolver handles must be refused when it's added, saying why. | Must | Done | `NaqelContractTests` |
+| FR-JOB-07 | The manager must offer a link to the engines first, then resolve it with the plugins' resolvers in order: site, format, protocol. | Must | Done | `JobManagerTests`, `PluginHostTests` |
+| FR-JOB-08 | Jobs, their labels, data and engines' state must survive a restart, and unfinished jobs continue ([ADR-0007](../adr/0007-sqlite-through-ef-core.md)). | Must | Done | `NaqelContractTests`, `DatabaseTests`, `NaqelEngineTests` |
+| FR-JOB-09 | Plugins should be able to follow every job's events, add completion steps and keep data on jobs. | Should | Done | `JobManagerTests` |
+
+### 3.3 Storage locations
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-LOC-01 | The user must be able to add and remove named storage locations of the kinds plugins offer, a folder built in, with their settings checked when added. | Must | Done | `NaqelContractTests`, `StorageLocationsTests` |
+| FR-LOC-02 | Jobs must read from and save to locations as `location://name/path`. | Must | Done | `StorageLocationsTests`, `NaqelContractTests` |
+| FR-LOC-03 | A location whose plugin is gone must stay listed as unavailable, and work again once the plugin is back, with its secrets. | Must | Done | `NaqelContractTests` |
+| FR-LOC-04 | The desktop app must allow any local file; the server must reach files only through its locations. | Must | Done | `NaqelContractTests`, `ServerTests` |
+
+### 3.4 Plugins
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-PLG-01 | The user must be able to search NuGet sources for plugins, see which are built for this Naqel, and install, update and remove them ([ADR-0006](../adr/0006-plugins-from-nuget-in-their-own-load-context.md)). | Must | Done | `PluginCatalogTests`, `NaqelContractTests` |
+| FR-PLG-02 | Changes to plugins must take effect on the next start, leaving a plugin whole when its files are in use. | Must | Done | `PluginCatalogTests` |
+| FR-PLG-03 | A plugin built for another contract version must be refused before its code runs; one that fails to load must be listed with the reason, and the others load. | Must | Done | `PluginHostTests` |
+| FR-PLG-04 | Plugins must be able to add resolvers (site, format, protocol), storage kinds, engines, observers, completion steps, account providers and settings. | Must | Done | `PluginHostTests` |
+| FR-PLG-05 | Each plugin must load in its own load context, sharing only Naqel's contracts. | Must | Done | `PluginHostTests` |
+| FR-PLG-06 | A plugin's settings must be described as data, shown and edited by every UI, checked, and kept encrypted when secret. | Must | Done | `NaqelContractTests`, `SettingEditorTests` |
+| FR-PLG-07 | Installing must refuse files that would land outside the plugin's folder. | Must | Done | `PluginCatalogTests` |
+| FR-PLG-08 | HTTP(S) must be available as a plugin (`Naqel.Http.Plugin`). | Must | Done | `HttpPluginTests`, smoke test |
+
+### 3.5 Accounts and questions
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-ACC-01 | The user must be able to sign in to services that account providers offer, list accounts and sign out. | Must | Done | `NaqelContractTests` |
+| FR-ACC-02 | Account secrets must be kept encrypted and survive a restart. | Must | Done | `NaqelContractTests` |
+| FR-INT-01 | A plugin must be able to ask the user (a secret, a choice, a confirmation, opening a page, a captcha) instead of failing; the job needs attention and keeps its place meanwhile. | Must | Done | `InteractionTests`, `NaqelContractTests` |
+| FR-INT-02 | Every UI must list the questions waiting and answer or decline them; answering one twice must fail as not found. | Must | Partial: desktop and API done; web UI in phase 7b | `NaqelContractTests`, `MainViewModelTests`, `ServerTests` |
+
+### 3.6 Settings and events
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-SET-01 | The user must be able to set the jobs at once, connections per job, an overall speed limit, the default destination and the catalog's sources, each checked. | Must | Done | `NaqelContractTests` |
+| FR-EVT-01 | Every change must be reported as an event: jobs, progress a few times a second, questions asked and ended, locations, accounts, plugins and settings. | Must | Done | `EventHubTests`, `NaqelContractTests` |
+| FR-EVT-02 | A subscription must hear every change from the moment it's made, in-process and over the API ([ADR-0010](../adr/0010-events-over-signalr.md)). | Must | Done | `ClientTests`, `ClientContractTests` |
+| FR-EVT-03 | A subscriber that falls behind must be told so (`FellBehind`), without holding up the others. | Must | Done | `EventHubTests` |
+| FR-EVT-04 | A subscriber that stops must end its subscription, on the server too. | Must | Done | `ClientTests` |
+
+### 3.7 Desktop app
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-DSK-01 | The desktop app must run Naqel in-process, complete without a server ([ADR-0004](../adr/0004-one-app-two-implementations.md)). | Must | Done | `MainViewModelTests`, `WindowTests` |
+| FR-DSK-02 | It must show the downloads with filters and counts, a job's details with files and parts, and its limits. | Must | Done | `MainViewModelTests`, `JobViewModelTests`, `WindowTests` |
+| FR-DSK-03 | It must manage locations, plugins, accounts and settings, and answer questions. | Must | Done | `MainViewModelTests`, `WindowTests` |
+| FR-DSK-04 | It must keep a tray icon: closing the window keeps the jobs going. | Must | Done | *by hand*; starting in the tray: `IntegrationTests` |
+| FR-DSK-05 | It must notify through the system (toasts on Windows, `notify-send` on Linux), and in the window while it's looked at. | Should | Done | `IntegrationTests`; `NAQEL_TOAST_SMOKE=1` |
+| FR-DSK-06 | One app must run per data folder; a second start hands its links to the first. | Must | Done | `IntegrationTests` |
+| FR-DSK-07 | It should start with the system, in the tray, when the user asks. | Should | Done | `IntegrationTests` |
+| FR-DSK-08 | It should open `magnet:` links and `.torrent` files when the user asks. | Should | Done | `IntegrationTests` |
+| FR-DSK-09 | It must manage a Naqel Server through `Naqel.Client`, one connection at a time with a switcher, checking versions. | Must | Planned (phase 8) | — |
+| FR-DSK-10 | Its windows must draw their own title bar, keeping the system's dragging and snapping. | Should | Done | `WindowTests`; *by hand* (snapping) |
+
+### 3.8 Server
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-SRV-01 | The server must run Naqel in-process on its data folder and offer every contract operation over HTTP. | Must | Done | `ServerTests`, `ClientContractTests` |
+| FR-SRV-02 | The API must be versioned under `/api/v1`, with `/api/info` outside the version saying the supported contract versions ([ADR-0009](../adr/0009-rest-api-with-problem-details.md)). | Must | Done | `ServerTests` |
+| FR-SRV-03 | Errors must be problem details carrying the contract's error code, with a fitting HTTP status, in production too. | Must | Done | `ServerTests` |
+| FR-SRV-04 | The API must be described by OpenAPI, served and written at build time, with an operation id per operation. | Must | Done | `ServerTests`; CI's check that it's current |
+| FR-SRV-05 | Without a password the server must be open and say so; with one, every endpoint but those needed to sign in must need a sign-in or an API key ([ADR-0011](../adr/0011-optional-password-and-api-keys.md)). | Must | Done | `AccessTests` |
+| FR-SRV-06 | The password must be settable, changeable (with the current one) and removable through the API, or fixed in the configuration. | Must | Done | `AccessTests` |
+| FR-SRV-07 | Signing in with the password must give the browser a cookie; a new password must end earlier sign-ins. | Must | Done | `AccessTests`, e2e `sign-in.spec.ts` |
+| FR-SRV-08 | The user must be able to make, list and remove API keys, shown only when made. | Must | Done | `AccessTests` |
+| FR-SRV-09 | The events must accept an API key as `access_token` for browsers. | Should | Done | `AccessTests` |
+| FR-SRV-10 | The server must be available as a Docker image for linux/amd64 and linux/arm64 ([ADR-0013](../adr/0013-docker-image-for-linux.md)). | Must | Done | `smoke-test.sh`; CI |
+| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 7c) | — |
+
+### 3.9 Client
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-CLI-01 | `Naqel.Client` must implement the contracts over a server's API, failing with the server's error codes, and with `Failed` when the server can't be reached or isn't Naqel. | Must | Done | `ClientContractTests`, `ClientTests` |
+| FR-CLI-02 | It must send an API key with every request and the events. | Must | Done | `ProtectedClientContractTests`, `AccessTests` |
+
+### 3.10 Web UI
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-WEB-01 | The server must serve the web UI at its address ([ADR-0012](../adr/0012-vue-web-ui-typed-from-openapi.md)). | Must | Done | `ServerTests`, e2e |
+| FR-WEB-02 | It must ask for the password when there's one and return the user where they were going; without one it must warn that the server is open. | Must | Done | e2e `sign-in.spec.ts`, `downloads.spec.ts` |
+| FR-WEB-03 | It must show the downloads live, with the desktop app's filters and counts, reconnecting on its own. | Must | Done | `jobs.test.ts`, e2e `downloads.spec.ts` |
+| FR-WEB-04 | It must add links and pause, resume, retry and remove downloads, and show a job's files, parts and limits. | Must | Planned (phase 7b) | — |
+| FR-WEB-05 | It must answer plugins' questions. | Must | Planned (phase 7b) | — |
+| FR-WEB-06 | It must manage locations, plugins, accounts and settings. | Must | Planned (phase 7c) | — |
+| FR-WEB-07 | It must manage the server's password and API keys. | Must | Planned (phase 7c) | — |
+| FR-WEB-08 | It should work on a phone's screen, in light and dark. | Should | Partial: light and dark done; phone screens not checked | *by hand* |
+
+### 3.11 Engines and later apps
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| FR-ENG-01 | BitTorrent must be available through an engine plugin on MonoTorrent ([ADR-0014](../adr/0014-monotorrent-as-first-external-engine.md)). | Must | Planned (phase 9) | — |
+| FR-ENG-02 | A `.torrent` file downloaded over HTTP should be taken over by the BitTorrent engine. | Should | Planned (phase 9) | — |
+| FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 12) | — |
+| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 11) | — |
+
+## 4. External interfaces
+
+| Interface | Description | Where |
+|---|---|---|
+| REST API | The contracts over HTTP, JSON as `NaqelJson` writes it | `/api/v1`, `/api/info`, described at `/api/openapi/v1.json`, checked in as `src/Server/Naqel.Web/openapi/naqel.json` |
+| Events | The contracts' events as a SignalR stream | `/api/v1/events`, method `Subscribe` |
+| Access | Signing in, the password and API keys | `/api/v1/auth` |
+| Plugin contract | `INaqelPlugin`, `IPluginRegistry` and the contracts a plugin implements; contract version `PluginContract.Version` | `src/App/Naqel.Plugins` |
+| Plugin packages | NuGet packages tagged `naqel-plugin` and `naqel-contract-N`, a manifest at the root, assemblies in `plugin/` | [libraries](../architecture/app.md#65-plugins-in-naqelplugins) |
+| Libraries | `Naqel.Core` and `Naqel.Http` on NuGet, their public API listed in `PublicAPI.*.txt` | `src/Libraries` |
+| Data folder | `naqel.db`, `plugins`, `plugin-data`, `keys`; on the server also `server-access.json`, `server-keys` | [deployment](../guides/deployment.md) |
+| Operating system | Tray, notifications, autostart, link handlers, one instance per data folder | `src/Desktop/Naqel.Desktop/Integration` |
+
+## 5. Non-functional requirements
+
+### 5.1 Platforms
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| NFR-PLT-01 | The desktop app and the server must run on Windows and Linux ([ADR-0005](../adr/0005-windows-and-linux-only.md)). | Must | Done | CI on both |
+| NFR-PLT-02 | The libraries must build for netstandard2.0, netstandard2.1 and net8.0 with the same API. | Must | Done | CI, incl. .NET Framework 4.8 on Windows |
+| NFR-PLT-03 | The server's image must run on amd64 and arm64. | Must | Done | CI builds both on tags; amd64 smoke-tested |
+
+### 5.2 Security
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| NFR-SEC-01 | Secrets (account tokens, secret settings, secret location settings) must never be kept or shown in plain text. | Must | Done | `NaqelContractTests` |
+| NFR-SEC-02 | Keys for secrets must be encrypted for the user on Windows; elsewhere the data folder must be private to Naqel's user. | Must | Done | *by design*; [deployment](../guides/deployment.md) |
+| NFR-SEC-03 | The server's password and API keys must be kept only as hashes (PBKDF2 for the password). | Must | Done | `AccessTests` |
+| NFR-SEC-04 | Guessing the password must be slowed: ten tries a minute per client address. | Must | Done | `AccessTests` |
+| NFR-SEC-05 | Plugins must be installed only by the user, from sources the user added; Naqel must never run a program without the user agreeing. | Must | Done | `PluginCatalogTests` |
+| NFR-SEC-06 | The server's container must not run as root. | Must | Done | *by design* (`deploy/docker/Dockerfile`) |
+| NFR-SEC-07 | Naqel must send nothing about the user anywhere: no telemetry. | Must | Done | *by design* |
+| NFR-SEC-08 | The web UI's sign-in cookie must be HTTP-only and same-site strict. | Must | Done | `AccessTests` |
+
+### 5.3 Reliability
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| NFR-REL-01 | A failure must never corrupt data already transferred; a resumed transfer must never splice different content. | Must | Done | `Naqel.Core.Tests` (PropertyTests) |
+| NFR-REL-02 | A crash or restart must lose at most progress since the last checkpoint. | Must | Done | `NaqelEngineTests`, `DatabaseTests` |
+| NFR-REL-03 | A failing plugin, observer or subscriber must not fail jobs or the app. | Must | Done | `JobManagerTests`, `PluginHostTests`, `EventHubTests` |
+| NFR-REL-04 | Long transfers must keep their guarantees over time, against real servers. | Should | Done | soak test |
+
+### 5.4 Performance
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| NFR-PRF-01 | Progress must reach the UIs a few times a second (every 500 ms by default), batched for all jobs that moved. | Must | Done | `NaqelContractTests` |
+| NFR-PRF-02 | The web UI's libraries should stay under 200 KB compressed, in a file browsers keep across versions. | Should | Done | the web UI's build |
+
+### 5.5 Compatibility
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| NFR-CMP-01 | A client must be able to tell which contract versions a server supports before using it; a breaking API change must be a new API version. | Must | Done | `ServerTests` |
+| NFR-CMP-02 | The libraries' public API must change only deliberately: every change shows in `PublicAPI.Unshipped.txt`. | Must | Done | the build (RS0016, RS0017) |
+| NFR-CMP-03 | Data folders must upgrade by themselves through migrations. | Must | Partial: migrations run at every start; no test upgrades an earlier schema yet | `DatabaseTests` (a new database) |
+
+### 5.6 Usability
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| NFR-USA-01 | Both UIs must follow the system's light or dark mode. | Should | Done | `WindowTests`; the web UI *by hand* |
+| NFR-USA-02 | A button must be enabled only when it has something to do. | Should | Done | `MainViewModelTests`, `JobViewModelTests` |
+| NFR-USA-03 | Errors must say why in words, not codes. | Must | Done | `NaqelContractTests`, `AccessTests` |
+
+### 5.7 Maintainability
+
+| ID | Requirement | Priority | Status | Verified by |
+|---|---|---|---|---|
+| NFR-MNT-01 | Warnings must fail the build; every public member must be documented. | Must | Done | the build |
+| NFR-MNT-02 | Behavior must be written once below the UIs; the UIs only present it ([ADR-0004](../adr/0004-one-app-two-implementations.md)). | Must | Done | review |
+| NFR-MNT-03 | Every change must come with tests, each proven able to fail. | Must | Done | review ([contributing](../../CONTRIBUTING.md)) |
+| NFR-MNT-04 | CI must build and test on Linux and Windows, and check the Docker image and the web UI. | Must | Done | `.github/workflows/ci.yml` |
+
+## 6. Verification
+
+Each requirement names how it's verified. The test projects and scripts are described in [testing](../guides/testing.md). A requirement whose status becomes Done must name at least one automated test, or say why it's checked *by hand*.
+
+## 7. Out of scope
+
+- Breaking DRM, or getting around a site's terms.
+- Processing files after a download, such as unpacking or converting.
+- Scheduling, such as time windows or limits by time of day.
+- More than one user, user accounts or roles.
+- Apple's platforms (macOS, iOS).
