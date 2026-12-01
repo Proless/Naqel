@@ -1,0 +1,11 @@
+# The image builds from the sources only: no build output, test results, history or local data
+**/bin/
+**/obj/
+**/TestResults/
+**/node_modules/
+.git/
+.vs/
+.vscode/
+artifacts/
+feed/
+src/Server/Naqel.Server/wwwroot/

@@ -9,7 +9,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\src\Naqel.Http\Naqel.Http.csproj" />
+		<ProjectReference Include="..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
 	</ItemGroup>
 
 </Project>

@@ -1,0 +1,402 @@
+# Naqel app architecture
+
+This is the plan for Naqel, the download and upload manager, and for how plugins extend it. Naqel comes in two implementations of the same app, which share all their logic:
+
+- **Naqel Desktop:** the complete app on one computer, working on its own. It can also connect to a Naqel Server and act as the UI for it.
+- **Naqel Server:** the same app as a self-hosted service, for a home server, a NAS or Docker, with a REST API and a web UI in the browser.
+
+Both are for one user with one setup: the server isn't a multi-user system, just the desktop app's counterpart for a machine without a screen.
+
+Naqel runs on Windows and Linux. Later, an Android app will manage and use a Naqel Server through its REST API. Apple's platforms, macOS and iOS, aren't supported.
+
+The libraries both build on, `Naqel.Core` and `Naqel.Http`, are described in [libraries.md](libraries.md). They stay usable on their own, without either app.
+
+The phases at the end say what's built and in which order the rest follows; sections 6.5 to 6.10 describe the parts built so far as they are. Many requirements come from the earlier Downloads Hub project and its requirements specification, which planned a server only. Here the desktop app is complete on its own, and the server is a second way to run the same app.
+
+## 1. Goals
+
+- **Many protocols:** HTTP first; FTP, SFTP, WebDAV, SMB, S3 and tus later. Each is generic, following its standard specification, and knows nothing about any site.
+- **Many sites and services:** cloud drives, file hosters, video, audio and podcast sites. Each is a plugin built on the protocols, and handles its own site: links, sign-in, API, and what content it offers.
+- **Many file types:** a plugin describes what its site delivers, such as video in several qualities, audio, or documents. The app sorts files by type and offers choices where a site has them.
+- **More engines than Naqel's own:** protocols that are hard to implement, such as BitTorrent, run in engines that Naqel manages through the same contract as its own engine.
+- **Storage locations:** places to save to, set up once and used by every engine and plugin: local folders, network shares, FTP, SFTP, WebDAV and cloud drives.
+- **Open for what comes later:** plugins can follow and take part in every job's life through hooks, so later features build on the core instead of changing it.
+- **One app, two ways to run it:** the desktop app and the server share everything but their UIs and what's specific to how they run, and the desktop app can manage a server as well as itself.
+- **An API for everyone:** the server's REST API offers the same operations as the UI, so other apps and automation can do what the user can.
+
+Out of scope: breaking DRM, processing files after a download, such as unpacking or converting, and scheduling, such as time windows or limits by time of day.
+
+## 2. Layers
+
+```
+ Naqel.Desktop ─────────── Avalonia UI, tray, OS integration          Naqel.Web ───── Vue.js web UI, in the browser
+     │                                                                     │  REST API and live updates
+ Naqel.Presentation ────── the desktop UI's view models               Naqel.Server ── REST API, SignalR, optional sign-in
+     │                                                                     │
+ Naqel.Contracts ───────── every operation and event ──────────────────────┘
+     │          implemented by
+     ├── Naqel.Application ── in-process: the desktop's own core, and the server's
+     │       │
+     │   Naqel.Manager ────── jobs, queue, routing, storage locations, hooks, accounts, the plugin host
+     │       │   one engine contract
+     │       ├── Naqel engine ─ adapter over Naqel.Core, with the site, format and protocol plugins
+     │       └── Other engines ── BitTorrent and others, each behind an adapter
+     │
+     └── Naqel.Client ─────── over the REST API: a server's core, for the desktop app's server connections
+```
+
+Each layer only uses the ones below it. A site plugin never handles bytes itself: it turns its links into sources and targets of the protocol and format plugins:
+
+```
+ Site and service plugins ── Dropbox, Google Drive, a file host, a video site, a podcast feed
+ Format plugins ──────────── HLS, DASH, M3U, RSS
+ Protocol plugins ────────── HTTP, FTP, SFTP, WebDAV, SMB, S3, tus
+ Naqel.Core ──────────────── the transfer engine; transfer, resolver and storage contracts
+```
+
+## 3. One app, two implementations
+
+### 3.1 What's shared
+
+Everything below the UIs is the same in the desktop app and the server: the operations, jobs, the queue, plugins, engines, storage locations, hooks, accounts and the job store. Only the UIs are written twice, each in the technology native to where it runs:
+
+- **One contract for everything the user can do.** `Naqel.Contracts` defines every operation, such as adding a link, pausing a job or setting a limit, and the events that report changes, such as progress or a job that needs attention. It has two implementations:
+  - `Naqel.Application`, which runs the app's core in-process: in the desktop app, and inside the server.
+  - `Naqel.Client`, which runs the same operations over the server's REST API and live updates.
+
+  The desktop UI uses only this contract, so it manages the desktop's own jobs or a server's without knowing which. The server's REST API is the same contract over HTTP, and the web UI uses only that API.
+- **Two native UIs.** The desktop app has a native desktop UI, built with Avalonia, for Windows and Linux. The server's web UI, `Naqel.Web`, is a Vue.js app in the browser. Neither wraps the other: the desktop app isn't a web view, and the web UI isn't a desktop app.
+- **Keeping the two UIs small.** All logic stays below them, so a feature's behavior is written once and each UI only presents it:
+  - **Desktop:** the desktop UI's view models live in `Naqel.Presentation`, which knows no UI framework. They can be tested without a window.
+  - **Web:** the web UI's TypeScript client is generated from the server's OpenAPI description, so a change to the API shows up as a type error in the web UI, not as a bug.
+  - **Both:** plugin settings, choices and requests for input are described as data, and each UI renders them. A plugin brings no UI code, and works in both UIs without changes.
+- **Host differences in a few options**, which each host gives `Naqel.Application` (`NaqelAppOptions`):
+  - the one data folder everything is kept in
+  - how secrets are encrypted (`ISecretProtector`)
+  - whether jobs may read and save local files anywhere (`LocalFiles`): yes on the desktop; on the server, only through its storage locations
+  - what the host builds in besides Naqel's own, registered like a plugin
+
+  Asking the user and notifications aren't host interfaces: they come from the contracts' events, so the desktop app shows them for a connected server's jobs the same way as for its own.
+
+### 3.2 Naqel Desktop
+
+- **Standalone:** the desktop app runs `Naqel.Application` and everything below it inside the app. There's no server to install and no sign-in. It's complete without a server.
+- **A native UI:** built with Avalonia on `Naqel.Presentation`, with one codebase for Windows and Linux. What differs by platform, such as registering for `magnet:` links, starting with the system and secure credential storage, sits behind small platform interfaces.
+- **Connecting to a server:** the desktop app can also connect to a Naqel Server through `Naqel.Client`, and then manages that server's jobs, storage locations, plugins and settings with the same desktop UI. It shows one connection at a time: "This computer" or one of the saved servers, picked with a connection switcher. When a server has a password, the desktop app signs in with it or an API key, and keeps that credential in the OS's secure storage.
+- **Native integration:**
+  - a tray icon
+  - starting with the system
+  - OS notifications, also for a connected server's jobs
+  - opening `magnet:` links and `.torrent` files, added to the computer or to the connected server
+  - native file and folder pickers for local paths
+  - a browser extension that hands over links
+- **Paths:** any local folder on this computer. On a connected server, that server's storage locations.
+- **Asking the user** happens right away, in a dialog, also for a connected server's jobs that need attention.
+
+### 3.3 Naqel Server
+
+- **The same app as a service:** the server runs `Naqel.Application`, and makes it reachable over a REST API with OpenAPI documentation, with live updates over SignalR. `Naqel.Client` is the typed .NET client for that API: the desktop app uses it, and so can other apps and tests.
+- **The web UI:** `Naqel.Web`, a Vue.js app with TypeScript, which the server serves to browsers, so it can be managed without the desktop app, such as from a phone. It talks to the same REST API and live updates as any other client, so the API always covers what the web UI can do.
+- **One user, optional sign-in:** like the desktop app, the server has one user and one setup. A password is optional. With one, the web UI asks for it, and the desktop app and other apps use it or an API key. Without one, anyone who can reach the server can use it, so the web UI says so, for a server that's reachable beyond a trusted network.
+- **Paths:** the server saves to the storage locations set up on it, which can be any of its folders.
+- **Running it:** usually as a Docker image, for Linux on amd64 and arm64; on Windows, it runs as a program. Data such as the database, plugins and settings lives in one data folder, a volume in Docker. HTTPS comes from a reverse proxy in front.
+- **Asking the user** doesn't block: a job that needs input, such as a password or a format choice, waits as "needs attention" until the user answers, in the web UI, the desktop app or through the API.
+
+### 3.4 Versions
+
+The desktop app and a server it connects to may be different versions. The REST API is versioned, the server says which versions of `Naqel.Contracts` it supports, and the desktop app tells the user when it can't manage a server that's too old or too new, instead of failing on single operations.
+
+### 3.5 Data
+
+- **The database** keeps jobs with their labels and plugin data, the engines' state for them, storage locations, accounts, settings and secrets, through EF Core with migrations: SQLite by default in both, and PostgreSQL as an option for the server later. Installed plugins are the plugins folder itself, so the database doesn't keep a second list of them.
+- **Credentials** are encrypted, never in plain text: account secrets, secret plugin settings and the secret settings of storage locations. By default with ASP.NET Core data protection, its keys in the data folder and, on Windows, encrypted for the user with DPAPI; the desktop app can switch to the OS's secure storage through `ISecretProtector`. A secret whose key is gone reads as missing, so its account asks to sign in again.
+- **Engine state:** an engine with its own resume data keeps it; the job store keeps which engine runs a job and the engine's id for it. Naqel's own engine keeps its checkpoints in the job store through `ICheckpointStore`.
+
+## 4. Projects
+
+| Project | Holds | Used by |
+|---|---|---|
+| `Naqel.Core` | The engine and the transfer and resolver contracts (exist). New: the storage contract with generic storage resolvers, and content kinds and choices | everything; a reusable library |
+| `Naqel.Http`, later `Naqel.Ftp`, `Naqel.Sftp`, `Naqel.WebDav`, `Naqel.Smb`, `Naqel.S3`, `Naqel.Tus` | Protocols | plugins, and other developers |
+| `Naqel.Hls`, later `Naqel.Dash`, `Naqel.Feeds` | Formats | site plugins |
+| `Naqel.Plugins` | The plugin contracts: registration and manifest, the engine contract, hooks, accounts, asking the user | plugins, and the manager |
+| `Naqel.Manager` | Jobs, queue, routing, storage locations, hooks, the plugin host and catalog, the adapter for Naqel's own engine | `Naqel.Application` |
+| `Naqel.Data` | The job store with EF Core, SQLite and PostgreSQL | `Naqel.Application` |
+| `Naqel.Contracts` | Every operation and event, with the data they carry | the desktop app, both implementations, the server's API, plugins |
+| `Naqel.Application` | The in-process implementation of `Naqel.Contracts`, and the interfaces each host implements | the desktop app, the server |
+| `Naqel.Client` | The implementation of `Naqel.Contracts` over the REST API | the desktop app, other apps, tests |
+| `Naqel.Presentation` | The desktop UI's view models, with no UI framework | the desktop app |
+| `Naqel.Desktop` | The desktop app: Avalonia UI, tray, OS integration, server connections | — |
+| `Naqel.Server` | ASP.NET Core: REST API, OpenAPI, SignalR, optional sign-in, serving the web UI | — |
+| `Naqel.Web` | The web UI: Vue.js with TypeScript, with a client generated from the OpenAPI description; built with npm into the server's static files | the server |
+
+This replaces the single `src/Naqel` app project planned before. The libraries stay free of a registry, as decided for the resolvers: the manager's plugin host is where plugins are found and ordered.
+
+## 5. Plugin kinds
+
+| Kind | Does | Contracts it implements |
+|---|---|---|
+| Protocol | Reads and writes by a standard protocol; resolves its URL schemes | `ITransferSource`, `ITransferTarget`, `ISourceResolver`, `ITargetResolver` |
+| Format | Turns a standard format into one source, such as an HLS playlist into its segments joined | `ISourceResolver`, often with `ConcatenatedSource` |
+| Storage service | A drive-like service: browse, list, describe, read, write, and optionally delete and move | `IStorage` (new); the generic storage resolvers do the resolving |
+| Site | Turns a site's links into what it offers: files, references to resolve further, or content with choices | `ISourceResolver`, with content kinds and choices (new) |
+| Engine | Runs jobs itself, for protocols such as BitTorrent | `ITransferEngine` (new) |
+| Hook | Follows job events, or adds a step when a job completes | `IJobObserver`, `ICompletionStep` (new) |
+| Account | Signs in to a service and keeps its credentials fresh | `IAccountProvider` (new) |
+
+One plugin package can bring several, such as a Dropbox plugin with a storage service and an account provider. Plugins run where the core runs: in the desktop app for its own jobs, and on the server for the server's. A desktop app connected to a server shows the server's plugins, not its own.
+
+## 6. Contracts
+
+The sketches show the shape; names and details are settled in each phase.
+
+### 6.1 Storage (in Naqel.Core)
+
+For drive-like services, so the UI can browse remote folders, storage locations can use any of them, and every drive gets the same resolvers and folder copies:
+
+```csharp
+public interface IStorage                           // one account on one service
+{
+    StorageCapabilities Capabilities { get; }       // ids, folders, case-insensitive paths, delete, move, trash, server-side copy
+    Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken);
+    IAsyncEnumerable<StorageItem> ListAsync(string folder, bool recursive, CancellationToken cancellationToken);
+    ITransferSource OpenRead(StorageItem file);
+    ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info);   // overwrite, rename or fail
+}
+
+public sealed record StorageItem(string Path, string? Id, string Name, bool IsFolder, long? Size, DateTimeOffset? Modified,
+    string? Version, IReadOnlyDictionary<string, string> Hashes);
+```
+
+- Optional operations, such as delete, move and server-side copy, are capabilities with their own small interfaces, so a service implements only what it can.
+- Items have an id as well as a path, for services such as Google Drive, which identify files by id, allow two files with the same name in one folder, and let a file sit in several folders. The design is checked against Google Drive before it's settled.
+- `StorageSourceResolver` and `StorageTargetResolver` resolve any storage's references, so a storage service plugin implements only listing, describing, reading and writing. Tests prove the contract against a fake storage service with ids, paths and case-insensitive names.
+- **Storage locations** in the manager are named, configured storages, such as "media" on an SMB server or "backups" in a Dropbox folder. A local folder is one too, through `FileStorage`, including a network share the OS has mounted. A location's name is the host of its references, such as `location://media/movies/`, so names are lowercase letters, digits and hyphens. `StorageLocations` resolves sources and targets in every location, so Naqel's engine uses them as resolvers; a reference to a location that's gone fails as `NotFound`, naming it. Phase 2 keeps locations in memory; the job store keeps them from phase 4 on.
+- **Deleting a job's data** goes through the same contracts: an unfinished file's target discards what it kept through its own abort, and a finished file is deleted when its storage can delete (`IStorageDelete`). A file written with `WriteMode.KeepBoth` may have another name than its path says, so it's kept, as are finished files outside a storage, such as in a plain `file:` folder.
+
+### 6.2 Content kinds and choices (in Naqel.Core)
+
+A site plugin says what it delivers before anything is downloaded:
+
+- **The kind of content:** video, audio, image, document, archive, software, or other. A generic protocol plugin, which knows no site, leaves it to be worked out from `SourceInfo.ContentType` and the name.
+- **Choices:** a third kind of resolver output next to `ResolvedSource` and `ResolvedReference`. It lists the variants, such as formats with quality, container, size and language, and opens the source for the one that's chosen. `Resolved` is a closed set in the core, so this kind is added there.
+- **Who chooses:** `Resolve` asks a chooser in the `ResolveContext`. The manager supplies one that applies the user's rules, such as "best quality up to 1080p", or asks the user.
+
+### 6.3 Engines (in Naqel.Plugins)
+
+The manager drives every engine through one contract, Naqel's own engine included. Phase 1 built it as follows:
+
+```csharp
+public interface ITransferEngine : IAsyncDisposable
+{
+    string Name { get; }                              // stable, such as "naqel"; kept with each job to find the engine again
+    EngineCapabilities Capabilities { get; }          // pause, limits per job and overall, deleting data, seeding
+    bool CanHandle(Uri reference);                    // magnet:, .torrent files, metalinks...
+    Task StartAsync(IEngineHost host, CancellationToken cancellationToken);   // start the engine or connect to it
+    Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken);
+    Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken);   // after a restart
+    Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken);
+}
+
+public interface IEngineHost
+{
+    void Report(string jobId, JobSnapshot snapshot);  // every change to a job, from any thread
+    IEngineState State { get; }                       // per-job text that survives a restart, such as checkpoints
+}
+
+public interface IEngineJob
+{
+    string Id { get; }                                // the engine's own id, which the job store keeps
+    JobSnapshot Snapshot { get; }                     // state, bytes, rates, files, peers, error
+    Task PauseAsync(CancellationToken cancellationToken);
+    Task ResumeAsync(CancellationToken cancellationToken);
+    Task RemoveAsync(bool deleteData, CancellationToken cancellationToken);
+    Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken);
+}
+```
+
+- **States:** queued, preparing, checking, transferring, needs attention, paused, finishing, seeding, completed, failed. The manager owns queued and finishing; engines report the rest. Errors use `TransferErrorKind`, so every engine's failures read the same.
+- **Reports and state:** an engine reports every change to a job through its host, and the manager keeps the latest; only state changes are saved. An engine without a store of its own, such as Naqel's, keeps what it needs to continue a job in the host's engine state, which the manager keeps in the job store. A reattached job comes back paused, and the manager resumes it when its turn comes.
+- **A job is not a transfer:** a torrent is many files and keeps seeding after it completes. The Naqel engine's adapter maps one job to one or more `TransferOperation`s, and its live controls (`SetMaxBytesPerSecond`, `SetMaxConnections`, per-part progress) to the job's.
+- **BitTorrent through MonoTorrent:** the first engine besides Naqel's own. MonoTorrent is MIT-licensed and runs in-process on every platform. The contract is fully async and allows engines in another process or container too, so adapters for programs such as qBittorrent could follow without changing it; such programs, under the GPL, would stay separate programs.
+- **Where files go:** an engine saves into a storage location the manager gives it. For an engine that can only write to its own folders, a completion step moves the result with a Naqel transfer (section 6.4).
+
+### 6.4 Hooks (in Naqel.Plugins and Naqel.Manager)
+
+Plugins can take part in a job's life without being an engine or a resolver. That keeps the core open for features that come later, which then build on these hooks instead of changing the contracts:
+
+- **Job events:** every change to a job is published, and plugins can subscribe: added, started, a new state, needs attention, completed, failed, removed. Observers run outside the job's own work, so a slow or failing observer never delays or fails a job.
+- **Completion steps:** steps that run after a job's content is complete and before the job counts as completed. The manager uses one itself, to move the result of an engine that writes only to its own folders into the job's storage location. A step can fail the job, or add to its data.
+- **Job data:** jobs carry labels and plugin data, kept in the job store, that plugins can set and read, so a feature can remember what it did with a job.
+- **Operations for plugins:** a plugin can use the operations of `Naqel.Contracts`, such as adding a job or copying a file to a storage location, through the plugin host, the same way the UI does.
+
+### 6.5 Plugins (in Naqel.Plugins)
+
+Phase 3 built it as follows:
+
+```csharp
+public interface INaqelPlugin
+{
+    void Register(IPluginRegistry registry, IPluginContext context);   // the context has the manifest, settings, accounts, a data folder
+}
+
+public interface IPluginRegistry
+{
+    void AddSourceResolver(ISourceResolver resolver, ResolverRole role);   // Site, Format or Protocol
+    void AddTargetResolver(ITargetResolver resolver, ResolverRole role);
+    void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create);
+    void AddEngine(ITransferEngine engine);
+    void AddObserver(IJobObserver observer);
+    void AddCompletionStep(ICompletionStep completionStep);
+    void AddAccountProvider(IAccountProvider provider);
+    void AddSettings(IReadOnlyList<SettingDefinition> settings);
+}
+```
+
+- **The manifest:** `naqel-plugin.json` says what a plugin is (id, name, version, main assembly) and which version of the plugin contracts it's built for (`PluginContract.Version`). The host reads it first and refuses a plugin built for another version without running its code.
+- **Loading:** `PluginHost` loads each plugin in its own `AssemblyLoadContext`: the plugin's assemblies come from its folder, so plugins can bring different versions of a library, but `Naqel.Core` and `Naqel.Plugins` always come from Naqel, even when a package carries its own copies. A plugin that can't load or fails to register is left out with a reason the UIs can show, and the others load. What the host builds in, such as local files and its storage locations, registers the same way, so it's ordered with the plugins.
+- **Order:** when several resolvers could take a link, the most specific wins: site ones first, then formats, then protocols, and within a role in the order they were registered. Engines from plugins are offered new jobs before Naqel's own.
+- **The catalog:** `PluginCatalog` searches NuGet sources, such as nuget.org or a folder of packages, for packages tagged `naqel-plugin`, and tells which are built for this Naqel (`naqel-contract-1`). A plugin package has its manifest at its root and its assemblies, with every library it uses, in a `plugin/` folder: the catalog installs one package, not a dependency graph. Installing refuses packages built for other contracts and files that would land outside the plugin's folder.
+- **Changes on the next start:** installs, updates and removals are staged and take effect when Naqel starts next, since a loaded plugin's files stay in use. Applying a change moves the old folder aside first, so a plugin whose files are still in use stays whole, and its change waits for a later start. A plugin's data folder stays when it's updated or removed.
+- **Naqel.Http as a plugin:** `Naqel.Http.Plugin` registers the HTTP resolvers as protocol resolvers, with a User-Agent setting. Its build output is a plugin folder, and `-p:PackPlugins=true` packs it in the catalog's layout.
+- **Settings:** a plugin describes its settings as data (`SettingDefinition`: key, title, kind, default, choices), and both UIs render them, so a plugin needs no UI code of its own, and its settings can be changed from the desktop app and the browser alike. Values come from an `ISettingsStore` over the definitions' defaults, and a plugin hears when one changes.
+- **Trust:** a plugin runs with Naqel's rights. Only the user installs plugins and engines, from sources the user added, and Naqel never downloads or starts an executable without the user agreeing.
+
+### 6.6 Accounts and asking the user (in Naqel.Plugins)
+
+- **Accounts:** `IAccountProvider` signs in to a service and hands out fresh credentials, such as the token function `BearerTokenHandler` takes. The manager's `Accounts` signs in through the providers, keeps each account's secrets, such as a refresh token, in an `ISecretStore`, and gives plugins tokens through `IAccounts`. Sign-ins that need a browser, such as OAuth, open it on the desktop, and use a redirect back to the web UI on the server.
+- **Asking the user:** a plugin can raise a request instead of failing: a password for a protected link, choosing a format, confirming an overwrite, opening a sign-in page, or a captcha the user solves themself. A request is data (`InteractionRequest`), so both UIs show it. Naqel's engine passes resolvers a `JobContext` in their `ResolveContext`, whose `IInteraction` asks about that job. The manager's `Interactions` keeps a request until a UI or the API answers it; the job needs attention meanwhile and keeps its place in the queue, and removing or pausing it stops the wait. Plugins never solve captchas themselves.
+- **Kept:** settings, secrets and accounts are in the database (section 3.5), encrypted where they're secret.
+
+### 6.7 Operations and events (in Naqel.Contracts and Naqel.Application)
+
+Phase 4 built them as follows:
+
+```csharp
+public interface INaqel
+{
+    IJobOperations Jobs { get; }                       // list, get, add, pause, resume, remove, limits, labels
+    ILocationOperations Locations { get; }             // list, the kinds of storage, add, remove
+    IInteractionOperations Interactions { get; }       // the questions waiting, and answering them
+    IAccountOperations Accounts { get; }               // accounts, the services, signing in and out
+    IPluginOperations Plugins { get; }                 // loaded, failed and pending plugins; search, install, remove; settings
+    ISettingsOperations Settings { get; }              // jobs at once, the speed limit, the default destination, the catalog's sources
+    Task<NaqelInfo> GetInfoAsync(CancellationToken cancellationToken = default);
+    IAsyncEnumerable<NaqelEvent> SubscribeAsync(CancellationToken cancellationToken = default);
+}
+```
+
+- **The data** is the plugin contracts' own where they describe it already, such as `JobInfo`, `InteractionRequest` and `SettingDefinition`, so a job looks the same to a plugin, a UI and the API. The rest are records of their own, such as `LocationInfo`, `PluginInfo` and `NaqelSettings`. `NaqelJson` is how all of it is written as JSON, for the server's API and its clients: camel case, enums by name, and absolute links as absolute, also ones made from a local path.
+- **Errors:** an operation that can't be done throws `NaqelException` with a code that says why: not found, already there, an invalid value, the wrong state, not supported, a link nothing handles. The server's API can map each code to an HTTP status, and `Naqel.Client` back to the same exception.
+- **Events:** one stream per subscriber, of jobs that changed, progress a few times a second for the jobs that moved, questions asked and ended, and locations, accounts, plugins or settings that changed. Each subscriber has a queue of its own; one that falls too far behind is told so (`FellBehind`), lists what it shows again and subscribes anew, while the others go on.
+- **`NaqelApp`** implements `INaqel` on the job manager, the plugin host and catalog, and the database, all in one data folder: `naqel.db`, `plugins`, `plugin-data` and `keys`. What it builds in registers like a plugin: a folder of this computer as a kind of storage location, the storage locations as site resolvers, and local files where the host allows them.
+- **Storage locations are kept** with their kind and settings, and made again on the next start through the plugin that offers their kind. A location whose plugin is gone stays listed as unavailable, and works again once its plugin is back.
+- **Checked before they're done:** settings against their definitions, a job's destination against the storage locations and whether local files are allowed, so a mistake fails the operation, not the job later.
+- **Operations for plugins** (section 6.4) come with the first plugin that needs them: a plugin would reference `Naqel.Contracts` and get `INaqel` from the plugin host.
+- **Connections:** a job that doesn't say how many connections it may use gets the setting's (4 by default), kept in its limits, so it shows and can be changed per job.
+- **Parts:** while a file of a job moves over several connections, `JobFile.Parts` has each part's range, bytes moved and state, so the UIs can show per-part progress.
+
+### 6.8 The desktop app (in Naqel.Presentation and Naqel.Desktop)
+
+Phase 5 built it as follows:
+
+- **View models** in `Naqel.Presentation`, on `INaqel` only and ReactiveUI (the System.Reactive flavour, with its source generators) and DynamicData, with no UI framework: the window (`MainViewModel`) with its sections for downloads, locations, plugins, accounts and settings, a job with its files and their parts, adding links, a plugin's questions and Naqel's own confirmations. They follow the events and list everything again after falling behind, so they show this computer's Naqel or a server's the same way. What they need from the desktop, `IDesktopServices`, is the UI thread, a folder picker, the browser and notifications. Each command says when it can run, from streams of the state it acts on, so a button is enabled only when it has something to do; the downloads are one live list that the filtered list, the counts and those buttons follow.
+- **Settings as inputs:** a plugin's settings and a storage kind's are shown by their definitions, as text, a hidden secret, a number, a switch or a choice. A secret is never shown back: its input says whether one is kept, and leaving it empty keeps it.
+- **The app** in `Naqel.Desktop` is Avalonia 12 with Semi.Avalonia's theme and Ursa's controls on it, in light and dark; the app's own styles use Semi's colors, so they follow both, and its icons are Semi's. It starts Naqel in-process on its data folder (Naqel's folder in the user's local application data, or `--data`), shows its window, and keeps a tray icon: closing the window hides it while the jobs go on, and the tray brings it back, pauses or resumes everything, or quits. Links on the command line open in the dialog for adding links.
+- **The downloads** show as cards: each with an icon colored by what its state means, a tag with its state, its progress with the share done, its speed and the time left, and a button to pause or resume it. The selected one's details below hold its files and their parts, its limits, and removing it.
+- **The side bar** is Ursa's `NavMenu`, on `MainViewModel.Navigation`: a group for the downloads with All, Active, Completed and Failed, each with how many downloads it has (`JobFilter` decides which), a group for managing locations, plugins and accounts, and the settings. The groups fold open and closed. The Collapse row at its foot folds the whole bar to its icons; folded, the group of what's shown is marked, as its entries don't show. The entry and the section shown follow each other, and links handed over show every download, so new ones aren't hidden by a filter.
+- **Every window is a `NaqelWindow`,** which draws its own title bar instead of the system's: the app's icon and the window's title, three areas for the window's own content (left, centre and right), and its own minimize, maximize and close buttons; its look is in `Themes/NaqelWindow.axaml`. The window keeps only the system's border, as one that keeps its title bar gets a title bar drawn over its own, and tells the system which parts are its title bar and its buttons, so dragging, double-clicking and snapping work as with any window. The content areas take the pointer only where they have content.
+- **Dialogs** are part of the window, not windows of their own: adding links, a plugin's question, and confirming before what can't be undone, such as deleting a job's files.
+- **One app per data folder:** the first start takes the folder's lock file and listens on a named pipe (a Unix socket on Linux) that only the same user can open. A second start hands its links to it and ends; the first shows its window with them in the dialog for adding links. That's also how a link or file the system opens with Naqel reaches a Naqel that runs.
+- **Starting with the system,** in the tray only (`--minimized`): a value under the user's Run key on Windows, an XDG autostart entry on Linux. It's switched in the settings, under This computer, through `IDesktopIntegration`, and the system's own entry is what says whether it's on.
+- **Magnet links and torrent files** open with Naqel when the user asks for it in the settings: the user's own file classes on Windows, where a choice made in Windows' settings still wins, and a desktop entry and the user's mimeapps.list on Linux. Turning it off removes only Naqel's entries. Until a plugin for BitTorrent is installed, such a link can't be added.
+- **Notifications** show in the window while the user looks at it, and through the system otherwise: toasts on Windows, under Naqel's own app id with its name and icon; `notify-send` on Linux. Where the system can't, they show in the window. On Windows the app targets `net10.0-windows10.0.19041.0` for the toasts; elsewhere it's `net10.0`.
+- **Tests:** the view models run on a real Naqel with a UI thread of the tests' own; the window renders headless through Skia, and its tests save screenshots of what they checked, including where a title bar's areas and buttons are and how the side bar folds. What the system does with the title bar, dragging, snapping and the buttons, can't be rendered headless; it was tried on Windows by hand, and is still to be tried on Linux. The integration writes to a temporary home folder and a registry key of the tests' own, and the Linux parts, being files, are tested on every system. A real toast is tested only when asked for, with `NAQEL_TOAST_SMOKE=1`.
+
+### 6.9 The server (in Naqel.Server)
+
+Phase 6a built its API as follows:
+
+- **Naqel as a service:** ASP.NET Core with minimal APIs, running `NaqelApp` for as long as the server runs: it starts before the server takes requests, and stops, pausing its jobs where they are, when the server stops. The data folder is `--data`, `NAQEL_DATA`, or Naqel Server's folder in the local application data. Local files are off: jobs save to and read from the server's storage locations only.
+- **The REST API** is the contracts, one endpoint per operation, under `/api/v1`: `jobs` (with `pause`, `resume`, `limits` and `labels` below a job), `locations` and `storage-kinds`, `interactions` (with `answer`), `accounts` (signing in to a service is `POST accounts/{service}`), `plugins` (with `catalog`, `install` and `settings`) and `settings`. `/api/info` stays outside the version, so a client of any version learns which contract versions a server supports before it uses one. The JSON is `NaqelJson`'s, so a client reads what it would read from the contracts themselves.
+- **Errors** are problem details, with the `NaqelErrorCode` as `code` and an HTTP status that fits it: 404 for not found, 409 for already there or the wrong state, 400 for an invalid value, 422 for a link nothing handles or what's not supported, and 500 for anything else. A request the API can't read, such as malformed JSON or a limit the contracts' records refuse, is an invalid value too.
+- **Events** are a SignalR stream: a client calls `Subscribe` on the hub at `/api/v1/events` and reads the contracts' events, with their `type`, until it stops. The stream starts with `null` once the subscription is in place, so a client knows from when on it hears every change. A subscriber that falls behind gets an error whose message starts with `FellBehind:`, as SignalR passes on only the messages of its own exceptions.
+- **The OpenAPI description** is at `/api/openapi/v1.json`, with an operation id for every operation, named after it, so the web UI's generated client reads like the contracts.
+- **Signing in** may ask the user, such as to open a sign-in page, so its request lasts until those questions are answered through `interactions`, from the web UI, the desktop app or another client.
+- **Tests** run the server in-process through `WebApplicationFactory` on a real `NaqelApp` in a temporary folder: a job from adding to removing, locations, settings, every error code's status, a question asked over the events and answered through the API while its job waits, and every operation in the OpenAPI description.
+
+Phase 6b built `Naqel.Client`:
+
+- **`NaqelClient`** implements `INaqel` on a server's address: each operation is a request to the REST API, and the events come from the hub, all subscriptions sharing one connection. The desktop app manages a server with it in phase 8.
+- **Errors** come back as the `NaqelException` the server threw, with its code and message. A server that can't be reached, and an answer that isn't Naqel's problem details, such as a proxy's 404 page, fail with `Failed` and say what happened.
+- **Subscribing starts at once,** as in-process: the client's operations wait until the server has its pending subscriptions in place, so a UI that subscribes and then acts hears what it changed. A reader that stops ends its stream on the server too. One that falls 10,000 events behind is told `FellBehind`, as in-process; losing the connection ends the events with `Failed`, and reconnecting is the UI's, in phase 8.
+- **No timeout of its own:** signing in lasts until the user answers, so requests end by their cancellation tokens. `NaqelClientOptions.CreateHandler` sends them through a handler of the caller's, such as a test server's; the events then come over server-sent events or long polling.
+- **The contract tests run twice:** `NaqelContractTests` holds the app's tests through the contracts; `NaqelAppTests` runs them in-process, and `ClientContractTests` through `NaqelClient` on a server with the same options. Running them over the API found that links made from a Linux path came back relative, so `NaqelJson` writes absolute links as such.
+
+Phase 6c built the server's optional password and its API keys:
+
+- **Open, or closed to all but who signs in:** without a password, anyone who reaches the server can use it. With one, every endpoint needs a sign-in or an API key, except what a client needs before it has one: `/api/info`, the OpenAPI description, and `/api/v1/auth` with signing in and out. A request without either is answered 401 with problem details, coded `Unauthorized`, a code added to the contracts for it; the events refuse it the same way.
+- **The password** is set, changed or removed through `PUT /api/v1/auth/password`, at least eight characters, and changing or removing it needs the current one. Or it's set in the configuration (`--password`, `NAQEL_PASSWORD`), as suits Docker; then the API can't change it. It's kept as a PBKDF2 hash in `server-access.json` in the data folder; deleting that file while the server is stopped resets a forgotten password, and forgets the API keys.
+- **The web UI signs in** with the password at `POST /api/v1/auth/sign-in`, for a cookie that's HTTP-only and same-site strict, lasts 30 days while it's used, and survives a restart, its keys being in the data folder's `server-keys`. A new password ends the sign-ins made with the old one, but the caller's own. Signing in is limited to ten tries a minute from one address.
+- **Apps use API keys:** made by a signed-in caller at `POST /api/v1/auth/keys` with a name, such as the app that uses it, shown in that answer only, and kept as a hash. They're sent as `Authorization: Bearer`; browsers, which can't send a header with WebSockets or server-sent events, may give the events hub the key as `access_token`. Removing a key ends it at once. `NaqelClientOptions.ApiKey` sends one with every request and the events; the desktop app will keep its own in the OS's secure storage, in phase 8.
+- **Tests:** the access tests go through opening and closing the server, signing in and out, changing and removing the password, a key on the API and the events, a password from the configuration, a restart, and the limit on signing in; the contract tests run a third time, on a server with a password through a client with an API key.
+
+Phase 6d built the Docker image:
+
+- **The `Dockerfile`** at the repository's root publishes the server for the image's platform, linux/amd64 or linux/arm64, onto ASP.NET Core's runtime image. The SDK runs on the building machine's own platform and nothing runs in the final stage, so an arm64 image, for a NAS or a Raspberry Pi, builds without emulation. Publishing for one platform keeps only its native SQLite.
+- **Running it:** as the image's `app` user, not root, on port 8080, with its data in the `/data` volume (`NAQEL_DATA`). Jobs save only to storage locations, so the folders it may use are mounted, such as `/downloads`, and added as locations. `NAQEL_PASSWORD` gives it a fixed password.
+- **The HTTP plugin** isn't on NuGet yet, so the image brings it, packed into a feed in `/app/feed` that's the catalog's first source until the user changes them, before nuget.org. The server takes these first sources from its configuration (`PluginSources`, such as `NAQEL_PLUGINSOURCES__0`).
+- **Behind a reverse proxy,** `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes it see the clients' addresses, which signing in is limited by, and that they came over HTTPS.
+- **Its log** has Naqel's own messages and ASP.NET Core's warnings, not every request (`appsettings.json`).
+- **Checked like a user would:** `deploy/docker/smoke-test.sh` runs the image with a password, checks it keeps others out, makes an API key, installs the HTTP plugin from the image's feed, restarts, and downloads the server's own OpenAPI description over HTTP into a mounted folder. CI builds the image and runs it on every push.
+
+### 6.10 The web UI (in Naqel.Web)
+
+Phase 7a built its frame:
+
+- **Vue 3 with TypeScript, Vite and Naive UI**, in light or dark as the system is. It's built into the server's `wwwroot` (`npm run build`), and the server serves it: its assets, named by their content, are kept for good; every other address that isn't the API's gets its page, which is never kept, so a new version shows at once. Like any web page it's open to anyone; what it shows comes from the API, which isn't. The libraries are a file of their own, about 180 KB compressed, so browsers keep them across versions of Naqel's own code.
+- **Typed from the API:** the server's build writes its OpenAPI description to `src/Server/Naqel.Web/openapi/naqel.json`, without starting Naqel, and `npm run generate` writes the TypeScript types from it, which `openapi-fetch` checks every request against. Both are checked in, so a change to the API shows in their diff, and CI fails while either is out of date. The description says what the server writes: numbers as numbers, as the server reads them strictly, links as strings, and sets as arrays. Properties with defaults are optional in it, as the same records are also requests, so the UI reads answers as complete.
+- **Signing in:** the UI starts by asking the server who may use it (`GET /api/v1/auth`). With a password and no sign-in, every address leads to the sign-in page, which goes on to where the user was going; a request turned away later, such as after the password changed elsewhere, leads there too. Without a password, every page warns that anyone who reaches the server can use it.
+- **The layout** has the desktop app's sections: the downloads, all, active, completed and failed, with how many each has, then locations, plugins and accounts, and the settings. Sections that come in 7b and 7c say so.
+- **The downloads** show as cards, as on the desktop: the name, the state coloured by what it means, the progress, the size, the speed and the time left. They follow the events over SignalR like the desktop's view models: subscribe, list everything once the subscription is in place, then apply the events, holding back those that come while the list loads; a lost connection is tried again, with the list loaded anew, and the header shows whether the UI is connected.
+- **Tests:** Vitest checks the formats and how the downloads follow the events. The browser tests (`src/Server/Naqel.Web/e2e`) run Playwright against the server's Docker image, one server open and one with a password, through `deploy/docker/e2e-web.sh`: a download added through the API shows, completes and goes away again without reloading, the side bar counts and filters it, and signing in with a wrong and a right password, a reload and signing out behave. They save screenshots, and CI runs them on every push.
+
+## 7. How a link becomes a job
+
+1. The user adds a link in the UI or through the API, the browser extension hands one over, or a site plugin hands over several. In the desktop app, it goes to this computer or to the connected server.
+2. The manager offers it to the engines: an engine that claims it, such as BitTorrent for a `magnet:` link, gets the job.
+3. Otherwise the plugins' ordered resolvers resolve it: files become sources, references resolve further, and choices go to the chooser.
+4. Each source, with a target in the chosen storage location, becomes a job on the Naqel engine.
+5. Jobs can chain: a site offers a `.torrent` file, the Naqel engine downloads it, and the BitTorrent engine takes over. When a job's content is complete, its completion steps run, and observers hear about each change.
+
+## 8. Phases
+
+Each phase is a few topic commits with tests, reviewed before the next starts. The desktop app comes first; the server follows, reusing everything below the UI.
+
+1. **Manager foundations (done).** `Naqel.Plugins` with the engine contract and the hooks; `Naqel.Manager` with jobs, the queue, routing, job events, completion steps and job data; the Naqel engine adapter. Tested with fake plugins and a fake engine, and driven from a small console host.
+2. **Storage (done).** `IStorage` and the generic storage resolvers in `Naqel.Core`, tested against a fake storage service; storage locations in the manager.
+3. **Plugin host (done).** The catalog with NuGet sources, manifests, a load context per plugin, ordering, plugin settings, accounts and asking the user. The protocol packages install and load as plugins.
+4. **Contracts, application and data (done).** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
+5. **Desktop (done).** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers. 5a built the view models and the window, the tray and the folder picker; 5b the system's own notifications, starting with the system, one app that takes over links from a second start, and opening `magnet:` links and `.torrent` files. Format choices come with content kinds in phase 10.
+6. **Server (done).** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image. 6a built the REST API, its errors, the events over SignalR and the OpenAPI description, 6b `Naqel.Client`, with the app's contract tests run against it as well as in-process, 6c the optional password and API keys, and 6d the Docker image (section 6.9).
+7. **Web UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server. 7a built the frame: the project, the typed client, serving it, signing in, the layout and the live downloads (section 6.10); 7b brings what's done with downloads, and 7c managing locations, plugins, accounts, settings and the server's access.
+8. **Desktop connected to a server.** Server connections and the connection switcher in the desktop app, through `Naqel.Client`, with version checks.
+9. **BitTorrent.** The MonoTorrent engine, including the chain from a `.torrent` file downloaded over HTTP.
+10. **Content with choices.** Content kinds and choices in `Naqel.Core`, `Naqel.Hls`, and a first site plugin that uses them. A podcast feed is a good first one: standard formats, no sign-in.
+11. **More protocols and services.** FTP, SFTP, WebDAV, SMB, S3 and tus, more site plugins, and the browser extension.
+12. **Android app.** An app that manages and uses a Naqel Server through its REST API, the way the desktop app does when connected to one.
+
+## 9. Decisions
+
+| Question | Decision |
+|---|---|
+| Desktop platforms and framework | Windows and Linux, with Avalonia; macOS isn't supported |
+| Mobile | Later, an Android app for a Naqel Server; iOS isn't supported |
+| Server UI | A Vue.js web app, not wrapped in a desktop shell, with Naive UI's components |
+| The desktop's own jobs and a server's | One connection at a time, with a switcher; no combined view |
+| Users | One user and one setup, on the desktop and the server; a password on the server is optional |
+| First engine besides Naqel's own | MonoTorrent, for BitTorrent |
+| Plugin distribution | A catalog that installs plugins from sources such as NuGet feeds |
+| Plugin isolation | Each plugin in its own `AssemblyLoadContext` |
+| Scheduling | Not a feature |
+| Features that come later | Built on hooks: job events, completion steps, job data and operations for plugins |

@@ -1,0 +1,19 @@
+<Project>
+
+	<!-- What every project under src shares, such as the version, the analyzers and the API docs -->
+	<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+	<!--
+		The plugins that come with Naqel, each built as a plugin folder the app loads, and packed with -p:PackPlugins=true
+		as what its plugin catalog installs. A plugin's API is the plugin contract it implements, so it keeps no list of
+		its own.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<TrackPublicApi>false</TrackPublicApi>
+		<!-- Published plugins come later; until then the solution's pack leaves them out -->
+		<IsPackable Condition="'$(PackPlugins)' != 'true'">false</IsPackable>
+	</PropertyGroup>
+
+</Project>

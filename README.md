@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server, a NAS or Docker. The desktop app works on its own, and can also connect to a Naqel Server and manage it. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent. Later, an Android app will manage a Naqel Server. macOS and iOS aren't supported.
 
-> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own on Windows and Linux, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database, and works with the system: a tray icon, its notifications, starting with it, and one app that takes the links. The server is being built: it runs Naqel as a service, with its operations as a REST API with an OpenAPI description and its events over SignalR, and `Naqel.Client` uses it from .NET the same way as Naqel in-process; it can have a password, with API keys for apps, and runs from a Docker image. Its web UI is being built: it signs in and shows the downloads as they happen; doing things with them and managing the server come next. [The architecture plan](docs/architecture.md) describes them and the order they'll be built in.
+> **Status:** in development. The .NET libraries Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own. The desktop app runs on its own on Windows and Linux, with downloads, storage locations, plugins from a catalog, accounts and settings, kept in a database, and works with the system: a tray icon, its notifications, starting with it, and one app that takes the links. The server is being built: it runs Naqel as a service, with its operations as a REST API with an OpenAPI description and its events over SignalR, and `Naqel.Client` uses it from .NET the same way as Naqel in-process; it can have a password, with API keys for apps, and runs from a Docker image. Its web UI is being built: it signs in and shows the downloads as they happen; doing things with them and managing the server come next. [The architecture plan](docs/architecture/app.md) describes them and the order they'll be built in.
 
 ## What Naqel will do
 
@@ -44,24 +44,24 @@ var result = await Transfer
     .RunAsync();
 ```
 
-They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything netstandard 2.0 and 2.1 cover. [The libraries' readme](src/README.md) shows how to use them, and [the design](docs/design.md) explains how they work. They aren't published to NuGet yet.
+They run on .NET 8 and later, .NET Framework 4.6.2 and later, and everything netstandard 2.0 and 2.1 cover. [The libraries' readme](src/Libraries/README.md) shows how to use them, and [the design](docs/architecture/libraries.md) explains how they work. They aren't published to NuGet yet.
 
 ## Repository
 
 | Path | What |
 |---|---|
-| `src/Naqel.Core`, `src/Naqel.Http` | The libraries |
-| `src/Naqel.Plugins`, `src/Naqel.Manager` | The app's plugin contracts, and its job manager with Naqel's own engine, the plugin host and the plugin catalog |
-| `src/Naqel.Contracts`, `src/Naqel.Application`, `src/Naqel.Data` | Everything the UIs can do and the events they hear, implemented in-process on the manager and a SQLite database |
-| `src/Naqel.Presentation`, `src/Naqel.Desktop` | The desktop app: its view models, and its Avalonia UI for Windows and Linux |
-| `src/Naqel.Web` | The server's web UI: Vue 3 with Naive UI, on a client typed from the server's OpenAPI description |
-| `src/Naqel.Server`, `src/Naqel.Client` | The server: Naqel as a service, with a REST API and its events over SignalR; and its .NET client, with the same operations as the app in-process |
-| `plugins/Naqel.Http.Plugin` | HTTP and HTTPS as a plugin for the app |
+| `src/Libraries/Naqel.Core`, `src/Libraries/Naqel.Http` | The libraries |
+| `src/App/Naqel.Plugins`, `src/App/Naqel.Manager` | The app's plugin contracts, and its job manager with Naqel's own engine, the plugin host and the plugin catalog |
+| `src/App/Naqel.Contracts`, `src/App/Naqel.Application`, `src/App/Naqel.Data` | Everything the UIs can do and the events they hear, implemented in-process on the manager and a SQLite database |
+| `src/Desktop/Naqel.Presentation`, `src/Desktop/Naqel.Desktop` | The desktop app: its view models, and its Avalonia UI for Windows and Linux |
+| `src/Server/Naqel.Web` | The server's web UI: Vue 3 with Naive UI, on a client typed from the server's OpenAPI description |
+| `src/Server/Naqel.Server`, `src/App/Naqel.Client` | The server: Naqel as a service, with a REST API and its events over SignalR; and its .NET client, with the same operations as the app in-process |
+| `src/Plugins/Naqel.Http.Plugin` | HTTP and HTTPS as a plugin for the app |
 | `samples/Naqel.Samples` | A console app that uses the libraries against real servers |
 | `samples/Naqel.ConsoleHost` | A console app that runs Naqel with real links through its contracts, on installed plugins |
 | `tests` | Unit and property-based tests of the libraries, the manager and the app, headless tests of the desktop window, and a soak test against real servers |
-| `docs/architecture.md` | The plan for the desktop app, the server and plugins |
-| `docs/design.md` | How the libraries work and why |
+| `docs/architecture/app.md` | The plan for the desktop app, the server and plugins |
+| `docs/architecture/libraries.md` | How the libraries work and why |
 
 ## Build and test
 
@@ -75,16 +75,16 @@ dotnet test
 To run the desktop app, which keeps its data in Naqel's folder in your local application data:
 
 ```bash
-dotnet run --project src/Naqel.Desktop
+dotnet run --project src/Desktop/Naqel.Desktop
 ```
 
 To run the server, which keeps its data in the folder given with `--data` (or `NAQEL_DATA`), and otherwise in Naqel Server's folder in your local application data:
 
 ```bash
-dotnet run --project src/Naqel.Server -- --data ./server-data --urls http://localhost:5080
+dotnet run --project src/Server/Naqel.Server -- --data ./server-data --urls http://localhost:5080
 ```
 
-Its web UI is at its address, once it's built into the server (`npm ci && npm run build` in `src/Naqel.Web`, with Node.js 24 or later; the Docker image has it built in). Its API is under `/api/v1`, described at `/api/openapi/v1.json`, and `/api/info` says which Naqel it is. It saves only to the storage locations set up on it, so add one before adding jobs:
+Its web UI is at its address, once it's built into the server (`npm ci && npm run build` in `src/Server/Naqel.Web`, with Node.js 24 or later; the Docker image has it built in). Its API is under `/api/v1`, described at `/api/openapi/v1.json`, and `/api/info` says which Naqel it is. It saves only to the storage locations set up on it, so add one before adding jobs:
 
 ```bash
 curl -X POST localhost:5080/api/v1/locations -H 'content-type: application/json' -d '{"name":"downloads","kind":"folder","settings":{"path":"/srv/downloads"}}'
@@ -103,22 +103,22 @@ A forgotten password is reset by deleting `server-access.json` from the data fol
 To run the server in Docker, on Linux (amd64 or arm64), use the image each release publishes, `ghcr.io/proless/naqel` (none is released yet), or build it from the repository's root:
 
 ```bash
-docker build -t naqel .
+docker build -f deploy/docker/Dockerfile -t naqel .
 docker run -d --name naqel -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD='a long password' naqel
 ```
 
-Its data is in the `/data` volume. It runs as a user of its own (id 1654), not as root, so a folder mounted for its downloads must be writable by that user. The HTTP plugin isn't on NuGet yet, so the image brings it: install it through the API (`POST /api/v1/plugins/Naqel.Http.Plugin/install`) and restart the container. Behind a reverse proxy, which gives it HTTPS, add `-e ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, so it sees the clients' addresses. `tools/docker/smoke-server.sh` checks an image the way a user would.
+Its data is in the `/data` volume. It runs as a user of its own (id 1654), not as root, so a folder mounted for its downloads must be writable by that user. The HTTP plugin isn't on NuGet yet, so the image brings it: install it through the API (`POST /api/v1/plugins/Naqel.Http.Plugin/install`) and restart the container. Behind a reverse proxy, which gives it HTTPS, add `-e ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, so it sees the clients' addresses. `deploy/docker/smoke-test.sh` checks an image the way a user would.
 
 Both start without plugins; HTTP links need the HTTP plugin, which isn't on NuGet yet. Pack it into a folder, add the folder as a plugin source in the settings, install it from the Plugins section, and restart Naqel (on the server, through the API's settings and plugins):
 
 ```bash
-dotnet pack plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
+dotnet pack src/Plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 ```
 
 Tests run on Microsoft.Testing.Platform, on .NET 10 against the net8.0 build and, on Windows, on .NET Framework 4.8 against the netstandard2.0 build. Besides examples, they include property-based tests (with CsCheck) that generate transfers with random faults and cancellations; a failure prints the seed to replay it. To test the netstandard2.1 build, which no current runtime picks by itself:
 
 ```bash
-dotnet test --project tests/Naqel.Core.Tests -f net10.0 -p:NaqelTarget=netstandard2.1
+dotnet test --project tests/Libraries/Naqel.Core.Tests -f net10.0 -p:NaqelTarget=netstandard2.1
 ```
 
 To collect code coverage:
@@ -127,10 +127,10 @@ To collect code coverage:
 dotnet test --coverage --coverage-output-format cobertura
 ```
 
-`tests/Naqel.Soak` runs transfers against real servers for a while (parallel, throttled, canceled and resumed, checksum-verified, uploaded, and with limits changed while running) and checks every result; it builds for .NET 10 and .NET Framework 4.8, in C# 9:
+`tests/Libraries/Naqel.Soak` runs transfers against real servers for a while (parallel, throttled, canceled and resumed, checksum-verified, uploaded, and with limits changed while running) and checks every result; it builds for .NET 10 and .NET Framework 4.8, in C# 9:
 
 ```bash
-dotnet run --project tests/Naqel.Soak -c Release -f net10.0 -- --minutes 10
+dotnet run --project tests/Libraries/Naqel.Soak -c Release -f net10.0 -- --minutes 10
 ```
 
 ## Samples

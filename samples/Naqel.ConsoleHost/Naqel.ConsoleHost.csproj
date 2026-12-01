@@ -10,7 +10,7 @@
 
 	<ItemGroup>
 		<!-- No Naqel.Http: HTTP comes through its plugin, which the catalog installs -->
-		<ProjectReference Include="..\..\src\Naqel.Application\Naqel.Application.csproj" />
+		<ProjectReference Include="..\..\src\App\Naqel.Application\Naqel.Application.csproj" />
 	</ItemGroup>
 
 </Project>
