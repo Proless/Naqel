@@ -1,0 +1,30 @@
+import type { Complete } from '../api/client'
+import type { components } from '../api/schema'
+
+export type PluginInfo = Complete<components['schemas']['PluginInfo']>
+export type PluginPackage = Complete<components['schemas']['PluginPackage']>
+
+/** Whether something waits for the server to start again: a plugin to install, update or remove. */
+export function restartNeeded(plugins: readonly PluginInfo[]): boolean {
+  return plugins.some((plugin) => plugin.status === 'Pending' || plugin.pendingRemoval || plugin.pendingVersion !== null)
+}
+
+/** What a plugin's badge says, if anything: what waits for a restart, or that it didn't load. */
+export function pluginBadge(plugin: PluginInfo): { label: string; color: 'warning' | 'error' | 'info' } | null {
+  if (plugin.pendingRemoval) return { label: 'Removed on restart', color: 'warning' }
+  if (plugin.pendingVersion !== null && plugin.status !== 'Pending') return { label: `Updates to ${plugin.pendingVersion} on restart`, color: 'info' }
+  if (plugin.status === 'Pending') return { label: 'Installs on restart', color: 'info' }
+  if (plugin.status === 'Failed') return { label: "Didn't load", color: 'error' }
+  return null
+}
+
+/**
+ * What can be done with a package the catalog found, against what's installed, as the desktop offers it: the version
+ * installed or coming isn't offered again, another version of one installed is an update, and a package not built
+ * for this Naqel can't be installed.
+ */
+export function packageAction(found: PluginPackage, installed: readonly PluginInfo[]): { label: 'Install' | 'Update' | 'Installed'; enabled: boolean } {
+  const plugin = installed.find((each) => each.id.toLowerCase() === found.id.toLowerCase())
+  const current = plugin !== undefined && (plugin.version === found.version || plugin.pendingVersion === found.version)
+  return { label: current ? 'Installed' : plugin ? 'Update' : 'Install', enabled: found.compatible && !current }
+}

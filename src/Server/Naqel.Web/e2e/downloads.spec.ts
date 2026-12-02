@@ -91,9 +91,9 @@ test('on a phone the side bar is a drawer', async ({ page }) => {
 })
 
 test('a section that comes later says so', async ({ page }) => {
-  await page.goto('/plugins')
+  await page.goto('/accounts')
 
-  await expect(page.getByRole('heading', { name: 'Plugins', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Accounts', level: 1 })).toBeVisible()
   await expect(page.getByText(/come to the web UI next/)).toBeVisible()
-  await expect(page).toHaveTitle('Plugins – Naqel')
+  await expect(page).toHaveTitle('Accounts – Naqel')
 })

@@ -25,6 +25,7 @@ declare module 'vue' {
     NoPasswordBanner: typeof import('./src/components/access/NoPasswordBanner.vue')['default']
     PageHeader: typeof import('./src/components/layout/PageHeader.vue')['default']
     PasswordInput: typeof import('./src/components/access/PasswordInput.vue')['default']
+    PluginSettings: typeof import('./src/components/plugins/PluginSettings.vue')['default']
     QuestionDialog: typeof import('./src/components/questions/QuestionDialog.vue')['default']
     RemoveDialog: typeof import('./src/components/downloads/RemoveDialog.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

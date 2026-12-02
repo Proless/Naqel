@@ -1,4 +1,4 @@
-/** The servers the tests run against, which tools/docker/e2e-web.sh starts. */
+/** The servers the tests run against, which deploy/docker/e2e-web.sh starts. */
 export const servers = {
   open: process.env.NAQEL_OPEN ?? 'http://localhost:8080',
   // Like open, for the tests that add, pause and remove downloads, so they don't change what the others see
@@ -6,6 +6,8 @@ export const servers = {
   protected: process.env.NAQEL_PROTECTED ?? 'http://localhost:8081',
   // A server without a password that a test gives one, so it's used by that test only
   fresh: process.env.NAQEL_FRESH ?? 'http://localhost:8082',
+  // A server without a password, with the HTTP plugin installed and loaded
+  plugins: process.env.NAQEL_PLUGINS ?? 'http://localhost:8084',
   password: process.env.NAQEL_PASSWORD ?? 'e2e-password',
   // Folders in the open server's container: one with a file in it, and one to save to
   input: '/e2e/in',
@@ -34,5 +36,15 @@ export async function ensureLocations(request: import('@playwright/test').APIReq
     if (!added.ok() && added.status() !== 409) {
       throw new Error(`Adding ${name} failed: ${added.status()} ${await added.text()}`)
     }
+  }
+}
+
+/** Makes the image's own feed the catalog's only source, so searching it needs nothing from the internet. */
+export async function feedOnly(request: import('@playwright/test').APIRequestContext): Promise<void> {
+  const settings = (await (await request.get('/api/v1/settings')).json()) as { pluginSources: string[] }
+  const sources = settings.pluginSources.filter((source) => source.startsWith('/'))
+  const saved = await request.put('/api/v1/settings', { data: { ...settings, pluginSources: sources } })
+  if (!saved.ok()) {
+    throw new Error(`Setting the plugin sources failed: ${saved.status()} ${await saved.text()}`)
   }
 }

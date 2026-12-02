@@ -213,7 +213,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-03 | It must show the downloads live, with the desktop app's filters and counts, every state's progress and details, reconnecting on its own. | Must | Done | `jobs.test.ts`, e2e `downloads.spec.ts`, `gallery.spec.ts` |
 | FR-WEB-04 | It must add links and pause, resume, retry and remove downloads, one at a time or several together, and show a job's files, parts, limits and labels, and change its limits and labels. | Must | Done | e2e `actions.spec.ts`; `actions.test.ts` |
 | FR-WEB-05 | It must answer plugins' questions. | Must | Done | e2e `actions.spec.ts` |
-| FR-WEB-06 | It must manage locations, plugins, accounts and settings. | Must | Partial: locations; plugins, accounts and settings in phase 7c | e2e `locations.spec.ts`; `locations.test.ts`, `settings.test.ts` |
+| FR-WEB-06 | It must manage locations, plugins, accounts and settings. | Must | Partial: locations and plugins; accounts and settings in phase 7c | e2e `locations.spec.ts`, `plugins.spec.ts`; `locations.test.ts`, `plugins.test.ts`, `settings.test.ts` |
 | FR-WEB-07 | It must manage the server's password and API keys. | Must | Partial: setting a password from the banner; changing it and API keys in phase 7c | e2e `password.spec.ts` |
 | FR-WEB-08 | It should work on a phone's screen, in light and dark, following the system until the user picks a theme. | Should | Done | e2e `downloads.spec.ts` (phone, theme) |
 | FR-WEB-09 | It should tell the user when a download finishes or fails, with a way to see it; failures stay until dismissed. | Should | Done | e2e `downloads.spec.ts` |

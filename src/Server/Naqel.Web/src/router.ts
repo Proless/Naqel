@@ -3,6 +3,7 @@ import DownloadsView from './views/DownloadsView.vue'
 import SignInView from './views/SignInView.vue'
 import ComingView from './views/ComingView.vue'
 import LocationsView from './views/LocationsView.vue'
+import PluginsView from './views/PluginsView.vue'
 import { jobFilters } from './lib/jobs'
 
 const filterTitles: Record<string, string> = { all: 'All downloads', active: 'Active', completed: 'Completed', failed: 'Failed' }
@@ -20,7 +21,7 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'Locations' } },
-  { path: '/plugins', name: 'plugins', component: ComingView, props: { title: 'Plugins' }, meta: { title: 'Plugins' } },
+  { path: '/plugins', name: 'plugins', component: PluginsView, meta: { title: 'Plugins' } },
   { path: '/accounts', name: 'accounts', component: ComingView, props: { title: 'Accounts' }, meta: { title: 'Accounts' } },
   { path: '/settings', name: 'settings', component: ComingView, props: { title: 'Settings' }, meta: { title: 'Settings' } },
   { path: '/:rest(.*)*', redirect: '/downloads/all' },

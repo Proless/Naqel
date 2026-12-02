@@ -1,0 +1,54 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { api, dataOf } from '../api/client'
+import type { NaqelEvent } from '../api/events'
+import { restartNeeded, type PluginInfo, type PluginPackage } from '../lib/plugins'
+import type { SettingValue } from '../lib/settings'
+
+/**
+ * The server's plugins: those installed, listed when they're first needed and again when the events say they changed,
+ * and what the catalog found. Installing and removing take effect when the server starts next.
+ */
+export const usePlugins = defineStore('plugins', () => {
+  const all = ref<PluginInfo[]>([])
+  const loaded = ref(false)
+  /** What the last search found, or null before searching. */
+  const found = ref<PluginPackage[] | null>(null)
+
+  async function load(): Promise<void> {
+    all.value = dataOf(await api.GET('/api/v1/plugins'))
+    loaded.value = true
+  }
+
+  const path = (pluginId: string) => ({ params: { path: { pluginId } } })
+
+  return {
+    all,
+    /** Those installed, not those built into Naqel, as the desktop shows them. */
+    installed: computed(() => all.value.filter((plugin) => !plugin.builtIn)),
+    restartNeeded: computed(() => restartNeeded(all.value)),
+    loaded,
+    found,
+    load,
+    take(event: NaqelEvent | null): void {
+      if (loaded.value && (event === null || event.type === 'plugins')) {
+        void load().catch(() => undefined)
+      }
+    },
+    async search(query: string): Promise<void> {
+      found.value = dataOf(await api.GET('/api/v1/plugins/catalog', { params: { query: { query } } }))
+    },
+    async install(pluginId: string, version: string): Promise<void> {
+      await api.POST('/api/v1/plugins/{pluginId}/install', { params: { path: { pluginId }, query: { version } } })
+    },
+    async remove(pluginId: string): Promise<void> {
+      await api.DELETE('/api/v1/plugins/{pluginId}', path(pluginId))
+    },
+    async settings(pluginId: string): Promise<SettingValue[]> {
+      return dataOf(await api.GET('/api/v1/plugins/{pluginId}/settings', path(pluginId)))
+    },
+    async setSetting(pluginId: string, key: string, value: string | null): Promise<void> {
+      await api.PUT('/api/v1/plugins/{pluginId}/settings/{key}', { params: { path: { pluginId, key } }, body: { value } })
+    },
+  }
+})

@@ -21,7 +21,7 @@ Then open `http://<host>:8080`.
 
 1. **The password:** without one, anyone who can reach the server can use it, and the web UI warns about it. Set `NAQEL_PASSWORD`, which can't be changed through the API, or leave it out and set one through the API (`PUT /api/v1/auth/password`), where it can be changed later.
 2. **A storage location:** the server saves only to its locations. Mount the folders it may use, such as `/downloads`, and add each as a location in the web UI's *Locations*, a folder with its path inside the container, or through the API as below.
-3. **The HTTP plugin:** the image brings it in a feed of its own, the catalog's first source. Install it (`POST /api/v1/plugins/Naqel.Http.Plugin/install`) and restart the container; plugins change on the next start.
+3. **The HTTP plugin:** the image brings it in a feed of its own, the catalog's first source. Install it from the web UI's *Plugins* (or `POST /api/v1/plugins/Naqel.Http.Plugin/install`) and restart the container; plugins change on the next start.
 
 ```bash
 curl -X POST localhost:8080/api/v1/locations -H 'content-type: application/json' -H 'authorization: Bearer naqel_…' \

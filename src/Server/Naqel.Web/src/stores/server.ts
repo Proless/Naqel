@@ -4,6 +4,7 @@ import { api, dataOf, onUnauthorized, type AccessInfo, type NaqelInfo } from '..
 import { followEvents, type EventsStatus } from '../api/events'
 import { useDownloads } from './downloads'
 import { useLocations } from './locations'
+import { usePlugins } from './plugins'
 import { useQuestions } from './questions'
 import { useToast } from '@nuxt/ui/composables'
 import { jobName } from '../lib/format'
@@ -33,7 +34,7 @@ export const useServer = defineStore('server', () => {
     const downloads = useDownloads()
     const questions = useQuestions()
     // The other sections list what they show when they're first opened, and again when it changes
-    const sections = [useLocations()]
+    const sections = [useLocations(), usePlugins()]
     const toast = useToast()
     stopFollowing?.()
     stopFollowing = followEvents({
