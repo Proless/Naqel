@@ -12,10 +12,12 @@ import { copyText } from '../lib/clipboard'
 import { describeSettings, writeModes, type LocationInfo } from '../lib/locations'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
+import { useSettings } from '../stores/settings'
 
 // The server's storage locations: the places downloads save to, set up once by name, as the desktop's Locations
 const locations = useLocations()
 const server = useServer()
+const settings = useSettings()
 const toast = useToast()
 
 const error = ref<string | null>(null)
@@ -39,8 +41,22 @@ const adding = ref(false)
 const removing = ref<LocationInfo | null>(null)
 const removeOpen = ref(false)
 
+// Where downloads go when they're added without saying, as Settings has it
+async function makeDefault(location: LocationInfo): Promise<void> {
+  if (!settings.current) return
+  try {
+    await settings.save({ ...settings.current, defaultDestination: location.uri })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `Downloads go to ${location.name} by default` })
+  } catch (failure) {
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: "Couldn't make it the default", description: failure instanceof NaqelError ? failure.message : String(failure) })
+  }
+}
+
 function menu(location: LocationInfo): DropdownMenuItem[] {
   return [
+    ...(location.uri === server.defaultDestination || !location.available
+      ? []
+      : [{ label: 'Make default', icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),
     {
       label: 'Copy link',
       icon: 'i-lucide-copy',

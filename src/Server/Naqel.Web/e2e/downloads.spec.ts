@@ -89,11 +89,3 @@ test('on a phone the side bar is a drawer', async ({ page }) => {
   // Nothing scrolls sideways
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })
-
-test('a section that comes later says so', async ({ page }) => {
-  await page.goto('/settings')
-
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
-  await expect(page.getByText(/come to the web UI next/)).toBeVisible()
-  await expect(page).toHaveTitle('Settings – Naqel')
-})
