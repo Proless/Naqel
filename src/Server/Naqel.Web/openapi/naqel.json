@@ -1027,7 +1027,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its name: letters, digits, dots, dashes and underscores"
+            "description": "Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit"
           },
           "kind": {
             "type": "string",

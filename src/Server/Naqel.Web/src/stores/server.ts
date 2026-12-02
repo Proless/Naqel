@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api, dataOf, onUnauthorized, type AccessInfo, type NaqelInfo } from '../api/client'
 import { followEvents, type EventsStatus } from '../api/events'
 import { useDownloads } from './downloads'
+import { useLocations } from './locations'
 import { useQuestions } from './questions'
 import { useToast } from '@nuxt/ui/composables'
 import { jobName } from '../lib/format'
@@ -31,11 +32,14 @@ export const useServer = defineStore('server', () => {
   function follow(): void {
     const downloads = useDownloads()
     const questions = useQuestions()
+    // The other sections list what they show when they're first opened, and again when it changes
+    const sections = [useLocations()]
     const toast = useToast()
     stopFollowing?.()
     stopFollowing = followEvents({
       onEvent(event) {
         questions.take(event)
+        sections.forEach((section) => section.take(event))
         const ended = downloads.take(event)
         if (ended && router) {
           const name = jobName(ended.job)
@@ -68,6 +72,8 @@ export const useServer = defineStore('server', () => {
         const [jobs, waiting] = await Promise.all([api.GET('/api/v1/jobs'), api.GET('/api/v1/interactions'), loadSettings()])
         downloads.reset(dataOf(jobs))
         questions.reset(dataOf(waiting))
+        // What the other sections show may have changed while the connection was lost
+        sections.forEach((section) => section.take(null))
       },
       onStatus: (value) => (status.value = value),
       onUnauthorized: () => void signedOut(),

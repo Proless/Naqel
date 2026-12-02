@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import PasswordInput from '../access/PasswordInput.vue'
+import type { SettingDraft } from '../../lib/settings'
+
+// A setting a plugin or a kind of storage defines, edited as its kind asks: text, a secret, a whole number, on or off,
+// or one of its choices. The error is the form's to show, after the field is left or the form sent.
+const props = defineProps<{ draft: SettingDraft; error?: string | null }>()
+const emit = defineEmits<{ blur: [] }>()
+const value = defineModel<string>({ required: true })
+
+const definition = computed(() => props.draft.definition)
+const on = computed({ get: () => value.value === 'true', set: (checked: boolean) => (value.value = checked ? 'true' : 'false') })
+const placeholder = computed(() =>
+  definition.value.kind === 'Secret' && props.draft.isSet ? 'Kept; type to replace' : (definition.value.default ?? undefined),
+)
+</script>
+
+<template>
+  <USwitch
+    v-if="definition.kind === 'Boolean'"
+    v-model="on"
+    :label="definition.title"
+    :description="definition.description ?? undefined"
+  />
+  <UFormField
+    v-else
+    :label="definition.title"
+    :required="definition.required"
+    :help="definition.description ?? undefined"
+    :error="error ?? undefined"
+  >
+    <PasswordInput v-if="definition.kind === 'Secret'" v-model="value" autocomplete="off" :placeholder="placeholder" @blur="emit('blur')" />
+    <USelect v-else-if="definition.kind === 'Choice'" v-model="value" :items="definition.choices" class="w-full" @blur="emit('blur')" />
+    <UInput
+      v-else
+      v-model="value"
+      :inputmode="definition.kind === 'Number' ? 'numeric' : undefined"
+      :placeholder="placeholder"
+      class="w-full"
+      @blur="emit('blur')"
+    />
+  </UFormField>
+</template>

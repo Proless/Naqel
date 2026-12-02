@@ -55,7 +55,7 @@ public sealed record LocationInfo(string Name, string Kind, Uri Uri)
 /// <summary>
 /// A storage location to add.
 /// </summary>
-/// <param name="Name">Its name: letters, digits, dots, dashes and underscores</param>
+/// <param name="Name">Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit</param>
 /// <param name="Kind">The kind of storage, one of <see cref="ILocationOperations.ListKindsAsync"/></param>
 public sealed record AddLocationRequest(string Name, string Kind)
 {
