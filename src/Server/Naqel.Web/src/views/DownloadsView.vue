@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
 import { useActiveElement, useLocalStorage, useMagicKeys, whenever } from '@vueuse/core'
-import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { NaqelError, type JobInfo } from '../api/client'
 import AddBar from '../components/downloads/AddBar.vue'
@@ -11,7 +11,6 @@ import DownloadList from '../components/downloads/DownloadList.vue'
 import DownloadToolbar from '../components/downloads/DownloadToolbar.vue'
 import RemoveDialog from '../components/downloads/RemoveDialog.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
-import QuestionDialog from '../components/questions/QuestionDialog.vue'
 import { arrange, canPause, canResume, type JobSort } from '../lib/actions'
 import { copyText } from '../lib/clipboard'
 import { bytes } from '../lib/format'
@@ -110,10 +109,9 @@ function openDetails(job: JobInfo): void {
   detailsOpen.value = true
 }
 
-const questionDialog = useTemplateRef<InstanceType<typeof QuestionDialog>>('question')
 function answer(job: JobInfo): void {
   const question = questions.forJob(job.id)
-  if (question) questionDialog.value?.ask(question.id)
+  if (question) questions.ask(question.id)
 }
 </script>
 
@@ -162,5 +160,4 @@ function answer(job: JobInfo): void {
   <AddDownloadDialog v-model:open="adding" :links="pasted" />
   <RemoveDialog v-model:open="removeOpen" :jobs="removing" :key="removeDeleting ? 'delete' : 'keep'" :delete-data="removeDeleting" @remove="remove" />
   <DownloadDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" />
-  <QuestionDialog ref="question" />
 </template>
