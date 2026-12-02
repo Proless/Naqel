@@ -10,10 +10,12 @@ import PageHeader from '../components/layout/PageHeader.vue'
 import PluginSettings from '../components/plugins/PluginSettings.vue'
 import { packageAction, pluginBadge, type PluginInfo, type PluginPackage } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
+import { useServer } from '../stores/server'
 
 // The server's plugins, as the desktop's Plugins: those installed, with their settings, and the catalog that installs
 // more from the plugin sources in Settings. Installing, updating and removing take effect when the server starts next.
 const plugins = usePlugins()
+const server = useServer()
 const toast = useToast()
 
 const error = ref<string | null>(null)
@@ -95,8 +97,8 @@ async function install(found: PluginPackage): Promise<void> {
       color="info"
       variant="subtle"
       icon="i-lucide-refresh-cw"
-      title="Restart the server to finish"
-      description="Plugins install, update and go away when the server starts next."
+      :title="server.access?.desktop ? 'Restart Naqel to finish' : 'Restart the server to finish'"
+      :description="server.access?.desktop ? 'Plugins install, update and go away when Naqel starts next: quit it from the tray, and start it again.' : 'Plugins install, update and go away when the server starts next.'"
       class="mb-6"
       data-testid="restart-needed"
     />

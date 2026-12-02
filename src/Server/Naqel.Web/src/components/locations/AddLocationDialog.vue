@@ -5,6 +5,7 @@ import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
 import { locationNameError, writeModes, type WriteMode } from '../../lib/locations'
 import { draftOf, settingError, valuesOf, type SettingDraft } from '../../lib/settings'
+import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 
@@ -13,6 +14,7 @@ import { useServer } from '../../stores/server'
 const open = defineModel<boolean>('open', { default: false })
 const locations = useLocations()
 const server = useServer()
+const desktop = useDesktop()
 const toast = useToast()
 
 const name = ref('')
@@ -44,6 +46,16 @@ function showSettings(): void {
     ),
   )
   errors.value.settings = {}
+}
+
+// In the desktop app, a folder's path can be picked
+const browses = (draft: SettingDraft) => desktop.available && kind.value === 'folder' && draft.definition.key === 'path'
+async function browse(draft: SettingDraft): Promise<void> {
+  const folder = await desktop.pickFolder(draft.definition.title).catch(() => null)
+  if (folder) {
+    draft.value = folder.path
+    checkSetting(draft)
+  }
 }
 
 function checkName(): boolean {
@@ -86,14 +98,10 @@ async function add(): Promise<void> {
         <UFormField v-if="kindChoices.length > 1" label="Kind">
           <USelect v-model="kind" :items="kindChoices" class="w-full" />
         </UFormField>
-        <SettingField
-          v-for="draft in drafts"
-          :key="draft.definition.key"
-          v-model="draft.value"
-          :draft="draft"
-          :error="errors.settings[draft.definition.key]"
-          @blur="draft.value && checkSetting(draft)"
-        />
+        <template v-for="draft in drafts" :key="draft.definition.key">
+          <SettingField v-model="draft.value" :draft="draft" :error="errors.settings[draft.definition.key]" @blur="draft.value && checkSetting(draft)" />
+          <UButton v-if="browses(draft)" color="neutral" variant="outline" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">Choose a folder…</UButton>
+        </template>
         <URadioGroup v-model="mode" :items="writeModes" legend="When a file is already there" />
         <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
       </form>

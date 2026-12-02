@@ -15,6 +15,7 @@ import { arrange, canPause, canResume, type JobSort } from '../lib/actions'
 import { copyText } from '../lib/clipboard'
 import { bytes } from '../lib/format'
 import { totalSize, type JobFilter } from '../lib/jobs'
+import { useDesktop } from '../stores/desktop'
 import { useDownloads } from '../stores/downloads'
 import { useQuestions } from '../stores/questions'
 import { useServer } from '../stores/server'
@@ -65,6 +66,16 @@ const keys = useMagicKeys()
 const active = useActiveElement()
 const typing = computed(() => ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.value?.tagName ?? '') || active.value?.isContentEditable === true)
 whenever(() => keys.n?.value === true && !typing.value && !adding.value, () => add())
+// Links the desktop app was handed, such as a magnet link the system opened it with
+const desktop = useDesktop()
+watch(
+  () => desktop.handedOver,
+  (links) => {
+    if (!links) return
+    add((desktop.takeLinks() ?? []).join('\n'))
+  },
+  { immediate: true },
+)
 
 // What's done with downloads, one or several; their changes show when their events come
 async function attempt(what: string, task: () => Promise<unknown>): Promise<void> {

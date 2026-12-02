@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.Media.Imaging;
 using Naqel.Application;
+using Naqel.Desktop.Host;
 using Naqel.Desktop.Integration;
 using Naqel.Presentation;
 using Naqel.Server;
@@ -12,8 +13,9 @@ using Naqel.Server;
 namespace Naqel.Desktop;
 
 /// <summary>
-/// The app: starts Naqel on its data folder, shows the window, and keeps a tray icon, so closing the window hides it
-/// while the jobs go on. Links another start of Naqel hands over open in the window.
+/// The app: starts Naqel on its data folder and serves it to the window, which shows the web UI, and keeps a tray
+/// icon, so closing the window hides it while the jobs go on. Links another start of Naqel hands over open in the
+/// window. With --classic, the window shows the Avalonia UI instead, until it goes (phase 7d).
 /// </summary>
 // Avalonia never disposes the application; QuitAsync stops what it holds before the app ends
 #pragma warning disable CA1001
@@ -21,10 +23,12 @@ internal sealed partial class App : Avalonia.Application
 #pragma warning restore CA1001
 {
     private IClassicDesktopStyleApplicationLifetime? _desktop;
-    private MainWindow? _window;
+    private Window? _window;
     private NaqelApp? _naqel;
     private DesktopServer? _server;
     private MainViewModel? _main;
+    private DesktopBridge? _bridge;
+    private DesktopEvents? _events;
     private bool _quitting;
 
     /// <summary>What <see cref="Program"/> started the app with; the tests leave it unset.</summary>
@@ -38,7 +42,7 @@ internal sealed partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && Startup is { } startup)
         {
             _desktop = desktop;
-            _window = new MainWindow();
+            _window = startup.Command.Classic ? new MainWindow() : new WebWindow();
             _window.Closing += (_, e) =>
             {
                 // Closing the window hides it; the jobs go on, and the tray brings it back
@@ -67,7 +71,7 @@ internal sealed partial class App : Avalonia.Application
         {
             if (startup.Instance is not { } instance)
             {
-                _window!.ShowProblem($"Naqel is already running on {command.DataDirectory}, but didn't answer.");
+                ShowProblem($"Naqel is already running on {command.DataDirectory}, but didn't answer.");
                 return;
             }
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
@@ -77,12 +81,31 @@ internal sealed partial class App : Avalonia.Application
             _server = await DesktopServer.StartAsync(_naqel, options, Path.Combine(AppContext.BaseDirectory, "wwwroot")).ConfigureAwait(true);
             var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
             var integration = SystemIntegration.Create(Launch.Current(command.DataArguments));
-            _main = new MainViewModel(_naqel, new DesktopServices(_window!, notifier), integration);
-            _window!.DataContext = _main;
-            await _main.StartAsync().ConfigureAwait(true);
+            var services = new DesktopServices(_window!, notifier);
+            if (_window is WebWindow web)
+            {
+                // The page asks the app for what only it can do; the app tells the user through the system while they
+                // don't look at the page, which tells them itself
+                _bridge = new DesktopBridge(new BridgeHost(services, integration), web.RunScriptAsync);
+                _events = new DesktopEvents(_naqel, (title, message) => Dispatcher.UIThread.Post(() =>
+                {
+                    if (!IsLookedAt())
+                    {
+                        notifier?.TryShow(title, message);
+                    }
+                }));
+                _events.Start();
+                web.Open(_server, _bridge, command.DataDirectory, services.OpenUrlAsync);
+            }
+            else
+            {
+                _main = new MainViewModel(_naqel, services, integration);
+                _window!.DataContext = _main;
+                await _main.StartAsync().ConfigureAwait(true);
+            }
             if (command.Links.Count > 0)
             {
-                _main.AddLinks(command.Links);
+                await HandOverAsync(command.Links).ConfigureAwait(true);
             }
             // Another start of Naqel shows the window, with the links it was given
             instance.OnLinks(links => Dispatcher.UIThread.Post(() =>
@@ -90,7 +113,7 @@ internal sealed partial class App : Avalonia.Application
                 ShowWindow();
                 if (links.Count > 0)
                 {
-                    _main?.AddLinks(links);
+                    _ = HandOverAsync(links);
                 }
             }));
         }
@@ -98,18 +121,47 @@ internal sealed partial class App : Avalonia.Application
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            _window!.ShowProblem($"Naqel couldn't start: {ex.Message}");
+            ShowProblem($"Naqel couldn't start: {ex.Message}");
         }
     }
+
+    // Links open in the window for adding links
+    private async Task HandOverAsync(IReadOnlyList<string> links)
+    {
+        if (_bridge != null)
+        {
+            await _bridge.HandOverAsync(links).ConfigureAwait(true);
+        }
+        else
+        {
+            _main?.AddLinks(links);
+        }
+    }
+
+    private void ShowProblem(string problem)
+    {
+        switch (_window)
+        {
+            case WebWindow web:
+                web.ShowProblem(problem);
+                break;
+            case MainWindow main:
+                main.ShowProblem(problem);
+                break;
+        }
+    }
+
+    // Whether the user looks at the window: it's shown, in front, and not minimized
+    private bool IsLookedAt() => _window is { IsVisible: true, IsActive: true } window && window.WindowState != WindowState.Minimized;
 
     private void AddTrayIcon()
     {
         var show = new NativeMenuItem("Show Naqel");
         show.Click += (_, _) => ShowWindow();
         var pauseAll = new NativeMenuItem("Pause all");
-        pauseAll.Click += (_, _) => Run(_main?.Jobs.PauseAllCommand);
+        pauseAll.Click += (_, _) => Run(_main?.Jobs.PauseAllCommand, _events == null ? null : _events.PauseAllAsync);
         var resumeAll = new NativeMenuItem("Resume all");
-        resumeAll.Click += (_, _) => Run(_main?.Jobs.ResumeAllCommand);
+        resumeAll.Click += (_, _) => Run(_main?.Jobs.ResumeAllCommand, _events == null ? null : _events.ResumeAllAsync);
         var quit = new NativeMenuItem("Quit");
         quit.Click += (_, _) => _ = QuitAsync();
 
@@ -123,12 +175,17 @@ internal sealed partial class App : Avalonia.Application
         TrayIcon.SetIcons(this, [tray]);
     }
 
-    // A tray item runs its command as a button would: only when it can, with its errors shown in the window
-    private static void Run(System.Windows.Input.ICommand? command)
+    // A tray item runs its command as a button would: only when it can, with its errors shown in the window. Under the
+    // web UI it acts on Naqel itself, and the page shows what changed
+    private static void Run(System.Windows.Input.ICommand? command, Func<Task>? act)
     {
         if (command?.CanExecute(null) == true)
         {
             command.Execute(null);
+        }
+        else if (act != null)
+        {
+            _ = act().ContinueWith(static _ => { }, TaskScheduler.Default);
         }
     }
 
@@ -154,6 +211,10 @@ internal sealed partial class App : Avalonia.Application
         if (_main != null)
         {
             await _main.DisposeAsync().ConfigureAwait(true);
+        }
+        if (_events != null)
+        {
+            await _events.DisposeAsync().ConfigureAwait(true);
         }
         if (_server != null)
         {

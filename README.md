@@ -44,9 +44,10 @@ Open `http://<host>:8080`. Releases will be published as `ghcr.io/proless/naqel`
 
 ### The desktop app
 
-There's no installer yet; it runs from source with the .NET 10 SDK:
+There's no installer yet; it runs from source with the .NET 10 SDK and Node.js, which builds its web UI. On Linux it needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu):
 
 ```bash
+(cd src/Server/Naqel.Web && npm ci && npm run build)
 dotnet run --project src/Desktop/Naqel.Desktop
 ```
 

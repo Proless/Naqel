@@ -1,0 +1,92 @@
+/**
+ * The desktop app the page runs in, when it does (ADR-0018): its window's web view gives the page invokeCSharpAction
+ * to send it messages, and the app answers, and hands over links from another start of Naqel, by calling
+ * window.naqelHost. Each call has an id its answer comes back with. Elsewhere, such as in a browser on a server, there's
+ * no host, and none of this is offered.
+ */
+
+/** A folder of the computer the desktop app runs on, as the user picked it, and as jobs save to it. */
+export interface PickedFolder {
+  path: string
+  uri: string
+}
+
+/** The desktop app's own options, which belong to the computer rather than to Naqel. */
+export interface DesktopOptions {
+  canStartWithSystem: boolean
+  startsWithSystem: boolean
+  canOpenTorrents: boolean
+  opensTorrents: boolean
+}
+
+export type DesktopOption = 'startsWithSystem' | 'opensTorrents'
+
+/** What the app calls on the page. */
+export interface HostListener {
+  answer(id: number, result: unknown, error: string | null): void
+  links(links: string[]): void
+}
+
+declare global {
+  interface Window {
+    invokeCSharpAction?: (message: unknown) => void
+    naqelHost?: HostListener
+  }
+}
+
+const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
+const linkListeners = new Set<(links: string[]) => void>()
+let nextId = 1
+
+/** Whether the page runs in the desktop app's window, which it can ask for what only the app can do. */
+export function hostAvailable(): boolean {
+  return typeof window.invokeCSharpAction === 'function'
+}
+
+function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (!hostAvailable()) {
+    return Promise.reject(new Error('Only the desktop app can do this'))
+  }
+  const id = nextId++
+  return new Promise<T>((resolve, reject) => {
+    pending.set(id, { resolve: resolve as (value: unknown) => void, reject })
+    window.invokeCSharpAction!({ id, call: name, ...args })
+  })
+}
+
+/**
+ * Listens for the app, and tells it the page is ready, so it hands over the links it has. The web view gives the page
+ * invokeCSharpAction as it loads, so this waits for it a little, and gives up after the given time.
+ */
+export async function connectHost(waitMs = 3000): Promise<boolean> {
+  window.naqelHost = {
+    answer(id, result, error) {
+      const waiting = pending.get(id)
+      pending.delete(id)
+      if (error) waiting?.reject(new Error(error))
+      else waiting?.resolve(result)
+    },
+    links(links) {
+      linkListeners.forEach((listener) => listener(links))
+    },
+  }
+  for (const until = Date.now() + waitMs; !hostAvailable() && Date.now() < until; ) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  if (!hostAvailable()) return false
+  window.invokeCSharpAction!({ call: 'ready' })
+  return true
+}
+
+export const host = {
+  /** Lets the user pick a folder of the computer; null when they didn't. */
+  pickFolder: (title: string) => call<PickedFolder | null>('pickFolder', { title }),
+  options: () => call<DesktopOptions>('desktopOptions'),
+  /** Switches an option; answers with the options as the system has them now. */
+  setOption: (option: DesktopOption, value: boolean) => call<DesktopOptions>('setDesktopOption', { option, value }),
+  /** Calls back with links another start of Naqel was given, such as a magnet link the system opened Naqel with. */
+  onLinks(listener: (links: string[]) => void): () => void {
+    linkListeners.add(listener)
+    return () => linkListeners.delete(listener)
+  },
+}

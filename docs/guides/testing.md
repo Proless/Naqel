@@ -12,7 +12,7 @@ Every change comes with tests, and each new test is proven able to fail: plant t
 | `tests/App/Naqel.Application.Tests` | The app through its contracts on a real database (`NaqelContractTests`), the database's stores, the contracts' JSON | .NET 10 |
 | `tests/App/Naqel.TestPlugin` | A plugin the tests load from a folder; never referenced directly | — |
 | `tests/Desktop/Naqel.Presentation.Tests` | The view models on a real `NaqelApp`, with a UI thread of the tests' own | .NET 10 |
-| `tests/Desktop/Naqel.Desktop.Tests` | The window rendered headless through Skia, saving screenshots; the system integration on a temporary home and registry key | .NET 10 |
+| `tests/Desktop/Naqel.Desktop.Tests` | The Avalonia window rendered headless through Skia, saving screenshots; the bridge to the web UI and which pages the window keeps (the web view itself can't run headless); the system integration on a temporary home and registry key | .NET 10 |
 | `tests/Server/Naqel.Server.Tests` | The server in-process as in production; `Naqel.Client` against it, through the app's contract tests with and without a password; access | .NET 10 |
 | `src/Server/Naqel.Web/src/**/*.test.ts` | The web UI's logic, with Vitest | Node.js |
 | `src/Server/Naqel.Web/e2e` | The web UI in Chromium with Playwright, against the Docker image: five servers (open, another open one for the tests that change things, one with a password, one a test gives a password, and one with the HTTP plugin installed), a gallery of every row state served by intercepting the list, and that the page asks nothing of any host but the server | Playwright's image |
