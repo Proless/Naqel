@@ -19,9 +19,10 @@ const connections = ref<number | null>(null)
 const labels = ref<string[]>([])
 const saving = ref<'limits' | 'labels' | null>(null)
 
-// The fields start from the job as it is when it's opened, and don't jump while being edited
+// The fields start from the job as it is when it's opened, and don't jump while being edited: only opening the panel
+// or another job resets them, not the job's progress (the sources are compared one by one, not as a new array)
 watch(
-  () => [open.value, props.job?.id] as const,
+  [open, () => props.job?.id],
   () => {
     if (!props.job) return
     speed.value = props.job.limits.maxBytesPerSecond > 0 ? Math.round(props.job.limits.maxBytesPerSecond / 1000) : null
@@ -118,10 +119,11 @@ async function copy(): Promise<void> {
 
         <section class="details__section">
           <h3 class="details__heading">Labels</h3>
-          <form class="details__row" @submit.prevent="save('labels')">
+          <!-- Not a form: Enter adds a label to the field, and only Save saves them -->
+          <div class="details__row">
             <UInputTags v-model="labels" placeholder="Add a label" aria-label="Labels" class="flex-1" />
-            <UButton type="submit" color="neutral" variant="outline" :loading="saving === 'labels'">Save</UButton>
-          </form>
+            <UButton color="neutral" variant="outline" :loading="saving === 'labels'" @click="save('labels')">Save</UButton>
+          </div>
         </section>
 
         <section v-if="job.progress.files.length" class="details__section">
