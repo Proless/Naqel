@@ -77,6 +77,7 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   await details.getByLabel('Labels').fill('e2e-label')
   await details.getByLabel('Labels').press('Enter')
   await details.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Labels saved', { exact: true })).toBeVisible()
   await details.getByRole('spinbutton').first().fill('100')
   await details.getByRole('button', { name: 'Apply limits' }).click()
   await expect(page.getByText('Limits changed', { exact: true })).toBeVisible()
