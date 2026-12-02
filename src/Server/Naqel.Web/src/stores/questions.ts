@@ -10,10 +10,17 @@ import type { NaqelEvent } from '../api/events'
 export const useQuestions = defineStore('questions', () => {
   const waiting = ref<InteractionInfo[]>([])
   const oldest = computed(() => waiting.value[0] ?? null)
+  /** The question the user chose to answer, such as from a row's button, before the others. */
+  const chosen = ref<string | null>(null)
 
   return {
     waiting,
     oldest,
+    chosen,
+    /** Opens a question in the dialog, such as one put aside for later. */
+    ask(id: string): void {
+      chosen.value = id
+    },
     forJob: (jobId: string) => waiting.value.find((question) => question.request.jobId === jobId) ?? null,
     reset(questions: InteractionInfo[]): void {
       waiting.value = questions

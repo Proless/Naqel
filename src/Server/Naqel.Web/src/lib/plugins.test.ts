@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { packageAction, pluginBadge, restartNeeded, type PluginInfo, type PluginPackage } from './plugins'
+
+const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
+  id: 'Naqel.Http.Plugin',
+  name: 'HTTP',
+  version: '1.0.0',
+  description: null,
+  authors: null,
+  builtIn: false,
+  status: 'Loaded',
+  problem: null,
+  pendingVersion: null,
+  pendingRemoval: false,
+  ...more,
+})
+const found = (version: string, compatible = true): PluginPackage => ({
+  id: 'naqel.http.plugin',
+  version,
+  title: 'HTTP',
+  description: null,
+  authors: null,
+  source: '/app/feed',
+  compatible,
+})
+
+describe('plugins', () => {
+  it('need a restart while one installs, updates or is removed', () => {
+    expect(restartNeeded([plugin()])).toBe(false)
+    expect(restartNeeded([plugin(), plugin({ status: 'Pending' })])).toBe(true)
+    expect(restartNeeded([plugin({ pendingVersion: '2.0.0' })])).toBe(true)
+    expect(restartNeeded([plugin({ pendingRemoval: true })])).toBe(true)
+    expect(restartNeeded([plugin({ status: 'Failed' })])).toBe(false)
+  })
+
+  it('say what waits for a restart, or that they did not load', () => {
+    expect(pluginBadge(plugin())).toBeNull()
+    expect(pluginBadge(plugin({ status: 'Pending', pendingVersion: '1.0.0' }))?.label).toBe('Installs on restart')
+    expect(pluginBadge(plugin({ pendingVersion: '2.0.0' }))?.label).toBe('Updates to 2.0.0 on restart')
+    expect(pluginBadge(plugin({ pendingRemoval: true, pendingVersion: '2.0.0' }))?.label).toBe('Removed on restart')
+    expect(pluginBadge(plugin({ status: 'Failed' }))).toEqual({ label: "Didn't load", color: 'error' })
+  })
+
+  it('offer what the catalog found to install, to update, or not again', () => {
+    expect(packageAction(found('1.0.0'), [])).toEqual({ label: 'Install', enabled: true })
+    expect(packageAction(found('1.0.0', false), [])).toEqual({ label: 'Install', enabled: false })
+    expect(packageAction(found('1.0.0'), [plugin()])).toEqual({ label: 'Installed', enabled: false })
+    expect(packageAction(found('2.0.0'), [plugin()])).toEqual({ label: 'Update', enabled: true })
+    expect(packageAction(found('2.0.0'), [plugin({ pendingVersion: '2.0.0' })])).toEqual({ label: 'Installed', enabled: false })
+  })
+})

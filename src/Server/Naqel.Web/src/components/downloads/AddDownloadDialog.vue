@@ -89,7 +89,7 @@ async function add(): Promise<void> {
             @dragover.prevent
           />
         </UFormField>
-        <UFormField label="Save to" :help="choices.length === 0 ? 'The server has no storage locations yet: add one in Locations, or through the API.' : undefined">
+        <UFormField label="Save to" :help="choices.length === 0 ? 'The server has no storage locations yet: add one in Locations.' : undefined">
           <USelect v-model="destination" :items="choices" placeholder="Choose a storage location" class="w-full" :disabled="choices.length === 0" />
         </UFormField>
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>

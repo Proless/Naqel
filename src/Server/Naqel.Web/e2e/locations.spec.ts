@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test'
+import { ensureLocations, screenshots, servers, settled } from './servers'
+
+// On the server for the tests that change things, which puts back the locations the others need
+test.use({ baseURL: servers.actions })
+
+test.beforeEach(async ({ request }) => {
+  await ensureLocations(request)
+  await request.delete('/api/v1/locations/films')
+  await request.delete('/api/v1/locations/elsewhere')
+})
+
+test('a location is added, checked before it is sent, and removed after asking', async ({ page, request }) => {
+  await page.goto('/locations')
+  await expect(page.getByRole('heading', { name: 'Locations', level: 1 })).toBeVisible()
+  const list = page.getByTestId('locations')
+  await expect(list.locator('[data-location="e2e-in"]')).toContainText('location://e2e-in/')
+  await expect(list.locator('[data-location="e2e-in"]')).toContainText(servers.input)
+
+  await page.getByRole('button', { name: 'New location' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New location' })
+  await expect(dialog).toBeVisible()
+
+  // Nothing is sent until the name and the folder are right
+  await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(dialog.getByText('Give it a name.')).toBeVisible()
+  await expect(dialog.getByText('This is needed.')).toBeVisible()
+  await dialog.getByLabel('Name').fill('Films')
+  await dialog.getByLabel('Folder').fill(servers.output)
+  await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(dialog.getByText('Use lowercase letters.')).toBeVisible()
+  await dialog.getByLabel('Name').fill('e2e-in')
+  await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(dialog.getByText('A location has this name already.')).toBeVisible()
+
+  await dialog.getByLabel('Name').fill('films')
+  await dialog.getByRole('radio', { name: 'Keep both' }).check()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-location.png` })
+  await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  // It shows when the server says it changed
+  const films = list.locator('[data-location="films"]')
+  await expect(films).toContainText('location://films/')
+  await expect(films).toContainText('keep both')
+  const added = (await (await request.get('/api/v1/locations')).json()) as { name: string; mode: string; settings: Record<string, string> }[]
+  expect(added.find((location) => location.name === 'films')).toMatchObject({ mode: 'KeepBoth', settings: { path: servers.output } })
+  await page.screenshot({ path: `${screenshots}/locations.png` })
+
+  await films.getByRole('button', { name: 'More for films' }).click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Remove films?' })
+  await confirm.getByRole('button', { name: 'Remove' }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(films).toHaveCount(0)
+})
+
+test('a location added elsewhere shows without reloading', async ({ page, request }) => {
+  await page.goto('/locations')
+  await expect(page.locator('[data-location="e2e-in"]')).toBeVisible()
+  // Once connected, the list was loaded again for the events; only the event can show what comes now
+  await expect(page.getByTestId('status')).toHaveText('Connected')
+  await request.post('/api/v1/locations', { data: { name: 'elsewhere', kind: 'folder', settings: { path: servers.output } } })
+  await expect(page.locator('[data-location="elsewhere"]')).toBeVisible()
+})

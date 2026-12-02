@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import PasswordInput from '../access/PasswordInput.vue'
 import { NaqelError } from '../../api/client'
 import { jobName } from '../../lib/format'
@@ -8,13 +8,14 @@ import { useDownloads } from '../../stores/downloads'
 import { useQuestions } from '../../stores/questions'
 
 // A plugin's question, as the desktop asks it: a text, a secret, a choice, a confirmation, a page to open, or a
-// captcha. It opens by itself for the oldest one waiting; "Later" puts that one aside until it's opened again.
+// captcha. It opens by itself for the oldest one waiting, on any page; "Later" puts that one aside until it's opened
+// again, through the questions store's ask.
 const questions = useQuestions()
 const downloads = useDownloads()
 const toast = useToast()
 
 const asideId = ref<string | null>(null)
-const chosenId = ref<string | null>(null)
+const chosenId = toRef(questions, 'chosen')
 const question = computed(() =>
   chosenId.value ? (questions.waiting.find((q) => q.id === chosenId.value) ?? null) : questions.waiting.find((q) => q.id !== asideId.value) ?? null,
 )
@@ -43,12 +44,6 @@ const image = computed(() =>
   request.value?.image && request.value.imageType ? `data:${request.value.imageType};base64,${String(request.value.image)}` : null,
 )
 const needsText = computed(() => kind.value === 'Text' || kind.value === 'Captcha' || kind.value === 'OpenUrl')
-
-/** Opens a question, such as from a row's answer button */
-function ask(id: string): void {
-  chosenId.value = id
-}
-defineExpose({ ask })
 
 async function send(value: string | null): Promise<void> {
   if (!question.value) return

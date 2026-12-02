@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { describeSettings, locationNameError, type LocationInfo, type StorageKindInfo } from './locations'
+
+describe('storage locations', () => {
+  it('takes names a host may have, as the manager does, and each once', () => {
+    const existing = [{ name: 'downloads' }]
+    expect(locationNameError('movies', existing)).toBeNull()
+    expect(locationNameError('nas-2', existing)).toBeNull()
+    expect(locationNameError('a', existing)).toBeNull()
+    expect(locationNameError('', existing)).toBe('Give it a name.')
+    expect(locationNameError('Movies', existing)).toBe('Use lowercase letters.')
+    for (const name of ['my_files', 'my.files', '-start', 'end-', 'a b', 'x'.repeat(64)]) {
+      expect(locationNameError(name, existing)).toBe('Use lowercase letters, digits and hyphens, starting and ending with a letter or digit.')
+    }
+    expect(locationNameError('downloads', existing)).toBe('A location has this name already.')
+  })
+
+  it("shows a location's settings by their titles, and by their keys where its kind isn't known", () => {
+    const kinds = [{ kind: 'folder', title: 'Folder', settings: [{ key: 'path', title: 'Folder' }] }] as StorageKindInfo[]
+    const location = (kind: string) => ({ name: 'a', kind, settings: { path: '/downloads' } }) as unknown as LocationInfo
+    expect(describeSettings(location('folder'), kinds)).toEqual([{ title: 'Folder', value: '/downloads' }])
+    expect(describeSettings(location('s3'), kinds)).toEqual([{ title: 'path', value: '/downloads' }])
+  })
+})

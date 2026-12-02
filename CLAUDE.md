@@ -60,7 +60,7 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ### The app
 
-The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next are 7b (doing things with downloads in the web UI) and 7c (managing the server in it).
+The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 7d (the desktop app showing the web UI).
 
 - [ ] A test that upgrades a database from an earlier schema (NFR-CMP-03).
 

@@ -1,0 +1,102 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { ensureLocations, screenshots, servers, settled } from './servers'
+
+type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; pluginSources: string[] }
+
+const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as Settings
+const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', { hasText: text })
+
+test.describe("Naqel's settings", () => {
+  test.use({ baseURL: servers.actions })
+  let before: Settings
+
+  test.beforeEach(async ({ request }) => {
+    await ensureLocations(request)
+    before = await settingsOf(request)
+  })
+  // The other tests on this server keep the settings they had
+  test.afterEach(async ({ request }) => {
+    await request.put('/api/v1/settings', { data: before })
+  })
+
+  test('the downloads settings are checked, saved and undone, and follow a change from elsewhere', async ({ page, request }) => {
+    await page.goto('/settings')
+    await expect(page).toHaveTitle('Settings – Naqel')
+    const section = page.getByTestId('downloads')
+    const atOnce = section.getByLabel('Downloads at once')
+    await expect(atOnce).toHaveValue(String(before.maxActiveJobs))
+    await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    // A change made elsewhere shows while nothing is typed
+    await request.put('/api/v1/settings', { data: { ...before, connectionsPerJob: 6 } })
+    await expect(section.getByLabel('Connections per download')).toHaveValue('6')
+
+    await atOnce.fill('5')
+    await section.getByLabel('Speed limit').fill('750')
+    await section.getByRole('combobox', { name: 'Default location' }).click()
+    await page.getByRole('option', { name: /e2e-out/ }).click()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings.png`, fullPage: true })
+    await section.getByRole('button', { name: 'Save' }).click()
+    await expect(toast(page, 'Settings saved')).toBeVisible()
+    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/' })
+    await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    await atOnce.fill('9')
+    // A number is taken when the field is left
+    await atOnce.press('Tab')
+    await section.getByRole('button', { name: 'Undo changes' }).click()
+    await expect(atOnce).toHaveValue('5')
+  })
+
+  test('the plugin sources are saved one per line', async ({ page, request }) => {
+    await page.goto('/settings')
+    const sources = page.getByTestId('sources').getByLabel('Sources')
+    await expect(sources).toHaveValue(before.pluginSources.join('\n'))
+    await sources.fill(`${before.pluginSources.join('\n')}\n\n  /e2e/packages  `)
+    await page.getByTestId('sources').getByRole('button', { name: 'Save' }).click()
+    await expect(toast(page, 'Plugin sources saved')).toBeVisible()
+    expect((await settingsOf(request)).pluginSources).toEqual([...before.pluginSources, '/e2e/packages'])
+    await expect(sources).toHaveValue([...before.pluginSources, '/e2e/packages'].join('\n'))
+  })
+
+  test('a location is made the default from its menu', async ({ page, request }) => {
+    await request.put('/api/v1/settings', { data: { ...before, defaultDestination: null } })
+    await page.goto('/locations')
+    const row = page.locator('[data-location="e2e-in"]')
+    await row.getByRole('button', { name: 'More for e2e-in' }).click()
+    await page.getByRole('menuitem', { name: 'Make default' }).click()
+    await expect(row.getByText('Default', { exact: true })).toBeVisible()
+    expect((await settingsOf(request)).defaultDestination).toBe('location://e2e-in/')
+  })
+})
+
+test.describe("a password from the server's configuration", () => {
+  test.use({ baseURL: servers.protected })
+
+  test('is said to be changed there', async ({ page }) => {
+    await page.goto('/sign-in')
+    await page.getByLabel('Password', { exact: true }).fill(servers.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/sign-in/)
+    await page.goto('/settings')
+    const section = page.getByTestId('password-state')
+    await expect(section).toContainText('a password from its configuration')
+    await expect(section.getByRole('button')).toHaveCount(0)
+  })
+})
+
+test.describe('on a phone, in dark', () => {
+  test.use({ baseURL: servers.open, viewport: { width: 375, height: 812 }, colorScheme: 'dark' })
+
+  for (const section of ['locations', 'plugins', 'accounts', 'settings']) {
+    test(`${section} fits without scrolling sideways`, async ({ page }) => {
+      await page.goto(`/${section}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+      await settled(page)
+      await page.screenshot({ path: `${screenshots}/phone-${section}-dark.png`, fullPage: true })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    })
+  }
+})

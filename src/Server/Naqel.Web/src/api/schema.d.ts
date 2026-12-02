@@ -543,7 +543,7 @@ export interface components {
         };
         /** @description A storage location to add. */
         AddLocationRequest: {
-            /** @description Its name: letters, digits, dots, dashes and underscores */
+            /** @description Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit */
             name: string;
             /** @description The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken)) */
             kind: string;

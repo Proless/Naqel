@@ -1,0 +1,49 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import { api, dataOf, type Complete } from '../api/client'
+import type { NaqelEvent } from '../api/events'
+import type { components } from '../api/schema'
+
+export type AccountInfo = Complete<components['schemas']['AccountInfo']>
+export type ServiceInfo = Complete<components['schemas']['ServiceInfo']>
+
+/**
+ * The accounts signed in to, which plugins use, and the services the plugins can sign in to: listed when they're first
+ * needed, then again when the events say they changed.
+ */
+export const useAccounts = defineStore('accounts', () => {
+  const all = ref<AccountInfo[]>([])
+  const services = ref<ServiceInfo[]>([])
+  const loaded = ref(false)
+
+  async function load(): Promise<void> {
+    const [accounts, known] = await Promise.all([api.GET('/api/v1/accounts'), api.GET('/api/v1/accounts/services')])
+    all.value = dataOf(accounts)
+    services.value = dataOf(known)
+    loaded.value = true
+  }
+
+  return {
+    all,
+    services,
+    loaded,
+    load,
+    take(event: NaqelEvent | null): void {
+      // A plugin installed or removed brings or takes its services, on the next start
+      if (loaded.value && (event === null || event.type === 'accounts' || event.type === 'plugins')) {
+        void load().catch(() => undefined)
+      }
+    },
+    titleOf: (service: string) => services.value.find((each) => each.service === service)?.title ?? service,
+    /**
+     * Signs in to a service. Its plugin asks what it needs, such as to open a sign-in page, as questions, which open
+     * by themselves; this ends once they're answered.
+     */
+    async signIn(service: string): Promise<AccountInfo> {
+      return dataOf(await api.POST('/api/v1/accounts/{service}', { params: { path: { service } } }))
+    },
+    async signOut(account: AccountInfo): Promise<void> {
+      await api.DELETE('/api/v1/accounts/{service}/{accountId}', { params: { path: { service: account.service, accountId: account.id } } })
+    },
+  }
+})

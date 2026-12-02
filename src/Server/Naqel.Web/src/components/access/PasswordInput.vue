@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 
 // A password field with a button that shows what's typed; its label comes from the UFormField around it
-defineProps<{ autocomplete?: string; autofocus?: boolean }>()
+defineProps<{ autocomplete?: string; autofocus?: boolean; placeholder?: string }>()
 const model = defineModel<string>({ default: '' })
 const emit = defineEmits<{ blur: [] }>()
 const shown = ref(false)
@@ -14,6 +14,7 @@ const shown = ref(false)
     :type="shown ? 'text' : 'password'"
     :autocomplete="autocomplete"
     :autofocus="autofocus"
+    :placeholder="placeholder"
     class="w-full"
     :ui="{ trailing: 'pe-1' }"
     @blur="emit('blur')"
