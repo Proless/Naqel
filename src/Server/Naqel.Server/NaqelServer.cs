@@ -37,6 +37,9 @@ internal static class NaqelServer
     private static bool IsWritingOpenApiDescription =>
         System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 
+    /// <summary>
+    /// The server as it runs on its own: Naqel on the data folder its configuration names, started and stopped with it.
+    /// </summary>
     public static WebApplication Create(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
@@ -50,7 +53,42 @@ internal static class NaqelServer
             builder.Services.AddHostedService(services => services.GetRequiredService<NaqelHost>());
         }
         builder.Services.AddSingleton<INaqel>(services => services.GetRequiredService<NaqelHost>().Naqel);
+        return Build(builder, keepKeys: !IsWritingOpenApiDescription, desktop: null);
+    }
 
+    /// <summary>
+    /// The desktop app's own API, for its window: Naqel as the app runs it, which stays the app's to stop, on the
+    /// loopback address only, with only <c>127.0.0.1</c> taken as the host, and only the window signed in.
+    /// </summary>
+    /// <param name="app">Naqel, as the desktop app runs it</param>
+    /// <param name="options">What it was started with</param>
+    /// <param name="webRoot">The web UI's files</param>
+    /// <param name="desktop">Who may use it: the window</param>
+    public static WebApplication CreateForDesktop(INaqel app, NaqelAppOptions options, string webRoot, DesktopAccess desktop)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = [],
+            ApplicationName = typeof(NaqelServer).Assembly.GetName().Name,
+            ContentRootPath = AppContext.BaseDirectory,
+            WebRootPath = webRoot,
+            EnvironmentName = Environments.Production
+        });
+        // A port the system picks; the window is told it. Another host, such as a name that's made to point here by a
+        // page elsewhere, is refused
+        builder.WebHost.UseKestrel(kestrel => kestrel.Listen(System.Net.IPAddress.Loopback, 0));
+        // Nothing from the server's own configuration, such as its appsettings.json, which comes along in the app's folder
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection([new("AllowedHosts", "127.0.0.1")]);
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+
+        builder.Services.AddSingleton(options);
+        builder.Services.AddSingleton(app);
+        return Build(builder, keepKeys: false, desktop);
+    }
+
+    private static WebApplication Build(WebApplicationBuilder builder, bool keepKeys, DesktopAccess? desktop)
+    {
         builder.Services.ConfigureHttpJsonOptions(options => ServerJson.Apply(options.SerializerOptions));
         builder.Services.AddProblemDetails();
         // A request the API can't read throws in production too, so it's answered with the contracts' InvalidArgument
@@ -81,7 +119,7 @@ internal static class NaqelServer
                 return Task.CompletedTask;
             });
         });
-        builder.Services.AddNaqelAccess(keepKeys: !IsWritingOpenApiDescription);
+        builder.Services.AddNaqelAccess(keepKeys, desktop);
         builder.Services.AddSignInLimit();
         builder.Services.AddSignalR(options => options.AddFilter<HubErrorFilter>())
             .AddJsonProtocol(options => ServerJson.Apply(options.PayloadSerializerOptions));

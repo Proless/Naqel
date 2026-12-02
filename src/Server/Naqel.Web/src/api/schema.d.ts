@@ -514,6 +514,8 @@ export interface components {
             passwordFromConfiguration: boolean;
             /** @description Whether this caller may use the server: it has no password, or the caller signed in or sent an API key */
             allowed: boolean;
+            /** @description Whether this is the desktop app's own API, for its window only: it has no password or API keys. */
+            desktop?: boolean;
         };
         /** @description An account the user signed in to. */
         AccountInfo: {
