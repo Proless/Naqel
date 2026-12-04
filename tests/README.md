@@ -6,7 +6,7 @@ The tests, in the same groups as `src`. [Testing](../docs/guides/testing.md) des
 |---|---|
 | `Libraries` | `Naqel.Core.Tests` (both libraries, .NET 10 and .NET Framework 4.8), `Naqel.Soak` (long runs against real servers) |
 | `App` | `Naqel.Manager.Tests`, `Naqel.Application.Tests` (the app through its contracts), `Naqel.TestPlugin` (loaded from a folder by the others) |
-| `Desktop` | `Naqel.Presentation.Tests` (view models), `Naqel.Desktop.Tests` (the window headless, the system integration) |
+| `Desktop` | `Naqel.Desktop.Tests` (the bridge to the web UI, the window's title bar headless, the system integration) |
 | `Server` | `Naqel.Server.Tests` (the server as in production, the client through the contract tests, access) |
 
 The web UI's tests live with it in `src/Server/Naqel.Web`, as usual for JavaScript: Vitest next to the code, Playwright in `e2e`.

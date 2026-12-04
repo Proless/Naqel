@@ -127,7 +127,7 @@ internal sealed class WebWindow : NaqelWindow
         + (OperatingSystem.IsWindows()
             ? "Install Microsoft's WebView2 runtime"
             : "Install WebKitGTK (webkit2gtk 4.1)")
-        + ", or start Naqel with --classic.";
+        + ", and start Naqel again.";
 
     /// <summary>Runs a script in the page, once it's loaded; one before then, or on another page, is dropped.</summary>
     public async Task RunScriptAsync(string script)

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<!-- The desktop app's window, rendered headless through Skia on a real NaqelApp, with screenshots of what it shows -->
+	<!-- The desktop app: the bridge to the web UI, its window as far as it runs headless through Skia, and the system integration -->
 	<PropertyGroup>
 		<!-- The same framework as the app's, which targets Windows when built on it -->
 		<TargetFramework>net10.0</TargetFramework>
@@ -23,13 +23,6 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\Desktop\Naqel.Desktop\Naqel.Desktop.csproj" />
-	</ItemGroup>
-
-	<!-- The manager tests' fakes, shared rather than copied -->
-	<ItemGroup>
-		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\ProtectedResolver.cs" Link="Fakes\ProtectedResolver.cs" />
-		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\SlowSource.cs" Link="Fakes\SlowSource.cs" />
-		<Compile Include="..\Naqel.Presentation.Tests\Commands.cs" Link="Commands.cs" />
 	</ItemGroup>
 
 </Project>

@@ -20,10 +20,10 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 - **Many sites and services:** plugins for cloud drives, file hosters, and video, audio and podcast sites, which know each site's links, sign-in and content.
 - **Other engines:** BitTorrent through MonoTorrent, managed like any other job.
 - **Storage locations:** save to local folders, network shares, FTP, SFTP, WebDAV or cloud drives, set up once.
-- **Desktop and server alike:** both for one user with one setup, sharing all their logic. The desktop app has a native UI; the server a web UI, and a REST API for other apps and automation.
+- **Desktop and server alike:** both for one user with one setup, sharing all their logic. One UI for both: the web UI, in the desktop app's window and in a browser for the server, which also has a REST API for other apps and automation.
 
 ```
- Naqel Desktop (Avalonia)                 Naqel Server (REST API, Vue web UI)
+ Naqel Desktop (web UI in a window)       Naqel Server (REST API, Vue web UI)
              └──────────── the same core ────────────┘
           jobs, queue, plugins, engines, storage locations
                                │

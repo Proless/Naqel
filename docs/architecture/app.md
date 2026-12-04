@@ -29,11 +29,12 @@ Out of scope: breaking DRM, processing files after a download, such as unpacking
 ## 2. Layers
 
 ```
- Naqel.Desktop ─────────── Avalonia UI, tray, OS integration          Naqel.Web ───── Vue.js web UI, in the browser
-     │                                                                     │  REST API and live updates
- Naqel.Presentation ────── the desktop UI's view models               Naqel.Server ── REST API, SignalR, optional sign-in
-     │                                                                     │
- Naqel.Contracts ───────── every operation and event ──────────────────────┘
+ Naqel.Web ─────────────── the Vue.js web UI: in a browser, or in the desktop app's window
+     │  REST API and live updates
+ Naqel.Server ──────────── REST API, SignalR, optional sign-in; the desktop's own, on the loopback address
+     │                                       Naqel.Desktop ── the window with the system's web view, tray, OS integration
+     │                                           │  serves Naqel.Server for its window
+ Naqel.Contracts ───────── every operation and event
      │          implemented by
      ├── Naqel.Application ── in-process: the desktop's own core, and the server's
      │       │
@@ -58,40 +59,39 @@ Each layer only uses the ones below it. A site plugin never handles bytes itself
 
 ### 3.1 What's shared
 
-Everything below the UIs is the same in the desktop app and the server: the operations, jobs, the queue, plugins, engines, storage locations, hooks, accounts and the job store. Only the UIs are written twice, each in the technology native to where it runs:
+Everything is the same in the desktop app and the server: the operations, jobs, the queue, plugins, engines, storage locations, hooks, accounts, the job store, the API and the UI ([ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md)):
 
 - **One contract for everything the user can do.** `Naqel.Contracts` defines every operation, such as adding a link, pausing a job or setting a limit, and the events that report changes, such as progress or a job that needs attention. It has two implementations:
   - `Naqel.Application`, which runs the app's core in-process: in the desktop app, and inside the server.
   - `Naqel.Client`, which runs the same operations over the server's REST API and live updates.
 
-  The desktop UI uses only this contract, so it manages the desktop's own jobs or a server's without knowing which. The server's REST API is the same contract over HTTP, and the web UI uses only that API.
-- **Two native UIs.** The desktop app has a native desktop UI, built with Avalonia, for Windows and Linux. The server's web UI, `Naqel.Web`, is a Vue.js app in the browser. Neither wraps the other: the desktop app isn't a web view, and the web UI isn't a desktop app.
-- **Keeping the two UIs small.** All logic stays below them, so a feature's behavior is written once and each UI only presents it:
-  - **Desktop:** the desktop UI's view models live in `Naqel.Presentation`, which knows no UI framework. They can be tested without a window.
-  - **Web:** the web UI's TypeScript client is generated from the server's OpenAPI description, so a change to the API shows up as a type error in the web UI, not as a bug.
-  - **Both:** plugin settings, choices and requests for input are described as data, and each UI renders them. A plugin brings no UI code, and works in both UIs without changes.
+  The server's REST API is the same contract over HTTP, and the web UI uses only that API.
+- **One UI.** The web UI, `Naqel.Web`, a Vue.js app, is the server's UI in a browser and the desktop app's in its window: the desktop app serves the same API for it on the loopback address, private to the window, and shows it in the system's web view (section 6.8). Features are built once.
+- **Keeping the UI small.** All logic stays below it, so a feature's behavior is written once and the UI only presents it:
+  - its TypeScript client is generated from the server's OpenAPI description, so a change to the API shows up as a type error in the web UI, not as a bug;
+  - plugin settings, choices and requests for input are described as data, and the UI renders them. A plugin brings no UI code.
 - **Host differences in a few options**, which each host gives `Naqel.Application` (`NaqelAppOptions`):
   - the one data folder everything is kept in
   - how secrets are encrypted (`ISecretProtector`)
   - whether jobs may read and save local files anywhere (`LocalFiles`): yes on the desktop; on the server, only through its storage locations
   - what the host builds in besides Naqel's own, registered like a plugin
 
-  Asking the user and notifications aren't host interfaces: they come from the contracts' events, so the desktop app shows them for a connected server's jobs the same way as for its own.
+  Asking the user and notifications aren't host interfaces: they come from the contracts' events, so the UI shows them for the desktop's own jobs and a server's the same way.
 
 ### 3.2 Naqel Desktop
 
 - **Standalone:** the desktop app runs `Naqel.Application` and everything below it inside the app. There's no server to install and no sign-in. It's complete without a server.
-- **A native UI:** built with Avalonia on `Naqel.Presentation`, with one codebase for Windows and Linux. What differs by platform, such as registering for `magnet:` links, starting with the system and secure credential storage, sits behind small platform interfaces.
-- **Connecting to a server:** the desktop app can also connect to a Naqel Server through `Naqel.Client`, and then manages that server's jobs, storage locations, plugins and settings with the same desktop UI. It shows one connection at a time: "This computer" or one of the saved servers, picked with a connection switcher. When a server has a password, the desktop app signs in with it or an API key, and keeps that credential in the OS's secure storage.
+- **The web UI in a native window:** an Avalonia window, the same on Windows and Linux, with the system's web view showing the web UI the app serves itself, and a bridge for what only the app can do. What differs by platform, such as registering for `magnet:` links, starting with the system and secure credential storage, sits behind small platform interfaces.
+- **Connecting to a server:** the desktop app can also connect to a Naqel Server, and then manages that server's jobs, storage locations, plugins and settings with the same UI: its window shows the server's. It shows one connection at a time: "This computer" or one of the saved servers, picked with a connection switcher. When a server has a password, the desktop app signs in with it or an API key, and keeps that credential in the OS's secure storage.
 - **Native integration:**
   - a tray icon
   - starting with the system
   - OS notifications, also for a connected server's jobs
   - opening `magnet:` links and `.torrent` files, added to the computer or to the connected server
-  - native file and folder pickers for local paths
+  - the system's folder picker for local paths, through the bridge
   - a browser extension that hands over links
 - **Paths:** any local folder on this computer. On a connected server, that server's storage locations.
-- **Asking the user** happens right away, in a dialog, also for a connected server's jobs that need attention.
+- **Asking the user** happens right away, in a dialog in the page, and through the system while the window isn't looked at.
 
 ### 3.3 Naqel Server
 
@@ -125,10 +125,9 @@ The desktop app and a server it connects to may be different versions. The REST 
 | `Naqel.Contracts` | Every operation and event, with the data they carry | the desktop app, both implementations, the server's API, plugins |
 | `Naqel.Application` | The in-process implementation of `Naqel.Contracts`, and the interfaces each host implements | the desktop app, the server |
 | `Naqel.Client` | The implementation of `Naqel.Contracts` over the REST API | the desktop app, other apps, tests |
-| `Naqel.Presentation` | The desktop UI's view models, with no UI framework | the desktop app |
-| `Naqel.Desktop` | The desktop app: Avalonia UI, tray, OS integration, server connections | — |
-| `Naqel.Server` | ASP.NET Core: REST API, OpenAPI, SignalR, optional sign-in, serving the web UI | — |
-| `Naqel.Web` | The web UI: Vue.js with TypeScript, with a client generated from the OpenAPI description; built with npm into the server's static files | the server |
+| `Naqel.Desktop` | The desktop app: an Avalonia window with the system's web view showing the web UI, the bridge to it, tray, OS integration | — |
+| `Naqel.Server` | ASP.NET Core: REST API, OpenAPI, SignalR, optional sign-in, serving the web UI; and the same for the desktop app's window | the desktop app |
+| `Naqel.Web` | The web UI: Vue.js with TypeScript, with a client generated from the OpenAPI description; built with npm into the server's static files | the server, the desktop app |
 
 This replaces the single `src/Naqel` app project planned before. The libraries stay free of a registry, as decided for the resolvers: the manager's plugin host is where plugins are found and ordered.
 
@@ -296,34 +295,22 @@ public interface INaqel
 - **Connections:** a job that doesn't say how many connections it may use gets the setting's (4 by default), kept in its limits, so it shows and can be changed per job.
 - **Parts:** while a file of a job moves over several connections, `JobFile.Parts` has each part's range, bytes moved and state, so the UIs can show per-part progress.
 
-### 6.8 The desktop app (in Naqel.Presentation and Naqel.Desktop)
+### 6.8 The desktop app (in Naqel.Desktop)
 
-Phase 5 built it as follows:
+Phase 5 built it with a native Avalonia UI over view models of its own; phase 7d replaced that UI with the web UI, the same as the server's ([ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md)), keeping the window, the tray and the integration. It's built as follows:
 
-- **View models** in `Naqel.Presentation`, on `INaqel` only and ReactiveUI (the System.Reactive flavour, with its source generators) and DynamicData, with no UI framework: the window (`MainViewModel`) with its sections for downloads, locations, plugins, accounts and settings, a job with its files and their parts, adding links, a plugin's questions and Naqel's own confirmations. They follow the events and list everything again after falling behind, so they show this computer's Naqel or a server's the same way. What they need from the desktop, `IDesktopServices`, is the UI thread, a folder picker, the browser and notifications. Each command says when it can run, from streams of the state it acts on, so a button is enabled only when it has something to do; the downloads are one live list that the filtered list, the counts and those buttons follow.
-- **Settings as inputs:** a plugin's settings and a storage kind's are shown by their definitions, as text, a hidden secret, a number, a switch or a choice. A secret is never shown back: its input says whether one is kept, and leaving it empty keeps it.
-- **The app** in `Naqel.Desktop` is Avalonia 12 with Semi.Avalonia's theme and Ursa's controls on it, in light and dark; the app's own styles use Semi's colors, so they follow both, and its icons are Semi's. It starts Naqel in-process on its data folder (Naqel's folder in the user's local application data, or `--data`), shows its window, and keeps a tray icon: closing the window hides it while the jobs go on, and the tray brings it back, pauses or resumes everything, or quits. Links on the command line open in the dialog for adding links.
-- **The downloads** show as cards: each with an icon colored by what its state means, a tag with its state, its progress with the share done, its speed and the time left, and a button to pause or resume it. The selected one's details below hold its files and their parts, its limits, and removing it.
-- **The side bar** is Ursa's `NavMenu`, on `MainViewModel.Navigation`: a group for the downloads with All, Active, Completed and Failed, each with how many downloads it has (`JobFilter` decides which), a group for managing locations, plugins and accounts, and the settings. The groups fold open and closed. The Collapse row at its foot folds the whole bar to its icons; folded, the group of what's shown is marked, as its entries don't show. The entry and the section shown follow each other, and links handed over show every download, so new ones aren't hidden by a filter.
-- **Every window is a `NaqelWindow`,** which draws its own title bar instead of the system's: the app's icon and the window's title, three areas for the window's own content (left, centre and right), and its own minimize, maximize and close buttons; its look is in `Themes/NaqelWindow.axaml`. The window keeps only the system's border, as one that keeps its title bar gets a title bar drawn over its own, and tells the system which parts are its title bar and its buttons, so dragging, double-clicking and snapping work as with any window. The content areas take the pointer only where they have content.
-- **Dialogs** are part of the window, not windows of their own: adding links, a plugin's question, and confirming before what can't be undone, such as deleting a job's files.
-- **One app per data folder:** the first start takes the folder's lock file and listens on a named pipe (a Unix socket on Linux) that only the same user can open. A second start hands its links to it and ends; the first shows its window with them in the dialog for adding links. That's also how a link or file the system opens with Naqel reaches a Naqel that runs.
-- **Starting with the system,** in the tray only (`--minimized`): a value under the user's Run key on Windows, an XDG autostart entry on Linux. It's switched in the settings, under This computer, through `IDesktopIntegration`, and the system's own entry is what says whether it's on.
-- **Magnet links and torrent files** open with Naqel when the user asks for it in the settings: the user's own file classes on Windows, where a choice made in Windows' settings still wins, and a desktop entry and the user's mimeapps.list on Linux. Turning it off removes only Naqel's entries. Until a plugin for BitTorrent is installed, such a link can't be added.
-
-Phase 7d moves it onto the web UI ([ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md)), a step at a time, the app working throughout. Its first step serves the API:
-
-- **The desktop's own API:** once Naqel has started, the app serves the server's API, its events and the web UI (`DesktopServer` in `Naqel.Server`, from the web UI built into the app's `wwwroot`) for the Naqel it runs, which stays the app's to stop. It listens on `127.0.0.1` only, at a port the system picks, and takes no other host, so a page elsewhere can't reach it through a name made to point here.
+- **The app** starts Naqel in-process on its data folder (Naqel's folder in the user's local application data, or `--data`), serves it to its window, shows the window, and keeps a tray icon: closing the window hides it while the jobs go on, and the tray brings it back, pauses or resumes everything, or quits. Links on the command line open in New download.
+- **Its own API:** once Naqel has started, the app serves the server's API, its events and the web UI (`DesktopServer` in `Naqel.Server`, from the web UI built into the app's `wwwroot`) for the Naqel it runs, which stays the app's to stop. It listens on `127.0.0.1` only, at a port the system picks, and takes no other host, so a page elsewhere can't reach it through a name made to point here.
 - **Only its window gets in:** the app hands the window a link that signs in once, within a minute, for a cookie that's HTTP-only, same-site strict and lasts as long as the app; its keys are kept in memory only. Every request needs that cookie; there's no password and there are no API keys, and the operations for them say so (`NotSupported`). The access answer says it's the desktop's (`desktop`), so the web UI shows no password banner, password or API keys, and outside the window its page says to open Naqel from it.
-
-Its second step shows the web UI in the window:
-
-- **The window** (`WebWindow`) holds the system's web view (`Avalonia.Controls.WebView`: WebView2 on Windows, WebKitGTK on Linux), which opens the sign-in link and so the web UI. It keeps only the app's own pages, on its address: any other link, and a page a link would open in a new window, such as a plugin's sign-in page, opens in the user's browser. What the page stores, such as its theme, stays in the data folder's `web-view`. A system without a web view says what to install, or to start Naqel with `--classic`, which shows the Avalonia window instead until it goes.
+- **The window** (`WebWindow`) holds the system's web view (`Avalonia.Controls.WebView`: WebView2 on Windows, WebKitGTK on Linux), which opens the sign-in link and so the web UI. It keeps only the app's own pages, on its address: any other link, and a page a link would open in a new window, such as a plugin's sign-in page, opens in the user's browser. What the page stores, such as its theme, stays in the data folder's `web-view`. A system without a web view says what to install.
+- **Every window is a `NaqelWindow`,** which draws its own title bar instead of the system's: the app's icon and the window's title, three areas for the window's own content, and its own minimize, maximize and close buttons, in Semi.Avalonia's colours for light and dark; its look is in `Themes/NaqelWindow.axaml`. The window keeps only the system's border, as one that keeps its title bar gets a title bar drawn over its own, and tells the system which parts are its title bar and its buttons, so dragging, double-clicking and snapping work as with any window. The title bar takes the pointer, its background transparent rather than none, or it couldn't drag the window.
 - **The bridge** (`DesktopBridge`) is what the page may ask of the app: picking a folder of the computer, answered with its path and its `file:` link, and reading and switching the app's own options, starting with the system and opening magnet links and torrent files. The page sends JSON messages through the web view's `invokeCSharpAction`, each with an id; the app answers, and hands the page links from another start of Naqel or the command line, by calling `window.naqelHost` in a script, its arguments as JSON. Links wait until the page says it's ready, as it does whenever it loads.
 - **The web UI with the app** (`api/host.ts`, `stores/desktop.ts`): when the access answer says it's the desktop's, the page connects to the app. New download can then save to a folder picked on the computer, a folder location's path is picked, Settings has *This computer* with the app's options, and links handed over open New download, joining those already there.
-- **The app itself** follows Naqel's events (`DesktopEvents`) to tell the user through the system when a download finishes or fails, or a plugin asks something, while the window isn't looked at, as the page tells them itself; the tray pauses and resumes everything on Naqel directly.
-- **Notifications** show in the window while the user looks at it, and through the system otherwise: toasts on Windows, under Naqel's own app id with its name and icon; `notify-send` on Linux. Where the system can't, they show in the window. On Windows the app targets `net10.0-windows10.0.19041.0` for the toasts; elsewhere it's `net10.0`.
-- **Tests:** the view models run on a real Naqel with a UI thread of the tests' own; the window renders headless through Skia, and its tests save screenshots of what they checked, including where a title bar's areas and buttons are and how the side bar folds. What the system does with the title bar, dragging, snapping and the buttons, can't be rendered headless; it was tried on Windows by hand, and is still to be tried on Linux. The integration writes to a temporary home folder and a registry key of the tests' own, and the Linux parts, being files, are tested on every system. A real toast is tested only when asked for, with `NAQEL_TOAST_SMOKE=1`.
+- **Notifications:** the app follows Naqel's events itself (`DesktopEvents`) and tells the user through the system when a download finishes or fails, or a plugin asks something, while the window isn't looked at; while it is, the page tells them. Toasts on Windows, under Naqel's own app id with its name and icon; `notify-send` on Linux. On Windows the app targets `net10.0-windows10.0.19041.0` for the toasts; elsewhere it's `net10.0`.
+- **One app per data folder:** the first start takes the folder's lock file and listens on a named pipe (a Unix socket on Linux) that only the same user can open. A second start hands its links to it and ends; the first shows its window with them in New download. That's also how a link or file the system opens with Naqel reaches a Naqel that runs.
+- **Starting with the system,** in the tray only (`--minimized`): a value under the user's Run key on Windows, an XDG autostart entry on Linux. It's switched in Settings, under This computer, through `IDesktopIntegration`, and the system's own entry is what says whether it's on.
+- **Magnet links and torrent files** open with Naqel when the user asks for it in Settings: the user's own file classes on Windows, where a choice made in Windows' settings still wins, and a desktop entry and the user's mimeapps.list on Linux. Turning it off removes only Naqel's entries. Until a plugin for BitTorrent is installed, such a link can't be added.
+- **Tests:** the desktop's API runs on a real loopback port (`DesktopServerTests`); the bridge, what the user is told and which pages the window keeps are tested on their own (`HostTests`), and the window's title bar headless through Skia (`WebWindowTests`); the page with the app faked in the browser tests (`desktop.spec.ts`). The web view itself can't run headless, and what the system does with the title bar can't either: both were tried by hand. The integration writes to a temporary home folder and a registry key of the tests' own, and the Linux parts, being files, are tested on every system. A real toast is tested only when asked for, with `NAQEL_TOAST_SMOKE=1`.
 
 ### 6.9 The server (in Naqel.Server)
 
@@ -392,9 +379,9 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 2. **Storage (done).** `IStorage` and the generic storage resolvers in `Naqel.Core`, tested against a fake storage service; storage locations in the manager.
 3. **Plugin host (done).** The catalog with NuGet sources, manifests, a load context per plugin, ordering, plugin settings, accounts and asking the user. The protocol packages install and load as plugins.
 4. **Contracts, application and data (done).** `Naqel.Contracts` with every operation and event; `Naqel.Application` implementing it, with the host interfaces; `Naqel.Data` with EF Core and SQLite. The console host moves onto it.
-5. **Desktop (done).** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows and Linux: the queue, job details with per-part progress, live speed and connection controls, adding links, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers. 5a built the view models and the window, the tray and the folder picker; 5b the system's own notifications, starting with the system, one app that takes over links from a second start, and opening `magnet:` links and `.torrent` files. Format choices come with content kinds in phase 10.
+5. **Desktop (done).** `Naqel.Presentation` and `Naqel.Desktop`, standalone, with an Avalonia UI on Windows and Linux, replaced by the web UI in phase 7d: the queue, job details with per-part progress, live speed and connection controls, adding links, storage locations, settings, accounts and plugins; tray, notifications, link handling and file pickers. 5a built the view models and the window, the tray and the folder picker; 5b the system's own notifications, starting with the system, one app that takes over links from a second start, and opening `magnet:` links and `.torrent` files. Format choices come with content kinds in phase 10.
 6. **Server (done).** `Naqel.Server` with the REST API, OpenAPI, SignalR, an optional password and API keys; `Naqel.Client`; a Docker image. 6a built the REST API, its errors, the events over SignalR and the OpenAPI description, 6b `Naqel.Client`, with the app's contract tests run against it as well as in-process, 6c the optional password and API keys, and 6d the Docker image (section 6.9).
-7. **Web UI, the only UI.** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server. 7a built the frame: the project, the typed client, serving it, signing in, the layout and the live downloads (section 6.10), then redesigned it after the design guidelines. By [ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md) it becomes the desktop app's UI too, and by [ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md) it's built on Nuxt UI: 7b built what's done with downloads, on Nuxt UI; 7c managing locations, plugins, accounts, settings and the server's access; 7d the desktop app showing it, as [the evaluation](ui-frameworks.md#if-a-is-chosen-the-way-there) describes: serving the API on the loopback address, an Avalonia window with the system's web view and a bridge to the host, and then removing `Naqel.Presentation` and the Avalonia views.
+7. **Web UI, the only UI (done).** `Naqel.Web` with Vue.js and TypeScript, on a client generated from the OpenAPI description, served by the server. 7a built the frame: the project, the typed client, serving it, signing in, the layout and the live downloads (section 6.10), then redesigned it after the design guidelines. By [ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md) it's the desktop app's UI too, and by [ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md) it's built on Nuxt UI: 7b built what's done with downloads, on Nuxt UI; 7c managing locations, plugins, accounts, settings and the server's access; and 7d the desktop app showing it, as [the evaluation](ui-frameworks.md#if-a-is-chosen-the-way-there) describes: serving the API on the loopback address, an Avalonia window with the system's web view and a bridge to the host, and then removing `Naqel.Presentation` and the Avalonia views (section 6.8).
 8. **Desktop connected to a server.** Server connections and the connection switcher in the desktop app: its window pointed at a server, which serves the same UI, the server's key in the OS's secure storage, its notifications through `Naqel.Client`, with version checks.
 9. **BitTorrent.** The MonoTorrent engine, including the chain from a `.torrent` file downloaded over HTTP.
 10. **Content with choices.** Content kinds and choices in `Naqel.Core`, `Naqel.Hls`, and a first site plugin that uses them, with sign-ins through a browser redirecting back to the web UI (OAuth) if it needs them. A podcast feed is a good first one: standard formats, no sign-in.

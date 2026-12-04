@@ -1,5 +1,3 @@
-using Naqel.Presentation;
-
 namespace Naqel.Desktop.Integration;
 
 /// <summary>
