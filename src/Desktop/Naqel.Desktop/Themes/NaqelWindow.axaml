@@ -39,6 +39,8 @@
 
     <ControlTheme x:Key="{x:Type local:NaqelWindow}" TargetType="local:NaqelWindow" BasedOn="{StaticResource {x:Type Window}}">
         <Setter Property="Background" Value="{DynamicResource SemiColorBackground0}" />
+        <!-- Transparent, not none: only what takes the pointer drags the window, and an area with no background doesn't -->
+        <Setter Property="TitleBarBackground" Value="Transparent" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>

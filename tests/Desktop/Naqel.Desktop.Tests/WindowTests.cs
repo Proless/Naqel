@@ -24,6 +24,12 @@ namespace Naqel.Desktop.Tests;
 /// </summary>
 public static class TestApp
 {
+    /// <summary>
+    /// The one UI thread every test of a window runs on, with the app's styles and templates; Avalonia takes one
+    /// platform per process, so the tests share it.
+    /// </summary>
+    public static HeadlessUnitTestSession Session { get; } = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont().UseReactiveUI(_ => { });
 }
@@ -35,7 +41,7 @@ public static class TestApp
 public sealed class WindowTests
 {
     // One UI thread for all the tests, with the app's styles and templates; each test runs on it
-    private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+    private static HeadlessUnitTestSession Session => TestApp.Session;
 
     private static Task OnUiAsync(Func<Task> test) => Session.Dispatch(async () =>
     {
