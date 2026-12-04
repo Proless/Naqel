@@ -161,6 +161,15 @@ public sealed class HostTests
     }
 
     [Theory]
+    [InlineData("http://127.0.0.1:5123/downloads/all", true, true)]
+    [InlineData("http://127.0.0.1:5123/downloads/all", false, false)]
+    [InlineData("http://nas:8080/downloads/all", true, false)]
+    [InlineData("http://nas:8080/downloads/all", false, false)]
+    [InlineData(null, true, false)]
+    public void Only_this_computers_page_talks_to_the_app_never_a_servers(string? page, bool localShown, bool talks) =>
+        Assert.Equal(talks, WebWindow.TalksToApp(new Uri("http://127.0.0.1:5123/"), localShown, page == null ? null : new Uri(page)));
+
+    [Theory]
     [InlineData("http://127.0.0.1:5123/downloads/all", true)]
     [InlineData("http://127.0.0.1:5123/api/v1/auth/desktop?token=abc", true)]
     [InlineData("http://127.0.0.1:5124/", false)]

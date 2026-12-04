@@ -68,6 +68,25 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
         return connection;
     }
 
+    /// <summary>
+    /// Makes the app a new key on a server, with its password, such as when the one kept was lost or removed there.
+    /// </summary>
+    /// <exception cref="ConnectionException">Why it can't</exception>
+    public async Task<ServerConnection> RenewKeyAsync(ServerConnection connection, string password, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        if (string.IsNullOrEmpty(password))
+        {
+            throw new ConnectionException(ConnectionProblem.NeedsPassword, $"Type {connection.Name}'s password, so Naqel can make a new key there");
+        }
+        var key = await Guard(() => NaqelClient.CreateApiKeyAsync(connection.Address, password, $"Naqel Desktop on {Environment.MachineName}",
+            new NaqelClientOptions { CreateHandler = createHandler }, cancellationToken), connection.Address).ConfigureAwait(false);
+        var renewed = connection with { KeyId = key.Id };
+        await keys.SetAsync(renewed.Id, $"Naqel: {renewed.Name}", key.Key, cancellationToken).ConfigureAwait(false);
+        store.Save(renewed);
+        return renewed;
+    }
+
     /// <summary>Renames a server.</summary>
     public ServerConnection Rename(ServerConnection connection, string name)
     {

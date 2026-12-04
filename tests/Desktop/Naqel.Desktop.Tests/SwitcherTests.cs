@@ -1,0 +1,245 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Naqel.Desktop.Connections;
+
+namespace Naqel.Desktop.Tests;
+
+/// <summary>
+/// Which Naqel the window shows (ADR-0020): this computer's or a server's, the one shown last when the app starts, and
+/// why a server can't be shown, with what the user can do; and the switcher, the servers' panel and the window saying
+/// so, headless.
+/// </summary>
+public sealed class SwitcherTests : IAsyncLifetime
+{
+    private const string Password = "server password";
+
+    private static readonly Uri LocalAddress = new("http://127.0.0.1:5555/");
+
+    private readonly TestServers _servers = new();
+    private readonly FakeView _view = new();
+    private int _localSignIns;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public ValueTask DisposeAsync() => _servers.DisposeAsync();
+
+    private (ConnectionSwitcher Switcher, FileKeyStore Keys) Switcher(WebApplicationFactory<global::Program>? server, IConnectionView? view = null)
+    {
+        var keys = new FileKeyStore(_servers.Desktop);
+        var store = new ConnectionStore(_servers.Desktop);
+        var connector = new ServerConnector(store, keys, server == null ? null : server.Server.CreateHandler);
+        var local = (LocalAddress, (Func<Uri>)(() => new Uri(LocalAddress, $"api/v1/auth/link?token=local-{++_localSignIns}")));
+        return (new ConnectionSwitcher(connector, store, local, view ?? _view), keys);
+    }
+
+    [Fact]
+    public async Task It_starts_on_this_computer_and_opens_a_server_added_and_again_on_the_next_start()
+    {
+        var server = _servers.Start(password: null);
+        var (switcher, _) = Switcher(server);
+        var changes = 0;
+        switcher.Changed += (_, _) => changes++;
+
+        await switcher.StartAsync(Token);
+        Assert.Null(switcher.Current);
+        var shown = Assert.Single(_view.Pages);
+        Assert.Equal((LocalAddress, true), (shown.Site, shown.Local));
+        Assert.StartsWith(LocalAddress.AbsoluteUri, shown.Link.AbsoluteUri, StringComparison.Ordinal);
+
+        var added = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
+        Assert.Equal(added, switcher.Current);
+        Assert.Equal((server.Server.BaseAddress, false), (_view.Pages[^1].Site, _view.Pages[^1].Local));
+        Assert.True(changes >= 2);
+
+        // The next start shows it again
+        var (next, _) = Switcher(server);
+        _view.Pages.Clear();
+        await next.StartAsync(Token);
+        Assert.Equal(added.Id, next.Current?.Id);
+        Assert.False(Assert.Single(_view.Pages).Local);
+
+        await next.ShowLocalAsync();
+        var (afterThat, _) = Switcher(server);
+        await afterThat.StartAsync(Token);
+        Assert.Null(afterThat.Current);
+    }
+
+    [Fact]
+    public async Task A_key_that_doesnt_work_asks_to_sign_in_again_and_a_server_gone_to_try_again()
+    {
+        var server = _servers.Start(Password);
+        var (switcher, keys) = Switcher(server);
+        var added = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, Password, Token);
+        Assert.Empty(_view.Problems);
+
+        await keys.RemoveAsync(added.Id, Token);
+        Assert.False(await switcher.ShowAsync(added, Token));
+        var problem = Assert.Single(_view.Problems);
+        Assert.Equal((added.Id, ConnectionProblem.Unauthorized), (problem.Connection.Id, problem.Problem.Problem));
+        // It stays the one shown, so trying again or signing in again is about it
+        Assert.Equal(added.Id, switcher.Current?.Id);
+
+        var wrong = await Assert.ThrowsAsync<ConnectionException>(() => switcher.SignInAgainAsync(added, "not it", Token));
+        Assert.Equal(ConnectionProblem.Unauthorized, wrong.Problem);
+        _view.Pages.Clear();
+        await switcher.SignInAgainAsync(added, Password, Token);
+        Assert.False(Assert.Single(_view.Pages).Local);
+
+        // A server that doesn't answer says so
+        var gone = await switcher.AddAsync("Gone", server.Server.BaseAddress.AbsoluteUri, Password, Token);
+        await server.DisposeAsync();
+        var (offline, _) = Switcher(server: null);
+        Assert.False(await offline.ShowAsync(gone, Token));
+        Assert.Equal(ConnectionProblem.Unreachable, _view.Problems[^1].Problem.Problem);
+    }
+
+    [Fact]
+    public async Task Forgetting_or_renaming_the_server_shown_follows_it()
+    {
+        var server = _servers.Start(password: null);
+        var (switcher, _) = Switcher(server);
+        var added = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
+        switcher.Rename(added, "Home NAS");
+        Assert.Equal("Home NAS", switcher.Current?.Name);
+        Assert.Equal("Home NAS", Assert.Single(switcher.Servers).Name);
+
+        await switcher.ForgetAsync(switcher.Current!, Token);
+        Assert.Empty(switcher.Servers);
+        Assert.Null(switcher.Current);
+        Assert.True(_view.Pages[^1].Local);
+    }
+
+    [Fact]
+    public Task The_switcher_names_what_is_shown_and_offers_this_computer_the_servers_and_adding_one() => TestApp.Session.Dispatch(async () =>
+    {
+        var server = _servers.Start(password: null);
+        var (switcher, _) = Switcher(server);
+        await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
+        var shownServers = new List<ServerConnection?>();
+        var button = new SwitcherButton(switcher, shownServers.Add);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("NAS", Text(button));
+        Assert.Equal(["This computer", "NAS", "Add a server…", "Servers…"], button.Items.Select(item => (string)item.Header!));
+        Assert.NotNull(button.Items[1].Icon);
+        Assert.Null(button.Items[0].Icon);
+
+        button.Items[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Null(switcher.Current);
+        Assert.Contains("This computer", Text(button));
+        button.Items[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal([null], shownServers);
+    }, Token);
+
+    [Fact]
+    public Task The_servers_panel_adds_one_says_why_it_cant_and_forgets_one_after_asking() => TestApp.Session.Dispatch(async () =>
+    {
+        var server = _servers.Start(Password);
+        var (switcher, _) = Switcher(server);
+        var closed = 0;
+        var panel = new ServersPanel(switcher, () => closed++);
+        var (name, address, password, submit, problem, list) = panel.Parts;
+
+        address.Text = "ftp://nas";
+        await panel.SubmitAsync();
+        Assert.True(problem.IsVisible);
+        Assert.Contains("isn't a server's address", problem.Text, StringComparison.Ordinal);
+
+        address.Text = server.Server.BaseAddress.AbsoluteUri;
+        await panel.SubmitAsync();
+        Assert.Contains("has a password", problem.Text, StringComparison.Ordinal);
+        name.Text = "NAS";
+        password.Text = Password;
+        await panel.SubmitAsync();
+        Assert.False(problem.IsVisible);
+        Assert.Equal("", password.Text);
+        Assert.Equal("NAS", switcher.Current?.Name);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var row = Assert.Single(list.Children.OfType<Border>());
+        Assert.Contains(Texts(row), text => text.Contains("with a key", StringComparison.Ordinal));
+
+        // Forgetting asks first
+        Click(row, "Forget");
+        Assert.Single(switcher.Servers);
+        Click(row, "Forget", last: true);
+        await WaitAsync(() => switcher.Servers.Count == 0);
+        Assert.Null(switcher.Current);
+
+        // Signing in again shows only the password
+        panel.Show(new ServerConnection("x", "Office", new Uri("http://office:8080/")) { KeyId = "k" });
+        Assert.False(address.IsEffectivelyVisible);
+        Assert.True(password.IsEffectivelyVisible);
+        Assert.Equal("Sign in", submit.Content);
+    }, Token);
+
+    [Fact]
+    public Task The_window_says_why_a_server_cant_be_shown_with_what_can_be_done() => TestApp.Session.Dispatch(() =>
+    {
+        var window = new WebWindow();
+        window.Show();
+        try
+        {
+            var (switcher, _) = Switcher(server: null, window);
+            window.Switcher = switcher;
+            var nas = new ServerConnection("1", "NAS", new Uri("http://nas:8080/")) { KeyId = "k" };
+            window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Unauthorized, "nas:8080 didn't take the key Naqel kept for it"));
+            var texts = Texts(window);
+            Assert.True(texts.Contains("Naqel can't show NAS. nas:8080 didn't take the key Naqel kept for it."), string.Join(" | ", texts));
+            Assert.Equal(["Sign in again", "Try again", "This computer"], Buttons(window));
+
+            window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Incompatible, "The server runs Naqel 0.0.1, which is too old for this app: update the server"));
+            Assert.Equal(["Try again", "This computer"], Buttons(window));
+
+            // Signing in again opens the servers in the page's place, for that server
+            window.ShowServers(nas);
+            window.UpdateLayout();
+            Assert.True(window.Servers!.IsVisible);
+            Assert.Contains("Sign in to NAS again", Texts(window));
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    }, Token);
+
+    private static string Text(Control control) => string.Join(" ", Texts(control));
+
+    private static List<string> Texts(Control control) =>
+        [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(control).OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text ?? "")];
+
+    private static List<string> Buttons(Control control) =>
+        [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(control).OfType<Button>()
+            .Where(button => button.IsEffectivelyVisible && button.Content is string && button is not SwitcherButton && button.Name is null or "")
+            .Select(button => (string)button.Content!)];
+
+    private static void Click(Control within, string label, bool last = false)
+    {
+        var buttons = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(within).OfType<Button>().Where(button => (button.Content as string) == label).ToList();
+        (last ? buttons[^1] : buttons[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static async Task WaitAsync(Func<bool> condition)
+    {
+        for (var until = DateTime.UtcNow.AddSeconds(10); !condition(); await Task.Delay(20))
+        {
+            Assert.True(DateTime.UtcNow < until, "It didn't happen in time");
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private sealed class FakeView : IConnectionView
+    {
+        public List<(Uri Link, Uri Site, bool Local)> Pages { get; } = [];
+
+        public List<(ServerConnection Connection, ConnectionException Problem)> Problems { get; } = [];
+
+        public void ShowPage(Uri link, Uri site, bool local) => Pages.Add((link, site, local));
+
+        public void ShowProblem(ServerConnection connection, ConnectionException problem) => Problems.Add((connection, problem));
+    }
+}

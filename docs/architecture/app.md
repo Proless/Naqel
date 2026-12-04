@@ -318,6 +318,12 @@ Phase 8 connects it to a Naqel Server ([ADR-0020](../adr/0020-desktop-connection
 - **Keys** are kept in the desktop's keyring on Linux, through the Secret Service over D-Bus (`SecretServiceKeyStore`, on Tmds.DBus.Protocol, which Avalonia brings), each an item of the default collection found by Naqel's attributes, its data folder and the connection; a locked keyring asks to be unlocked. Where there's no keyring, and on Windows, they're in `server-keys.json`, encrypted as Naqel's own secrets are (`FileKeyStore`). A key that can't be read, as after copying the data folder elsewhere, asks for the password again.
 - **Opening a server** asks it, with the key, for a link that signs the window in once, within a minute (`POST /api/v1/auth/sign-in-links`), as the desktop's own window signs in; the same code redeems both. **Forgetting one** removes its key on the server, when it can be reached, and here.
 
+Its second step switches the window between them:
+
+- **The switcher** in the title bar names what the window shows, *This computer* or a server, and its menu switches to either, or opens the servers (`SwitcherButton`, `ConnectionSwitcher`). The window shows what was shown last when the app starts, keeping to that site's pages; only this computer's page talks to the bridge, never a server's, which acts as in any browser.
+- **The servers** open in the window in the page's place, as the system's web view can't be drawn over (`ServersPanel`): adding one with its name, address and, for one with a password, the password; renaming and forgetting them, forgetting after asking.
+- **When a server can't be shown,** the window says why in the page's place: it doesn't answer, its Naqel is too old or too new for the app (saying which to update), or its key no longer works. It offers to try again, to go back to this computer, and for a key that doesn't work, to sign in again with the password, which makes a new key.
+
 ### 6.9 The server (in Naqel.Server)
 
 Phase 6a built its API as follows:

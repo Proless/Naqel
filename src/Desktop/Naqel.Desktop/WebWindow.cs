@@ -3,23 +3,31 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Server;
 
 namespace Naqel.Desktop;
 
 /// <summary>
-/// The window, showing the web UI from the app's own API in the system's web view (ADR-0018): WebView2 on Windows,
-/// WebKitGTK on Linux. It signs in with a link the app hands it, stays on the app's own pages, opens every other link
-/// in the user's browser, and passes the page's messages to the bridge. Until Naqel has started, or when it can't be
-/// shown, it says why.
+/// The window, showing the web UI in the system's web view (ADR-0018): WebView2 on Windows, WebKitGTK on Linux. It
+/// shows this computer's Naqel from the app's own API, or a server's (ADR-0020), whichever the switcher in its title
+/// bar picks, signed in with a link the app hands it. It stays on the pages of what it shows, opens every other link in
+/// the user's browser, and passes only this computer's page's messages to the bridge. Until Naqel has started, or when
+/// a server can't be shown, it says why.
 /// </summary>
-internal sealed class WebWindow : NaqelWindow
+internal sealed class WebWindow : NaqelWindow, IConnectionView
 {
     private readonly TextBlock _status = new() { Text = "Starting Naqel…", HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 480, TextAlignment = TextAlignment.Center };
+    private readonly StackPanel _actions = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _starting;
     private readonly Panel _content = new();
     private NativeWebView? _page;
+    private ServersPanel? _servers;
+    private ConnectionSwitcher? _switcher;
+    private Uri? _localAddress;
+    private Uri? _site;
+    private bool _local = true;
 
     public WebWindow()
     {
@@ -34,7 +42,7 @@ internal sealed class WebWindow : NaqelWindow
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Spacing = 12,
-            Children = { new Image { Source = AppIcon.Render(128), Width = 64, Height = 64 }, _status }
+            Children = { new Image { Source = AppIcon.Render(128), Width = 64, Height = 64 }, _status, _actions }
         };
         _content.Children.Add(_starting);
         Content = _content;
@@ -43,11 +51,54 @@ internal sealed class WebWindow : NaqelWindow
     /// <summary>The web view, once <see cref="Open"/> has made it.</summary>
     public NativeWebView? Page => _page;
 
-    /// <summary>Says why Naqel can't be shown, in place of it.</summary>
-    public void ShowProblem(string problem)
+    /// <summary>The servers' panel, once it was opened.</summary>
+    internal ServersPanel? Servers => _servers;
+
+    /// <summary>
+    /// Which Naqel the window shows; set once the app has its servers, it puts the switcher in the title bar.
+    /// </summary>
+    public ConnectionSwitcher? Switcher
     {
-        _status.Text = problem;
-        _starting.IsVisible = true;
+        get => _switcher;
+        set
+        {
+            _switcher = value;
+            TitleBarLeftContent = value == null ? null : new SwitcherButton(value, ShowServers);
+        }
+    }
+
+    /// <summary>Says why Naqel can't be shown, in place of it.</summary>
+    public void ShowProblem(string problem) => Say(problem, []);
+
+    /// <summary>Says why a server can't be shown, with what can be done: try again, sign in again, or this computer.</summary>
+    public void ShowProblem(ServerConnection connection, ConnectionException problem)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(problem);
+        var actions = new List<(string, Action)> { ("Try again", () => _ = _switcher?.ShowAsync(connection)) };
+        if (problem.Problem == ConnectionProblem.Unauthorized)
+        {
+            actions.Insert(0, ("Sign in again", () => ShowServers(connection)));
+        }
+        actions.Add((SwitcherButton.ThisComputer, () => _ = _switcher?.ShowLocalAsync()));
+        Say($"Naqel can't show {connection.Name}. {problem.Message.TrimEnd('.')}.", actions);
+    }
+
+    /// <summary>Opens the servers in place of the page: to add one, or with one to sign in to again.</summary>
+    public void ShowServers(ServerConnection? signInAgain)
+    {
+        if (_switcher == null)
+        {
+            return;
+        }
+        if (_servers == null)
+        {
+            _servers = new ServersPanel(_switcher, CloseServers);
+            _content.Children.Add(_servers);
+        }
+        _servers.Show(signInAgain);
+        _servers.IsVisible = true;
+        _starting.IsVisible = false;
         if (_page != null)
         {
             _page.IsVisible = false;
@@ -55,22 +106,25 @@ internal sealed class WebWindow : NaqelWindow
     }
 
     /// <summary>
-    /// Shows the web UI the server serves, signed in, with the page's messages going to the bridge.
+    /// Makes the web view, with the page's messages going to the bridge while it's this computer's, and its other
+    /// links going to the browser. What it shows comes from <see cref="ShowPage"/>.
     /// </summary>
     /// <param name="server">The app's own API</param>
-    /// <param name="bridge">What the page may ask of the app</param>
+    /// <param name="bridge">What this computer's page may ask of the app</param>
     /// <param name="dataDirectory">Naqel's data folder, where the web view keeps what the page stores, such as its theme</param>
     /// <param name="openExternally">Opens a link in the user's browser</param>
     public void Open(DesktopServer server, DesktopBridge bridge, string dataDirectory, Func<Uri, Task> openExternally)
     {
         ArgumentNullException.ThrowIfNull(server);
         ArgumentNullException.ThrowIfNull(bridge);
+        _localAddress = server.Address;
+        _site = server.Address;
         var page = new NativeWebView { IsVisible = false };
         page.EnvironmentRequested += (_, e) => Configure(e, dataDirectory);
         page.NavigationStarted += (_, e) =>
         {
-            // Only the app's own pages show here; any other goes to the browser
-            if (e.Request is { } to && !IsOwn(server.Address, to))
+            // Only the pages of what's shown show here; any other goes to the browser
+            if (e.Request is { } to && _site is { } site && !IsOwn(site, to))
             {
                 e.Cancel = true;
                 if (to.Scheme is "http" or "https")
@@ -83,11 +137,16 @@ internal sealed class WebWindow : NaqelWindow
         };
         page.NavigationCompleted += (_, e) =>
         {
+            if (_servers is { IsVisible: true })
+            {
+                return;
+            }
             _starting.IsVisible = !e.IsSuccess;
             page.IsVisible = e.IsSuccess;
             if (!e.IsSuccess)
             {
-                _status.Text = "Naqel's page didn't load.";
+                Say(_local ? "Naqel's page didn't load." : $"{_switcher?.Current?.Name ?? "The server"}'s page didn't load.",
+                    [("Try again", () => _ = _switcher?.ReloadAsync())]);
             }
         };
         // A page that opens another window, such as a plugin's sign-in page, opens it in the browser
@@ -99,18 +158,28 @@ internal sealed class WebWindow : NaqelWindow
                 _ = openExternally(to);
             }
         };
+        // Only this computer's page talks to the app; a server's page has no say in it
         page.WebMessageReceived += (_, e) =>
         {
-            if (e.Body is { } body && page.Source is { } at && IsOwn(server.Address, at))
+            if (e.Body is { } body && IsLocalPage())
             {
                 _ = bridge.ReceiveAsync(body);
             }
         };
         // The web view's process can end, such as after a crash; it starts again with a new sign-in
-        page.ProcessTerminated += (_, _) => Dispatcher.UIThread.Post(() => page.Navigate(server.NewSignInAddress()));
+        page.ProcessTerminated += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (_switcher != null)
+            {
+                _ = _switcher.ReloadAsync();
+            }
+            else
+            {
+                ShowPage(server.NewSignInAddress(), server.Address, local: true);
+            }
+        });
         _page = page;
-        _content.Children.Add(page);
-        page.Navigate(server.NewSignInAddress());
+        _content.Children.Insert(0, page);
         // A system without a web view, such as Linux without WebKitGTK, can't show the page: the window says what's missing
         Dispatcher.UIThread.Post(() =>
         {
@@ -119,6 +188,24 @@ internal sealed class WebWindow : NaqelWindow
                 ShowProblem(Missing(info));
             }
         }, DispatcherPriority.Background);
+    }
+
+    /// <summary>Opens a page, keeping to <paramref name="site"/>'s pages; only this computer's may use the bridge.</summary>
+    public void ShowPage(Uri link, Uri site, bool local)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        _site = site;
+        _local = local;
+        if (_servers != null)
+        {
+            _servers.IsVisible = false;
+        }
+        Say(local ? "Opening Naqel…" : $"Opening {_switcher?.Current?.Name ?? "the server"}…", []);
+        if (_page != null)
+        {
+            _page.IsVisible = false;
+            _page.Navigate(link);
+        }
     }
 
     /// <summary>What the window says when the system has no web view it can use.</summary>
@@ -132,7 +219,7 @@ internal sealed class WebWindow : NaqelWindow
     /// <summary>Runs a script in the page, once it's loaded; one before then, or on another page, is dropped.</summary>
     public async Task RunScriptAsync(string script)
     {
-        if (_page == null)
+        if (_page == null || !IsLocalPage())
         {
             return;
         }
@@ -144,6 +231,46 @@ internal sealed class WebWindow : NaqelWindow
         {
             // No page yet; the bridge hands over again once the page says it's ready
         }
+    }
+
+    private bool IsLocalPage() => _localAddress is { } address && TalksToApp(address, _local, _page?.Source);
+
+    /// <summary>
+    /// Whether the page at <paramref name="source"/> may talk to the app through the bridge: only this computer's,
+    /// while it's what the window shows, never a server's (ADR-0020).
+    /// </summary>
+    public static bool TalksToApp(Uri localAddress, bool localShown, Uri? source) => localShown && source != null && IsOwn(localAddress, source);
+
+    // In place of the page: what's going on, or why it can't be shown, with what can be done
+    private void Say(string text, IReadOnlyList<(string Label, Action Act)> actions)
+    {
+        _status.Text = text;
+        _actions.Children.Clear();
+        foreach (var (label, act) in actions)
+        {
+            var button = new Button { Content = label };
+            button.Click += (_, _) => act();
+            _actions.Children.Add(button);
+        }
+        _starting.IsVisible = true;
+        if (_page != null)
+        {
+            _page.IsVisible = false;
+        }
+        if (_servers != null)
+        {
+            _servers.IsVisible = false;
+        }
+    }
+
+    // Back from the servers to the page, or to what was said in its place
+    private void CloseServers()
+    {
+        if (_servers != null)
+        {
+            _servers.IsVisible = false;
+        }
+        _ = _switcher?.ReloadAsync();
     }
 
     /// <summary>Whether a link is one of the app's own pages, on its address: the same scheme, host and port.</summary>
