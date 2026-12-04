@@ -27,7 +27,9 @@ internal sealed partial class App : Avalonia.Application
     private NaqelApp? _naqel;
     private DesktopServer? _server;
     private DesktopBridge? _bridge;
-    private DesktopEvents? _events;
+    private FollowedNaqels? _followed;
+    private NativeMenuItem? _pauseAll;
+    private NativeMenuItem? _resumeAll;
     private IKeyStore? _keys;
     private bool _quitting;
 
@@ -85,24 +87,29 @@ internal sealed partial class App : Avalonia.Application
             // The page asks the app for what only it can do; the app tells the user through the system while they
             // don't look at the page, which tells them itself
             _bridge = new DesktopBridge(new BridgeHost(services, integration), _window!.RunScriptAsync);
-            _events = new DesktopEvents(_naqel, (title, message) => Dispatcher.UIThread.Post(() =>
+            Action<string, string> notify = (title, message) => Dispatcher.UIThread.Post(() =>
             {
                 if (!IsLookedAt())
                 {
                     notifier?.TryShow(title, message);
                 }
-            }));
-            _events.Start();
+            });
+            var local = new DesktopEvents(_naqel, notify);
+            local.Start();
             _window.Open(_server, _bridge, command.DataDirectory, services.OpenUrlAsync);
-            // This computer's Naqel or one of the servers, whichever was shown last (ADR-0020)
+            // This computer's Naqel or one of the servers, whichever was shown last (ADR-0020). The app follows this
+            // computer's always, as its downloads go on, and the server shown; the tray acts on the one shown
             _keys = await KeyStores.OpenAsync(command.DataDirectory).ConfigureAwait(true);
             var connections = new ConnectionStore(command.DataDirectory);
             var server = _server;
-            _window.Switcher = new ConnectionSwitcher(new ServerConnector(connections, _keys), connections, (server.Address, server.NewSignInAddress), _window);
-            await _window.Switcher.StartAsync().ConfigureAwait(true);
+            var switcher = new ConnectionSwitcher(new ServerConnector(connections, _keys), connections, (server.Address, server.NewSignInAddress), _window);
+            _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), notify);
+            switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
+            _window.Switcher = switcher;
+            await switcher.StartAsync().ConfigureAwait(true);
             if (command.Links.Count > 0)
             {
-                await _bridge.HandOverAsync(command.Links).ConfigureAwait(true);
+                await HandOverAsync(command.Links).ConfigureAwait(true);
             }
             // Another start of Naqel shows the window, with the links it was given
             instance.OnLinks(links => Dispatcher.UIThread.Post(() =>
@@ -110,7 +117,7 @@ internal sealed partial class App : Avalonia.Application
                 ShowWindow();
                 if (links.Count > 0)
                 {
-                    _ = _bridge.HandOverAsync(links);
+                    _ = HandOverAsync(links);
                 }
             }));
         }
@@ -124,6 +131,41 @@ internal sealed partial class App : Avalonia.Application
 
     private void ShowProblem(string problem) => _window?.ShowProblem(problem);
 
+    // Links open in New download: through the bridge on this computer's page, on a server's own page for a server
+    private async Task HandOverAsync(IReadOnlyList<string> links)
+    {
+        if (_window?.Switcher?.HandOver(links) != true && _bridge != null)
+        {
+            await _bridge.HandOverAsync(links).ConfigureAwait(true);
+        }
+    }
+
+    // The app follows the server shown, and the tray says which Naqel it acts on
+    private async Task FollowShownAsync(ConnectionSwitcher switcher)
+    {
+        if (_followed == null)
+        {
+            return;
+        }
+        try
+        {
+            await _followed.FollowAsync(switcher.Current).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is ConnectionException or IOException or InvalidOperationException or Tmds.DBus.Protocol.DBusExceptionBase)
+        {
+            // Its key can't be read: the window says so when it opens the server
+        }
+        Dispatcher.UIThread.Post(() =>
+        {
+            var on = _followed.ShownName is { } name ? $" on {name}" : "";
+            if (_pauseAll != null && _resumeAll != null)
+            {
+                _pauseAll.Header = "Pause all" + on;
+                _resumeAll.Header = "Resume all" + on;
+            }
+        });
+    }
+
     // Whether the user looks at the window: it's shown, in front, and not minimized
     private bool IsLookedAt() => _window is { IsVisible: true, IsActive: true } window && window.WindowState != WindowState.Minimized;
 
@@ -131,10 +173,10 @@ internal sealed partial class App : Avalonia.Application
     {
         var show = new NativeMenuItem("Show Naqel");
         show.Click += (_, _) => ShowWindow();
-        var pauseAll = new NativeMenuItem("Pause all");
-        pauseAll.Click += (_, _) => Run(_events == null ? null : _events.PauseAllAsync);
-        var resumeAll = new NativeMenuItem("Resume all");
-        resumeAll.Click += (_, _) => Run(_events == null ? null : _events.ResumeAllAsync);
+        var pauseAll = _pauseAll = new NativeMenuItem("Pause all");
+        pauseAll.Click += (_, _) => Run(_followed == null ? null : _followed.Shown.PauseAllAsync);
+        var resumeAll = _resumeAll = new NativeMenuItem("Resume all");
+        resumeAll.Click += (_, _) => Run(_followed == null ? null : _followed.Shown.ResumeAllAsync);
         var quit = new NativeMenuItem("Quit");
         quit.Click += (_, _) => _ = QuitAsync();
 
@@ -176,9 +218,9 @@ internal sealed partial class App : Avalonia.Application
     {
         _quitting = true;
         _window?.Hide();
-        if (_events != null)
+        if (_followed != null)
         {
-            await _events.DisposeAsync().ConfigureAwait(true);
+            await _followed.DisposeAsync().ConfigureAwait(true);
         }
         if (_server != null)
         {

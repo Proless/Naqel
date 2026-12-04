@@ -1,0 +1,189 @@
+using System.Runtime.CompilerServices;
+using Naqel.Application;
+using Naqel.Client;
+using Naqel.Contracts;
+using Naqel.Desktop.Connections;
+using Naqel.Desktop.Host;
+using Naqel.Plugins;
+
+namespace Naqel.Desktop.Tests;
+
+/// <summary>
+/// The Naqels the app follows itself (ADR-0020): this computer's always and the server shown, whose notifications
+/// carry its name, the tray acting on the one shown, links handed to a server's own page, and a lost connection to a
+/// server tried again.
+/// </summary>
+public sealed class FollowTests : IAsyncLifetime
+{
+    private readonly TestServers _servers = new();
+    private readonly List<(string Title, string Message)> _told = [];
+    private readonly Lock _lock = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public ValueTask DisposeAsync() => _servers.DisposeAsync();
+
+    private void Tell(string title, string message)
+    {
+        lock (_lock)
+        {
+            _told.Add((title, message));
+        }
+    }
+
+    private List<(string Title, string Message)> Told()
+    {
+        lock (_lock)
+        {
+            return [.. _told];
+        }
+    }
+
+    private static async Task UntilAsync(Func<Task<bool>> condition, string what)
+    {
+        for (var until = DateTime.UtcNow.AddSeconds(20); !await condition(); await Task.Delay(50, Token))
+        {
+            Assert.True(DateTime.UtcNow < until, $"Waited in vain for {what}");
+        }
+    }
+
+    // A server with a folder to copy from, holding a file, and one to copy to
+    private async Task<(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program> Server, ServerConnection Connection, ConnectionSwitcher Switcher)> ServerWithFilesAsync()
+    {
+        var server = _servers.Start(password: null);
+        var store = new ConnectionStore(_servers.Desktop);
+        var switcher = new ConnectionSwitcher(new ServerConnector(store, new FileKeyStore(_servers.Desktop), server.Server.CreateHandler), store,
+            (new Uri("http://127.0.0.1:5555/"), () => new Uri("http://127.0.0.1:5555/")), new NoView());
+        var connection = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
+        await using var client = await switcher.ClientAsync(connection, Token);
+        foreach (var name in new[] { "in", "out" })
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(_servers.Temp, "files-" + name)).FullName;
+            await client.Locations.AddAsync(new AddLocationRequest(name, NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = folder } }, Token);
+        }
+        await File.WriteAllBytesAsync(Path.Combine(_servers.Temp, "files-in", "movie.mkv"), new byte[2 * 1024 * 1024], Token);
+        return (server, connection, switcher);
+    }
+
+    [Fact]
+    public async Task A_server_shown_tells_of_its_downloads_by_its_name_and_the_tray_acts_on_it()
+    {
+        var (_, connection, switcher) = await ServerWithFilesAsync();
+        var local = await NaqelApp.StartAsync(new NaqelAppOptions { DataDirectory = Path.Combine(_servers.Temp, "local"), DefaultPluginSources = [] }, Token);
+        await using var followed = new FollowedNaqels(new DesktopEvents(local, Tell, owned: local), each => switcher.ClientAsync(each), Tell);
+        followed.Local.Start();
+        Assert.Same(local, followed.Shown.Naqel);
+
+        await followed.FollowAsync(connection);
+        Assert.Equal("NAS", followed.ShownName);
+        Assert.IsType<NaqelClient>(followed.Shown.Naqel);
+
+        // A download on the server that finishes is told, by the server's name. Added through the client that follows the
+        // server, whose requests wait until it's subscribed, so nothing is missed
+        var client = followed.Shown.Naqel;
+        await client.Jobs.AddAsync(new AddJobRequest(new Uri("location://in/movie.mkv")) { Destination = new Uri("location://out/") }, Token);
+        await UntilAsync(() => Task.FromResult(Told().Any(told => told == ("NAS: Download complete", "movie.mkv"))), "the server's download to be told");
+
+        // The tray pauses and resumes the server's, not this computer's
+        var slow = await client.Jobs.AddAsync(new AddJobRequest(new Uri("location://in/movie.mkv"))
+        {
+            Destination = new Uri("location://out/"),
+            Limits = new JobLimits { MaxBytesPerSecond = 20_000 }
+        }, Token);
+        await followed.Shown.PauseAllAsync();
+        await UntilAsync(async () => (await client.Jobs.GetAsync(slow.Id, Token)).State == JobState.Paused, "the server's download to pause");
+        await followed.Shown.ResumeAllAsync();
+        await UntilAsync(async () => (await client.Jobs.GetAsync(slow.Id, Token)).State != JobState.Paused, "the server's download to resume");
+
+        // Back on this computer, the server isn't followed any more
+        await followed.FollowAsync(null);
+        Assert.Null(followed.ShownName);
+        Assert.Same(local, followed.Shown.Naqel);
+    }
+
+    [Fact]
+    public async Task A_lost_connection_to_a_server_is_tried_again()
+    {
+        var naqel = new FlakyNaqel();
+        await using var events = new DesktopEvents(naqel, Tell, "NAS") { FirstRetry = TimeSpan.FromMilliseconds(20) };
+        events.Start();
+        await UntilAsync(() => Task.FromResult(Told().Count == 1), "the event after trying again");
+        Assert.Equal(("NAS: Naqel needs an answer", "Which quality?"), Told()[0]);
+        Assert.True(naqel.Subscriptions >= 2);
+    }
+
+    [Fact]
+    public async Task Links_handed_over_open_in_the_server_shown_or_go_to_this_computers_page()
+    {
+        var server = _servers.Start(password: null);
+        var view = new RecordingView();
+        var store = new ConnectionStore(_servers.Desktop);
+        var switcher = new ConnectionSwitcher(new ServerConnector(store, new FileKeyStore(_servers.Desktop), server.Server.CreateHandler), store,
+            (new Uri("http://127.0.0.1:5555/"), () => new Uri("http://127.0.0.1:5555/")), view);
+        Assert.False(switcher.HandOver(["https://example.test/a.iso"]));
+        Assert.Empty(view.Pages);
+
+        var nas = await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
+        Assert.True(switcher.HandOver(["https://example.test/a.iso", "magnet:?xt=urn:btih:abc&dn=b"]));
+        var (link, site, local) = view.Pages[^1];
+        Assert.Equal((nas.Address, false), (site, local));
+        Assert.Equal(new Uri(nas.Address, "downloads/all"), new Uri(link.GetLeftPart(UriPartial.Path)));
+        Assert.Equal("https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b", Uri.UnescapeDataString(link.Query["?add=".Length..]));
+    }
+
+    private sealed class NoView : IConnectionView
+    {
+        public void ShowPage(Uri link, Uri site, bool local)
+        {
+        }
+
+        public void ShowProblem(ServerConnection connection, ConnectionException problem)
+        {
+        }
+    }
+
+    private sealed class RecordingView : IConnectionView
+    {
+        public List<(Uri Link, Uri Site, bool Local)> Pages { get; } = [];
+
+        public void ShowPage(Uri link, Uri site, bool local) => Pages.Add((link, site, local));
+
+        public void ShowProblem(ServerConnection connection, ConnectionException problem)
+        {
+        }
+    }
+
+    // A server whose first connection is lost, and whose second brings a question
+    private sealed class FlakyNaqel : INaqel
+    {
+        private int _subscriptions;
+
+        public int Subscriptions => _subscriptions;
+
+        public IJobOperations Jobs => throw new NotSupportedException();
+
+        public ILocationOperations Locations => throw new NotSupportedException();
+
+        public IInteractionOperations Interactions => throw new NotSupportedException();
+
+        public IAccountOperations Accounts => throw new NotSupportedException();
+
+        public IPluginOperations Plugins => throw new NotSupportedException();
+
+        public ISettingsOperations Settings => throw new NotSupportedException();
+
+        public Task<NaqelInfo> GetInfoAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public async IAsyncEnumerable<NaqelEvent> SubscribeAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _subscriptions) == 1)
+            {
+                throw new NaqelException(NaqelErrorCode.Failed, "The connection to the server was lost");
+            }
+            yield return new InteractionAsked { Interaction = new InteractionInfo("q1", new InteractionRequest(InteractionKind.Choice, "Which quality?"), DateTimeOffset.UnixEpoch) };
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+}

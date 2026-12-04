@@ -84,6 +84,29 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
     public Task ReloadAsync(CancellationToken cancellationToken = default) =>
         Current is { } server ? ShowAsync(server, cancellationToken) : ShowLocalAsync();
 
+    /// <summary>A client for a server, with its key, for the app's own use, such as its notifications.</summary>
+    public Task<Naqel.Client.NaqelClient> ClientAsync(ServerConnection connection, CancellationToken cancellationToken = default) =>
+        connector.ClientAsync(connection, cancellationToken);
+
+    /// <summary>
+    /// Hands links to the server shown, such as from another start of Naqel: its page opens New download with them,
+    /// as a server's page has no bridge. Whether a server took them; for this computer, the bridge does.
+    /// </summary>
+    public bool HandOver(IReadOnlyList<string> links)
+    {
+        ArgumentNullException.ThrowIfNull(links);
+        if (Current is not { } server)
+        {
+            return false;
+        }
+        view.ShowPage(LinksAddress(server.Address, links), server.Address, local: false);
+        return true;
+    }
+
+    /// <summary>A server's page that opens New download with links: its downloads, with them as <c>add</c>.</summary>
+    public static Uri LinksAddress(Uri server, IReadOnlyList<string> links) =>
+        new(server, "downloads/all?add=" + Uri.EscapeDataString(string.Join('\n', links)));
+
     /// <summary>Adds a server and shows it.</summary>
     /// <exception cref="ConnectionException">Why it can't be added</exception>
     public async Task<ServerConnection> AddAsync(string name, string address, string? password, CancellationToken cancellationToken = default)

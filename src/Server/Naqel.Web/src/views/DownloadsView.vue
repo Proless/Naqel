@@ -2,7 +2,7 @@
 import { useToast } from '@nuxt/ui/composables'
 import { useActiveElement, useLocalStorage, useMagicKeys, whenever } from '@vueuse/core'
 import { computed, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { NaqelError, type JobInfo } from '../api/client'
 import AddBar from '../components/downloads/AddBar.vue'
 import AddDownloadDialog from '../components/downloads/AddDownloadDialog.vue'
@@ -21,6 +21,7 @@ import { useQuestions } from '../stores/questions'
 import { useServer } from '../stores/server'
 
 const route = useRoute()
+const router = useRouter()
 const downloads = useDownloads()
 const questions = useQuestions()
 const server = useServer()
@@ -66,6 +67,18 @@ const keys = useMagicKeys()
 const active = useActiveElement()
 const typing = computed(() => ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.value?.tagName ?? '') || active.value?.isContentEditable === true)
 whenever(() => keys.n?.value === true && !typing.value && !adding.value, () => add())
+// Links in the address, as the desktop app opens a server's page with those it was handed (?add=, one per line); they
+// only fill in New download, and go from the address, so reloading doesn't bring them back
+watch(
+  () => route.query.add,
+  (links) => {
+    if (typeof links !== 'string' || !links.trim()) return
+    add(links)
+    const { add: _, ...rest } = route.query
+    void router.replace({ query: rest })
+  },
+  { immediate: true },
+)
 // Links the desktop app was handed, such as a magnet link the system opened it with
 const desktop = useDesktop()
 watch(
