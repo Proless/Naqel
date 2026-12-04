@@ -6,7 +6,7 @@ Everything that ships, grouped by what it's part of. `tests/` mirrors the same g
 |---|---|---|
 | [Libraries](Libraries) | `Naqel.Core` and `Naqel.Http`, the transfer libraries on NuGet, usable without the app | [README](Libraries/README.md) |
 | [App](App) | The app's core, shared by the desktop app and the server: plugin contracts, job manager, contracts, in-process app, database, and the client for a server | [README](App/README.md) |
-| [Desktop](Desktop) | The desktop app: view models, and the Avalonia UI for Windows and Linux | [README](Desktop/README.md) |
+| [Desktop](Desktop) | The desktop app for Windows and Linux: the web UI in a window, the tray and the system integration | [README](Desktop/README.md) |
 | [Server](Server) | The server: REST API, events, access, and its Vue web UI | [README](Server/README.md) |
 | [Plugins](Plugins) | The plugins that come with Naqel | [README](Plugins/README.md) |
 

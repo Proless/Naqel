@@ -1,6 +1,6 @@
 using System.Security;
 using System.Text.Json;
-using Naqel.Presentation;
+using Naqel.Desktop.Integration;
 
 namespace Naqel.Desktop.Host;
 

@@ -117,7 +117,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-JOB-01 | The user must be able to add a job from a link, to a destination or the default one, with labels and limits. | Must | Done | `NaqelContractTests` (in-process and over the API) |
 | FR-JOB-02 | Jobs must wait in a queue and start as many at once as the settings allow. | Must | Done | `JobManagerTests` |
 | FR-JOB-03 | The user must be able to pause, resume, retry a failed job, and remove a job, optionally with its data. | Must | Done | `JobManagerTests`, `NaqelContractTests` |
-| FR-JOB-04 | A job must show its state, progress, speed, time left, files, and each file's parts. | Must | Done | `NaqelEngineTests`, `JobViewModelTests` |
+| FR-JOB-04 | A job must show its state, progress, speed, time left, files, and each file's parts. | Must | Done | `NaqelEngineTests`; e2e `actions.spec.ts`, `gallery.spec.ts` |
 | FR-JOB-05 | The user should be able to change a job's speed limit and connections while it runs. | Should | Done | `NaqelEngineTests`, `NaqelContractTests` |
 | FR-JOB-06 | A link no engine or resolver handles must be refused when it's added, saying why. | Must | Done | `NaqelContractTests` |
 | FR-JOB-07 | The manager must offer a link to the engines first, then resolve it with the plugins' resolvers in order: site, format, protocol. | Must | Done | `JobManagerTests`, `PluginHostTests` |
@@ -142,7 +142,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-PLG-03 | A plugin built for another contract version must be refused before its code runs; one that fails to load must be listed with the reason, and the others load. | Must | Done | `PluginHostTests` |
 | FR-PLG-04 | Plugins must be able to add resolvers (site, format, protocol), storage kinds, engines, observers, completion steps, account providers and settings. | Must | Done | `PluginHostTests` |
 | FR-PLG-05 | Each plugin must load in its own load context, sharing only Naqel's contracts. | Must | Done | `PluginHostTests` |
-| FR-PLG-06 | A plugin's settings must be described as data, shown and edited by every UI, checked, and kept encrypted when secret. | Must | Done | `NaqelContractTests`, `SettingEditorTests` |
+| FR-PLG-06 | A plugin's settings must be described as data, shown and edited by every UI, checked, and kept encrypted when secret. | Must | Done | `NaqelContractTests`; `settings.test.ts`; e2e `plugins.spec.ts`, `locations.spec.ts` |
 | FR-PLG-07 | Installing must refuse files that would land outside the plugin's folder. | Must | Done | `PluginCatalogTests` |
 | FR-PLG-08 | HTTP(S) must be available as a plugin (`Naqel.Http.Plugin`). | Must | Done | `HttpPluginTests`, smoke test |
 
@@ -153,7 +153,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ACC-01 | The user must be able to sign in to services that account providers offer, list accounts and sign out. | Must | Done | `NaqelContractTests` |
 | FR-ACC-02 | Account secrets must be kept encrypted and survive a restart. | Must | Done | `NaqelContractTests` |
 | FR-INT-01 | A plugin must be able to ask the user (a secret, a choice, a confirmation, opening a page, a captcha) instead of failing; the job needs attention and keeps its place meanwhile. | Must | Done | `InteractionTests`, `NaqelContractTests` |
-| FR-INT-02 | Every UI must list the questions waiting and answer or decline them; answering one twice must fail as not found. | Must | Done | `NaqelContractTests`, `MainViewModelTests`, `ServerTests`, e2e `actions.spec.ts` |
+| FR-INT-02 | Every UI must list the questions waiting and answer or decline them; answering one twice must fail as not found. | Must | Done | `NaqelContractTests`, `ServerTests`, e2e `actions.spec.ts`, `accounts.spec.ts` |
 
 ### 3.6 Settings and events
 
@@ -169,17 +169,17 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
-| FR-DSK-01 | The desktop app must run Naqel in-process, complete without a server ([ADR-0004](../adr/0004-one-app-two-implementations.md)). | Must | Done | `MainViewModelTests`, `WindowTests` |
-| FR-DSK-02 | It must show the downloads with filters and counts, a job's details with files and parts, and its limits. | Must | Done | `MainViewModelTests`, `JobViewModelTests`, `WindowTests` |
-| FR-DSK-03 | It must manage locations, plugins, accounts and settings, and answer questions. | Must | Done | `MainViewModelTests`, `WindowTests` |
+| FR-DSK-01 | The desktop app must run Naqel in-process, complete without a server ([ADR-0004](../adr/0004-one-app-two-implementations.md)). | Must | Done | `DesktopServerTests`, `HostTests`; *by hand* |
+| FR-DSK-02 | It must show the downloads with filters and counts, a job's details with files and parts, and its limits. | Must | Done | through the web UI (FR-DSK-11): e2e `downloads.spec.ts`, `actions.spec.ts` |
+| FR-DSK-03 | It must manage locations, plugins, accounts and settings, and answer questions. | Must | Done | through the web UI (FR-DSK-11): e2e `locations.spec.ts`, `plugins.spec.ts`, `accounts.spec.ts`, `settings.spec.ts`, `actions.spec.ts` |
 | FR-DSK-04 | It must keep a tray icon: closing the window keeps the jobs going. | Must | Done | *by hand*; starting in the tray: `IntegrationTests` |
-| FR-DSK-05 | It must notify through the system (toasts on Windows, `notify-send` on Linux), and in the window while it's looked at. | Should | Done | `IntegrationTests`; `NAQEL_TOAST_SMOKE=1` |
+| FR-DSK-05 | It must notify through the system (toasts on Windows, `notify-send` on Linux) while the window isn't looked at, and in the page while it is. | Should | Done | `IntegrationTests`, `HostTests`; e2e `downloads.spec.ts`; `NAQEL_TOAST_SMOKE=1` |
 | FR-DSK-06 | One app must run per data folder; a second start hands its links to the first. | Must | Done | `IntegrationTests` |
 | FR-DSK-07 | It should start with the system, in the tray, when the user asks. | Should | Done | `IntegrationTests` |
 | FR-DSK-08 | It should open `magnet:` links and `.torrent` files when the user asks. | Should | Done | `IntegrationTests` |
 | FR-DSK-09 | It must manage a Naqel Server through `Naqel.Client`, one connection at a time with a switcher, checking versions. | Must | Planned (phase 8) | — |
-| FR-DSK-10 | Its windows must draw their own title bar, keeping the system's dragging and snapping. | Should | Done | `WindowTests`; *by hand* (snapping) |
-| FR-DSK-11 | It must show the web UI, the same as the server's, in its window, with its API private to that window, and pick local folders and take links handed over through a bridge to the host ([ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md)). | Must | Partial: the web UI in its window, its API private to it, the bridge; the Avalonia UI goes next, in phase 7d | `DesktopServerTests`, `HostTests`; `host.test.ts`; e2e `desktop.spec.ts` |
+| FR-DSK-10 | Its windows must draw their own title bar, keeping the system's dragging and snapping. | Should | Done | `WebWindowTests`; *by hand* (dragging, snapping) |
+| FR-DSK-11 | It must show the web UI, the same as the server's, in its window, with its API private to that window, and pick local folders and take links handed over through a bridge to the host ([ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md)). | Must | Done | `DesktopServerTests`, `HostTests`, `WebWindowTests`; `host.test.ts`; e2e `desktop.spec.ts`; *by hand* (the web view on Windows and Linux) |
 
 ### 3.8 Server
 
@@ -292,10 +292,10 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
-| NFR-USA-01 | Both UIs must follow the system's light or dark mode. | Should | Done | `WindowTests`; e2e `downloads.spec.ts` |
-| NFR-USA-02 | A button must be enabled only when it has something to do. | Should | Done | `MainViewModelTests`, `JobViewModelTests` |
+| NFR-USA-01 | The UI must follow the system's light or dark mode. | Should | Done | e2e `downloads.spec.ts`, `settings.spec.ts` (dark) |
+| NFR-USA-02 | A button must be enabled only when it has something to do. | Should | Done | `actions.test.ts`; e2e `plugins.spec.ts`, `settings.spec.ts` |
 | NFR-USA-03 | Errors must say why in words, not codes. | Must | Done | `NaqelContractTests`, `AccessTests` |
-| NFR-USA-04 | Sizes and speeds must use decimal units (KB, MB, GB as 1000s) in both UIs. | Must | Done | `JobViewModelTests`, `format.test.ts` |
+| NFR-USA-04 | Sizes and speeds must use decimal units (KB, MB, GB as 1000s) in the UI. | Must | Done | `format.test.ts` |
 | NFR-USA-05 | The web UI must be usable with the keyboard and a screen reader: visible focus, labelled controls and fields, progress with its values, live announcements of finished and failed downloads, and no sideways scrolling at 375px. | Must | Partial: built in; the guidelines' full accessibility checklist isn't audited yet | e2e (roles, labels, phone width) |
 | NFR-USA-06 | The web UI must follow the [UI design guidelines](../guides/ui-design.md): one accent, colour only for state, every value from a design token ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)). | Must | Done | review, e2e screenshots |
 

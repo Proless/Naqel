@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<!-- The desktop app: Avalonia on Windows and Linux, over Naqel.Presentation and Naqel running in-process, which it also
-	     serves on the loopback address for the web UI -->
+	<!-- The desktop app: Naqel running in-process, served on the loopback address to the web UI in an Avalonia window
+	     with the system's web view, on Windows and Linux (ADR-0018) -->
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
 		<TargetFrameworks>net10.0</TargetFrameworks>
@@ -18,7 +18,7 @@
 		<RootNamespace>Naqel.Desktop</RootNamespace>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-		<!-- The views' code-behind is generated; the app isn't a library, so it needs no API docs -->
+		<!-- The app isn't a library, so it needs no API docs -->
 		<GenerateDocumentationFile>false</GenerateDocumentationFile>
 	</PropertyGroup>
 
@@ -28,7 +28,6 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\App\Naqel.Application\Naqel.Application.csproj" />
-		<ProjectReference Include="..\Naqel.Presentation\Naqel.Presentation.csproj" />
 		<!-- The server's API and events, served on the loopback address for the window (ADR-0018) -->
 		<ProjectReference Include="..\..\Server\Naqel.Server\Naqel.Server.csproj" />
 	</ItemGroup>
@@ -43,9 +42,6 @@
 		<PackageReference Include="Avalonia.Desktop" />
 		<PackageReference Include="Avalonia.Controls.WebView" />
 		<PackageReference Include="Avalonia.Fonts.Inter" />
-		<PackageReference Include="Irihi.Ursa" />
-		<PackageReference Include="ReactiveUI.Avalonia.Reactive" />
-		<PackageReference Include="Irihi.Ursa.Themes.Semi" />
 		<PackageReference Include="Semi.Avalonia" />
 	</ItemGroup>
 

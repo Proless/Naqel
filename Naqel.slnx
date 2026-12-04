@@ -14,7 +14,6 @@
   </Folder>
   <Folder Name="/src/Desktop/">
     <Project Path="src/Desktop/Naqel.Desktop/Naqel.Desktop.csproj" />
-    <Project Path="src/Desktop/Naqel.Presentation/Naqel.Presentation.csproj" />
   </Folder>
   <Folder Name="/src/Server/">
     <Project Path="src/Server/Naqel.Server/Naqel.Server.csproj" />
@@ -34,7 +33,6 @@
   </Folder>
   <Folder Name="/tests/Desktop/">
     <Project Path="tests/Desktop/Naqel.Desktop.Tests/Naqel.Desktop.Tests.csproj" />
-    <Project Path="tests/Desktop/Naqel.Presentation.Tests/Naqel.Presentation.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Server/">
     <Project Path="tests/Server/Naqel.Server.Tests/Naqel.Server.Tests.csproj" />

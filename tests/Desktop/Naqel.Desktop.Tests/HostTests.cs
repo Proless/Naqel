@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Naqel.Contracts;
 using Naqel.Desktop.Host;
+using Naqel.Desktop.Integration;
 using Naqel.Plugins;
-using Naqel.Presentation;
 
 namespace Naqel.Desktop.Tests;
 
@@ -170,15 +170,6 @@ public sealed class HostTests
     [InlineData("about:blank", false)]
     public void The_window_keeps_only_the_apps_own_pages(string link, bool own) =>
         Assert.Equal(own, WebWindow.IsOwn(new Uri("http://127.0.0.1:5123/"), new Uri(link)));
-
-    [Fact]
-    public void The_classic_window_is_asked_for_on_the_command_line()
-    {
-        Assert.False(CommandLine.Parse(["https://example.test/a.iso"]).Classic);
-        var classic = CommandLine.Parse(["--classic", "https://example.test/a.iso"]);
-        Assert.True(classic.Classic);
-        Assert.Equal(["https://example.test/a.iso"], classic.Links);
-    }
 
     private sealed class FakeHost : IBridgeHost
     {
