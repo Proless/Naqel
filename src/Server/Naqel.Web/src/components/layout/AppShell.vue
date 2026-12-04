@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NoPasswordBanner from '../access/NoPasswordBanner.vue'
 import QuestionDialog from '../questions/QuestionDialog.vue'
 import { useTheme } from '../../composables/useTheme'
 import { rate } from '../../lib/format'
+import { useDesktop } from '../../stores/desktop'
 import { useDownloads } from '../../stores/downloads'
 import { useServer } from '../../stores/server'
 
@@ -13,6 +15,16 @@ import { useServer } from '../../stores/server'
 const server = useServer()
 const downloads = useDownloads()
 const { isDark, toggle } = useTheme()
+const desktop = useDesktop()
+const route = useRoute()
+const router = useRouter()
+// Links another start of Naqel hands over open in New download, on the downloads
+watch(
+  () => desktop.handedOver,
+  (links) => {
+    if (links && route.name !== 'downloads') void router.push('/downloads/all')
+  },
+)
 
 const sections = computed<NavigationMenuItem[][]>(() => {
   const counts = downloads.counts

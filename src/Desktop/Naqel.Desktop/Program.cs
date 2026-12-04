@@ -7,9 +7,10 @@ namespace Naqel.Desktop;
 
 /// <summary>
 /// Starts the desktop app:
-///   Naqel [&lt;link&gt; ...] [--data &lt;folder&gt;] [--minimized]
+///   Naqel [&lt;link&gt; ...] [--data &lt;folder&gt;] [--minimized] [--classic]
 /// Links on the command line open in the window for adding links. The data folder defaults to Naqel's folder in the
 /// user's local application data. With --minimized, as when Naqel starts with the system, only the tray icon shows.
+/// The window shows the web UI; with --classic, the Avalonia UI it had before, until that goes (phase 7d).
 /// When Naqel already runs on the data folder, it gets the links and shows its window, and this start ends.
 /// </summary>
 internal static class Program
@@ -40,9 +41,11 @@ internal sealed record AppStartup(CommandLine Command, SingleInstance? Instance)
 /// <summary>
 /// What the command line asks for: where the data folder is, links to add, and whether to start in the tray.
 /// </summary>
-internal sealed record CommandLine(string DataDirectory, IReadOnlyList<string> Links, bool Minimized = false)
+internal sealed record CommandLine(string DataDirectory, IReadOnlyList<string> Links, bool Minimized = false, bool Classic = false)
 {
     public const string MinimizedOption = "--minimized";
+
+    public const string ClassicOption = "--classic";
 
     public static string DefaultDataDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Naqel");
 
@@ -51,6 +54,7 @@ internal sealed record CommandLine(string DataDirectory, IReadOnlyList<string> L
         var data = DefaultDataDirectory;
         var links = new List<string>();
         var minimized = false;
+        var classic = false;
         for (var i = 0; i < args.Count; i++)
         {
             if (args[i] == "--data" && i + 1 < args.Count)
@@ -61,12 +65,16 @@ internal sealed record CommandLine(string DataDirectory, IReadOnlyList<string> L
             {
                 minimized = true;
             }
+            else if (args[i] == ClassicOption)
+            {
+                classic = true;
+            }
             else
             {
                 links.Add(args[i]);
             }
         }
-        return new CommandLine(data, links, minimized);
+        return new CommandLine(data, links, minimized, classic);
     }
 
     /// <summary>

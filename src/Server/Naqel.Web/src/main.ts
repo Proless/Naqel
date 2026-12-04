@@ -6,6 +6,7 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { createNaqelRouter } from './router'
+import { useDesktop } from './stores/desktop'
 import { useServer } from './stores/server'
 
 // Every icon is bundled; Iconify must never fetch one from its servers, as Naqel sends nothing anywhere unasked
@@ -19,6 +20,8 @@ app.use(pinia).use(router).use(ui)
 // Who may use the server decides where the UI starts: signing in, or the downloads
 const server = useServer(pinia)
 const started = server.start(router)
+// In the desktop app's window, the page connects to the app too; it needn't wait for that
+void started.then(() => (server.access?.desktop ? useDesktop(pinia).start() : undefined)).catch(() => undefined)
 router.beforeEach(async (to) => {
   await started.catch(() => undefined)
   const allowed = server.access?.allowed ?? false

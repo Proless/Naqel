@@ -2,16 +2,19 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import { parseLinks } from '../../lib/actions'
+import { useDesktop } from '../../stores/desktop'
 import { useDownloads } from '../../stores/downloads'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 
-// Adds one or more downloads: links pasted, typed or dropped, one per line, to a storage location
+// Adds one or more downloads: links pasted, typed or dropped, one per line, to a storage location, or in the desktop
+// app, to a folder of the computer picked through it
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ links?: string }>()
 const downloads = useDownloads()
 const locations = useLocations()
 const server = useServer()
+const desktop = useDesktop()
 const toast = useToast()
 
 const text = ref('')
@@ -20,19 +23,43 @@ const adding = ref(false)
 const problems = ref<{ link: string; error: string }[]>([])
 const problem = ref<string | null>(null)
 
-const choices = computed(() =>
-  locations.all.filter((location) => location.available).map((location) => ({ label: `${location.name} · ${location.uri}`, value: location.uri })),
-)
+// Folders picked while the dialog is open stay among the choices
+const PICK = '__pick__'
+const folders = ref<{ label: string; value: string }[]>([])
+const choices = computed(() => [
+  ...locations.all.filter((location) => location.available).map((location) => ({ label: `${location.name} · ${location.uri}`, value: location.uri })),
+  ...folders.value,
+  ...(desktop.available ? [{ label: 'A folder on this computer…', value: PICK, icon: 'i-lucide-folder-search' }] : []),
+])
+const picked = computed({
+  get: () => destination.value,
+  set: (value: string | undefined) => {
+    if (value === PICK) void pickFolder()
+    else destination.value = value
+  },
+})
+async function pickFolder(): Promise<void> {
+  const folder = await desktop.pickFolder('Save the downloads to').catch(() => null)
+  if (!folder) return
+  if (!folders.value.some((each) => each.value === folder.uri)) folders.value = [...folders.value, { label: folder.path, value: folder.uri }]
+  destination.value = folder.uri
+}
 const parsed = computed(() => parseLinks(text.value))
 
-watch(open, async (isOpen) => {
+// Also when it's open from the start, as when links handed over open the downloads with it
+watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, undefined]) => {
   if (!isOpen) return
-  text.value = props.links ?? ''
+  // Links handed over while it's open join those there
+  if (wasOpen) {
+    if (links) text.value = [text.value.trim(), links].filter(Boolean).join('\n')
+    return
+  }
+  text.value = links ?? ''
   problems.value = []
   problem.value = null
   await locations.load().catch(() => undefined)
-  destination.value = server.defaultDestination ?? choices.value[0]?.value
-})
+  destination.value = server.defaultDestination ?? choices.value.find((choice) => choice.value !== PICK)?.value
+}, { immediate: true })
 
 function onDrop(event: DragEvent): void {
   const dropped = event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain') || ''
@@ -48,7 +75,7 @@ async function add(): Promise<void> {
     return
   }
   if (!destination.value) {
-    problem.value = 'Choose where they go. The server saves only to its storage locations.'
+    problem.value = desktop.available ? 'Choose where they go.' : 'Choose where they go. The server saves only to its storage locations.'
     return
   }
   adding.value = true
@@ -90,7 +117,7 @@ async function add(): Promise<void> {
           />
         </UFormField>
         <UFormField label="Save to" :help="choices.length === 0 ? 'The server has no storage locations yet: add one in Locations.' : undefined">
-          <USelect v-model="destination" :items="choices" placeholder="Choose a storage location" class="w-full" :disabled="choices.length === 0" />
+          <USelect v-model="picked" :items="choices" :placeholder="desktop.available ? 'Choose a folder or a location' : 'Choose a storage location'" class="w-full" :disabled="choices.length === 0" />
         </UFormField>
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
         <ul v-if="problems.length" class="form__problems" role="alert">

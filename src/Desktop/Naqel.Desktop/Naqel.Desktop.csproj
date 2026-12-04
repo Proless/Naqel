@@ -41,6 +41,7 @@
 	<ItemGroup>
 		<PackageReference Include="Avalonia" />
 		<PackageReference Include="Avalonia.Desktop" />
+		<PackageReference Include="Avalonia.Controls.WebView" />
 		<PackageReference Include="Avalonia.Fonts.Inter" />
 		<PackageReference Include="Irihi.Ursa" />
 		<PackageReference Include="ReactiveUI.Avalonia.Reactive" />

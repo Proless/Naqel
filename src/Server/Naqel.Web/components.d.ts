@@ -17,6 +17,7 @@ declare module 'vue' {
     ApiKeys: typeof import('./src/components/access/ApiKeys.vue')['default']
     AppShell: typeof import('./src/components/layout/AppShell.vue')['default']
     ConfirmDialog: typeof import('./src/components/common/ConfirmDialog.vue')['default']
+    DesktopOptions: typeof import('./src/components/settings/DesktopOptions.vue')['default']
     DownloadDetails: typeof import('./src/components/downloads/DownloadDetails.vue')['default']
     DownloadList: typeof import('./src/components/downloads/DownloadList.vue')['default']
     DownloadRow: typeof import('./src/components/downloads/DownloadRow.vue')['default']

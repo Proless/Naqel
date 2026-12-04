@@ -85,7 +85,10 @@ internal class NaqelWindow : Window
         set => SetValue(TitleBarRightContentProperty, value);
     }
 
-    /// <summary>The title bar's background, over the window's; none by default.</summary>
+    /// <summary>
+    /// The title bar's background, over the window's; transparent by default. It must take the pointer, which a
+    /// transparent brush does and none doesn't, or the title bar can't drag the window.
+    /// </summary>
     public IBrush? TitleBarBackground
     {
         get => GetValue(TitleBarBackgroundProperty);
