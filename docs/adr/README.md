@@ -41,3 +41,4 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0017](0017-own-components-on-reka-ui-with-design-tokens.md) | The web UI's own components on Reka UI, with design tokens | Accepted; components superseded by 0019 |
 | [0018](0018-one-web-ui-for-desktop-and-server.md) | One web UI for the desktop app and the server | Accepted |
 | [0019](0019-nuxt-ui-for-the-web-ui.md) | Nuxt UI for the web UI's components | Accepted |
+| [0020](0020-desktop-connections-to-a-server.md) | The desktop app connects to a server with an API key it keeps, from a switcher in its title bar | Accepted |

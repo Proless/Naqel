@@ -177,7 +177,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-DSK-06 | One app must run per data folder; a second start hands its links to the first. | Must | Done | `IntegrationTests` |
 | FR-DSK-07 | It should start with the system, in the tray, when the user asks. | Should | Done | `IntegrationTests` |
 | FR-DSK-08 | It should open `magnet:` links and `.torrent` files when the user asks. | Should | Done | `IntegrationTests` |
-| FR-DSK-09 | It must manage a Naqel Server through `Naqel.Client`, one connection at a time with a switcher, checking versions. | Must | Planned (phase 8) | — |
+| FR-DSK-09 | It must manage a Naqel Server through `Naqel.Client`, one connection at a time with a switcher, checking versions ([ADR-0020](../adr/0020-desktop-connections-to-a-server.md)). | Must | Partial: adding, opening and forgetting servers, with version checks; the switcher in phase 8 | `ConnectionTests` |
+| FR-DSK-12 | It must keep a server's API key, never its password, in the desktop's keyring on Linux, or where there's none and on Windows in a file encrypted for the data folder ([ADR-0020](../adr/0020-desktop-connections-to-a-server.md)). | Must | Done | `ConnectionTests` (the keyring in CI) |
 | FR-DSK-10 | Its windows must draw their own title bar, keeping the system's dragging and snapping. | Should | Done | `WebWindowTests`; *by hand* (dragging, snapping) |
 | FR-DSK-11 | It must show the web UI, the same as the server's, in its window, with its API private to that window, and pick local folders and take links handed over through a bridge to the host ([ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md)). | Must | Done | `DesktopServerTests`, `HostTests`, `WebWindowTests`; `host.test.ts`; e2e `desktop.spec.ts`; *by hand* (the web view on Windows and Linux) |
 
@@ -195,6 +196,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-SRV-08 | The user must be able to make, list and remove API keys, shown only when made. | Must | Done | `AccessTests` |
 | FR-SRV-09 | The events must accept an API key as `access_token` for browsers. | Should | Done | `AccessTests` |
 | FR-SRV-10 | The server must be available as a Docker image for linux/amd64 and linux/arm64 ([ADR-0013](../adr/0013-docker-image-for-linux.md)). | Must | Done | `smoke-test.sh`; CI |
+| FR-SRV-12 | An app with an API key must get links that sign a browser in once, within a minute, so its key never reaches a page ([ADR-0020](../adr/0020-desktop-connections-to-a-server.md)). | Must | Done | `AccessTests`, `DesktopServerTests` |
 | FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 10): designed with the first plugin that signs in this way | — |
 
 ### 3.9 Client

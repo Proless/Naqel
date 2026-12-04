@@ -928,6 +928,27 @@
           }
         }
       }
+    },
+    "/api/v1/auth/sign-in-links": {
+      "post": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Makes a link that signs a browser in once, within a minute, for an app with an API key to open its window with.",
+        "operationId": "CreateSignInLink",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInLink"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1881,6 +1902,19 @@
           }
         },
         "description": "A setting and its value."
+      },
+      "SignInLink": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The link's path on the server, to open within a minute"
+          }
+        },
+        "description": "A link that signs a browser in once."
       },
       "SignInRequest": {
         "required": [
