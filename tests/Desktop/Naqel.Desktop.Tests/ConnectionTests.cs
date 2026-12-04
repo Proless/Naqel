@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Naqel.Client;
 using Naqel.Contracts;
@@ -16,49 +15,19 @@ public sealed class ConnectionTests : IAsyncLifetime
 {
     private const string Password = "server password";
 
-    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelConnectionTests", Guid.NewGuid().ToString("N"));
-    private readonly List<IAsyncDisposable> _servers = [];
+    private readonly TestServers _servers = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private string Data => Path.Combine(_temp, "desktop");
+    private string Data => _servers.Desktop;
+
+    private string Temp => _servers.Temp;
 
     public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public async ValueTask DisposeAsync()
-    {
-        foreach (var server in _servers)
-        {
-            await server.DisposeAsync();
-        }
-        try
-        {
-            Directory.Delete(_temp, recursive: true);
-        }
-        catch (IOException)
-        {
-            // SQLite may still be letting go of a server's database
-        }
-    }
+    public ValueTask DisposeAsync() => _servers.DisposeAsync();
 
-    // A Naqel Server in the tests' process, as it runs in production, with a password or without
-    private WebApplicationFactory<global::Program> Server(string? password)
-    {
-        var data = Path.Combine(_temp, "server-" + _servers.Count);
-        var server = new WebApplicationFactory<global::Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Production");
-            builder.UseWebRoot(Directory.CreateDirectory(data + "-web").FullName);
-            builder.UseSetting("Data", data);
-            if (password != null)
-            {
-                builder.UseSetting("Password", password);
-            }
-        });
-        _servers.Add(server);
-        _ = server.Server;
-        return server;
-    }
+    private WebApplicationFactory<global::Program> Server(string? password) => _servers.Start(password);
 
     private ServerConnector Connector(WebApplicationFactory<global::Program> server, IKeyStore? keys = null) =>
         new(new ConnectionStore(Data), keys ?? new FileKeyStore(Data), server.Server.CreateHandler);
@@ -95,7 +64,7 @@ public sealed class ConnectionTests : IAsyncLifetime
         Assert.DoesNotContain("naqel_secret-key", File.ReadAllText(Path.Combine(Data, FileKeyStore.FileName)), StringComparison.Ordinal);
 
         // Copied to a data folder with other keys, it reads as no key, so the server asks to sign in again
-        var elsewhere = Directory.CreateDirectory(Path.Combine(_temp, "elsewhere")).FullName;
+        var elsewhere = Directory.CreateDirectory(Path.Combine(Temp, "elsewhere")).FullName;
         File.Copy(Path.Combine(Data, FileKeyStore.FileName), Path.Combine(elsewhere, FileKeyStore.FileName));
         Assert.Null(await new FileKeyStore(elsewhere).GetAsync("1", Token));
 
@@ -213,7 +182,7 @@ public sealed class ConnectionTests : IAsyncLifetime
     {
         using var keyring = await SecretServiceKeyStore.TryOpenAsync(Data, cancellationToken: Token);
         Assert.SkipWhen(keyring == null, "No Secret Service on this session's bus; CI runs this in one");
-        using var other = await SecretServiceKeyStore.TryOpenAsync(Path.Combine(_temp, "other"), cancellationToken: Token);
+        using var other = await SecretServiceKeyStore.TryOpenAsync(Path.Combine(Temp, "other"), cancellationToken: Token);
         try
         {
             Assert.Null(await keyring!.GetAsync("1", Token));

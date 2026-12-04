@@ -12,7 +12,7 @@ Naqel Desktop: the complete app on one computer, on Windows and Linux, showing t
 dotnet run --project src/Desktop/Naqel.Desktop -- [<links>] [--data <folder>] [--minimized]
 ```
 
-Its window shows the web UI, the same as the server's, in the system's web view: WebView2 on Windows, WebKitGTK on Linux ([ADR-0018](../../docs/adr/0018-one-web-ui-for-desktop-and-server.md)); build the web UI first (`npm run build` in `src/Server/Naqel.Web`). It keeps its data in Naqel's folder in your local application data, or `--data`; one app runs per data folder, and a second start hands its links to it. Closing the window keeps it in the tray. In Settings, under This computer, it can start with the system and open `magnet:` links and `.torrent` files.
+Its window shows the web UI, the same as the server's, in the system's web view: WebView2 on Windows, WebKitGTK on Linux ([ADR-0018](../../docs/adr/0018-one-web-ui-for-desktop-and-server.md)); build the web UI first (`npm run build` in `src/Server/Naqel.Web`). It keeps its data in Naqel's folder in your local application data, or `--data`; one app runs per data folder, and a second start hands its links to it. Closing the window keeps it in the tray. The switcher in the title bar shows this computer's Naqel or a Naqel Server's, such as a NAS's: add one with its address, and its password if it has one; Naqel keeps a key it makes there, not the password. In Settings, under This computer, it can start with the system and open `magnet:` links and `.torrent` files.
 
 It starts without plugins; see [development](../../docs/guides/development.md#plugins) for the HTTP plugin.
 
