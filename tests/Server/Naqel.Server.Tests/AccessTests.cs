@@ -169,6 +169,57 @@ public sealed class AccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_app_makes_a_key_with_the_password_and_trades_it_for_links_that_sign_its_window_in_once()
+    {
+        var server = Start(ConfiguredPassword);
+        var options = new NaqelClientOptions { CreateHandler = server.Server.CreateHandler };
+        var wrong = await Assert.ThrowsAsync<NaqelException>(() => NaqelClient.CreateApiKeyAsync(server.Server.BaseAddress, "not it", "Naqel Desktop", options, Token));
+        Assert.Equal(NaqelErrorCode.Unauthorized, wrong.Code);
+
+        var key = await NaqelClient.CreateApiKeyAsync(server.Server.BaseAddress, ConfiguredPassword, "Naqel Desktop on laptop", options, Token);
+        Assert.Equal("Naqel Desktop on laptop", key.Name);
+        Assert.StartsWith(ServerAccess.KeyPrefix, key.Key, StringComparison.Ordinal);
+        await using var app = Client(server, key.Key);
+        Assert.Equal(new ServerAccessInfo(PasswordSet: true, Allowed: true), await app.GetAccessAsync(Token));
+
+        // The window opens the link once, for a cookie, and goes on to the web UI
+        var link = await app.CreateSignInLinkAsync(Token);
+        Assert.Equal(server.Server.BaseAddress.Authority, link.Authority);
+        using var window = server.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        using (var opened = await window.GetAsync(link, Token))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
+            Assert.Equal("/", opened.Headers.Location?.OriginalString);
+        }
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(window.GetAsync(new Uri("api/v1/jobs", UriKind.Relative), Token)));
+        using var stranger = server.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(stranger.GetAsync(link, Token)));
+
+        // Only an app with a key gets links: not a browser signed in, nor one without anything
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(window.PostAsync(new Uri("api/v1/auth/sign-in-links", UriKind.Relative), null, Token)));
+        await using var nobody = Client(server, null);
+        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => nobody.CreateSignInLinkAsync(Token))).Code);
+        Assert.Equal(new ServerAccessInfo(PasswordSet: true, Allowed: false), await nobody.GetAccessAsync(Token));
+
+        // Forgetting the server removes its key there too
+        await app.RemoveApiKeyAsync(key.Id, Token);
+        Assert.Equal(NaqelErrorCode.Unauthorized, (await Assert.ThrowsAsync<NaqelException>(() => app.Jobs.ListAsync(Token))).Code);
+    }
+
+    [Fact]
+    public async Task On_a_server_without_a_password_a_link_goes_straight_on()
+    {
+        var server = Start();
+        await using var app = Client(server, null);
+        Assert.Equal(new ServerAccessInfo(PasswordSet: false, Allowed: true), await app.GetAccessAsync(Token));
+        var link = await app.CreateSignInLinkAsync(Token);
+        using var window = server.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var opened = await window.GetAsync(link, Token);
+        Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
+        Assert.Empty(opened.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies : []);
+    }
+
+    [Fact]
     public async Task A_password_in_the_configuration_cant_be_changed_through_the_api()
     {
         var owner = Start(ConfiguredPassword).Api();

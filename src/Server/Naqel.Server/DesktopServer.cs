@@ -14,12 +14,12 @@ namespace Naqel.Server;
 public sealed class DesktopServer : IAsyncDisposable
 {
     private readonly WebApplication _web;
-    private readonly DesktopAccess _access;
+    private readonly SignInLinks _links;
 
-    private DesktopServer(WebApplication web, DesktopAccess access, Uri address)
+    private DesktopServer(WebApplication web, SignInLinks links, Uri address)
     {
         _web = web;
-        _access = access;
+        _links = links;
         Address = address;
     }
 
@@ -37,18 +37,17 @@ public sealed class DesktopServer : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(naqel);
         ArgumentNullException.ThrowIfNull(options);
-        var access = new DesktopAccess(options.TimeProvider);
-        var web = NaqelServer.CreateForDesktop(naqel, options, webRoot, access);
+        var web = NaqelServer.CreateForDesktop(naqel, options, webRoot, new DesktopAccess());
         await web.StartAsync(cancellationToken).ConfigureAwait(false);
         var address = web.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         // Kestrel says 127.0.0.1, the only host it takes
-        return new DesktopServer(web, access, new Uri(address.TrimEnd('/') + "/"));
+        return new DesktopServer(web, web.Services.GetRequiredService<SignInLinks>(), new Uri(address.TrimEnd('/') + "/"));
     }
 
     /// <summary>
     /// A link that signs the window in once, within a minute, and goes on to the web UI; each call makes a new one.
     /// </summary>
-    public Uri NewSignInAddress() => new(Address, $"api/{NaqelServer.ApiVersion}/auth/desktop?token={_access.NewToken()}");
+    public Uri NewSignInAddress() => new(Address, _links.NewLink(PathString.Empty).TrimStart('/'));
 
     /// <summary>Stops serving; Naqel goes on.</summary>
     public async ValueTask DisposeAsync()

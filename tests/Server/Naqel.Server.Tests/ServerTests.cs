@@ -285,7 +285,8 @@ public sealed class ServerTests : IAsyncLifetime
             "ListStorageKinds", "ListLocations", "AddLocation", "RemoveLocation", "ListInteractions", "AnswerInteraction",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "SearchPlugins", "InstallPlugin", "RemovePlugin",
             "GetPluginSettings", "SetPluginSetting", "GetSettings", "SetSettings",
-            "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey"
+            "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey",
+            "CreateSignInLink"
         ];
         Assert.Equal(expected.Order(), operations.Order());
     }

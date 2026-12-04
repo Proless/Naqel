@@ -97,20 +97,38 @@ internal static class AccessEndpoints
             return TypedResults.NoContent();
         }).WithName("RemoveApiKey").WithSummary("Removes an API key, so the app that used it can't any more.");
 
-        // The desktop app's window signs in with a link the app hands it, for its cookie, and goes on to the web UI. The
-        // host's, not the web UI's, so it's not in the API's description
-        auth.MapGet("/desktop", async Task<IResult> (string? token, HttpContext context) =>
+        // An app with an API key, such as the desktop app, asks for a link that signs its window in, so the key never
+        // reaches a page (ADR-0020)
+        auth.MapPost("/sign-in-links", (ServerAccess access, SignInLinks links, HttpContext context) =>
         {
-            if (context.RequestServices.GetService<DesktopAccess>() is not { } desktop)
+            NotOnTheDesktop(context);
+            if (access.PasswordSet && context.User.Identity?.AuthenticationType != Authentication.ApiKeyScheme)
             {
-                throw new NaqelException(NaqelErrorCode.NotFound, "Only the desktop app's window signs in this way");
+                throw new NaqelException(NaqelErrorCode.Unauthorized, "Only an app with one of the server's API keys gets sign-in links");
             }
-            if (token == null || !desktop.Redeem(token))
+            return TypedResults.Created((string?)null, new SignInLink(links.NewLink(context.Request.PathBase)));
+        }).WithName("CreateSignInLink")
+            .WithSummary("Makes a link that signs a browser in once, within a minute, for an app with an API key to open its window with.");
+
+        // A link signs in once and goes on to the web UI: the desktop app's own window, or a window an app opens on the
+        // server. Opened by a browser, not the web UI, so it's not in the API's description
+        auth.MapGet("/link", async Task<IResult> (string? token, ServerAccess access, SignInLinks links, HttpContext context) =>
+        {
+            if (token == null || !links.Redeem(token))
             {
-                throw new NaqelException(NaqelErrorCode.Unauthorized, "This sign-in link was used already, or is too old: open Naqel from its window");
+                throw new NaqelException(NaqelErrorCode.Unauthorized, context.RequestServices.GetService<DesktopAccess>() != null
+                    ? "This sign-in link was used already, or is too old: open Naqel from its window"
+                    : "This sign-in link was used already, or is too old: open the server again from the app");
             }
-            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Authentication.SignedIn(desktop)).ConfigureAwait(false);
-            return TypedResults.Redirect("/");
+            if (context.RequestServices.GetService<DesktopAccess>() is { } desktop)
+            {
+                await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Authentication.SignedIn(desktop)).ConfigureAwait(false);
+            }
+            else if (access.PasswordSet)
+            {
+                await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Authentication.SignedIn(access)).ConfigureAwait(false);
+            }
+            return TypedResults.Redirect($"{context.Request.PathBase}/");
         }).AllowAnonymous().ExcludeFromDescription();
     }
 
@@ -144,6 +162,10 @@ internal sealed record SignInRequest(string Password);
 /// <param name="CurrentPassword">The current password, while there's one</param>
 /// <param name="Password">The new password, at least eight characters, or <c>null</c> to remove it</param>
 internal sealed record PasswordRequest(string? CurrentPassword, string? Password);
+
+/// <summary>A link that signs a browser in once.</summary>
+/// <param name="Url">The link's path on the server, to open within a minute</param>
+internal sealed record SignInLink(string Url);
 
 /// <summary>A new API key.</summary>
 /// <param name="Name">What it's for, such as the app that uses it</param>

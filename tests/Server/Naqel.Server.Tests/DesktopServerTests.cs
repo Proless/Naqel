@@ -112,18 +112,18 @@ public sealed class DesktopServerTests : IAsyncLifetime
         using var other = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         using var again = await other.GetAsync(link, Token);
         Assert.Equal(HttpStatusCode.Unauthorized, again.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync("api/v1/auth/desktop?token=made-up"));
-        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync("api/v1/auth/desktop"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync("api/v1/auth/link?token=made-up"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync("api/v1/auth/link"));
     }
 
     [Fact]
     public void A_sign_in_link_works_for_a_minute()
     {
         var time = new ManualTime();
-        var access = new DesktopAccess(time);
+        var access = new SignInLinks(time);
         var late = access.NewToken();
         var soon = access.NewToken();
-        time.Now += DesktopAccess.TokenLifetime - TimeSpan.FromSeconds(1);
+        time.Now += SignInLinks.Lifetime - TimeSpan.FromSeconds(1);
         Assert.True(access.Redeem(soon));
         time.Now += TimeSpan.FromSeconds(1);
         Assert.False(access.Redeem(late));

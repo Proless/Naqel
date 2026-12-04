@@ -18,4 +18,7 @@ public sealed class NaqelClientOptions
     /// <see cref="Contracts.NaqelErrorCode.Unauthorized"/>.
     /// </summary>
     public string? ApiKey { get; init; }
+
+    // Only for signing in with the password, to make an API key
+    internal bool KeepCookies { get; init; }
 }

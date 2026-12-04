@@ -28,6 +28,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\App\Naqel.Application\Naqel.Application.csproj" />
+		<!-- A server's Naqel, for the app's own use of a server it connects to (phase 8) -->
+		<ProjectReference Include="..\..\App\Naqel.Client\Naqel.Client.csproj" />
 		<!-- The server's API and events, served on the loopback address for the window (ADR-0018) -->
 		<ProjectReference Include="..\..\Server\Naqel.Server\Naqel.Server.csproj" />
 	</ItemGroup>
@@ -43,6 +45,7 @@
 		<PackageReference Include="Avalonia.Controls.WebView" />
 		<PackageReference Include="Avalonia.Fonts.Inter" />
 		<PackageReference Include="Semi.Avalonia" />
+		<PackageReference Include="Tmds.DBus.Protocol" />
 	</ItemGroup>
 
 </Project>
