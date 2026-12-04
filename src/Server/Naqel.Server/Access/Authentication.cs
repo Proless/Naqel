@@ -26,10 +26,15 @@ internal static class Authentication
 
     /// <param name="services">The server's services</param>
     /// <param name="keepKeys">Whether to keep the cookie's keys in the data folder; not while the build only writes the
-    /// OpenAPI description</param>
-    public static void AddNaqelAccess(this IServiceCollection services, bool keepKeys)
+    /// OpenAPI description, nor on the desktop, whose sign-ins last as long as the app runs</param>
+    /// <param name="desktop">The desktop app's access, when the server is the desktop app's own API, or <c>null</c></param>
+    public static void AddNaqelAccess(this IServiceCollection services, bool keepKeys, DesktopAccess? desktop = null)
     {
         services.AddSingleton<ServerAccess>();
+        if (desktop != null)
+        {
+            services.AddSingleton(desktop);
+        }
 
         // The cookie's keys stay in the data folder, so sign-ins survive a restart. As with Naqel's own keys, Windows
         // encrypts them for the user; elsewhere the data folder's permissions keep them
@@ -62,11 +67,14 @@ internal static class Authentication
                 options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
                 options.ExpireTimeSpan = TimeSpan.FromDays(30);
                 options.SlidingExpiration = true;
-                // A sign-in made with an earlier password ends with it
+                // A sign-in made with an earlier password ends with it; the desktop's, with the app
                 options.Events.OnValidatePrincipal = context =>
                 {
-                    var access = context.HttpContext.RequestServices.GetRequiredService<ServerAccess>();
-                    if (!access.PasswordSet || context.Principal?.FindFirstValue(StampClaim) != access.PasswordStamp)
+                    var stamp = context.Principal?.FindFirstValue(StampClaim);
+                    var valid = context.HttpContext.RequestServices.GetService<DesktopAccess>() is { } window
+                        ? stamp == window.Stamp
+                        : context.HttpContext.RequestServices.GetRequiredService<ServerAccess>() is { PasswordSet: true } access && stamp == access.PasswordStamp;
+                    if (!valid)
                     {
                         context.RejectPrincipal();
                     }
@@ -81,8 +89,13 @@ internal static class Authentication
     }
 
     /// <summary>The principal of a sign-in with the password, for the cookie.</summary>
-    public static ClaimsPrincipal SignedIn(ServerAccess access) =>
-        new(new ClaimsIdentity([new Claim(ClaimTypes.Name, "naqel"), new Claim(StampClaim, access.PasswordStamp)], CookieAuthenticationDefaults.AuthenticationScheme));
+    public static ClaimsPrincipal SignedIn(ServerAccess access) => SignedIn(access.PasswordStamp);
+
+    /// <summary>The principal of the desktop window's sign-in, for the cookie.</summary>
+    public static ClaimsPrincipal SignedIn(DesktopAccess access) => SignedIn(access.Stamp);
+
+    private static ClaimsPrincipal SignedIn(string stamp) =>
+        new(new ClaimsIdentity([new Claim(ClaimTypes.Name, "naqel"), new Claim(StampClaim, stamp)], CookieAuthenticationDefaults.AuthenticationScheme));
 
     // Browsers can't send headers with WebSockets or server-sent events, so the hub also takes the key as access_token
     private static bool IsEventsWithToken(HttpRequest request) =>
@@ -99,11 +112,16 @@ internal static class Authentication
     }
 
     /// <summary>An API key, from <c>Authorization: Bearer</c>, or <c>access_token</c> on the events hub.</summary>
-    private sealed class ApiKeyHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ServerAccess access)
+    private sealed class ApiKeyHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ServerAccess access, DesktopAccess? desktop = null)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
+            // The desktop's API takes no keys: only its window uses it
+            if (desktop != null)
+            {
+                return Task.FromResult(AuthenticateResult.NoResult());
+            }
             var header = Request.Headers.Authorization.ToString();
             var key = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim()
                 : IsEventsWithToken(Request) ? Request.Query["access_token"].ToString()
@@ -121,14 +139,17 @@ internal static class Authentication
         }
     }
 
-    /// <summary>Open while the server has no password; otherwise signed in or with an API key.</summary>
+    /// <summary>
+    /// Open while the server has no password; otherwise signed in or with an API key. The desktop's is never open: only
+    /// its window, signed in, may use it.
+    /// </summary>
     private sealed class AccessRequirement : IAuthorizationRequirement;
 
-    private sealed class AccessHandler(ServerAccess access) : AuthorizationHandler<AccessRequirement>
+    private sealed class AccessHandler(ServerAccess access, DesktopAccess? desktop = null) : AuthorizationHandler<AccessRequirement>
     {
         protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, AccessRequirement requirement)
         {
-            if (!access.PasswordSet || context.User.Identity?.IsAuthenticated == true)
+            if ((desktop == null && !access.PasswordSet) || context.User.Identity?.IsAuthenticated == true)
             {
                 context.Succeed(requirement);
             }
@@ -137,7 +158,7 @@ internal static class Authentication
     }
 
     /// <summary>Answers a request without access with problem details, coded as the contracts say, not a redirect.</summary>
-    private sealed class UnauthorizedAsProblem(IProblemDetailsService problems) : IAuthorizationMiddlewareResultHandler
+    private sealed class UnauthorizedAsProblem(IProblemDetailsService problems, DesktopAccess? desktop = null) : IAuthorizationMiddlewareResultHandler
     {
         private readonly AuthorizationMiddlewareResultHandler _default = new();
 
@@ -157,7 +178,9 @@ internal static class Authentication
                 {
                     Status = StatusCodes.Status401Unauthorized,
                     Title = nameof(NaqelErrorCode.Unauthorized),
-                    Detail = "This Naqel Server has a password: sign in with it, or send one of its API keys as Authorization: Bearer",
+                    Detail = desktop != null
+                        ? "This is the Naqel desktop app's own API, for its window only"
+                        : "This Naqel Server has a password: sign in with it, or send one of its API keys as Authorization: Bearer",
                     Extensions = { [ErrorHandler.CodeKey] = nameof(NaqelErrorCode.Unauthorized) }
                 }
             }).ConfigureAwait(false);

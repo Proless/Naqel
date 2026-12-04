@@ -50,7 +50,7 @@ npm run build      # into ../Naqel.Server/wwwroot
 dotnet run --project src/Desktop/Naqel.Desktop -- [<links>] [--data <folder>] [--minimized]
 ```
 
-It keeps its data in Naqel's folder in your local application data, or `--data`. Built on Windows, it targets Windows for its toast notifications; `-p:NaqelPortable=true` builds the Linux flavour there too. It needs a display.
+It keeps its data in Naqel's folder in your local application data, or `--data`. It serves the web UI that `npm run build` in `src/Server/Naqel.Web` last built, copied into its `wwwroot` when it's built. Built on Windows, it targets Windows for its toast notifications; `-p:NaqelPortable=true` builds the Linux flavour there too. It needs a display.
 
 ### The server
 

@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Naqel.Application;
 using Naqel.Desktop.Integration;
 using Naqel.Presentation;
+using Naqel.Server;
 
 namespace Naqel.Desktop;
 
@@ -22,6 +23,7 @@ internal sealed partial class App : Avalonia.Application
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private MainWindow? _window;
     private NaqelApp? _naqel;
+    private DesktopServer? _server;
     private MainViewModel? _main;
     private bool _quitting;
 
@@ -69,7 +71,10 @@ internal sealed partial class App : Avalonia.Application
                 return;
             }
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
-            _naqel = await Task.Run(() => NaqelApp.StartAsync(new NaqelAppOptions { DataDirectory = command.DataDirectory })).ConfigureAwait(true);
+            var options = new NaqelAppOptions { DataDirectory = command.DataDirectory };
+            _naqel = await Task.Run(() => NaqelApp.StartAsync(options)).ConfigureAwait(true);
+            // Naqel's API, events and web UI on the loopback address, for the window to show (ADR-0018)
+            _server = await DesktopServer.StartAsync(_naqel, options, Path.Combine(AppContext.BaseDirectory, "wwwroot")).ConfigureAwait(true);
             var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
             var integration = SystemIntegration.Create(Launch.Current(command.DataArguments));
             _main = new MainViewModel(_naqel, new DesktopServices(_window!, notifier), integration);
@@ -149,6 +154,10 @@ internal sealed partial class App : Avalonia.Application
         if (_main != null)
         {
             await _main.DisposeAsync().ConfigureAwait(true);
+        }
+        if (_server != null)
+        {
+            await _server.DisposeAsync().ConfigureAwait(true);
         }
         if (_naqel != null)
         {

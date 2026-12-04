@@ -31,13 +31,15 @@ internal static class AccessEndpoints
     {
         var auth = api.MapGroup("/auth").WithTags("Access");
 
-        auth.MapGet("/", (ServerAccess access, HttpContext context) => new AccessInfo(access.PasswordSet, access.PasswordFromConfiguration,
-                !access.PasswordSet || context.User.Identity?.IsAuthenticated == true))
+        auth.MapGet("/", (ServerAccess access, HttpContext context) => context.RequestServices.GetService<DesktopAccess>() != null
+                ? new AccessInfo(false, false, context.User.Identity?.IsAuthenticated == true) { Desktop = true }
+                : new AccessInfo(access.PasswordSet, access.PasswordFromConfiguration, !access.PasswordSet || context.User.Identity?.IsAuthenticated == true))
             .AllowAnonymous().WithName("GetAccess")
             .WithSummary("Whether the server has a password, and whether this caller may use it.");
 
         auth.MapPost("/sign-in", async Task<NoContent> (SignInRequest request, ServerAccess access, HttpContext context) =>
         {
+            NotOnTheDesktop(context);
             if (!access.PasswordSet)
             {
                 throw new NaqelException(NaqelErrorCode.InvalidState, "This Naqel Server has no password, so there's nothing to sign in with");
@@ -59,6 +61,7 @@ internal static class AccessEndpoints
 
         auth.MapPut("/password", async Task<NoContent> (PasswordRequest request, ServerAccess access, HttpContext context) =>
         {
+            NotOnTheDesktop(context);
             access.SetPassword(request.CurrentPassword, request.Password);
             // Sign-ins with the old password end; the caller's goes on with the new one
             if (access.PasswordSet)
@@ -73,20 +76,51 @@ internal static class AccessEndpoints
         }).WithName("SetServerPassword")
             .WithSummary("Sets, changes or, with a null password, removes the server's password; once it has one, this needs it.");
 
-        auth.MapGet("/keys", (ServerAccess access) => access.ListKeys())
+        auth.MapGet("/keys", (ServerAccess access, HttpContext context) =>
+            {
+                NotOnTheDesktop(context);
+                return access.ListKeys();
+            })
             .WithName("ListApiKeys").WithSummary("The server's API keys, without the keys themselves.");
 
         auth.MapPost("/keys", (CreateKeyRequest request, ServerAccess access, HttpContext context) =>
         {
+            NotOnTheDesktop(context);
             var key = access.CreateKey(request.Name);
             return TypedResults.Created($"{context.Request.PathBase}/api/{NaqelServer.ApiVersion}/auth/keys/{Uri.EscapeDataString(key.Id)}", key);
         }).WithName("CreateApiKey").WithSummary("Makes an API key for an app; the key is in this answer only.");
 
-        auth.MapDelete("/keys/{id}", (string id, ServerAccess access) =>
+        auth.MapDelete("/keys/{id}", (string id, ServerAccess access, HttpContext context) =>
         {
+            NotOnTheDesktop(context);
             access.RemoveKey(id);
             return TypedResults.NoContent();
         }).WithName("RemoveApiKey").WithSummary("Removes an API key, so the app that used it can't any more.");
+
+        // The desktop app's window signs in with a link the app hands it, for its cookie, and goes on to the web UI. The
+        // host's, not the web UI's, so it's not in the API's description
+        auth.MapGet("/desktop", async Task<IResult> (string? token, HttpContext context) =>
+        {
+            if (context.RequestServices.GetService<DesktopAccess>() is not { } desktop)
+            {
+                throw new NaqelException(NaqelErrorCode.NotFound, "Only the desktop app's window signs in this way");
+            }
+            if (token == null || !desktop.Redeem(token))
+            {
+                throw new NaqelException(NaqelErrorCode.Unauthorized, "This sign-in link was used already, or is too old: open Naqel from its window");
+            }
+            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Authentication.SignedIn(desktop)).ConfigureAwait(false);
+            return TypedResults.Redirect("/");
+        }).AllowAnonymous().ExcludeFromDescription();
+    }
+
+    // The desktop app's API is its window's only: it has no password to sign in with or change, and no API keys
+    private static void NotOnTheDesktop(HttpContext context)
+    {
+        if (context.RequestServices.GetService<DesktopAccess>() != null)
+        {
+            throw new NaqelException(NaqelErrorCode.NotSupported, "The desktop app's API is for its window only, so it has no password or API keys");
+        }
     }
 }
 
@@ -96,7 +130,11 @@ internal static class AccessEndpoints
 /// <param name="PasswordSet">Whether the server has a password; without one, anyone who reaches it can use it</param>
 /// <param name="PasswordFromConfiguration">Whether the password is set in the server's configuration, not through the API</param>
 /// <param name="Allowed">Whether this caller may use the server: it has no password, or the caller signed in or sent an API key</param>
-internal sealed record AccessInfo(bool PasswordSet, bool PasswordFromConfiguration, bool Allowed);
+internal sealed record AccessInfo(bool PasswordSet, bool PasswordFromConfiguration, bool Allowed)
+{
+    /// <summary>Whether this is the desktop app's own API, for its window only: it has no password or API keys.</summary>
+    public bool Desktop { get; init; }
+}
 
 /// <summary>Signing in with the server's password.</summary>
 /// <param name="Password">The password</param>

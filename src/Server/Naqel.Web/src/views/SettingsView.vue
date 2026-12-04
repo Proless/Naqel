@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useServer } from '../stores/server'
 import ApiKeys from '../components/access/ApiKeys.vue'
 import PasswordSettings from '../components/access/PasswordSettings.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
@@ -6,7 +7,9 @@ import DownloadSettings from '../components/settings/DownloadSettings.vue'
 import PluginSources from '../components/settings/PluginSources.vue'
 import SettingsSection from '../components/settings/SettingsSection.vue'
 
-// Naqel's own settings, as the desktop's Settings, and the server's access: its password and API keys
+// Naqel's own settings, as the desktop's Settings, and the server's access: its password and API keys, which the
+// desktop app's own API, for its window only, doesn't have
+const server = useServer()
 </script>
 
 <template>
@@ -18,12 +21,14 @@ import SettingsSection from '../components/settings/SettingsSection.vue'
     <SettingsSection id="sources" title="Plugin sources" description="Where the catalog in Plugins finds plugins to install.">
       <PluginSources />
     </SettingsSection>
-    <SettingsSection id="password" title="Password" description="Who may use the server: anyone who reaches it, or only who signs in.">
-      <PasswordSettings />
-    </SettingsSection>
-    <SettingsSection id="keys" title="API keys" description="For apps and scripts, such as the desktop app connected to this server.">
-      <ApiKeys />
-    </SettingsSection>
+    <template v-if="!server.access?.desktop">
+      <SettingsSection id="password" title="Password" description="Who may use the server: anyone who reaches it, or only who signs in.">
+        <PasswordSettings />
+      </SettingsSection>
+      <SettingsSection id="keys" title="API keys" description="For apps and scripts, such as the desktop app connected to this server.">
+        <ApiKeys />
+      </SettingsSection>
+    </template>
   </div>
 </template>
 

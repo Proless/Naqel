@@ -124,7 +124,7 @@ const connection = computed(() => {
       </template>
       <template #body>
         <div class="content" :class="{ 'content--offline': server.status === 'offline' }">
-          <NoPasswordBanner v-if="server.access && !server.access.passwordSet" />
+          <NoPasswordBanner v-if="server.access && !server.access.passwordSet && !server.access.desktop" />
           <slot />
         </div>
         <!-- A plugin's question, such as while signing in to an account, opens on whichever page is shown -->

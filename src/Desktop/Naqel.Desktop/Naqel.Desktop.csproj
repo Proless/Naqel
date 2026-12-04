@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<!-- The desktop app: Avalonia on Windows and Linux, over Naqel.Presentation and Naqel running in-process -->
+	<!-- The desktop app: Avalonia on Windows and Linux, over Naqel.Presentation and Naqel running in-process, which it also
+	     serves on the loopback address for the web UI -->
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
 		<TargetFrameworks>net10.0</TargetFrameworks>
@@ -28,6 +29,13 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\App\Naqel.Application\Naqel.Application.csproj" />
 		<ProjectReference Include="..\Naqel.Presentation\Naqel.Presentation.csproj" />
+		<!-- The server's API and events, served on the loopback address for the window (ADR-0018) -->
+		<ProjectReference Include="..\..\Server\Naqel.Server\Naqel.Server.csproj" />
+	</ItemGroup>
+
+	<!-- The web UI, as npm run build in src/Server/Naqel.Web leaves it in the server, served to the window from wwwroot -->
+	<ItemGroup>
+		<Content Include="..\..\Server\Naqel.Server\wwwroot\**" LinkBase="wwwroot" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<ItemGroup>

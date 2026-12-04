@@ -41,7 +41,16 @@ async function signIn(): Promise<void> {
 <template>
   <main class="sign-in">
     <UCard class="sign-in__card">
-      <form class="sign-in__form" novalidate @submit.prevent="signIn">
+      <!-- The desktop app's window is signed in by the app; outside it, there's nothing to sign in with -->
+      <div v-if="server.access?.desktop" class="sign-in__form" data-testid="desktop-only">
+        <div class="sign-in__brand">
+          <span class="sign-in__logo" aria-hidden="true"><UIcon name="i-lucide-arrow-down-to-line" /></span>
+          <span>Naqel</span>
+        </div>
+        <h1 class="sign-in__title">Open Naqel from its window</h1>
+        <p class="sign-in__text">This is the Naqel desktop app's own page, for its window only. Open Naqel from its icon in the tray, or start it again.</p>
+      </div>
+      <form v-else class="sign-in__form" novalidate @submit.prevent="signIn">
         <div class="sign-in__brand">
           <span class="sign-in__logo" aria-hidden="true"><UIcon name="i-lucide-arrow-down-to-line" /></span>
           <span>Naqel</span>
