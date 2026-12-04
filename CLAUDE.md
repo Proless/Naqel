@@ -60,7 +60,7 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ### The app
 
-The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 8 (the desktop app connected to a server).
+The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 9 (BitTorrent).
 
 - [ ] A test that upgrades a database from an earlier schema (NFR-CMP-03).
 

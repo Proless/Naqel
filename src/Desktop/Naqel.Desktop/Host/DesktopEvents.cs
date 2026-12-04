@@ -4,16 +4,28 @@ using Naqel.Plugins;
 namespace Naqel.Desktop.Host;
 
 /// <summary>
-/// What the app does with Naqel itself while the web UI shows it: tells the user through the system when a download
-/// finishes or fails, or a plugin asks something, and pauses or resumes everything from the tray. The web UI tells the
-/// user itself while they look at it, so <paramref name="notify"/> decides whether the system is needed.
+/// What the app does with a Naqel itself while the web UI shows it: this computer's, or a server's through
+/// <c>Naqel.Client</c> (ADR-0020). It tells the user through the system when a download finishes or fails, or a plugin
+/// asks something, and pauses or resumes everything from the tray. The web UI tells the user itself while they look at
+/// it, so <paramref name="notify"/> decides whether the system is needed. A lost connection to a server is tried again,
+/// waiting longer each time.
 /// </summary>
-/// <param name="naqel">Naqel, as the app runs it</param>
+/// <param name="naqel">This computer's Naqel, or a server's</param>
 /// <param name="notify">Tells the user, with a title and a message</param>
-internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify) : IAsyncDisposable
+/// <param name="source">A server's name, which its notifications start with; <c>null</c> for this computer</param>
+/// <param name="owned">What goes with this, such as a server's client</param>
+internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify, string? source = null, IAsyncDisposable? owned = null) : IAsyncDisposable
 {
+    private static readonly TimeSpan[] Retries = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromMinutes(1)];
+
     private readonly CancellationTokenSource _stopping = new();
     private Task _following = Task.CompletedTask;
+
+    /// <summary>The Naqel followed.</summary>
+    public INaqel Naqel => naqel;
+
+    /// <summary>How long to wait before trying a lost connection again, the first time; the tests make it short.</summary>
+    public TimeSpan FirstRetry { get; init; } = Retries[0];
 
     /// <summary>Starts following Naqel's events, from now on.</summary>
     public void Start() => _following = FollowAsync();
@@ -75,20 +87,27 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify)
             // Stopped
         }
         _stopping.Dispose();
+        if (owned != null)
+        {
+            await owned.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
-    // Following again after falling behind, as what was missed only matters to the page, which lists everything anew
+    // Following again after falling behind, as what was missed only matters to the page, which lists everything anew;
+    // and after a lost connection, waiting longer each time. A key that no longer works ends it: the window says so
     private async Task FollowAsync()
     {
+        var failures = 0;
         while (!_stopping.IsCancellationRequested)
         {
             try
             {
                 await foreach (var @event in naqel.SubscribeAsync(_stopping.Token).ConfigureAwait(false))
                 {
+                    failures = 0;
                     if (NotificationOf(@event) is { } notification)
                     {
-                        notify(notification.Title, notification.Message);
+                        notify(source == null ? notification.Title : $"{source}: {notification.Title}", notification.Message);
                     }
                 }
                 return;
@@ -96,6 +115,23 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify)
             catch (NaqelException ex) when (ex.Code == NaqelErrorCode.FellBehind)
             {
                 // Subscribe again
+            }
+            catch (NaqelException ex) when (ex.Code != NaqelErrorCode.Unauthorized)
+            {
+                var wait = failures == 0 ? FirstRetry : Retries[Math.Min(failures, Retries.Length - 1)];
+                failures++;
+                try
+                {
+                    await Task.Delay(wait, _stopping.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+            catch (NaqelException)
+            {
+                return;
             }
             catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
             {

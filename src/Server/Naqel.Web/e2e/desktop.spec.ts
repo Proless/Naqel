@@ -140,3 +140,14 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await page.getByRole('button', { name: 'New download' }).click()
   await expect(page.getByRole('dialog', { name: 'New download' }).getByRole('combobox')).toContainText('Choose a storage location')
 })
+
+test("links in a server's address, as the desktop app hands them over, fill in New download once", async ({ page }) => {
+  await page.goto(`/downloads/all?add=${encodeURIComponent('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')}`)
+  const dialog = page.getByRole('dialog', { name: 'New download' })
+  await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')
+  // They go from the address, so reloading doesn't bring them back
+  await expect(page).toHaveURL(/\/downloads\/all$/)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'All downloads', level: 1 })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+})
