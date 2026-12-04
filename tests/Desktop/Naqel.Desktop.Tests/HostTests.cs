@@ -121,9 +121,21 @@ public sealed class HostTests
     [InlineData("""{"call":"pickFolder"}""")]
     public async Task What_it_doesnt_understand_or_needs_no_answer_is_answered_with_nothing(string message)
     {
-        _host.Folder = "/somewhere";
+        _host.Folder = Path.GetTempPath();
         await _bridge.ReceiveAsync(message);
         Assert.Empty(_scripts);
+    }
+
+    [Fact]
+    public async Task A_folder_that_isnt_a_full_path_is_answered_as_an_error()
+    {
+        // A picker can hand back what isn't a full path on this system, such as a Linux path on Windows
+        _host.Folder = "relative/folder";
+        await _bridge.ReceiveAsync("""{"id":9,"call":"pickFolder"}""");
+        var (function, arguments) = Called(0);
+        Assert.Equal("answer", function);
+        Assert.Equal(JsonValueKind.Null, arguments[1].ValueKind);
+        Assert.False(string.IsNullOrEmpty(arguments[2].GetString()));
     }
 
     [Fact]

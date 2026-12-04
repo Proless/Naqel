@@ -87,7 +87,7 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScri
                     break;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or ArgumentException or FormatException)
         {
             error = ex.Message;
         }
