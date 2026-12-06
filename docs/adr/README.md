@@ -27,7 +27,7 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0003](0003-resolvers-instead-of-a-url-registry.md) | Resolvers instead of a URL registry | Accepted |
 | [0004](0004-one-app-two-implementations.md) | One app, two implementations sharing one contract | Accepted; two UIs superseded by 0018 |
 | [0005](0005-windows-and-linux-only.md) | Windows and Linux only | Accepted |
-| [0006](0006-plugins-from-nuget-in-their-own-load-context.md) | Plugins from NuGet feeds, each in its own load context | Accepted |
+| [0006](0006-plugins-from-nuget-in-their-own-load-context.md) | Plugins from NuGet feeds, each in its own load context | Accepted; changes on the next start superseded by 0021 |
 | [0007](0007-sqlite-through-ef-core.md) | SQLite through EF Core, with secrets encrypted | Accepted |
 | [0008](0008-avalonia-desktop-with-framework-free-view-models.md) | Avalonia for the desktop, view models without a UI framework | Superseded by 0018 |
 | [0009](0009-rest-api-with-problem-details.md) | A versioned REST API with problem details | Accepted |
@@ -42,3 +42,5 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0018](0018-one-web-ui-for-desktop-and-server.md) | One web UI for the desktop app and the server | Accepted |
 | [0019](0019-nuxt-ui-for-the-web-ui.md) | Nuxt UI for the web UI's components | Accepted |
 | [0020](0020-desktop-connections-to-a-server.md) | The desktop app connects to a server with an API key it keeps, from a switcher in its title bar | Accepted |
+| [0021](0021-plugins-load-and-unload-while-naqel-runs.md) | Plugins load and unload while Naqel runs, and can be turned off | Accepted |
+| [0022](0022-preinstalled-plugins-and-first-start-defaults.md) | The plugins that come with Naqel are installed on its first start, and a Downloads location is made the default | Accepted |
