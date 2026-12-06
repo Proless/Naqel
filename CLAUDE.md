@@ -60,6 +60,8 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 10 (BitTorrent).
 
+- [ ] A page per engine in the side bar's *Main* group, with *Transfers* as the overview of them all (phase 10): the engines listed in the contracts, with an event when they change, and what an engine's page shows designed with BitTorrent.
+
 ### Libraries
 
 - [ ] Update the design doc's roadmap (section 9): drop the URL registry, which resolvers replaced ([ADR-0003](docs/adr/0003-resolvers-instead-of-a-url-registry.md)). Answer open question 2 (batches): that's the manager's job.
