@@ -129,7 +129,7 @@ public sealed class FollowTests : IAsyncLifetime
         Assert.True(switcher.HandOver(["https://example.test/a.iso", "magnet:?xt=urn:btih:abc&dn=b"]));
         var (link, site, local) = view.Pages[^1];
         Assert.Equal((nas.Address, false), (site, local));
-        Assert.Equal(new Uri(nas.Address, "downloads/all"), new Uri(link.GetLeftPart(UriPartial.Path)));
+        Assert.Equal(new Uri(nas.Address, "transfers"), new Uri(link.GetLeftPart(UriPartial.Path)));
         Assert.Equal("https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b", Uri.UnescapeDataString(link.Query["?add=".Length..]));
     }
 

@@ -103,9 +103,9 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
         return true;
     }
 
-    /// <summary>A server's page that opens New download with links: its downloads, with them as <c>add</c>.</summary>
+    /// <summary>A server's page that opens New with links: its transfers, with them as <c>add</c>.</summary>
     public static Uri LinksAddress(Uri server, IReadOnlyList<string> links) =>
-        new(server, "downloads/all?add=" + Uri.EscapeDataString(string.Join('\n', links)));
+        new(server, "transfers?add=" + Uri.EscapeDataString(string.Join('\n', links)));
 
     /// <summary>Adds a server and shows it.</summary>
     /// <exception cref="ConnectionException">Why it can't be added</exception>
