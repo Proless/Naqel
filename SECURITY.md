@@ -4,7 +4,7 @@ Please report a security problem privately, not in a public issue: use **Report 
 
 You'll get an answer within a week. A fix is released as a new version, and the advisory published with it, crediting you unless you'd rather not.
 
-Naqel is in development and has no released version yet; fixes go into `main`.
+Naqel is in development, in previews before 1.0: fixes go into `main` and the next release, not into earlier ones.
 
 ## What Naqel protects
 

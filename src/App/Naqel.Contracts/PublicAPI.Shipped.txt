@@ -1,1 +1,399 @@
 #nullable enable
+Naqel.Contracts.AccountsChanged
+Naqel.Contracts.AccountsChanged.AccountsChanged() -> void
+Naqel.Contracts.AccountsChanged.Equals(Naqel.Contracts.AccountsChanged? other) -> bool
+Naqel.Contracts.AddJobRequest
+Naqel.Contracts.AddJobRequest.<Clone>$() -> Naqel.Contracts.AddJobRequest!
+Naqel.Contracts.AddJobRequest.AddJobRequest(System.Uri! Reference) -> void
+Naqel.Contracts.AddJobRequest.Deconstruct(out System.Uri! Reference) -> void
+Naqel.Contracts.AddJobRequest.Destination.get -> System.Uri?
+Naqel.Contracts.AddJobRequest.Destination.init -> void
+Naqel.Contracts.AddJobRequest.Equals(Naqel.Contracts.AddJobRequest? other) -> bool
+Naqel.Contracts.AddJobRequest.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.AddJobRequest.Labels.init -> void
+Naqel.Contracts.AddJobRequest.Limits.get -> Naqel.Plugins.JobLimits?
+Naqel.Contracts.AddJobRequest.Limits.init -> void
+Naqel.Contracts.AddJobRequest.Reference.get -> System.Uri!
+Naqel.Contracts.AddJobRequest.Reference.init -> void
+Naqel.Contracts.AddLocationRequest
+Naqel.Contracts.AddLocationRequest.<Clone>$() -> Naqel.Contracts.AddLocationRequest!
+Naqel.Contracts.AddLocationRequest.AddLocationRequest(string! Name, string! Kind) -> void
+Naqel.Contracts.AddLocationRequest.Deconstruct(out string! Name, out string! Kind) -> void
+Naqel.Contracts.AddLocationRequest.Equals(Naqel.Contracts.AddLocationRequest? other) -> bool
+Naqel.Contracts.AddLocationRequest.Kind.get -> string!
+Naqel.Contracts.AddLocationRequest.Kind.init -> void
+Naqel.Contracts.AddLocationRequest.Mode.get -> Naqel.Storage.WriteMode
+Naqel.Contracts.AddLocationRequest.Mode.init -> void
+Naqel.Contracts.AddLocationRequest.Name.get -> string!
+Naqel.Contracts.AddLocationRequest.Name.init -> void
+Naqel.Contracts.AddLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Contracts.AddLocationRequest.Settings.init -> void
+Naqel.Contracts.IAccountOperations
+Naqel.Contracts.IAccountOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.AccountInfo!>!>!
+Naqel.Contracts.IAccountOperations.ListServicesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.ServiceInfo!>!>!
+Naqel.Contracts.IAccountOperations.SignInAsync(string! service, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!
+Naqel.Contracts.IAccountOperations.SignOutAsync(string! service, string! accountId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IInteractionOperations
+Naqel.Contracts.IInteractionOperations.AnswerAsync(string! interactionId, Naqel.Plugins.InteractionAnswer! answer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IInteractionOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.InteractionInfo!>!>!
+Naqel.Contracts.IJobOperations
+Naqel.Contracts.IJobOperations.AddAsync(Naqel.Contracts.AddJobRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.JobInfo!>!
+Naqel.Contracts.IJobOperations.GetAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.JobInfo!>!
+Naqel.Contracts.IJobOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobInfo!>!>!
+Naqel.Contracts.IJobOperations.PauseAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IJobOperations.RemoveAsync(string! jobId, bool deleteData = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IJobOperations.ResumeAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IJobOperations.SetLabelsAsync(string! jobId, System.Collections.Generic.IReadOnlyCollection<string!>! labels, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IJobOperations.SetLimitsAsync(string! jobId, Naqel.Plugins.JobLimits! limits, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.ILocationOperations
+Naqel.Contracts.ILocationOperations.AddAsync(Naqel.Contracts.AddLocationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationInfo!>!
+Naqel.Contracts.ILocationOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.LocationInfo!>!>!
+Naqel.Contracts.ILocationOperations.ListKindsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.StorageKindInfo!>!>!
+Naqel.Contracts.ILocationOperations.RemoveAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.INaqel
+Naqel.Contracts.INaqel.Accounts.get -> Naqel.Contracts.IAccountOperations!
+Naqel.Contracts.INaqel.GetInfoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.NaqelInfo!>!
+Naqel.Contracts.INaqel.Interactions.get -> Naqel.Contracts.IInteractionOperations!
+Naqel.Contracts.INaqel.Jobs.get -> Naqel.Contracts.IJobOperations!
+Naqel.Contracts.INaqel.Locations.get -> Naqel.Contracts.ILocationOperations!
+Naqel.Contracts.INaqel.Plugins.get -> Naqel.Contracts.IPluginOperations!
+Naqel.Contracts.INaqel.Settings.get -> Naqel.Contracts.ISettingsOperations!
+Naqel.Contracts.INaqel.SubscribeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Contracts.NaqelEvent!>!
+Naqel.Contracts.IPluginOperations
+Naqel.Contracts.IPluginOperations.GetSettingsAsync(string! pluginId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.SettingValue!>!>!
+Naqel.Contracts.IPluginOperations.InstallAsync(string! pluginId, string? version = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IPluginOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginInfo!>!>!
+Naqel.Contracts.IPluginOperations.RemoveAsync(string! pluginId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IPluginOperations.SearchAsync(string! query = "", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginPackage!>!>!
+Naqel.Contracts.IPluginOperations.SetSettingAsync(string! pluginId, string! key, string? value, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.ISettingsOperations
+Naqel.Contracts.ISettingsOperations.GetAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.NaqelSettings!>!
+Naqel.Contracts.ISettingsOperations.SetAsync(Naqel.Contracts.NaqelSettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.NaqelSettings!>!
+Naqel.Contracts.InteractionAsked
+Naqel.Contracts.InteractionAsked.Equals(Naqel.Contracts.InteractionAsked? other) -> bool
+Naqel.Contracts.InteractionAsked.Interaction.get -> Naqel.Contracts.InteractionInfo!
+Naqel.Contracts.InteractionAsked.Interaction.init -> void
+Naqel.Contracts.InteractionAsked.InteractionAsked() -> void
+Naqel.Contracts.InteractionEnded
+Naqel.Contracts.InteractionEnded.Equals(Naqel.Contracts.InteractionEnded? other) -> bool
+Naqel.Contracts.InteractionEnded.InteractionEnded() -> void
+Naqel.Contracts.InteractionEnded.InteractionId.get -> string!
+Naqel.Contracts.InteractionEnded.InteractionId.init -> void
+Naqel.Contracts.InteractionInfo
+Naqel.Contracts.InteractionInfo.<Clone>$() -> Naqel.Contracts.InteractionInfo!
+Naqel.Contracts.InteractionInfo.Asked.get -> System.DateTimeOffset
+Naqel.Contracts.InteractionInfo.Asked.init -> void
+Naqel.Contracts.InteractionInfo.Deconstruct(out string! Id, out Naqel.Plugins.InteractionRequest! Request, out System.DateTimeOffset Asked) -> void
+Naqel.Contracts.InteractionInfo.Equals(Naqel.Contracts.InteractionInfo? other) -> bool
+Naqel.Contracts.InteractionInfo.Id.get -> string!
+Naqel.Contracts.InteractionInfo.Id.init -> void
+Naqel.Contracts.InteractionInfo.InteractionInfo(string! Id, Naqel.Plugins.InteractionRequest! Request, System.DateTimeOffset Asked) -> void
+Naqel.Contracts.InteractionInfo.Request.get -> Naqel.Plugins.InteractionRequest!
+Naqel.Contracts.InteractionInfo.Request.init -> void
+Naqel.Contracts.JobChanged
+Naqel.Contracts.JobChanged.Equals(Naqel.Contracts.JobChanged? other) -> bool
+Naqel.Contracts.JobChanged.Job.get -> Naqel.Plugins.JobInfo!
+Naqel.Contracts.JobChanged.Job.init -> void
+Naqel.Contracts.JobChanged.JobChanged() -> void
+Naqel.Contracts.JobChanged.Kind.get -> Naqel.Plugins.JobEventKind
+Naqel.Contracts.JobChanged.Kind.init -> void
+Naqel.Contracts.JobChanged.PreviousState.get -> Naqel.Plugins.JobState?
+Naqel.Contracts.JobChanged.PreviousState.init -> void
+Naqel.Contracts.JobProgress
+Naqel.Contracts.JobProgress.<Clone>$() -> Naqel.Contracts.JobProgress!
+Naqel.Contracts.JobProgress.Deconstruct(out string! JobId, out Naqel.Plugins.JobSnapshot! Progress) -> void
+Naqel.Contracts.JobProgress.Equals(Naqel.Contracts.JobProgress? other) -> bool
+Naqel.Contracts.JobProgress.JobId.get -> string!
+Naqel.Contracts.JobProgress.JobId.init -> void
+Naqel.Contracts.JobProgress.JobProgress(string! JobId, Naqel.Plugins.JobSnapshot! Progress) -> void
+Naqel.Contracts.JobProgress.Progress.get -> Naqel.Plugins.JobSnapshot!
+Naqel.Contracts.JobProgress.Progress.init -> void
+Naqel.Contracts.JobsProgressed
+Naqel.Contracts.JobsProgressed.Equals(Naqel.Contracts.JobsProgressed? other) -> bool
+Naqel.Contracts.JobsProgressed.Jobs.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobProgress!>!
+Naqel.Contracts.JobsProgressed.Jobs.init -> void
+Naqel.Contracts.JobsProgressed.JobsProgressed() -> void
+Naqel.Contracts.LocationInfo
+Naqel.Contracts.LocationInfo.<Clone>$() -> Naqel.Contracts.LocationInfo!
+Naqel.Contracts.LocationInfo.Available.get -> bool
+Naqel.Contracts.LocationInfo.Available.init -> void
+Naqel.Contracts.LocationInfo.Deconstruct(out string! Name, out string! Kind, out System.Uri! Uri) -> void
+Naqel.Contracts.LocationInfo.Equals(Naqel.Contracts.LocationInfo? other) -> bool
+Naqel.Contracts.LocationInfo.Kind.get -> string!
+Naqel.Contracts.LocationInfo.Kind.init -> void
+Naqel.Contracts.LocationInfo.LocationInfo(string! Name, string! Kind, System.Uri! Uri) -> void
+Naqel.Contracts.LocationInfo.Mode.get -> Naqel.Storage.WriteMode
+Naqel.Contracts.LocationInfo.Mode.init -> void
+Naqel.Contracts.LocationInfo.Name.get -> string!
+Naqel.Contracts.LocationInfo.Name.init -> void
+Naqel.Contracts.LocationInfo.Problem.get -> string?
+Naqel.Contracts.LocationInfo.Problem.init -> void
+Naqel.Contracts.LocationInfo.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Contracts.LocationInfo.Settings.init -> void
+Naqel.Contracts.LocationInfo.Uri.get -> System.Uri!
+Naqel.Contracts.LocationInfo.Uri.init -> void
+Naqel.Contracts.LocationsChanged
+Naqel.Contracts.LocationsChanged.Equals(Naqel.Contracts.LocationsChanged? other) -> bool
+Naqel.Contracts.LocationsChanged.LocationsChanged() -> void
+Naqel.Contracts.NaqelContract
+Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.AlreadyExists = 2 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.Failed = 0 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.FellBehind = 7 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.InvalidArgument = 3 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.InvalidState = 4 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.NotFound = 1 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.NotSupported = 5 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.Unauthorized = 8 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.UnsupportedLink = 6 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelEvent
+Naqel.Contracts.NaqelEvent.NaqelEvent() -> void
+Naqel.Contracts.NaqelEvent.NaqelEvent(Naqel.Contracts.NaqelEvent! original) -> void
+Naqel.Contracts.NaqelEvent.Time.get -> System.DateTimeOffset
+Naqel.Contracts.NaqelEvent.Time.init -> void
+Naqel.Contracts.NaqelException
+Naqel.Contracts.NaqelException.Code.get -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelException.NaqelException() -> void
+Naqel.Contracts.NaqelException.NaqelException(Naqel.Contracts.NaqelErrorCode code, string! message, System.Exception? innerException = null) -> void
+Naqel.Contracts.NaqelException.NaqelException(string! message) -> void
+Naqel.Contracts.NaqelException.NaqelException(string! message, System.Exception? innerException) -> void
+Naqel.Contracts.NaqelInfo
+Naqel.Contracts.NaqelInfo.<Clone>$() -> Naqel.Contracts.NaqelInfo!
+Naqel.Contracts.NaqelInfo.ContractVersions.get -> System.Collections.Generic.IReadOnlyList<int>!
+Naqel.Contracts.NaqelInfo.ContractVersions.init -> void
+Naqel.Contracts.NaqelInfo.Deconstruct(out string! Version) -> void
+Naqel.Contracts.NaqelInfo.Equals(Naqel.Contracts.NaqelInfo? other) -> bool
+Naqel.Contracts.NaqelInfo.LocalFiles.get -> bool
+Naqel.Contracts.NaqelInfo.LocalFiles.init -> void
+Naqel.Contracts.NaqelInfo.NaqelInfo(string! Version) -> void
+Naqel.Contracts.NaqelInfo.Version.get -> string!
+Naqel.Contracts.NaqelInfo.Version.init -> void
+Naqel.Contracts.NaqelJson
+Naqel.Contracts.NaqelSettings
+Naqel.Contracts.NaqelSettings.<Clone>$() -> Naqel.Contracts.NaqelSettings!
+Naqel.Contracts.NaqelSettings.ConnectionsPerJob.get -> int
+Naqel.Contracts.NaqelSettings.ConnectionsPerJob.init -> void
+Naqel.Contracts.NaqelSettings.DefaultDestination.get -> System.Uri?
+Naqel.Contracts.NaqelSettings.DefaultDestination.init -> void
+Naqel.Contracts.NaqelSettings.Equals(Naqel.Contracts.NaqelSettings? other) -> bool
+Naqel.Contracts.NaqelSettings.MaxActiveJobs.get -> int
+Naqel.Contracts.NaqelSettings.MaxActiveJobs.init -> void
+Naqel.Contracts.NaqelSettings.MaxBytesPerSecond.get -> long
+Naqel.Contracts.NaqelSettings.MaxBytesPerSecond.init -> void
+Naqel.Contracts.NaqelSettings.NaqelSettings() -> void
+Naqel.Contracts.NaqelSettings.PluginSources.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.NaqelSettings.PluginSources.init -> void
+Naqel.Contracts.PluginInfo
+Naqel.Contracts.PluginInfo.<Clone>$() -> Naqel.Contracts.PluginInfo!
+Naqel.Contracts.PluginInfo.Authors.get -> string?
+Naqel.Contracts.PluginInfo.Authors.init -> void
+Naqel.Contracts.PluginInfo.BuiltIn.get -> bool
+Naqel.Contracts.PluginInfo.BuiltIn.init -> void
+Naqel.Contracts.PluginInfo.Deconstruct(out string! Id, out string! Name, out string! Version) -> void
+Naqel.Contracts.PluginInfo.Description.get -> string?
+Naqel.Contracts.PluginInfo.Description.init -> void
+Naqel.Contracts.PluginInfo.Equals(Naqel.Contracts.PluginInfo? other) -> bool
+Naqel.Contracts.PluginInfo.Id.get -> string!
+Naqel.Contracts.PluginInfo.Id.init -> void
+Naqel.Contracts.PluginInfo.Name.get -> string!
+Naqel.Contracts.PluginInfo.Name.init -> void
+Naqel.Contracts.PluginInfo.PendingRemoval.get -> bool
+Naqel.Contracts.PluginInfo.PendingRemoval.init -> void
+Naqel.Contracts.PluginInfo.PendingVersion.get -> string?
+Naqel.Contracts.PluginInfo.PendingVersion.init -> void
+Naqel.Contracts.PluginInfo.PluginInfo(string! Id, string! Name, string! Version) -> void
+Naqel.Contracts.PluginInfo.Problem.get -> string?
+Naqel.Contracts.PluginInfo.Problem.init -> void
+Naqel.Contracts.PluginInfo.Status.get -> Naqel.Contracts.PluginStatus
+Naqel.Contracts.PluginInfo.Status.init -> void
+Naqel.Contracts.PluginInfo.Version.get -> string!
+Naqel.Contracts.PluginInfo.Version.init -> void
+Naqel.Contracts.PluginPackage
+Naqel.Contracts.PluginPackage.<Clone>$() -> Naqel.Contracts.PluginPackage!
+Naqel.Contracts.PluginPackage.Authors.get -> string?
+Naqel.Contracts.PluginPackage.Authors.init -> void
+Naqel.Contracts.PluginPackage.Compatible.get -> bool
+Naqel.Contracts.PluginPackage.Compatible.init -> void
+Naqel.Contracts.PluginPackage.Deconstruct(out string! Id, out string! Version, out string! Title) -> void
+Naqel.Contracts.PluginPackage.Description.get -> string?
+Naqel.Contracts.PluginPackage.Description.init -> void
+Naqel.Contracts.PluginPackage.Equals(Naqel.Contracts.PluginPackage? other) -> bool
+Naqel.Contracts.PluginPackage.Id.get -> string!
+Naqel.Contracts.PluginPackage.Id.init -> void
+Naqel.Contracts.PluginPackage.PluginPackage(string! Id, string! Version, string! Title) -> void
+Naqel.Contracts.PluginPackage.Source.get -> string!
+Naqel.Contracts.PluginPackage.Source.init -> void
+Naqel.Contracts.PluginPackage.Title.get -> string!
+Naqel.Contracts.PluginPackage.Title.init -> void
+Naqel.Contracts.PluginPackage.Version.get -> string!
+Naqel.Contracts.PluginPackage.Version.init -> void
+Naqel.Contracts.PluginStatus
+Naqel.Contracts.PluginStatus.Failed = 1 -> Naqel.Contracts.PluginStatus
+Naqel.Contracts.PluginStatus.Loaded = 0 -> Naqel.Contracts.PluginStatus
+Naqel.Contracts.PluginStatus.Pending = 2 -> Naqel.Contracts.PluginStatus
+Naqel.Contracts.PluginsChanged
+Naqel.Contracts.PluginsChanged.Equals(Naqel.Contracts.PluginsChanged? other) -> bool
+Naqel.Contracts.PluginsChanged.PluginsChanged() -> void
+Naqel.Contracts.ServiceInfo
+Naqel.Contracts.ServiceInfo.<Clone>$() -> Naqel.Contracts.ServiceInfo!
+Naqel.Contracts.ServiceInfo.Deconstruct(out string! Service, out string! Title) -> void
+Naqel.Contracts.ServiceInfo.Equals(Naqel.Contracts.ServiceInfo? other) -> bool
+Naqel.Contracts.ServiceInfo.Service.get -> string!
+Naqel.Contracts.ServiceInfo.Service.init -> void
+Naqel.Contracts.ServiceInfo.ServiceInfo(string! Service, string! Title) -> void
+Naqel.Contracts.ServiceInfo.Title.get -> string!
+Naqel.Contracts.ServiceInfo.Title.init -> void
+Naqel.Contracts.SettingValue
+Naqel.Contracts.SettingValue.<Clone>$() -> Naqel.Contracts.SettingValue!
+Naqel.Contracts.SettingValue.Deconstruct(out Naqel.Plugins.SettingDefinition! Definition) -> void
+Naqel.Contracts.SettingValue.Definition.get -> Naqel.Plugins.SettingDefinition!
+Naqel.Contracts.SettingValue.Definition.init -> void
+Naqel.Contracts.SettingValue.Equals(Naqel.Contracts.SettingValue? other) -> bool
+Naqel.Contracts.SettingValue.IsSet.get -> bool
+Naqel.Contracts.SettingValue.IsSet.init -> void
+Naqel.Contracts.SettingValue.SettingValue(Naqel.Plugins.SettingDefinition! Definition) -> void
+Naqel.Contracts.SettingValue.Value.get -> string?
+Naqel.Contracts.SettingValue.Value.init -> void
+Naqel.Contracts.SettingsChanged
+Naqel.Contracts.SettingsChanged.Equals(Naqel.Contracts.SettingsChanged? other) -> bool
+Naqel.Contracts.SettingsChanged.Settings.get -> Naqel.Contracts.NaqelSettings!
+Naqel.Contracts.SettingsChanged.Settings.init -> void
+Naqel.Contracts.SettingsChanged.SettingsChanged() -> void
+Naqel.Contracts.StorageKindInfo
+Naqel.Contracts.StorageKindInfo.<Clone>$() -> Naqel.Contracts.StorageKindInfo!
+Naqel.Contracts.StorageKindInfo.Deconstruct(out string! Kind, out string! Title, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Settings) -> void
+Naqel.Contracts.StorageKindInfo.Equals(Naqel.Contracts.StorageKindInfo? other) -> bool
+Naqel.Contracts.StorageKindInfo.Kind.get -> string!
+Naqel.Contracts.StorageKindInfo.Kind.init -> void
+Naqel.Contracts.StorageKindInfo.Settings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Contracts.StorageKindInfo.Settings.init -> void
+Naqel.Contracts.StorageKindInfo.StorageKindInfo(string! Kind, string! Title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Settings) -> void
+Naqel.Contracts.StorageKindInfo.Title.get -> string!
+Naqel.Contracts.StorageKindInfo.Title.init -> void
+abstract Naqel.Contracts.NaqelEvent.<Clone>$() -> Naqel.Contracts.NaqelEvent!
+const Naqel.Contracts.NaqelContract.Version = 1 -> int
+override Naqel.Contracts.AccountsChanged.<Clone>$() -> Naqel.Contracts.AccountsChanged!
+override Naqel.Contracts.AccountsChanged.Equals(object? obj) -> bool
+override Naqel.Contracts.AccountsChanged.GetHashCode() -> int
+override Naqel.Contracts.AccountsChanged.ToString() -> string!
+override Naqel.Contracts.AddJobRequest.Equals(object? obj) -> bool
+override Naqel.Contracts.AddJobRequest.GetHashCode() -> int
+override Naqel.Contracts.AddJobRequest.ToString() -> string!
+override Naqel.Contracts.AddLocationRequest.Equals(object? obj) -> bool
+override Naqel.Contracts.AddLocationRequest.GetHashCode() -> int
+override Naqel.Contracts.AddLocationRequest.ToString() -> string!
+override Naqel.Contracts.InteractionAsked.<Clone>$() -> Naqel.Contracts.InteractionAsked!
+override Naqel.Contracts.InteractionAsked.Equals(object? obj) -> bool
+override Naqel.Contracts.InteractionAsked.GetHashCode() -> int
+override Naqel.Contracts.InteractionAsked.ToString() -> string!
+override Naqel.Contracts.InteractionEnded.<Clone>$() -> Naqel.Contracts.InteractionEnded!
+override Naqel.Contracts.InteractionEnded.Equals(object? obj) -> bool
+override Naqel.Contracts.InteractionEnded.GetHashCode() -> int
+override Naqel.Contracts.InteractionEnded.ToString() -> string!
+override Naqel.Contracts.InteractionInfo.Equals(object? obj) -> bool
+override Naqel.Contracts.InteractionInfo.GetHashCode() -> int
+override Naqel.Contracts.InteractionInfo.ToString() -> string!
+override Naqel.Contracts.JobChanged.<Clone>$() -> Naqel.Contracts.JobChanged!
+override Naqel.Contracts.JobChanged.Equals(object? obj) -> bool
+override Naqel.Contracts.JobChanged.GetHashCode() -> int
+override Naqel.Contracts.JobChanged.ToString() -> string!
+override Naqel.Contracts.JobProgress.Equals(object? obj) -> bool
+override Naqel.Contracts.JobProgress.GetHashCode() -> int
+override Naqel.Contracts.JobProgress.ToString() -> string!
+override Naqel.Contracts.JobsProgressed.<Clone>$() -> Naqel.Contracts.JobsProgressed!
+override Naqel.Contracts.JobsProgressed.Equals(object? obj) -> bool
+override Naqel.Contracts.JobsProgressed.GetHashCode() -> int
+override Naqel.Contracts.JobsProgressed.ToString() -> string!
+override Naqel.Contracts.LocationInfo.Equals(object? obj) -> bool
+override Naqel.Contracts.LocationInfo.GetHashCode() -> int
+override Naqel.Contracts.LocationInfo.ToString() -> string!
+override Naqel.Contracts.LocationsChanged.<Clone>$() -> Naqel.Contracts.LocationsChanged!
+override Naqel.Contracts.LocationsChanged.Equals(object? obj) -> bool
+override Naqel.Contracts.LocationsChanged.GetHashCode() -> int
+override Naqel.Contracts.LocationsChanged.ToString() -> string!
+override Naqel.Contracts.NaqelEvent.Equals(object? obj) -> bool
+override Naqel.Contracts.NaqelEvent.GetHashCode() -> int
+override Naqel.Contracts.NaqelEvent.ToString() -> string!
+override Naqel.Contracts.NaqelInfo.Equals(object? obj) -> bool
+override Naqel.Contracts.NaqelInfo.GetHashCode() -> int
+override Naqel.Contracts.NaqelInfo.ToString() -> string!
+override Naqel.Contracts.NaqelSettings.Equals(object? obj) -> bool
+override Naqel.Contracts.NaqelSettings.GetHashCode() -> int
+override Naqel.Contracts.NaqelSettings.ToString() -> string!
+override Naqel.Contracts.PluginInfo.Equals(object? obj) -> bool
+override Naqel.Contracts.PluginInfo.GetHashCode() -> int
+override Naqel.Contracts.PluginInfo.ToString() -> string!
+override Naqel.Contracts.PluginPackage.Equals(object? obj) -> bool
+override Naqel.Contracts.PluginPackage.GetHashCode() -> int
+override Naqel.Contracts.PluginPackage.ToString() -> string!
+override Naqel.Contracts.PluginsChanged.<Clone>$() -> Naqel.Contracts.PluginsChanged!
+override Naqel.Contracts.PluginsChanged.Equals(object? obj) -> bool
+override Naqel.Contracts.PluginsChanged.GetHashCode() -> int
+override Naqel.Contracts.PluginsChanged.ToString() -> string!
+override Naqel.Contracts.ServiceInfo.Equals(object? obj) -> bool
+override Naqel.Contracts.ServiceInfo.GetHashCode() -> int
+override Naqel.Contracts.ServiceInfo.ToString() -> string!
+override Naqel.Contracts.SettingValue.Equals(object? obj) -> bool
+override Naqel.Contracts.SettingValue.GetHashCode() -> int
+override Naqel.Contracts.SettingValue.ToString() -> string!
+override Naqel.Contracts.SettingsChanged.<Clone>$() -> Naqel.Contracts.SettingsChanged!
+override Naqel.Contracts.SettingsChanged.Equals(object? obj) -> bool
+override Naqel.Contracts.SettingsChanged.GetHashCode() -> int
+override Naqel.Contracts.SettingsChanged.ToString() -> string!
+override Naqel.Contracts.StorageKindInfo.Equals(object? obj) -> bool
+override Naqel.Contracts.StorageKindInfo.GetHashCode() -> int
+override Naqel.Contracts.StorageKindInfo.ToString() -> string!
+override sealed Naqel.Contracts.AccountsChanged.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+override sealed Naqel.Contracts.InteractionAsked.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+override sealed Naqel.Contracts.InteractionEnded.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+override sealed Naqel.Contracts.JobChanged.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+override sealed Naqel.Contracts.JobsProgressed.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+override sealed Naqel.Contracts.LocationsChanged.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+override sealed Naqel.Contracts.PluginsChanged.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+override sealed Naqel.Contracts.SettingsChanged.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+static Naqel.Contracts.AccountsChanged.operator !=(Naqel.Contracts.AccountsChanged? left, Naqel.Contracts.AccountsChanged? right) -> bool
+static Naqel.Contracts.AccountsChanged.operator ==(Naqel.Contracts.AccountsChanged? left, Naqel.Contracts.AccountsChanged? right) -> bool
+static Naqel.Contracts.AddJobRequest.operator !=(Naqel.Contracts.AddJobRequest? left, Naqel.Contracts.AddJobRequest? right) -> bool
+static Naqel.Contracts.AddJobRequest.operator ==(Naqel.Contracts.AddJobRequest? left, Naqel.Contracts.AddJobRequest? right) -> bool
+static Naqel.Contracts.AddLocationRequest.operator !=(Naqel.Contracts.AddLocationRequest? left, Naqel.Contracts.AddLocationRequest? right) -> bool
+static Naqel.Contracts.AddLocationRequest.operator ==(Naqel.Contracts.AddLocationRequest? left, Naqel.Contracts.AddLocationRequest? right) -> bool
+static Naqel.Contracts.InteractionAsked.operator !=(Naqel.Contracts.InteractionAsked? left, Naqel.Contracts.InteractionAsked? right) -> bool
+static Naqel.Contracts.InteractionAsked.operator ==(Naqel.Contracts.InteractionAsked? left, Naqel.Contracts.InteractionAsked? right) -> bool
+static Naqel.Contracts.InteractionEnded.operator !=(Naqel.Contracts.InteractionEnded? left, Naqel.Contracts.InteractionEnded? right) -> bool
+static Naqel.Contracts.InteractionEnded.operator ==(Naqel.Contracts.InteractionEnded? left, Naqel.Contracts.InteractionEnded? right) -> bool
+static Naqel.Contracts.InteractionInfo.operator !=(Naqel.Contracts.InteractionInfo? left, Naqel.Contracts.InteractionInfo? right) -> bool
+static Naqel.Contracts.InteractionInfo.operator ==(Naqel.Contracts.InteractionInfo? left, Naqel.Contracts.InteractionInfo? right) -> bool
+static Naqel.Contracts.JobChanged.operator !=(Naqel.Contracts.JobChanged? left, Naqel.Contracts.JobChanged? right) -> bool
+static Naqel.Contracts.JobChanged.operator ==(Naqel.Contracts.JobChanged? left, Naqel.Contracts.JobChanged? right) -> bool
+static Naqel.Contracts.JobProgress.operator !=(Naqel.Contracts.JobProgress? left, Naqel.Contracts.JobProgress? right) -> bool
+static Naqel.Contracts.JobProgress.operator ==(Naqel.Contracts.JobProgress? left, Naqel.Contracts.JobProgress? right) -> bool
+static Naqel.Contracts.JobsProgressed.operator !=(Naqel.Contracts.JobsProgressed? left, Naqel.Contracts.JobsProgressed? right) -> bool
+static Naqel.Contracts.JobsProgressed.operator ==(Naqel.Contracts.JobsProgressed? left, Naqel.Contracts.JobsProgressed? right) -> bool
+static Naqel.Contracts.LocationInfo.operator !=(Naqel.Contracts.LocationInfo? left, Naqel.Contracts.LocationInfo? right) -> bool
+static Naqel.Contracts.LocationInfo.operator ==(Naqel.Contracts.LocationInfo? left, Naqel.Contracts.LocationInfo? right) -> bool
+static Naqel.Contracts.LocationsChanged.operator !=(Naqel.Contracts.LocationsChanged? left, Naqel.Contracts.LocationsChanged? right) -> bool
+static Naqel.Contracts.LocationsChanged.operator ==(Naqel.Contracts.LocationsChanged? left, Naqel.Contracts.LocationsChanged? right) -> bool
+static Naqel.Contracts.NaqelEvent.operator !=(Naqel.Contracts.NaqelEvent? left, Naqel.Contracts.NaqelEvent? right) -> bool
+static Naqel.Contracts.NaqelEvent.operator ==(Naqel.Contracts.NaqelEvent? left, Naqel.Contracts.NaqelEvent? right) -> bool
+static Naqel.Contracts.NaqelInfo.operator !=(Naqel.Contracts.NaqelInfo? left, Naqel.Contracts.NaqelInfo? right) -> bool
+static Naqel.Contracts.NaqelInfo.operator ==(Naqel.Contracts.NaqelInfo? left, Naqel.Contracts.NaqelInfo? right) -> bool
+static Naqel.Contracts.NaqelJson.Options.get -> System.Text.Json.JsonSerializerOptions!
+static Naqel.Contracts.NaqelSettings.operator !=(Naqel.Contracts.NaqelSettings? left, Naqel.Contracts.NaqelSettings? right) -> bool
+static Naqel.Contracts.NaqelSettings.operator ==(Naqel.Contracts.NaqelSettings? left, Naqel.Contracts.NaqelSettings? right) -> bool
+static Naqel.Contracts.PluginInfo.operator !=(Naqel.Contracts.PluginInfo? left, Naqel.Contracts.PluginInfo? right) -> bool
+static Naqel.Contracts.PluginInfo.operator ==(Naqel.Contracts.PluginInfo? left, Naqel.Contracts.PluginInfo? right) -> bool
+static Naqel.Contracts.PluginPackage.operator !=(Naqel.Contracts.PluginPackage? left, Naqel.Contracts.PluginPackage? right) -> bool
+static Naqel.Contracts.PluginPackage.operator ==(Naqel.Contracts.PluginPackage? left, Naqel.Contracts.PluginPackage? right) -> bool
+static Naqel.Contracts.PluginsChanged.operator !=(Naqel.Contracts.PluginsChanged? left, Naqel.Contracts.PluginsChanged? right) -> bool
+static Naqel.Contracts.PluginsChanged.operator ==(Naqel.Contracts.PluginsChanged? left, Naqel.Contracts.PluginsChanged? right) -> bool
+static Naqel.Contracts.ServiceInfo.operator !=(Naqel.Contracts.ServiceInfo? left, Naqel.Contracts.ServiceInfo? right) -> bool
+static Naqel.Contracts.ServiceInfo.operator ==(Naqel.Contracts.ServiceInfo? left, Naqel.Contracts.ServiceInfo? right) -> bool
+static Naqel.Contracts.SettingValue.operator !=(Naqel.Contracts.SettingValue? left, Naqel.Contracts.SettingValue? right) -> bool
+static Naqel.Contracts.SettingValue.operator ==(Naqel.Contracts.SettingValue? left, Naqel.Contracts.SettingValue? right) -> bool
+static Naqel.Contracts.SettingsChanged.operator !=(Naqel.Contracts.SettingsChanged? left, Naqel.Contracts.SettingsChanged? right) -> bool
+static Naqel.Contracts.SettingsChanged.operator ==(Naqel.Contracts.SettingsChanged? left, Naqel.Contracts.SettingsChanged? right) -> bool
+static Naqel.Contracts.StorageKindInfo.operator !=(Naqel.Contracts.StorageKindInfo? left, Naqel.Contracts.StorageKindInfo? right) -> bool
+static Naqel.Contracts.StorageKindInfo.operator ==(Naqel.Contracts.StorageKindInfo? left, Naqel.Contracts.StorageKindInfo? right) -> bool
+virtual Naqel.Contracts.NaqelEvent.EqualityContract.get -> System.Type!
+virtual Naqel.Contracts.NaqelEvent.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+virtual Naqel.Contracts.NaqelEvent.PrintMembers(System.Text.StringBuilder! builder) -> bool

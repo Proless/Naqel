@@ -2,7 +2,7 @@
 
 All notable changes to the Naqel packages. The packages are released together and share one version.
 
-## 0.1.0-preview.1
+## 0.1.0-preview.1 - 2026-12-06
 
 The first release: transfers from a source to a target through one shared engine, for files, streams and HTTP. The API may still change before 1.0.
 

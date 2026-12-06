@@ -17,4 +17,4 @@ deploy/docker/e2e-web.sh naqel:dev
 docker run -d -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD='a long password' naqel:dev
 ```
 
-Releases are published as `ghcr.io/proless/naqel`. Running it for real, with a reverse proxy, permissions and backups, is in [deployment](../../docs/guides/deployment.md).
+Releases are published as `ghcr.io/proless/naqel`, tagged with their version; `compose.yaml` names the latest release's. Running it for real, with a reverse proxy, permissions and backups, is in [deployment](../../docs/guides/deployment.md).

@@ -4,14 +4,15 @@ How to run Naqel Server for real: in Docker, which suits a home server or a NAS,
 
 ## Docker
 
-Each release publishes the image to GitHub's container registry as `ghcr.io/proless/naqel`, for linux/amd64 and linux/arm64, tagged with its version, and `latest` for releases that aren't prereleases. None is released yet, so for now build it from the repository's root:
+Each release publishes the image to GitHub's container registry as `ghcr.io/proless/naqel`, for linux/amd64 and linux/arm64, tagged with its version, and `latest` for releases that aren't prereleases. Until 1.0 every release is a preview, so name the version:
 
 ```bash
-docker build -f deploy/docker/Dockerfile -t naqel .
 docker run -d --name naqel --restart unless-stopped -p 8080:8080 \
   -v naqel-data:/data -v /srv/downloads:/downloads \
-  -e NAQEL_PASSWORD='a long password' naqel
+  -e NAQEL_PASSWORD='a long password' ghcr.io/proless/naqel:0.1.0-preview.1
 ```
+
+To run what's on `main` instead, build the image from the repository's root with `docker build -f deploy/docker/Dockerfile -t naqel .` and run `naqel`.
 
 Or with Compose: copy [deploy/docker/compose.yaml](../../deploy/docker/compose.yaml) where you keep your server's setup, change the password and the folders in it, and run `docker compose up -d`.
 
