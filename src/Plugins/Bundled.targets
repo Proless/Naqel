@@ -1,0 +1,28 @@
+<Project>
+
+	<!--
+		The plugins that come with Naqel (ADR-0022), for the hosts that bring them: the desktop app and the server import
+		this. Each plugin is built first, then packed into plugins/ next to the host, which installs them as it starts;
+		publishing copies them along.
+	-->
+	<ItemGroup>
+		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Http.Plugin/Naqel.Http.Plugin.csproj" />
+		<!-- Built before the host, but not part of it: its assemblies reach the host only in its package -->
+		<ProjectReference Include="@(BundledPlugin)" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+	</ItemGroup>
+
+	<Target Name="PackBundledPlugins" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+		<!-- Packed from what the build left, into the host's own folders, so two hosts built at once don't share files.
+		     Without the host's runtime and publishing, which would make it look for its build where there's none -->
+		<MSBuild Projects="@(BundledPlugin)" Targets="Pack" RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;TargetFramework;_IsPublishing"
+			Properties="Configuration=$(Configuration);PackPlugins=true;NoBuild=true;PackageOutputPath=$(MSBuildProjectDirectory)/$(OutDir)plugins/;NuspecOutputPath=$(MSBuildProjectDirectory)/$(IntermediateOutputPath)bundled-plugins/" />
+	</Target>
+
+	<Target Name="PublishBundledPlugins" AfterTargets="Publish">
+		<ItemGroup>
+			<BundledPackage Include="$(MSBuildProjectDirectory)/$(OutDir)plugins/*.nupkg" />
+		</ItemGroup>
+		<Copy SourceFiles="@(BundledPackage)" DestinationFolder="$(PublishDir)plugins" SkipUnchangedFiles="true" />
+	</Target>
+
+</Project>

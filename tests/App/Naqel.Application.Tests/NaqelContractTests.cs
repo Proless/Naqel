@@ -52,12 +52,14 @@ public abstract class NaqelContractTests : IAsyncLifetime
         }
     }
 
-    private async Task<INaqel> StartAsync(bool localFiles = true, params BuiltInPlugin[] builtIns)
+    private async Task<INaqel> StartAsync(bool localFiles = true, string? bundled = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns)
     {
         var options = new NaqelAppOptions
         {
             DataDirectory = Data,
             LocalFiles = localFiles,
+            BundledPlugins = bundled,
+            DefaultLocation = defaultLocation,
             DefaultPluginSources = [],
             ProgressInterval = TimeSpan.FromMilliseconds(20),
             Version = "1.2.3-test"
@@ -463,6 +465,47 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal((PluginStatus.Loaded, "1.0.0"), (meanwhile.Status, meanwhile.Version));
         Assert.Equal((PluginStatus.Loaded, "2.0.0"), (updated.Status, updated.Version));
         Assert.DoesNotContain(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
+    }
+
+    [Fact]
+    public async Task The_plugins_that_come_with_naqel_load_on_its_first_start_and_one_removed_stays_removed()
+    {
+        var bundled = Path.Combine(_temp, "bundled");
+        PluginPackages.Write(bundled, "Naqel.TestPlugin", "1.0.0");
+        var naqel = await StartAsync(bundled: bundled);
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        var first = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
+        await CompletedAsync(naqel, job.Id);
+        var offered = Assert.Single(await naqel.Plugins.SearchAsync("", Token));
+        await naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token);
+        await StopAsync(naqel);
+        naqel = await StartAsync(bundled: bundled);
+
+        Assert.Equal((PluginStatus.Loaded, "1.0.0"), (first.Status, first.Version));
+        Assert.Equal((bundled, true), (offered.Source, offered.Compatible));
+        Assert.DoesNotContain(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
+        Assert.DoesNotContain(bundled, (await naqel.Settings.GetAsync(Token)).PluginSources);
+    }
+
+    [Fact]
+    public async Task The_first_start_makes_a_downloads_location_the_default_once()
+    {
+        var folder = Path.Combine(_temp, "my downloads");
+        var naqel = await StartAsync(defaultLocation: folder);
+
+        var location = Assert.Single(await naqel.Locations.ListAsync(Token));
+        var settings = await naqel.Settings.GetAsync(Token);
+        await naqel.Locations.RemoveAsync("downloads", Token);
+        await StopAsync(naqel);
+        naqel = await StartAsync(defaultLocation: folder);
+
+        Assert.Equal(("downloads", NaqelApp.FolderKind, true), (location.Name, location.Kind, location.Available));
+        Assert.Equal(Path.GetFullPath(folder), location.Settings["path"]);
+        Assert.True(Directory.Exists(folder));
+        Assert.Equal(ToDownloads, settings.DefaultDestination);
+        Assert.Empty(await naqel.Locations.ListAsync(Token));
     }
 
     [Fact]

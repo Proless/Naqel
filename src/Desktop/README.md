@@ -14,6 +14,6 @@ dotnet run --project src/Desktop/Naqel.Desktop -- [<links>] [--data <folder>] [-
 
 Its window shows the web UI, the same as the server's, in the system's web view: WebView2 on Windows, WebKitGTK on Linux ([ADR-0018](../../docs/adr/0018-one-web-ui-for-desktop-and-server.md)); build the web UI first (`npm run build` in `src/Server/Naqel.Web`). It keeps its data in Naqel's folder in your local application data, or `--data`; one app runs per data folder, and a second start hands its links to it. Closing the window keeps it in the tray. The switcher in the title bar shows this computer's Naqel or a Naqel Server's, such as a NAS's: add one with its address, and its password if it has one; Naqel keeps a key it makes there, not the password. Notifications come for this computer's downloads and the server shown; the tray and links handed over act on the one shown. In Settings, under This computer, it can start with the system and open `magnet:` links and `.torrent` files.
 
-It starts without plugins; see [development](../../docs/guides/development.md#plugins) for the HTTP plugin.
+Its first start installs the plugins that come with it, packed into `plugins` next to it by the build, and makes your Downloads folder the `downloads` location, where downloads go unless told otherwise ([development](../../docs/guides/development.md#plugins)).
 
 Built on Windows it targets `net10.0-windows10.0.19041.0`, for toast notifications; `-p:NaqelPortable=true` builds the Linux flavour (`net10.0`) there too.

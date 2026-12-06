@@ -14,38 +14,7 @@ async function userAgent(request: APIRequestContext): Promise<{ value: string | 
   return settings.find((setting) => setting.definition.key === 'userAgent')!
 }
 
-test.describe('on a server without plugins', () => {
-  test.use({ baseURL: servers.actions })
-
-  test('the catalog finds a plugin, which installs and loads at once', async ({ page, request }) => {
-    await feedOnly(request)
-    await page.goto('/plugins')
-    await expect(page.getByText('No plugins installed')).toBeVisible()
-    await expect(page.getByText('Search the catalog', { exact: true })).toBeVisible()
-
-    await page.getByLabel('Search the catalog').fill('http')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
-    const found = page.getByTestId('catalog').locator(`[data-package="${http}"]`)
-    await expect(found).toContainText('/app/feed')
-    await page.getByLabel('Search the catalog').fill('nothing-is-called-this')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
-    await expect(page.getByText('Nothing found')).toBeVisible()
-    await page.getByLabel('Search the catalog').fill('')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
-
-    await found.getByRole('button', { name: /^Install / }).click()
-    await expect(toast(page, 'is installed')).toBeVisible()
-    // It loaded without a restart: it's on, has its settings, and isn't offered again
-    const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
-    await expect(row.getByRole('switch', { name: 'Use HTTP' })).toBeChecked()
-    await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
-    await expect(page.getByTestId('restart-needed')).toHaveCount(0)
-    await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
-    await settled(page)
-    await page.screenshot({ path: `${screenshots}/plugins-installed.png`, fullPage: true })
-  })
-})
-
+// Every server starts with the HTTP plugin, which comes with Naqel; this one is changed only here
 test.describe.serial('on a server with the HTTP plugin', () => {
   test.use({ baseURL: servers.plugins })
 
@@ -92,11 +61,14 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
   })
 
-  test('the catalog says what is installed, and a plugin is removed at once after asking', async ({ page, request }) => {
+  test('the catalog says what is installed, a plugin is removed at once after asking, and installed again', async ({ page, request }) => {
     await feedOnly(request)
     await page.goto('/plugins')
     await page.getByRole('button', { name: 'Search', exact: true }).click()
-    await expect(page.getByTestId('catalog').locator(`[data-package="${http}"]`).getByRole('button', { name: /^Installed / })).toBeDisabled()
+    // The plugins that come with Naqel are the catalog's first source, so a removed one can come back without the internet
+    const found = page.getByTestId('catalog').locator(`[data-package="${http}"]`)
+    await expect(found).toContainText('/app/plugins')
+    await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
 
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
     await row.getByRole('button', { name: /^More for / }).click()
@@ -105,5 +77,13 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect(row).toHaveCount(0)
     await expect(page.getByText('No plugins installed')).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
+
+    await found.getByRole('button', { name: /^Install / }).click()
+    await expect(toast(page, 'is installed')).toBeVisible()
+    await expect(row.getByRole('switch', { name: 'Use HTTP' })).toBeChecked()
+    await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
+    await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/plugins.png`, fullPage: true })
   })
 })

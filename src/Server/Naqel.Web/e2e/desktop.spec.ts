@@ -138,7 +138,12 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await expect(page.getByTestId('computer')).toHaveCount(0)
   await page.goto('/downloads/all')
   await page.getByRole('button', { name: 'New download' }).click()
-  await expect(page.getByRole('dialog', { name: 'New download' }).getByRole('combobox')).toContainText('Choose a storage location')
+  // The server's own default location is chosen, and there's no folder of this computer to pick
+  const saveTo = page.getByRole('dialog', { name: 'New download' }).getByRole('combobox')
+  await expect(saveTo).toContainText('location://downloads/')
+  await saveTo.click()
+  await expect(page.getByRole('option', { name: /downloads/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /folder on this computer/ })).toHaveCount(0)
 })
 
 test("links in a server's address, as the desktop app hands them over, fill in New download once", async ({ page }) => {

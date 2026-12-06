@@ -82,7 +82,7 @@ dotnet run --project samples/Naqel.Samples -- all
 
 ### Plugins
 
-The app starts without plugins. The HTTP plugin isn't on NuGet yet; pack it into a folder, add the folder as a plugin source in the settings, and install it from there:
+The desktop app and the server bring the plugins in `src/Plugins`: building them packs each into `plugins` next to the app (`src/Plugins/Bundled.targets`), and their first start installs them ([ADR-0022](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). The desktop app also makes your Downloads folder its `downloads` location. To try another build of a plugin, pack it into a folder, add the folder as a plugin source in the settings, and install it from there; it loads at once. The console host brings none:
 
 ```bash
 dotnet pack src/Plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed

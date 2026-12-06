@@ -6,7 +6,7 @@ export const servers = {
   protected: process.env.NAQEL_PROTECTED ?? 'http://localhost:8081',
   // A server without a password that a test gives one, so it's used by that test only
   fresh: process.env.NAQEL_FRESH ?? 'http://localhost:8082',
-  // A server without a password, with the HTTP plugin installed and loaded
+  // A server without a password, whose plugins only the plugin tests change
   plugins: process.env.NAQEL_PLUGINS ?? 'http://localhost:8084',
   password: process.env.NAQEL_PASSWORD ?? 'e2e-password',
   // Folders in the open server's container: one with a file in it, and one to save to
@@ -39,10 +39,10 @@ export async function ensureLocations(request: import('@playwright/test').APIReq
   }
 }
 
-/** Makes the image's own feed the catalog's only source, so searching it needs nothing from the internet. */
+/** Leaves the catalog only the plugins that come with the image, its first source, so searching needs no internet. */
 export async function feedOnly(request: import('@playwright/test').APIRequestContext): Promise<void> {
   const settings = (await (await request.get('/api/v1/settings')).json()) as { pluginSources: string[] }
-  const sources = settings.pluginSources.filter((source) => source.startsWith('/'))
+  const sources: string[] = []
   const saved = await request.put('/api/v1/settings', { data: { ...settings, pluginSources: sources } })
   if (!saved.ok()) {
     throw new Error(`Setting the plugin sources failed: ${saved.status()} ${await saved.text()}`)

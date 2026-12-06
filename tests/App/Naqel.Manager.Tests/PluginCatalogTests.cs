@@ -188,4 +188,56 @@ public sealed class PluginCatalogTests : IDisposable
         await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Acme.Missing", cancellationToken: Token));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync("Acme.Greeting", "9.0.0", Token));
     }
+
+    private string Bundled => Path.Combine(_temp, "bundled");
+
+    [Fact]
+    public async Task A_bundled_plugin_is_installed_once_and_one_the_user_removed_isnt_installed_again()
+    {
+        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
+        var catalog = Catalog();
+
+        var first = await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
+        PluginCatalog.ApplyPending(Plugins);
+        var again = await catalog.InstallBundledAsync(Bundled, first, Token);
+        catalog.Remove("Acme.Greeting");
+        PluginCatalog.ApplyPending(Plugins);
+        var afterRemoving = await catalog.InstallBundledAsync(Bundled, again, Token);
+
+        Assert.Equal("1.0.0", first["Acme.Greeting"]);
+        Assert.Empty(catalog.Pending);
+        Assert.Empty(catalog.Installed);
+        Assert.Equal("1.0.0", afterRemoving["Acme.Greeting"]);
+    }
+
+    [Fact]
+    public async Task A_newer_bundled_version_updates_one_installed_but_never_an_older_one_over_the_users_newer()
+    {
+        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
+        PluginPackages.Write(Feed, "Acme.Other", "3.0.0");
+        var catalog = Catalog();
+        var offered = await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
+        await catalog.InstallAsync("Acme.Other", cancellationToken: Token);
+        PluginCatalog.ApplyPending(Plugins);
+
+        // A newer Naqel brings a newer version of one, and an older version of one the user installed
+        PluginPackages.Write(Bundled, "Acme.Greeting", "2.0.0");
+        PluginPackages.Write(Bundled, "Acme.Other", "2.0.0");
+        offered = await catalog.InstallBundledAsync(Bundled, offered, Token);
+        PluginCatalog.ApplyPending(Plugins);
+
+        var installed = catalog.Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version);
+        Assert.Equal("2.0.0", installed["Acme.Greeting"]);
+        Assert.Equal("3.0.0", installed["Acme.Other"]);
+        Assert.Equal(("2.0.0", "2.0.0"), (offered["Acme.Greeting"], offered["Acme.Other"]));
+    }
+
+    [Fact]
+    public async Task Without_its_folder_no_bundled_plugin_is_installed()
+    {
+        var offered = await Catalog().InstallBundledAsync(Bundled, new Dictionary<string, string> { ["Acme.Greeting"] = "1.0.0" }, Token);
+
+        Assert.Equal(["Acme.Greeting"], offered.Keys);
+        Assert.Empty(Catalog().Pending);
+    }
 }

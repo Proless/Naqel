@@ -133,7 +133,8 @@ public sealed class PluginCatalog
     }
 
     /// <summary>
-    /// Installs a plugin, or updates it to another version; it takes effect when Naqel starts next.
+    /// Installs a plugin, or updates it to another version: staged, and carried out by
+    /// <see cref="ApplyPending(string, string)"/> once the plugin is unloaded, or when Naqel starts next.
     /// </summary>
     /// <param name="id">The plugin's package id</param>
     /// <param name="version">The version, or <c>null</c> for the newest</param>
@@ -150,7 +151,8 @@ public sealed class PluginCatalog
         package.Position = 0;
 
         using var reader = new PackageArchiveReader(package);
-        var manifest = ReadManifest(reader, id);
+        // The package's version is the plugin's, whatever its manifest says, so what's installed compares with the catalog
+        var manifest = ReadManifest(reader, id) with { Version = reader.NuspecReader.GetVersion().ToNormalizedString() };
         var files = reader.GetFiles().Where(file => file.StartsWith(PluginFolder, StringComparison.OrdinalIgnoreCase) && !file.EndsWith('/')).ToList();
         if (files.Count == 0)
         {
@@ -188,7 +190,71 @@ public sealed class PluginCatalog
     }
 
     /// <summary>
-    /// Removes a plugin when Naqel starts next; its data folder stays. A pending install of it is dropped.
+    /// Installs the plugins that come with Naqel, from a folder of their packages, as it starts (ADR-0022): each the
+    /// catalog hasn't offered before, and a newer version of one installed in an older version. One the user removed
+    /// isn't installed again. The changes are staged, to be carried out before the plugins load.
+    /// </summary>
+    /// <param name="folder">The folder of plugin packages that comes with Naqel</param>
+    /// <param name="offered">The version of each bundled plugin offered before, by id</param>
+    /// <param name="cancellationToken">Stops installing</param>
+    /// <returns>The versions offered now, to keep for the next start</returns>
+    public async Task<IReadOnlyDictionary<string, string>> InstallBundledAsync(string folder, IReadOnlyDictionary<string, string> offered,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        ArgumentNullException.ThrowIfNull(offered);
+        var now = new Dictionary<string, string>(offered, StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(folder))
+        {
+            return now;
+        }
+        var bundled = new PluginCatalog(_plugins, [folder]);
+        var installed = Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version, StringComparer.OrdinalIgnoreCase);
+        foreach (var change in Pending)
+        {
+            if (change.IsRemoval)
+            {
+                installed.Remove(change.Id);
+            }
+            else if (change.Version != null)
+            {
+                installed[change.Id] = change.Version;
+            }
+        }
+        foreach (var entry in await bundled.SearchAsync(cancellationToken: cancellationToken).ConfigureAwait(false))
+        {
+            if (!entry.Compatible)
+            {
+                continue;
+            }
+            var version = NuGetVersion.Parse(entry.Version);
+            var isInstalled = installed.TryGetValue(entry.Id, out var current);
+            var newer = !isInstalled || !NuGetVersion.TryParse(current, out var installedVersion) || version > installedVersion;
+            var install = now.TryGetValue(entry.Id, out var before)
+                // Offered before: only a newer version, of one that's still installed
+                ? NuGetVersion.TryParse(before, out var beforeVersion) && version > beforeVersion && isInstalled && newer
+                // Never offered: unless the user installed it, in this version or a newer one
+                : newer;
+            if (install)
+            {
+                try
+                {
+                    await bundled.InstallAsync(entry.Id, entry.Version, cancellationToken).ConfigureAwait(false);
+                }
+                catch (InvalidDataException)
+                {
+                    // A broken package that comes with Naqel isn't offered; the others are
+                    continue;
+                }
+            }
+            now[entry.Id] = entry.Version;
+        }
+        return now;
+    }
+
+    /// <summary>
+    /// Removes a plugin: staged, and carried out by <see cref="ApplyPending(string, string)"/> once the plugin is
+    /// unloaded, or when Naqel starts next. Its data folder stays. A pending install of it is dropped.
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such plugin installed or about to be</exception>
     public void Remove(string id)

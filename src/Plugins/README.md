@@ -12,7 +12,11 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 dotnet pack src/Plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 ```
 
-Add the `feed` folder as a plugin source in the app's settings, and install the plugin from the catalog; it loads at once. The Docker image brings this feed built in.
+Add the `feed` folder as a plugin source in the app's settings, and install the plugin from the catalog; it loads at once.
+
+## Coming with Naqel
+
+`Bundled.targets` packs the plugins listed in it into `plugins` next to the desktop app and the server whenever they're built or published, and their first start installs them ([ADR-0022](../../docs/adr/0022-preinstalled-plugins-and-first-start-defaults.md)). A new plugin that should come with Naqel goes into its `BundledPlugin` items.
 
 ## Writing a plugin
 

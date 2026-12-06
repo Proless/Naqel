@@ -50,7 +50,7 @@ There's no installer yet; it runs from source with the .NET 10 SDK and Node.js, 
 dotnet run --project src/Desktop/Naqel.Desktop
 ```
 
-It starts without plugins; HTTP links need the HTTP plugin, which isn't on NuGet yet ([how to add it](docs/guides/development.md#plugins)).
+It installs the plugins that come with it, such as HTTP, on its first start, and saves to your Downloads folder unless told otherwise ([plugins](docs/guides/development.md#plugins)).
 
 ### The libraries
 

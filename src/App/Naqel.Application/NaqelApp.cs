@@ -213,7 +213,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             if (!_settings.PluginSources.SequenceEqual(settings.PluginSources, StringComparer.Ordinal))
             {
-                _catalog = new PluginCatalog(PluginsDirectory, settings.PluginSources);
+                _catalog = new PluginCatalog(PluginsDirectory, CatalogSources(settings.PluginSources));
             }
             _settings = settings;
         }
@@ -230,7 +230,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private async Task StartCoreAsync(CancellationToken cancellationToken)
     {
         _settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
-        _catalog = new PluginCatalog(PluginsDirectory, _settings.PluginSources);
+        _catalog = new PluginCatalog(PluginsDirectory, CatalogSources(_settings.PluginSources));
+        await InstallBundledAsync(cancellationToken).ConfigureAwait(false);
 
         _host = new PluginHost(new PluginHostOptions
         {
@@ -268,6 +269,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         _host.Bind(_manager.Accounts);
         _runtime = new PluginRuntime(_host, _manager, engine);
+        await MakeDefaultLocationAsync(cancellationToken).ConfigureAwait(false);
         if (_settings.MaxBytesPerSecond > 0)
         {
             await _manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = _settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
@@ -364,6 +366,69 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         }
         SetLocationEntries(entries);
         return changed;
+    }
+
+    // The folder of plugins that comes with Naqel goes first, so a removed one can be installed again without the network
+    private IReadOnlyList<string> CatalogSources(IReadOnlyList<string> sources) =>
+        _options.BundledPlugins is { } bundled && Directory.Exists(bundled) ? [Path.GetFullPath(bundled), .. sources] : sources;
+
+    // Each plugin that comes with Naqel, once, and newer versions of them; staged, so they load with the others
+    private async Task InstallBundledAsync(CancellationToken cancellationToken)
+    {
+        if (_options.BundledPlugins is not { } bundled || !Directory.Exists(bundled))
+        {
+            return;
+        }
+        var values = await Database.Settings.GetAllAsync(SettingsScope, cancellationToken).ConfigureAwait(false);
+        var offered = values.TryGetValue("bundledPlugins", out var text) && JsonSerializer.Deserialize<Dictionary<string, string>>(text) is { } known
+            ? known
+            : [];
+        try
+        {
+            var now = await Catalog.InstallBundledAsync(bundled, offered, cancellationToken).ConfigureAwait(false);
+            await Database.Settings.SetAsync(SettingsScope, "bundledPlugins", JsonSerializer.Serialize(now), secret: false, cancellationToken).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Naqel starts without them rather than not at all; the catalog can install them
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            System.Diagnostics.Trace.TraceWarning($"The plugins that come with Naqel couldn't be installed: {ex.Message}");
+        }
+    }
+
+    // The Downloads location, made once, on the first start that can make it, and the default unless one is set
+    private async Task MakeDefaultLocationAsync(CancellationToken cancellationToken)
+    {
+        const string Made = "defaultLocationMade";
+        const string Name = "downloads";
+        if (_options.DefaultLocation is not { } folder)
+        {
+            return;
+        }
+        var values = await Database.Settings.GetAllAsync(SettingsScope, cancellationToken).ConfigureAwait(false);
+        if (values.ContainsKey(Made))
+        {
+            return;
+        }
+        if (LocationEntries.All(entry => entry.Stored.Name != Name))
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                await Locations.AddAsync(new AddLocationRequest(Name, FolderKind) { Settings = new Dictionary<string, string> { ["path"] = Path.GetFullPath(folder) } }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NaqelException)
+            {
+                // Tried again on the next start
+                System.Diagnostics.Trace.TraceWarning($"The location {Name} couldn't be made at {folder}: {ex.Message}");
+                return;
+            }
+        }
+        if (CurrentSettings.DefaultDestination == null)
+        {
+            await Settings.SetAsync(CurrentSettings with { DefaultDestination = StorageLocations.UriOf(Name) }, cancellationToken).ConfigureAwait(false);
+        }
+        await Database.Settings.SetAsync(SettingsScope, Made, "true", secret: false, cancellationToken).ConfigureAwait(false);
     }
 
     // The plugins the user turned off
