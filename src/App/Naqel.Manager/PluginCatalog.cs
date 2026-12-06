@@ -11,7 +11,8 @@ namespace Naqel.Manager;
 
 /// <summary>
 /// Finds plugins in NuGet sources, such as nuget.org or a folder of packages, and installs, updates and removes them.
-/// Changes take effect when Naqel starts next, since a loaded plugin's files can't be replaced while it runs.
+/// A change is staged first, then carried out with <see cref="ApplyPending(string, string)"/> once the plugin is
+/// unloaded, or when Naqel starts next if its files are still in use.
 /// </summary>
 /// <remarks>
 /// A plugin's package:
@@ -210,7 +211,7 @@ public sealed class PluginCatalog
 
     /// <summary>
     /// Carries out the pending changes in <paramref name="pluginsDirectory"/>: before any plugin loads, which
-    /// <see cref="PluginHost.LoadAsync"/> does by itself.
+    /// <see cref="PluginHost.LoadAsync(CancellationToken)"/> does by itself.
     /// </summary>
     /// <remarks>
     /// A plugin's old folder is moved aside before anything else, so a change either happens whole or not at all: one
@@ -255,6 +256,44 @@ public sealed class PluginCatalog
         }
         EmptyTrash(trash);
         return left;
+    }
+
+    /// <summary>
+    /// Carries out the pending change of one plugin, which isn't loaded: moves its new version in, or its folder out.
+    /// </summary>
+    /// <returns>Whether it's done; <c>false</c> when the plugin's old folder is still in use, so the change stays pending
+    /// for the next start, or there was no change</returns>
+    public static bool ApplyPending(string pluginsDirectory, string id)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pluginsDirectory);
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        var trash = Path.Combine(pluginsDirectory, TrashFolder);
+        var pending = Path.Combine(pluginsDirectory, PendingFolder);
+        var removal = Path.Combine(pending, id + RemovalSuffix);
+        var install = Path.Combine(pending, id);
+        bool done;
+        if (File.Exists(removal))
+        {
+            done = MoveAside(Path.Combine(pluginsDirectory, id), trash);
+            if (done)
+            {
+                File.Delete(removal);
+            }
+        }
+        else if (Directory.Exists(install))
+        {
+            done = MoveAside(Path.Combine(pluginsDirectory, id), trash);
+            if (done)
+            {
+                Directory.Move(install, Path.Combine(pluginsDirectory, id));
+            }
+        }
+        else
+        {
+            return false;
+        }
+        EmptyTrash(trash);
+        return done;
     }
 
     // Moving a folder fails while a file in it is in use, before anything in it changed

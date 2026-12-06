@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the server's Docker image as a user would, and checks it works: it answers, its password keeps others out, an
-# API key lets an app in, the HTTP plugin installs from the image's own feed and loads after a restart, and a job
-# downloads over HTTP into a mounted folder. The download is the server's own OpenAPI description, so nothing outside
-# is needed. Needs docker, curl and python3.
+# API key lets an app in, the HTTP plugin installs from the image's own feed and loads at once and after a restart,
+# and a job downloads over HTTP into a mounted folder. The download is the server's own OpenAPI description, so
+# nothing outside is needed. Needs docker, curl and python3.
 #
 #   docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/smoke-test.sh naqel:dev
 set -euo pipefail
@@ -51,11 +51,13 @@ api=(-sf -H "authorization: Bearer $key" -H 'content-type: application/json')
 echo "keeps others out, and made an API key"
 
 curl "${api[@]}" -X POST "$base/api/v1/plugins/Naqel.Http.Plugin/install" || fail "installing the HTTP plugin from the image's feed failed"
+status="$(curl "${api[@]}" "$base/api/v1/plugins" | json '[p["status"] for p in v if p["id"]=="Naqel.Http.Plugin"]')"
+[ "$status" = "['Loaded']" ] || fail "the HTTP plugin isn't loaded once installed: $status"
 docker restart "$name" >/dev/null
 wait_until_up
 status="$(curl "${api[@]}" "$base/api/v1/plugins" | json '[p["status"] for p in v if p["id"]=="Naqel.Http.Plugin"]')"
 [ "$status" = "['Loaded']" ] || fail "the HTTP plugin isn't loaded after a restart: $status"
-echo "installed the HTTP plugin, and it loaded after a restart"
+echo "installed the HTTP plugin, which loaded at once and again after a restart"
 
 curl "${api[@]}" -X POST "$base/api/v1/locations" -d '{"name":"downloads","kind":"folder","settings":{"path":"/downloads"}}' >/dev/null \
     || fail "adding /downloads as a location failed"

@@ -107,8 +107,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LIB-07 | Uploads through sessions, such as Drive's or tus, should continue from what the server acknowledged (`ChunkedUploadTarget`). | Should | Done | `Naqel.Core.Tests` (Http) |
 | FR-LIB-08 | Drive-like storages should be one contract (`IStorage`) with ids and paths, and generic resolvers. | Should | Done | `Naqel.Core.Tests` (Storage) |
 | FR-LIB-09 | The speed limit and the number of connections should change while a transfer runs. | Should | Done | `Naqel.Core.Tests` (Transfers) |
-| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 10) | — |
-| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | Planned (phase 11) | — |
+| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 11) | — |
+| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | Planned (phase 12) | — |
 
 ### 3.2 Jobs and the queue
 
@@ -132,19 +132,23 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LOC-02 | Jobs must read from and save to locations as `location://name/path`. | Must | Done | `StorageLocationsTests`, `NaqelContractTests` |
 | FR-LOC-03 | A location whose plugin is gone must stay listed as unavailable, and work again once the plugin is back, with its secrets. | Must | Done | `NaqelContractTests` |
 | FR-LOC-04 | The desktop app must allow any local file; the server must reach files only through its locations. | Must | Done | `NaqelContractTests`, `ServerTests` |
+| FR-LOC-05 | On its first start, Naqel should make a location `downloads` and save there by default: the system's Downloads folder on the desktop, the folder its configuration names on the server (`/downloads` in the image). Removed, it stays removed ([ADR-0021](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). | Should | Planned (phase 9) | — |
 
 ### 3.4 Plugins
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | FR-PLG-01 | The user must be able to search NuGet sources for plugins, see which are built for this Naqel, and install, update and remove them ([ADR-0006](../adr/0006-plugins-from-nuget-in-their-own-load-context.md)). | Must | Done | `PluginCatalogTests`, `NaqelContractTests` |
-| FR-PLG-02 | Changes to plugins must take effect on the next start, leaving a plugin whole when its files are in use. | Must | Done | `PluginCatalogTests` |
+| FR-PLG-02 | Installing, updating and removing a plugin must take effect at once, without a restart, leaving a plugin whole; only a plugin whose files stay in use, such as a native library, waits for the next start ([ADR-0021](../adr/0021-plugins-load-and-unload-while-naqel-runs.md)). | Must | Done | `PluginRuntimeTests`, `PluginCatalogTests`, `NaqelContractTests`; e2e `plugins.spec.ts`; smoke test |
 | FR-PLG-03 | A plugin built for another contract version must be refused before its code runs; one that fails to load must be listed with the reason, and the others load. | Must | Done | `PluginHostTests` |
 | FR-PLG-04 | Plugins must be able to add resolvers (site, format, protocol), storage kinds, engines, observers, completion steps, account providers and settings. | Must | Done | `PluginHostTests` |
 | FR-PLG-05 | Each plugin must load in its own load context, sharing only Naqel's contracts. | Must | Done | `PluginHostTests` |
 | FR-PLG-06 | A plugin's settings must be described as data, shown and edited by every UI, checked, and kept encrypted when secret. | Must | Done | `NaqelContractTests`; `settings.test.ts`; e2e `plugins.spec.ts`, `locations.spec.ts` |
 | FR-PLG-07 | Installing must refuse files that would land outside the plugin's folder. | Must | Done | `PluginCatalogTests` |
 | FR-PLG-08 | HTTP(S) must be available as a plugin (`Naqel.Http.Plugin`). | Must | Done | `HttpPluginTests`, smoke test |
+| FR-PLG-09 | The plugins that come with Naqel, such as HTTP, must be installed on its first start without the network or a restart, and then be updated and removed like any other: one the user removed isn't installed again, and a newer one that comes with a newer Naqel updates it ([ADR-0021](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). | Must | Planned (phase 9) | — |
+| FR-PLG-10 | The user should be able to turn a plugin off and on again, at once, keeping its files, settings and accounts. | Should | Done | `PluginRuntimeTests`, `NaqelContractTests`; `plugins.test.ts`; e2e `plugins.spec.ts` |
+| FR-PLG-11 | Removing, updating or turning off a plugin must be refused while a running job uses it, naming the jobs, until they stop running. | Must | Done | `PluginRuntimeTests`, `JobManagerTests`, `NaqelContractTests` |
 
 ### 3.5 Accounts and questions
 
@@ -197,7 +201,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-SRV-09 | The events must accept an API key as `access_token` for browsers. | Should | Done | `AccessTests` |
 | FR-SRV-10 | The server must be available as a Docker image for linux/amd64 and linux/arm64 ([ADR-0013](../adr/0013-docker-image-for-linux.md)). | Must | Done | `smoke-test.sh`; CI |
 | FR-SRV-12 | An app with an API key must get links that sign a browser in once, within a minute, so its key never reaches a page ([ADR-0020](../adr/0020-desktop-connections-to-a-server.md)). | Must | Done | `AccessTests`, `DesktopServerTests` |
-| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 10): designed with the first plugin that signs in this way | — |
+| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 11): designed with the first plugin that signs in this way | — |
 
 ### 3.9 Client
 
@@ -220,15 +224,17 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-08 | It should work on a phone's screen, in light and dark, following the system until the user picks a theme. | Should | Done | e2e `downloads.spec.ts` (phone, theme) |
 | FR-WEB-09 | It should tell the user when a download finishes or fails, with a way to see it; failures stay until dismissed. | Should | Done | e2e `downloads.spec.ts` |
 | FR-WEB-10 | Its page title should show the section, and while downloads run, how many and how far. | Should | Done | e2e `downloads.spec.ts`, `gallery.spec.ts` |
+| FR-WEB-11 | It should show transfers in every direction in one list, filtered on the page by state, direction and location, and start downloads of links, uploads of files and copies between locations from one *New* action. | Should | Planned (phase 9) | — |
+| FR-WEB-12 | It should keep to a few sections (transfers, locations, settings), and let what's missing, such as a location or a plugin, be made where it's needed, without going to its page first. | Should | Planned (phase 9) | — |
 
 ### 3.11 Engines and later apps
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
-| FR-ENG-01 | BitTorrent must be available through an engine plugin on MonoTorrent ([ADR-0014](../adr/0014-monotorrent-as-first-external-engine.md)). | Must | Planned (phase 9) | — |
-| FR-ENG-02 | A `.torrent` file downloaded over HTTP should be taken over by the BitTorrent engine. | Should | Planned (phase 9) | — |
-| FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 12) | — |
-| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 11) | — |
+| FR-ENG-01 | BitTorrent must be available through an engine plugin on MonoTorrent ([ADR-0014](../adr/0014-monotorrent-as-first-external-engine.md)). | Must | Planned (phase 10) | — |
+| FR-ENG-02 | A `.torrent` file downloaded over HTTP should be taken over by the BitTorrent engine. | Should | Planned (phase 10) | — |
+| FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 13) | — |
+| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 12) | — |
 
 ## 4. External interfaces
 

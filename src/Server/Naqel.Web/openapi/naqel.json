@@ -535,7 +535,7 @@
         "tags": [
           "Plugins"
         ],
-        "summary": "The plugins loaded, failed and waiting for a restart.",
+        "summary": "The plugins loaded, turned off, failed and waiting for a restart.",
         "operationId": "ListPlugins",
         "responses": {
           "200": {
@@ -593,7 +593,7 @@
         "tags": [
           "Plugins"
         ],
-        "summary": "Installs or updates a plugin from the catalog on the next start, the newest version unless one is given.",
+        "summary": "Installs or updates a plugin from the catalog and loads it, the newest version unless one is given; refused while running jobs use it.",
         "operationId": "InstallPlugin",
         "parameters": [
           {
@@ -624,8 +624,56 @@
         "tags": [
           "Plugins"
         ],
-        "summary": "Removes a plugin.",
+        "summary": "Unloads and removes a plugin; refused while running jobs use it.",
         "operationId": "RemovePlugin",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/{pluginId}/enable": {
+      "post": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Turns a plugin that's turned off on again, and loads it.",
+        "operationId": "EnablePlugin",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/{pluginId}/disable": {
+      "post": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Turns a plugin off: unloaded, but kept installed with its settings; refused while running jobs use it.",
+        "operationId": "DisablePlugin",
         "parameters": [
           {
             "name": "pluginId",
@@ -1722,11 +1770,11 @@
               "null",
               "string"
             ],
-            "description": "The version it's updated to on the next start, or `null`."
+            "description": "The version it's updated to on the next start, as its files are in use, or `null`."
           },
           "pendingRemoval": {
             "type": "boolean",
-            "description": "Whether it's removed on the next start."
+            "description": "Whether it's removed on the next start, as its files are in use."
           }
         },
         "description": "A plugin."
@@ -1780,7 +1828,8 @@
         "enum": [
           "Loaded",
           "Failed",
-          "Pending"
+          "Pending",
+          "Disabled"
         ],
         "description": "Whether a plugin is loaded."
       },

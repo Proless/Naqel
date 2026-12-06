@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Naqel.Plugins;
 using Naqel.Storage;
@@ -16,6 +18,7 @@ internal sealed class NaqelJob : IEngineJob
 
     private readonly NaqelEngine _engine;
     private readonly Lock _lock = new();
+    private readonly ConcurrentDictionary<string, bool> _used = new(StringComparer.OrdinalIgnoreCase);
     private JobRequest _request;
     private CancellationTokenSource? _run;
     private Task? _running;
@@ -31,6 +34,9 @@ internal sealed class NaqelJob : IEngineJob
     public string Id => _request.JobId;
 
     public JobSnapshot Snapshot => _snapshot;
+
+    /// <summary>The plugins the job's current or last run used.</summary>
+    public IReadOnlyCollection<string> UsedPlugins => [.. _used.Keys];
 
     public void Start()
     {
@@ -168,14 +174,18 @@ internal sealed class NaqelJob : IEngineJob
     {
         try
         {
+            _used.Clear();
             Report(_snapshot with { State = JobState.Preparing, Error = null });
             var done = await LoadDoneAsync(token).ConfigureAwait(false);
 
             // The whole reference first, so the job knows all its files and their size before moving any
             var items = new List<ResolvedSource>();
             var context = Context;
-            await foreach (var item in Resolve.SourcesAsync(_request.Reference, _engine.SourceResolvers, context, cancellationToken: token).ConfigureAwait(false))
+            var sources = Tracked(_engine.SourceResolvers);
+            var targets = Tracked(_engine.TargetResolvers);
+            await foreach (var item in Resolve.SourcesAsync(_request.Reference, sources, context, cancellationToken: token).ConfigureAwait(false))
             {
+                Use(item.Source);
                 // A single file needs its name before its target is known, such as to go into a folder of a storage; a
                 // resolver that didn't describe it, to save a request, leaves that to this one request
                 items.Add(item.Path.Length == 0 && item.Info?.Name is not { Length: > 0 }
@@ -198,7 +208,12 @@ internal sealed class NaqelJob : IEngineJob
                 }
                 var item = items[i];
                 var index = i;
-                var target = await Resolve.TargetAsync(_request.Destination, item.Path, item.Info, _engine.TargetResolvers, context, token).ConfigureAwait(false);
+                var target = await Resolve.TargetAsync(_request.Destination, item.Path, item.Info, targets, context, token).ConfigureAwait(false);
+                Use(target);
+                if (target is StorageTarget { Storage: var storage })
+                {
+                    Use(storage);
+                }
                 var operation = _engine.Client.From(item.Source).To(target)
                     .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
                     .Build();
@@ -287,6 +302,47 @@ internal sealed class NaqelJob : IEngineJob
         Total = files.All(file => file.Length != null) ? files.Sum(file => file.Length!.Value) : null,
         Rate = rate
     };
+
+    // Notes the plugin whose code made something the job holds
+    private void Use(object? value)
+    {
+        if (PluginHost.OwnerOf(value) is { } owner)
+        {
+            _used[owner] = true;
+        }
+    }
+
+    // A plugin's resolvers note that the job used the plugin when they resolve for it; Naqel's own aren't wrapped
+    private IReadOnlyList<ISourceResolver> Tracked(IReadOnlyList<ISourceResolver> resolvers) =>
+        [.. resolvers.Select(resolver => PluginHost.OwnerOf(resolver) is { } owner ? new TrackedSourceResolver(resolver, () => _used[owner] = true) : resolver)];
+
+    private IReadOnlyList<ITargetResolver> Tracked(IReadOnlyList<ITargetResolver> resolvers) =>
+        [.. resolvers.Select(resolver => PluginHost.OwnerOf(resolver) is { } owner ? new TrackedTargetResolver(resolver, () => _used[owner] = true) : resolver)];
+
+    private sealed class TrackedSourceResolver(ISourceResolver inner, Action used) : ISourceResolver
+    {
+        public bool CanResolve(Uri reference) => inner.CanResolve(reference);
+
+        public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            used();
+            await foreach (var resolved in inner.ResolveAsync(reference, context, cancellationToken).ConfigureAwait(false))
+            {
+                yield return resolved;
+            }
+        }
+    }
+
+    private sealed class TrackedTargetResolver(ITargetResolver inner, Action used) : ITargetResolver
+    {
+        public bool CanResolve(Uri destination) => inner.CanResolve(destination);
+
+        public ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken)
+        {
+            used();
+            return inner.ResolveAsync(destination, relativePath, info, context, cancellationToken);
+        }
+    }
 
     private string NameOf(ResolvedSource item)
     {

@@ -30,7 +30,8 @@ public sealed class TestPlugin : INaqelPlugin
 }
 
 /// <summary>
-/// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting.
+/// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting, and
+/// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused.
 /// </summary>
 public sealed class GreetingResolver(IPluginSettings settings) : ISourceResolver
 {
@@ -39,10 +40,53 @@ public sealed class GreetingResolver(IPluginSettings settings) : ISourceResolver
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await Task.Yield();
+        if (reference.AbsolutePath == "forever")
+        {
+            yield return new ResolvedSource(StreamSource.From(new EndlessStream(), "forever.txt"), "", new SourceInfo { Name = "forever.txt" });
+            yield break;
+        }
         var content = Encoding.UTF8.GetBytes(settings.GetValue("greeting") ?? "");
         var name = reference.AbsolutePath + ".txt";
         yield return new ResolvedSource(StreamSource.From(new MemoryStream(content), name, content.Length), "", new SourceInfo { Name = name, Length = content.Length });
     }
+}
+
+/// <summary>
+/// A stream that gives a byte at a time, slowly, until it's canceled.
+/// </summary>
+public sealed class EndlessStream : Stream
+{
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => false;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+    public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        await Task.Delay(50, cancellationToken);
+        buffer.Span[0] = (byte)'.';
+        return 1;
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
 
 /// <summary>

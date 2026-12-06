@@ -7,11 +7,13 @@ namespace Naqel.Manager;
 /// </summary>
 public sealed class LoadedPlugin
 {
-    internal LoadedPlugin(PluginManifest manifest, string? directory, PluginSettings settings)
+    internal LoadedPlugin(PluginManifest manifest, string? directory, PluginSettings settings, PluginRegistrations registrations, PluginLoadContext? context)
     {
         Manifest = manifest;
         Directory = directory;
         Settings = settings;
+        Registrations = registrations;
+        Context = context;
     }
 
     /// <summary>
@@ -33,4 +35,17 @@ public sealed class LoadedPlugin
     /// What its settings are, for the UIs to show.
     /// </summary>
     public IReadOnlyList<SettingDefinition> SettingDefinitions => ((PluginSettings)Settings).Definitions;
+
+    /// <summary>
+    /// What it registered.
+    /// </summary>
+    public PluginRegistrations Registrations { get; }
+
+    /// <summary>
+    /// Whether a native library of the plugin loaded, whose file stays in use until Naqel ends, so the plugin's folder
+    /// can't change before then.
+    /// </summary>
+    public bool UsesNativeFiles => Context?.UsesNativeFiles ?? false;
+
+    internal PluginLoadContext? Context { get; }
 }

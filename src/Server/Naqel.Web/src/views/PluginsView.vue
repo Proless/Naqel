@@ -8,12 +8,13 @@ import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import PluginSettings from '../components/plugins/PluginSettings.vue'
-import { packageAction, pluginBadge, type PluginInfo, type PluginPackage } from '../lib/plugins'
+import { canSwitch, packageAction, pluginBadge, type PluginInfo, type PluginPackage } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
 import { useServer } from '../stores/server'
 
-// The server's plugins, as the desktop's Plugins: those installed, with their settings, and the catalog that installs
-// more from the plugin sources in Settings. Installing, updating and removing take effect when the server starts next.
+// The plugins: those installed, with their settings, turned off and on, and the catalog that installs more from the
+// plugin sources in Settings. Everything takes effect at once; a plugin a running download uses can't be taken away
+// until the download stops, which the server says when it refuses.
 const plugins = usePlugins()
 const server = useServer()
 const toast = useToast()
@@ -40,6 +41,20 @@ const settingsOpen = ref(false)
 function openSettings(plugin: PluginInfo): void {
   settingsOf.value = plugin
   settingsOpen.value = true
+}
+
+// Turning a plugin off and on
+const switching = ref<string | null>(null)
+async function setEnabled(plugin: PluginInfo, enabled: boolean): Promise<void> {
+  switching.value = plugin.id
+  try {
+    await plugins.setEnabled(plugin.id, enabled)
+    await plugins.load()
+  } catch (failure) {
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `Couldn't turn ${plugin.name} ${enabled ? 'on' : 'off'}`, description: messageOf(failure) })
+  } finally {
+    switching.value = null
+  }
 }
 
 const removing = ref<PluginInfo | null>(null)
@@ -79,7 +94,15 @@ async function install(found: PluginPackage): Promise<void> {
   installing.value = found.id
   try {
     await plugins.install(found.id, found.version)
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `${found.title} ${found.version} installs when the server starts next` })
+    await plugins.load()
+    const plugin = plugins.all.find((each) => each.id.toLowerCase() === found.id.toLowerCase())
+    if (plugin?.status === 'Failed') {
+      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `${found.title} ${found.version} is installed, but didn't load`, description: plugin.problem ?? undefined })
+    } else if (plugin?.status === 'Pending' || plugin?.pendingVersion) {
+      toast.add({ color: 'info', icon: 'i-lucide-refresh-cw', title: `${found.title} ${found.version} installs when ${server.access?.desktop ? 'Naqel' : 'the server'} starts next` })
+    } else {
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `${found.title} ${found.version} is installed` })
+    }
   } catch (failure) {
     toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `Couldn't install ${found.title}`, description: messageOf(failure) })
   } finally {
@@ -98,7 +121,7 @@ async function install(found: PluginPackage): Promise<void> {
       variant="subtle"
       icon="i-lucide-refresh-cw"
       :title="server.access?.desktop ? 'Restart Naqel to finish' : 'Restart the server to finish'"
-      :description="server.access?.desktop ? 'Plugins install, update and go away when Naqel starts next: quit it from the tray, and start it again.' : 'Plugins install, update and go away when the server starts next.'"
+      :description="server.access?.desktop ? 'A plugin whose files were still in use changes when Naqel starts next: quit it from the tray, and start it again.' : 'A plugin whose files were still in use changes when the server starts next.'"
       class="mb-6"
       data-testid="restart-needed"
     />
@@ -124,6 +147,15 @@ async function install(found: PluginPackage): Promise<void> {
         </span>
         <span v-if="plugin.problem" class="problem">{{ plugin.problem }}</span>
         <template #actions>
+          <USwitch
+            v-if="canSwitch(plugin)"
+            :model-value="plugin.status !== 'Disabled'"
+            :loading="switching === plugin.id"
+            :disabled="switching !== null"
+            :aria-label="`Use ${plugin.name}`"
+            data-testid="plugin-switch"
+            @update:model-value="(on: boolean) => setEnabled(plugin, on)"
+          />
           <UButton v-if="plugin.status === 'Loaded'" color="neutral" variant="outline" icon="i-lucide-sliders-horizontal" @click="openSettings(plugin)">Settings</UButton>
           <UDropdownMenu :items="menu(plugin)" :content="{ align: 'end' }">
             <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="`More for ${plugin.name}`" />
@@ -193,7 +225,7 @@ async function install(found: PluginPackage): Promise<void> {
     <ConfirmDialog
       v-model:open="removeOpen"
       :title="`Remove ${removing?.name}?`"
-      description="It goes when the server starts next. Locations and accounts that need it stop working."
+      description="It's unloaded and removed at once. Locations and accounts that need it stop working until it's installed again."
       action="Remove"
       danger
       :run="() => plugins.remove(removing!.id)"

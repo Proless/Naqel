@@ -12,7 +12,7 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 dotnet pack src/Plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 ```
 
-Add the `feed` folder as a plugin source in the app's settings, install the plugin from the catalog, and restart Naqel. The Docker image brings this feed built in.
+Add the `feed` folder as a plugin source in the app's settings, and install the plugin from the catalog; it loads at once. The Docker image brings this feed built in.
 
 ## Writing a plugin
 

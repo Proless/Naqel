@@ -57,7 +57,7 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ### The app
 
-The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 9 (BitTorrent).
+The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 9 (ready to use, and easy to find your way: 9a dynamic plugins, 9b first-start defaults, 9c transfers, 9d navigation), then 10 (BitTorrent).
 
 - [ ] A test that upgrades a database from an earlier schema (NFR-CMP-03).
 

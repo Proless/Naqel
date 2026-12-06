@@ -373,7 +373,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
     #region Plugins and settings
 
     [Fact]
-    public async Task Plugins_are_listed_loaded_failed_and_pending_and_built_in_ones_cant_be_removed()
+    public async Task Plugins_are_listed_installed_and_removed_at_once_and_built_in_ones_cant_be_removed()
     {
         InstallTestPlugin();
         Directory.CreateDirectory(Path.Combine(Data, "plugins", "Broken"));
@@ -398,12 +398,71 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token);
 
         plugins = await naqel.Plugins.ListAsync(Token);
-        Assert.True(Assert.Single(plugins, plugin => plugin.Id == "Naqel.TestPlugin").PendingRemoval);
+        Assert.DoesNotContain(plugins, plugin => plugin.Id == "Naqel.TestPlugin");
+        Assert.False(Directory.Exists(Path.Combine(Data, "plugins", "Naqel.TestPlugin")));
         var other = Assert.Single(plugins, plugin => plugin.Id == "Other.Plugin");
-        Assert.Equal((PluginStatus.Pending, "2.0.0"), (other.Status, other.PendingVersion));
+        Assert.Equal((PluginStatus.Loaded, "2.0.0", null), (other.Status, other.Version, other.PendingVersion));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.RemoveAsync(NaqelApp.BuiltInId, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.DisableAsync(NaqelApp.BuiltInId, Token)));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.RemoveAsync("Never.Installed", Token)));
         await events.WaitForAsync<PluginsChanged>(_ => true, "the plugins changed");
+    }
+
+    [Fact]
+    public async Task A_plugin_installed_while_naqel_runs_works_at_once_and_one_turned_off_stays_off_until_turned_on()
+    {
+        var feed = Path.Combine(_temp, "feed");
+        PluginPackages.Write(feed, "Naqel.TestPlugin", "1.0.0");
+        var naqel = await StartAsync();
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+        await FolderAsync(naqel, "downloads", Downloads);
+        var greeting = new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads };
+
+        await naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token);
+        var job = await naqel.Jobs.AddAsync(greeting, Token);
+        await CompletedAsync(naqel, job.Id);
+        await naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token);
+        var whileOff = await CodeOfAsync(() => naqel.Jobs.AddAsync(greeting, Token));
+        await StopAsync(naqel);
+        naqel = await StartAsync();
+        var afterRestart = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
+        await naqel.Plugins.EnableAsync("Naqel.TestPlugin", Token);
+        var again = await naqel.Jobs.AddAsync(greeting, Token);
+        await CompletedAsync(naqel, again.Id);
+
+        Assert.Equal("hello", File.ReadAllText(Path.Combine(Downloads, "world.txt")));
+        Assert.Equal(NaqelErrorCode.UnsupportedLink, whileOff);
+        Assert.Equal((PluginStatus.Disabled, "1.0.0"), (afterRestart.Status, afterRestart.Version));
+        Assert.Equal(PluginStatus.Loaded, Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin").Status);
+    }
+
+    [Fact]
+    public async Task A_plugin_a_running_job_uses_cant_be_removed_updated_or_turned_off_until_the_job_stops_running()
+    {
+        InstallTestPlugin();
+        var feed = Path.Combine(_temp, "feed");
+        PluginPackages.Write(feed, "Naqel.TestPlugin", "2.0.0");
+        var naqel = await StartAsync();
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+        await FolderAsync(naqel, "downloads", Downloads);
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:forever")) { Destination = ToDownloads }, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.State == JobState.Transferring, "the job transfers");
+
+        var removing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token));
+        var updating = await CodeOfAsync(() => naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token));
+        var disabling = await CodeOfAsync(() => naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token));
+        var meanwhile = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
+        await naqel.Jobs.PauseAsync(job.Id, Token);
+        await naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token);
+        var updated = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
+        await naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token);
+
+        Assert.Equal(NaqelErrorCode.InvalidState, removing.Code);
+        Assert.Contains("greeting:forever", removing.Message, StringComparison.Ordinal);
+        Assert.Equal((NaqelErrorCode.InvalidState, NaqelErrorCode.InvalidState), (updating, disabling));
+        Assert.Equal((PluginStatus.Loaded, "1.0.0"), (meanwhile.Status, meanwhile.Version));
+        Assert.Equal((PluginStatus.Loaded, "2.0.0"), (updated.Status, updated.Version));
+        Assert.DoesNotContain(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
     }
 
     [Fact]

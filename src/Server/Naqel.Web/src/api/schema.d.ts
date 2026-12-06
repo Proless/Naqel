@@ -286,7 +286,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The plugins loaded, failed and waiting for a restart. */
+        /** The plugins loaded, turned off, failed and waiting for a restart. */
         get: operations["ListPlugins"];
         put?: never;
         post?: never;
@@ -322,7 +322,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Installs or updates a plugin from the catalog on the next start, the newest version unless one is given. */
+        /** Installs or updates a plugin from the catalog and loads it, the newest version unless one is given; refused while running jobs use it. */
         post: operations["InstallPlugin"];
         delete?: never;
         options?: never;
@@ -340,8 +340,42 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Removes a plugin. */
+        /** Unloads and removes a plugin; refused while running jobs use it. */
         delete: operations["RemovePlugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turns a plugin that's turned off on again, and loads it. */
+        post: operations["EnablePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turns a plugin off: unloaded, but kept installed with its settings; refused while running jobs use it. */
+        post: operations["DisablePlugin"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -891,9 +925,9 @@ export interface components {
             status?: components["schemas"]["PluginStatus"];
             /** @description Why it didn't load, or `null`. */
             problem?: null | string;
-            /** @description The version it's updated to on the next start, or `null`. */
+            /** @description The version it's updated to on the next start, as its files are in use, or `null`. */
             pendingVersion?: null | string;
-            /** @description Whether it's removed on the next start. */
+            /** @description Whether it's removed on the next start, as its files are in use. */
             pendingRemoval?: boolean;
         };
         /** @description A plugin package in the catalog. */
@@ -917,7 +951,7 @@ export interface components {
          * @description Whether a plugin is loaded.
          * @enum {unknown}
          */
-        PluginStatus: "Loaded" | "Failed" | "Pending";
+        PluginStatus: "Loaded" | "Failed" | "Pending" | "Disabled";
         ReadOnlyMemoryOfbyte: string;
         /** @description A service accounts can be signed in to. */
         ServiceInfo: {
@@ -1472,6 +1506,46 @@ export interface operations {
         };
     };
     RemovePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EnablePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DisablePlugin: {
         parameters: {
             query?: never;
             header?: never;

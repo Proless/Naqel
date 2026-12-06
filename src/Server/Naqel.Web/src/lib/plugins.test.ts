@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { packageAction, pluginBadge, restartNeeded, type PluginInfo, type PluginPackage } from './plugins'
+import { canSwitch, packageAction, pluginBadge, restartNeeded, type PluginInfo, type PluginPackage } from './plugins'
 
 const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   id: 'Naqel.Http.Plugin',
@@ -39,6 +39,15 @@ describe('plugins', () => {
     expect(pluginBadge(plugin({ pendingVersion: '2.0.0' }))?.label).toBe('Updates to 2.0.0 on restart')
     expect(pluginBadge(plugin({ pendingRemoval: true, pendingVersion: '2.0.0' }))?.label).toBe('Removed on restart')
     expect(pluginBadge(plugin({ status: 'Failed' }))).toEqual({ label: "Didn't load", color: 'error' })
+    expect(pluginBadge(plugin({ status: 'Disabled' }))).toEqual({ label: 'Turned off', color: 'neutral' })
+  })
+
+  it('can be turned off and on when installed, unless they wait for a restart', () => {
+    expect(canSwitch(plugin())).toBe(true)
+    expect(canSwitch(plugin({ status: 'Disabled' }))).toBe(true)
+    expect(canSwitch(plugin({ status: 'Failed' }))).toBe(true)
+    expect(canSwitch(plugin({ status: 'Pending' }))).toBe(false)
+    expect(canSwitch(plugin({ builtIn: true }))).toBe(false)
   })
 
   it('offer what the catalog found to install, to update, or not again', () => {

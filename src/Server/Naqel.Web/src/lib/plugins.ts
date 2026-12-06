@@ -4,18 +4,27 @@ import type { components } from '../api/schema'
 export type PluginInfo = Complete<components['schemas']['PluginInfo']>
 export type PluginPackage = Complete<components['schemas']['PluginPackage']>
 
-/** Whether something waits for the server to start again: a plugin to install, update or remove. */
+/**
+ * Whether something waits for the server to start again: a plugin to install, update or remove whose files were still
+ * in use, such as a native library. Everything else changes at once.
+ */
 export function restartNeeded(plugins: readonly PluginInfo[]): boolean {
   return plugins.some((plugin) => plugin.status === 'Pending' || plugin.pendingRemoval || plugin.pendingVersion !== null)
 }
 
-/** What a plugin's badge says, if anything: what waits for a restart, or that it didn't load. */
-export function pluginBadge(plugin: PluginInfo): { label: string; color: 'warning' | 'error' | 'info' } | null {
+/** What a plugin's badge says, if anything: what waits for a restart, that it's turned off, or that it didn't load. */
+export function pluginBadge(plugin: PluginInfo): { label: string; color: 'warning' | 'error' | 'info' | 'neutral' } | null {
   if (plugin.pendingRemoval) return { label: 'Removed on restart', color: 'warning' }
   if (plugin.pendingVersion !== null && plugin.status !== 'Pending') return { label: `Updates to ${plugin.pendingVersion} on restart`, color: 'info' }
   if (plugin.status === 'Pending') return { label: 'Installs on restart', color: 'info' }
+  if (plugin.status === 'Disabled') return { label: 'Turned off', color: 'neutral' }
   if (plugin.status === 'Failed') return { label: "Didn't load", color: 'error' }
   return null
+}
+
+/** Whether a plugin can be turned off and on: one installed that's loaded, turned off, or failed to load. */
+export function canSwitch(plugin: PluginInfo): boolean {
+  return !plugin.builtIn && (plugin.status === 'Loaded' || plugin.status === 'Disabled' || plugin.status === 'Failed')
 }
 
 /**

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
 using Naqel.Plugins;
 
@@ -6,17 +7,18 @@ namespace Naqel.Manager;
 
 /// <summary>
 /// Loads the plugins installed in a folder, each in a load context of its own, and collects what they register,
-/// together with what the host builds in, in the order Naqel uses them.
+/// together with what the host builds in, in the order Naqel uses them. Plugins load and unload while Naqel runs.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>Each plugin has a folder of its own, with its <see cref="PluginManifest.FileName"/> and its assemblies. The
-/// manifest is read first: a plugin built for other contracts than <see cref="PluginContract.Version"/> doesn't
-/// load, and none of its code runs.</item>
+/// <item>Each plugin has a folder of its own, named by its id, with its <see cref="PluginManifest.FileName"/> and its
+/// assemblies. The manifest is read first: a plugin built for other contracts than <see cref="PluginContract.Version"/>
+/// doesn't load, and none of its code runs.</item>
 /// <item>A plugin that can't load or fails to register is left out, with a <see cref="PluginFailure"/> saying why;
 /// the others load.</item>
-/// <item>Plugins load once, when Naqel starts. Installing, updating and removing plugins takes effect on the next
-/// start (see <see cref="PluginCatalog"/>).</item>
+/// <item>A plugin's assemblies are read into memory, so its folder can change while it's loaded, and its context
+/// unloads once nothing refers to its objects any more. <see cref="Current"/> is what's loaded now.</item>
+/// <item>Plugins the user turned off stay installed but don't load, until turned on.</item>
 /// </list>
 /// </remarks>
 public sealed class PluginHost
@@ -27,6 +29,12 @@ public sealed class PluginHost
     private readonly List<(PluginManifest Manifest, Action<IPluginRegistry> Register)> _builtIn = [];
     private readonly AccountsProxy _accounts = new();
     private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.Ordinal);
+    private readonly Lock _lock = new();
+    private readonly List<LoadedPlugin> _plugins = [];
+    private readonly List<PluginFailure> _failures = [];
+    private readonly HashSet<string> _disabled = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<PluginManifest> _disabledManifests = [];
+    private PluginSet _current = PluginSet.Empty;
 
     /// <summary>
     /// A host for the plugins in <see cref="PluginHostOptions.PluginsDirectory"/>.
@@ -35,6 +43,27 @@ public sealed class PluginHost
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
+
+    /// <summary>
+    /// What's loaded now.
+    /// </summary>
+    public PluginSet Current
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _current;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The plugin whose code made <paramref name="value"/>'s type, or <c>null</c> for Naqel's own types and those it
+    /// shares with plugins.
+    /// </summary>
+    public static string? OwnerOf(object? value) =>
+        value != null && AssemblyLoadContext.GetLoadContext(value.GetType().Assembly) is PluginLoadContext context ? context.PluginId : null;
 
     /// <summary>
     /// Adds what the host builds in, such as file resolvers or its storage locations, so it's ordered with what plugins
@@ -56,37 +85,160 @@ public sealed class PluginHost
     public void Bind(IAccounts accounts) => _accounts.Bind(accounts ?? throw new ArgumentNullException(nameof(accounts)));
 
     /// <summary>
-    /// Loads the installed plugins and what the host built in.
+    /// Loads the installed plugins and what the host built in, once, as Naqel starts.
     /// </summary>
-    public async Task<PluginSet> LoadAsync(CancellationToken cancellationToken = default)
+    public Task<PluginSet> LoadAsync(CancellationToken cancellationToken = default) => LoadAsync([], cancellationToken);
+
+    /// <summary>
+    /// Loads the installed plugins, except those turned off, and what the host built in, once, as Naqel starts.
+    /// </summary>
+    /// <param name="disabled">The ids of the plugins the user turned off</param>
+    /// <param name="cancellationToken">Stops loading</param>
+    public async Task<PluginSet> LoadAsync(IEnumerable<string> disabled, CancellationToken cancellationToken = default)
     {
-        var set = new PluginSet();
+        ArgumentNullException.ThrowIfNull(disabled);
+        lock (_lock)
+        {
+            _disabled.UnionWith(disabled);
+        }
         foreach (var (manifest, register) in _builtIn)
         {
             var settings = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
-            var registry = new PluginSet.Registry(set, settings);
+            var registry = new PluginSet.Registry(settings);
             register(registry);
-            registry.Commit();
-            set.Add(new LoadedPlugin(manifest, directory: null, settings));
+            Add(new LoadedPlugin(manifest, directory: null, settings, registry.Registrations, context: null));
         }
 
-        if (!Directory.Exists(_options.PluginsDirectory))
+        if (Directory.Exists(_options.PluginsDirectory))
         {
-            return set;
-        }
-        // Before anything loads, while no plugin's files are in use
-        PluginCatalog.ApplyPending(_options.PluginsDirectory);
-        foreach (var directory in Directory.GetDirectories(_options.PluginsDirectory).Order(StringComparer.Ordinal))
-        {
-            // Folders starting with a dot belong to the catalog, such as plugins waiting to be installed
-            if (Path.GetFileName(directory).StartsWith('.'))
+            // Before anything loads, while no plugin's files are in use
+            PluginCatalog.ApplyPending(_options.PluginsDirectory);
+            foreach (var directory in Directory.GetDirectories(_options.PluginsDirectory).Order(StringComparer.Ordinal))
             {
-                continue;
+                // Folders starting with a dot belong to the catalog, such as plugins waiting to be installed
+                if (!Path.GetFileName(directory).StartsWith('.'))
+                {
+                    await LoadPluginAsync(directory, cancellationToken).ConfigureAwait(false);
+                }
             }
-            await LoadPluginAsync(set, directory, cancellationToken).ConfigureAwait(false);
         }
-        return set;
+        return Current;
     }
+
+    /// <summary>
+    /// Loads the installed plugin <paramref name="id"/> while Naqel runs, turning it on if it was turned off.
+    /// </summary>
+    /// <returns>The plugin, or <c>null</c> when it didn't load; <see cref="Current"/> then says why</returns>
+    /// <exception cref="InvalidOperationException">It's loaded already</exception>
+    public async Task<LoadedPlugin?> LoadAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        if (Find(id) != null)
+        {
+            throw new InvalidOperationException($"The plugin {id} is loaded already");
+        }
+        lock (_lock)
+        {
+            _disabled.Remove(id);
+        }
+        return await LoadPluginAsync(Path.Combine(_options.PluginsDirectory, id), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Unloads a plugin while Naqel runs: it leaves <see cref="Current"/> at once, and its load context unloads once
+    /// nothing refers to its objects any more. The caller first stops using what it registered.
+    /// </summary>
+    /// <param name="id">The plugin's id</param>
+    /// <param name="disable">Whether the user turned it off, so it doesn't load again until turned on</param>
+    /// <returns>The plugin that was unloaded</returns>
+    /// <exception cref="KeyNotFoundException">No such plugin is loaded</exception>
+    /// <exception cref="InvalidOperationException">It's built into the host</exception>
+    public LoadedPlugin Unload(string id, bool disable = false)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        LoadedPlugin plugin;
+        lock (_lock)
+        {
+            plugin = _plugins.Find(loaded => loaded.Manifest.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+                ?? throw new KeyNotFoundException($"The plugin {id} isn't loaded");
+            if (plugin.Directory == null)
+            {
+                throw new InvalidOperationException($"{id} is built into Naqel");
+            }
+            _plugins.Remove(plugin);
+            if (disable)
+            {
+                _disabled.Add(id);
+                _disabledManifests.RemoveAll(manifest => manifest.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+                _disabledManifests.Add(plugin.Manifest);
+            }
+            _settings.Remove(plugin.Manifest.Id);
+            Publish();
+        }
+        plugin.Context?.Unload();
+        return plugin;
+    }
+
+    /// <summary>
+    /// Unloads a plugin that loaded but can't be used, such as one whose engine Naqel has already, listing it as failed.
+    /// </summary>
+    internal void Reject(LoadedPlugin plugin, string reason)
+    {
+        lock (_lock)
+        {
+            _plugins.Remove(plugin);
+            _settings.Remove(plugin.Manifest.Id);
+            _failures.Add(new PluginFailure(plugin.Directory!, plugin.Manifest, reason));
+            Publish();
+        }
+        plugin.Context?.Unload();
+    }
+
+    /// <summary>
+    /// Turns off an installed plugin that isn't loaded, such as one that failed to load, so it isn't tried again until
+    /// turned on. A loaded plugin is turned off by <see cref="Unload"/>.
+    /// </summary>
+    public void Disable(string id)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        PluginManifest? manifest = null;
+        try
+        {
+            manifest = ReadManifest(Path.Combine(_options.PluginsDirectory, id));
+        }
+        catch (InvalidDataException)
+        {
+            // Listed by its id
+        }
+        lock (_lock)
+        {
+            _disabled.Add(id);
+            _failures.RemoveAll(failure => IsFor(failure, id));
+            _disabledManifests.RemoveAll(disabled => disabled.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            _disabledManifests.Add(manifest ?? new PluginManifest { Id = id, Name = id });
+            Publish();
+        }
+    }
+
+    /// <summary>
+    /// Forgets that a plugin that isn't installed any more failed to load or was turned off.
+    /// </summary>
+    public void Forget(string id)
+    {
+        lock (_lock)
+        {
+            _failures.RemoveAll(failure => IsFor(failure, id));
+            _disabledManifests.RemoveAll(manifest => manifest.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            _disabled.Remove(id);
+            Publish();
+        }
+    }
+
+    /// <summary>
+    /// The loaded plugin <paramref name="id"/>, or <c>null</c>.
+    /// </summary>
+    public LoadedPlugin? Find(string id) =>
+        Current.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Changes a plugin's setting, keeping it in the settings store; the plugin hears of it through
@@ -96,7 +248,11 @@ public sealed class PluginHost
     {
         ArgumentException.ThrowIfNullOrEmpty(pluginId);
         ArgumentException.ThrowIfNullOrEmpty(key);
-        _settings.TryGetValue(pluginId, out var settings);
+        PluginSettings? settings;
+        lock (_lock)
+        {
+            _settings.TryGetValue(pluginId, out settings);
+        }
         var secret = settings?.Definitions.FirstOrDefault(definition => definition.Key == key)?.Kind == SettingKind.Secret;
         await _options.Settings.SetAsync(pluginId, key, value, secret, cancellationToken).ConfigureAwait(false);
         settings?.Set(key, value);
@@ -128,8 +284,12 @@ public sealed class PluginHost
         }
     }
 
-    private async Task LoadPluginAsync(PluginSet set, string directory, CancellationToken cancellationToken)
+    private async Task<LoadedPlugin?> LoadPluginAsync(string directory, CancellationToken cancellationToken)
     {
+        lock (_lock)
+        {
+            _failures.RemoveAll(failure => failure.Directory == directory);
+        }
         PluginManifest manifest;
         try
         {
@@ -137,45 +297,57 @@ public sealed class PluginHost
         }
         catch (InvalidDataException ex)
         {
-            set.Fail(new PluginFailure(directory, null, ex.Message));
-            return;
+            Fail(new PluginFailure(directory, null, ex.Message));
+            return null;
+        }
+        lock (_lock)
+        {
+            _disabledManifests.RemoveAll(disabled => disabled.Id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase));
+            if (_disabled.Contains(manifest.Id))
+            {
+                _disabledManifests.Add(manifest);
+                Publish();
+                return null;
+            }
         }
         if (manifest.Contract != PluginContract.Version)
         {
-            set.Fail(new PluginFailure(directory, manifest, $"It's built for version {manifest.Contract} of the plugin contracts, and this Naqel has version {PluginContract.Version}"));
-            return;
+            Fail(new PluginFailure(directory, manifest, $"It's built for version {manifest.Contract} of the plugin contracts, and this Naqel has version {PluginContract.Version}"));
+            return null;
         }
         var assemblyPath = Path.GetFullPath(Path.Combine(directory, manifest.Assembly));
         if (!assemblyPath.StartsWith(Path.GetFullPath(directory), StringComparison.OrdinalIgnoreCase) || !File.Exists(assemblyPath))
         {
-            set.Fail(new PluginFailure(directory, manifest, $"Its assembly {manifest.Assembly} isn't in its folder"));
-            return;
+            Fail(new PluginFailure(directory, manifest, $"Its assembly {manifest.Assembly} isn't in its folder"));
+            return null;
         }
 
         INaqelPlugin plugin;
+        var context = new PluginLoadContext(manifest.Id, assemblyPath);
         try
         {
-            var context = new PluginLoadContext(manifest.Id, assemblyPath);
-            var assembly = context.LoadFromAssemblyPath(assemblyPath);
+            var assembly = context.LoadFromFile(assemblyPath);
             var entries = assembly.GetExportedTypes()
                 .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(INaqelPlugin).IsAssignableFrom(type))
                 .ToList();
             if (entries.Count != 1)
             {
-                set.Fail(new PluginFailure(directory, manifest, $"Its assembly has {entries.Count} public classes that implement INaqelPlugin, not one"));
-                return;
+                context.Unload();
+                Fail(new PluginFailure(directory, manifest, $"Its assembly has {entries.Count} public classes that implement INaqelPlugin, not one"));
+                return null;
             }
             plugin = (INaqelPlugin)Activator.CreateInstance(entries[0])!;
         }
         catch (Exception ex) when (ex is BadImageFormatException or FileLoadException or FileNotFoundException or ReflectionTypeLoadException
                                        or TypeLoadException or MissingMethodException or TargetInvocationException)
         {
-            set.Fail(new PluginFailure(directory, manifest, $"It didn't load: {ex.Message}"));
-            return;
+            context.Unload();
+            Fail(new PluginFailure(directory, manifest, $"It didn't load: {ex.Message}"));
+            return null;
         }
 
         var settings = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
-        var registry = new PluginSet.Registry(set, settings);
+        var registry = new PluginSet.Registry(settings);
         var data = Path.Combine(_options.DataDirectory, manifest.Id);
         Directory.CreateDirectory(data);
         try
@@ -186,18 +358,55 @@ public sealed class PluginHost
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            set.Fail(new PluginFailure(directory, manifest, $"It failed while registering: {ex.Message}"));
-            return;
+            lock (_lock)
+            {
+                _settings.Remove(manifest.Id);
+            }
+            context.Unload();
+            Fail(new PluginFailure(directory, manifest, $"It failed while registering: {ex.Message}"));
+            return null;
         }
-        registry.Commit();
-        set.Add(new LoadedPlugin(manifest, directory, settings));
+        var loaded = new LoadedPlugin(manifest, directory, settings, registry.Registrations, context);
+        Add(loaded);
+        return loaded;
     }
+
+    private void Add(LoadedPlugin plugin)
+    {
+        lock (_lock)
+        {
+            _plugins.Add(plugin);
+            Publish();
+        }
+    }
+
+    private void Fail(PluginFailure failure)
+    {
+        lock (_lock)
+        {
+            _failures.Add(failure);
+            Publish();
+        }
+    }
+
+    // Built in first, then the plugins by their folders' names, so the order doesn't depend on when each loaded
+    private void Publish() =>
+        _current = new PluginSet(
+            [.. _plugins.Where(plugin => plugin.Directory == null), .. _plugins.Where(plugin => plugin.Directory != null).OrderBy(plugin => Path.GetFileName(plugin.Directory), StringComparer.Ordinal)],
+            [.. _failures],
+            [.. _disabledManifests]);
+
+    private static bool IsFor(PluginFailure failure, string id) =>
+        failure.Manifest?.Id.Equals(id, StringComparison.OrdinalIgnoreCase) == true || Path.GetFileName(failure.Directory).Equals(id, StringComparison.OrdinalIgnoreCase);
 
     private async Task<PluginSettings> SettingsOfAsync(string pluginId, CancellationToken cancellationToken)
     {
         var values = await _options.Settings.GetAllAsync(pluginId, cancellationToken).ConfigureAwait(false);
         var settings = new PluginSettings(values);
-        _settings[pluginId] = settings;
+        lock (_lock)
+        {
+            _settings[pluginId] = settings;
+        }
         return settings;
     }
 

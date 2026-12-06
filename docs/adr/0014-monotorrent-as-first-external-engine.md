@@ -1,7 +1,7 @@
 # 0014. MonoTorrent as the first engine besides Naqel's own
 
 - **Status:** Accepted
-- **Date:** 2026-12-01 (recorded; decided with the architecture plan; to be built in phase 9)
+- **Date:** 2026-12-01 (recorded; decided with the architecture plan; to be built in phase 10)
 - **Requirements:** FR-ENG-01, FR-ENG-02
 
 ## Context

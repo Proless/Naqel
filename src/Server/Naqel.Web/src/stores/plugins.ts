@@ -7,7 +7,7 @@ import type { SettingValue } from '../lib/settings'
 
 /**
  * The server's plugins: those installed, listed when they're first needed and again when the events say they changed,
- * and what the catalog found. Installing and removing take effect when the server starts next.
+ * and what the catalog found. Installing, updating, removing and turning plugins off and on take effect at once.
  */
 export const usePlugins = defineStore('plugins', () => {
   const all = ref<PluginInfo[]>([])
@@ -43,6 +43,14 @@ export const usePlugins = defineStore('plugins', () => {
     },
     async remove(pluginId: string): Promise<void> {
       await api.DELETE('/api/v1/plugins/{pluginId}', path(pluginId))
+    },
+    /** Turns a plugin on or off; the list follows from the events. */
+    async setEnabled(pluginId: string, enabled: boolean): Promise<void> {
+      if (enabled) {
+        await api.POST('/api/v1/plugins/{pluginId}/enable', path(pluginId))
+      } else {
+        await api.POST('/api/v1/plugins/{pluginId}/disable', path(pluginId))
+      }
     },
     async settings(pluginId: string): Promise<SettingValue[]> {
       return dataOf(await api.GET('/api/v1/plugins/{pluginId}/settings', path(pluginId)))

@@ -14,13 +14,19 @@ namespace Naqel.Manager;
 /// the store kept. Jobs that were transferring wait in the queue again; paused, failed and completed jobs stay so.</item>
 /// <item>Commands such as adding or pausing a job run one at a time, in the order they're called.</item>
 /// <item>Disposing the manager stops the engines, which keep what they need to continue the jobs on the next start.</item>
+/// <item>Engines, observers and completion steps can be added and removed while it runs, as plugins load and unload.
+/// An engine can't be removed while a job of its runs.</item>
 /// </list>
 /// </remarks>
 public sealed class JobManager : IAsyncDisposable
 {
     private const string StepDataPrefix = "naqel.step.";
 
-    private readonly JobManagerOptions _options;
+    // What the options held, copied, so the manager keeps no reference to them, nor through them to a plugin unloaded
+    // since
+    private readonly StorageLocations _locations;
+    private readonly TimeProvider _time;
+    private List<IJobObserver>? _initialObservers;
     private readonly IJobStore _store;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly List<ManagedJob> _jobs = [];
@@ -30,6 +36,9 @@ public sealed class JobManager : IAsyncDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private readonly List<ObserverQueue> _observers = [];
     private readonly ConcurrentDictionary<Task, bool> _steps = new();
+    private volatile ITransferEngine[] _engines;
+    private volatile ICompletionStep[] _completionSteps;
+    private EngineHost? _engineHost;
     private volatile JobInfo[] _published = [];
     private Task? _reportLoop;
     private int _maxActiveJobs;
@@ -41,7 +50,10 @@ public sealed class JobManager : IAsyncDisposable
     /// </summary>
     public JobManager(JobManagerOptions options)
     {
-        _options = options ?? throw new ArgumentNullException(nameof(options));
+        ArgumentNullException.ThrowIfNull(options);
+        _locations = options.Locations;
+        _time = options.TimeProvider;
+        _initialObservers = [.. options.Observers];
         if (options.Engines.Count == 0)
         {
             throw new ArgumentException("A manager needs at least one engine", nameof(options));
@@ -51,6 +63,8 @@ public sealed class JobManager : IAsyncDisposable
             throw new ArgumentException("Every engine needs a name of its own", nameof(options));
         }
         _store = options.Store;
+        _engines = [.. options.Engines];
+        _completionSteps = [.. options.CompletionSteps];
         _maxActiveJobs = options.MaxActiveJobs;
         _interactions = new Interactions(options.TimeProvider, jobId => _reports.Writer.TryWrite(new AttentionChange(jobId)));
         _accounts = new Accounts(options.Secrets, _interactions);
@@ -77,6 +91,11 @@ public sealed class JobManager : IAsyncDisposable
     public IReadOnlyList<JobInfo> Jobs => _published;
 
     /// <summary>
+    /// The engines, in the order new jobs are offered to them.
+    /// </summary>
+    public IReadOnlyList<ITransferEngine> Engines => _engines;
+
+    /// <summary>
     /// How many jobs may transfer at once.
     /// </summary>
     public int MaxActiveJobs => Volatile.Read(ref _maxActiveJobs);
@@ -84,7 +103,7 @@ public sealed class JobManager : IAsyncDisposable
     /// <summary>
     /// The storage locations jobs save to and read from; they can be added and removed at any time.
     /// </summary>
-    public StorageLocations Locations => _options.Locations;
+    public StorageLocations Locations => _locations;
 
     /// <summary>
     /// The questions waiting for the user's answer.
@@ -116,17 +135,18 @@ public sealed class JobManager : IAsyncDisposable
                 throw new InvalidOperationException("The manager already started");
             }
 
-            foreach (var observer in _options.Observers)
+            foreach (var observer in _initialObservers!)
             {
                 _observers.Add(new ObserverQueue(observer, OnObserverFailed, _shutdown.Token));
             }
+            _initialObservers = null;
             _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
             await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-            var host = new EngineHost(_reports.Writer, _store, _interactions);
-            foreach (var engine in _options.Engines)
+            _engineHost = new EngineHost(_reports.Writer, _store, _interactions);
+            foreach (var engine in _engines)
             {
-                await engine.StartAsync(host, cancellationToken).ConfigureAwait(false);
+                await engine.StartAsync(_engineHost, cancellationToken).ConfigureAwait(false);
             }
 
             foreach (var stored in await _store.LoadAsync(cancellationToken).ConfigureAwait(false))
@@ -159,7 +179,7 @@ public sealed class JobManager : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(destination);
-        var engine = _options.Engines.FirstOrDefault(engine => engine.CanHandle(reference))
+        var engine = _engines.FirstOrDefault(engine => engine.CanHandle(reference))
             ?? throw new TransferException($"No engine handles {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
 
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -232,7 +252,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             case JobState.Completed or JobState.Seeding:
                 throw new InvalidOperationException("A completed job can't be resumed");
-            case JobState.Failed when job.Engine == null:
+            case JobState.Paused or JobState.Failed when job.Engine == null:
                 throw new InvalidOperationException($"The engine {job.Info.Engine} isn't available");
             case JobState.Failed when job.Info.Progress.ContentComplete:
                 await BeginFinishingAsync(job).ConfigureAwait(false);
@@ -299,7 +319,7 @@ public sealed class JobManager : IAsyncDisposable
         try
         {
             ThrowIfNotRunning();
-            foreach (var engine in _options.Engines.Where(engine => engine.Capabilities.EngineLimits))
+            foreach (var engine in _engines.Where(engine => engine.Capabilities.EngineLimits))
             {
                 await engine.SetLimitsAsync(limits, _shutdown.Token).ConfigureAwait(false);
             }
@@ -355,6 +375,146 @@ public sealed class JobManager : IAsyncDisposable
     }, cancellationToken);
 
     /// <summary>
+    /// Adds an engine while the manager runs, such as a plugin's. It's offered new jobs before the engines the manager
+    /// has, and takes back the jobs it ran before, which were waiting for it.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An engine of that name is there already</exception>
+    public async Task AddEngineAsync(ITransferEngine engine, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(engine);
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfNotRunning();
+            if (_engines.Any(known => known.Name == engine.Name))
+            {
+                throw new InvalidOperationException($"There's an engine {engine.Name} already");
+            }
+            await engine.StartAsync(_engineHost!, cancellationToken).ConfigureAwait(false);
+            _engines = [engine, .. _engines];
+            foreach (var job in _jobs.Where(job => job.Engine == null && job.Info.Engine == engine.Name))
+            {
+                job.Engine = engine;
+                await AttachAsync(job, engine, cancellationToken).ConfigureAwait(false);
+            }
+            await ScheduleAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            Publish();
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Removes an engine while the manager runs, such as when its plugin unloads, and stops it. Its jobs stay, waiting
+    /// for it to come back: paused ones can't be resumed, and queued ones fail, until it does.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">There's no such engine</exception>
+    /// <exception cref="PluginInUseException">A job of the engine runs</exception>
+    public async Task RemoveEngineAsync(string name, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfNotRunning();
+            var engine = _engines.FirstOrDefault(known => known.Name == name) ?? throw new KeyNotFoundException($"There's no engine {name}");
+            var running = _jobs.Where(job => job.Engine == engine && IsRunning(job.Info.State)).Select(job => job.Info).ToList();
+            if (running.Count > 0)
+            {
+                throw new PluginInUseException($"The engine {name} runs {running.Count} job(s)", running);
+            }
+            _engines = [.. _engines.Where(known => known != engine)];
+            foreach (var job in _jobs.Where(job => job.Engine == engine))
+            {
+                job.Engine = null;
+                job.EngineJob = null;
+            }
+            await engine.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            Publish();
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Adds an observer while the manager runs; it hears the events from now on.
+    /// </summary>
+    public async Task AddObserverAsync(IJobObserver observer, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfNotRunning();
+            _observers.Add(new ObserverQueue(observer, OnObserverFailed, _shutdown.Token));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Removes an observer while the manager runs, once it has handled the events it already has.
+    /// </summary>
+    public async Task RemoveObserverAsync(IJobObserver observer, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        ObserverQueue? queue;
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            queue = _observers.Find(known => known.Observer == observer);
+            if (queue != null)
+            {
+                _observers.Remove(queue);
+            }
+        }
+        finally
+        {
+            _lock.Release();
+        }
+        if (queue != null)
+        {
+            await queue.StopAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Adds a completion step while the manager runs, after the others; jobs that finish from now on run it.
+    /// </summary>
+    public void AddCompletionStep(ICompletionStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        lock (_steps)
+        {
+            _completionSteps = [.. _completionSteps, step];
+        }
+    }
+
+    /// <summary>
+    /// Removes a completion step while the manager runs; jobs finishing meanwhile finish the step if they began it.
+    /// </summary>
+    public void RemoveCompletionStep(ICompletionStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        lock (_steps)
+        {
+            _completionSteps = [.. _completionSteps.Where(known => known != step)];
+        }
+    }
+
+    /// <summary>
+    /// Whether a job in <paramref name="state"/> is running: its engine works on it, or its completion steps run.
+    /// </summary>
+    public static bool IsRunning(JobState state) =>
+        IsActive(state) || state is JobState.Finishing or JobState.Seeding;
+
+    /// <summary>
     /// Stops the queue, the observers and the engines. The engines keep what they need to continue their jobs, and
     /// the store keeps the jobs as they were, so the next start goes on with them.
     /// </summary>
@@ -385,14 +545,14 @@ public sealed class JobManager : IAsyncDisposable
         {
             await observer.StopAsync().ConfigureAwait(false);
         }
-        foreach (var engine in _options.Engines)
+        foreach (var engine in _engines)
         {
             await engine.DisposeAsync().ConfigureAwait(false);
         }
         _shutdown.Dispose();
     }
 
-    private DateTimeOffset Now => _options.TimeProvider.GetUtcNow();
+    private DateTimeOffset Now => _time.GetUtcNow();
 
     private void ThrowIfNotRunning()
     {
@@ -424,7 +584,7 @@ public sealed class JobManager : IAsyncDisposable
     // A job that was running when the app stopped waits in the queue again; its engine gets it back paused
     private async Task RestoreAsync(StoredJob stored, CancellationToken cancellationToken)
     {
-        var engine = _options.Engines.FirstOrDefault(engine => engine.Name == stored.Job.Engine);
+        var engine = _engines.FirstOrDefault(engine => engine.Name == stored.Job.Engine);
         var job = new ManagedJob(stored.Job, engine, stored.EngineJobId);
         _jobs.Add(job);
 
@@ -442,24 +602,9 @@ public sealed class JobManager : IAsyncDisposable
             return;
         }
 
-        if (job.Info.State != JobState.Completed && job.EngineJobId is { } engineJobId)
+        if (!await AttachAsync(job, engine, cancellationToken).ConfigureAwait(false))
         {
-            try
-            {
-                job.EngineJob = await engine.AttachAsync(job.Request, engineJobId, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                // One job the engine can't take back doesn't keep the others from starting
-                job.Info = job.Info with { State = JobState.Failed, Error = JobError.From(ex) };
-                await SaveAsync(job).ConfigureAwait(false);
-                return;
-            }
-            if (job.EngineJob == null)
-            {
-                // The engine forgot the job; it starts over
-                job.EngineJobId = null;
-            }
+            return;
         }
 
         var state = job.Info.State switch
@@ -476,6 +621,31 @@ public sealed class JobManager : IAsyncDisposable
         {
             StartSteps(job);
         }
+    }
+
+    // The engine takes back a job it ran before; false when it failed to, and the job failed
+    private async Task<bool> AttachAsync(ManagedJob job, ITransferEngine engine, CancellationToken cancellationToken)
+    {
+        if (job.Info.State != JobState.Completed && job.EngineJobId is { } engineJobId)
+        {
+            try
+            {
+                job.EngineJob = await engine.AttachAsync(job.Request, engineJobId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                // One job the engine can't take back doesn't keep the others from starting
+                job.Info = job.Info with { State = JobState.Failed, Error = JobError.From(ex) };
+                await SaveAsync(job).ConfigureAwait(false);
+                return false;
+            }
+            if (job.EngineJob == null)
+            {
+                // The engine forgot the job; it starts over
+                job.EngineJobId = null;
+            }
+        }
+        return true;
     }
 
     // Starts queued jobs, in the order they were added, while fewer than allowed transfer
@@ -501,6 +671,10 @@ public sealed class JobManager : IAsyncDisposable
         try
         {
             job.StartedAfter = ManagerMessage.Last;
+            if (job.Engine == null)
+            {
+                throw new InvalidOperationException($"The engine {job.Info.Engine} isn't available");
+            }
             if (job.EngineJob == null)
             {
                 job.EngineJob = await job.Engine!.AddAsync(job.Request, _shutdown.Token).ConfigureAwait(false);
@@ -656,7 +830,7 @@ public sealed class JobManager : IAsyncDisposable
     {
         try
         {
-            foreach (var step in _options.CompletionSteps)
+            foreach (var step in _completionSteps)
             {
                 JobInfo before;
                 await _lock.WaitAsync(finishing.Token).ConfigureAwait(false);

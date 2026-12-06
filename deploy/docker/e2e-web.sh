@@ -36,7 +36,7 @@ docker run -d --name "$run-protected" --network "$run" -e NAQEL_PASSWORD=e2e-pas
 docker run -d --name "$run-fresh" --network "$run" "$image" >/dev/null
 docker run -d --name "$run-plugins" --network "$run" "$image" >/dev/null
 
-# The plugins server installs the HTTP plugin from the image's feed, and loads it on starting again
+# The plugins server installs the HTTP plugin from the image's feed, which loads it at once
 docker run --rm --network "$run" "$playwright" node -e "
     const base = 'http://$run-plugins:8080'
     ;(async () => {
@@ -47,7 +47,6 @@ docker run --rm --network "$run" "$playwright" node -e "
         const installed = await fetch(base + '/api/v1/plugins/Naqel.Http.Plugin/install', { method: 'POST' })
         if (!installed.ok) throw new Error('Installing the HTTP plugin failed: ' + installed.status + ' ' + (await installed.text()))
     })()"
-docker restart "$run-plugins" >/dev/null
 
 # The tests run on a copy of the web project, with its packages installed in the container, not the one here
 status=0

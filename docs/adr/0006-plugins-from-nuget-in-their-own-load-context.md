@@ -1,6 +1,6 @@
 # 0006. Plugins from NuGet feeds, each in its own load context
 
-- **Status:** Accepted
+- **Status:** Accepted; that changes take effect on the next start is superseded by [ADR-0021](0021-plugins-load-and-unload-while-naqel-runs.md)
 - **Date:** 2026-12-01 (recorded; decided in phase 3)
 - **Requirements:** FR-PLG-01 to FR-PLG-08, NFR-SEC-05
 
