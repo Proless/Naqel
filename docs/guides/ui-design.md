@@ -13,9 +13,9 @@ The guidelines and the mockup above are where the web UI's design starts; the we
 - **The layout** is Nuxt UI's dashboard: the logo and version sit at the top of the side bar rather than in a header across the page, and below 1024px the side bar is a drawer rather than folded to icons.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
 - **Inter is bundled** with the UI, not loaded from a font service: Naqel sends nothing anywhere the user didn't ask for.
-- **The header** shows how many downloads are *running* and their speed; the side bar's *Active* counts everything not finished or failed, as on the desktop.
+- **The header** shows how many transfers are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not finished or failed.
 - **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, needs attention, paused, finishing, seeding, completed, failed). A completed row shows the storage location it went to, as the server has no "folder to show"; "Show in folder" belongs to the desktop app. Its file tile is neutral, green when done and red when failed, as colour shows state only.
-- **Not yet built:** the command palette (§4.12) and shortcuts besides N for New download; `@tanstack/vue-virtual` once lists can grow into the hundreds. The queue position of a waiting download isn't known to the UI, so it says "Waiting in the queue".
+- **Not yet built:** the command palette (§4.12) and shortcuts besides N for New; `@tanstack/vue-virtual` once lists can grow into the hundreds. The queue position of a waiting download isn't known to the UI, so it says "Waiting in the queue".
 
 The guidelines as given:
 
@@ -24,7 +24,7 @@ The guidelines as given:
 
 ## 1. Principles
 
-1. **Action first.** Every screen has one obvious main action. On download views it is "New download".
+1. **Action first.** Every screen has one obvious main action. On the transfers it is "New".
 2. **Show state, not decoration.** Color, motion and icons tell the user what is happening (active, done, failed). Nothing is colored just to look nice.
 3. **Density with breathing room.** Lists are compact enough to scan 20+ items without scrolling, but use consistent spacing so they never feel cramped.
 4. **One system.** Every color, size, radius and shadow comes from a design token. No hard-coded values in components.
@@ -219,7 +219,7 @@ Use a 4px base scale. Only these values are allowed:
 ┌───────────────────────────────────────────────────────────────┐
 │ Header: Logo · version        [Search ⌘K]   ● 2 active 4.3MB/s │
 ├──────────────┬────────────────────────────────────────────────┤
-│ Sidebar      │ Page title                  [+ New download]   │
+│ Sidebar      │ Page title                  [+ New]            │
 │              │ Toolbar: search · filter · sort · view         │
 │ Downloads    │ ────────────────────────────────────────────── │
 │  All     12  │ List                                           │
@@ -261,7 +261,7 @@ Build a small internal component library in `src/components/ui/` (prefix `Base�
 
 | Variant | Use |
 |---|---|
-| `primary` | The one main action per view (New download, Save) |
+| `primary` | The one main action per view (New, Save) |
 | `secondary` | Other actions (Cancel, Export) – border, neutral background |
 | `ghost` | Toolbar and row actions – no border until hover |
 | `danger` | Destructive actions (Delete files) |
@@ -367,7 +367,7 @@ Rules:
 
 ### 4.12 Command palette
 
-- Opens with `Ctrl/⌘ + K`. Searches downloads, pages and actions ("New download", "Pause all", "Toggle dark mode").
+- Opens with `Ctrl/⌘ + K`. Searches transfers, pages and actions ("New transfer", "Pause all", "Toggle dark mode").
 - Arrow keys to move, `Enter` to run, `Esc` to close.
 
 ---

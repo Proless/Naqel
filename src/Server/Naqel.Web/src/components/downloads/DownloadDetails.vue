@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { direction, ways } from '../../lib/jobs'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import { NaqelError, type JobInfo } from '../../api/client'
@@ -7,7 +8,7 @@ import { copyText } from '../../lib/clipboard'
 import { absoluteTime, bytes, isDone, isRunning, jobName, percent, rate, remaining, stateText, stateTone } from '../../lib/format'
 import { useDownloads } from '../../stores/downloads'
 
-// A download in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
+// A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ job: JobInfo | null }>()
 const emit = defineEmits<{ remove: [] }>()
@@ -87,12 +88,14 @@ async function copy(): Promise<void> {
         </section>
 
         <dl class="details__facts">
-          <dt>Link</dt>
+          <dt>Way</dt>
+          <dd>{{ ways[direction(job)].label }}</dd>
+          <dt>From</dt>
           <dd class="details__link">
             <span class="mono">{{ job.reference }}</span>
             <UButton icon="i-lucide-copy" color="neutral" variant="ghost" size="xs" aria-label="Copy link" @click="copy" />
           </dd>
-          <dt>Saves to</dt>
+          <dt>To</dt>
           <dd class="mono">{{ job.destination }}</dd>
           <dt>Added</dt>
           <dd>{{ absoluteTime(new Date(job.added)) }}</dd>

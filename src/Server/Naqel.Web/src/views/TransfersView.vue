@@ -5,7 +5,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NaqelError, type JobInfo } from '../api/client'
 import AddBar from '../components/downloads/AddBar.vue'
-import AddDownloadDialog from '../components/downloads/AddDownloadDialog.vue'
+import NewTransferDialog from '../components/downloads/NewTransferDialog.vue'
 import DownloadDetails from '../components/downloads/DownloadDetails.vue'
 import DownloadList from '../components/downloads/DownloadList.vue'
 import DownloadToolbar from '../components/downloads/DownloadToolbar.vue'
@@ -14,9 +14,10 @@ import PageHeader from '../components/layout/PageHeader.vue'
 import { arrange, canPause, canResume, type JobSort } from '../lib/actions'
 import { copyText } from '../lib/clipboard'
 import { bytes } from '../lib/format'
-import { totalSize, type JobFilter } from '../lib/jobs'
+import { directions, goes, jobFilters, matches, totalSize, type Direction, type JobFilter, type TransferFilter } from '../lib/jobs'
 import { useDesktop } from '../stores/desktop'
 import { useDownloads } from '../stores/downloads'
+import { useLocations } from '../stores/locations'
 import { useQuestions } from '../stores/questions'
 import { useServer } from '../stores/server'
 
@@ -27,30 +28,68 @@ const questions = useQuestions()
 const server = useServer()
 const toast = useToast()
 
-const filter = computed(() => route.params.filter as JobFilter)
+// Every transfer, whichever way it goes, filtered on the page; the filter is in the address, so it can be linked to
+const locations = useLocations()
+void locations.load().catch(() => undefined)
+const one = (value: unknown) => (typeof value === 'string' ? value : null)
+const filter = computed<TransferFilter>(() => {
+  const state = one(route.query.state)
+  const way = one(route.query.direction)
+  return {
+    state: jobFilters.includes(state as JobFilter) ? (state as JobFilter) : 'all',
+    direction: directions.includes(way as Direction) ? (way as Direction) : null,
+    location: one(route.query.location),
+  }
+})
+function setFilter(change: Partial<TransferFilter>): void {
+  const next = { ...filter.value, ...change }
+  const { state: _state, direction: _direction, location: _location, ...rest } = route.query
+  void router.replace({
+    query: {
+      ...rest,
+      ...(next.state === 'all' ? {} : { state: next.state }),
+      ...(next.direction ? { direction: next.direction } : {}),
+      ...(next.location ? { location: next.location } : {}),
+    },
+  })
+}
+const stateTabs = computed(() => {
+  const going = downloads.all.filter((job) => goes(filter.value, job))
+  const labels: Record<JobFilter, string> = { all: 'All', active: 'Active', completed: 'Completed', failed: 'Failed' }
+  return jobFilters.map((state) => ({ label: labels[state], value: state, badge: String(going.filter((job) => matches(state, job.state)).length) }))
+})
+const directionItems = [
+  { label: 'Every way', value: 'any', icon: 'i-lucide-arrow-down-up' },
+  { label: 'Downloads', value: 'download', icon: 'i-lucide-arrow-down' },
+  { label: 'Uploads', value: 'upload', icon: 'i-lucide-arrow-up' },
+  { label: 'Copies', value: 'copy', icon: 'i-lucide-copy' },
+]
+const locationItems = computed(() => [{ label: 'Every location', value: 'any' }, ...locations.all.map((location) => ({ label: location.name, value: location.name }))])
+const narrowed = computed(() => filter.value.direction !== null || filter.value.location !== null)
+
 const search = ref('')
 const sort = useLocalStorage<JobSort>('naqel-sort', 'newest')
 const density = useLocalStorage<'comfortable' | 'compact'>('naqel-density', 'comfortable')
-const jobs = computed(() => arrange(downloads.filtered(filter.value), search.value, sort.value))
+const listed = computed(() => downloads.all.filter((job) => matches(filter.value.state, job.state) && goes(filter.value, job)))
+const jobs = computed(() => arrange(listed.value, search.value, sort.value))
 
 // The selection: only of what's shown, and cleared on another filter
 const selected = reactive(new Set<string>())
-watch(filter, () => selected.clear())
+watch(() => JSON.stringify(filter.value), () => selected.clear())
 watch(jobs, (shown) => {
   const ids = new Set(shown.map((job) => job.id))
   for (const id of [...selected]) if (!ids.has(id)) selected.delete(id)
 })
 const chosen = computed(() => jobs.value.filter((job) => selected.has(job.id)))
 
-const titles: Record<JobFilter, string> = { all: 'All downloads', active: 'Active', completed: 'Completed', failed: 'Failed' }
 const empty = {
-  all: { icon: 'i-lucide-inbox', title: 'No downloads yet', description: 'Paste a link above, or add one with New download.' },
-  active: { icon: 'i-lucide-activity', title: 'Nothing is downloading', description: 'Downloads that wait, run or are paused show here.' },
-  completed: { icon: 'i-lucide-circle-check', title: 'Nothing has finished yet', description: 'Finished downloads show here.' },
-  failed: { icon: 'i-lucide-circle-x', title: 'Nothing has failed', description: 'Downloads that fail show here, with why.' },
+  all: { icon: 'i-lucide-inbox', title: 'No transfers yet', description: 'Paste a link above to download it, or start any transfer with New.' },
+  active: { icon: 'i-lucide-activity', title: 'Nothing is moving', description: 'Transfers that wait, run or are paused show here.' },
+  completed: { icon: 'i-lucide-circle-check', title: 'Nothing has finished yet', description: 'Finished transfers show here.' },
+  failed: { icon: 'i-lucide-circle-x', title: 'Nothing has failed', description: 'Transfers that fail show here, with why.' },
 }
 const subtitle = computed(() => {
-  const shown = downloads.filtered(filter.value)
+  const shown = listed.value
   if (!downloads.loaded || shown.length === 0) return undefined
   return `${shown.length} ${shown.length === 1 ? 'item' : 'items'} · ${bytes(totalSize(shown))} total`
 })
@@ -62,13 +101,13 @@ function add(links = ''): void {
   pasted.value = links
   adding.value = true
 }
-// N opens New download, unless typing
+// N opens New, unless typing
 const keys = useMagicKeys()
 const active = useActiveElement()
 const typing = computed(() => ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.value?.tagName ?? '') || active.value?.isContentEditable === true)
 whenever(() => keys.n?.value === true && !typing.value && !adding.value, () => add())
 // Links in the address, as the desktop app opens a server's page with those it was handed (?add=, one per line); they
-// only fill in New download, and go from the address, so reloading doesn't bring them back
+// only fill in New, and go from the address, so reloading doesn't bring them back
 watch(
   () => route.query.add,
   (links) => {
@@ -90,7 +129,7 @@ watch(
   { immediate: true },
 )
 
-// What's done with downloads, one or several; their changes show when their events come
+// What's done with transfers, one or several; their changes show when their events come
 async function attempt(what: string, task: () => Promise<unknown>): Promise<void> {
   try {
     await task()
@@ -140,10 +179,41 @@ function answer(job: JobInfo): void {
 </script>
 
 <template>
-  <PageHeader :title="titles[filter]" :subtitle="subtitle">
-    <UButton icon="i-lucide-plus" size="lg" @click="add()">New download <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></UButton>
+  <PageHeader title="Transfers" :subtitle="subtitle">
+    <UButton icon="i-lucide-plus" size="lg" @click="add()">New <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></UButton>
   </PageHeader>
   <AddBar @add="add" />
+  <div class="filters" role="group" aria-label="Show">
+    <UTabs
+      :model-value="filter.state"
+      :items="stateTabs"
+      :content="false"
+      size="sm"
+      variant="pill"
+      aria-label="By state"
+      class="filters__states"
+      data-testid="states"
+      @update:model-value="(state: string | number) => setFilter({ state: state as JobFilter })"
+    />
+    <div class="filters__more">
+      <USelect
+        :model-value="filter.direction ?? 'any'"
+        :items="directionItems"
+        aria-label="Which way"
+        class="w-40"
+        data-testid="direction"
+        @update:model-value="(way) => setFilter({ direction: way === 'any' ? null : (way as Direction) })"
+      />
+      <USelect
+        :model-value="filter.location ?? 'any'"
+        :items="locationItems"
+        aria-label="Location"
+        class="w-44"
+        data-testid="location"
+        @update:model-value="(name) => setFilter({ location: name === 'any' ? null : String(name) })"
+      />
+    </div>
+  </div>
   <DownloadList
     :jobs="jobs"
     :loaded="downloads.loaded"
@@ -161,7 +231,7 @@ function answer(job: JobInfo): void {
   >
     <template #toolbar>
       <DownloadToolbar
-        v-if="downloads.loaded && downloads.filtered(filter).length > 0"
+        v-if="downloads.loaded && listed.length > 0"
         v-model:search="search"
         v-model:sort="sort"
         v-model:density="density"
@@ -177,11 +247,36 @@ function answer(job: JobInfo): void {
         @clear="selected.clear()"
       />
     </template>
-    <UEmpty v-if="jobs.length === 0 && search" icon="i-lucide-search-x" title="Nothing matches" :description="`No download here has “${search}” in its name or link.`" variant="naked" class="py-12" />
-    <UEmpty v-else-if="jobs.length === 0" v-bind="empty[filter]" variant="naked" size="lg" class="py-12" />
+    <UEmpty v-if="jobs.length === 0 && search" icon="i-lucide-search-x" title="Nothing matches" :description="`No transfer here has “${search}” in its name or link.`" variant="naked" class="py-12" />
+    <UEmpty
+      v-else-if="jobs.length === 0 && narrowed"
+      icon="i-lucide-filter-x"
+      title="Nothing here"
+      description="No transfer goes this way or touches this location."
+      :actions="[{ label: 'Show every transfer', color: 'neutral', variant: 'outline', onClick: () => setFilter({ direction: null, location: null }) }]"
+      variant="naked"
+      class="py-12"
+    />
+    <UEmpty v-else-if="jobs.length === 0" v-bind="empty[filter.state]" variant="naked" size="lg" class="py-12" />
   </DownloadList>
 
-  <AddDownloadDialog v-model:open="adding" :links="pasted" />
+  <NewTransferDialog v-model:open="adding" :links="pasted" />
   <RemoveDialog v-model:open="removeOpen" :jobs="removing" :key="removeDeleting ? 'delete' : 'keep'" :delete-data="removeDeleting" @remove="remove" />
   <DownloadDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" />
 </template>
+
+<style scoped>
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.filters__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+</style>

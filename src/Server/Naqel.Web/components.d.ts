@@ -12,7 +12,6 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AddBar: typeof import('./src/components/downloads/AddBar.vue')['default']
-    AddDownloadDialog: typeof import('./src/components/downloads/AddDownloadDialog.vue')['default']
     AddLocationDialog: typeof import('./src/components/locations/AddLocationDialog.vue')['default']
     ApiKeys: typeof import('./src/components/access/ApiKeys.vue')['default']
     AppShell: typeof import('./src/components/layout/AppShell.vue')['default']
@@ -25,6 +24,8 @@ declare module 'vue' {
     DownloadToolbar: typeof import('./src/components/downloads/DownloadToolbar.vue')['default']
     ItemList: typeof import('./src/components/common/ItemList.vue')['default']
     ItemRow: typeof import('./src/components/common/ItemRow.vue')['default']
+    LocationBrowser: typeof import('./src/components/locations/LocationBrowser.vue')['default']
+    NewTransferDialog: typeof import('./src/components/downloads/NewTransferDialog.vue')['default']
     NoPasswordBanner: typeof import('./src/components/access/NoPasswordBanner.vue')['default']
     PageHeader: typeof import('./src/components/layout/PageHeader.vue')['default']
     PasswordInput: typeof import('./src/components/access/PasswordInput.vue')['default']
@@ -66,6 +67,7 @@ declare module 'vue' {
     USkeleton: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Skeleton.vue')['default']
     USlideover: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Slideover.vue')['default']
     USwitch: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Switch.vue')['default']
+    UTabs: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tabs.vue')['default']
     UTextarea: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Textarea.vue')['default']
     UTooltip: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tooltip.vue')['default']
   }

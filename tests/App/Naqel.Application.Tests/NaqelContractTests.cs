@@ -259,6 +259,58 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Without_local_files_jobs_still_upload_to_links_something_saves_to()
+    {
+        var uploads = new UploadResolver();
+        var naqel = await StartAsync(localFiles: false, builtIns: new BuiltInPlugin("test.upload", registry => registry.AddTargetResolver(uploads, ResolverRole.Protocol)));
+        await FolderAsync(naqel, "inbox", Path.Combine(_temp, "in"));
+        WriteFile("in/a.txt", "hello");
+        var file = new Uri("location://inbox/a.txt");
+
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = new Uri("upload://example.test/folder/") }, Token);
+        var nothing = await CodeOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = new Uri("nothing://example.test/") }, Token));
+
+        Assert.Equal(new Uri("upload://example.test/folder/"), job.Destination);
+        Assert.Equal(NaqelErrorCode.UnsupportedLink, nothing);
+    }
+
+    // Takes upload: links, which is all the check before a job starts looks at
+    private sealed class UploadResolver : ITargetResolver
+    {
+        public bool CanResolve(Uri destination) => destination.Scheme == "upload";
+
+        public ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken) =>
+            throw new TransferException("Uploads aren't real here", TransferErrorKind.Unsupported);
+    }
+
+    [Fact]
+    public async Task A_locations_folders_are_listed_folders_first_with_what_a_job_uses_to_copy_them()
+    {
+        var naqel = await StartAsync(localFiles: false);
+        await FolderAsync(naqel, "inbox", Path.Combine(_temp, "in"));
+        await FolderAsync(naqel, "downloads", Downloads);
+        WriteFile("in/b.txt", "bee");
+        WriteFile("in/A.txt", "a");
+        WriteFile("in/photos/2026/c.jpg", "sea");
+
+        var root = await naqel.Locations.BrowseAsync("inbox", cancellationToken: Token);
+        var photos = await naqel.Locations.BrowseAsync("inbox", "photos/2026", Token);
+        // A folder's content goes where the destination says, so a folder is copied into a folder of its name
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(root.Single(item => item.IsFolder).Uri) { Destination = new Uri("location://downloads/photos/") }, Token);
+        await CompletedAsync(naqel, job.Id);
+
+        Assert.Equal([("photos", true), ("A.txt", false), ("b.txt", false)], root.Select(item => (item.Name, item.IsFolder)));
+        Assert.Equal((new Uri("location://inbox/photos/"), (long?)null), (root[0].Uri, root[0].Size));
+        Assert.Equal((3L, new Uri("location://inbox/b.txt")), (root[2].Size, root[2].Uri));
+        var picture = Assert.Single(photos);
+        Assert.Equal(("photos/2026/c.jpg", new Uri("location://inbox/photos/2026/c.jpg")), (picture.Path, picture.Uri));
+        Assert.Equal("sea", File.ReadAllText(Path.Combine(Downloads, "photos", "2026", "c.jpg")));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.BrowseAsync("inbox", "nothing", Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Locations.BrowseAsync("inbox", "../elsewhere", Token)));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.BrowseAsync("nowhere", cancellationToken: Token)));
+    }
+
+    [Fact]
     public async Task A_location_is_checked_before_its_added()
     {
         var naqel = await StartAsync();

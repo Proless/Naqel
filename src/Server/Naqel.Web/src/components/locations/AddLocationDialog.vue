@@ -74,7 +74,7 @@ async function add(): Promise<void> {
   adding.value = true
   try {
     await locations.add(name.value.trim(), kind.value, mode.value, valuesOf(drafts.value))
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `Added ${name.value.trim()}`, description: 'Downloads can save to it now.' })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `Added ${name.value.trim()}`, description: 'Transfers can use it now.' })
     open.value = false
   } catch (error) {
     if (error instanceof NaqelError && error.code === 'AlreadyExists') {
@@ -89,10 +89,10 @@ async function add(): Promise<void> {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="New location" description="A place downloads save to, set up once by name." :ui="{ content: 'sm:max-w-xl' }">
+  <UModal v-model:open="open" title="New location" description="A place transfers read from and save to, set up once by name." :ui="{ content: 'sm:max-w-xl' }">
     <template #body>
       <form id="add-location" class="form" novalidate @submit.prevent="add">
-        <UFormField label="Name" required help="Lowercase letters, digits and hyphens. Downloads refer to it as location://name/." :error="errors.name ?? undefined">
+        <UFormField label="Name" required help="Lowercase letters, digits and hyphens. Transfers refer to it as location://name/." :error="errors.name ?? undefined">
           <UInput v-model="name" class="w-full" autocomplete="off" autofocus placeholder="downloads" @blur="name && checkName()" />
         </UFormField>
         <UFormField v-if="kindChoices.length > 1" label="Kind">

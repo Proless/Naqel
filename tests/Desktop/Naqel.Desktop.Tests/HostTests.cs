@@ -58,6 +58,28 @@ public sealed class HostTests
     }
 
     [Fact]
+    public async Task Files_are_picked_with_their_names_and_the_links_jobs_read_them_by()
+    {
+        var report = Path.Combine(Path.GetTempPath(), "my files", "report #1.pdf");
+        var photo = Path.Combine(Path.GetTempPath(), "photo.jpg");
+        _host.Files = [report, photo];
+        await _bridge.ReceiveAsync("""{"id":3,"call":"pickFiles","title":"Upload"}""");
+        _host.Files = [];
+        await _bridge.ReceiveAsync("""{"id":4,"call":"pickFiles"}""");
+        _host.Files = ["relative/file.txt"];
+        await _bridge.ReceiveAsync("""{"id":5,"call":"pickFiles"}""");
+
+        Assert.Equal(["Upload", "Choose files", "Choose files"], _host.PickerTitles);
+        var picked = Called(0).Arguments[1].EnumerateArray().ToList();
+        Assert.Equal([report, photo], picked.Select(file => file.GetProperty("path").GetString()));
+        Assert.Equal(["report #1.pdf", "photo.jpg"], picked.Select(file => file.GetProperty("name").GetString()));
+        Assert.Equal(new Uri(report).AbsoluteUri, picked[0].GetProperty("uri").GetString());
+        Assert.Contains("%23", picked[0].GetProperty("uri").GetString(), StringComparison.Ordinal);
+        Assert.Equal(0, Called(1).Arguments[1].GetArrayLength());
+        Assert.False(string.IsNullOrEmpty(Called(2).Arguments[2].GetString()));
+    }
+
+    [Fact]
     public async Task What_it_answers_stays_data_in_the_script()
     {
         // A folder with what would end a string or the script, were it pasted in as it is
@@ -194,6 +216,14 @@ public sealed class HostTests
         {
             PickerTitles.Add(title);
             return Task.FromResult(Folder);
+        }
+
+        public IReadOnlyList<string> Files { get; set; } = [];
+
+        public Task<IReadOnlyList<string>> PickFilesAsync(string title)
+        {
+            PickerTitles.Add(title);
+            return Task.FromResult(Files);
         }
     }
 

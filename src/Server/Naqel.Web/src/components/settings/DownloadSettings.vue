@@ -70,14 +70,14 @@ async function save(): Promise<void> {
   </div>
   <form v-else class="form" novalidate @submit.prevent="save">
     <div class="form__row">
-      <UFormField label="Downloads at once" help="How many transfer at the same time; the others wait." :error="errors.maxActiveJobs">
+      <UFormField label="Transfers at once" help="How many transfer at the same time; the others wait." :error="errors.maxActiveJobs">
         <UInputNumber v-model="fields.maxActiveJobs" :min="1" class="w-full" @blur="check()" />
       </UFormField>
-      <UFormField label="Connections per download" help="Unless a download says otherwise." :error="errors.connectionsPerJob">
+      <UFormField label="Connections per transfer" help="Unless a transfer says otherwise." :error="errors.connectionsPerJob">
         <UInputNumber v-model="fields.connectionsPerJob" :min="1" class="w-full" @blur="check()" />
       </UFormField>
     </div>
-    <UFormField label="Speed limit" help="KB/s for all downloads together; empty for none." :error="errors.speedLimit">
+    <UFormField label="Speed limit" help="KB/s for all transfers together; empty for none." :error="errors.speedLimit">
       <UInputNumber v-model="fields.speedLimit" :min="0" placeholder="None" class="w-full sm:max-w-60" @blur="check()" />
     </UFormField>
     <UFormField label="Default location" help="Where a download goes when it's added without one, such as through the API.">

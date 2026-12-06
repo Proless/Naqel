@@ -16,7 +16,7 @@ const all = computed<boolean | 'indeterminate'>({
 </script>
 
 <template>
-  <div class="toolbar" :class="{ 'toolbar--selecting': selected > 0 }" role="toolbar" :aria-label="selected > 0 ? 'Selected downloads' : 'Downloads'">
+  <div class="toolbar" :class="{ 'toolbar--selecting': selected > 0 }" role="toolbar" :aria-label="selected > 0 ? 'Selected transfers' : 'Transfers'">
     <UCheckbox v-model="all" :disabled="shown === 0" :aria-label="selected > 0 ? 'Select none' : 'Select all'" />
     <template v-if="selected === 0">
       <UInput v-model="search" icon="i-lucide-search" placeholder="Filter by name" aria-label="Filter by name" class="toolbar__search" />

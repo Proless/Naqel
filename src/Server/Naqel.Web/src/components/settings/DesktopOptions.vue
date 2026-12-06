@@ -42,7 +42,7 @@ async function set(option: DesktopOption, value: boolean): Promise<void> {
       :disabled="!desktop.options.canOpenTorrents || busy !== null"
       :loading="busy === 'opensTorrents'"
       label="Open magnet links and torrent files with Naqel"
-      :description="desktop.options.canOpenTorrents ? 'They come to New download.' : 'This system can\'t open them with Naqel.'"
+      :description="desktop.options.canOpenTorrents ? 'They come to New.' : 'This system can\'t open them with Naqel.'"
       @update:model-value="(value) => set('opensTorrents', value)"
     />
   </template>

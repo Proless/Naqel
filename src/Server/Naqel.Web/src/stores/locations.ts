@@ -2,12 +2,12 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import type { LocationInfo, StorageKindInfo, WriteMode } from '../lib/locations'
+import type { LocationInfo, LocationItem, StorageKindInfo, WriteMode } from '../lib/locations'
 
 export type { LocationInfo } from '../lib/locations'
 
 /**
- * The server's storage locations, where downloads can go, and the kinds of storage they can be: listed when they're
+ * The server's storage locations, where transfers read from and save to, what's in them, and the kinds of storage they can be: listed when they're
  * first needed, then listed again when the events say they changed.
  */
 export const useLocations = defineStore('locations', () => {
@@ -39,6 +39,10 @@ export const useLocations = defineStore('locations', () => {
     },
     async remove(name: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}', { params: { path: { name } } })
+    },
+    /** What's in a folder of a location, folders first; its root for an empty path. */
+    async browse(name: string, path: string): Promise<LocationItem[]> {
+      return dataOf(await api.GET('/api/v1/locations/{name}/items', { params: { path: { name }, query: { path } } }))
     },
   }
 })

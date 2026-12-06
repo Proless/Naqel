@@ -9,7 +9,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`a row in every state, in ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs }))
-    await page.goto('/downloads/all')
+    await page.goto('/transfers')
 
     const rows = page.locator('[data-job]')
     await expect(rows).toHaveCount(galleryJobs.length)
@@ -29,8 +29,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(row('g9')).toContainText('…')
     await expect(page.getByTestId('activity')).toContainText('5 running · 46.8 MB/s')
     await expect(page).toHaveTitle(/^\(5\) Naqel – \d+%$/)
-    const counts = page.getByRole('navigation', { name: 'Sections' })
-    await expect(counts.getByRole('link', { name: /Failed\s*1/ })).toBeVisible()
+    await expect(page.getByTestId('states').getByRole('tab', { name: /Failed\s*1/ })).toBeVisible()
 
     await settled(page)
     await page.screenshot({ path: `${screenshots}/states-${theme}.png`, fullPage: true })

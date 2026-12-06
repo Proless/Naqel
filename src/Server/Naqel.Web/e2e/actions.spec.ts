@@ -25,13 +25,13 @@ test.beforeEach(async ({ request }) => {
   await removeAll(request)
 })
 
-test('New download adds links to a location, and keeps those it could not add with why', async ({ page, request }) => {
-  await page.goto('/downloads/all')
-  await expect(page.getByText('No downloads yet')).toBeVisible()
+test('New adds links to a location, and keeps those it could not add with why', async ({ page, request }) => {
+  await page.goto('/transfers')
+  await expect(page.getByText('No transfers yet')).toBeVisible()
 
   // N opens it, as the button does
   await page.keyboard.press('n')
-  const dialog = page.getByRole('dialog', { name: 'New download' })
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await expect(dialog).toBeVisible()
   await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin\nnothing://handles/this')
   await dialog.getByRole('combobox').click()
@@ -58,7 +58,7 @@ test('New download adds links to a location, and keeps those it could not add wi
 
 test('a download pauses, resumes, shows its details, takes labels and limits, and is removed with its files', async ({ page, request }) => {
   const id = await slowJob(request)
-  await page.goto('/downloads/all')
+  await page.goto('/transfers')
   const download = row(page, id)
   await expect(download.getByText('Transferring')).toBeVisible({ timeout: 15_000 })
 
@@ -98,21 +98,72 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   expect((await request.get(`/api/v1/jobs/${id}`)).status()).toBe(404)
 })
 
+test('New sends files picked in a location to another, and the list shows them by way and location', async ({ page }) => {
+  await page.goto('/transfers')
+  await expect(page.getByText('No transfers yet')).toBeVisible()
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  await dialog.getByRole('tab', { name: 'Files' }).click()
+  await dialog.getByRole('combobox', { name: 'From' }).click()
+  await page.getByRole('option', { name: 'e2e-in' }).click()
+  const browser = dialog.getByTestId('location-browser')
+  await expect(browser.locator('[data-item="hello.bin"]')).toContainText('2.1 MB')
+  await browser.getByRole('checkbox', { name: 'Pick hello.bin' }).check()
+  await expect(dialog.getByLabel('Picked')).toContainText('hello.bin')
+
+  // A link to upload to is checked before anything is sent
+  await dialog.getByRole('combobox', { name: 'To' }).click()
+  await page.getByRole('option', { name: /link to upload to/ }).click()
+  await dialog.getByLabel('Link').fill('dav.example.test')
+  await dialog.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(dialog.getByText('"dav.example.test" isn\'t a link.')).toBeVisible()
+  await dialog.getByRole('combobox', { name: 'To' }).click()
+  await page.getByRole('option', { name: /e2e-out/ }).click()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-transfer-files.png` })
+  await dialog.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(page.getByText('Added a transfer', { exact: true })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+
+  const copy = page.locator('[data-direction="copy"]')
+  await expect(copy.getByText('Completed')).toBeVisible({ timeout: 15_000 })
+  await expect(copy.getByRole('img', { name: 'Copy' })).toBeVisible()
+
+  // Filtered by way and location, in the address too
+  await page.getByTestId('direction').click()
+  await page.getByRole('option', { name: 'Downloads' }).click()
+  await expect(page.getByText('Nothing here')).toBeVisible()
+  await page.getByTestId('direction').click()
+  await page.getByRole('option', { name: 'Copies' }).click()
+  await expect(copy).toBeVisible()
+  await page.getByTestId('location').click()
+  await page.getByRole('option', { name: 'e2e-out' }).click()
+  await expect(copy).toBeVisible()
+  await expect(page).toHaveURL(/direction=copy&location=e2e-out/)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/transfers-filtered.png` })
+  await page.getByTestId('location').click()
+  await page.getByRole('option', { name: 'downloads', exact: true }).click()
+  await expect(page.getByText('Nothing here')).toBeVisible()
+  await page.getByRole('button', { name: 'Show every transfer' }).click()
+  await expect(copy).toBeVisible()
+})
+
 test('several downloads are selected, paused and removed together', async ({ page, request }) => {
   const ids = [await slowJob(request), await slowJob(request)]
-  await page.goto('/downloads/all')
+  await page.goto('/transfers')
   for (const id of ids) await expect(row(page, id).getByText(/Transferring|Queued|Preparing/)).toBeVisible({ timeout: 15_000 })
 
   await page.getByRole('checkbox', { name: 'Select all' }).click()
   await expect(page.getByText('2 selected')).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/selection.png` })
-  const toolbar = page.getByRole('toolbar', { name: 'Selected downloads' })
+  const toolbar = page.getByRole('toolbar', { name: 'Selected transfers' })
   await toolbar.getByRole('button', { name: 'Pause', exact: true }).click()
   for (const id of ids) await expect(row(page, id).getByText('Paused', { exact: true })).toBeVisible()
 
   await toolbar.getByRole('button', { name: 'Remove', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Remove 2 downloads?' }).getByRole('button', { name: 'Remove', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Remove 2 transfers?' }).getByRole('button', { name: 'Remove', exact: true }).click()
   for (const id of ids) await expect(row(page, id)).toHaveCount(0)
 })
 
@@ -120,7 +171,7 @@ test('the toolbar searches, sorts and changes the density', async ({ page, reque
   const first = await slowJob(request)
   const second = await slowJob(request)
   await request.post(`/api/v1/jobs/${second}/pause`)
-  await page.goto('/downloads/all')
+  await page.goto('/transfers')
   await expect(page.locator('[data-job]')).toHaveCount(2)
 
   // Newest first by default
@@ -152,7 +203,7 @@ test("a plugin's questions are asked, answered and declined", async ({ page }) =
     answers.push({ id: route.request().url().split('/').at(-2)!, body: route.request().postDataJSON() })
     await route.fulfill({ status: 204 })
   })
-  await page.goto('/downloads/all')
+  await page.goto('/transfers')
 
   const secret = page.getByRole('dialog', { name: 'This link needs a password' })
   await expect(secret).toBeVisible()

@@ -6,7 +6,7 @@ import type { NaqelEvent } from '../api/events'
 import { activity, apply, counts, matches, outcome, type JobFilter } from '../lib/jobs'
 
 /**
- * The server's jobs, in the order they were added: listed whole, then kept up to date by the events. Each job is
+ * The server's jobs, its transfers in every direction, in the order they were added: listed whole, then kept up to date by the events. Each job is
  * replaced by id, so a row re-renders only when its own job changes.
  */
 export const useDownloads = defineStore('downloads', () => {
@@ -48,6 +48,20 @@ export const useDownloads = defineStore('downloads', () => {
     return results
   }
 
+  /** Adds each transfer, from what it reads to where it goes; says for each whether it was added, or why not. */
+  async function addEach(transfers: { reference: string; destination: string }[]): Promise<{ reference: string; error?: string }[]> {
+    const results: { reference: string; error?: string }[] = []
+    for (const { reference, destination } of transfers) {
+      try {
+        await api.POST('/api/v1/jobs', { body: { reference, destination } })
+        results.push({ reference })
+      } catch (error) {
+        results.push({ reference, error: error instanceof NaqelError ? error.message : String(error) })
+      }
+    }
+    return results
+  }
+
   const path = (id: string) => ({ params: { path: { jobId: id } } })
 
   return {
@@ -60,6 +74,7 @@ export const useDownloads = defineStore('downloads', () => {
     take,
     get: (id: string) => byId.get(id),
     add,
+    addEach,
     pause: (id: string) => api.POST('/api/v1/jobs/{jobId}/pause', path(id)),
     resume: (id: string) => api.POST('/api/v1/jobs/{jobId}/resume', path(id)),
     remove: (id: string, deleteData: boolean) =>

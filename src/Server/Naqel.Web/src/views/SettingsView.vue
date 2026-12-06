@@ -18,7 +18,7 @@ const desktop = useDesktop()
 <template>
   <div class="page">
     <PageHeader title="Settings" />
-    <SettingsSection id="downloads" title="Downloads" description="How many run at once, how fast, and where they go when nothing says.">
+    <SettingsSection id="downloads" title="Transfers" description="How many run at once, how fast, and where downloads go when nothing says.">
       <DownloadSettings />
     </SettingsSection>
     <SettingsSection id="sources" title="Plugin sources" description="Where the catalog in Plugins finds plugins to install.">

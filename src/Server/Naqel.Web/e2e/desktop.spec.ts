@@ -21,7 +21,7 @@ test("the desktop's window shows no password banner, password or API keys", asyn
 
 test("outside the desktop's window, its page says to open Naqel from the window, and asks for no password", async ({ page }) => {
   await desktop(page, false)
-  await page.goto('/downloads/all')
+  await page.goto('/transfers')
   await expect(page).toHaveURL(/\/sign-in/)
   await expect(page.getByRole('heading', { name: 'Open Naqel from its window', level: 1 })).toBeVisible()
   await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0)
@@ -60,21 +60,21 @@ async function fakeApp(page: Page, refuse = false): Promise<void> {
 const sent = (page: Page) => page.evaluate(() => (window as unknown as { hostMessages: { call: string }[] }).hostMessages)
 const handOver = (page: Page, links: string[]) => page.evaluate((list) => window.naqelHost?.links(list), links)
 
-test('links the app hands over open in New download, joining those there', async ({ page }) => {
+test('links the app hands over open in New, joining those there', async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/settings')
   await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('ready')
 
   await handOver(page, ['https://example.test/a.iso'])
-  await expect(page).toHaveURL(/\/downloads\/all/)
-  const dialog = page.getByRole('dialog', { name: 'New download' })
+  await expect(page).toHaveURL(/\/transfers/)
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso')
   await handOver(page, ['magnet:?xt=urn:btih:abc'])
   await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc')
 })
 
-test('New download saves to a folder picked on the computer', async ({ page }) => {
+test('New saves links to a folder picked on the computer', async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
   const added: unknown[] = []
@@ -83,9 +83,9 @@ test('New download saves to a folder picked on the computer', async ({ page }) =
     added.push(route.request().postDataJSON())
     await route.fulfill({ status: 201, json: {} })
   })
-  await page.goto('/downloads/all')
-  await page.getByRole('button', { name: 'New download' }).click()
-  const dialog = page.getByRole('dialog', { name: 'New download' })
+  await page.goto('/transfers')
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByLabel('Links').fill('https://example.test/a.iso')
   await dialog.getByRole('combobox').click()
   await page.getByRole('option', { name: 'A folder on this computer…' }).click()
@@ -136,23 +136,23 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await page.goto('/settings')
   await expect(page.getByTestId('downloads')).toBeVisible()
   await expect(page.getByTestId('computer')).toHaveCount(0)
-  await page.goto('/downloads/all')
-  await page.getByRole('button', { name: 'New download' }).click()
+  await page.goto('/transfers')
+  await page.getByRole('button', { name: /^New\b/ }).click()
   // The server's own default location is chosen, and there's no folder of this computer to pick
-  const saveTo = page.getByRole('dialog', { name: 'New download' }).getByRole('combobox')
+  const saveTo = page.getByRole('dialog', { name: 'New transfer' }).getByRole('combobox')
   await expect(saveTo).toContainText('location://downloads/')
   await saveTo.click()
   await expect(page.getByRole('option', { name: /downloads/ })).toBeVisible()
   await expect(page.getByRole('option', { name: /folder on this computer/ })).toHaveCount(0)
 })
 
-test("links in a server's address, as the desktop app hands them over, fill in New download once", async ({ page }) => {
+test("links in a server's old address, as the desktop app hands them over, fill in New once", async ({ page }) => {
   await page.goto(`/downloads/all?add=${encodeURIComponent('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')}`)
-  const dialog = page.getByRole('dialog', { name: 'New download' })
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')
   // They go from the address, so reloading doesn't bring them back
-  await expect(page).toHaveURL(/\/downloads\/all$/)
+  await expect(page).toHaveURL(/\/transfers$/)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'All downloads', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toBeVisible()
   await expect(dialog).toHaveCount(0)
 })

@@ -71,6 +71,31 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         app.Events.Publish(new LocationsChanged { Time = app.Now });
     }, cancellationToken);
 
+    public Task<IReadOnlyList<LocationItem>> BrowseAsync(string name, string path = "", CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        path = (path ?? "").Trim('/');
+        if (path.Length > 0 && !RelativePath.IsValid(path))
+        {
+            throw Errors.Invalid($"'{path}' isn't a path in a location");
+        }
+        var entry = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound($"There's no location {name}");
+        if (entry.Problem != null || app.StorageLocations.Find(name) is not { } location)
+        {
+            throw new NaqelException(NaqelErrorCode.InvalidState, $"The location {name} isn't available: {entry.Problem}");
+        }
+        var items = new List<LocationItem>();
+        await foreach (var item in location.Storage.ListAsync(path, recursive: false, cancellationToken).ConfigureAwait(false))
+        {
+            items.Add(new LocationItem(item.Name, item.Path, item.IsFolder, StorageLocations.UriOf(name, item.Path, item.IsFolder))
+            {
+                Size = item.IsFolder ? null : item.Size,
+                Modified = item.Modified
+            });
+        }
+        return (IReadOnlyList<LocationItem>)[.. items.OrderBy(item => !item.IsFolder).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)];
+    });
+
     internal static Dictionary<string, string> AllSettings(StoredLocation stored)
     {
         var all = new Dictionary<string, string>(stored.Settings, StringComparer.Ordinal);

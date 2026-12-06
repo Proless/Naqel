@@ -177,6 +177,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations/{name}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What's in a folder of a location, folders first, then files, each by name; the root unless a path is given. */
+        get: operations["BrowseLocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interactions": {
         parameters: {
             query?: never;
@@ -844,6 +861,30 @@ export interface components {
             /** @description Why it isn't available, or `null`. */
             problem?: null | string;
         };
+        /** @description A folder or file in a storage location. */
+        LocationItem: {
+            /** @description Its name */
+            name: string;
+            /** @description Its path in the location, such as `photos/2026`, which browses a folder */
+            path: string;
+            /** @description Whether it's a folder */
+            isFolder: boolean;
+            /**
+             * Format: uri
+             * @description How a job refers to it, such as `location://media/photos/`; a folder's ends with `/`
+             */
+            uri: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes, for a file whose size is known.
+             */
+            size?: null | number;
+            /**
+             * Format: date-time
+             * @description When it last changed, where the storage says.
+             */
+            modified?: null | string;
+        };
         /** @description Which Naqel this is. */
         NaqelInfo: {
             /** @description Naqel's version */
@@ -1311,6 +1352,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    BrowseLocation: {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationItem"][];
+                };
             };
         };
     };

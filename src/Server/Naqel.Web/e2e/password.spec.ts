@@ -4,7 +4,7 @@ import { screenshots, servers, settled } from './servers'
 test.use({ baseURL: servers.fresh })
 
 test("the banner's Set password gives the server one, and the banner goes", async ({ page, browser }) => {
-  await page.goto('/downloads/all')
+  await page.goto('/transfers')
   const banner = page.getByTestId('no-password')
   await expect(banner).toBeVisible()
 
@@ -30,10 +30,10 @@ test("the banner's Set password gives the server one, and the banner goes", asyn
   await expect(banner).toHaveCount(0)
   // This browser stays signed in; another one is asked for it
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'All downloads', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   const other = await browser.newPage({ baseURL: servers.fresh })
-  await other.goto('/downloads/all')
+  await other.goto('/transfers')
   await expect(other).toHaveURL(/\/sign-in/)
   await other.close()
 })

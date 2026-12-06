@@ -29,6 +29,35 @@ public interface ILocationOperations
     /// Removes a storage location. Jobs that save to it fail when they next need it.
     /// </summary>
     Task RemoveAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// What's in a folder of a storage location, its folders first, then its files, each by name: to pick what to
+    /// upload or copy.
+    /// </summary>
+    /// <param name="name">The location's name</param>
+    /// <param name="path">The folder, in the form <see cref="RelativePath"/> describes, such as <c>photos/2026</c>;
+    /// empty for the location's root</param>
+    /// <param name="cancellationToken">Stops listing</param>
+    /// <exception cref="NaqelException">There's no such location or folder (<see cref="NaqelErrorCode.NotFound"/>),
+    /// the path isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>), or the location isn't available
+    /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
+    Task<IReadOnlyList<LocationItem>> BrowseAsync(string name, string path = "", CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A folder or file in a storage location.
+/// </summary>
+/// <param name="Name">Its name</param>
+/// <param name="Path">Its path in the location, such as <c>photos/2026</c>, which browses a folder</param>
+/// <param name="IsFolder">Whether it's a folder</param>
+/// <param name="Uri">How a job refers to it, such as <c>location://media/photos/</c>; a folder's ends with <c>/</c></param>
+public sealed record LocationItem(string Name, string Path, bool IsFolder, Uri Uri)
+{
+    /// <summary>Its size in bytes, for a file whose size is known.</summary>
+    public long? Size { get; init; }
+
+    /// <summary>When it last changed, where the storage says.</summary>
+    public DateTimeOffset? Modified { get; init; }
 }
 
 /// <summary>

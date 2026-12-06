@@ -361,6 +361,48 @@
         }
       }
     },
+    "/api/v1/locations/{name}/items": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "What's in a folder of a location, folders first, then files, each by name; the root unless a path is given.",
+        "operationId": "BrowseLocation",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/interactions": {
       "get": {
         "tags": [
@@ -1591,6 +1633,51 @@
           }
         },
         "description": "A storage location."
+      },
+      "LocationItem": {
+        "required": [
+          "name",
+          "path",
+          "isFolder",
+          "uri"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name"
+          },
+          "path": {
+            "type": "string",
+            "description": "Its path in the location, such as `photos/2026`, which browses a folder"
+          },
+          "isFolder": {
+            "type": "boolean",
+            "description": "Whether it's a folder"
+          },
+          "uri": {
+            "type": "string",
+            "description": "How a job refers to it, such as `location://media/photos/`; a folder's ends with `/`",
+            "format": "uri"
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Its size in bytes, for a file whose size is known.",
+            "format": "int64"
+          },
+          "modified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it last changed, where the storage says.",
+            "format": "date-time"
+          }
+        },
+        "description": "A folder or file in a storage location."
       },
       "NaqelInfo": {
         "required": [

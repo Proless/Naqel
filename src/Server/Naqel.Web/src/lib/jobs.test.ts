@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo, JobSnapshot, JobState } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, matches, outcome, totalSize } from './jobs'
+import { activity, apply, counts, direction, locationsOf, matches, outcome, shows, totalSize } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
   ({ state: 'Transferring', transferred, total, rate, contentComplete: false, files: [], error: null }) as JobSnapshot
@@ -59,5 +59,38 @@ describe('the jobs the UI shows', () => {
     expect(outcome(changed('Failed', job('a', 'Failed')))?.failed).toBe(true)
     expect(outcome(changed('StateChanged', job('a')))).toBeNull()
     expect(outcome({ type: 'locations', time: '' })).toBeNull()
+  })
+})
+
+describe('the way a transfer goes', () => {
+  const going = (reference: string, destination: string) => ({ reference, destination })
+
+  it('is a download from a link, an upload to one, and a copy between this side\'s own places', () => {
+    expect(direction(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')
+    expect(direction(going('magnet:?xt=urn:btih:abc', 'file:///home/me/Downloads/'))).toBe('download')
+    expect(direction(going('location://media/a.mkv', 'https://dav.example.test/films/'))).toBe('upload')
+    expect(direction(going('file:///home/me/a.pdf', 'sftp://nas/backup/'))).toBe('upload')
+    expect(direction(going('location://media/a.mkv', 'location://backup/'))).toBe('copy')
+    expect(direction(going('file:///home/me/a.pdf', 'location://nas/'))).toBe('copy')
+    // From one server to another, it leaves this side: an upload
+    expect(direction(going('https://a.example.test/x', 'https://b.example.test/y/'))).toBe('upload')
+  })
+
+  it('touches the locations it reads from or saves to', () => {
+    expect(locationsOf(going('location://media/a.mkv', 'location://backup/films/'))).toEqual(['media', 'backup'])
+    expect(locationsOf(going('https://example.test/a', 'location://downloads/'))).toEqual(['downloads'])
+    expect(locationsOf(going('https://example.test/a', 'file:///tmp/'))).toEqual([])
+    expect(locationsOf(going('not a link', 'location://downloads/'))).toEqual(['downloads'])
+  })
+
+  it('decides what the list shows, with its state, way and location together', () => {
+    const copy = { ...job('c', 'Completed'), reference: 'location://media/a', destination: 'location://backup/' }
+    const download = job('d', 'Transferring')
+    const all = { state: 'all' as const, direction: null, location: null }
+
+    expect([copy, download].filter((each) => shows(all, each)).map((each) => each.id)).toEqual(['c', 'd'])
+    expect([copy, download].filter((each) => shows({ ...all, direction: 'copy' }, each)).map((each) => each.id)).toEqual(['c'])
+    expect([copy, download].filter((each) => shows({ ...all, location: 'downloads' }, each)).map((each) => each.id)).toEqual(['d'])
+    expect([copy, download].filter((each) => shows({ ...all, state: 'active', location: 'media' }, each))).toEqual([])
   })
 })
