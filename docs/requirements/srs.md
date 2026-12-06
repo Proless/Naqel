@@ -39,7 +39,7 @@ Out of scope: see section 7.
 Each requirement has an ID (`FR-` functional, `NFR-` non-functional, then the area), a priority, a status and how it's verified.
 
 - **Priority:** **Must** (the product isn't usable without it), **Should** (expected; left out only for a reason), **Could** (wanted if it fits).
-- **Status:** **Done** (built and tested), **Partial** (some of it built), **Planned (phase N)** (the phase of the [architecture plan](../architecture/app.md#8-phases) it comes in).
+- **Status:** **Done** (built and tested), **Partial** (some of it built), **Planned (phase N)** (the phase of the [architecture plan](../architecture/app.md#8-phases) it comes in), **From the first release** (applies once the user names the first public release; until then, nothing is kept for older versions).
 - **Verified by:** the test classes or scripts that check it; `—` where it's not built yet, and *by hand* where it can't be tested automatically.
 
 Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
@@ -293,9 +293,9 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
-| NFR-CMP-01 | A client must be able to tell which contract versions a server supports before using it; a breaking API change must be a new API version. | Must | Done | `ServerTests` |
+| NFR-CMP-01 | A client must be able to tell which contract versions a server supports before using it; from the first public release on, a breaking API change must be a new API version. | Must | Done: the versions are told; new versions for breaking changes from the first release | `ServerTests` |
 | NFR-CMP-02 | The libraries' public API must change only deliberately: every change shows in `PublicAPI.Unshipped.txt`. | Must | Done | the build (RS0016, RS0017) |
-| NFR-CMP-03 | Data folders must upgrade by themselves through migrations. | Must | Partial: migrations run at every start; no test upgrades an earlier schema yet | `DatabaseTests` (a new database) |
+| NFR-CMP-03 | From the first public release on, data folders must upgrade by themselves through migrations, tested by upgrading an earlier release's schema. | Must | From the first release: migrations run at every start; until then, a data folder from an earlier build may need to be made anew | `DatabaseTests` (a new database) |
 
 ### 5.6 Usability
 
