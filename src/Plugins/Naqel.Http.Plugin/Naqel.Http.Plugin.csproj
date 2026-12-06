@@ -27,8 +27,11 @@
 
 	<Target Name="AddPluginFiles">
 		<ItemGroup>
-			<TfmSpecificPackageFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Core.dll;$(OutDir)Naqel.Plugins.dll" PackagePath="plugin/" />
+			<_PluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Core.dll;$(OutDir)Naqel.Plugins.dll" />
+			<TfmSpecificPackageFile Include="@(_PluginFile)" PackagePath="plugin/" />
 		</ItemGroup>
+		<!-- A package without its assemblies would install as nothing -->
+		<Error Condition="'@(_PluginFile)' == ''" Text="There's no build of the plugin in $(OutDir) to pack" />
 	</Target>
 
 </Project>

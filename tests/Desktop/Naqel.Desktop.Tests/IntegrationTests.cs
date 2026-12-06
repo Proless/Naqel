@@ -361,4 +361,25 @@ public sealed class IntegrationTests : IDisposable
             await Task.Delay(10, Token);
         }
     }
+
+    [Fact]
+    public void The_downloads_folder_on_linux_is_the_one_user_dirs_names_or_none_when_it_names_home()
+    {
+        var home = Path.Combine(_temp, "home");
+        var dirs = Path.Combine(_temp, "user-dirs.dirs");
+        Directory.CreateDirectory(_temp);
+
+        File.WriteAllText(dirs, "# written by xdg-user-dirs-update\nXDG_DESKTOP_DIR=\"$HOME/Desktop\"\nXDG_DOWNLOAD_DIR=\"$HOME/Telechargements\"\n");
+        var named = KnownFolders.XdgDownloads(dirs, home);
+        File.WriteAllText(dirs, "XDG_DOWNLOAD_DIR=\"$HOME/\"\n");
+        var homeItself = KnownFolders.XdgDownloads(dirs, home);
+        File.WriteAllText(dirs, $"XDG_DOWNLOAD_DIR=\"{Path.Combine(_temp, "elsewhere")}\"\n");
+        var absolute = KnownFolders.XdgDownloads(dirs, home);
+
+        Assert.Equal(home + "/Telechargements", named);
+        Assert.Null(homeItself);
+        Assert.Equal(Path.Combine(_temp, "elsewhere"), absolute);
+        Assert.Null(KnownFolders.XdgDownloads(Path.Combine(_temp, "missing"), home));
+        Assert.True(Path.IsPathFullyQualified(KnownFolders.Downloads()));
+    }
 }

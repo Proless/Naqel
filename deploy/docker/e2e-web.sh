@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the web UI's browser tests (src/Server/Naqel.Web/e2e) against the server's Docker image: one server without a
 # password, with folders to copy between, one more like it for the tests that change downloads, one with a password,
-# one a test gives a password, and one with the HTTP plugin installed and loaded, and Playwright's own image to drive
+# one a test gives a password, and one for the tests that change its plugins, and Playwright's own image to drive
 # Chromium, all on a network of their own. Screenshots and failures go to src/Server/Naqel.Web/test-results. Needs only docker.
 #
 #   docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/e2e-web.sh naqel:dev
@@ -35,18 +35,6 @@ docker run -d --name "$run-actions" --network "$run" -v "$files:/e2e" "$image" >
 docker run -d --name "$run-protected" --network "$run" -e NAQEL_PASSWORD=e2e-password "$image" >/dev/null
 docker run -d --name "$run-fresh" --network "$run" "$image" >/dev/null
 docker run -d --name "$run-plugins" --network "$run" "$image" >/dev/null
-
-# The plugins server installs the HTTP plugin from the image's feed, which loads it at once
-docker run --rm --network "$run" "$playwright" node -e "
-    const base = 'http://$run-plugins:8080'
-    ;(async () => {
-        for (let tries = 0; !(await fetch(base + '/api/info').then((r) => r.ok, () => false)); tries++) {
-            if (tries > 120) throw new Error('The plugins server did not answer')
-            await new Promise((resolve) => setTimeout(resolve, 500))
-        }
-        const installed = await fetch(base + '/api/v1/plugins/Naqel.Http.Plugin/install', { method: 'POST' })
-        if (!installed.ok) throw new Error('Installing the HTTP plugin failed: ' + installed.status + ' ' + (await installed.text()))
-    })()"
 
 # The tests run on a copy of the web project, with its packages installed in the container, not the one here
 status=0

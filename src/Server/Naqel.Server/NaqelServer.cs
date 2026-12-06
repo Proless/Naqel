@@ -22,16 +22,20 @@ internal static class NaqelServer
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Naqel Server");
 
     /// <summary>
-    /// Naqel's options from the configuration: the data folder (<c>Data</c>), and the plugin catalog's sources until
-    /// the user changes them (<c>PluginSources</c>, such as <c>NAQEL_PLUGINSOURCES__0</c>). A server reaches files only
-    /// through its storage locations.
+    /// Naqel's options from the configuration: the data folder (<c>Data</c>), the plugin catalog's sources until the
+    /// user changes them (<c>PluginSources</c>, such as <c>NAQEL_PLUGINSOURCES__0</c>), the folder of plugins that come
+    /// with the server (<c>BundledPlugins</c>, <c>plugins</c> next to it unless set), and a folder made the
+    /// <c>downloads</c> location on the first start (<c>DefaultLocation</c>, <c>/downloads</c> in the image). A server
+    /// reaches files only through its storage locations.
     /// </summary>
     public static NaqelAppOptions Options(IConfiguration configuration)
     {
         var data = configuration["Data"] is { Length: > 0 } folder ? Path.GetFullPath(folder) : DefaultDataDirectory;
+        var bundled = configuration["BundledPlugins"] is { Length: > 0 } plugins ? Path.GetFullPath(plugins) : Path.Combine(AppContext.BaseDirectory, "plugins");
+        var location = configuration["DefaultLocation"] is { Length: > 0 } downloads ? downloads : null;
         return configuration.GetSection("PluginSources").Get<string[]>() is { Length: > 0 } sources
-            ? new NaqelAppOptions { DataDirectory = data, LocalFiles = false, DefaultPluginSources = sources }
-            : new NaqelAppOptions { DataDirectory = data, LocalFiles = false };
+            ? new NaqelAppOptions { DataDirectory = data, LocalFiles = false, DefaultPluginSources = sources, BundledPlugins = bundled, DefaultLocation = location }
+            : new NaqelAppOptions { DataDirectory = data, LocalFiles = false, BundledPlugins = bundled, DefaultLocation = location };
     }
 
     private static bool IsWritingOpenApiDescription =>

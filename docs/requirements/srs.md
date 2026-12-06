@@ -132,7 +132,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LOC-02 | Jobs must read from and save to locations as `location://name/path`. | Must | Done | `StorageLocationsTests`, `NaqelContractTests` |
 | FR-LOC-03 | A location whose plugin is gone must stay listed as unavailable, and work again once the plugin is back, with its secrets. | Must | Done | `NaqelContractTests` |
 | FR-LOC-04 | The desktop app must allow any local file; the server must reach files only through its locations. | Must | Done | `NaqelContractTests`, `ServerTests` |
-| FR-LOC-05 | On its first start, Naqel should make a location `downloads` and save there by default: the system's Downloads folder on the desktop, the folder its configuration names on the server (`/downloads` in the image). Removed, it stays removed ([ADR-0021](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). | Should | Planned (phase 9) | — |
+| FR-LOC-05 | On its first start, Naqel should make a location `downloads` and save there by default: the system's Downloads folder on the desktop, the folder its configuration names on the server (`/downloads` in the image). Removed, it stays removed ([ADR-0021](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). | Should | Done | `NaqelContractTests`, `IntegrationTests` (Downloads folder); smoke test |
 
 ### 3.4 Plugins
 
@@ -146,7 +146,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-PLG-06 | A plugin's settings must be described as data, shown and edited by every UI, checked, and kept encrypted when secret. | Must | Done | `NaqelContractTests`; `settings.test.ts`; e2e `plugins.spec.ts`, `locations.spec.ts` |
 | FR-PLG-07 | Installing must refuse files that would land outside the plugin's folder. | Must | Done | `PluginCatalogTests` |
 | FR-PLG-08 | HTTP(S) must be available as a plugin (`Naqel.Http.Plugin`). | Must | Done | `HttpPluginTests`, smoke test |
-| FR-PLG-09 | The plugins that come with Naqel, such as HTTP, must be installed on its first start without the network or a restart, and then be updated and removed like any other: one the user removed isn't installed again, and a newer one that comes with a newer Naqel updates it ([ADR-0021](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). | Must | Planned (phase 9) | — |
+| FR-PLG-09 | The plugins that come with Naqel, such as HTTP, must be installed on its first start without the network or a restart, and then be updated and removed like any other: one the user removed isn't installed again, and a newer one that comes with a newer Naqel updates it ([ADR-0021](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). | Must | Done | `PluginCatalogTests`, `NaqelContractTests`; smoke test; e2e `plugins.spec.ts` |
 | FR-PLG-10 | The user should be able to turn a plugin off and on again, at once, keeping its files, settings and accounts. | Should | Done | `PluginRuntimeTests`, `NaqelContractTests`; `plugins.test.ts`; e2e `plugins.spec.ts` |
 | FR-PLG-11 | Removing, updating or turning off a plugin must be refused while a running job uses it, naming the jobs, until they stop running. | Must | Done | `PluginRuntimeTests`, `JobManagerTests`, `NaqelContractTests` |
 

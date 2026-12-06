@@ -31,6 +31,20 @@ public sealed class NaqelAppOptions
     public IReadOnlyList<string> DefaultPluginSources { get; init; } = ["https://api.nuget.org/v3/index.json"];
 
     /// <summary>
+    /// A folder of plugin packages that comes with the host, such as <c>plugins</c> next to the app: installed as Naqel
+    /// starts, each once, and a newer version of one still installed, and the catalog's first source (ADR-0022).
+    /// <c>null</c> for none.
+    /// </summary>
+    public string? BundledPlugins { get; init; }
+
+    /// <summary>
+    /// A folder made a storage location named <c>downloads</c> on the first start, and where downloads go unless told
+    /// otherwise, such as the system's Downloads folder (ADR-0022). Made once: removed, it stays removed. <c>null</c>
+    /// for none.
+    /// </summary>
+    public string? DefaultLocation { get; init; }
+
+    /// <summary>
     /// What the host builds in besides Naqel's own, registered like a plugin and ordered with the plugins.
     /// </summary>
     public IList<BuiltInPlugin> BuiltIns { get; } = new List<BuiltInPlugin>();

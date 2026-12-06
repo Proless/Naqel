@@ -77,7 +77,13 @@ internal sealed partial class App : Avalonia.Application
                 return;
             }
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
-            var options = new NaqelAppOptions { DataDirectory = command.DataDirectory };
+            // The plugins that come with the app, and the user's Downloads folder as the first location (ADR-0022)
+            var options = new NaqelAppOptions
+            {
+                DataDirectory = command.DataDirectory,
+                BundledPlugins = Path.Combine(AppContext.BaseDirectory, "plugins"),
+                DefaultLocation = KnownFolders.Downloads()
+            };
             _naqel = await Task.Run(() => NaqelApp.StartAsync(options)).ConfigureAwait(true);
             // Naqel's API, events and web UI on the loopback address, for the window to show (ADR-0018)
             _server = await DesktopServer.StartAsync(_naqel, options, Path.Combine(AppContext.BaseDirectory, "wwwroot")).ConfigureAwait(true);

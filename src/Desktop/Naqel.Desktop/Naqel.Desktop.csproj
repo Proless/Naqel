@@ -48,4 +48,6 @@
 		<PackageReference Include="Tmds.DBus.Protocol" />
 	</ItemGroup>
 
+	<Import Project="..\..\Plugins\Bundled.targets" />
+
 </Project>

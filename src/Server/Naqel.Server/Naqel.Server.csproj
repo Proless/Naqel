@@ -24,4 +24,6 @@
 		<ProjectReference Include="..\..\App\Naqel.Application\Naqel.Application.csproj" />
 	</ItemGroup>
 
+	<Import Project="..\..\Plugins\Bundled.targets" />
+
 </Project>
