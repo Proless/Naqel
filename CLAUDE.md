@@ -51,10 +51,9 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ## TODO
 
-### Before the first release (0.1.0-preview.1)
+### The name
 
 - [ ] Look into the name clash with the courier company Naqel Express before investing in branding.
-- [ ] Once the release's pull request is merged, tag `v0.1.0-preview.1` (`docs/guides/releasing.md`); after it, check that `Naqel.Core` and `Naqel.Http` are on nuget.org, and that the `naqel` package on GitHub is public. This release skips the soak test on .NET Framework.
 
 ### The app
 
