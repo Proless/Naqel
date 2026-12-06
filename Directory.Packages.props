@@ -40,6 +40,8 @@
 		<PackageVersion Include="Avalonia.Headless" Version="12.1.6" />
 		<PackageVersion Include="Avalonia.Skia" Version="12.1.6" />
 		<PackageVersion Include="Semi.Avalonia" Version="12.1.0.2" />
+		<!-- The Secret Service on Linux, for servers' keys (ADR-0020); the version Avalonia brings along -->
+		<PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
 	</ItemGroup>
 
 	<!-- The server: its OpenAPI description, written at build time for the web UI too, and the SignalR client its tests and Naqel.Client use -->

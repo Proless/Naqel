@@ -15,6 +15,8 @@
 		<!-- Not Avalonia.Headless.XUnit, which is built for an older xunit.v3: the tests start their own headless session -->
 		<PackageReference Include="Avalonia.Headless" />
 		<PackageReference Include="Avalonia.Skia" />
+		<!-- A server in the tests' process, for connecting to one -->
+		<PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -53,7 +53,12 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
         var api = new Uri(Server, "api/v1/");
 
 #pragma warning disable CA2000 // The HttpClient disposes the handler
-        _http = options.CreateHandler is { } createHandler ? new HttpClient(createHandler(), disposeHandler: true) : new HttpClient();
+        HttpMessageHandler handler = options.CreateHandler is { } createHandler ? createHandler() : new HttpClientHandler { UseCookies = false };
+        if (options.KeepCookies)
+        {
+            handler = new CookieHandler(handler);
+        }
+        _http = new HttpClient(handler, disposeHandler: true);
 #pragma warning restore CA2000
         _http.BaseAddress = api;
         _http.Timeout = Timeout.InfiniteTimeSpan;
@@ -121,6 +126,63 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
     /// <remarks>It's outside the API's version, so it answers whichever versions the server supports.</remarks>
     public Task<NaqelInfo> GetInfoAsync(CancellationToken cancellationToken = default) =>
         _info.GetAsync<NaqelInfo>("../info", cancellationToken);
+
+    /// <summary>
+    /// Whether the server has a password, and whether this client may use it: it has none, or the client's API key is
+    /// one of its.
+    /// </summary>
+    public Task<ServerAccessInfo> GetAccessAsync(CancellationToken cancellationToken = default) =>
+        _info.GetAsync<ServerAccessInfo>("auth", cancellationToken);
+
+    /// <summary>
+    /// A link that signs a browser in to the server once, within a minute, and goes on to its web UI: for an app with an
+    /// API key to open its window with, so the key never reaches the page (ADR-0020). On a server without a password,
+    /// it goes straight on.
+    /// </summary>
+    /// <exception cref="NaqelException">The client has no valid API key for a server with a password
+    /// (<see cref="NaqelErrorCode.Unauthorized"/>)</exception>
+    public async Task<Uri> CreateSignInLinkAsync(CancellationToken cancellationToken = default)
+    {
+        var link = await _info.SendAsync<SignInLinkInfo>(HttpMethod.Post, "auth/sign-in-links", null, cancellationToken).ConfigureAwait(false);
+        return new Uri(Server, link.Url);
+    }
+
+    /// <summary>
+    /// Removes one of the server's API keys, such as the client's own when the app forgets the server.
+    /// </summary>
+    public Task RemoveApiKeyAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        return _info.SendAsync(HttpMethod.Delete, $"auth/keys/{ServerApi.Segment(id)}", cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes an API key on a server with a password: signs in with it, makes the key, and signs out again. The key is
+    /// in the answer only; keep it, and the password is needed no more.
+    /// </summary>
+    /// <param name="server">The server's address</param>
+    /// <param name="password">The server's password</param>
+    /// <param name="name">What the key is for, such as the app and the computer that use it</param>
+    /// <param name="options">How to reach it; its <see cref="NaqelClientOptions.ApiKey"/> isn't used</param>
+    /// <param name="cancellationToken">Stops it</param>
+    /// <exception cref="NaqelException">The password isn't the server's (<see cref="NaqelErrorCode.Unauthorized"/>),
+    /// too many tries were made (<see cref="NaqelErrorCode.Failed"/>), or the server can't be reached</exception>
+    public static async Task<NewApiKeyInfo> CreateApiKeyAsync(Uri server, string password, string name, NaqelClientOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(password);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        // A client of its own, with the sign-in's cookie, which only these few requests carry
+        await using var client = new NaqelClient(server, new NaqelClientOptions { CreateHandler = options?.CreateHandler, KeepCookies = true });
+        await client._info.SendAsync(HttpMethod.Post, "auth/sign-in", cancellationToken, new { password }).ConfigureAwait(false);
+        try
+        {
+            return await client._info.SendAsync<NewApiKeyInfo>(HttpMethod.Post, "auth/keys", new { name }, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await client._info.SendAsync(HttpMethod.Post, "auth/sign-out", CancellationToken.None).ConfigureAwait(false);
+        }
+    }
 
     /// <inheritdoc/>
     /// <remarks>

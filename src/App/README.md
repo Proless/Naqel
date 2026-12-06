@@ -34,6 +34,6 @@ var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("https://example.c
 await foreach (var change in naqel.SubscribeAsync()) { /* jobs, progress, questions, … */ }
 ```
 
-`NaqelClient` does the same against a server: `new NaqelClient(new Uri("http://nas:8080/"), new NaqelClientOptions { ApiKey = "naqel_…" })`.
+`NaqelClient` does the same against a server: `new NaqelClient(new Uri("http://nas:8080/"), new NaqelClientOptions { ApiKey = "naqel_…" })`. Besides the contracts, it reads a server's access (`GetAccessAsync`), makes an API key with the password (`NaqelClient.CreateApiKeyAsync`), trades its key for a link that signs a browser in once (`CreateSignInLinkAsync`), and removes a key (`RemoveApiKeyAsync`).
 
 The data folder holds `naqel.db`, `plugins`, `plugin-data` and `keys`. [The architecture](../../docs/architecture/app.md) describes how it works, section 6 in detail.

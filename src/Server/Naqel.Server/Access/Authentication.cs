@@ -31,6 +31,7 @@ internal static class Authentication
     public static void AddNaqelAccess(this IServiceCollection services, bool keepKeys, DesktopAccess? desktop = null)
     {
         services.AddSingleton<ServerAccess>();
+        services.AddSingleton(services => new SignInLinks(services.GetRequiredService<NaqelAppOptions>().TimeProvider));
         if (desktop != null)
         {
             services.AddSingleton(desktop);
