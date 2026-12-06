@@ -37,3 +37,13 @@ export function packageAction(found: PluginPackage, installed: readonly PluginIn
   const current = plugin !== undefined && (plugin.version === found.version || plugin.pendingVersion === found.version)
   return { label: current ? 'Installed' : plugin ? 'Update' : 'Install', enabled: found.compatible && !current }
 }
+
+/**
+ * What to search the catalog for when nothing handles a link: its scheme, without the secure variant's "s", as a
+ * plugin is named for the protocol (https: → http, ftps: → ftp, webdavs: → webdav); null for something that isn't a link.
+ */
+export function catalogQueryFor(link: string): string | null {
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(link.trim())?.[1]?.toLowerCase()
+  if (!scheme) return null
+  return scheme.length > 3 && scheme.endsWith('s') ? scheme.slice(0, -1) : scheme
+}

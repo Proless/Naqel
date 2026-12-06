@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canSwitch, packageAction, pluginBadge, restartNeeded, type PluginInfo, type PluginPackage } from './plugins'
+import { canSwitch, catalogQueryFor, packageAction, pluginBadge, restartNeeded, type PluginInfo, type PluginPackage } from './plugins'
 
 const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   id: 'Naqel.Http.Plugin',
@@ -56,5 +56,22 @@ describe('plugins', () => {
     expect(packageAction(found('1.0.0'), [plugin()])).toEqual({ label: 'Installed', enabled: false })
     expect(packageAction(found('2.0.0'), [plugin()])).toEqual({ label: 'Update', enabled: true })
     expect(packageAction(found('2.0.0'), [plugin({ pendingVersion: '2.0.0' })])).toEqual({ label: 'Installed', enabled: false })
+  })
+})
+
+describe('what the catalog is searched for, for a link nothing handles', () => {
+  it.each([
+    ['ftp://example.test/a.iso', 'ftp'],
+    ['magnet:?xt=urn:btih:abc', 'magnet'],
+    ['HTTPS://example.test/', 'http'],
+    ['ftps://example.test/', 'ftp'],
+    ['webdavs://dav.example.test/', 'webdav'],
+    ['  sftp://example.test/  ', 'sftp'],
+    ['s3://bucket/key', 's3'],
+  ])('%s is searched as %s', (link, query) => expect(catalogQueryFor(link)).toBe(query))
+
+  it("is nothing for what isn't a link", () => {
+    expect(catalogQueryFor('example.test/a.iso')).toBeNull()
+    expect(catalogQueryFor('')).toBeNull()
   })
 })

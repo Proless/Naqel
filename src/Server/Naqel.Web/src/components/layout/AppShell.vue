@@ -10,8 +10,7 @@ import { useDesktop } from '../../stores/desktop'
 import { useDownloads } from '../../stores/downloads'
 import { useServer } from '../../stores/server'
 
-// The page around every section: a side bar with the desktop app's sections (folding to its icons, a drawer on
-// smaller screens), a bar with what's running, the connection, the theme and signing out, and the section itself
+// The page around every section: a side bar of a fixed width with the sections (a drawer on smaller screens), a bar with what's running, the connection, the theme and signing out, and the section itself
 const server = useServer()
 const downloads = useDownloads()
 const { isDark, toggle } = useTheme()
@@ -26,10 +25,13 @@ watch(
   },
 )
 
+// The sections in groups: the transfers, and managing the places they use, the plugins, the accounts and, on a
+// server, who may use it; the settings and what Naqel is are at the foot
 const sections = computed<NavigationMenuItem[][]>(() => {
   const counts = downloads.counts
   return [
     [
+      { label: 'Main', type: 'label' },
       {
         label: 'Transfers',
         icon: 'i-lucide-arrow-down-up',
@@ -40,10 +42,12 @@ const sections = computed<NavigationMenuItem[][]>(() => {
       },
     ],
     [
-      { label: 'Manage', type: 'label' },
+      { label: 'Management', type: 'label' },
       { label: 'Locations', icon: 'i-lucide-folder', to: '/locations' },
       { label: 'Plugins', icon: 'i-lucide-puzzle', to: '/plugins' },
       { label: 'Accounts', icon: 'i-lucide-user', to: '/accounts' },
+      // The desktop's window has no password or keys
+      ...(server.access?.desktop ? [] : [{ label: 'Access', icon: 'i-lucide-shield', to: '/access' }]),
     ],
   ]
 })
@@ -52,7 +56,10 @@ function count(value: number, color: 'neutral' | 'error' = 'neutral') {
   return { label: String(value), color, variant: color === 'neutral' ? ('ghost' as const) : ('soft' as const), class: 'tabular' }
 }
 
-const footer: NavigationMenuItem[] = [{ label: 'Settings', icon: 'i-lucide-settings', to: '/settings' }]
+const footer: NavigationMenuItem[] = [
+  { label: 'Settings', icon: 'i-lucide-settings', to: '/settings' },
+  { label: 'About', icon: 'i-lucide-info', to: '/about' },
+]
 
 const connection = computed(() => {
   switch (server.status) {
@@ -67,33 +74,31 @@ const connection = computed(() => {
 </script>
 
 <template>
-  <UDashboardGroup unit="px" storage="local" storage-key="naqel-layout">
+  <UDashboardGroup unit="px" :persistent="false">
     <UDashboardSidebar
       id="sections"
-      collapsible
-      :default-size="240"
-      :min-size="240"
-      :max-size="240"
-      :collapsed-size="64"
+      :resizable="false"
+      :collapsible="false"
+      :default-size="200"
+      :min-size="200"
+      :max-size="200"
       :ui="{ footer: 'border-t border-default flex-col items-stretch' }"
     >
-      <template #header="{ collapsed }">
+      <template #header>
         <RouterLink to="/" class="brand">
           <span class="brand__logo" aria-hidden="true"><UIcon name="i-lucide-arrow-down-to-line" /></span>
-          <template v-if="!collapsed">
-            <span class="brand__name">Naqel</span>
-            <span v-if="server.info" class="brand__version tabular">{{ server.info.version.split('+')[0] }}</span>
-          </template>
+          <span class="brand__name">Naqel</span>
         </RouterLink>
       </template>
-      <template #default="{ collapsed }">
+      <template #default>
         <nav aria-label="Sections">
-          <UNavigationMenu :collapsed="collapsed" :items="sections" orientation="vertical" tooltip />
+          <UNavigationMenu :items="sections" orientation="vertical" />
         </nav>
       </template>
-      <template #footer="{ collapsed }">
-        <UNavigationMenu :collapsed="collapsed" :items="footer" orientation="vertical" tooltip />
-        <UDashboardSidebarCollapse :label="collapsed ? undefined : 'Collapse'" variant="ghost" color="neutral" block class="justify-start" />
+      <template #footer>
+        <nav aria-label="More">
+          <UNavigationMenu :items="footer" orientation="vertical" />
+        </nav>
       </template>
     </UDashboardSidebar>
 
@@ -159,14 +164,6 @@ const connection = computed(() => {
 .brand__name {
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
-}
-.brand__version {
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-muted);
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  white-space: nowrap;
 }
 .activity {
   margin-right: var(--space-2);

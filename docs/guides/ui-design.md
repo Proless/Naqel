@@ -10,7 +10,7 @@ The guidelines and the mockup above are where the web UI's design starts; the we
 
 - **Tokens** are in `src/Server/Naqel.Web/src/styles/tokens.css`, with the values below, plus a few the app needs: a stronger accent for accent-coloured text (contrast), header and sidebar sizes, and, in dark, raised surfaces lighter than the page. Dark is the class `dark` on `<html>`, not `data-theme`.
 - **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled.
-- **The layout** is Nuxt UI's dashboard: the logo and version sit at the top of the side bar rather than in a header across the page, and below 1024px the side bar is a drawer rather than folded to icons.
+- **The layout** is Nuxt UI's dashboard: the logo sits at the top of the side bar rather than in a header across the page (the version is in About), and below 1024px the side bar is a drawer rather than folded to icons.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
 - **Inter is bundled** with the UI, not loaded from a font service: Naqel sends nothing anywhere the user didn't ask for.
 - **The header** shows how many transfers are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not finished or failed.
@@ -221,23 +221,21 @@ Use a 4px base scale. Only these values are allowed:
 ├──────────────┬────────────────────────────────────────────────┤
 │ Sidebar      │ Page title                  [+ New]            │
 │              │ Toolbar: search · filter · sort · view         │
-│ Downloads    │ ────────────────────────────────────────────── │
-│  All     12  │ List                                           │
-│  Active   2  │                                                │
-│  Completed 9 │                                                │
-│  Failed   1  │                                                │
-│ Manage       │                                                │
-│  Locations   │                                                │
-│  Plugins     │                                                │
-│  Accounts    │                                                │
+│ MAIN         │ ────────────────────────────────────────────── │
+│ Transfers  2 │ List                                           │
+│ MANAGEMENT   │                                                │
+│ Locations    │                                                │
+│ Plugins      │                                                │
+│ Accounts     │                                                │
+│ Access       │                                                │
 │ ──────────── │                                                │
 │ Settings     │                                                │
-│ « Collapse   │                                                │
+│ About        │                                                │
 └──────────────┴────────────────────────────────────────────────┘
 ```
 
 - **Header (56px):** logo and version on the left, global search / command palette in the middle, live status (connection, active count, total speed) and user/theme menu on the right.
-- **Sidebar (240px, collapsed 64px):** grouped navigation with icons. Settings and the collapse control live at the bottom. Remember the collapsed state in `localStorage`.
+- **Sidebar (200px, fixed):** the sections with icons, in labelled groups: *Main* (Transfers) and *Management* (Locations, Plugins, Accounts, Access). Settings and About live at the bottom. It doesn't fold or resize, so nothing about it is remembered. What's missing is made where it's needed (a *New location…* in a location's choice) rather than only in its section.
 - **Content:** max width about 1200px for forms and settings pages; the download list may use the full width.
 - **Page header:** title on the left, main action on the right. A toolbar row sits below it and stays sticky when scrolling.
 
@@ -246,7 +244,7 @@ Use a 4px base scale. Only these values are allowed:
 | Name | Width | Behavior |
 |---|---|---|
 | `sm` | < 640px | Sidebar becomes a drawer (hamburger in header). Row actions move into a "⋯" menu. Main action becomes a floating button. |
-| `md` | 640–1024px | Sidebar collapsed to icons by default. |
+| `md` | 640–1024px | Sidebar is a drawer, as below 640px. |
 | `lg` | > 1024px | Full sidebar. |
 
 Make touch targets at least 40×40px (44px on mobile).

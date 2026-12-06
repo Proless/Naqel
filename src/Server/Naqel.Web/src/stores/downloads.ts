@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, shallowRef } from 'vue'
-import { api, dataOf, NaqelError, type JobInfo } from '../api/client'
+import { api, dataOf, NaqelError, type JobInfo, type NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
 import { activity, apply, counts, matches, outcome, type JobFilter } from '../lib/jobs'
@@ -35,31 +35,32 @@ export const useDownloads = defineStore('downloads', () => {
   }
 
   /** Adds each link as a job, to the destination or the default one; says for each whether it was added, or why not. */
-  async function add(links: string[], destination: string | null): Promise<{ link: string; error?: string }[]> {
-    const results: { link: string; error?: string }[] = []
+  async function add(links: string[], destination: string | null): Promise<({ link: string } & Added)[]> {
+    const results: ({ link: string } & Added)[] = []
     for (const link of links) {
-      try {
-        await api.POST('/api/v1/jobs', { body: { reference: link, destination } })
-        results.push({ link })
-      } catch (error) {
-        results.push({ link, error: error instanceof NaqelError ? error.message : String(error) })
-      }
+      results.push({ link, ...(await addOne(link, destination)) })
     }
     return results
   }
 
   /** Adds each transfer, from what it reads to where it goes; says for each whether it was added, or why not. */
-  async function addEach(transfers: { reference: string; destination: string }[]): Promise<{ reference: string; error?: string }[]> {
-    const results: { reference: string; error?: string }[] = []
+  async function addEach(transfers: { reference: string; destination: string }[]): Promise<({ reference: string } & Added)[]> {
+    const results: ({ reference: string } & Added)[] = []
     for (const { reference, destination } of transfers) {
-      try {
-        await api.POST('/api/v1/jobs', { body: { reference, destination } })
-        results.push({ reference })
-      } catch (error) {
-        results.push({ reference, error: error instanceof NaqelError ? error.message : String(error) })
-      }
+      results.push({ reference, ...(await addOne(reference, destination)) })
     }
     return results
+  }
+
+  /** Nothing when it was added; otherwise why not, and the error's code, such as UnsupportedLink when no plugin handles it. */
+  type Added = { error?: string; code?: NaqelErrorCode }
+  async function addOne(reference: string, destination: string | null): Promise<Added> {
+    try {
+      await api.POST('/api/v1/jobs', { body: { reference, destination } })
+      return {}
+    } catch (error) {
+      return error instanceof NaqelError ? { error: error.message, code: error.code } : { error: String(error) }
+    }
   }
 
   const path = (id: string) => ({ params: { path: { jobId: id } } })

@@ -4,8 +4,13 @@ import SignInView from './views/SignInView.vue'
 import LocationsView from './views/LocationsView.vue'
 import PluginsView from './views/PluginsView.vue'
 import AccountsView from './views/AccountsView.vue'
+import AccessView from './views/AccessView.vue'
 import SettingsView from './views/SettingsView.vue'
+import AboutView from './views/AboutView.vue'
+import { useServer } from './stores/server'
 
+// The side bar's sections: the transfers; managing the locations, plugins, accounts and, on a server, who may use it;
+// and at its foot the settings and what Naqel is
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/transfers' },
   { path: '/sign-in', name: 'sign-in', component: SignInView, meta: { bare: true, title: 'Sign in' } },
@@ -14,7 +19,16 @@ export const routes: RouteRecordRaw[] = [
   { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'Locations' } },
   { path: '/plugins', name: 'plugins', component: PluginsView, meta: { title: 'Plugins' } },
   { path: '/accounts', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },
+  // The desktop app's own API, for its window only, has no password or keys
+  {
+    path: '/access',
+    name: 'access',
+    component: AccessView,
+    meta: { title: 'Access' },
+    beforeEnter: () => (useServer().access?.desktop ? { name: 'transfers' } : true),
+  },
   { path: '/settings', name: 'settings', component: SettingsView, meta: { title: 'Settings' } },
+  { path: '/about', name: 'about', component: AboutView, meta: { title: 'About' } },
   { path: '/:rest(.*)*', redirect: '/transfers' },
 ]
 

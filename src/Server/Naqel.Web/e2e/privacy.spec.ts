@@ -13,7 +13,7 @@ test('the web UI talks only to its own server', async ({ page }) => {
     }
   })
 
-  for (const path of ['/transfers', '/transfers?state=failed', '/plugins', '/settings']) {
+  for (const path of ['/transfers', '/transfers?state=failed', '/plugins', '/accounts', '/access', '/settings', '/about']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }

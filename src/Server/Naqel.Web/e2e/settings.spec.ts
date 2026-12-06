@@ -49,8 +49,8 @@ test.describe("Naqel's settings", () => {
     await expect(atOnce).toHaveValue('5')
   })
 
-  test('the plugin sources are saved one per line', async ({ page, request }) => {
-    await page.goto('/settings')
+  test('the plugin sources are saved one per line, with the plugins', async ({ page, request }) => {
+    await page.goto('/plugins')
     const sources = page.getByTestId('sources').getByLabel('Sources')
     await expect(sources).toHaveValue(before.pluginSources.join('\n'))
     await sources.fill(`${before.pluginSources.join('\n')}\n\n  /e2e/packages  `)
@@ -79,7 +79,7 @@ test.describe("a password from the server's configuration", () => {
     await page.getByLabel('Password', { exact: true }).fill(servers.password)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/sign-in/)
-    await page.goto('/settings')
+    await page.goto('/access')
     const section = page.getByTestId('password-state')
     await expect(section).toContainText('a password from its configuration')
     await expect(section.getByRole('button')).toHaveCount(0)
@@ -89,7 +89,7 @@ test.describe("a password from the server's configuration", () => {
 test.describe('on a phone, in dark', () => {
   test.use({ baseURL: servers.open, viewport: { width: 375, height: 812 }, colorScheme: 'dark' })
 
-  for (const section of ['locations', 'plugins', 'accounts', 'settings']) {
+  for (const section of ['locations', 'plugins', 'accounts', 'access', 'settings', 'about']) {
     test(`${section} fits without scrolling sideways`, async ({ page }) => {
       await page.goto(`/${section}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
