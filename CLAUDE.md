@@ -53,10 +53,8 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ### Before the first release (0.1.0-preview.1)
 
-- [ ] Check that the NuGet IDs `Naqel.Core` and `Naqel.Http` are free.
 - [ ] Look into the name clash with the courier company Naqel Express before investing in branding.
-- [ ] Add the `NUGET_API_KEY` secret to the repository's `nuget` environment.
-- [ ] Release as described in `docs/guides/releasing.md`: soak test on both runtimes, release date in the changelog, move `PublicAPI.Unshipped.txt` into `PublicAPI.Shipped.txt`, tag `v0.1.0-preview.1`; after it, check that the `naqel` package on GitHub is public.
+- [ ] Once the release's pull request is merged, tag `v0.1.0-preview.1` (`docs/guides/releasing.md`); after it, check that `Naqel.Core` and `Naqel.Http` are on nuget.org, and that the `naqel` package on GitHub is public. This release skips the soak test on .NET Framework.
 
 ### The app
 
