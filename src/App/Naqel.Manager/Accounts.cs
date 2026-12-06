@@ -99,7 +99,11 @@ public sealed class Accounts : IAccounts
         return ProviderOf(service).GetTokenAsync(account, SecretsOf(service, accountId), refresh, cancellationToken);
     }
 
-    internal void AddProvider(IAccountProvider provider)
+    /// <summary>
+    /// Adds a way to sign in to a service, such as when a plugin loads; the service's accounts work again.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There's a provider for its service already</exception>
+    public void AddProvider(IAccountProvider provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
         lock (_lock)
@@ -109,6 +113,19 @@ public sealed class Accounts : IAccounts
                 throw new InvalidOperationException($"There's a provider for {provider.Service} already");
             }
             _providers.Add(provider);
+        }
+    }
+
+    /// <summary>
+    /// Removes a way to sign in, such as when its plugin unloads. Its accounts are kept, with their secrets, for when it
+    /// comes back.
+    /// </summary>
+    public void RemoveProvider(IAccountProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        lock (_lock)
+        {
+            _providers.Remove(provider);
         }
     }
 

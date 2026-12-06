@@ -20,6 +20,8 @@ internal sealed class ObserverQueue
         _loop = Task.Run(() => RunAsync(shutdown), CancellationToken.None);
     }
 
+    public IJobObserver Observer => _observer;
+
     public void Post(JobEvent jobEvent) => _events.Writer.TryWrite(jobEvent);
 
     /// <summary>

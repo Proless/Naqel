@@ -139,7 +139,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | FR-PLG-01 | The user must be able to search NuGet sources for plugins, see which are built for this Naqel, and install, update and remove them ([ADR-0006](../adr/0006-plugins-from-nuget-in-their-own-load-context.md)). | Must | Done | `PluginCatalogTests`, `NaqelContractTests` |
-| FR-PLG-02 | Installing, updating and removing a plugin must take effect at once, without a restart, leaving a plugin whole; only a plugin whose files stay in use, such as a native library, waits for the next start ([ADR-0021](../adr/0021-plugins-load-and-unload-while-naqel-runs.md)). | Must | Planned (phase 9) | — |
+| FR-PLG-02 | Installing, updating and removing a plugin must take effect at once, without a restart, leaving a plugin whole; only a plugin whose files stay in use, such as a native library, waits for the next start ([ADR-0021](../adr/0021-plugins-load-and-unload-while-naqel-runs.md)). | Must | Done | `PluginRuntimeTests`, `PluginCatalogTests`, `NaqelContractTests`; e2e `plugins.spec.ts`; smoke test |
 | FR-PLG-03 | A plugin built for another contract version must be refused before its code runs; one that fails to load must be listed with the reason, and the others load. | Must | Done | `PluginHostTests` |
 | FR-PLG-04 | Plugins must be able to add resolvers (site, format, protocol), storage kinds, engines, observers, completion steps, account providers and settings. | Must | Done | `PluginHostTests` |
 | FR-PLG-05 | Each plugin must load in its own load context, sharing only Naqel's contracts. | Must | Done | `PluginHostTests` |
@@ -147,8 +147,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-PLG-07 | Installing must refuse files that would land outside the plugin's folder. | Must | Done | `PluginCatalogTests` |
 | FR-PLG-08 | HTTP(S) must be available as a plugin (`Naqel.Http.Plugin`). | Must | Done | `HttpPluginTests`, smoke test |
 | FR-PLG-09 | The plugins that come with Naqel, such as HTTP, must be installed on its first start without the network or a restart, and then be updated and removed like any other: one the user removed isn't installed again, and a newer one that comes with a newer Naqel updates it ([ADR-0021](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). | Must | Planned (phase 9) | — |
-| FR-PLG-10 | The user should be able to turn a plugin off and on again, at once, keeping its files, settings and accounts. | Should | Planned (phase 9) | — |
-| FR-PLG-11 | Removing, updating or turning off a plugin must be refused while a running job uses it, naming the jobs, until they stop running. | Must | Planned (phase 9) | — |
+| FR-PLG-10 | The user should be able to turn a plugin off and on again, at once, keeping its files, settings and accounts. | Should | Done | `PluginRuntimeTests`, `NaqelContractTests`; `plugins.test.ts`; e2e `plugins.spec.ts` |
+| FR-PLG-11 | Removing, updating or turning off a plugin must be refused while a running job uses it, naming the jobs, until they stop running. | Must | Done | `PluginRuntimeTests`, `JobManagerTests`, `NaqelContractTests` |
 
 ### 3.5 Accounts and questions
 

@@ -4,63 +4,69 @@ using Naqel.Storage;
 namespace Naqel.Manager;
 
 /// <summary>
-/// What the host built in and the plugins brought, in the order Naqel uses them: resolvers by role, site ones first,
-/// then format ones, then protocol ones, and within a role in the order they were registered.
+/// What the host built in and the plugins brought, as it is at one moment, in the order Naqel uses them: resolvers by
+/// role, site ones first, then format ones, then protocol ones, and within a role in the order the plugins loaded and
+/// registered them. A set doesn't change; the host makes a new one whenever a plugin loads or unloads.
 /// </summary>
 public sealed class PluginSet
 {
-    private readonly List<(ResolverRole Role, int Order, ISourceResolver Resolver)> _sources = [];
-    private readonly List<(ResolverRole Role, int Order, ITargetResolver Resolver)> _targets = [];
-    private int _order;
-
-    internal PluginSet()
+    internal PluginSet(IReadOnlyList<LoadedPlugin> plugins, IReadOnlyList<PluginFailure> failures, IReadOnlyList<PluginManifest> disabled)
     {
+        Plugins = plugins;
+        Failures = failures;
+        Disabled = disabled;
+        SourceResolvers = [.. plugins.SelectMany((plugin, index) => plugin.Registrations.Sources.Select((entry, order) => (entry.Role, index, order, entry.Resolver)))
+            .OrderBy(entry => entry.Role).ThenBy(entry => entry.index).ThenBy(entry => entry.order).Select(entry => entry.Resolver)];
+        TargetResolvers = [.. plugins.SelectMany((plugin, index) => plugin.Registrations.Targets.Select((entry, order) => (entry.Role, index, order, entry.Resolver)))
+            .OrderBy(entry => entry.Role).ThenBy(entry => entry.index).ThenBy(entry => entry.order).Select(entry => entry.Resolver)];
+        Engines = [.. plugins.SelectMany(plugin => plugin.Registrations.Engines)];
+        Observers = [.. plugins.SelectMany(plugin => plugin.Registrations.Observers)];
+        CompletionSteps = [.. plugins.SelectMany(plugin => plugin.Registrations.CompletionSteps)];
+        AccountProviders = [.. plugins.SelectMany(plugin => plugin.Registrations.AccountProviders)];
+        StorageKinds = [.. plugins.SelectMany(plugin => plugin.Registrations.StorageKinds)];
     }
 
+    internal static PluginSet Empty { get; } = new([], [], []);
+
     /// <summary>
-    /// The plugins that loaded, and the host's own built-in registrations, in the order they registered.
+    /// The plugins that loaded, and the host's own built-in registrations, in the order they loaded.
     /// </summary>
-    public IReadOnlyList<LoadedPlugin> Plugins => _plugins;
+    public IReadOnlyList<LoadedPlugin> Plugins { get; }
 
     /// <summary>
     /// The installed plugins that didn't load, and why.
     /// </summary>
-    public IReadOnlyList<PluginFailure> Failures => _failures;
+    public IReadOnlyList<PluginFailure> Failures { get; }
+
+    /// <summary>
+    /// The installed plugins the user turned off, which don't load until turned on.
+    /// </summary>
+    public IReadOnlyList<PluginManifest> Disabled { get; }
 
     /// <summary>
     /// The source resolvers, in the order to ask them.
     /// </summary>
-    public IReadOnlyList<ISourceResolver> SourceResolvers =>
-        [.. _sources.OrderBy(entry => entry.Role).ThenBy(entry => entry.Order).Select(entry => entry.Resolver)];
+    public IReadOnlyList<ISourceResolver> SourceResolvers { get; }
 
     /// <summary>
     /// The target resolvers, in the order to ask them.
     /// </summary>
-    public IReadOnlyList<ITargetResolver> TargetResolvers =>
-        [.. _targets.OrderBy(entry => entry.Role).ThenBy(entry => entry.Order).Select(entry => entry.Resolver)];
+    public IReadOnlyList<ITargetResolver> TargetResolvers { get; }
 
     /// <summary>The engines plugins brought, which go before Naqel's own.</summary>
-    public IReadOnlyList<ITransferEngine> Engines => _engines;
+    public IReadOnlyList<ITransferEngine> Engines { get; }
 
     /// <summary>The observers of the jobs' events.</summary>
-    public IReadOnlyList<IJobObserver> Observers => _observers;
+    public IReadOnlyList<IJobObserver> Observers { get; }
 
     /// <summary>The completion steps, in order.</summary>
-    public IReadOnlyList<ICompletionStep> CompletionSteps => _steps;
+    public IReadOnlyList<ICompletionStep> CompletionSteps { get; }
 
     /// <summary>The ways to sign in to services.</summary>
-    public IReadOnlyList<IAccountProvider> AccountProviders => _providers;
+    public IReadOnlyList<IAccountProvider> AccountProviders { get; }
 
     /// <summary>The kinds of storage locations can use.</summary>
-    public IReadOnlyList<StorageKind> StorageKinds => _kinds;
-
-    private readonly List<LoadedPlugin> _plugins = [];
-    private readonly List<PluginFailure> _failures = [];
-    private readonly List<ITransferEngine> _engines = [];
-    private readonly List<IJobObserver> _observers = [];
-    private readonly List<ICompletionStep> _steps = [];
-    private readonly List<IAccountProvider> _providers = [];
-    private readonly List<StorageKind> _kinds = [];
+    public IReadOnlyList<StorageKind> StorageKinds { get; }
 
     /// <summary>
     /// Gives Naqel's own engine the resolvers, in order.
@@ -85,45 +91,41 @@ public sealed class PluginSet
     public void ApplyTo(JobManagerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        for (var i = _engines.Count - 1; i >= 0; i--)
+        for (var i = Engines.Count - 1; i >= 0; i--)
         {
-            options.Engines.Insert(0, _engines[i]);
+            options.Engines.Insert(0, Engines[i]);
         }
-        foreach (var observer in _observers)
+        foreach (var observer in Observers)
         {
             options.Observers.Add(observer);
         }
-        foreach (var step in _steps)
+        foreach (var step in CompletionSteps)
         {
             options.CompletionSteps.Add(step);
         }
-        foreach (var provider in _providers)
+        foreach (var provider in AccountProviders)
         {
             options.AccountProviders.Add(provider);
         }
     }
 
-    internal void Add(LoadedPlugin plugin) => _plugins.Add(plugin);
-
-    internal void Fail(PluginFailure failure) => _failures.Add(failure);
-
     /// <summary>
-    /// Collects one plugin's registrations, which join the set only if it registers without failing.
+    /// Collects one plugin's registrations, which count only if it registers without failing.
     /// </summary>
-    internal sealed class Registry(PluginSet set, PluginSettings pluginSettings) : IPluginRegistry
+    internal sealed class Registry(PluginSettings pluginSettings) : IPluginRegistry
     {
-        private readonly List<Action> _commits = [];
+        public PluginRegistrations Registrations { get; } = new();
 
         public void AddSourceResolver(ISourceResolver resolver, ResolverRole role)
         {
             ArgumentNullException.ThrowIfNull(resolver);
-            _commits.Add(() => set._sources.Add((role, set._order++, resolver)));
+            Registrations.Sources.Add((role, resolver));
         }
 
         public void AddTargetResolver(ITargetResolver resolver, ResolverRole role)
         {
             ArgumentNullException.ThrowIfNull(resolver);
-            _commits.Add(() => set._targets.Add((role, set._order++, resolver)));
+            Registrations.Targets.Add((role, resolver));
         }
 
         public void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create)
@@ -131,31 +133,31 @@ public sealed class PluginSet
             ArgumentException.ThrowIfNullOrEmpty(kind);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(create);
-            _commits.Add(() => set._kinds.Add(new StorageKind(kind, title, settings, create)));
+            Registrations.Kinds.Add(new StorageKind(kind, title, settings, create));
         }
 
         public void AddEngine(ITransferEngine engine)
         {
             ArgumentNullException.ThrowIfNull(engine);
-            _commits.Add(() => set._engines.Add(engine));
+            Registrations.EngineList.Add(engine);
         }
 
         public void AddObserver(IJobObserver observer)
         {
             ArgumentNullException.ThrowIfNull(observer);
-            _commits.Add(() => set._observers.Add(observer));
+            Registrations.ObserverList.Add(observer);
         }
 
         public void AddCompletionStep(ICompletionStep completionStep)
         {
             ArgumentNullException.ThrowIfNull(completionStep);
-            _commits.Add(() => set._steps.Add(completionStep));
+            Registrations.StepList.Add(completionStep);
         }
 
         public void AddAccountProvider(IAccountProvider provider)
         {
             ArgumentNullException.ThrowIfNull(provider);
-            _commits.Add(() => set._providers.Add(provider));
+            Registrations.ProviderList.Add(provider);
         }
 
         public void AddSettings(IReadOnlyList<SettingDefinition> settings)
@@ -163,13 +165,46 @@ public sealed class PluginSet
             ArgumentNullException.ThrowIfNull(settings);
             pluginSettings.Define(settings);
         }
-
-        public void Commit()
-        {
-            foreach (var commit in _commits)
-            {
-                commit();
-            }
-        }
     }
+}
+
+/// <summary>
+/// What one plugin registered.
+/// </summary>
+public sealed class PluginRegistrations
+{
+    internal List<(ResolverRole Role, ISourceResolver Resolver)> Sources { get; } = [];
+
+    internal List<(ResolverRole Role, ITargetResolver Resolver)> Targets { get; } = [];
+
+    internal List<StorageKind> Kinds { get; } = [];
+
+    internal List<ITransferEngine> EngineList { get; } = [];
+
+    internal List<IJobObserver> ObserverList { get; } = [];
+
+    internal List<ICompletionStep> StepList { get; } = [];
+
+    internal List<IAccountProvider> ProviderList { get; } = [];
+
+    /// <summary>Its source resolvers, in the order it registered them.</summary>
+    public IReadOnlyList<ISourceResolver> SourceResolvers => [.. Sources.Select(entry => entry.Resolver)];
+
+    /// <summary>Its target resolvers, in the order it registered them.</summary>
+    public IReadOnlyList<ITargetResolver> TargetResolvers => [.. Targets.Select(entry => entry.Resolver)];
+
+    /// <summary>Its kinds of storage.</summary>
+    public IReadOnlyList<StorageKind> StorageKinds => Kinds;
+
+    /// <summary>Its engines.</summary>
+    public IReadOnlyList<ITransferEngine> Engines => EngineList;
+
+    /// <summary>Its observers.</summary>
+    public IReadOnlyList<IJobObserver> Observers => ObserverList;
+
+    /// <summary>Its completion steps.</summary>
+    public IReadOnlyList<ICompletionStep> CompletionSteps => StepList;
+
+    /// <summary>Its account providers.</summary>
+    public IReadOnlyList<IAccountProvider> AccountProviders => ProviderList;
 }

@@ -53,7 +53,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             app.StorageLocations.Remove(request.Name);
             throw;
         }
-        var entry = new LocationEntry(stored, Problem: null);
+        var entry = new LocationEntry(stored, Problem: null, kind);
         app.SetLocationEntries([.. app.LocationEntries, entry]);
         app.Events.Publish(new LocationsChanged { Time = app.Now });
         return ToInfo(entry);

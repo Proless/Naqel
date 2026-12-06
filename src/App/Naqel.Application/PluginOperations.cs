@@ -11,12 +11,13 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         var set = app.PluginSet;
         var plugins = new List<PluginInfo>();
         plugins.AddRange(set.Plugins.Select(plugin => From(plugin.Manifest) with { BuiltIn = plugin.Directory == null, Status = PluginStatus.Loaded }));
+        plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
         plugins.AddRange(set.Failures.Select(failure =>
             (failure.Manifest is { } manifest ? From(manifest) : new PluginInfo(Path.GetFileName(failure.Directory), Path.GetFileName(failure.Directory), ""))
             with { Status = PluginStatus.Failed, Problem = failure.Reason }));
         foreach (var change in app.Catalog.Pending)
         {
-            var index = plugins.FindIndex(plugin => plugin.Id == change.Id);
+            var index = plugins.FindIndex(plugin => plugin.Id.Equals(change.Id, StringComparison.OrdinalIgnoreCase));
             if (index >= 0)
             {
                 plugins[index] = plugins[index] with { PendingVersion = change.Version, PendingRemoval = change.IsRemoval };
@@ -41,19 +42,93 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         })];
     });
 
+    // An update replaces a loaded plugin's folder once it's unloaded, and loads the new version; a plugin that's
+    // turned off stays off. Files still in use keep the change for the next start, with the plugin as it was meanwhile.
     public Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
         CheckNotBuiltIn(pluginId);
-        await app.Catalog.InstallAsync(pluginId, version, cancellationToken).ConfigureAwait(false);
-        app.Events.Publish(new PluginsChanged { Time = app.Now });
+        var loaded = app.Host.Find(pluginId);
+        if (loaded != null)
+        {
+            CheckNotInUse(loaded);
+        }
+        var manifest = await app.Catalog.InstallAsync(pluginId, version, cancellationToken).ConfigureAwait(false);
+        var id = manifest.Id;
+        var disabled = app.PluginSet.Disabled.Any(plugin => plugin.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (loaded != null)
+        {
+            await UnloadAsync(loaded.Manifest.Id, disable: false, cancellationToken).ConfigureAwait(false);
+        }
+        var applied = loaded?.UsesNativeFiles != true && PluginCatalog.ApplyPending(app.PluginsDirectory, id);
+        if (disabled)
+        {
+            app.Host.Forget(id);
+            app.Host.Disable(id);
+        }
+        else if (applied || loaded != null)
+        {
+            await app.Runtime.LoadAsync(id, cancellationToken).ConfigureAwait(false);
+        }
+        Changed();
     }, cancellationToken);
 
-    public Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default) => app.ChangeAsync(() =>
+    public Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
         CheckNotBuiltIn(pluginId);
+        var loaded = app.Host.Find(pluginId);
+        if (loaded != null)
+        {
+            await UnloadAsync(loaded.Manifest.Id, disable: false, cancellationToken).ConfigureAwait(false);
+        }
         app.Catalog.Remove(pluginId);
-        app.Events.Publish(new PluginsChanged { Time = app.Now });
-        return Task.CompletedTask;
+        if (loaded?.UsesNativeFiles != true)
+        {
+            PluginCatalog.ApplyPending(app.PluginsDirectory, pluginId);
+        }
+        app.Host.Forget(pluginId);
+        var disabled = await app.LoadDisabledAsync(cancellationToken).ConfigureAwait(false);
+        await app.SaveDisabledAsync(disabled.Where(id => !id.Equals(pluginId, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
+        Changed();
+    }, cancellationToken);
+
+    public Task EnableAsync(string pluginId, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        if (app.Host.Find(pluginId) != null)
+        {
+            return;
+        }
+        var manifest = app.PluginSet.Disabled.FirstOrDefault(plugin => plugin.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase))
+            ?? throw Errors.NotFound($"The plugin {pluginId} isn't turned off");
+        var disabled = await app.LoadDisabledAsync(cancellationToken).ConfigureAwait(false);
+        await app.SaveDisabledAsync(disabled.Where(id => !id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
+        await app.Runtime.LoadAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
+        Changed();
+    }, cancellationToken);
+
+    public Task DisableAsync(string pluginId, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        CheckNotBuiltIn(pluginId);
+        var set = app.PluginSet;
+        if (set.Disabled.Any(plugin => plugin.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+        string id;
+        if (app.Host.Find(pluginId) is { } loaded)
+        {
+            id = loaded.Manifest.Id;
+            await UnloadAsync(id, disable: true, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            // One that failed to load is turned off too, so it stops trying
+            id = set.Failures.FirstOrDefault(failure => failure.Manifest?.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase) == true)?.Manifest!.Id
+                ?? throw Errors.NotFound($"The plugin {pluginId} isn't installed");
+            app.Host.Disable(id);
+        }
+        var disabled = await app.LoadDisabledAsync(cancellationToken).ConfigureAwait(false);
+        await app.SaveDisabledAsync([.. disabled.Where(known => !known.Equals(id, StringComparison.OrdinalIgnoreCase)), id], cancellationToken).ConfigureAwait(false);
+        Changed();
     }, cancellationToken);
 
     public Task<IReadOnlyList<SettingValue>> GetSettingsAsync(string pluginId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
@@ -77,12 +152,52 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         app.Events.Publish(new PluginsChanged { Time = app.Now });
     }, cancellationToken);
 
+    private async Task UnloadAsync(string id, bool disable, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await app.Runtime.UnloadAsync(id, disable, cancellationToken).ConfigureAwait(false);
+        }
+        catch (PluginInUseException ex)
+        {
+            throw InUse(app.Host.Find(id)?.Manifest.Name ?? id, ex.Jobs);
+        }
+    }
+
+    private void CheckNotInUse(LoadedPlugin plugin)
+    {
+        var jobs = app.Runtime.JobsUsing(plugin.Manifest.Id);
+        if (jobs.Count > 0)
+        {
+            throw InUse(plugin.Manifest.Name, jobs);
+        }
+    }
+
+    private static NaqelException InUse(string name, IReadOnlyList<JobInfo> jobs)
+    {
+        var named = string.Join(", ", jobs.Take(3).Select(job => job.Reference.OriginalString));
+        var more = jobs.Count > 3 ? $" and {jobs.Count - 3} more" : "";
+        var count = jobs.Count == 1 ? "a running job" : $"{jobs.Count} running jobs";
+        return new NaqelException(NaqelErrorCode.InvalidState,
+            $"{name} is used by {count} ({named}{more}). Pause them or wait until they finish, then try again.");
+    }
+
+    // The plugins changed, and with them maybe the storage kinds the locations use
+    private void Changed()
+    {
+        app.Events.Publish(new PluginsChanged { Time = app.Now });
+        if (app.RefreshLocations())
+        {
+            app.Events.Publish(new LocationsChanged { Time = app.Now });
+        }
+    }
+
     private LoadedPlugin Loaded(string pluginId) =>
         app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id == pluginId) ?? throw Errors.NotFound($"The plugin {pluginId} isn't loaded");
 
     private void CheckNotBuiltIn(string pluginId)
     {
-        if (app.PluginSet.Plugins.Any(plugin => plugin.Manifest.Id == pluginId && plugin.Directory == null))
+        if (app.PluginSet.Plugins.Any(plugin => plugin.Manifest.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase) && plugin.Directory == null))
         {
             throw Errors.Invalid($"{pluginId} is built into Naqel");
         }

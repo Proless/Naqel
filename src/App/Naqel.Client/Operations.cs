@@ -84,6 +84,12 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"plugins/{Segment(pluginId)}", cancellationToken);
 
+    public Task EnableAsync(string pluginId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"plugins/{Segment(pluginId)}/enable", cancellationToken);
+
+    public Task DisableAsync(string pluginId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"plugins/{Segment(pluginId)}/disable", cancellationToken);
+
     public Task<IReadOnlyList<SettingValue>> GetSettingsAsync(string pluginId, CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<SettingValue>>($"plugins/{Segment(pluginId)}/settings", cancellationToken);
 

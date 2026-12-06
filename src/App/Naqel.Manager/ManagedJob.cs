@@ -11,7 +11,7 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     public JobInfo Info { get; set; } = info;
 
     /// <summary>The engine that runs the job, or <c>null</c> when it isn't available.</summary>
-    public ITransferEngine? Engine { get; } = engine;
+    public ITransferEngine? Engine { get; set; } = engine;
 
     /// <summary>The engine's job, once the engine started or reattached it.</summary>
     public IEngineJob? EngineJob { get; set; }

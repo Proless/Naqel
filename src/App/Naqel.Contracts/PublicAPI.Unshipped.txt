@@ -1,1 +1,4 @@
 #nullable enable
+Naqel.Contracts.IPluginOperations.DisableAsync(string! pluginId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IPluginOperations.EnableAsync(string! pluginId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.PluginStatus.Disabled = 3 -> Naqel.Contracts.PluginStatus

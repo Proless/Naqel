@@ -626,4 +626,58 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     #endregion
+
+    #region Engines, observers and steps while the manager runs
+
+    [Fact]
+    public async Task An_engine_with_a_running_job_cant_be_removed_and_a_removed_one_takes_its_jobs_back_when_added_again()
+    {
+        var engine = new FakeEngine("plugin", "fake");
+        var manager = await StartAsync(Options(new FakeEngine("own", "own")));
+        await manager.AddEngineAsync(engine, Token);
+        var job = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+
+        var refused = await Assert.ThrowsAsync<PluginInUseException>(() => manager.RemoveEngineAsync("plugin", Token));
+        await manager.PauseAsync(job.Id, Token);
+        await manager.RemoveEngineAsync("plugin", Token);
+        var stuck = await Assert.ThrowsAsync<InvalidOperationException>(() => manager.ResumeAsync(job.Id, Token));
+        var unhandled = await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(Link(2), Destination, cancellationToken: Token));
+        await manager.AddEngineAsync(engine, Token);
+        await manager.ResumeAsync(job.Id, Token);
+
+        Assert.Equal([job.Id], refused.Jobs.Select(running => running.Id));
+        Assert.Contains("plugin", stuck.Message, StringComparison.Ordinal);
+        Assert.Equal(TransferErrorKind.Unsupported, unhandled.Kind);
+        Assert.Equal(["plugin", "own"], manager.Engines.Select(known => known.Name));
+        await StateAsync(manager, job.Id, JobState.Transferring);
+        Assert.Equal((1, 1), (engine.Job(job.Id).Attached, engine.Job(job.Id).Resumes));
+    }
+
+    [Fact]
+    public async Task An_observer_and_a_step_added_while_the_manager_runs_take_part_until_theyre_removed()
+    {
+        var engine = new FakeEngine();
+        var manager = await StartAsync(Options(engine));
+        var observer = new RecordingObserver();
+        var step = new RecordingStep("added");
+
+        await manager.AddObserverAsync(observer, Token);
+        manager.AddCompletionStep(step);
+        var first = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        engine.Job(first.Id).Complete();
+        await StateAsync(manager, first.Id, JobState.Completed);
+        await EventuallyAsync(() => observer.Events.Any(seen => seen.Kind == JobEventKind.Completed), "the observer heard the job complete");
+        await manager.RemoveObserverAsync(observer, Token);
+        manager.RemoveCompletionStep(step);
+        var heard = observer.Events.Count;
+        var second = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+        engine.Job(second.Id).Complete();
+        await StateAsync(manager, second.Id, JobState.Completed);
+
+        Assert.Equal(1, step.Runs);
+        Assert.Equal(heard, observer.Events.Count);
+    }
+
+    #endregion
 }

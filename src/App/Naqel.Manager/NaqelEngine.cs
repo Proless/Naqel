@@ -29,6 +29,8 @@ public sealed class NaqelEngine : ITransferEngine
 
     private readonly ConcurrentDictionary<string, NaqelJob> _jobs = new();
     private readonly BandwidthLimiter _limiter = new(0);
+    private volatile ISourceResolver[] _sources;
+    private volatile ITargetResolver[] _targets;
     private IEngineHost? _host;
 
     /// <summary>
@@ -37,8 +39,8 @@ public sealed class NaqelEngine : ITransferEngine
     public NaqelEngine(NaqelEngineOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        SourceResolvers = [.. options.SourceResolvers];
-        TargetResolvers = [.. options.TargetResolvers];
+        _sources = [.. options.SourceResolvers];
+        _targets = [.. options.TargetResolvers];
         TransferOptions = options.TransferOptions ?? throw new ArgumentException("The engine needs transfer options", nameof(options));
         Client = new TransferClient(TransferOptions, _limiter);
     }
@@ -49,15 +51,40 @@ public sealed class NaqelEngine : ITransferEngine
     /// <inheritdoc />
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true };
 
-    internal IReadOnlyList<ISourceResolver> SourceResolvers { get; }
+    /// <summary>
+    /// The source resolvers, in the order the engine asks them.
+    /// </summary>
+    public IReadOnlyList<ISourceResolver> SourceResolvers => _sources;
 
-    internal IReadOnlyList<ITargetResolver> TargetResolvers { get; }
+    /// <summary>
+    /// The target resolvers, in the order the engine asks them.
+    /// </summary>
+    public IReadOnlyList<ITargetResolver> TargetResolvers => _targets;
 
     internal TransferOptions TransferOptions { get; }
 
     internal TransferClient Client { get; }
 
     internal IEngineHost Host => _host ?? throw new InvalidOperationException("The engine hasn't started");
+
+    /// <summary>
+    /// Replaces the resolvers while the engine runs, such as when a plugin loads or unloads. Jobs that start after use
+    /// the new ones; a job resolving meanwhile goes on with those it began with.
+    /// </summary>
+    public void SetResolvers(IEnumerable<ISourceResolver> sources, IEnumerable<ITargetResolver> targets)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(targets);
+        _sources = [.. sources];
+        _targets = [.. targets];
+    }
+
+    /// <summary>
+    /// The plugins a job's current or last run used: those whose resolvers resolved its reference or destination, and
+    /// whose code made its sources, targets and storages (see <see cref="PluginHost.OwnerOf"/>).
+    /// </summary>
+    public IReadOnlyCollection<string> PluginsUsedBy(string jobId) =>
+        _jobs.TryGetValue(jobId, out var job) ? job.UsedPlugins : [];
 
     /// <inheritdoc />
     public bool CanHandle(Uri reference) => reference != null && SourceResolvers.Any(resolver => resolver.CanResolve(reference));

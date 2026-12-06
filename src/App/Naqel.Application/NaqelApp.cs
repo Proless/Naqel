@@ -28,7 +28,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private readonly Lock _lock = new();
     private JobManager? _manager;
     private PluginHost? _host;
-    private PluginSet? _set;
+    private PluginRuntime? _runtime;
     private PluginCatalog? _catalog;
     private NaqelSettings _settings = new();
     private List<LocationEntry> _locationEntries = [];
@@ -77,7 +77,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal PluginHost Host => _host ?? throw new InvalidOperationException("Naqel didn't start");
 
-    internal PluginSet PluginSet => _set ?? throw new InvalidOperationException("Naqel didn't start");
+    internal PluginSet PluginSet => Host.Current;
+
+    internal PluginRuntime Runtime => _runtime ?? throw new InvalidOperationException("Naqel didn't start");
 
     internal StorageLocations StorageLocations { get; } = new();
 
@@ -241,11 +243,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             _host.AddBuiltIn(builtIn.Id, builtIn.Register);
         }
-        _set = await _host.LoadAsync(cancellationToken).ConfigureAwait(false);
-        await RestoreLocationsAsync(cancellationToken).ConfigureAwait(false);
+        var set = await _host.LoadAsync(await LoadDisabledAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        SetLocationEntries([.. (await Database.LoadLocationsAsync(cancellationToken).ConfigureAwait(false)).Select(stored => new LocationEntry(stored, Problem: null))]);
+        RefreshLocations();
 
         var engineOptions = new NaqelEngineOptions();
-        _set.ApplyTo(engineOptions);
+        set.ApplyTo(engineOptions);
         var managerOptions = new JobManagerOptions
         {
             Store = Database.Jobs,
@@ -254,15 +257,17 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             MaxActiveJobs = _settings.MaxActiveJobs,
             TimeProvider = _options.TimeProvider
         };
-        managerOptions.Engines.Add(new NaqelEngine(engineOptions));
+        var engine = new NaqelEngine(engineOptions);
+        managerOptions.Engines.Add(engine);
         managerOptions.Observers.Add(new EventRelay(Events));
-        _set.ApplyTo(managerOptions);
+        set.ApplyTo(managerOptions);
 
         _manager = new JobManager(managerOptions);
         _manager.Interactions.Asked += question => Events.Publish(new InteractionAsked { Time = Now, Interaction = InteractionOperations.ToInfo(question) });
         _manager.Interactions.Ended += question => Events.Publish(new InteractionEnded { Time = Now, InteractionId = question.Id });
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         _host.Bind(_manager.Accounts);
+        _runtime = new PluginRuntime(_host, _manager, engine);
         if (_settings.MaxBytesPerSecond > 0)
         {
             await _manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = _settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
@@ -321,14 +326,25 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         return settings;
     }
 
-    // A location whose kind no plugin offers any more, or whose storage can't be made, stays kept and listed, and
-    // works again once its plugin is back
-    private async Task RestoreLocationsAsync(CancellationToken cancellationToken)
+    // Makes each location's storage through the plugin that offers its kind now: as Naqel starts, and whenever a plugin
+    // loads or unloads. A location whose kind no plugin offers, or whose storage can't be made, stays kept and listed,
+    // and works again once its plugin is back. Says whether a location changed.
+    internal bool RefreshLocations()
     {
+        var kinds = PluginSet.StorageKinds;
+        var changed = false;
         var entries = new List<LocationEntry>();
-        foreach (var stored in await Database.LoadLocationsAsync(cancellationToken).ConfigureAwait(false))
+        foreach (var entry in LocationEntries)
         {
-            var kind = PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == stored.Kind);
+            var stored = entry.Stored;
+            var kind = kinds.FirstOrDefault(kind => kind.Kind == stored.Kind);
+            if (kind != null && kind == entry.Kind)
+            {
+                entries.Add(entry);
+                continue;
+            }
+            changed = true;
+            StorageLocations.Remove(stored.Name);
             if (kind == null)
             {
                 entries.Add(new LocationEntry(stored, $"No plugin offers storage of the kind {stored.Kind}"));
@@ -337,7 +353,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             try
             {
                 StorageLocations.Add(stored.Name, kind.Create(LocationOperations.AllSettings(stored)), stored.Mode);
-                entries.Add(new LocationEntry(stored, Problem: null));
+                entries.Add(new LocationEntry(stored, Problem: null, kind));
             }
 #pragma warning disable CA1031 // A plugin's storage can fail in any way; the location is listed with why
             catch (Exception ex)
@@ -347,7 +363,18 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             }
         }
         SetLocationEntries(entries);
+        return changed;
     }
+
+    // The plugins the user turned off
+    internal async Task<IReadOnlyList<string>> LoadDisabledAsync(CancellationToken cancellationToken)
+    {
+        var values = await Database.Settings.GetAllAsync(SettingsScope, cancellationToken).ConfigureAwait(false);
+        return values.TryGetValue("disabledPlugins", out var text) && JsonSerializer.Deserialize<List<string>>(text) is { } list ? list : [];
+    }
+
+    internal async Task SaveDisabledAsync(IEnumerable<string> disabled, CancellationToken cancellationToken) =>
+        await Database.Settings.SetAsync(SettingsScope, "disabledPlugins", JsonSerializer.Serialize(disabled.Order(StringComparer.Ordinal).ToList()), secret: false, cancellationToken).ConfigureAwait(false);
 
     // A few times a second, the progress of the jobs that moved since the last report
     private async Task ReportProgressAsync()
@@ -403,6 +430,6 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 }
 
 /// <summary>
-/// A storage location as kept, and why it isn't available, if it isn't.
+/// A storage location as kept, and why it isn't available, if it isn't, or the kind its storage was made with.
 /// </summary>
-internal sealed record LocationEntry(StoredLocation Stored, string? Problem);
+internal sealed record LocationEntry(StoredLocation Stored, string? Problem, StorageKind? Kind = null);

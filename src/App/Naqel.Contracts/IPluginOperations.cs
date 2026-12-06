@@ -3,13 +3,14 @@ using Naqel.Plugins;
 namespace Naqel.Contracts;
 
 /// <summary>
-/// Plugins: those loaded, the catalog that installs more, and their settings. Installing and removing take effect
-/// when Naqel starts next.
+/// Plugins: those loaded, the catalog that installs more, and their settings. Installing, updating, removing and turning
+/// plugins off and on take effect at once; only a plugin whose files stay in use, such as a native library, changes
+/// when Naqel starts next. A plugin a running job uses can't be taken away until the job stops running.
 /// </summary>
 public interface IPluginOperations
 {
     /// <summary>
-    /// The plugins: those loaded, those that failed to load, and those waiting to be installed.
+    /// The plugins: those loaded, those turned off, those that failed to load, and those waiting for the next start.
     /// </summary>
     Task<IReadOnlyList<PluginInfo>> ListAsync(CancellationToken cancellationToken = default);
 
@@ -19,17 +20,33 @@ public interface IPluginOperations
     Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Installs a plugin from the catalog, or updates it, on the next start.
+    /// Installs a plugin from the catalog and loads it, or updates it. A plugin that's turned off stays off.
     /// </summary>
     /// <param name="pluginId">The plugin's id</param>
     /// <param name="version">The version, or <c>null</c> for the newest built for this Naqel</param>
     /// <param name="cancellationToken">Stops installing</param>
+    /// <exception cref="NaqelException">Running jobs use the plugin, which the message names
+    /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
     Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Removes a plugin on the next start.
+    /// Unloads a plugin and removes it. Its data folder, settings and accounts stay, for when it's installed again.
     /// </summary>
+    /// <exception cref="NaqelException">Running jobs use the plugin, which the message names
+    /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
     Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Turns a plugin that's turned off on again, and loads it.
+    /// </summary>
+    Task EnableAsync(string pluginId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Turns a plugin off: it's unloaded and stays installed, with its settings and accounts, until turned on.
+    /// </summary>
+    /// <exception cref="NaqelException">Running jobs use the plugin, which the message names
+    /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
+    Task DisableAsync(string pluginId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// A loaded plugin's settings, with their values. Secret values aren't shown, only whether they're set.
@@ -67,10 +84,10 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// <summary>Why it didn't load, or <c>null</c>.</summary>
     public string? Problem { get; init; }
 
-    /// <summary>The version it's updated to on the next start, or <c>null</c>.</summary>
+    /// <summary>The version it's updated to on the next start, as its files are in use, or <c>null</c>.</summary>
     public string? PendingVersion { get; init; }
 
-    /// <summary>Whether it's removed on the next start.</summary>
+    /// <summary>Whether it's removed on the next start, as its files are in use.</summary>
     public bool PendingRemoval { get; init; }
 }
 
@@ -85,8 +102,11 @@ public enum PluginStatus
     /// <summary>It didn't load; <see cref="PluginInfo.Problem"/> says why.</summary>
     Failed,
 
-    /// <summary>Installed since Naqel started, and loaded on the next start.</summary>
-    Pending
+    /// <summary>Installed, and loaded on the next start, as the files of an earlier version are in use.</summary>
+    Pending,
+
+    /// <summary>Turned off by the user: installed, and loaded once turned on.</summary>
+    Disabled
 }
 
 /// <summary>
