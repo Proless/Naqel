@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.Media.Imaging;
 using Naqel.Application;
+using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Desktop.Integration;
 using Naqel.Server;
@@ -12,9 +13,9 @@ using Naqel.Server;
 namespace Naqel.Desktop;
 
 /// <summary>
-/// The app: starts Naqel on its data folder and serves it to the window, which shows the web UI, and keeps a tray
-/// icon, so closing the window hides it while the jobs go on. Links another start of Naqel hands over open in the
-/// window.
+/// The app: starts Naqel on its data folder and serves it to the window, which shows the web UI, this computer's or a
+/// server's, and keeps a tray icon, so closing the window hides it while the jobs go on. Links another start of Naqel
+/// hands over open in the window.
 /// </summary>
 // Avalonia never disposes the application; QuitAsync stops what it holds before the app ends
 #pragma warning disable CA1001
@@ -27,6 +28,7 @@ internal sealed partial class App : Avalonia.Application
     private DesktopServer? _server;
     private DesktopBridge? _bridge;
     private DesktopEvents? _events;
+    private IKeyStore? _keys;
     private bool _quitting;
 
     /// <summary>What <see cref="Program"/> started the app with; the tests leave it unset.</summary>
@@ -92,6 +94,12 @@ internal sealed partial class App : Avalonia.Application
             }));
             _events.Start();
             _window.Open(_server, _bridge, command.DataDirectory, services.OpenUrlAsync);
+            // This computer's Naqel or one of the servers, whichever was shown last (ADR-0020)
+            _keys = await KeyStores.OpenAsync(command.DataDirectory).ConfigureAwait(true);
+            var connections = new ConnectionStore(command.DataDirectory);
+            var server = _server;
+            _window.Switcher = new ConnectionSwitcher(new ServerConnector(connections, _keys), connections, (server.Address, server.NewSignInAddress), _window);
+            await _window.Switcher.StartAsync().ConfigureAwait(true);
             if (command.Links.Count > 0)
             {
                 await _bridge.HandOverAsync(command.Links).ConfigureAwait(true);
@@ -176,6 +184,7 @@ internal sealed partial class App : Avalonia.Application
         {
             await _server.DisposeAsync().ConfigureAwait(true);
         }
+        (_keys as IDisposable)?.Dispose();
         if (_naqel != null)
         {
             await _naqel.DisposeAsync().ConfigureAwait(true);
