@@ -1,7 +1,7 @@
 # Builds and tests every push and pull request on Linux and Windows, for every target framework, checks, tests and
 # builds the web UI, packs the NuGet packages, and builds and checks the server's Docker image, web UI included.
-# Pushing a tag such as v0.1.0-preview.1 also publishes them to nuget.org, which needs a NUGET_API_KEY secret, and the
-# server's image to ghcr.io, which needs nothing more.
+# Pushing a tag such as v0.1.0-preview.1 also publishes them to nuget.org, through trusted publishing with no stored
+# key, and the server's image to ghcr.io, which needs nothing more.
 name: CI
 
 on:
@@ -175,6 +175,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: nuget
+    # nuget.org's trusted publishing: GitHub's token for this job is traded for a key that lasts an hour, which only
+    # works for the repository, workflow and environment that nuget.org's policy names
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - uses: actions/download-artifact@v4
@@ -186,6 +191,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # Just before the push, since the key expires; the user is the owner of nuget.org's policy, by profile name
+      - name: Sign in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: Proless
+
       # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server
       - name: Publish to nuget.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
