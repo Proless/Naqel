@@ -14,13 +14,15 @@ internal sealed class ProgressReporter : IDisposable
     private readonly IProgress<TransferProgress> _progress;
     private readonly PeriodicTimer _timer;
     private readonly Func<TransferProgress> _snapshot;
+    private readonly Func<TransferProgress?> _unshownRetry;
     private Task _loop = Task.CompletedTask;
 
-    public ProgressReporter(IProgress<TransferProgress> progress, TimeSpan interval, Func<TransferProgress> snapshot)
+    public ProgressReporter(IProgress<TransferProgress> progress, TimeSpan interval, Func<TransferProgress> snapshot, Func<TransferProgress?> unshownRetry)
     {
         _progress = progress;
         _timer = new PeriodicTimer(interval);
         _snapshot = snapshot;
+        _unshownRetry = unshownRetry;
     }
 
     /// <summary>
@@ -61,9 +63,17 @@ internal sealed class ProgressReporter : IDisposable
     public void Dispose() => _timer.Dispose();
 
     /// <summary>
-    /// Reports once more, after <see cref="StopAsync"/>. An exception from the caller's handler surfaces unchanged.
+    /// Reports once more, after <see cref="StopAsync"/>: first a retry no timed report showed, if there was one, then
+    /// the final state. An exception from the caller's handler surfaces unchanged.
     /// </summary>
-    public void ReportNow() => _progress.Report(_snapshot());
+    public void ReportNow()
+    {
+        if (_unshownRetry() is { } retry)
+        {
+            _progress.Report(retry);
+        }
+        _progress.Report(_snapshot());
+    }
 }
 
 /// <summary>

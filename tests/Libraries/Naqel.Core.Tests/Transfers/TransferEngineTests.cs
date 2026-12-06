@@ -1055,6 +1055,46 @@ public sealed class TransferEngineTests
     }
 
     [Fact]
+    public async Task A_retry_shows_in_progress_even_when_no_timed_report_came_while_it_waited()
+    {
+        // The handler is busy for the whole retry, as the reports are when the thread pool has no thread to spare
+        var reports = new List<TransferProgress>();
+        var busy = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var progress = new SynchronousProgress(report =>
+        {
+            lock (reports)
+            {
+                reports.Add(report);
+            }
+            if (busy.TrySetResult(true))
+            {
+                Thread.Sleep(600);
+            }
+        });
+        var source = new MemorySource(Content(1_000))
+        {
+            OnOpen = async (index, _, _) =>
+            {
+                if (index == 0)
+                {
+                    await busy.Task;
+                    throw Broken();
+                }
+            }
+        };
+        var options = Options with { Retry = Options.Retry with { InitialDelay = TimeSpan.FromMilliseconds(200) } };
+
+        await RunAsync(source, new MemoryTarget(), options, progress);
+
+        var states = reports.Select(report => report.State).ToList();
+        var retrying = Assert.Single(reports, report => report.State == TransferState.Retrying);
+        Assert.Equal(TransferErrorKind.Network, Assert.IsType<TransferException>(retrying.LastError).Kind);
+        // Late, but in order: before the final report
+        Assert.Equal(TransferState.Completed, states[^1]);
+        Assert.True(states.IndexOf(TransferState.Retrying) < states.Count - 1);
+    }
+
+    [Fact]
     public async Task An_exception_from_the_progress_handler_ends_the_transfer_unchanged()
     {
         var bug = new InvalidOperationException("A bug in the progress handler");

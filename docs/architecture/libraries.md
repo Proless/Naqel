@@ -387,7 +387,7 @@ public sealed class TransferProgress
 }
 ```
 
-Progress is reported from a timer every `ProgressInterval` (default 100 ms), and once more when the transfer ends, however it ends: `Completed`, `Failed` (with the error in `LastError`) or `Canceled`; never on every buffer read. A handler that throws on the final report of a failed transfer can't replace the transfer's error. The engine calls `IProgress<T>.Report` directly. It doesn't marshal to a UI thread; `Progress<T>` already does that when the caller wants it. Because reports come from the timer, the caller's handler never runs inside a read: when it throws, the transfer stops and `RunAsync` throws that exception unchanged, without retrying.
+Progress is reported from a timer every `ProgressInterval` (default 100 ms), and once more when the transfer ends, however it ends: `Completed`, `Failed` (with the error in `LastError`) or `Canceled`; never on every buffer read. Every retry shows as `Retrying`, with its error, in at least one report: a timed report that comes after a retry ended, because the timer was late, still shows it, and a retry no report showed before the transfer ended gets one of its own just before the final report. A handler that throws on the final report of a failed transfer can't replace the transfer's error. The engine calls `IProgress<T>.Report` directly. It doesn't marshal to a UI thread; `Progress<T>` already does that when the caller wants it. Because reports come from the timer, the caller's handler never runs inside a read: when it throws, the transfer stops and `RunAsync` throws that exception unchanged, without retrying.
 
 ## 6. The public API
 
@@ -750,6 +750,7 @@ Besides the contracts above, these behaviors each have a test:
 10. Content without a version is never spliced from separate reads unless a checksum will catch it.
 11. A target that isn't `RepeatableWrites` never gets a part again after it read all of it.
 12. A checkpoint only continues the same content: a different identity, version or length starts over, and so does a resume token that doesn't belong to the target.
+13. Every retry shows as `Retrying`, with its error, in at least one progress report, however late the reports come.
 
 Property-based tests (with CsCheck) check the engine's guarantees on generated cases rather than examples: transfers with random content, connections, capabilities, retry budgets and faults on any attempt either commit exactly the content or fail only because of an injected fault and commit nothing; a target that isn't `RepeatableWrites` never gets a part twice; checkpoints count only kept bytes and continue to exactly the content; and transfers canceled at random moments end promptly and dispose every stream and session. Bugs planted in the engine make these properties fail, which shows they test something. Damaged checkpoint text, file names from servers and the part planner are fuzzed the same way. `tests/Libraries/Naqel.Soak` runs the library against real servers on .NET 10 and .NET Framework 4.8, which catches what no fake server shows, such as .NET Framework limiting a client to two connections per server (see [7.2](#72-target-frameworks)).
 

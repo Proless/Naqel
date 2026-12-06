@@ -30,6 +30,9 @@ internal sealed class RunState
     private long _resumed;
     private int _retries;
     private int _retryingParts;
+    // Retries started, and how many of them a report has shown, so each shows in one even when none came while it waited
+    private int _retriesStarted;
+    private int _retriesShown;
     private int _activeParts;
     private int _completedParts;
     private int _totalParts;
@@ -242,6 +245,7 @@ internal sealed class RunState
         Interlocked.Increment(ref _retries);
         Volatile.Write(ref _lastError, error);
         Interlocked.Increment(ref _retryingParts);
+        Interlocked.Increment(ref _retriesStarted);
     }
 
     public void RetryEnded() => Interlocked.Decrement(ref _retryingParts);
@@ -388,13 +392,42 @@ internal sealed class RunState
         _hash = null;
     }
 
+    /// <summary>
+    /// The progress as it is now. It's retrying while a part waits to retry, or when a retry started since the last
+    /// snapshot that showed one, so a report that comes late still shows it. Called by one reporter at a time.
+    /// </summary>
     public TransferProgress Snapshot()
+    {
+        var state = _state;
+        var ended = state is TransferState.Completed or TransferState.Failed or TransferState.Canceled;
+        var started = Volatile.Read(ref _retriesStarted);
+        var retrying = !ended && (Volatile.Read(ref _retryingParts) > 0 || started != Volatile.Read(ref _retriesShown));
+        if (retrying)
+        {
+            Volatile.Write(ref _retriesShown, started);
+        }
+        return Build(state, retrying);
+    }
+
+    /// <summary>
+    /// A report of a retry no snapshot showed, for a transfer that ended before one could, or <c>null</c>. Goes before
+    /// the final report.
+    /// </summary>
+    public TransferProgress? UnshownRetry()
+    {
+        var started = Volatile.Read(ref _retriesStarted);
+        if (started == Volatile.Read(ref _retriesShown))
+        {
+            return null;
+        }
+        Volatile.Write(ref _retriesShown, started);
+        return Build(_state, retrying: true);
+    }
+
+    private TransferProgress Build(TransferState state, bool retrying)
     {
         var elapsed = Clock.Elapsed;
         var transferred = Transferred;
-        var state = _state;
-        var ended = state is TransferState.Completed or TransferState.Failed or TransferState.Canceled;
-        var retrying = Volatile.Read(ref _retryingParts) > 0 && !ended;
         return new TransferProgress(
             retrying ? TransferState.Retrying : state,
             transferred,

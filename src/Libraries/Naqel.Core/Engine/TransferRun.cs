@@ -195,7 +195,7 @@ internal sealed class TransferRun
     private async Task<TransferResult> RunCoreAsync(CancellationToken cancellationToken)
     {
         using var transfer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        using var reporter = _progress == null ? null : new ProgressReporter(_progress, _options.ProgressInterval, _state.Snapshot);
+        using var reporter = _progress == null ? null : new ProgressReporter(_progress, _options.ProgressInterval, _state.Snapshot, _state.UnshownRetry);
 
         _state.Clock.Start();
         reporter?.Start(ex =>

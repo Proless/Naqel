@@ -2,6 +2,12 @@
 
 All notable changes to the Naqel packages. The packages are released together and share one version.
 
+## Unreleased
+
+### Naqel.Core
+
+- Every retry shows in progress as `Retrying`, with its error, in at least one report, even when the reports come late, such as while the thread pool is busy, or the transfer ends before the next one.
+
 ## 0.1.0-preview.1 - 2026-12-06
 
 The first release: transfers from a source to a target through one shared engine, for files, streams and HTTP. The API may still change before 1.0.
