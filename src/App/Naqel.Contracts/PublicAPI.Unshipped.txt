@@ -2,3 +2,26 @@
 Naqel.Contracts.IPluginOperations.DisableAsync(string! pluginId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Naqel.Contracts.IPluginOperations.EnableAsync(string! pluginId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Naqel.Contracts.PluginStatus.Disabled = 3 -> Naqel.Contracts.PluginStatus
+Naqel.Contracts.ILocationOperations.BrowseAsync(string! name, string! path = "", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.LocationItem!>!>!
+Naqel.Contracts.LocationItem
+Naqel.Contracts.LocationItem.IsFolder.get -> bool
+Naqel.Contracts.LocationItem.IsFolder.init -> void
+Naqel.Contracts.LocationItem.LocationItem(string! Name, string! Path, bool IsFolder, System.Uri! Uri) -> void
+Naqel.Contracts.LocationItem.Modified.get -> System.DateTimeOffset?
+Naqel.Contracts.LocationItem.Modified.init -> void
+Naqel.Contracts.LocationItem.Name.get -> string!
+Naqel.Contracts.LocationItem.Name.init -> void
+Naqel.Contracts.LocationItem.Path.get -> string!
+Naqel.Contracts.LocationItem.Path.init -> void
+Naqel.Contracts.LocationItem.Size.get -> long?
+Naqel.Contracts.LocationItem.Size.init -> void
+Naqel.Contracts.LocationItem.Uri.get -> System.Uri!
+Naqel.Contracts.LocationItem.Uri.init -> void
+Naqel.Contracts.LocationItem.<Clone>$() -> Naqel.Contracts.LocationItem!
+Naqel.Contracts.LocationItem.Deconstruct(out string! Name, out string! Path, out bool IsFolder, out System.Uri! Uri) -> void
+Naqel.Contracts.LocationItem.Equals(Naqel.Contracts.LocationItem? other) -> bool
+override Naqel.Contracts.LocationItem.Equals(object? obj) -> bool
+override Naqel.Contracts.LocationItem.GetHashCode() -> int
+override Naqel.Contracts.LocationItem.ToString() -> string!
+static Naqel.Contracts.LocationItem.operator !=(Naqel.Contracts.LocationItem? left, Naqel.Contracts.LocationItem? right) -> bool
+static Naqel.Contracts.LocationItem.operator ==(Naqel.Contracts.LocationItem? left, Naqel.Contracts.LocationItem? right) -> bool

@@ -1,0 +1,131 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { NaqelError } from '../../api/client'
+import type { PickedItem } from '../../lib/files'
+import { bytes } from '../../lib/format'
+import type { LocationItem } from '../../lib/locations'
+import { useLocations } from '../../stores/locations'
+
+// What's in a storage location, a folder at a time, to pick files and folders from: a folder's name opens it, its
+// box picks it whole, and the path above goes back up
+const props = defineProps<{ location: string; picked: ReadonlySet<string> }>()
+const emit = defineEmits<{ toggle: [item: PickedItem, picked: boolean] }>()
+const locations = useLocations()
+
+const path = ref('')
+const items = ref<LocationItem[] | null>(null)
+const problem = ref<string | null>(null)
+
+async function open(folder: string): Promise<void> {
+  path.value = folder
+  items.value = null
+  problem.value = null
+  try {
+    items.value = await locations.browse(props.location, folder)
+  } catch (error) {
+    problem.value = error instanceof NaqelError ? error.message : String(error)
+  }
+}
+watch(() => props.location, () => void open(''), { immediate: true })
+
+const trail = (folder: string) => {
+  const parts = folder ? folder.split('/') : []
+  return [{ label: props.location, path: '' }, ...parts.map((part, i) => ({ label: part, path: parts.slice(0, i + 1).join('/') }))]
+}
+</script>
+
+<template>
+  <div class="browser" data-testid="location-browser">
+    <nav class="browser__trail" aria-label="Folder">
+      <template v-for="(step, i) in trail(path)" :key="step.path">
+        <span v-if="i > 0" aria-hidden="true" class="browser__separator">/</span>
+        <UButton v-if="i < trail(path).length - 1" variant="link" color="neutral" size="xs" class="p-0" @click="open(step.path)">{{ step.label }}</UButton>
+        <span v-else class="browser__here" aria-current="location">{{ step.label }}</span>
+      </template>
+    </nav>
+    <p v-if="problem" class="browser__problem" role="alert">{{ problem }}</p>
+    <div v-else-if="items === null" class="browser__rows" aria-busy="true">
+      <USkeleton v-for="n in 3" :key="n" class="h-6 m-2" />
+    </div>
+    <p v-else-if="items.length === 0" class="browser__empty">This folder is empty.</p>
+    <ul v-else class="browser__rows" :aria-label="`In ${path || location}`">
+      <li v-for="item in items" :key="item.path" class="browser__row" :data-item="item.path">
+        <UCheckbox
+          :model-value="picked.has(item.uri)"
+          :aria-label="`Pick ${item.name}`"
+          @update:model-value="(value) => emit('toggle', { name: item.name, uri: item.uri, isFolder: item.isFolder }, value === true)"
+        />
+        <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" class="browser__icon" aria-hidden="true" />
+        <UButton v-if="item.isFolder" variant="link" color="neutral" class="browser__name p-0" @click="open(item.path)">{{ item.name }}</UButton>
+        <span v-else class="browser__name">{{ item.name }}</span>
+        <span v-if="item.size !== null" class="browser__size tabular">{{ bytes(item.size) }}</span>
+      </li>
+    </ul>
+  </div>
+</template>
+
+<style scoped>
+.browser {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.browser__trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  font-size: var(--text-xs);
+}
+.browser__separator {
+  color: var(--color-text-muted);
+}
+.browser__here {
+  font-weight: var(--weight-semibold);
+}
+.browser__rows {
+  max-height: 14rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.browser__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+.browser__row + .browser__row {
+  border-top: 1px solid var(--color-border);
+}
+.browser__icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+.browser__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.browser__size {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+.browser__problem,
+.browser__empty {
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+}
+.browser__problem {
+  color: var(--color-danger);
+}
+.browser__empty {
+  color: var(--color-text-muted);
+}
+</style>

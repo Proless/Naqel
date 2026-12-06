@@ -12,6 +12,9 @@ internal interface IBridgeHost
     /// <summary>Lets the user pick a folder of this computer; its full path, or <c>null</c> when none was picked.</summary>
     Task<string?> PickFolderAsync(string title);
 
+    /// <summary>Lets the user pick files of this computer; their full paths, none when none were picked.</summary>
+    Task<IReadOnlyList<string>> PickFilesAsync(string title);
+
     /// <summary>Starting with the system and opening magnet links and torrent files, or <c>null</c> where it can't.</summary>
     IDesktopIntegration? Integration { get; }
 }
@@ -76,6 +79,10 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScri
                     var title = message.TryGetProperty("title", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString()! : "Choose a folder";
                     result = await host.PickFolderAsync(title).ConfigureAwait(true) is { } path ? new PickedFolder(path, FolderUri(path)) : null;
                     break;
+                case "pickFiles":
+                    var heading = message.TryGetProperty("title", out var words) && words.ValueKind == JsonValueKind.String ? words.GetString()! : "Choose files";
+                    result = (await host.PickFilesAsync(heading).ConfigureAwait(true)).Select(file => new PickedFile(file, Path.GetFileName(file), FileUri(file))).ToList();
+                    break;
                 case "desktopOptions":
                     result = Options();
                     break;
@@ -96,6 +103,10 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScri
             await runScript(Call("answer", answered, result, error)).ConfigureAwait(true);
         }
     }
+
+    /// <summary>A file as a job reads it: a <c>file:</c> link.</summary>
+    public static string FileUri(string path) =>
+        Path.IsPathFullyQualified(path) ? new Uri(path).AbsoluteUri : throw new ArgumentException($"'{path}' isn't a full path to a file", nameof(path));
 
     /// <summary>A folder as jobs save to it: a <c>file:</c> link ending with a slash.</summary>
     public static string FolderUri(string path) => new Uri(Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar).AbsoluteUri;
@@ -142,6 +153,8 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScri
         $"window.naqelHost && window.naqelHost.{function}({string.Join(", ", arguments.Select(argument => JsonSerializer.Serialize(argument, Json)))});";
 
     private sealed record PickedFolder(string Path, string Uri);
+
+    private sealed record PickedFile(string Path, string Name, string Uri);
 
     private sealed record DesktopOptions(bool CanStartWithSystem, bool StartsWithSystem, bool CanOpenTorrents, bool OpensTorrents);
 }

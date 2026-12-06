@@ -23,13 +23,13 @@ test.describe("Naqel's settings", () => {
     await page.goto('/settings')
     await expect(page).toHaveTitle('Settings – Naqel')
     const section = page.getByTestId('downloads')
-    const atOnce = section.getByLabel('Downloads at once')
+    const atOnce = section.getByLabel('Transfers at once')
     await expect(atOnce).toHaveValue(String(before.maxActiveJobs))
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     // A change made elsewhere shows while nothing is typed
     await request.put('/api/v1/settings', { data: { ...before, connectionsPerJob: 6 } })
-    await expect(section.getByLabel('Connections per download')).toHaveValue('6')
+    await expect(section.getByLabel('Connections per transfer')).toHaveValue('6')
 
     await atOnce.fill('5')
     await section.getByLabel('Speed limit').fill('750')

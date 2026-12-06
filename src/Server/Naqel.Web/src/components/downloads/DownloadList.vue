@@ -5,7 +5,7 @@ import type { JobInfo } from '../../api/client'
 import DownloadRow from './DownloadRow.vue'
 import { useQuestions } from '../../stores/questions'
 
-// The downloads as rows divided by lines, under their toolbar; skeleton rows until the first list arrives, and a footer
+// The transfers as rows divided by lines, under their toolbar; skeleton rows until the first list arrives, and a footer
 // that says where they save
 defineProps<{ jobs: JobInfo[]; loaded: boolean; of: number; destination: string | null; selected: Set<string>; compact: boolean }>()
 const emit = defineEmits<{
@@ -24,9 +24,9 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
 </script>
 
 <template>
-  <section class="download-list" aria-label="Downloads">
+  <section class="download-list" aria-label="Transfers">
     <slot name="toolbar" />
-    <div v-if="!loaded" aria-busy="true" aria-label="Loading downloads">
+    <div v-if="!loaded" aria-busy="true" aria-label="Loading transfers">
       <div v-for="row in 4" :key="row" class="skeleton-row">
         <USkeleton class="skeleton-row__tile" />
         <div class="skeleton-row__lines">

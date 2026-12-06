@@ -44,6 +44,9 @@ internal sealed class LocationOperations(ServerApi api) : ILocationOperations
 
     public Task RemoveAsync(string name, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}", cancellationToken);
+
+    public Task<IReadOnlyList<LocationItem>> BrowseAsync(string name, string path = "", CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<LocationItem>>($"locations/{Segment(name)}/items?path={Segment(path)}", cancellationToken);
 }
 
 internal sealed class InteractionOperations(ServerApi api) : IInteractionOperations

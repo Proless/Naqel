@@ -3,6 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import { computed, ref } from 'vue'
 import type { JobInfo } from '../../api/client'
 import { canPause, canResume } from '../../lib/actions'
+import { direction, ways } from '../../lib/jobs'
 import {
   absoluteTime,
   bytes,
@@ -20,7 +21,8 @@ import {
   stateTone,
 } from '../../lib/format'
 
-// One download: its file, its state in words and colour, what it's doing, how far it got, and what can be done with it
+// One transfer: its file, which way it goes, its state in words and colour, what it's doing, how far it got, and what
+// can be done with it
 const props = defineProps<{ job: JobInfo; now: Date; selected: boolean; selecting: boolean; compact: boolean; asking: boolean }>()
 const emit = defineEmits<{
   select: [selected: boolean]
@@ -33,6 +35,7 @@ const emit = defineEmits<{
 }>()
 
 const name = computed(() => jobName(props.job))
+const way = computed(() => ways[direction(props.job)])
 const progress = computed(() => props.job.progress)
 const state = computed(() => props.job.state)
 const done = computed(() => isDone(state.value))
@@ -133,6 +136,7 @@ function onClick(event: MouseEvent): void {
     :class="{ 'row--compact': compact, 'row--selected': selected, 'row--selecting': selecting }"
     :data-job="job.id"
     :data-state="job.state"
+    :data-direction="direction(job)"
     @click="onClick"
   >
     <UCheckbox
@@ -148,6 +152,9 @@ function onClick(event: MouseEvent): void {
       <div class="row__title">
         <UTooltip :text="`${name} · ${job.reference}`">
           <button type="button" class="row__name" @click="emit('open')">{{ middleTruncate(name) }}</button>
+        </UTooltip>
+        <UTooltip :text="way.label">
+          <span class="row__way" role="img" :aria-label="way.label"><UIcon :name="way.icon" aria-hidden="true" /></span>
         </UTooltip>
         <UBadge :color="badgeColor[stateTone(state)]" variant="soft" class="row__badge">
           <span class="row__dot" aria-hidden="true" />{{ stateText(state) }}
@@ -196,6 +203,11 @@ function onClick(event: MouseEvent): void {
 </template>
 
 <style scoped>
+.row__way {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
 .row {
   display: flex;
   align-items: center;

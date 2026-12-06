@@ -14,7 +14,7 @@ import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
 import { useSettings } from '../stores/settings'
 
-// The server's storage locations: the places downloads save to, set up once by name, as the desktop's Locations
+// The server's storage locations: the places transfers read from and save to, set up once by name, as the desktop's Locations
 const locations = useLocations()
 const server = useServer()
 const settings = useSettings()
@@ -114,7 +114,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         <UEmpty
           icon="i-lucide-folder-plus"
           title="No locations yet"
-          description="Downloads save to a location: a folder on the server, set up once by name."
+          description="Transfers read from and save to a location: a folder on the server, set up once by name."
           :actions="[{ label: 'New location', icon: 'i-lucide-plus', onClick: () => (adding = true) }]"
           variant="naked"
           size="lg"
@@ -127,7 +127,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
     <ConfirmDialog
       v-model:open="removeOpen"
       :title="`Remove ${removing?.name}?`"
-      description="Downloads that save to it fail when they next need it. What's in it stays."
+      description="Transfers that use it fail when they next need it. What's in it stays."
       action="Remove"
       danger
       :run="() => locations.remove(removing!.name)"

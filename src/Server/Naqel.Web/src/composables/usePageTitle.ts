@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDownloads } from '../stores/downloads'
 
-/** The page's title: the section, and while downloads run, how many and how far: "(2) Naqel – 43%". */
+/** The page's title: the section, and while transfers run, how many and how far: "(2) Naqel – 43%". */
 export function usePageTitle() {
   const route = useRoute()
   const downloads = useDownloads()

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { JobInfo } from '../../api/client'
 import { jobName } from '../../lib/format'
 
-// Asks before removing downloads; deleting what they downloaded can't be undone, so it's a choice of its own
+// Asks before removing transfers; deleting what they saved can't be undone, so it's a choice of its own
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ jobs: JobInfo[]; deleteData?: boolean }>()
 const emit = defineEmits<{ remove: [deleteData: boolean] }>()
@@ -12,14 +12,14 @@ const deleteData = ref(props.deleteData ?? false)
 watch(open, (isOpen) => isOpen && (deleteData.value = props.deleteData ?? false))
 
 const title = computed(() =>
-  props.jobs.length === 1 ? `Remove ${jobName(props.jobs[0]!)}?` : `Remove ${props.jobs.length} downloads?`,
+  props.jobs.length === 1 ? `Remove ${jobName(props.jobs[0]!)}?` : `Remove ${props.jobs.length} transfers?`,
 )
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title" description="They're removed from the list. What they downloaded stays, unless you choose otherwise.">
+  <UModal v-model:open="open" :title="title" description="They're removed from the list. What they saved stays, unless you choose otherwise.">
     <template #body>
-      <UCheckbox v-model="deleteData" label="Also delete what they downloaded" description="This can't be undone." />
+      <UCheckbox v-model="deleteData" label="Also delete what they saved" description="This can't be undone." />
     </template>
     <template #footer>
       <div class="actions">

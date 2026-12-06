@@ -3,13 +3,14 @@ import type { components } from '../api/schema'
 
 export type LocationInfo = Complete<components['schemas']['LocationInfo']>
 export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
+export type LocationItem = Complete<components['schemas']['LocationItem']>
 export type WriteMode = components['schemas']['WriteMode']
 
 /** What happens when a file is already there, in words, as the location's form offers it. */
 export const writeModes: { value: WriteMode; label: string; description: string }[] = [
   { value: 'Overwrite', label: 'Replace it', description: 'The new file takes the place of the one there.' },
   { value: 'KeepBoth', label: 'Keep both', description: 'The new file gets a number added to its name.' },
-  { value: 'Fail', label: 'Fail the download', description: 'The file there stays, and the download fails.' },
+  { value: 'Fail', label: 'Fail the transfer', description: 'The file there stays, and the transfer fails.' },
 ]
 
 /**

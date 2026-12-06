@@ -18,11 +18,11 @@ const { isDark, toggle } = useTheme()
 const desktop = useDesktop()
 const route = useRoute()
 const router = useRouter()
-// Links another start of Naqel hands over open in New download, on the downloads
+// Links another start of Naqel hands over open in New, on the transfers
 watch(
   () => desktop.handedOver,
   (links) => {
-    if (links && route.name !== 'downloads') void router.push('/downloads/all')
+    if (links && route.name !== 'transfers') void router.push('/transfers')
   },
 )
 
@@ -30,22 +30,13 @@ const sections = computed<NavigationMenuItem[][]>(() => {
   const counts = downloads.counts
   return [
     [
-      { label: 'Downloads', type: 'label' },
-      { label: 'All', icon: 'i-lucide-list', to: '/downloads/all', badge: count(counts.all) },
       {
-        label: 'Active',
-        icon: 'i-lucide-activity',
-        to: '/downloads/active',
+        label: 'Transfers',
+        icon: 'i-lucide-arrow-down-up',
+        to: '/transfers',
+        // How many are under way, pulsing while bytes move; the page filters them further
         badge: count(counts.active),
         chip: downloads.activity.transferring ? { color: 'primary', class: 'animate-pulse' } : undefined,
-      },
-      { label: 'Completed', icon: 'i-lucide-circle-check', to: '/downloads/completed', badge: count(counts.completed) },
-      {
-        label: 'Failed',
-        icon: 'i-lucide-circle-x',
-        to: '/downloads/failed',
-        // Red only while something has failed
-        badge: count(counts.failed, counts.failed > 0 ? 'error' : 'neutral'),
       },
     ],
     [

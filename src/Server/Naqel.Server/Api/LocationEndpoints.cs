@@ -28,5 +28,9 @@ internal static class LocationEndpoints
         locations.MapDelete("/{name}", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Locations.RemoveAsync(name, cancellationToken)))
             .WithName("RemoveLocation").WithSummary("Removes a storage location; jobs that save to it fail when they next need it.");
+
+        locations.MapGet("/{name}/items", (string name, INaqel naqel, CancellationToken cancellationToken, string path = "") =>
+            naqel.Locations.BrowseAsync(name, path, cancellationToken))
+            .WithName("BrowseLocation").WithSummary("What's in a folder of a location, folders first, then files, each by name; the root unless a path is given.");
     }
 }

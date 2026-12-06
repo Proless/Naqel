@@ -42,6 +42,7 @@ internal static class Errors
         NaqelException or OperationCanceledException => null,
         KeyNotFoundException => new(NaqelErrorCode.NotFound, exception.Message, exception),
         TransferException { Kind: TransferErrorKind.Unsupported } => new(NaqelErrorCode.UnsupportedLink, exception.Message, exception),
+        TransferException { Kind: TransferErrorKind.NotFound } => new(NaqelErrorCode.NotFound, exception.Message, exception),
         NotSupportedException => new(NaqelErrorCode.NotSupported, exception.Message, exception),
         ArgumentException => new(NaqelErrorCode.InvalidArgument, exception.Message, exception),
         InvalidOperationException => new(NaqelErrorCode.InvalidState, exception.Message, exception),

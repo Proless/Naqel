@@ -11,6 +11,13 @@ export interface PickedFolder {
   uri: string
 }
 
+/** A file of the computer the desktop app runs on, as the user picked it, and as jobs read it. */
+export interface PickedFile {
+  path: string
+  name: string
+  uri: string
+}
+
 /** The desktop app's own options, which belong to the computer rather than to Naqel. */
 export interface DesktopOptions {
   canStartWithSystem: boolean
@@ -81,6 +88,8 @@ export async function connectHost(waitMs = 3000): Promise<boolean> {
 export const host = {
   /** Lets the user pick a folder of the computer; null when they didn't. */
   pickFolder: (title: string) => call<PickedFolder | null>('pickFolder', { title }),
+  /** Lets the user pick files of the computer; none when they didn't. */
+  pickFiles: (title: string) => call<PickedFile[]>('pickFiles', { title }),
   options: () => call<DesktopOptions>('desktopOptions'),
   /** Switches an option; answers with the options as the system has them now. */
   setOption: (option: DesktopOption, value: boolean) => call<DesktopOptions>('setDesktopOption', { option, value }),

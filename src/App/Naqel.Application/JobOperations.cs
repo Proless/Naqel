@@ -45,8 +45,9 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     public Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.SetLabelsAsync(jobId, labels, cancellationToken));
 
-    // Saving to a location that isn't there, or to a local path where Naqel doesn't save to local paths, fails now
-    // rather than when the job starts
+    // Saving to a location that isn't there, to a local path where Naqel doesn't save to local paths, or where nothing
+    // can save to, such as a link no plugin uploads to, fails now rather than when the job starts. A server uploads to
+    // links as the desktop app does; only its own files are out of reach, except through its locations.
     internal void CheckDestination(Uri destination)
     {
         if (!destination.IsAbsoluteUri)
@@ -60,9 +61,13 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
                 throw Errors.Invalid($"There's no storage location {destination.Host}");
             }
         }
-        else if (!app.Options.LocalFiles)
+        else if (destination.IsFile && !app.Options.LocalFiles)
         {
             throw Errors.Invalid($"This Naqel saves only to its storage locations, not to {destination}");
+        }
+        else if (!app.PluginSet.TargetResolvers.Any(resolver => resolver.CanResolve(destination)))
+        {
+            throw new NaqelException(NaqelErrorCode.UnsupportedLink, $"Nothing can save to {destination}: no plugin uploads to {destination.Scheme} links");
         }
     }
 }

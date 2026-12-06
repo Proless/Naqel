@@ -8,11 +8,11 @@ const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Sections' 
 test('downloads show, change and go as they happen, with a toast when one finishes', async ({ page, request }) => {
   await page.goto('/')
 
-  await expect(page).toHaveURL(/\/downloads\/all$/)
+  await expect(page).toHaveURL(/\/transfers$/)
   await expect(page.getByTestId('no-password')).toBeVisible()
   await expect(page.getByTestId('status')).toHaveText('Connected')
-  await expect(page.getByText('No downloads yet')).toBeVisible()
-  await expect(page).toHaveTitle('All downloads – Naqel')
+  await expect(page.getByText('No transfers yet')).toBeVisible()
+  await expect(page).toHaveTitle('Transfers – Naqel')
 
   // A job added elsewhere, through the API, shows up without reloading and follows its job to the end
   for (const [name, path] of [['e2e-in', servers.input], ['e2e-out', servers.output]]) {
@@ -38,23 +38,25 @@ test('downloads show, change and go as they happen, with a toast when one finish
   await settled(page)
   await page.screenshot({ path: `${screenshots}/downloads-light.png` })
 
-  // The side bar counts them, and the toast's action shows them
-  await expect(sidebar(page).getByRole('link', { name: /Completed\s*1/ })).toBeVisible()
+  // The page's tabs count them, and the toast's action shows them
+  const states = page.getByTestId('states')
+  await expect(states.getByRole('tab', { name: /Completed\s*1/ })).toBeVisible()
   await page.getByRole('button', { name: 'Show' }).click()
-  await expect(page).toHaveURL(/\/downloads\/completed$/)
+  await expect(page).toHaveURL(/\/transfers\?state=completed$/)
+  await expect(states.getByRole('tab', { name: /Completed/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator(`[data-job="${job.id}"]`)).toBeVisible()
-  await sidebar(page).getByRole('link', { name: /Active/ }).click()
-  await expect(page.getByText('Nothing is downloading')).toBeVisible()
+  await states.getByRole('tab', { name: /Active/ }).click()
+  await expect(page.getByText('Nothing is moving')).toBeVisible()
 
   // Removed elsewhere, it goes here too
-  await sidebar(page).getByRole('link', { name: /All/ }).click()
+  await states.getByRole('tab', { name: /All/ }).click()
   expect((await request.delete(`/api/v1/jobs/${job.id}`)).ok()).toBeTruthy()
   await expect(page.locator(`[data-job="${job.id}"]`)).toHaveCount(0)
 })
 
 test('the theme follows the system until the user picks one, which stays', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/downloads/all')
+  await page.goto('/transfers')
   const html = page.locator('html')
   await expect(html).not.toHaveClass(/\bdark\b/)
 
@@ -63,7 +65,7 @@ test('the theme follows the system until the user picks one, which stays', async
   await expect(html).toHaveClass(/\bdark\b/)
   await page.reload()
   await expect(html).toHaveClass(/\bdark\b/)
-  await expect(page.getByText('No downloads yet')).toBeVisible()
+  await expect(page.getByText('No transfers yet')).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/downloads-dark.png` })
   await page.getByRole('button', { name: 'Switch to light mode' }).click()
@@ -72,7 +74,7 @@ test('the theme follows the system until the user picks one, which stays', async
 
 test('on a phone the side bar is a drawer', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 760 })
-  await page.goto('/downloads/all')
+  await page.goto('/settings')
 
   await expect(sidebar(page)).toHaveCount(0)
   await settled(page)
@@ -81,10 +83,11 @@ test('on a phone the side bar is a drawer', async ({ page }) => {
   await expect(sidebar(page)).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/phone-drawer.png` })
-  await sidebar(page).getByRole('link', { name: /Failed/ }).click()
-
-  await expect(page).toHaveURL(/\/downloads\/failed$/)
+  await sidebar(page).getByRole('link', { name: /Transfers/ }).click()
   await expect(sidebar(page)).toHaveCount(0)
+  await page.getByTestId('states').getByRole('tab', { name: /Failed/ }).click()
+
+  await expect(page).toHaveURL(/\/transfers\?state=failed$/)
   await expect(page.getByText('Nothing has failed')).toBeVisible()
   // Nothing scrolls sideways
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)

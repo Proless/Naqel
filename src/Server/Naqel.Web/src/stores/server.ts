@@ -13,8 +13,8 @@ import { jobName } from '../lib/format'
 import type { Router } from 'vue-router'
 
 /**
- * The server as the whole UI sees it: who may use it, which Naqel it is, where downloads go by default, and whether
- * its events come through. It follows the events for the downloads store, and announces jobs that end.
+ * The server as the whole UI sees it: who may use it, which Naqel it is, where transfers go by default, and whether
+ * its events come through. It follows the events for the transfers' store, and announces jobs that end.
  */
 export const useServer = defineStore('server', () => {
   const access = ref<AccessInfo | null>(null)
@@ -44,7 +44,7 @@ export const useServer = defineStore('server', () => {
         if (ended && router) {
           const name = jobName(ended.job)
           const go = router
-          // A failure stays until it's dismissed; a finished download goes after a few seconds
+          // A failure stays until it's dismissed; a finished transfer goes after a few seconds
           toast.add(
             ended.failed
               ? {
@@ -54,13 +54,13 @@ export const useServer = defineStore('server', () => {
                   description: ended.job.error?.message,
                   duration: Infinity,
                   progress: false,
-                  actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/downloads/failed') }],
+                  actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/transfers?state=failed') }],
                 }
               : {
                   color: 'success',
                   icon: 'i-lucide-circle-check',
                   title: `${name} finished`,
-                  actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/downloads/completed') }],
+                  actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/transfers?state=completed') }],
                 },
           )
         }
