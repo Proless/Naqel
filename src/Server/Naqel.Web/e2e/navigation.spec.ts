@@ -11,7 +11,8 @@ test('the side bar groups the sections, with the settings and About at its foot,
   const sections = sidebar(page)
   await expect(sections.getByText('Main', { exact: true })).toBeVisible()
   await expect(sections.getByText('Management', { exact: true })).toBeVisible()
-  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Locations', 'Plugins', 'Accounts', 'Access'])
+  // The overview, then a page for each engine, in the order they're offered transfers (ADR-0024)
+  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, /^BitTorrent/, /^Direct/, 'Locations', 'Plugins', 'Accounts', 'Access'])
   await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link')).toHaveText(['Settings', 'About'])
   // It doesn't fold to its icons
   await expect(page.getByRole('button', { name: /Collapse|Expand/ })).toHaveCount(0)

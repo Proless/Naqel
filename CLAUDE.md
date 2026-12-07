@@ -58,9 +58,7 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ### The app
 
-The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 10 (BitTorrent).
-
-- [ ] A page per engine in the side bar's *Main* group, with *Transfers* as the overview of them all (phase 10): the engines listed in the contracts, with an event when they change, and what an engine's page shows designed with BitTorrent.
+The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 11 (content with choices).
 
 ### Libraries
 

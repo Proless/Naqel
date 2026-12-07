@@ -18,7 +18,7 @@ test("the desktop's window shows no password banner, password or API keys", asyn
   await expect(page.getByTestId('keys')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
   // Nor a section for them, even by its address
-  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText([/^Transfers/, 'Locations', 'Plugins', 'Accounts'])
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText([/^Transfers/, /^BitTorrent/, /^Direct/, 'Locations', 'Plugins', 'Accounts'])
   await page.goto('/access')
   await expect(page).toHaveURL(/\/transfers$/)
 

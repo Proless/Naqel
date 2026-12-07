@@ -194,17 +194,18 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         var complete = Manager.Complete;
         var uploaded = Uploaded;
         var size = torrent?.Size ?? 0;
+        // A row shows the first few: the seeds and peers it's connected to, and its ratio once its size is known
         List<EngineFact> facts =
         [
             EngineFact.NumberOf("seeds", "Seeds", FactKind.Count, Manager.Peers.Seeds),
-            EngineFact.NumberOf("peers", "Peers", FactKind.Count, Manager.Peers.Leechs),
-            EngineFact.NumberOf("uploaded", "Uploaded", FactKind.Bytes, uploaded),
-            EngineFact.NumberOf("uploading", "Uploading", FactKind.Rate, Manager.Monitor.UploadRate)
+            EngineFact.NumberOf("peers", "Peers", FactKind.Count, Manager.Peers.Leechs)
         ];
         if (size > 0)
         {
             facts.Add(EngineFact.NumberOf("ratio", "Ratio", FactKind.Ratio, (double)uploaded / size));
         }
+        facts.Add(EngineFact.NumberOf("uploaded", "Uploaded", FactKind.Bytes, uploaded));
+        facts.Add(EngineFact.NumberOf("uploading", "Uploading", FactKind.Rate, Manager.Monitor.UploadRate));
         return new JobSnapshot
         {
             State = completed ? JobState.Completed : StateOf(Manager.State, complete),

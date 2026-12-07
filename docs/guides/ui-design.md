@@ -223,6 +223,8 @@ Use a 4px base scale. Only these values are allowed:
 │              │ Toolbar: search · filter · sort · view         │
 │ MAIN         │ ────────────────────────────────────────────── │
 │ Transfers  2 │ List                                           │
+│ BitTorrent 1 │                                                │
+│ Direct     1 │                                                │
 │ MANAGEMENT   │                                                │
 │ Locations    │                                                │
 │ Plugins      │                                                │
@@ -235,7 +237,7 @@ Use a 4px base scale. Only these values are allowed:
 ```
 
 - **Header (56px):** logo and version on the left, global search / command palette in the middle, live status (connection, active count, total speed) and user/theme menu on the right.
-- **Sidebar (200px, fixed):** the sections with icons, in labelled groups: *Main* (Transfers) and *Management* (Locations, Plugins, Accounts, Access). Settings and About live at the bottom. It doesn't fold or resize, so nothing about it is remembered. What's missing is made where it's needed (a *New location…* in a location's choice) rather than only in its section.
+- **Sidebar (200px, fixed):** the sections with icons, in labelled groups: *Main* (Transfers, then a page for each engine) and *Management* (Locations, Plugins, Accounts, Access). Settings and About live at the bottom. It doesn't fold or resize, so nothing about it is remembered. What's missing is made where it's needed (a *New location…* in a location's choice) rather than only in its section.
 - **Content:** max width about 1200px for forms and settings pages; the download list may use the full width.
 - **Page header:** title on the left, main action on the right. A toolbar row sits below it and stays sticky when scrolling.
 
