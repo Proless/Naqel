@@ -25,4 +25,13 @@ public interface IEngineHost
     /// </summary>
     /// <param name="jobId">The manager's id for the job</param>
     IInteraction InteractionFor(string jobId);
+
+    /// <summary>
+    /// The path on this computer that <paramref name="reference"/> stands for, for an engine that reads and writes
+    /// files itself: a <c>file:</c> link where Naqel may use local files, as on the desktop, or a link into a storage
+    /// location that's a folder on disk. <c>null</c> for anything else, such as a link into a cloud drive's location,
+    /// or a <c>file:</c> link on a server.
+    /// </summary>
+    /// <param name="reference">A link to a file or a folder, such as <c>location://downloads/films/</c></param>
+    string? LocalPath(Uri reference);
 }

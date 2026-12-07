@@ -25,6 +25,7 @@ public sealed class JobManager : IAsyncDisposable
     // What the options held, copied, so the manager keeps no reference to them, nor through them to a plugin unloaded
     // since
     private readonly StorageLocations _locations;
+    private readonly bool _localFiles;
     private readonly TimeProvider _time;
     private List<IJobObserver>? _initialObservers;
     private readonly IJobStore _store;
@@ -52,6 +53,7 @@ public sealed class JobManager : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         _locations = options.Locations;
+        _localFiles = options.LocalFiles;
         _time = options.TimeProvider;
         _initialObservers = [.. options.Observers];
         if (options.Engines.Count == 0)
@@ -143,7 +145,7 @@ public sealed class JobManager : IAsyncDisposable
             _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
             await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-            _engineHost = new EngineHost(_reports.Writer, _store, _interactions);
+            _engineHost = new EngineHost(_reports.Writer, _store, _interactions, _locations, _localFiles);
             foreach (var engine in _engines)
             {
                 await engine.StartAsync(_engineHost, cancellationToken).ConfigureAwait(false);
@@ -181,6 +183,10 @@ public sealed class JobManager : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(destination);
         var engine = _engines.FirstOrDefault(engine => engine.CanHandle(reference))
             ?? throw new TransferException($"No engine handles {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+        if (engine.CannotSaveTo(destination) is { } why)
+        {
+            throw new ArgumentException(why, nameof(destination));
+        }
 
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try

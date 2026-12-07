@@ -92,6 +92,49 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_destination_the_engine_cant_save_to_is_refused_at_once_with_its_reason()
+    {
+        var engine = new FakeEngine { RefusedScheme = "cloud" };
+        var manager = await StartAsync(Options(engine));
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(Link(1), new Uri("cloud://drive/"), cancellationToken: Token));
+
+        Assert.StartsWith("It can't save to cloud links", ex.Message, StringComparison.Ordinal);
+        Assert.Empty(manager.Jobs);
+        Assert.Empty(engine.Jobs);
+        // Anywhere else, it takes the job
+        await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+        Assert.Single(engine.Jobs);
+    }
+
+    [Fact]
+    public async Task Engines_get_the_paths_of_files_in_folder_locations_and_on_this_computer_where_local_files_are_allowed()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "NaqelEngineHostTests");
+        var engine = new FakeEngine();
+        var options = Options(engine);
+        options.Locations.Add("films", new Naqel.Files.FileStorage(folder));
+        await StartAsync(options);
+        var host = engine.Host!;
+
+        Assert.Equal(folder, host.LocalPath(new Uri("location://films/")));
+        Assert.Equal(Path.Combine(folder, "new", "film.mkv"), host.LocalPath(new Uri("location://films/new/film.mkv")));
+        var file = Path.Combine(Path.GetTempPath(), "film.torrent");
+        Assert.Equal(file, host.LocalPath(new Uri(file)));
+        Assert.Null(host.LocalPath(new Uri("location://elsewhere/")));
+        Assert.Null(host.LocalPath(new Uri("https://example.test/film.torrent")));
+
+        // A server's own files are out of reach but through its locations
+        var server = new FakeEngine();
+        var serverOptions = Options(server);
+        serverOptions.LocalFiles = false;
+        serverOptions.Locations.Add("films", new Naqel.Files.FileStorage(folder));
+        await StartAsync(serverOptions);
+        Assert.Null(server.Host!.LocalPath(new Uri(file)));
+        Assert.Equal(folder, server.Host.LocalPath(new Uri("location://films/")));
+    }
+
+    [Fact]
     public async Task Jobs_beyond_the_limit_wait_in_the_queue_until_a_running_one_completes()
     {
         var engine = new FakeEngine();

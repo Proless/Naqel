@@ -5,6 +5,7 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 | Plugin | What |
 |---|---|
 | `Naqel.Http.Plugin` | HTTP and HTTPS downloads and uploads, from `Naqel.Http`, with a User-Agent setting |
+| `Naqel.BitTorrent.Plugin` | BitTorrent, as an engine on MonoTorrent 3.0.2 ([ADR-0023](../../docs/adr/0023-bittorrent-engine-on-monotorrent-3.md)): `magnet:` links and `.torrent` files saved into folder locations, seeding until a ratio, with settings for the ratio, the port, DHT, port forwarding and local peer discovery |
 
 ## Packing and installing
 

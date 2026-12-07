@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		BitTorrent for the Naqel app, as a plugin: an engine on MonoTorrent (ADR-0014, ADR-0023). Its build output, with
+		the manifest and MonoTorrent's assemblies, is a plugin folder the host loads; its package, made with
+		-p:PackPlugins=true, is what the plugin catalog installs: the manifest at the root and the assemblies in plugin/,
+		without Naqel.Core and Naqel.Plugins, which Naqel brings itself.
+	-->
+	<PropertyGroup>
+		<Title>BitTorrent</Title>
+		<Description>BitTorrent for the Naqel app, as a plugin: magnet links and torrent files, with seeding.</Description>
+		<PackageTags>naqel-plugin naqel-contract-1 bittorrent torrent magnet</PackageTags>
+		<!-- MonoTorrent's assemblies go into the build output, as a plugin brings what it uses -->
+		<EnableDynamicLoading>true</EnableDynamicLoading>
+		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+		<NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+		<TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddPluginFiles</TargetsForTfmSpecificContentInPackage>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="MonoTorrent" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\App\Naqel.Plugins\Naqel.Plugins.csproj" Private="false" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" />
+	</ItemGroup>
+
+	<Target Name="AddPluginFiles">
+		<ItemGroup>
+			<_PluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Core.dll;$(OutDir)Naqel.Plugins.dll" />
+			<TfmSpecificPackageFile Include="@(_PluginFile)" PackagePath="plugin/" />
+		</ItemGroup>
+		<!-- A package without its assemblies would install as nothing -->
+		<Error Condition="'@(_PluginFile)' == ''" Text="There's no build of the plugin in $(OutDir) to pack" />
+	</Target>
+
+</Project>

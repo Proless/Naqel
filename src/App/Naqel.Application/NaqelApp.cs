@@ -255,6 +255,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Store = Database.Jobs,
             Secrets = Database.Secrets,
             Locations = StorageLocations,
+            LocalFiles = _options.LocalFiles,
             MaxActiveJobs = _settings.MaxActiveJobs,
             TimeProvider = _options.TimeProvider
         };

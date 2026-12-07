@@ -30,6 +30,12 @@ public sealed class JobManagerOptions
     public StorageLocations Locations { get; set; } = new();
 
     /// <summary>
+    /// Whether engines may read and write files anywhere on this computer through <c>file:</c> links, as on the
+    /// desktop; otherwise only in storage locations, as on a server (<see cref="IEngineHost.LocalPath"/>).
+    /// </summary>
+    public bool LocalFiles { get; set; } = true;
+
+    /// <summary>
     /// The ways to sign in to services, which plugins bring.
     /// </summary>
     public IList<IAccountProvider> AccountProviders { get; } = new List<IAccountProvider>();

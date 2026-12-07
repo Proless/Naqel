@@ -75,7 +75,9 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove' }).click()
     await expect(row).toHaveCount(0)
-    await expect(page.getByText('No plugins installed')).toBeVisible()
+    // BitTorrent, which comes with Naqel too, stays
+    await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(1)
+    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.BitTorrent.Plugin"]')).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
 
     await found.getByRole('button', { name: /^Install / }).click()

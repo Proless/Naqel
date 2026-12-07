@@ -1,12 +1,15 @@
 using System.Threading.Channels;
+using Naqel.Files;
 using Naqel.Plugins;
 
 namespace Naqel.Manager;
 
 /// <summary>
-/// What the manager gives one engine: reports go into the manager's queue, and state goes to the job store.
+/// What the manager gives one engine: reports go into the manager's queue, state goes to the job store, and links
+/// to files on disk become their paths.
 /// </summary>
-internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Interactions interactions) : IEngineHost, IEngineState
+internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Interactions interactions, StorageLocations locations, bool localFiles)
+    : IEngineHost, IEngineState
 {
     public IEngineState State => this;
 
@@ -18,6 +21,23 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
         ArgumentNullException.ThrowIfNull(snapshot);
         // The queue has no bound, so a report never waits; after shutdown it's dropped
         reports.TryWrite(new EngineReport(jobId, snapshot));
+    }
+
+    public string? LocalPath(Uri reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (!reference.IsAbsoluteUri)
+        {
+            return null;
+        }
+        if (reference.IsFile)
+        {
+            return localFiles ? reference.LocalPath : null;
+        }
+        // A folder location's path is relative to its folder, with forward slashes, and can't leave it
+        return locations.TryLocate(reference, out var storage, out var path) && storage is FileStorage folder
+            ? Path.Combine(folder.Root, path.Replace('/', Path.DirectorySeparatorChar))
+            : null;
     }
 
     public Task<string?> GetAsync(string jobId, string key, CancellationToken cancellationToken) =>
