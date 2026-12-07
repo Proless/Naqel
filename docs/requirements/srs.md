@@ -234,8 +234,11 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
-| FR-ENG-01 | BitTorrent must be available through an engine plugin on MonoTorrent ([ADR-0014](../adr/0014-monotorrent-as-first-external-engine.md)). | Must | Planned (phase 10) | — |
+| FR-ENG-01 | BitTorrent must be available through an engine plugin on MonoTorrent that comes with Naqel, for `magnet:` links and `.torrent` files ([ADR-0014](../adr/0014-monotorrent-as-first-external-engine.md), [ADR-0023](../adr/0023-bittorrent-engine-on-monotorrent-3.md)). | Must | Planned (phase 10) | — |
 | FR-ENG-02 | A `.torrent` file downloaded over HTTP should be taken over by the BitTorrent engine. | Should | Planned (phase 10) | — |
+| FR-ENG-03 | A torrent must save into a folder location, or a folder of the computer on the desktop; one added to another kind of location must be refused at once, saying why. | Must | Planned (phase 10) | — |
+| FR-ENG-04 | A finished torrent should seed until it has uploaded as much as it downloaded, then complete; the ratio is a setting. | Should | Planned (phase 10) | — |
+| FR-ENG-05 | DHT, port forwarding (UPnP, NAT-PMP) and local peer discovery should be on, each a setting that can turn it off. | Should | Planned (phase 10) | — |
 | FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 13) | — |
 | FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 12) | — |
 
