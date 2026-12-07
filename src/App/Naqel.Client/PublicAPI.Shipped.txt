@@ -51,3 +51,4 @@ static Naqel.Client.NewApiKeyInfo.operator !=(Naqel.Client.NewApiKeyInfo? left, 
 static Naqel.Client.NewApiKeyInfo.operator ==(Naqel.Client.NewApiKeyInfo? left, Naqel.Client.NewApiKeyInfo? right) -> bool
 static Naqel.Client.ServerAccessInfo.operator !=(Naqel.Client.ServerAccessInfo? left, Naqel.Client.ServerAccessInfo? right) -> bool
 static Naqel.Client.ServerAccessInfo.operator ==(Naqel.Client.ServerAccessInfo? left, Naqel.Client.ServerAccessInfo? right) -> bool
+Naqel.Client.NaqelClient.Engines.get -> Naqel.Contracts.IEngineOperations!
