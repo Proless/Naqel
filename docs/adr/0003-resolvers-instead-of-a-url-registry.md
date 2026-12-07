@@ -16,7 +16,7 @@ Turning references into sources and targets is done by resolvers (`ISourceResolv
 
 - A library user chooses exactly which resolvers apply, with no global state.
 - Site plugins compose with protocol ones by returning references that resolve further.
-- The libraries' roadmap still lists the registry; it's to be dropped (a TODO in `CLAUDE.md`).
+- The libraries' roadmap no longer lists the registry, and says resolvers took its place.
 
 ## Alternatives considered
 

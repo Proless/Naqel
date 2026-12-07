@@ -64,7 +64,6 @@ The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); nex
 
 ### Libraries
 
-- [ ] Update the design doc's roadmap (section 9): drop the URL registry, which resolvers replaced ([ADR-0003](docs/adr/0003-resolvers-instead-of-a-url-registry.md)). Answer open question 2 (batches): that's the manager's job.
 - [ ] Optional: add a `WithAdaptiveSplitting` builder method.
 - [ ] Optional: smarter split sizes. Today a split always halves what's left of the slowest part.
 - [ ] Protocol packages from the roadmap: `Naqel.Tus`, `Naqel.Sftp`, `Naqel.Ftp`, `Naqel.S3`, `Naqel.AzureBlob`.
