@@ -78,6 +78,7 @@ public sealed class ContractJsonTests
             new AccountsChanged { Time = time },
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
+            new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [EngineFact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
             new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = ["feed"] } }
         ];
 
@@ -92,18 +93,33 @@ public sealed class ContractJsonTests
         var asked = Assert.IsType<InteractionAsked>(back[2]).Interaction;
         Assert.Equal([1, 2, 3], asked.Request.Image.ToArray());
         Assert.Equal("job-1", asked.Request.JobId);
-        Assert.Equal(["feed"], Assert.IsType<SettingsChanged>(back[8]).Settings.PluginSources);
+        Assert.Equal(["feed"], Assert.IsType<SettingsChanged>(back[9]).Settings.PluginSources);
         Assert.Contains("\"type\":\"job\"", JsonSerializer.Serialize(events[0], NaqelJson.Options), StringComparison.Ordinal);
+        Assert.Equal(1_500, Assert.Single(Assert.Single(Assert.IsType<EnginesProgressed>(back[8]).Engines).Facts).Number);
     }
 
     [Fact]
     public void An_engine_comes_back_with_its_capabilities_and_plugin()
     {
-        var engine = new EngineInfo("bittorrent", "BitTorrent") { Capabilities = new() { Pause = true, Seeding = true }, PluginId = "Naqel.BitTorrent.Plugin" };
+        var engine = new EngineInfo("bittorrent", "BitTorrent") { Capabilities = new() { Pause = true, Seeding = true }, PluginId = "Naqel.BitTorrent.Plugin", Facts = [EngineFact.TextOf("port", "Port", "6881")] };
 
-        var back = JsonSerializer.Deserialize<EngineInfo>(JsonSerializer.Serialize(engine, NaqelJson.Options), NaqelJson.Options);
+        var json = JsonSerializer.Serialize(engine, NaqelJson.Options);
+        var back = JsonSerializer.Deserialize<EngineInfo>(json, NaqelJson.Options)!;
 
-        Assert.Equal(engine, back);
+        Assert.Equal(engine with { Facts = back.Facts }, back);
+        Assert.Equal(engine.Facts, back.Facts);
+        // A fact's kind reads as a name
+        Assert.Contains("\"kind\":\"Text\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_jobs_facts_come_back_with_its_progress()
+    {
+        var snapshot = new JobSnapshot { Facts = [EngineFact.NumberOf("peers", "Peers", FactKind.Count, 12), EngineFact.NumberOf("ratio", "Ratio", FactKind.Ratio, 0.42)] };
+
+        var back = JsonSerializer.Deserialize<JobSnapshot>(JsonSerializer.Serialize(snapshot, NaqelJson.Options), NaqelJson.Options)!;
+
+        Assert.Equal(snapshot.Facts, back.Facts);
     }
 
     [Fact]

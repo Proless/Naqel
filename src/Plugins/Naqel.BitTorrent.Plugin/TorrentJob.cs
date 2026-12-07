@@ -192,6 +192,19 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
             file.BytesDownloaded(),
             file.BitField.AllTrue)).ToList();
         var complete = Manager.Complete;
+        var uploaded = Uploaded;
+        var size = torrent?.Size ?? 0;
+        List<EngineFact> facts =
+        [
+            EngineFact.NumberOf("seeds", "Seeds", FactKind.Count, Manager.Peers.Seeds),
+            EngineFact.NumberOf("peers", "Peers", FactKind.Count, Manager.Peers.Leechs),
+            EngineFact.NumberOf("uploaded", "Uploaded", FactKind.Bytes, uploaded),
+            EngineFact.NumberOf("uploading", "Uploading", FactKind.Rate, Manager.Monitor.UploadRate)
+        ];
+        if (size > 0)
+        {
+            facts.Add(EngineFact.NumberOf("ratio", "Ratio", FactKind.Ratio, (double)uploaded / size));
+        }
         return new JobSnapshot
         {
             State = completed ? JobState.Completed : StateOf(Manager.State, complete),
@@ -200,7 +213,8 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
             Rate = Manager.State == TorrentState.Seeding ? Manager.Monitor.UploadRate : Manager.Monitor.DownloadRate,
             ContentComplete = complete,
             Files = files,
-            Error = Manager.Error is { } error ? new JobError(TransferErrorKind.Unknown, error.Exception.Message, IsTransient: false) : null
+            Error = Manager.Error is { } error ? new JobError(TransferErrorKind.Unknown, error.Exception.Message, IsTransient: false) : null,
+            Facts = facts
         };
     }
 

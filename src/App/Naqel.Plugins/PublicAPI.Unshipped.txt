@@ -2,3 +2,34 @@
 Naqel.Plugins.ITransferEngine.CannotSaveTo(System.Uri! destination) -> string?
 Naqel.Plugins.IEngineHost.LocalPath(System.Uri! reference) -> string?
 Naqel.Plugins.ITransferEngine.Title.get -> string!
+Naqel.Plugins.EngineFact
+override Naqel.Plugins.EngineFact.ToString() -> string!
+static Naqel.Plugins.EngineFact.operator !=(Naqel.Plugins.EngineFact? left, Naqel.Plugins.EngineFact? right) -> bool
+static Naqel.Plugins.EngineFact.operator ==(Naqel.Plugins.EngineFact? left, Naqel.Plugins.EngineFact? right) -> bool
+override Naqel.Plugins.EngineFact.GetHashCode() -> int
+override Naqel.Plugins.EngineFact.Equals(object? obj) -> bool
+Naqel.Plugins.EngineFact.Equals(Naqel.Plugins.EngineFact? other) -> bool
+Naqel.Plugins.EngineFact.<Clone>$() -> Naqel.Plugins.EngineFact!
+Naqel.Plugins.EngineFact.Deconstruct(out string! Key, out string! Title, out Naqel.Plugins.FactKind Kind) -> void
+Naqel.Plugins.EngineFact.Key.get -> string!
+Naqel.Plugins.EngineFact.Key.init -> void
+Naqel.Plugins.EngineFact.Title.get -> string!
+Naqel.Plugins.EngineFact.Title.init -> void
+Naqel.Plugins.EngineFact.Kind.get -> Naqel.Plugins.FactKind
+Naqel.Plugins.EngineFact.Kind.init -> void
+Naqel.Plugins.FactKind
+Naqel.Plugins.FactKind.Text = 0 -> Naqel.Plugins.FactKind
+Naqel.Plugins.FactKind.Count = 1 -> Naqel.Plugins.FactKind
+Naqel.Plugins.FactKind.Bytes = 2 -> Naqel.Plugins.FactKind
+Naqel.Plugins.FactKind.Rate = 3 -> Naqel.Plugins.FactKind
+Naqel.Plugins.FactKind.Ratio = 4 -> Naqel.Plugins.FactKind
+Naqel.Plugins.JobSnapshot.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
+Naqel.Plugins.JobSnapshot.Facts.init -> void
+Naqel.Plugins.ITransferEngine.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
+Naqel.Plugins.EngineFact.EngineFact(string! Key, string! Title, Naqel.Plugins.FactKind Kind) -> void
+Naqel.Plugins.EngineFact.Number.init -> void
+Naqel.Plugins.EngineFact.Text.get -> string?
+Naqel.Plugins.EngineFact.Text.init -> void
+static Naqel.Plugins.EngineFact.TextOf(string! key, string! title, string! text) -> Naqel.Plugins.EngineFact!
+static Naqel.Plugins.EngineFact.NumberOf(string! key, string! title, Naqel.Plugins.FactKind kind, double number) -> Naqel.Plugins.EngineFact!
+Naqel.Plugins.EngineFact.Number.get -> double?

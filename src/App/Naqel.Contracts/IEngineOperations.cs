@@ -25,4 +25,14 @@ public sealed record EngineInfo(string Name, string Title)
 
     /// <summary>The id of the plugin it comes from, or <c>null</c> for Naqel's own.</summary>
     public string? PluginId { get; init; }
+
+    /// <summary>What it has to say about itself now, such as its port (ADR-0024).</summary>
+    public IReadOnlyList<EngineFact> Facts { get; init; } = [];
 }
+
+/// <summary>
+/// An engine's facts as they are now.
+/// </summary>
+/// <param name="Name">The engine's name</param>
+/// <param name="Facts">What it has to say about itself</param>
+public sealed record EngineFacts(string Name, IReadOnlyList<EngineFact> Facts);

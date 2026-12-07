@@ -1249,6 +1249,44 @@
         },
         "description": "What an engine can do with its jobs, so the manager and the UI offer only that."
       },
+      "EngineFact": {
+        "required": [
+          "key",
+          "title",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Its stable name, such as `peers`"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it is, to show, such as `Peers`"
+          },
+          "kind": {
+            "description": "What its value is",
+            "$ref": "#/components/schemas/FactKind"
+          },
+          "number": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Its value, for every kind but FactKind.Text.",
+            "format": "double"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its value, for FactKind.Text."
+          }
+        },
+        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else (ADR-0024): its kind says how its value reads, so sizes and rates read the\nsame everywhere."
+      },
       "EngineInfo": {
         "required": [
           "name",
@@ -1274,9 +1312,26 @@
               "string"
             ],
             "description": "The id of the plugin it comes from, or `null` for Naqel's own."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineFact"
+            },
+            "description": "What it has to say about itself now, such as its port (ADR-0024)."
           }
         },
         "description": "An engine, as a UI shows it."
+      },
+      "FactKind": {
+        "enum": [
+          "Text",
+          "Count",
+          "Bytes",
+          "Rate",
+          "Ratio"
+        ],
+        "description": "What a fact's value is, so it reads as values of its kind do everywhere."
       },
       "InteractionAnswer": {
         "required": [
@@ -1648,6 +1703,13 @@
                 "$ref": "#/components/schemas/JobError"
               }
             ]
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineFact"
+            },
+            "description": "What the engine has to say about the job, such as a torrent's peers and ratio (ADR-0024); empty unless it says\nsomething."
           }
         },
         "description": "What an engine says about one of its jobs at a moment."

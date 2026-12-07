@@ -14,6 +14,7 @@ export type NaqelEvent = { time: string } & (
   | { type: 'accounts' }
   | { type: 'plugins' }
   | { type: 'engines' }
+  | { type: 'engine-facts'; engines: { name: string; facts: components['schemas']['EngineFact'][] }[] }
   | { type: 'settings'; settings: components['schemas']['NaqelSettings'] }
 )
 

@@ -474,16 +474,22 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await using var events = new EventRecorder(naqel);
 
         var own = Assert.Single(await naqel.Engines.ListAsync(Token));
-        Assert.Equal(("naqel", "Naqel", null), (own.Name, own.Title, own.PluginId));
+        Assert.Equal(("naqel", "Direct", null), (own.Name, own.Title, own.PluginId));
+        Assert.Empty(own.Facts);
         Assert.True(own.Capabilities.Pause);
         Assert.False(own.Capabilities.Seeding);
 
         await naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token);
         await events.WaitForAsync<EnginesChanged>(_ => true, "the engines changed as the plugin came");
         // A plugin's engine is offered new jobs before Naqel's own
+        var engines = await naqel.Engines.ListAsync(Token);
         Assert.Equal(
-            [("idle-naqel.testplugin", "Idle", "Naqel.TestPlugin"), ("naqel", "Naqel", null)],
-            (await naqel.Engines.ListAsync(Token)).Select(engine => (engine.Name, engine.Title, engine.PluginId)));
+            [("idle-naqel.testplugin", "Idle", "Naqel.TestPlugin"), ("naqel", "Direct", null)],
+            engines.Select(engine => (engine.Name, engine.Title, engine.PluginId)));
+        // Its facts come with it, and as they change, next to the jobs' progress
+        Assert.Equal(["Idle", null], engines[0].Facts.Select(fact => fact.Text));
+        var facts = await events.WaitForAsync<EnginesProgressed>(e => e.Engines.Any(engine => engine.Name == "idle-naqel.testplugin"), "the engine's facts were told");
+        Assert.Equal(engines[0].Facts, Assert.Single(facts.Engines).Facts);
 
         var before = events.Events.OfType<EnginesChanged>().Count();
         await naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token);

@@ -92,6 +92,7 @@ public sealed class DatabaseTests : IAsyncLifetime
     private static readonly Dictionary<string, string> NoData = [];
     private static readonly JobFile[] NoFiles = [];
     private static readonly JobPart[] NoParts = [];
+    private static readonly EngineFact[] NoFacts = [];
 
     private static IEnumerable<(JobFile File, string Parts)> Shape(IEnumerable<JobFile> files) =>
         files.Select(file => (file with { Parts = NoParts }, string.Join("; ", file.Parts)));
@@ -100,8 +101,9 @@ public sealed class DatabaseTests : IAsyncLifetime
     {
         Assert.Equal(expected with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData },
             actual with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData });
-        Assert.Equal(expected.Progress with { Files = NoFiles }, actual.Progress with { Files = NoFiles });
+        Assert.Equal(expected.Progress with { Files = NoFiles, Facts = NoFacts }, actual.Progress with { Files = NoFiles, Facts = NoFacts });
         Assert.Equal(Shape(expected.Progress.Files), Shape(actual.Progress.Files));
+        Assert.Equal(expected.Progress.Facts, actual.Progress.Facts);
         Assert.Equal(expected.Labels.Order(), actual.Labels.Order());
         Assert.Equal(expected.Data, actual.Data);
     }

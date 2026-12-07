@@ -240,6 +240,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ENG-04 | A finished torrent should seed until it has uploaded as much as it downloaded, then complete; the ratio is a setting. | Should | Done | `BitTorrentPluginTests` |
 | FR-ENG-05 | DHT, port forwarding (UPnP, NAT-PMP) and local peer discovery should be on, each a setting that can turn it off. | Should | Done | `BitTorrentPluginTests` |
 | FR-ENG-06 | The engines must be listed through the API, each with its title, what it can do and the plugin it comes from, with an event when they change. | Must | Done | `NaqelContractTests` (in-process and through `Naqel.Client`), `ContractJsonTests`, `ServerTests` |
+| FR-ENG-07 | Engines should say what matters about themselves and each job as facts the UIs show without code of their own, such as a torrent's peers and ratio, live ([ADR-0024](../adr/0024-a-page-per-engine-with-facts-as-data.md)). | Should | Done | `NaqelContractTests`, `ContractJsonTests`, `DatabaseTests`, `BitTorrentPluginTests` |
 | FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 13) | — |
 | FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 12) | — |
 
