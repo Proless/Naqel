@@ -41,7 +41,10 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
 
     public FakeJob Job(string jobId) => Jobs.Single(job => job.Request.JobId == jobId);
 
-    public bool CanHandle(Uri reference) => reference.Scheme == scheme;
+    /// <summary>Which links of its scheme it takes, when not all.</summary>
+    public Func<Uri, bool>? Handles { get; init; }
+
+    public bool CanHandle(Uri reference) => reference.Scheme == scheme && (Handles?.Invoke(reference) ?? true);
 
     /// <summary>Why it can't save to a destination, if it can't: the destinations it refuses, by scheme.</summary>
     public string? RefusedScheme { get; set; }
@@ -125,13 +128,16 @@ public sealed class FakeJob(FakeEngine engine, JobRequest request, string id) : 
     public void Transfer(long transferred, long total = 1_000) =>
         Report(new JobSnapshot { State = JobState.Transferring, Transferred = transferred, Total = total });
 
-    public void Complete(bool seeding = false) => Report(new JobSnapshot
+    public void Complete(bool seeding = false) => Complete("file.bin", seeding);
+
+    /// <summary>Completes as a job of one file, saved under <paramref name="name"/>.</summary>
+    public void Complete(string name, bool seeding = false) => Report(new JobSnapshot
     {
         State = seeding ? JobState.Seeding : JobState.Completed,
         Transferred = 1_000,
         Total = 1_000,
         ContentComplete = true,
-        Files = [new JobFile("", "file.bin", 1_000, 1_000, Done: true, Location: "/downloads/file.bin")]
+        Files = [new JobFile("", name, 1_000, 1_000, Done: true, Location: "/downloads/" + name)]
     });
 
     public void Fail(TransferErrorKind kind = TransferErrorKind.Network) =>

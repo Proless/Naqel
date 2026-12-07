@@ -9,6 +9,8 @@ export interface DownloadFields {
   connectionsPerJob: number | null
   speedLimit: number | null
   defaultDestination: string | null
+  /** Whether a finished file another engine takes continues with it, such as a torrent file with BitTorrent. */
+  handOverToEngines: boolean
 }
 
 export function downloadFields(settings: NaqelSettings): DownloadFields {
@@ -17,6 +19,7 @@ export function downloadFields(settings: NaqelSettings): DownloadFields {
     connectionsPerJob: settings.connectionsPerJob,
     speedLimit: settings.maxBytesPerSecond > 0 ? Math.round(settings.maxBytesPerSecond / 1000) : null,
     defaultDestination: settings.defaultDestination,
+    handOverToEngines: settings.handOverToEngines,
   }
 }
 
@@ -37,6 +40,7 @@ export function withDownloads(settings: NaqelSettings, fields: DownloadFields): 
     connectionsPerJob: fields.connectionsPerJob ?? settings.connectionsPerJob,
     maxBytesPerSecond: (fields.speedLimit ?? 0) * 1000,
     defaultDestination: fields.defaultDestination,
+    handOverToEngines: fields.handOverToEngines,
   }
 }
 

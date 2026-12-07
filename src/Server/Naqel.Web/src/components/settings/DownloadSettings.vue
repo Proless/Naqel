@@ -95,6 +95,11 @@ async function save(): Promise<void> {
     <UFormField label="Default location" help="Where a download goes when it's added without one, such as through the API.">
       <USelect v-model="destination" :items="destinations" class="w-full" />
     </UFormField>
+    <USwitch
+      v-model="fields.handOverToEngines"
+      label="Continue files another engine takes"
+      description="A torrent file that finishes downloading continues as a torrent, into the same location. The file stays."
+    />
     <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">

@@ -11,7 +11,7 @@ import { useDownloads } from '../../stores/downloads'
 // A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ job: JobInfo | null }>()
-const emit = defineEmits<{ remove: [] }>()
+const emit = defineEmits<{ remove: []; show: [jobId: string] }>()
 const downloads = useDownloads()
 const toast = useToast()
 
@@ -34,6 +34,15 @@ watch(
 )
 
 const name = computed(() => (props.job ? jobName(props.job) : ''))
+
+// The jobs it's linked to: those its finished files continued as, such as a torrent, and the one it continues
+const linked = (ids: string | undefined) =>
+  (ids ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((id) => ({ id, job: downloads.get(id) }))
+const continuedAs = computed(() => linked(props.job?.data.continuedAs))
+const continuedFrom = computed(() => linked(props.job?.data.continuedFrom))
 const share = computed(() => (props.job ? (isDone(props.job.state) ? 100 : percent(props.job.progress.transferred, props.job.progress.total)) : null))
 const badgeColor = { neutral: 'neutral', accent: 'primary', success: 'success', warning: 'warning', danger: 'error' } as const
 
@@ -85,6 +94,15 @@ async function copy(): Promise<void> {
             :aria-label="name"
           />
           <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="job.error.message" :description="`${job.error.kind}${job.error.isTransient ? ', may pass if tried again' : ''}`" />
+          <UAlert
+            v-if="job.data.handOverProblem"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            title="It couldn't continue"
+            :description="job.data.handOverProblem"
+            data-testid="hand-over-problem"
+          />
         </section>
 
         <dl class="details__facts">
@@ -105,6 +123,17 @@ async function copy(): Promise<void> {
           </template>
           <dt>Engine</dt>
           <dd>{{ job.engine }}</dd>
+          <template v-for="link in [{ title: 'Continued as', jobs: continuedAs }, { title: 'Continues', jobs: continuedFrom }]" :key="link.title">
+            <template v-if="link.jobs.length > 0">
+              <dt>{{ link.title }}</dt>
+              <dd class="details__linked" :data-testid="link.title === 'Continued as' ? 'continued-as' : 'continues'">
+                <template v-for="other in link.jobs" :key="other.id">
+                  <UButton v-if="other.job" variant="link" color="primary" class="p-0" @click="emit('show', other.id)">{{ jobName(other.job) }}</UButton>
+                  <span v-else class="details__gone">A transfer that's been removed</span>
+                </template>
+              </dd>
+            </template>
+          </template>
         </dl>
 
         <section class="details__section">
@@ -162,6 +191,16 @@ async function copy(): Promise<void> {
 </template>
 
 <style scoped>
+.details__linked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.details__gone {
+  color: var(--color-text-muted);
+}
 .details {
   display: flex;
   flex-direction: column;

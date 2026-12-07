@@ -9,7 +9,7 @@ const file = (name: string, length: number | null, transferred: number) => ({
   parts: [],
 })
 
-function job(id: string, state: string, reference: string, name: string, transferred: number, total: number | null, rate = 0, extra = {}) {
+export function job(id: string, state: string, reference: string, name: string, transferred: number, total: number | null, rate = 0, extra = {}) {
   return {
     id,
     reference,

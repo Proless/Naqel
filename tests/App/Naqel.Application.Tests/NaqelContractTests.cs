@@ -215,7 +215,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
     {
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
-        var settings = new NaqelSettings { MaxActiveJobs = 5, MaxBytesPerSecond = 1_000_000, DefaultDestination = ToDownloads, PluginSources = ["https://feed.test/v3/index.json"] };
+        // Files another engine takes continue with it unless the user says otherwise
+        Assert.True((await naqel.Settings.GetAsync(Token)).HandOverToEngines);
+        var settings = new NaqelSettings { MaxActiveJobs = 5, MaxBytesPerSecond = 1_000_000, DefaultDestination = ToDownloads, PluginSources = ["https://feed.test/v3/index.json"], HandOverToEngines = false };
         await naqel.Settings.SetAsync(settings, Token);
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "hello"))) { Labels = ["kept"] }, Token);
         await CompletedAsync(naqel, job.Id);

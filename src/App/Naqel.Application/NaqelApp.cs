@@ -213,6 +213,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await store.SetAsync(SettingsScope, "connectionsPerJob", settings.ConnectionsPerJob.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "handOverToEngines", settings.HandOverToEngines ? "true" : "false", secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources), secret: false, cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
@@ -262,6 +263,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Locations = StorageLocations,
             LocalFiles = _options.LocalFiles,
             MaxActiveJobs = _settings.MaxActiveJobs,
+            HandOver = _settings.HandOverToEngines,
             TimeProvider = _options.TimeProvider
         };
         var engine = new NaqelEngine(engineOptions);
@@ -323,6 +325,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         if (values.TryGetValue("maxBytesPerSecond", out var maxBytes) && long.TryParse(maxBytes, System.Globalization.CultureInfo.InvariantCulture, out var bytes) && bytes >= 0)
         {
             settings = settings with { MaxBytesPerSecond = bytes };
+        }
+        if (values.TryGetValue("handOverToEngines", out var handOver) && bool.TryParse(handOver, out var handsOver))
+        {
+            settings = settings with { HandOverToEngines = handsOver };
         }
         if (values.TryGetValue("defaultDestination", out var destination) && Uri.TryCreate(destination, UriKind.Absolute, out var uri))
         {

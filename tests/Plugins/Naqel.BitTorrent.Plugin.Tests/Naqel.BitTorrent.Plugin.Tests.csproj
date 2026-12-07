@@ -22,6 +22,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
+		<!-- Naqel's own engine downloads a torrent file over HTTP, which BitTorrent takes over -->
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
 		<ProjectReference Include="..\..\..\src\Plugins\Naqel.BitTorrent.Plugin\Naqel.BitTorrent.Plugin.csproj" />
 	</ItemGroup>
 

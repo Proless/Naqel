@@ -960,6 +960,11 @@ export interface components {
              * @description Where jobs save to when they're added without a destination, or `null`.
              */
             defaultDestination?: null | string;
+            /**
+             * @description Whether a job's finished files that another engine takes continue as that engine's jobs, into the same
+             *     destination, such as a torrent file downloaded over HTTP as a torrent.
+             */
+            handOverToEngines?: boolean;
             /** @description The catalog's sources, such as NuGet feeds or folders of packages. */
             pluginSources?: string[];
         };

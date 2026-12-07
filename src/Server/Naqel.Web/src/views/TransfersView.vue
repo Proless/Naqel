@@ -262,7 +262,7 @@ function answer(job: JobInfo): void {
 
   <NewTransferDialog v-model:open="adding" :links="pasted" />
   <RemoveDialog v-model:open="removeOpen" :jobs="removing" :key="removeDeleting ? 'delete' : 'keep'" :delete-data="removeDeleting" @remove="remove" />
-  <DownloadDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" />
+  <DownloadDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" @show="(id) => (detailsId = id)" />
 </template>
 
 <style scoped>

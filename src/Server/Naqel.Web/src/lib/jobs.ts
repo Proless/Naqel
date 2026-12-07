@@ -33,9 +33,10 @@ export const ways: Record<Direction, { label: string; icon: string }> = {
   copy: { label: 'Copy', icon: 'i-lucide-copy' },
 }
 
-export function direction(job: Pick<JobInfo, 'reference' | 'destination'>): Direction {
+export function direction(job: Pick<JobInfo, 'reference' | 'destination' | 'engine'>): Direction {
   if (!own.has(schemeOf(job.destination))) return 'upload'
-  if (!own.has(schemeOf(job.reference))) return 'download'
+  // Another engine, such as BitTorrent, gets the content from its network, even from a torrent file in a location
+  if (!own.has(schemeOf(job.reference)) || job.engine !== 'naqel') return 'download'
   return 'copy'
 }
 

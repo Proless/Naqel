@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
-type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; pluginSources: string[] }
+type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; handOverToEngines: boolean; pluginSources: string[] }
 
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as Settings
 const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', { hasText: text })
@@ -35,11 +35,13 @@ test.describe("Naqel's settings", () => {
     await section.getByLabel('Speed limit').fill('750')
     await section.getByRole('combobox', { name: 'Default location' }).click()
     await page.getByRole('option', { name: /e2e-out/ }).click()
+    await expect(section.getByRole('switch', { name: 'Continue files another engine takes' })).toBeChecked()
+    await section.getByRole('switch', { name: 'Continue files another engine takes' }).click()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/settings.png`, fullPage: true })
     await section.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Settings saved')).toBeVisible()
-    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/' })
+    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/', handOverToEngines: false })
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     await atOnce.fill('9')

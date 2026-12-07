@@ -35,6 +35,12 @@ public sealed record NaqelSettings
     /// <summary>Where jobs save to when they're added without a destination, or <c>null</c>.</summary>
     public Uri? DefaultDestination { get; init; }
 
+    /// <summary>
+    /// Whether a job's finished files that another engine takes continue as that engine's jobs, into the same
+    /// destination, such as a torrent file downloaded over HTTP as a torrent.
+    /// </summary>
+    public bool HandOverToEngines { get; init; } = true;
+
     /// <summary>The catalog's sources, such as NuGet feeds or folders of packages.</summary>
     public IReadOnlyList<string> PluginSources { get; init; } = [];
 }

@@ -10,7 +10,7 @@ namespace Naqel.BitTorrent.Plugin.Tests;
 /// <summary>
 /// A swarm of the tests' own on the loopback address: a file, a torrent of it announcing to a tracker of the tests'
 /// own, and a seed that has the file. The tracker tells every peer about the seed and the peers that announced to it,
-/// so nothing leaves the machine.
+/// and serves the torrent file too, so nothing leaves the machine.
 /// </summary>
 internal sealed class Swarm : IAsyncDisposable
 {
@@ -34,6 +34,7 @@ internal sealed class Swarm : IAsyncDisposable
 
         var trackerPort = FreePort();
         _tracker.Prefixes.Add($"http://127.0.0.1:{trackerPort}/");
+        TorrentLink = new Uri($"http://127.0.0.1:{trackerPort}/{FileName}.torrent");
         TorrentFile = Path.Combine(directory, FileName + ".torrent");
         File.WriteAllBytes(TorrentFile, TorrentOf(FileName, content, new Uri($"http://127.0.0.1:{trackerPort}/announce")));
 
@@ -57,6 +58,9 @@ internal sealed class Swarm : IAsyncDisposable
 
     /// <summary>The torrent file, on disk.</summary>
     public string TorrentFile { get; }
+
+    /// <summary>The torrent file, to download over HTTP.</summary>
+    public Uri TorrentLink { get; }
 
     /// <summary>
     /// Starts a swarm in <paramref name="directory"/> for a file of <paramref name="length"/> random bytes, with its seed
@@ -149,6 +153,15 @@ internal sealed class Swarm : IAsyncDisposable
             catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
             {
                 return;
+            }
+            if (context.Request.Url?.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal) == true)
+            {
+                var torrent = await File.ReadAllBytesAsync(TorrentFile);
+                context.Response.ContentType = "application/x-bittorrent";
+                context.Response.ContentLength64 = torrent.Length;
+                await context.Response.OutputStream.WriteAsync(torrent);
+                context.Response.Close();
+                continue;
             }
             if (int.TryParse(context.Request.QueryString["port"], out var port))
             {

@@ -1809,6 +1809,10 @@
             "description": "Where jobs save to when they're added without a destination, or `null`.",
             "format": "uri"
           },
+          "handOverToEngines": {
+            "type": "boolean",
+            "description": "Whether a job's finished files that another engine takes continue as that engine's jobs, into the same\ndestination, such as a torrent file downloaded over HTTP as a torrent."
+          },
           "pluginSources": {
             "type": "array",
             "items": {

@@ -36,6 +36,12 @@ public sealed class JobManagerOptions
     public bool LocalFiles { get; set; } = true;
 
     /// <summary>
+    /// Whether a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, continue
+    /// as that engine's jobs, into the same destination.
+    /// </summary>
+    public bool HandOver { get; set; } = true;
+
+    /// <summary>
     /// The ways to sign in to services, which plugins bring.
     /// </summary>
     public IList<IAccountProvider> AccountProviders { get; } = new List<IAccountProvider>();

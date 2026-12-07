@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Naqel.Files;
+using Naqel.Http;
 using Naqel.Manager;
 using Naqel.Plugins;
 using Naqel.Storage;
@@ -209,6 +210,37 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         await manager.RemoveAsync(job.Id, deleteData: true, Token);
         Assert.False(File.Exists(saved));
         Assert.Empty(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
+    }
+
+    [Fact]
+    public async Task A_torrent_file_downloaded_over_http_continues_as_a_torrent_and_both_jobs_stay()
+    {
+        _swarm = await Swarm.StartAsync(_temp);
+        var locations = new StorageLocations();
+        locations.Add("downloads", new FileStorage(Downloads));
+        // Naqel's own engine, with HTTP and the locations, as the app has it, and BitTorrent before it
+        var naqelOptions = new NaqelEngineOptions();
+        naqelOptions.SourceResolvers.Add(locations);
+        naqelOptions.SourceResolvers.Add(new HttpSourceResolver(HttpTransport.Default, describe: false));
+        naqelOptions.TargetResolvers.Add(locations);
+        var torrents = new BitTorrentEngine(new BitTorrentOptions { SeedRatio = 0, Port = Swarm.FreePort(), Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
+        await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = _store, Engines = { torrents, new NaqelEngine(naqelOptions) } });
+        await manager.StartAsync(Token);
+
+        var download = await manager.AddAsync(Swarm.TorrentLink, new Uri("location://downloads/"), cancellationToken: Token);
+        Assert.Equal(NaqelEngine.EngineName, download.Engine);
+        await UntilAsync(manager, download.Id, JobState.Completed);
+        await EventuallyAsync(() => manager.Jobs.Count == 2, "the torrent file continued as a torrent");
+        var torrent = manager.Jobs.Single(job => job.Id != download.Id);
+        Assert.Equal((BitTorrentEngine.EngineName, new Uri($"location://downloads/{Swarm.FileName}.torrent")), (torrent.Engine, torrent.Reference));
+        await UntilAsync(manager, torrent.Id, JobState.Completed);
+
+        Assert.Equal(Swarm.Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FileName), Token));
+        // Nothing is taken away: the torrent file stays, and both jobs say how they're linked
+        Assert.True(File.Exists(Path.Combine(Downloads, Swarm.FileName + ".torrent")));
+        await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.ContinuedAs), "the download says what it continued as");
+        Assert.Equal(torrent.Id, manager.Find(download.Id)!.Data[JobData.ContinuedAs]);
+        Assert.Equal(download.Id, manager.Find(torrent.Id)!.Data[JobData.ContinuedFrom]);
     }
 
     // DHT, port forwarding and local peer discovery off, so the tests' swarm is all it knows

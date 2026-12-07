@@ -56,3 +56,5 @@ Naqel.Contracts.EngineInfo.Capabilities.init -> void
 Naqel.Contracts.EngineInfo.PluginId.init -> void
 Naqel.Contracts.EngineInfo.Capabilities.get -> Naqel.Plugins.EngineCapabilities!
 Naqel.Contracts.INaqel.Engines.get -> Naqel.Contracts.IEngineOperations!
+Naqel.Contracts.NaqelSettings.HandOverToEngines.get -> bool
+Naqel.Contracts.NaqelSettings.HandOverToEngines.init -> void
