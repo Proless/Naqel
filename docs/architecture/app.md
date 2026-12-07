@@ -191,6 +191,7 @@ public interface ITransferEngine : IAsyncDisposable
     string Name { get; }                              // stable, such as "naqel"; kept with each job to find the engine again
     EngineCapabilities Capabilities { get; }          // pause, limits per job and overall, deleting data, seeding
     bool CanHandle(Uri reference);                    // magnet:, .torrent files, metalinks...
+    string? CannotSaveTo(Uri destination) => null;    // why it can't save there; asked as a job is added, refused at once
     Task StartAsync(IEngineHost host, CancellationToken cancellationToken);   // start the engine or connect to it
     Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken);
     Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken);   // after a restart
@@ -201,6 +202,7 @@ public interface IEngineHost
 {
     void Report(string jobId, JobSnapshot snapshot);  // every change to a job, from any thread
     IEngineState State { get; }                       // per-job text that survives a restart, such as checkpoints
+    string? LocalPath(Uri reference);                 // the path on disk of a file: link (where allowed) or one into a folder location
 }
 
 public interface IEngineJob
@@ -218,6 +220,7 @@ public interface IEngineJob
 - **Reports and state:** an engine reports every change to a job through its host, and the manager keeps the latest; only state changes are saved. An engine without a store of its own, such as Naqel's, keeps what it needs to continue a job in the host's engine state, which the manager keeps in the job store. A reattached job comes back paused, and the manager resumes it when its turn comes.
 - **A job is not a transfer:** a torrent is many files and keeps seeding after it completes. The Naqel engine's adapter maps one job to one or more `TransferOperation`s, and its live controls (`SetMaxBytesPerSecond`, `SetMaxConnections`, per-part progress) to the job's.
 - **BitTorrent through MonoTorrent:** the first engine besides Naqel's own ([ADR-0023](../adr/0023-bittorrent-engine-on-monotorrent-3.md): version 3.0.2, saving into folder locations only, seeding to a ratio of 1, DHT, port forwarding and local peer discovery on). MonoTorrent is MIT-licensed and runs in-process on every platform. The contract is fully async and allows engines in another process or container too, so adapters for programs such as qBittorrent could follow without changing it; such programs, under the GPL, would stay separate programs.
+- **The BitTorrent engine** (10b, `Naqel.BitTorrent.Plugin`, which comes with Naqel): it claims `magnet:` links and `.torrent` files on this computer or in a folder location, and refuses at once, through `CannotSaveTo`, a destination that isn't a folder location or, on the desktop, a folder of the computer, as `LocalPath` tells; a job is one torrent, its engine id the info hash. It keeps MonoTorrent's fast-resume data and magnet metadata, and each `.torrent` file's content, in its data folder, so a torrent continues after a restart without its file, and what each uploaded in the engine state. A finished torrent seeds until it has uploaded the seed ratio's share of its size (1 by default), checked when it starts seeding and once a second, then stops and completes. Its settings are the ratio, the port (6881) and DHT, port forwarding and local peer discovery, all on; the Docker image exposes the port.
 - **Where files go:** an engine saves into a storage location the manager gives it. For an engine that can only write to its own folders, a completion step moves the result with a Naqel transfer (section 6.4).
 
 ### 6.4 Hooks (in Naqel.Plugins and Naqel.Manager)
@@ -365,7 +368,7 @@ Phase 6d built the Docker image:
 
 - **The `Dockerfile`** at the repository's root publishes the server for the image's platform, linux/amd64 or linux/arm64, onto ASP.NET Core's runtime image. The SDK runs on the building machine's own platform and nothing runs in the final stage, so an arm64 image, for a NAS or a Raspberry Pi, builds without emulation. Publishing for one platform keeps only its native SQLite.
 - **Running it:** as the image's `app` user, not root, on port 8080, with its data in the `/data` volume (`NAQEL_DATA`). Jobs save only to storage locations: the first start makes `/downloads` the default one (`NAQEL_DEFAULTLOCATION`), and other folders it may use are mounted and added as locations. `NAQEL_PASSWORD` gives it a fixed password.
-- **The plugins that come with Naqel,** such as HTTP, are in `/app/plugins`, where publishing the server puts them, and the first start installs them (9b). The catalog's sources come from the configuration until the user changes them (`PluginSources`, such as `NAQEL_PLUGINSOURCES__0`), nuget.org by default, after `/app/plugins`.
+- **The plugins that come with Naqel,** HTTP and BitTorrent, are in `/app/plugins`, where publishing the server puts them, and the first start installs them (9b). The catalog's sources come from the configuration until the user changes them (`PluginSources`, such as `NAQEL_PLUGINSOURCES__0`), nuget.org by default, after `/app/plugins`.
 - **Behind a reverse proxy,** `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes it see the clients' addresses, which signing in is limited by, and that they came over HTTPS.
 - **Its log** has Naqel's own messages and ASP.NET Core's warnings, not every request (`appsettings.json`).
 - **Checked like a user would:** `deploy/docker/smoke-test.sh` runs the image with a password, checks it keeps others out, makes an API key, checks that the HTTP plugin was loaded and `/downloads` the default location from the first start, and again after a restart, and downloads the server's own OpenAPI description over HTTP into a mounted folder. CI builds the image and runs it on every push.

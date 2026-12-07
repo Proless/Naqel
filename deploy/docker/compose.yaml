@@ -13,6 +13,9 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
+      # BitTorrent's peers, over TCP and UDP; the same port as the BitTorrent plugin's Port setting
+      - "6881:6881"
+      - "6881:6881/udp"
     environment:
       # Without a password anyone who reaches the server can use it; or set one through the API instead
       NAQEL_PASSWORD: "change this to a long password"

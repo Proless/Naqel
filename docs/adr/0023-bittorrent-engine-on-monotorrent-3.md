@@ -1,6 +1,6 @@
 # 0023. The BitTorrent engine: MonoTorrent 3.0, folder locations only, seeding to a ratio of 1
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-07
 - **Requirements:** FR-ENG-01, FR-ENG-03, FR-ENG-04, FR-ENG-05
 

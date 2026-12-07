@@ -1,11 +1,12 @@
 # Naqel Server: Naqel as a service, with its web UI, REST API and events, for Linux.
 #
 #   docker build -f deploy/docker/Dockerfile -t naqel .
-#   docker run -d -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD=... naqel
+#   docker run -d -p 8080:8080 -p 6881:6881 -p 6881:6881/udp -v naqel-data:/data -v /srv/downloads:/downloads -e NAQEL_PASSWORD=... naqel
 #
 # Its data (the database, plugins, keys and access) is in the /data volume. Jobs save only to the storage locations
 # set up on the server: /downloads is one from the first start, the default, so mount a folder there; add others as
-# locations. The plugins that come with Naqel, such as HTTP, are in /app/plugins and install on the first start.
+# locations. The plugins that come with Naqel, HTTP and BitTorrent, are in /app/plugins and install on the first start;
+# BitTorrent's peers reach it on 6881, over TCP and UDP (its Port setting).
 
 # The web UI, built where the image is built; it's the same files on every platform
 FROM --platform=$BUILDPLATFORM node:24-alpine AS web
@@ -35,6 +36,7 @@ COPY src/App/Naqel.Data/*.csproj src/App/Naqel.Data/
 COPY src/App/Naqel.Application/*.csproj src/App/Naqel.Application/
 COPY src/Server/Naqel.Server/*.csproj src/Server/Naqel.Server/
 COPY src/Plugins/Naqel.Http.Plugin/*.csproj src/Plugins/Naqel.Http.Plugin/
+COPY src/Plugins/Naqel.BitTorrent.Plugin/*.csproj src/Plugins/Naqel.BitTorrent.Plugin/
 COPY src/Plugins/Bundled.targets src/Plugins/
 RUN case "$TARGETARCH" in arm64) echo linux-arm64 ;; *) echo linux-x64 ;; esac > /rid \
     && dotnet restore src/Server/Naqel.Server/Naqel.Server.csproj -r "$(cat /rid)"
@@ -59,6 +61,6 @@ VOLUME /data
 ENV NAQEL_DATA=/data \
     NAQEL_DEFAULTLOCATION=/downloads \
     ASPNETCORE_HTTP_PORTS=8080
-EXPOSE 8080
+EXPOSE 8080 6881 6881/udp
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Naqel.Server.dll"]

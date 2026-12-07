@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the server's Docker image as a user would, and checks it works: it answers, its password keeps others out, an
-# API key lets an app in, the HTTP plugin that comes with it is loaded and /downloads is the default location from the
-# first start, and a job downloads over HTTP into the folder mounted there. The download is the server's own OpenAPI
+# API key lets an app in, the plugins that come with it, HTTP and BitTorrent, are loaded and /downloads is the default
+# location from the first start, a magnet link goes to BitTorrent, and a job downloads over HTTP into the folder mounted
+# there. The download is the server's own OpenAPI
 # description, so nothing outside is needed. Needs docker, curl and python3.
 #
 #   docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/smoke-test.sh naqel:dev
@@ -50,18 +51,27 @@ key="$(curl -sf -b "$cookies" -X POST "$base/api/v1/auth/keys" -H 'content-type:
 api=(-sf -H "authorization: Bearer $key" -H 'content-type: application/json')
 echo "keeps others out, and made an API key"
 
-plugin() { curl "${api[@]}" "$base/api/v1/plugins" | json '[p["status"] for p in v if p["id"]=="Naqel.Http.Plugin"]'; }
-status="$(plugin)"
-[ "$status" = "['Loaded']" ] || fail "the HTTP plugin that comes with the image isn't loaded on the first start: $status"
+# The plugins that come with the image, as their ids and states
+plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if p["id"] in ("Naqel.Http.Plugin", "Naqel.BitTorrent.Plugin"))'; }
+loaded="[('Naqel.BitTorrent.Plugin', 'Loaded'), ('Naqel.Http.Plugin', 'Loaded')]"
+status="$(plugins)"
+[ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded on the first start: $status"
 location="$(curl "${api[@]}" "$base/api/v1/locations" | json '[(l["name"], l["settings"]["path"]) for l in v]')"
 [ "$location" = "[('downloads', '/downloads')]" ] || fail "the first start didn't make /downloads the downloads location: $location"
 default="$(curl "${api[@]}" "$base/api/v1/settings" | json 'v["defaultDestination"]')"
 [ "$default" = "location://downloads/" ] || fail "downloads isn't the default location: $default"
 docker restart "$name" >/dev/null
 wait_until_up
-status="$(plugin)"
-[ "$status" = "['Loaded']" ] || fail "the HTTP plugin isn't loaded after a restart: $status"
-echo "the HTTP plugin was loaded and /downloads the default location from the first start, and after a restart"
+status="$(plugins)"
+[ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded after a restart: $status"
+echo "HTTP and BitTorrent were loaded and /downloads the default location from the first start, and after a restart"
+
+# A magnet link goes to BitTorrent, into the default location; it's removed before it finds any peers
+magnet='magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=smoke'
+torrent="$(curl "${api[@]}" -X POST "$base/api/v1/jobs" -d "{\"reference\":\"$magnet\"}" | json 'v["engine"]+" "+v["id"]')"
+[ "${torrent%% *}" = bittorrent ] || fail "the magnet link didn't go to BitTorrent: $torrent"
+curl "${api[@]}" -X DELETE "$base/api/v1/jobs/${torrent#* }" >/dev/null || fail "the magnet link's job couldn't be removed"
+echo "a magnet link went to BitTorrent"
 
 # No destination: the default location
 job="$(curl "${api[@]}" -X POST "$base/api/v1/jobs" -d '{"reference":"http://localhost:8080/api/openapi/v1.json"}' | json 'v["id"]')"

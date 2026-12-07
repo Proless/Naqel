@@ -24,6 +24,11 @@
 		<PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
 	</ItemGroup>
 
+	<!-- BitTorrent, in the plugin that comes with Naqel (ADR-0023): 3.0.2 is the last stable release -->
+	<ItemGroup Label="Plugins">
+		<PackageVersion Include="MonoTorrent" Version="3.0.2" />
+	</ItemGroup>
+
 	<!-- The job store, in SQLite through EF Core, with its secrets encrypted by data protection -->
 	<ItemGroup Label="Data">
 		<PackageVersion Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.15" />

@@ -22,7 +22,7 @@ Then open `http://<host>:8080`.
 
 1. **The password:** without one, anyone who can reach the server can use it, and the web UI warns about it. Set `NAQEL_PASSWORD`, which can't be changed through the API, or leave it out and set one in the web UI (the banner, or *Access*) or through the API (`PUT /api/v1/auth/password`), where it can be changed or removed later.
 2. **Where downloads go:** the server saves only to its storage locations. The first start makes `/downloads` the `downloads` location and the default, so mount the folder for downloads there (`NAQEL_DEFAULTLOCATION` names another, or set it empty for none). Mount any other folders it may use and add each as a location in the web UI's *Locations*, a folder with its path inside the container, or through the API as below.
-3. **Plugins:** the ones that come with Naqel, such as HTTP, are installed on the first start and loaded at once ([ADR-0022](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). *Plugins* turns them off, removes them and installs more; a plugin removed there can be installed again from the catalog, whose first source is the image's `/app/plugins`.
+3. **Plugins:** the ones that come with Naqel, HTTP and BitTorrent, are installed on the first start and loaded at once ([ADR-0022](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). *Plugins* turns them off, removes them and installs more; a plugin removed there can be installed again from the catalog, whose first source is the image's `/app/plugins`.
 
 ```bash
 curl -X POST localhost:8080/api/v1/locations -H 'content-type: application/json' -H 'authorization: Bearer naqel_…' \
@@ -30,6 +30,10 @@ curl -X POST localhost:8080/api/v1/locations -H 'content-type: application/json'
 ```
 
 API keys for scripts and apps are made in the web UI's *Access*, or by a signed-in caller at `POST /api/v1/auth/keys`; the key is shown only then.
+
+### BitTorrent
+
+Other peers reach the server on port 6881, over TCP and UDP, which the image exposes and `compose.yaml` publishes; with `docker run`, add `-p 6881:6881 -p 6881:6881/udp`. Without it, torrents still download, from the peers this server reaches, but more slowly. The plugin's *Port* setting changes the port; publish the same one. Port forwarding (UPnP and NAT-PMP) asks the router from inside the container, which a Docker bridge network usually keeps from reaching it, so forward the port on the router by hand, or run the container with `--network host`. Torrents save only into folder locations ([ADR-0023](../adr/0023-bittorrent-engine-on-monotorrent-3.md)); one added to another kind of location is refused, saying why.
 
 ### Folders and permissions
 

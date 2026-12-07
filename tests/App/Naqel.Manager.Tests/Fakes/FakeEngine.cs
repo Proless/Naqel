@@ -43,6 +43,11 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
 
     public bool CanHandle(Uri reference) => reference.Scheme == scheme;
 
+    /// <summary>Why it can't save to a destination, if it can't: the destinations it refuses, by scheme.</summary>
+    public string? RefusedScheme { get; set; }
+
+    public string? CannotSaveTo(Uri destination) => destination.Scheme == RefusedScheme ? $"It can't save to {destination.Scheme} links" : null;
+
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)
     {
         Host = host;
