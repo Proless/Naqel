@@ -103,6 +103,12 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     private sealed record SettingRequest(string? Value);
 }
 
+internal sealed class EngineOperations(ServerApi api) : IEngineOperations
+{
+    public Task<IReadOnlyList<EngineInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<EngineInfo>>("engines", cancellationToken);
+}
+
 internal sealed class SettingsOperations(ServerApi api) : ISettingsOperations
 {
     public Task<NaqelSettings> GetAsync(CancellationToken cancellationToken = default) =>

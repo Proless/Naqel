@@ -182,13 +182,17 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             $"{name} is used by {count} ({named}{more}). Pause them or wait until they finish, then try again.");
     }
 
-    // The plugins changed, and with them maybe the storage kinds the locations use
+    // The plugins changed, and with them maybe the storage kinds the locations use, and the engines
     private void Changed()
     {
         app.Events.Publish(new PluginsChanged { Time = app.Now });
         if (app.RefreshLocations())
         {
             app.Events.Publish(new LocationsChanged { Time = app.Now });
+        }
+        if (app.RefreshEngines())
+        {
+            app.Events.Publish(new EnginesChanged { Time = app.Now });
         }
     }
 

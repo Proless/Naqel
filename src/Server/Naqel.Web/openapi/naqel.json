@@ -859,6 +859,30 @@
         }
       }
     },
+    "/api/v1/engines": {
+      "get": {
+        "tags": [
+          "Engines"
+        ],
+        "summary": "The engines that run jobs, in the order they're offered new ones: those of plugins first, Naqel's own last.",
+        "operationId": "ListEngines",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EngineInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth": {
       "get": {
         "tags": [
@@ -1198,6 +1222,61 @@
           }
         },
         "description": "A new API key."
+      },
+      "EngineCapabilities": {
+        "type": "object",
+        "properties": {
+          "pause": {
+            "type": "boolean",
+            "description": "Jobs can be paused and resumed, continuing where they stopped."
+          },
+          "jobLimits": {
+            "type": "boolean",
+            "description": "Jobs can change their own limits, also while they run."
+          },
+          "engineLimits": {
+            "type": "boolean",
+            "description": "All jobs together can be limited, also while they run."
+          },
+          "deleteData": {
+            "type": "boolean",
+            "description": "Removing a job can also delete what it transferred."
+          },
+          "seeding": {
+            "type": "boolean",
+            "description": "Jobs can keep uploading after their content is complete, such as torrents that seed."
+          }
+        },
+        "description": "What an engine can do with its jobs, so the manager and the UI offer only that."
+      },
+      "EngineInfo": {
+        "required": [
+          "name",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its stable name, which each of its jobs has as string JobInfo.Engine, such as `bittorrent`"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its name, to show, such as `BitTorrent`"
+          },
+          "capabilities": {
+            "description": "What it can do with its jobs, such as pausing them or seeding.",
+            "$ref": "#/components/schemas/EngineCapabilities"
+          },
+          "pluginId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the plugin it comes from, or `null` for Naqel's own."
+          }
+        },
+        "description": "An engine, as a UI shows it."
       },
       "InteractionAnswer": {
         "required": [
@@ -2142,6 +2221,9 @@
     },
     {
       "name": "Settings"
+    },
+    {
+      "name": "Engines"
     },
     {
       "name": "Access"

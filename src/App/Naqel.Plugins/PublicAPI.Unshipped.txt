@@ -1,3 +1,4 @@
 #nullable enable
 Naqel.Plugins.ITransferEngine.CannotSaveTo(System.Uri! destination) -> string?
 Naqel.Plugins.IEngineHost.LocalPath(System.Uri! reference) -> string?
+Naqel.Plugins.ITransferEngine.Title.get -> string!

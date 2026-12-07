@@ -191,6 +191,7 @@ public interface ITransferEngine : IAsyncDisposable
     string Name { get; }                              // stable, such as "naqel"; kept with each job to find the engine again
     EngineCapabilities Capabilities { get; }          // pause, limits per job and overall, deleting data, seeding
     bool CanHandle(Uri reference);                    // magnet:, .torrent files, metalinks...
+    string Title => Name;                             // its name, to show, such as "BitTorrent"
     string? CannotSaveTo(Uri destination) => null;    // why it can't save there; asked as a job is added, refused at once
     Task StartAsync(IEngineHost host, CancellationToken cancellationToken);   // start the engine or connect to it
     Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken);
@@ -284,6 +285,7 @@ public interface INaqel
     IInteractionOperations Interactions { get; }       // the questions waiting, and answering them
     IAccountOperations Accounts { get; }               // accounts, the services, signing in and out
     IPluginOperations Plugins { get; }                 // loaded, failed and pending plugins; search, install, remove; settings
+    IEngineOperations Engines { get; }                 // the engines, in the order they're offered jobs, with their plugins (10c)
     ISettingsOperations Settings { get; }              // jobs at once, the speed limit, the default destination, the catalog's sources
     Task<NaqelInfo> GetInfoAsync(CancellationToken cancellationToken = default);
     IAsyncEnumerable<NaqelEvent> SubscribeAsync(CancellationToken cancellationToken = default);
@@ -292,7 +294,7 @@ public interface INaqel
 
 - **The data** is the plugin contracts' own where they describe it already, such as `JobInfo`, `InteractionRequest` and `SettingDefinition`, so a job looks the same to a plugin, a UI and the API. The rest are records of their own, such as `LocationInfo`, `PluginInfo` and `NaqelSettings`. `NaqelJson` is how all of it is written as JSON, for the server's API and its clients: camel case, enums by name, and absolute links as absolute, also ones made from a local path.
 - **Errors:** an operation that can't be done throws `NaqelException` with a code that says why: not found, already there, an invalid value, the wrong state, not supported, a link nothing handles. The server's API can map each code to an HTTP status, and `Naqel.Client` back to the same exception.
-- **Events:** one stream per subscriber, of jobs that changed, progress a few times a second for the jobs that moved, questions asked and ended, and locations, accounts, plugins or settings that changed. Each subscriber has a queue of its own; one that falls too far behind is told so (`FellBehind`), lists what it shows again and subscribes anew, while the others go on.
+- **Events:** one stream per subscriber, of jobs that changed, progress a few times a second for the jobs that moved, questions asked and ended, and locations, accounts, plugins, engines or settings that changed; engines change when a plugin that brings one comes or goes. Each subscriber has a queue of its own; one that falls too far behind is told so (`FellBehind`), lists what it shows again and subscribes anew, while the others go on.
 - **`NaqelApp`** implements `INaqel` on the job manager, the plugin host and catalog, and the database, all in one data folder: `naqel.db`, `plugins`, `plugin-data` and `keys`. What it builds in registers like a plugin: a folder of this computer as a kind of storage location, the storage locations as site resolvers, and local files where the host allows them.
 - **Storage locations are kept** with their kind and settings, and made through the plugin that offers their kind as Naqel starts and whenever a plugin loads or unloads. A location whose plugin is gone stays listed as unavailable, and works again once its plugin is back.
 - **The first start** ([ADR-0022](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)): the host can bring a folder of plugin packages (`BundledPlugins`), and `PluginCatalog.InstallBundledAsync` stages each plugin in it that wasn't offered before, and a newer version of one still installed, before the plugins load; Naqel keeps which versions it offered, so one the user removed stays removed, and the folder is the catalog's first source. A host can name a folder (`DefaultLocation`) that the first start makes the `downloads` location, and the default destination unless one is set; it's made once. The desktop app brings `plugins` next to it and names the user's Downloads folder (`KnownFolders`: Windows' known folder, `XDG_DOWNLOAD_DIR` on Linux); the server takes both from its configuration.

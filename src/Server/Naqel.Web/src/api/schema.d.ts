@@ -450,6 +450,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/engines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The engines that run jobs, in the order they're offered new ones: those of plugins first, Naqel's own last. */
+        get: operations["ListEngines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth": {
         parameters: {
             query?: never;
@@ -640,6 +657,30 @@ export interface components {
         CreateKeyRequest: {
             /** @description What it's for, such as the app that uses it */
             name: string;
+        };
+        /** @description What an engine can do with its jobs, so the manager and the UI offer only that. */
+        EngineCapabilities: {
+            /** @description Jobs can be paused and resumed, continuing where they stopped. */
+            pause?: boolean;
+            /** @description Jobs can change their own limits, also while they run. */
+            jobLimits?: boolean;
+            /** @description All jobs together can be limited, also while they run. */
+            engineLimits?: boolean;
+            /** @description Removing a job can also delete what it transferred. */
+            deleteData?: boolean;
+            /** @description Jobs can keep uploading after their content is complete, such as torrents that seed. */
+            seeding?: boolean;
+        };
+        /** @description An engine, as a UI shows it. */
+        EngineInfo: {
+            /** @description Its stable name, which each of its jobs has as string JobInfo.Engine, such as `bittorrent` */
+            name: string;
+            /** @description Its name, to show, such as `BitTorrent` */
+            title: string;
+            /** @description What it can do with its jobs, such as pausing them or seeding. */
+            capabilities?: components["schemas"]["EngineCapabilities"];
+            /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
+            pluginId?: null | string;
         };
         /** @description The user's answer to an InteractionRequest. */
         InteractionAnswer: {
@@ -1717,6 +1758,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NaqelSettings"];
+                };
+            };
+        };
+    };
+    ListEngines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineInfo"][];
                 };
             };
         };
