@@ -39,7 +39,7 @@ Out of scope: see section 7.
 Each requirement has an ID (`FR-` functional, `NFR-` non-functional, then the area), a priority, a status and how it's verified.
 
 - **Priority:** **Must** (the product isn't usable without it), **Should** (expected; left out only for a reason), **Could** (wanted if it fits).
-- **Status:** **Done** (built and tested), **Partial** (some of it built), **Planned (phase N)** (the phase of the [architecture plan](../architecture/app.md#8-phases) it comes in).
+- **Status:** **Done** (built and tested), **Partial** (some of it built), **Planned (phase N)** (the phase of the [architecture plan](../architecture/app.md#8-phases) it comes in), **From the first release** (applies once the user names the first public release; until then, nothing is kept for older versions).
 - **Verified by:** the test classes or scripts that check it; `—` where it's not built yet, and *by hand* where it can't be tested automatically.
 
 Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
@@ -226,7 +226,9 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-09 | It should tell the user when a download finishes or fails, with a way to see it; failures stay until dismissed. | Should | Done | e2e `downloads.spec.ts` |
 | FR-WEB-10 | Its page title should show the section, and while downloads run, how many and how far. | Should | Done | e2e `downloads.spec.ts`, `gallery.spec.ts` |
 | FR-WEB-11 | It should show transfers in every direction in one list, filtered on the page by state, direction and location, and start downloads of links, uploads of files and copies between locations from one *New* action. | Should | Done | `jobs.test.ts`, `files.test.ts`, `NaqelContractTests`, `HostTests` (picking files); e2e `actions.spec.ts`, `downloads.spec.ts` |
-| FR-WEB-12 | It should keep to a few sections (transfers, locations, settings), and let what's missing, such as a location or a plugin, be made where it's needed, without going to its page first. | Should | Planned (phase 9) | — |
+| FR-WEB-12 | It should group its sections in a side bar (the transfers; managing locations, plugins, accounts and access; the settings and About at its foot), and let what's missing, such as a location or a plugin, be made where it's needed, without going to its page first. | Should | Done | e2e `navigation.spec.ts`, `plugins.spec.ts`, `desktop.spec.ts`; `plugins.test.ts` |
+| FR-WEB-13 | It should say what Naqel is: its version, whether it's the desktop app or a server, links to the project, and the open-source libraries it's built on with their licences. | Should | Done | e2e `navigation.spec.ts`, `desktop.spec.ts`; `about.test.ts` |
+| FR-WEB-14 | It should show an overview of every transfer from every engine, and a page per engine with its transfers and what's particular to it. | Should | Planned (phase 10) | — |
 
 ### 3.11 Engines and later apps
 
@@ -293,9 +295,9 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
-| NFR-CMP-01 | A client must be able to tell which contract versions a server supports before using it; a breaking API change must be a new API version. | Must | Done | `ServerTests` |
+| NFR-CMP-01 | A client must be able to tell which contract versions a server supports before using it; from the first public release on, a breaking API change must be a new API version. | Must | Done: the versions are told; new versions for breaking changes from the first release | `ServerTests` |
 | NFR-CMP-02 | The libraries' public API must change only deliberately: every change shows in `PublicAPI.Unshipped.txt`. | Must | Done | the build (RS0016, RS0017) |
-| NFR-CMP-03 | Data folders must upgrade by themselves through migrations. | Must | Partial: migrations run at every start; no test upgrades an earlier schema yet | `DatabaseTests` (a new database) |
+| NFR-CMP-03 | From the first public release on, data folders must upgrade by themselves through migrations, tested by upgrading an earlier release's schema. | Must | From the first release: migrations run at every start; until then, a data folder from an earlier build may need to be made anew | `DatabaseTests` (a new database) |
 
 ### 5.6 Usability
 

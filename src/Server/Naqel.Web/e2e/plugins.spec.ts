@@ -86,4 +86,34 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugins.png`, fullPage: true })
   })
+
+  test('a link nothing handles finds its plugin from New, which adds it once the plugin is installed', async ({ page, request }) => {
+    await feedOnly(request)
+    expect((await request.delete(`/api/v1/plugins/${http}`)).ok()).toBeTruthy()
+    await page.goto('/transfers')
+    await page.getByRole('button', { name: /^New\b/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'New transfer' })
+    await dialog.getByLabel('Links').fill('https://example.test/a.iso')
+    await dialog.getByRole('button', { name: 'Add download' }).click()
+    await expect(dialog.getByRole('alert')).toContainText('https://example.test/a.iso')
+
+    await dialog.getByRole('button', { name: 'Find a plugin for http links' }).click()
+    const finding = page.getByRole('dialog', { name: 'Find a plugin' })
+    await expect(finding.getByLabel('Search the catalog')).toHaveValue('http')
+    const found = finding.getByTestId('catalog').locator(`[data-package="${http}"]`)
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/find-a-plugin.png` })
+    await found.getByRole('button', { name: /^Install / }).click()
+    await expect(toast(page, 'is installed')).toBeVisible()
+    await finding.getByRole('button', { name: 'Done' }).click()
+    await expect(finding).toHaveCount(0)
+
+    // The link stayed, to add again
+    await dialog.getByRole('button', { name: 'Add download' }).click()
+    await expect(toast(page, 'Added a download')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    for (const job of (await (await request.get('/api/v1/jobs')).json()) as { id: string }[]) {
+      await request.delete(`/api/v1/jobs/${job.id}`)
+    }
+  })
 })

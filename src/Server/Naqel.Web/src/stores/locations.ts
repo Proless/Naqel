@@ -34,8 +34,11 @@ export const useLocations = defineStore('locations', () => {
         void load().catch(() => undefined)
       }
     },
-    async add(name: string, kind: string, mode: WriteMode, settings: Record<string, string>): Promise<void> {
-      await api.POST('/api/v1/locations', { body: { name, kind, mode, settings } })
+    /** Adds a location, and lists them again, so a choice of locations has it at once. */
+    async add(name: string, kind: string, mode: WriteMode, settings: Record<string, string>): Promise<LocationInfo> {
+      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, kind, mode, settings } }))
+      await load().catch(() => undefined)
+      return added
     },
     async remove(name: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}', { params: { path: { name } } })

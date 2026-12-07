@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
 import { computed, reactive, ref, watch } from 'vue'
+import type { NaqelErrorCode } from '../../api/client'
 import { parseLinks } from '../../lib/actions'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
+import { catalogQueryFor } from '../../lib/plugins'
+import type { LocationInfo } from '../../lib/locations'
 import { useDesktop } from '../../stores/desktop'
 import { useDownloads } from '../../stores/downloads'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
+import AddLocationDialog from '../locations/AddLocationDialog.vue'
 import LocationBrowser from '../locations/LocationBrowser.vue'
+import FindPluginDialog from '../plugins/FindPluginDialog.vue'
 
 // Starts transfers, one action for every way (9c): Links downloads links, pasted, typed or dropped, one per line, to a
 // storage location, or in the desktop app to a folder of the computer; Files sends files and folders picked in a
 // location, or of the computer in the desktop app, to a location, a folder of the computer, or a link to upload to.
-// Whether that's an upload or a copy follows from where they go.
+// Whether that's an upload or a copy follows from where they go. What's missing is made here (9d): a location, from
+// any choice of one, and a plugin, found in the catalog, for links nothing handles.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ links?: string }>()
 const downloads = useDownloads()
@@ -29,19 +35,35 @@ const tabs = [
 const adding = ref(false)
 const problem = ref<string | null>(null)
 
-// Where they go: a location, a folder of the computer picked through the app, or, for files, a link
+// Where they go: a location, a new one made here, a folder of the computer picked through the app, or, for files, a link
 const PICK = '__pick__'
 const LINK = '__link__'
+const NEW = '__new__'
+const newLocation = { label: 'New location…', value: NEW, icon: 'i-lucide-folder-plus' }
 const folders = ref<{ label: string; value: string }[]>([])
 const destinations = computed(() => [
   ...locations.all.filter((location) => location.available).map((location) => ({ label: `${location.name} · ${location.uri}`, value: location.uri })),
   ...folders.value,
   ...(desktop.available ? [{ label: 'A folder on this computer…', value: PICK, icon: 'i-lucide-folder-search' }] : []),
+  newLocation,
 ])
 const destination = ref<string | undefined>()
 function choose(value: string | undefined, set: (value: string) => void): void {
   if (value === PICK) void pickFolder(set)
+  else if (value === NEW) makeLocation((location) => set(location.uri))
   else if (value !== undefined) set(value)
+}
+
+// A location made from a choice of one goes on as the choice
+const makingLocation = ref(false)
+let madeLocation: ((location: LocationInfo) => void) | null = null
+function makeLocation(then: (location: LocationInfo) => void): void {
+  madeLocation = then
+  makingLocation.value = true
+}
+function locationAdded(location: LocationInfo): void {
+  madeLocation?.(location)
+  madeLocation = null
 }
 async function pickFolder(set: (value: string) => void): Promise<void> {
   const folder = await desktop.pickFolder('Save to').catch(() => null)
@@ -56,7 +78,7 @@ const pickedDestination = computed({
 
 // Links
 const text = ref('')
-const problems = ref<{ link: string; error: string }[]>([])
+const problems = ref<{ link: string; error: string; code?: NaqelErrorCode }[]>([])
 const parsed = computed(() => parseLinks(text.value))
 
 // Files: picked from a location, or from the computer in the desktop app, kept across folders and sources
@@ -64,8 +86,13 @@ const COMPUTER = '__computer__'
 const sources = computed(() => [
   ...(desktop.available ? [{ label: 'This computer', value: COMPUTER, icon: 'i-lucide-monitor' }] : []),
   ...locations.all.filter((location) => location.available).map((location) => ({ label: location.name, value: location.name, icon: 'i-lucide-folder' })),
+  newLocation,
 ])
 const source = ref<string | undefined>()
+const pickedSource = computed({
+  get: () => source.value,
+  set: (value: string | undefined) => (value === NEW ? makeLocation((location) => (source.value = location.name)) : (source.value = value)),
+})
 const picked = reactive(new Map<string, PickedItem>())
 const pickedUris = computed(() => new Set(picked.keys()))
 const pickedItems = computed(() => [...picked.values()])
@@ -89,7 +116,19 @@ const link = ref('')
 const toLink = computed(() => to.value === LINK)
 // What was wrong goes once something it was about changes
 watch([tab, source, to, link, text, destination], () => (problem.value = null))
-const fileProblems = ref<{ name: string; error: string }[]>([])
+const fileProblems = ref<{ name: string; error: string; code?: NaqelErrorCode }[]>([])
+
+// A plugin for what nothing handles: the first link that couldn't be added for it, or the link files were to upload to
+const finding = ref(false)
+const unhandled = computed(() => {
+  if (tab.value === 'links') {
+    const link = problems.value.find((failed) => failed.code === 'UnsupportedLink')?.link
+    const query = link ? catalogQueryFor(link) : null
+    return query ? { query, reason: `Nothing handles ${query} links yet. Install a plugin that does, then add them again.` } : null
+  }
+  const query = toLink.value && fileProblems.value.some((failed) => failed.code === 'UnsupportedLink') ? catalogQueryFor(link.value) : null
+  return query ? { query, reason: `Nothing uploads to ${query} links yet. Install a plugin that does, then add them again.` } : null
+})
 
 // Also when it's open from the start, as when links handed over open the transfers with it
 watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, undefined]) => {
@@ -110,8 +149,8 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
   picked.clear()
   link.value = ''
   await locations.load().catch(() => undefined)
-  destination.value = server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK)?.value
-  source.value = sources.value[0]?.value
+  destination.value = server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value
+  source.value = sources.value.find((choice) => choice.value !== NEW)?.value
   to.value = undefined
 }, { immediate: true })
 
@@ -147,7 +186,7 @@ async function addLinks(): Promise<void> {
   try {
     const results = await downloads.add(parsed.value.links, destination.value)
     const added = results.filter((result) => !result.error).length
-    problems.value = results.filter((result): result is { link: string; error: string } => !!result.error)
+    problems.value = results.flatMap((result) => (result.error ? [{ link: result.link, error: result.error, code: result.code }] : []))
     if (added > 0) {
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: added === 1 ? 'Added a download' : `Added ${added} downloads` })
     }
@@ -185,7 +224,7 @@ async function addFiles(): Promise<void> {
   try {
     const results = await downloads.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })))
     const added = results.filter((result) => !result.error).length
-    fileProblems.value = results.flatMap((result, i) => (result.error ? [{ name: items[i]!.name, error: result.error }] : []))
+    fileProblems.value = results.flatMap((result, i) => (result.error ? [{ name: items[i]!.name, error: result.error, code: result.code }] : []))
     if (added > 0) {
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: added === 1 ? 'Added a transfer' : `Added ${added} transfers` })
     }
@@ -218,16 +257,16 @@ async function addFiles(): Promise<void> {
               @dragover.prevent
             />
           </UFormField>
-          <UFormField label="Save to" :help="destinations.length === 0 ? 'The server has no storage locations yet: add one in Locations.' : undefined">
-            <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? 'Choose a folder or a location' : 'Choose a storage location'" class="w-full" :disabled="destinations.length === 0" />
+          <UFormField label="Save to">
+            <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? 'Choose a folder or a location' : 'Choose a storage location'" class="w-full" />
           </UFormField>
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="mono">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
         <template v-else>
-          <UFormField label="From" :help="sources.length === 0 ? 'There are no storage locations to pick from yet: add one in Locations.' : undefined">
-            <USelect v-model="source" :items="sources" placeholder="Choose where they are" class="w-full" :disabled="sources.length === 0" />
+          <UFormField label="From">
+            <USelect v-model="pickedSource" :items="sources" placeholder="Choose where they are" class="w-full" />
           </UFormField>
           <UButton v-if="fromComputer" color="neutral" variant="outline" icon="i-lucide-folder-open" class="self-start" @click="pickFiles">Choose files…</UButton>
           <LocationBrowser v-else-if="source" :location="source" :picked="pickedUris" @toggle="toggle" />
@@ -248,8 +287,11 @@ async function addFiles(): Promise<void> {
             <li v-for="failed in fileProblems" :key="failed.name"><span class="mono">{{ failed.name }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
+        <UButton v-if="unhandled" color="neutral" variant="outline" icon="i-lucide-puzzle" class="self-start" @click="finding = true">Find a plugin for {{ unhandled.query }} links</UButton>
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
       </form>
+      <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
+      <FindPluginDialog v-if="unhandled" v-model:open="finding" :query="unhandled.query" :reason="unhandled.reason" />
     </template>
     <template #footer>
       <div class="form__actions">

@@ -3,6 +3,8 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
 import { downloadErrors, downloadFields, same, withDownloads, type DownloadFields } from '../../lib/server-settings'
+import AddLocationDialog from '../locations/AddLocationDialog.vue'
+import type { LocationInfo } from '../../lib/locations'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
 
@@ -33,14 +35,24 @@ onMounted(() => void locations.load().catch(() => undefined))
 
 const changed = computed(() => fields.value !== null && kept.value !== null && !same(fields.value, kept.value))
 const NONE = '__none__'
+// A location can be made here, and is then the one chosen, to save with the rest
+const NEW = '__new__'
 const destinations = computed(() => [
   { label: 'None: each download says where it goes', value: NONE },
   ...locations.all.map((location) => ({ label: `${location.name} · ${location.uri}`, value: location.uri })),
+  { label: 'New location…', value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const destination = computed({
   get: () => fields.value?.defaultDestination ?? NONE,
-  set: (value: string) => fields.value && (fields.value.defaultDestination = value === NONE ? null : value),
+  set: (value: string) => {
+    if (value === NEW) makingLocation.value = true
+    else if (fields.value) fields.value.defaultDestination = value === NONE ? null : value
+  },
 })
+const makingLocation = ref(false)
+function locationAdded(location: LocationInfo): void {
+  if (fields.value) fields.value.defaultDestination = location.uri
+}
 
 function check(): boolean {
   errors.value = fields.value ? downloadErrors(fields.value) : {}
@@ -83,6 +95,7 @@ async function save(): Promise<void> {
     <UFormField label="Default location" help="Where a download goes when it's added without one, such as through the API.">
       <USelect v-model="destination" :items="destinations" class="w-full" />
     </UFormField>
+    <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">
       <UButton v-if="changed" color="neutral" variant="ghost" @click="fields = { ...kept! }">Undo changes</UButton>

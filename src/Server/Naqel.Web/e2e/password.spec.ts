@@ -39,12 +39,12 @@ test("the banner's Set password gives the server one, and the banner goes", asyn
 })
 
 // After the test above, on the same server: it has the password that test gave it
-test('the password is changed and removed in Settings, and API keys are made and removed', async ({ page, browser }) => {
+test('the password is changed and removed in Access, and API keys are made and removed', async ({ page, browser }) => {
   await page.goto('/sign-in')
   await page.getByLabel('Password', { exact: true }).fill('a long password')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).not.toHaveURL(/sign-in/)
-  await page.goto('/settings')
+  await page.goto('/access')
   await expect(page.getByTestId('password-state')).toContainText('The server has a password.')
 
   // Changing it needs the current one
@@ -61,7 +61,7 @@ test('the password is changed and removed in Settings, and API keys are made and
   await expect(page.locator('[data-slot="title"]', { hasText: 'Password changed' })).toBeVisible()
   // This browser stays signed in; the old password doesn't sign in another
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Access', level: 1 })).toBeVisible()
   const other = await browser.newPage({ baseURL: servers.fresh })
   expect((await other.request.post('/api/v1/auth/sign-in', { data: { password: 'a long password' } })).status()).toBe(401)
   expect((await other.request.post('/api/v1/auth/sign-in', { data: { password: 'another long password' } })).status()).toBe(204)

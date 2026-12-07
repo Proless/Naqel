@@ -1,0 +1,68 @@
+/** Where Naqel lives, for the About page. */
+export const project = {
+  repository: 'https://github.com/Proless/Naqel',
+  issues: 'https://github.com/Proless/Naqel/issues',
+  docs: 'https://github.com/Proless/Naqel/tree/main/docs',
+  licence: 'https://github.com/Proless/Naqel/blob/main/LICENSE.md',
+}
+
+/** An open-source library Naqel is built on: its name, licence, home, and the packages that bring it. */
+export interface Library {
+  name: string
+  licence: string
+  url: string
+  /** The npm or NuGet packages it comes in; about.test.ts checks that every package Naqel ships is one of these. */
+  packages: string[]
+}
+
+/** The libraries in the web UI, from npm. */
+export const webLibraries: Library[] = [
+  { name: 'Vue', licence: 'MIT', url: 'https://vuejs.org', packages: ['vue'] },
+  { name: 'Vue Router', licence: 'MIT', url: 'https://router.vuejs.org', packages: ['vue-router'] },
+  { name: 'Pinia', licence: 'MIT', url: 'https://pinia.vuejs.org', packages: ['pinia'] },
+  { name: 'VueUse', licence: 'MIT', url: 'https://vueuse.org', packages: ['@vueuse/core'] },
+  { name: 'Nuxt UI', licence: 'MIT', url: 'https://ui.nuxt.com', packages: ['@nuxt/ui'] },
+  { name: 'Reka UI', licence: 'MIT', url: 'https://reka-ui.com', packages: ['reka-ui'] },
+  { name: 'Tailwind CSS', licence: 'MIT', url: 'https://tailwindcss.com', packages: ['tailwindcss'] },
+  { name: 'openapi-fetch', licence: 'MIT', url: 'https://openapi-ts.dev/openapi-fetch/', packages: ['openapi-fetch'] },
+  { name: 'SignalR client', licence: 'MIT', url: 'https://github.com/dotnet/aspnetcore', packages: ['@microsoft/signalr'] },
+  { name: 'Iconify', licence: 'MIT', url: 'https://iconify.design', packages: ['@iconify/vue'] },
+  { name: 'Lucide icons', licence: 'ISC', url: 'https://lucide.dev', packages: ['@iconify-json/lucide'] },
+  { name: 'Inter', licence: 'OFL-1.1', url: 'https://rsms.me/inter/', packages: ['@fontsource-variable/inter'] },
+]
+
+/** The libraries in the app and the server, from NuGet; those of the desktop app are only in it. */
+export const appLibraries: Library[] = [
+  {
+    name: '.NET and ASP.NET Core',
+    licence: 'MIT',
+    url: 'https://dotnet.microsoft.com',
+    packages: [
+      'Microsoft.AspNetCore.DataProtection.Extensions',
+      'Microsoft.AspNetCore.OpenApi',
+      'Microsoft.AspNetCore.SignalR.Client',
+      'Microsoft.Bcl.AsyncInterfaces',
+      'Microsoft.Bcl.HashCode',
+      'System.Diagnostics.DiagnosticSource',
+      'System.Memory',
+      'System.Security.Cryptography.Pkcs',
+      'System.Threading.Tasks.Extensions',
+    ],
+  },
+  { name: 'Entity Framework Core', licence: 'MIT', url: 'https://learn.microsoft.com/ef/core/', packages: ['Microsoft.EntityFrameworkCore.Sqlite'] },
+  { name: 'SQLitePCLRaw', licence: 'Apache-2.0', url: 'https://github.com/ericsink/SQLitePCL.raw', packages: [] },
+  { name: 'SQLite', licence: 'Public domain', url: 'https://sqlite.org', packages: [] },
+  { name: 'NuGet client', licence: 'Apache-2.0', url: 'https://github.com/NuGet/NuGet.Client', packages: ['NuGet.Protocol'] },
+]
+
+export const desktopLibraries: Library[] = [
+  {
+    name: 'Avalonia',
+    licence: 'MIT',
+    url: 'https://avaloniaui.net',
+    packages: ['Avalonia', 'Avalonia.Desktop', 'Avalonia.Controls.WebView', 'Avalonia.Fonts.Inter'],
+  },
+  { name: 'SkiaSharp and HarfBuzzSharp', licence: 'MIT', url: 'https://github.com/mono/SkiaSharp', packages: [] },
+  { name: 'Semi.Avalonia', licence: 'MIT', url: 'https://github.com/irihitech/Semi.Avalonia', packages: ['Semi.Avalonia'] },
+  { name: 'Tmds.DBus', licence: 'MIT', url: 'https://github.com/tmds/Tmds.DBus', packages: ['Tmds.DBus.Protocol'] },
+]

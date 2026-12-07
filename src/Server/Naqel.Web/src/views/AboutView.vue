@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import PageHeader from '../components/layout/PageHeader.vue'
+import SettingsSection from '../components/settings/SettingsSection.vue'
+import { appLibraries, desktopLibraries, project, webLibraries } from '../lib/about'
+import { useServer } from '../stores/server'
+
+// What Naqel is: its version, whether it's this computer's or a server, where to find more, and what it's built on
+const server = useServer()
+const desktop = computed(() => server.access?.desktop ?? false)
+const facts = computed(() => {
+  const info = server.info
+  return [
+    { term: 'Version', value: info?.version ?? '…', mono: true },
+    { term: 'Runs as', value: desktop.value ? 'The desktop app, on this computer' : 'A Naqel Server' },
+    { term: 'Files', value: info?.localFiles ? 'Reads and saves them anywhere on this computer' : 'Only through its storage locations' },
+    { term: 'API contracts', value: info?.contractVersions?.length ? info.contractVersions.map((version) => `v${version}`).join(', ') : '…', mono: true },
+  ]
+})
+const links = [
+  { label: 'Source code', description: 'On GitHub', icon: 'i-lucide-code', to: project.repository },
+  { label: 'Report a problem', description: 'Issues on GitHub', icon: 'i-lucide-bug', to: project.issues },
+  { label: 'Documentation', description: 'Guides, architecture and decisions', icon: 'i-lucide-book-open', to: project.docs },
+  { label: 'Licence', description: 'MIT', icon: 'i-lucide-scale', to: project.licence },
+]
+const libraries = computed(() => [
+  { title: 'The web UI', items: webLibraries },
+  { title: desktop.value ? 'The app' : 'The server', items: appLibraries },
+  ...(desktop.value ? [{ title: 'The desktop app', items: desktopLibraries }] : []),
+])
+</script>
+
+<template>
+  <div class="page">
+    <PageHeader title="About" />
+    <SettingsSection id="naqel" title="Naqel" description="A download and upload manager, as a desktop app and as a server.">
+      <dl class="facts">
+        <template v-for="fact in facts" :key="fact.term">
+          <dt>{{ fact.term }}</dt>
+          <dd :class="{ mono: fact.mono }">{{ fact.value }}</dd>
+        </template>
+      </dl>
+    </SettingsSection>
+    <SettingsSection id="links" title="Links" description="Open in your browser.">
+      <ul class="links">
+        <li v-for="link in links" :key="link.label">
+          <a :href="link.to" target="_blank" rel="noopener noreferrer" class="link">
+            <UIcon :name="link.icon" class="link__icon" aria-hidden="true" />
+            <span class="link__text">
+              <span class="link__label">{{ link.label }}</span>
+              <span class="link__description">{{ link.description }}</span>
+            </span>
+            <UIcon name="i-lucide-external-link" class="link__out" aria-hidden="true" />
+          </a>
+        </li>
+      </ul>
+    </SettingsSection>
+    <SettingsSection id="libraries" title="Libraries" description="The open-source libraries Naqel is built on, with their licences. Thank you.">
+      <div v-for="group in libraries" :key="group.title" class="libraries">
+        <h3 class="libraries__title">{{ group.title }}</h3>
+        <ul class="libraries__list">
+          <li v-for="library in group.items" :key="library.name" class="library">
+            <a :href="library.url" target="_blank" rel="noopener noreferrer" class="library__name">{{ library.name }}</a>
+            <span class="library__licence">{{ library.licence }}</span>
+          </li>
+        </ul>
+      </div>
+    </SettingsSection>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  max-width: var(--content-max-width);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+.facts dt {
+  color: var(--color-text-muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.links,
+.libraries__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.links {
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * var(--space-2));
+}
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+}
+.link:hover {
+  background: var(--color-bg-muted);
+}
+.link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.link__icon {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+}
+.link__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.link__label {
+  font-weight: var(--weight-medium);
+}
+.link__description {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+.link__out {
+  flex: none;
+  color: var(--color-text-muted);
+}
+.libraries + .libraries {
+  margin-top: var(--space-2);
+}
+.libraries__title {
+  margin-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+.libraries__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-1) var(--space-4);
+}
+.library {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.library__name {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border);
+  text-underline-offset: 3px;
+}
+.library__name:hover {
+  text-decoration-color: currentColor;
+}
+.library__licence {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+</style>

@@ -8,7 +8,7 @@ import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import { useAccounts, type AccountInfo, type ServiceInfo } from '../stores/accounts'
 
-// The accounts plugins sign in with, as the desktop's Accounts: those signed in to, to sign out of, and the services
+// The accounts the plugins sign in with: those signed in to, to sign out of, and the services
 // the plugins can sign in to. Signing in asks its questions in the questions' dialog, and lasts until they're answered.
 const accounts = useAccounts()
 const toast = useToast()

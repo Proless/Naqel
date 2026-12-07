@@ -20,7 +20,7 @@ Then open `http://<host>:8080`.
 
 ### First steps
 
-1. **The password:** without one, anyone who can reach the server can use it, and the web UI warns about it. Set `NAQEL_PASSWORD`, which can't be changed through the API, or leave it out and set one in the web UI (the banner, or *Settings*) or through the API (`PUT /api/v1/auth/password`), where it can be changed or removed later.
+1. **The password:** without one, anyone who can reach the server can use it, and the web UI warns about it. Set `NAQEL_PASSWORD`, which can't be changed through the API, or leave it out and set one in the web UI (the banner, or *Access*) or through the API (`PUT /api/v1/auth/password`), where it can be changed or removed later.
 2. **Where downloads go:** the server saves only to its storage locations. The first start makes `/downloads` the `downloads` location and the default, so mount the folder for downloads there (`NAQEL_DEFAULTLOCATION` names another, or set it empty for none). Mount any other folders it may use and add each as a location in the web UI's *Locations*, a folder with its path inside the container, or through the API as below.
 3. **Plugins:** the ones that come with Naqel, such as HTTP, are installed on the first start and loaded at once ([ADR-0022](../adr/0022-preinstalled-plugins-and-first-start-defaults.md)). *Plugins* turns them off, removes them and installs more; a plugin removed there can be installed again from the catalog, whose first source is the image's `/app/plugins`.
 
@@ -29,7 +29,7 @@ curl -X POST localhost:8080/api/v1/locations -H 'content-type: application/json'
   -d '{"name":"media","kind":"folder","settings":{"path":"/media"}}'
 ```
 
-API keys for scripts and apps are made in the web UI's *Settings*, or by a signed-in caller at `POST /api/v1/auth/keys`; the key is shown only then.
+API keys for scripts and apps are made in the web UI's *Access*, or by a signed-in caller at `POST /api/v1/auth/keys`; the key is shown only then.
 
 ### Folders and permissions
 
@@ -110,7 +110,7 @@ Every setting can be a command-line option or an environment variable.
 |---|---|---|---|
 | The data folder | `--data` | `NAQEL_DATA` | Naqel Server's folder in the local application data; `/data` in the image |
 | A fixed password | `--password` | `NAQEL_PASSWORD` | none: the API sets one, or the server stays open |
-| The catalog's sources, until changed in *Settings* | `--PluginSources:0=…` | `NAQEL_PLUGINSOURCES__0`, `__1`, … | nuget.org |
+| The catalog's sources, until changed in *Plugins* | `--PluginSources:0=…` | `NAQEL_PLUGINSOURCES__0`, `__1`, … | nuget.org |
 | The plugins that come with it, installed on the first start and always the catalog's first source | `--BundledPlugins` | `NAQEL_BUNDLEDPLUGINS` | `plugins` next to the server; `/app/plugins` in the image |
 | A folder made the `downloads` location, and the default, on the first start | `--DefaultLocation` | `NAQEL_DEFAULTLOCATION` | none; `/downloads` in the image |
 | Addresses to listen on | `--urls` | `ASPNETCORE_URLS`, `ASPNETCORE_HTTP_PORTS` | port 5000; 8080 in the image |

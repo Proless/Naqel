@@ -17,6 +17,15 @@ test("the desktop's window shows no password banner, password or API keys", asyn
   await expect(page.getByTestId('password')).toHaveCount(0)
   await expect(page.getByTestId('keys')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+  // Nor a section for them, even by its address
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText([/^Transfers/, 'Locations', 'Plugins', 'Accounts'])
+  await page.goto('/access')
+  await expect(page).toHaveURL(/\/transfers$/)
+
+  // About says it's the desktop app, and lists the desktop app's libraries too
+  await page.goto('/about')
+  await expect(page.getByTestId('naqel')).toContainText('The desktop app, on this computer')
+  await expect(page.getByTestId('libraries')).toContainText('Avalonia')
 })
 
 test("outside the desktop's window, its page says to open Naqel from the window, and asks for no password", async ({ page }) => {
@@ -146,8 +155,8 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await expect(page.getByRole('option', { name: /folder on this computer/ })).toHaveCount(0)
 })
 
-test("links in a server's old address, as the desktop app hands them over, fill in New once", async ({ page }) => {
-  await page.goto(`/downloads/all?add=${encodeURIComponent('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')}`)
+test("links in a server's address, as the desktop app hands them over, fill in New once", async ({ page }) => {
+  await page.goto(`/transfers?add=${encodeURIComponent('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')}`)
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')
   // They go from the address, so reloading doesn't bring them back

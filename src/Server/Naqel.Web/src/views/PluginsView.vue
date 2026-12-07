@@ -7,13 +7,16 @@ import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
+import PluginCatalog from '../components/plugins/PluginCatalog.vue'
+import PluginSources from '../components/settings/PluginSources.vue'
+import SettingsSection from '../components/settings/SettingsSection.vue'
 import PluginSettings from '../components/plugins/PluginSettings.vue'
-import { canSwitch, packageAction, pluginBadge, type PluginInfo, type PluginPackage } from '../lib/plugins'
+import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
 import { useServer } from '../stores/server'
 
-// The plugins: those installed, with their settings, turned off and on, and the catalog that installs more from the
-// plugin sources in Settings. Everything takes effect at once; a plugin a running download uses can't be taken away
+// The plugins: those installed, with their settings, turned off and on, the catalog that installs more, and the
+// plugin sources it searches. Everything takes effect at once; a plugin a running download uses can't be taken away
 // until the download stops, which the server says when it refuses.
 const plugins = usePlugins()
 const server = useServer()
@@ -74,41 +77,6 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
   ]
 }
 
-// The catalog
-const query = ref('')
-const searching = ref(false)
-const searchError = ref<string | null>(null)
-const installing = ref<string | null>(null)
-async function search(): Promise<void> {
-  searching.value = true
-  searchError.value = null
-  try {
-    await plugins.search(query.value.trim())
-  } catch (failure) {
-    searchError.value = messageOf(failure)
-  } finally {
-    searching.value = false
-  }
-}
-async function install(found: PluginPackage): Promise<void> {
-  installing.value = found.id
-  try {
-    await plugins.install(found.id, found.version)
-    await plugins.load()
-    const plugin = plugins.all.find((each) => each.id.toLowerCase() === found.id.toLowerCase())
-    if (plugin?.status === 'Failed') {
-      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `${found.title} ${found.version} is installed, but didn't load`, description: plugin.problem ?? undefined })
-    } else if (plugin?.status === 'Pending' || plugin?.pendingVersion) {
-      toast.add({ color: 'info', icon: 'i-lucide-refresh-cw', title: `${found.title} ${found.version} installs when ${server.access?.desktop ? 'Naqel' : 'the server'} starts next` })
-    } else {
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `${found.title} ${found.version} is installed` })
-    }
-  } catch (failure) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `Couldn't install ${found.title}`, description: messageOf(failure) })
-  } finally {
-    installing.value = null
-  }
-}
 </script>
 
 <template>
@@ -174,52 +142,11 @@ async function install(found: PluginPackage): Promise<void> {
     </ItemList>
 
     <h2 class="heading heading--spaced">Catalog</h2>
-    <section class="catalog" aria-label="Catalog">
-      <form class="catalog__search" role="search" @submit.prevent="search">
-        <UInput v-model="query" icon="i-lucide-search" placeholder="Search the plugin sources" aria-label="Search the catalog" class="flex-1" />
-        <UButton type="submit" color="neutral" variant="outline" :loading="searching">Search</UButton>
-      </form>
-      <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" title="Couldn't search the catalog" :description="searchError" class="m-4" />
-      <UEmpty
-        v-else-if="plugins.found === null"
-        icon="i-lucide-search"
-        title="Search the catalog"
-        description="Search with nothing typed to see every plugin the sources have. The sources are in Settings."
-        :actions="[{ label: 'Settings', icon: 'i-lucide-settings', color: 'neutral', variant: 'outline', to: '/settings' }]"
-        variant="naked"
-        class="py-10"
-      />
-      <UEmpty
-        v-else-if="plugins.found.length === 0"
-        icon="i-lucide-search-x"
-        title="Nothing found"
-        :description="query ? `No plugin in the sources matches “${query}”.` : 'The sources have no plugins.'"
-        variant="naked"
-        class="py-10"
-      />
-      <ul v-else class="catalog__rows" data-testid="catalog">
-        <ItemRow v-for="found in plugins.found" :key="`${found.source}/${found.id}`" icon="i-lucide-package" :title="found.title" :data-package="found.id">
-          <template #badges>
-            <span class="tabular version">{{ found.version }}</span>
-            <UBadge v-if="!found.compatible" color="neutral" variant="soft" class="rounded-full">Not for this version of Naqel</UBadge>
-          </template>
-          <span v-if="found.description">{{ found.description }}</span>
-          <span>{{ found.id }}<template v-if="found.authors"> · by {{ found.authors }}</template> · from <span class="mono">{{ found.source }}</span></span>
-          <template #actions>
-            <UButton
-              :color="packageAction(found, plugins.all).enabled ? 'primary' : 'neutral'"
-              :variant="packageAction(found, plugins.all).enabled ? 'solid' : 'ghost'"
-              :disabled="!packageAction(found, plugins.all).enabled"
-              :loading="installing === found.id"
-              :aria-label="`${packageAction(found, plugins.all).label} ${found.title}`"
-              @click="install(found)"
-            >
-              {{ packageAction(found, plugins.all).label }}
-            </UButton>
-          </template>
-        </ItemRow>
-      </ul>
-    </section>
+    <PluginCatalog />
+
+    <SettingsSection id="sources" title="Plugin sources" description="Where the catalog finds plugins to install.">
+      <PluginSources />
+    </SettingsSection>
 
     <PluginSettings v-model:open="settingsOpen" :plugin="settingsOf" />
     <ConfirmDialog
@@ -251,23 +178,5 @@ async function install(found: PluginPackage): Promise<void> {
 }
 .problem {
   color: var(--color-danger);
-}
-.catalog {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg);
-  overflow: hidden;
-}
-.catalog__search {
-  display: flex;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-subtle);
-}
-.catalog__rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 </style>

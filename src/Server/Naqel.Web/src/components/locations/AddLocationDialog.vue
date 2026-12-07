@@ -3,15 +3,17 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
-import { locationNameError, writeModes, type WriteMode } from '../../lib/locations'
+import { locationNameError, writeModes, type LocationInfo, type WriteMode } from '../../lib/locations'
 import { draftOf, settingError, valuesOf, type SettingDraft } from '../../lib/settings'
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 
 // Adds a storage location: a name, the kind of storage with the settings it needs, such as a folder's path, and what
-// happens when a file is already there. Checked on leaving a field and on adding, then by the server.
+// happens when a file is already there. Checked on leaving a field and on adding, then by the server. It opens from
+// Locations, and from wherever a location is chosen, which goes on with the one added.
 const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{ added: [location: LocationInfo] }>()
 const locations = useLocations()
 const server = useServer()
 const desktop = useDesktop()
@@ -73,9 +75,10 @@ async function add(): Promise<void> {
   if (!valid || !kind.value) return
   adding.value = true
   try {
-    await locations.add(name.value.trim(), kind.value, mode.value, valuesOf(drafts.value))
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `Added ${name.value.trim()}`, description: 'Transfers can use it now.' })
+    const added = await locations.add(name.value.trim(), kind.value, mode.value, valuesOf(drafts.value))
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `Added ${added.name}`, description: 'Transfers can use it now.' })
     open.value = false
+    emit('added', added)
   } catch (error) {
     if (error instanceof NaqelError && error.code === 'AlreadyExists') {
       errors.value.name = 'A location has this name already.'

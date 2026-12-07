@@ -89,7 +89,7 @@ public sealed class DesktopServerTests : IAsyncLifetime
         // What a client needs before signing in stays open: which Naqel it is, and the web UI's page
         var info = await _client.GetFromJsonAsync<JsonElement>(new Uri("api/info", UriKind.Relative), Token);
         Assert.True(info.GetProperty("localFiles").GetBoolean());
-        Assert.Equal(HttpStatusCode.OK, await StatusAsync("downloads/all"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync("transfers"));
 
         await SignInAsync();
         Assert.Equal(HttpStatusCode.OK, await StatusAsync("api/v1/jobs"));
