@@ -15,9 +15,9 @@ This document describes how the Naqel libraries work and why; the app built on t
 
 ### Non-goals
 
-- Transfers of whole folders or many files in one call (a batch API can come later on top of single transfers).
+- Transfers of whole folders or many files in one call. Batches are a manager's job, built on single transfers, as Naqel's own manager (`Naqel.Manager`) does.
 - A download manager: queues, scheduling and storing transfers in a database. The core provides checkpoints and a store abstraction that such a manager can build on.
-- Remote file management (list, delete, rename, create folders).
+- Managing files beyond what transferring needs: storages list, read and write, and may delete, move and copy ([4.6](#46-storages)), but nothing more, such as permissions or sharing.
 - Checksums beyond SHA-1, SHA-2 and MD5, and verifying content that already sits at the target without transferring it.
 
 ## 2. Design principles
@@ -689,7 +689,7 @@ There's no `ILogger` in the core: it would add a package dependency, which secti
 | `Naqel.Http` | `HttpSource` (GET with ranges, probing, `If-Range`, the name from `Content-Disposition`, the checksum from `Repr-Digest`, `Accept-Encoding: identity` on every request so the bytes are the content's, and an `Unsupported` error for a response encoded anyway), `HttpTarget` (PUT, POST or a multipart form in one request), `HttpTransport` (the `HttpClient`, headers, a request configurator for authentication), and for packages for particular services `HttpSourceOptions`, `BearerTokenHandler`, `ChunkedUploadTarget`, `HttpSourceResolver` and `HttpTargetResolver` | `Naqel` |
 | Later | `Naqel.Tus`, `Naqel.Sftp`, `Naqel.Ftp`, `Naqel.S3`, `Naqel.AzureBlob` | `Naqel.Core` and that protocol's client library |
 
-The core package is `Naqel.Core`, but its namespace is `Naqel`, so code reads `using Naqel;` next to `Naqel.Files` and `Naqel.Http`, the way `Polly.Core` uses `Polly`. The name `Naqel` alone belongs to the manager app built on the libraries, whose own namespace is `Naqel.App`, so its types never mix with the library's.
+The core package is `Naqel.Core`, but its namespace is `Naqel`, so code reads `using Naqel;` next to `Naqel.Files` and `Naqel.Http`, the way `Polly.Core` uses `Polly`. The name `Naqel` alone belongs to the manager app built on the libraries, whose namespaces name its parts (`Naqel.Plugins`, `Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client`), so its types never mix with the library's.
 
 ### 7.1 Which endpoints belong in the core
 
@@ -756,11 +756,10 @@ Property-based tests (with CsCheck) check the engine's guarantees on generated c
 
 ## 9. Roadmap
 
-After the first release:
-
-- **Protocol packages:** `Naqel.Tus` (resumable HTTP uploads), `Naqel.Sftp`, `Naqel.Ftp`, `Naqel.S3` and `Naqel.AzureBlob`, each built only on the public contracts.
-- **A URL registry** that turns a URL into a source or target (`client.CopyAsync("sftp://…", "s3://…")`), where each protocol package registers its schemes.
+- **Protocol packages:** `Naqel.Tus` (resumable HTTP uploads), `Naqel.Sftp`, `Naqel.Ftp`, `Naqel.S3` and `Naqel.AzureBlob`, each built only on the public contracts, with resolvers for their references and, where they're drive-like, a storage.
 - **`Naqel.Extensions`** for dependency injection (`services.AddNaqel()`) and `Microsoft.Extensions.Logging`.
+
+A URL registry, where each protocol package registered its schemes, was planned here; resolvers ([4.5](#45-resolving-references)) took its place, as they also cover sites that resolve a page into other links ([ADR-0003](../adr/0003-resolvers-instead-of-a-url-registry.md)).
 
 ## 10. Alternatives considered
 
@@ -773,4 +772,5 @@ After the first release:
 ## 11. Open questions
 
 1. **Unknown-length uploads to part-based targets.** Uploading a non-seekable stream to S3 needs the engine to buffer the stream into parts. Is that worth supporting?
-2. **Batches.** Should there be a "many files" API, or is that the job of a separate download manager built on single transfers?
+
+Answered: **batches** are a manager's job, built on single transfers (section 1's non-goals), as `Naqel.Manager` shows.
