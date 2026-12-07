@@ -81,7 +81,7 @@ A download, an upload or a copy between two servers is the same operation, with 
 
 ## Contributing
 
-Changes come as pull requests; [CONTRIBUTING.md](CONTRIBUTING.md) says how, and what each one needs. Security problems go privately, as [SECURITY.md](SECURITY.md) says.
+Changes come as pull requests; [CONTRIBUTING.md](CONTRIBUTING.md) says how, and what each one needs. [Manual testing](docs/guides/manual-testing.md) says how to try the desktop app and the server by hand, and what to check. Security problems go privately, as [SECURITY.md](SECURITY.md) says.
 
 ## License
 

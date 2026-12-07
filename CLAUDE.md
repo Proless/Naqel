@@ -37,7 +37,7 @@ build/dotnet.sh test --solution Naqel.slnx
 docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/smoke-test.sh naqel:dev && deploy/docker/e2e-web.sh naqel:dev
 ```
 
-Every other command is in [development](docs/guides/development.md) and [testing](docs/guides/testing.md).
+Every other command is in [development](docs/guides/development.md) and [testing](docs/guides/testing.md); trying both apps by hand, and what to check, is in [manual testing](docs/guides/manual-testing.md).
 
 ## How to work
 
