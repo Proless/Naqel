@@ -228,7 +228,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-11 | It should show transfers in every direction in one list, filtered on the page by state, direction and location, and start downloads of links, uploads of files and copies between locations from one *New* action. | Should | Done | `jobs.test.ts`, `files.test.ts`, `NaqelContractTests`, `HostTests` (picking files); e2e `actions.spec.ts`, `downloads.spec.ts` |
 | FR-WEB-12 | It should group its sections in a side bar (the transfers; managing locations, plugins, accounts and access; the settings and About at its foot), and let what's missing, such as a location or a plugin, be made where it's needed, without going to its page first. | Should | Done | e2e `navigation.spec.ts`, `plugins.spec.ts`, `desktop.spec.ts`; `plugins.test.ts` |
 | FR-WEB-13 | It should say what Naqel is: its version, whether it's the desktop app or a server, links to the project, and the open-source libraries it's built on with their licences. | Should | Done | e2e `navigation.spec.ts`, `desktop.spec.ts`; `about.test.ts` |
-| FR-WEB-14 | It should show an overview of every transfer from every engine, and a page per engine with its transfers and what's particular to it. | Should | Planned (phase 10) | — |
+| FR-WEB-14 | It should show an overview of every transfer from every engine, and a page per engine with its transfers and what's particular to it. | Should | Done | e2e `engines.spec.ts`, `navigation.spec.ts`; `facts.test.ts` |
 
 ### 3.11 Engines and later apps
 
@@ -240,6 +240,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ENG-04 | A finished torrent should seed until it has uploaded as much as it downloaded, then complete; the ratio is a setting. | Should | Done | `BitTorrentPluginTests` |
 | FR-ENG-05 | DHT, port forwarding (UPnP, NAT-PMP) and local peer discovery should be on, each a setting that can turn it off. | Should | Done | `BitTorrentPluginTests` |
 | FR-ENG-06 | The engines must be listed through the API, each with its title, what it can do and the plugin it comes from, with an event when they change. | Must | Done | `NaqelContractTests` (in-process and through `Naqel.Client`), `ContractJsonTests`, `ServerTests` |
+| FR-ENG-07 | Engines should say what matters about themselves and each job as facts the UIs show without code of their own, such as a torrent's peers and ratio, live ([ADR-0024](../adr/0024-a-page-per-engine-with-facts-as-data.md)). | Should | Done | `NaqelContractTests`, `ContractJsonTests`, `DatabaseTests`, `BitTorrentPluginTests` |
 | FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 13) | — |
 | FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 12) | — |
 

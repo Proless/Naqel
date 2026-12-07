@@ -1,5 +1,5 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
-import type { InteractionInfo, JobInfo, JobSnapshot, JobState } from './client'
+import type { Complete, InteractionInfo, JobInfo, JobSnapshot, JobState } from './client'
 import type { components } from './schema'
 
 export type JobEventKind = 'Added' | 'Started' | 'StateChanged' | 'Completed' | 'Failed' | 'Removed' | 'DataChanged'
@@ -14,6 +14,7 @@ export type NaqelEvent = { time: string } & (
   | { type: 'accounts' }
   | { type: 'plugins' }
   | { type: 'engines' }
+  | { type: 'engine-facts'; engines: { name: string; facts: Complete<components['schemas']['EngineFact']>[] }[] }
   | { type: 'settings'; settings: components['schemas']['NaqelSettings'] }
 )
 

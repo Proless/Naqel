@@ -54,6 +54,28 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// <inheritdoc />
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, Seeding = true };
 
+    /// <inheritdoc />
+    /// <remarks>How fast it transfers, its port, and the DHT's nodes while it's on.</remarks>
+    public IReadOnlyList<EngineFact> Facts
+    {
+        get
+        {
+            if (_engine is not { } engine)
+            {
+                return [];
+            }
+            return
+            [
+                EngineFact.NumberOf("download", "Downloading", FactKind.Rate, engine.TotalDownloadRate),
+                EngineFact.NumberOf("upload", "Uploading", FactKind.Rate, engine.TotalUploadRate),
+                EngineFact.TextOf("port", "Port", _options.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                _options.Dht
+                    ? EngineFact.NumberOf("dht", "DHT nodes", FactKind.Count, engine.Dht.NodeCount)
+                    : EngineFact.TextOf("dht", "DHT", "Off")
+            ];
+        }
+    }
+
     /// <summary>The options it runs with.</summary>
     public BitTorrentOptions Options => _options;
 

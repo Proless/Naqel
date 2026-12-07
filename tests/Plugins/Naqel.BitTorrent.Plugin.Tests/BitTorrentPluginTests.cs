@@ -141,6 +141,11 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         await UntilAsync(manager, job.Id, JobState.Completed);
 
         var done = manager.Find(job.Id)!;
+        // The engine says how it runs: its port, and that the DHT is off here
+        var engine = manager.Engines.Single().Facts.ToDictionary(fact => fact.Key);
+        Assert.Equal(FactKind.Rate, engine["download"].Kind);
+        Assert.Equal(((BitTorrentEngine)manager.Engines.Single()).Options.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), engine["port"].Text);
+        Assert.Equal("Off", engine["dht"].Text);
         Assert.True(done.Progress.ContentComplete);
         Assert.Equal(Swarm.Content.Length, done.Progress.Total);
         var file = Assert.Single(done.Progress.Files);
@@ -162,6 +167,12 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal(Swarm.Content, await Swarm.FetchAsync());
         await UntilAsync(manager, job.Id, JobState.Completed);
         Assert.NotNull(manager.Find(job.Id)!.Completed);
+
+        // Its facts say how much it shared (ADR-0024)
+        var facts = manager.Find(job.Id)!.Progress.Facts.ToDictionary(fact => fact.Key);
+        Assert.True(facts["uploaded"].Number >= Swarm.Content.Length, $"It uploaded {facts["uploaded"].Number}");
+        Assert.True(facts["ratio"].Number >= 1, $"Its ratio is {facts["ratio"].Number}");
+        Assert.Equal((FactKind.Bytes, FactKind.Ratio, FactKind.Count, FactKind.Count), (facts["uploaded"].Kind, facts["ratio"].Kind, facts["seeds"].Kind, facts["peers"].Kind));
     }
 
     [Fact]

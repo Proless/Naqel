@@ -58,3 +58,31 @@ Naqel.Contracts.EngineInfo.Capabilities.get -> Naqel.Plugins.EngineCapabilities!
 Naqel.Contracts.INaqel.Engines.get -> Naqel.Contracts.IEngineOperations!
 Naqel.Contracts.NaqelSettings.HandOverToEngines.get -> bool
 Naqel.Contracts.NaqelSettings.HandOverToEngines.init -> void
+Naqel.Contracts.EngineFacts.Name.get -> string!
+Naqel.Contracts.EngineFacts.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
+Naqel.Contracts.EngineFacts
+override Naqel.Contracts.EngineFacts.ToString() -> string!
+static Naqel.Contracts.EngineFacts.operator !=(Naqel.Contracts.EngineFacts? left, Naqel.Contracts.EngineFacts? right) -> bool
+static Naqel.Contracts.EngineFacts.operator ==(Naqel.Contracts.EngineFacts? left, Naqel.Contracts.EngineFacts? right) -> bool
+override Naqel.Contracts.EngineFacts.GetHashCode() -> int
+override Naqel.Contracts.EngineFacts.Equals(object? obj) -> bool
+Naqel.Contracts.EngineFacts.Equals(Naqel.Contracts.EngineFacts? other) -> bool
+Naqel.Contracts.EngineFacts.<Clone>$() -> Naqel.Contracts.EngineFacts!
+Naqel.Contracts.EngineFacts.Deconstruct(out string! Name, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>! Facts) -> void
+Naqel.Contracts.EngineFacts.Name.init -> void
+Naqel.Contracts.EngineFacts.Facts.init -> void
+Naqel.Contracts.EnginesProgressed
+override Naqel.Contracts.EnginesProgressed.ToString() -> string!
+static Naqel.Contracts.EnginesProgressed.operator !=(Naqel.Contracts.EnginesProgressed? left, Naqel.Contracts.EnginesProgressed? right) -> bool
+static Naqel.Contracts.EnginesProgressed.operator ==(Naqel.Contracts.EnginesProgressed? left, Naqel.Contracts.EnginesProgressed? right) -> bool
+override Naqel.Contracts.EnginesProgressed.GetHashCode() -> int
+override Naqel.Contracts.EnginesProgressed.Equals(object? obj) -> bool
+override sealed Naqel.Contracts.EnginesProgressed.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+Naqel.Contracts.EnginesProgressed.Equals(Naqel.Contracts.EnginesProgressed? other) -> bool
+override Naqel.Contracts.EnginesProgressed.<Clone>$() -> Naqel.Contracts.EnginesProgressed!
+Naqel.Contracts.EnginesProgressed.EnginesProgressed() -> void
+Naqel.Contracts.EngineFacts.EngineFacts(string! Name, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>! Facts) -> void
+Naqel.Contracts.EngineInfo.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
+Naqel.Contracts.EngineInfo.Facts.init -> void
+Naqel.Contracts.EnginesProgressed.Engines.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.EngineFacts!>!
+Naqel.Contracts.EnginesProgressed.Engines.init -> void

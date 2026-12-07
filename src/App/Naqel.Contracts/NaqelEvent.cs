@@ -15,6 +15,7 @@ namespace Naqel.Contracts;
 [JsonDerivedType(typeof(AccountsChanged), "accounts")]
 [JsonDerivedType(typeof(PluginsChanged), "plugins")]
 [JsonDerivedType(typeof(EnginesChanged), "engines")]
+[JsonDerivedType(typeof(EnginesProgressed), "engine-facts")]
 [JsonDerivedType(typeof(SettingsChanged), "settings")]
 public abstract record NaqelEvent
 {
@@ -91,6 +92,16 @@ public sealed record PluginsChanged : NaqelEvent;
 /// (<see cref="IEngineOperations.ListAsync"/>).
 /// </summary>
 public sealed record EnginesChanged : NaqelEvent;
+
+/// <summary>
+/// The facts of the engines whose facts changed since the last time, such as how fast they transfer; a few times a
+/// second at most, next to the jobs' progress (ADR-0024).
+/// </summary>
+public sealed record EnginesProgressed : NaqelEvent
+{
+    /// <summary>The engines and their facts.</summary>
+    public required IReadOnlyList<EngineFacts> Engines { get; init; }
+}
 
 /// <summary>
 /// Naqel's settings changed.

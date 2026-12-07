@@ -25,6 +25,12 @@ public interface ITransferEngine : IAsyncDisposable
     string Title => Name;
 
     /// <summary>
+    /// What the engine has to say about itself now, such as its port or how fast it uploads (ADR-0024); asked a few
+    /// times a second, so it's quick and short. Empty unless it says something.
+    /// </summary>
+    IReadOnlyList<EngineFact> Facts => [];
+
+    /// <summary>
     /// What the engine can do with its jobs.
     /// </summary>
     EngineCapabilities Capabilities { get; }

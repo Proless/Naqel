@@ -31,7 +31,8 @@ public sealed class TestPlugin : INaqelPlugin
 }
 
 /// <summary>
-/// An engine that's there, to be listed, and takes no jobs: it handles only <c>idle:</c> links, and refuses them.
+/// An engine that's there, to be listed, and takes no jobs: it handles only <c>idle:</c> links, and refuses them. It
+/// says one fact about itself, that it's idle.
 /// Named after its plugin, as the tests install this plugin under other ids too, and engines' names are unique.
 /// </summary>
 public sealed class IdleEngine(string pluginId) : ITransferEngine
@@ -41,6 +42,8 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
     public string Title => "Idle";
 
     public EngineCapabilities Capabilities { get; } = new() { Pause = true };
+
+    public IReadOnlyList<EngineFact> Facts { get; } = [EngineFact.TextOf("state", "State", "Idle"), EngineFact.NumberOf("jobs", "Jobs", FactKind.Count, 0)];
 
     public bool CanHandle(Uri reference) => reference.Scheme == "idle";
 

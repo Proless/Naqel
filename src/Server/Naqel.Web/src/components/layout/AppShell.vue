@@ -8,11 +8,16 @@ import { useTheme } from '../../composables/useTheme'
 import { rate } from '../../lib/format'
 import { useDesktop } from '../../stores/desktop'
 import { useDownloads } from '../../stores/downloads'
+import { useEngines } from '../../stores/engines'
+import { engineIcon } from '../../lib/facts'
+import { matches } from '../../lib/jobs'
 import { useServer } from '../../stores/server'
 
 // The page around every section: a side bar of a fixed width with the sections (a drawer on smaller screens), a bar with what's running, the connection, the theme and signing out, and the section itself
 const server = useServer()
 const downloads = useDownloads()
+const engines = useEngines()
+void engines.load().catch(() => undefined)
 const { isDark, toggle } = useTheme()
 const desktop = useDesktop()
 const route = useRoute()
@@ -25,7 +30,7 @@ watch(
   },
 )
 
-// The sections in groups: the transfers, and managing the places they use, the plugins, the accounts and, on a
+// The sections in groups: the transfers, every engine's and each engine's, and managing the places they use, the plugins, the accounts and, on a
 // server, who may use it; the settings and what Naqel is are at the foot
 const sections = computed<NavigationMenuItem[][]>(() => {
   const counts = downloads.counts
@@ -36,10 +41,18 @@ const sections = computed<NavigationMenuItem[][]>(() => {
         label: 'Transfers',
         icon: 'i-lucide-arrow-down-up',
         to: '/transfers',
+        exact: true,
         // How many are under way, pulsing while bytes move; the page filters them further
         badge: count(counts.active),
         chip: downloads.activity.transferring ? { color: 'primary', class: 'animate-pulse' } : undefined,
       },
+      // A page for each engine, with how many of its transfers are under way (ADR-0024)
+      ...engines.all.map((engine) => ({
+        label: engine.title,
+        icon: engineIcon(engine.name),
+        to: `/transfers/${engine.name}`,
+        badge: count(downloads.all.filter((job) => job.engine === engine.name && matches('active', job.state)).length),
+      })),
     ],
     [
       { label: 'Management', type: 'label' },

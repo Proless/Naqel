@@ -7,12 +7,15 @@ import { canPause, canResume } from '../../lib/actions'
 import { copyText } from '../../lib/clipboard'
 import { absoluteTime, bytes, isDone, isRunning, jobName, percent, rate, remaining, stateText, stateTone } from '../../lib/format'
 import { useDownloads } from '../../stores/downloads'
+import { useEngines } from '../../stores/engines'
+import { factValue } from '../../lib/facts'
 
 // A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ job: JobInfo | null }>()
 const emit = defineEmits<{ remove: []; show: [jobId: string] }>()
 const downloads = useDownloads()
+const engines = useEngines()
 const toast = useToast()
 
 const speed = ref<number | null>(null)
@@ -122,7 +125,12 @@ async function copy(): Promise<void> {
             <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
           </template>
           <dt>Engine</dt>
-          <dd>{{ job.engine }}</dd>
+          <dd>{{ engines.titleOf(job.engine) }}</dd>
+          <!-- What its engine says about it, such as a torrent's peers and ratio (ADR-0024) -->
+          <template v-for="fact in job.progress.facts" :key="fact.key">
+            <dt>{{ fact.title }}</dt>
+            <dd class="tabular" :data-fact="fact.key">{{ factValue(fact) }}</dd>
+          </template>
           <template v-for="link in [{ title: 'Continued as', jobs: continuedAs }, { title: 'Continues', jobs: continuedFrom }]" :key="link.title">
             <template v-if="link.jobs.length > 0">
               <dt>{{ link.title }}</dt>

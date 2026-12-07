@@ -49,7 +49,7 @@ public sealed class NaqelEngine : ITransferEngine
     public string Name => EngineName;
 
     /// <inheritdoc />
-    public string Title => "Naqel";
+    public string Title => "Direct";
 
     /// <inheritdoc />
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true };

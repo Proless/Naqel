@@ -6,6 +6,7 @@ import { useDownloads } from './downloads'
 import { useLocations } from './locations'
 import { usePlugins } from './plugins'
 import { useAccounts } from './accounts'
+import { useEngines } from './engines'
 import { useSettings } from './settings'
 import { useQuestions } from './questions'
 import { useToast } from '@nuxt/ui/composables'
@@ -33,7 +34,7 @@ export const useServer = defineStore('server', () => {
     const downloads = useDownloads()
     const questions = useQuestions()
     // The other sections list what they show when they're first opened, and again when it changes
-    const sections = [useLocations(), usePlugins(), useAccounts()]
+    const sections = [useLocations(), usePlugins(), useAccounts(), useEngines()]
     const toast = useToast()
     stopFollowing?.()
     stopFollowing = followEvents({

@@ -348,8 +348,22 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         return [.. Manager.Engines.Select(engine => new EngineInfo(engine.Name, engine.Title)
         {
             Capabilities = engine.Capabilities,
+            Facts = FactsOf(engine),
             PluginId = plugins.FirstOrDefault(plugin => plugin.Registrations.Engines.Contains(engine))?.Manifest.Id
         })];
+    }
+
+    // An engine's facts, or none when it fails to say, which mustn't stop the others' or the jobs' progress
+    private static IReadOnlyList<EngineFact> FactsOf(ITransferEngine engine)
+    {
+        try
+        {
+            return engine.Facts;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return [];
+        }
     }
 
     // Whether the engines changed since this was last asked, as a plugin loaded or unloaded
@@ -478,6 +492,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private async Task ReportProgressAsync()
     {
         var last = new Dictionary<string, JobSnapshot>(StringComparer.Ordinal);
+        var lastFacts = new Dictionary<string, IReadOnlyList<EngineFact>>(StringComparer.Ordinal);
         using var timer = new PeriodicTimer(_options.ProgressInterval, _options.TimeProvider);
         try
         {
@@ -505,6 +520,26 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
                 if (moved.Count > 0)
                 {
                     Events.Publish(new JobsProgressed { Time = Now, Jobs = moved });
+                }
+
+                // And the engines whose facts changed
+                var changed = new List<EngineFacts>();
+                foreach (var engine in Manager.Engines)
+                {
+                    var facts = FactsOf(engine);
+                    if (lastFacts.TryGetValue(engine.Name, out var before) && before.SequenceEqual(facts))
+                    {
+                        continue;
+                    }
+                    lastFacts[engine.Name] = facts;
+                    if (before != null || facts.Count > 0)
+                    {
+                        changed.Add(new EngineFacts(engine.Name, facts));
+                    }
+                }
+                if (changed.Count > 0)
+                {
+                    Events.Publish(new EnginesProgressed { Time = Now, Engines = changed });
                 }
             }
         }

@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import type { JobInfo } from '../../api/client'
 import { canPause, canResume } from '../../lib/actions'
 import { direction, ways } from '../../lib/jobs'
+import { factsLine } from '../../lib/facts'
 import {
   absoluteTime,
   bytes,
@@ -35,6 +36,8 @@ const emit = defineEmits<{
 }>()
 
 const name = computed(() => jobName(props.job))
+// What its engine says about it, such as a torrent's peers, after what it's doing (ADR-0024)
+const facts = computed(() => factsLine(props.job.progress.facts))
 const way = computed(() => ways[direction(props.job)])
 const progress = computed(() => props.job.progress)
 const state = computed(() => props.job.state)
@@ -166,7 +169,7 @@ function onClick(event: MouseEvent): void {
       <template v-if="!compact">
         <p class="row__meta tabular" :class="{ 'row__meta--error': state === 'Failed' }">
           <template v-if="state === 'Failed'">{{ job.error?.message ?? 'It failed without saying why' }}</template>
-          <template v-else>{{ meta }}</template>
+          <template v-else>{{ meta }}<template v-if="facts"> · {{ facts }}</template></template>
           <template v-if="state === 'Completed' && completed">
             · finished
             <UTooltip :text="absoluteTime(completed)">

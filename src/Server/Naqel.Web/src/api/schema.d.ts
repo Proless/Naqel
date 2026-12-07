@@ -671,6 +671,26 @@ export interface components {
             /** @description Jobs can keep uploading after their content is complete, such as torrents that seed. */
             seeding?: boolean;
         };
+        /**
+         * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
+         *     UIs show as they show everything else (ADR-0024): its kind says how its value reads, so sizes and rates read the
+         *     same everywhere.
+         */
+        EngineFact: {
+            /** @description Its stable name, such as `peers` */
+            key: string;
+            /** @description What it is, to show, such as `Peers` */
+            title: string;
+            /** @description What its value is */
+            kind: components["schemas"]["FactKind"];
+            /**
+             * Format: double
+             * @description Its value, for every kind but FactKind.Text.
+             */
+            number?: null | number;
+            /** @description Its value, for FactKind.Text. */
+            text?: null | string;
+        };
         /** @description An engine, as a UI shows it. */
         EngineInfo: {
             /** @description Its stable name, which each of its jobs has as string JobInfo.Engine, such as `bittorrent` */
@@ -681,7 +701,14 @@ export interface components {
             capabilities?: components["schemas"]["EngineCapabilities"];
             /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
             pluginId?: null | string;
+            /** @description What it has to say about itself now, such as its port (ADR-0024). */
+            facts?: components["schemas"]["EngineFact"][];
         };
+        /**
+         * @description What a fact's value is, so it reads as values of its kind do everywhere.
+         * @enum {unknown}
+         */
+        FactKind: "Text" | "Count" | "Bytes" | "Rate" | "Ratio";
         /** @description The user's answer to an InteractionRequest. */
         InteractionAnswer: {
             /**
@@ -873,6 +900,11 @@ export interface components {
             /** @description The job's files, as far as they're known. */
             files?: components["schemas"]["JobFile"][];
             error?: null | components["schemas"]["JobError"];
+            /**
+             * @description What the engine has to say about the job, such as a torrent's peers and ratio (ADR-0024); empty unless it says
+             *     something.
+             */
+            facts?: components["schemas"]["EngineFact"][];
         };
         /**
          * @description Where a job stands. An engine reports the states that describe its work; the manager adds

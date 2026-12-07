@@ -13,8 +13,16 @@ export default defineConfig({
         colors: { primary: 'green', neutral: 'slate' },
       },
       // Every icon is bundled from the installed Lucide collection, so the page never fetches one: Naqel sends
-      // nothing anywhere the user didn't ask for
-      icon: { clientBundle: { scan: true } },
+      // nothing anywhere the user didn't ask for. The scan reads TypeScript too, where icons are chosen by name, such as
+      // an engine's (lib/facts.ts)
+      icon: {
+        clientBundle: {
+          scan: {
+            globInclude: ['**/*.{vue,ts}'],
+            globExclude: ['node_modules', 'dist', 'build', 'coverage', 'test', 'tests', 'e2e', '.*', '**/*.test.ts', '**/*.d.ts'],
+          },
+        },
+      },
       dts: true,
     }),
   ],
