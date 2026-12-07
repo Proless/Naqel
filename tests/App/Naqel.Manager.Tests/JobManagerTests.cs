@@ -61,6 +61,9 @@ public sealed class JobManagerTests : IAsyncDisposable
 
     private static Uri Link(int n) => new($"fake://host/{n}");
 
+    // An engine that takes torrent files, as BitTorrent does
+    private static FakeEngine TorrentEngine() => new("torrents", "location") { Handles = reference => reference.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal) };
+
     #region Routing and the queue
 
     [Fact]
@@ -132,6 +135,93 @@ public sealed class JobManagerTests : IAsyncDisposable
         await StartAsync(serverOptions);
         Assert.Null(server.Host!.LocalPath(new Uri(file)));
         Assert.Equal(folder, server.Host.LocalPath(new Uri("location://films/")));
+    }
+
+    [Fact]
+    public async Task A_finished_file_another_engine_takes_continues_as_its_job_into_the_same_destination_and_both_say_so()
+    {
+        var naqel = new FakeEngine("naqel", "fake");
+        var torrents = TorrentEngine();
+        var manager = await StartAsync(Options(torrents, naqel));
+        var downloads = new Uri("location://downloads/");
+
+        var download = await manager.AddAsync(Link(1), downloads, cancellationToken: Token);
+        naqel.Job(download.Id).Complete("film.torrent");
+        await StateAsync(manager, download.Id, JobState.Completed);
+
+        await EventuallyAsync(() => manager.Jobs.Count == 2, "the torrent file continued as a job");
+        var torrent = manager.Jobs.Single(job => job.Id != download.Id);
+        Assert.Equal(("torrents", new Uri("location://downloads/film.torrent"), downloads), (torrent.Engine, torrent.Reference, torrent.Destination));
+        await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.ContinuedAs), "the download says what it continued as");
+        Assert.Equal(torrent.Id, manager.Find(download.Id)!.Data[JobData.ContinuedAs]);
+        Assert.Equal(download.Id, manager.Find(torrent.Id)!.Data[JobData.ContinuedFrom]);
+    }
+
+    [Fact]
+    public async Task A_finished_file_saved_under_another_name_continues_as_it_was_saved()
+    {
+        var naqel = new FakeEngine("naqel", "fake");
+        var manager = await StartAsync(Options(TorrentEngine(), naqel));
+
+        var download = await manager.AddAsync(Link(1), new Uri("location://downloads/"), cancellationToken: Token);
+        // There was a film.torrent already, so it was saved as "film (1).torrent"
+        naqel.Job(download.Id).Report(new JobSnapshot
+        {
+            State = JobState.Completed,
+            ContentComplete = true,
+            Files = [new JobFile("", "film.torrent", 10, 10, Done: true, Location: "/srv/downloads/film (1).torrent")]
+        });
+
+        await EventuallyAsync(() => manager.Jobs.Count == 2, "the torrent file continued as a job");
+        Assert.Equal(new Uri("location://downloads/film%20(1).torrent"), manager.Jobs.Single(job => job.Id != download.Id).Reference);
+    }
+
+    [Fact]
+    public async Task Nothing_continues_when_handing_over_is_off_and_a_job_never_continues_with_its_own_engine_or_naqels()
+    {
+        var naqel = new FakeEngine("naqel", "location");
+        var torrents = TorrentEngine();
+        var options = Options(torrents, naqel);
+        options.HandOver = false;
+        var manager = await StartAsync(options);
+        var downloads = new Uri("location://downloads/");
+
+        var off = await manager.AddAsync(new Uri("location://inbox/a.bin"), downloads, cancellationToken: Token);
+        naqel.Job(off.Id).Complete("film.torrent");
+        await StateAsync(manager, off.Id, JobState.Completed);
+
+        // A torrent whose content holds a torrent file doesn't start itself again, and Naqel's own engine, which takes
+        // any file in a location, would only copy it
+        manager.HandsOver = true;
+        var torrent = await manager.AddAsync(new Uri("location://inbox/b.torrent"), downloads, cancellationToken: Token);
+        torrents.Job(torrent.Id).Complete("inner.torrent");
+        await StateAsync(manager, torrent.Id, JobState.Completed);
+        var file = await manager.AddAsync(new Uri("location://inbox/c.bin"), downloads, cancellationToken: Token);
+        naqel.Job(file.Id).Complete("c.bin");
+        await StateAsync(manager, file.Id, JobState.Completed);
+
+        // The events are handled in order, so a job added after them comes after any they'd have caused
+        var last = await manager.AddAsync(new Uri("location://inbox/d.bin"), downloads, cancellationToken: Token);
+        naqel.Job(last.Id).Complete("d.torrent");
+        await EventuallyAsync(() => manager.Jobs.Count == 5, "the last one continued");
+        Assert.Equal(["naqel", "torrents", "naqel", "naqel", "torrents"], manager.Jobs.Select(job => job.Engine));
+    }
+
+    [Fact]
+    public async Task A_finished_file_that_cant_continue_says_why_and_its_job_stays_completed()
+    {
+        var naqel = new FakeEngine("naqel", "fake");
+        var torrents = TorrentEngine();
+        torrents.RefusedScheme = "location";
+        var manager = await StartAsync(Options(torrents, naqel));
+
+        var download = await manager.AddAsync(Link(1), new Uri("location://cloud/"), cancellationToken: Token);
+        naqel.Job(download.Id).Complete("film.torrent");
+
+        await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.HandOverProblem), "the download says why it couldn't continue");
+        Assert.StartsWith("film.torrent: It can't save to location links", manager.Find(download.Id)!.Data[JobData.HandOverProblem], StringComparison.Ordinal);
+        Assert.Equal(JobState.Completed, manager.Find(download.Id)!.State);
+        Assert.Single(manager.Jobs);
     }
 
     [Fact]

@@ -1,0 +1,16 @@
+namespace Naqel.Manager;
+
+/// <summary>
+/// The keys of what the manager keeps in a job's data (<see cref="Plugins.JobInfo.Data"/>).
+/// </summary>
+public static class JobData
+{
+    /// <summary>The ids of the jobs a finished job's files continued as, separated by commas, such as a torrent's.</summary>
+    public const string ContinuedAs = "continuedAs";
+
+    /// <summary>The id of the job whose finished file this job continues, such as the download of its torrent file.</summary>
+    public const string ContinuedFrom = "continuedFrom";
+
+    /// <summary>Why a finished file another engine takes couldn't be continued, a line for each.</summary>
+    public const string HandOverProblem = "handOverProblem";
+}

@@ -6,6 +6,7 @@ const settings: NaqelSettings = {
   connectionsPerJob: 4,
   maxBytesPerSecond: 0,
   defaultDestination: null,
+  handOverToEngines: true,
   pluginSources: ['/app/feed', 'https://api.nuget.org/v3/index.json'],
 }
 
@@ -27,13 +28,14 @@ describe("Naqel's settings", () => {
   })
 
   it('send the fields with the rest kept as it was', () => {
-    const fields = { maxActiveJobs: 5, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/' }
+    const fields = { maxActiveJobs: 5, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', handOverToEngines: false }
     expect(withDownloads(settings, fields)).toEqual({
       ...settings,
       maxActiveJobs: 5,
       connectionsPerJob: 8,
       maxBytesPerSecond: 500_000,
       defaultDestination: 'location://films/',
+      handOverToEngines: false,
     })
     expect(withDownloads(settings, { ...fields, speedLimit: null }).maxBytesPerSecond).toBe(0)
     expect(same(downloadFields(withDownloads(settings, fields)), fields)).toBe(true)

@@ -27,6 +27,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private readonly SemaphoreSlim _changes = new(1, 1);
     private readonly Lock _lock = new();
     private JobManager? _manager;
+    private string? _engineNames;
     private PluginHost? _host;
     private PluginRuntime? _runtime;
     private PluginCatalog? _catalog;
@@ -46,6 +47,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Interactions = new InteractionOperations(this);
         Accounts = new AccountOperations(this);
         Plugins = new PluginOperations(this);
+        Engines = new EngineOperations(this);
         Settings = new SettingsOperations(this);
     }
 
@@ -63,6 +65,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     /// <inheritdoc />
     public IPluginOperations Plugins { get; }
+
+    /// <inheritdoc />
+    public IEngineOperations Engines { get; }
 
     /// <inheritdoc />
     public ISettingsOperations Settings { get; }
@@ -208,6 +213,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await store.SetAsync(SettingsScope, "connectionsPerJob", settings.ConnectionsPerJob.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "handOverToEngines", settings.HandOverToEngines ? "true" : "false", secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources), secret: false, cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
@@ -257,6 +263,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Locations = StorageLocations,
             LocalFiles = _options.LocalFiles,
             MaxActiveJobs = _settings.MaxActiveJobs,
+            HandOver = _settings.HandOverToEngines,
             TimeProvider = _options.TimeProvider
         };
         var engine = new NaqelEngine(engineOptions);
@@ -268,6 +275,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _manager.Interactions.Asked += question => Events.Publish(new InteractionAsked { Time = Now, Interaction = InteractionOperations.ToInfo(question) });
         _manager.Interactions.Ended += question => Events.Publish(new InteractionEnded { Time = Now, InteractionId = question.Id });
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
+        RefreshEngines();
         _host.Bind(_manager.Accounts);
         _runtime = new PluginRuntime(_host, _manager, engine);
         await MakeDefaultLocationAsync(cancellationToken).ConfigureAwait(false);
@@ -318,6 +326,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             settings = settings with { MaxBytesPerSecond = bytes };
         }
+        if (values.TryGetValue("handOverToEngines", out var handOver) && bool.TryParse(handOver, out var handsOver))
+        {
+            settings = settings with { HandOverToEngines = handsOver };
+        }
         if (values.TryGetValue("defaultDestination", out var destination) && Uri.TryCreate(destination, UriKind.Absolute, out var uri))
         {
             settings = settings with { DefaultDestination = uri };
@@ -327,6 +339,26 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             settings = settings with { PluginSources = list };
         }
         return settings;
+    }
+
+    // The engines as the manager has them now, each with the plugin it comes from
+    internal IReadOnlyList<EngineInfo> EngineInfos()
+    {
+        var plugins = PluginSet.Plugins;
+        return [.. Manager.Engines.Select(engine => new EngineInfo(engine.Name, engine.Title)
+        {
+            Capabilities = engine.Capabilities,
+            PluginId = plugins.FirstOrDefault(plugin => plugin.Registrations.Engines.Contains(engine))?.Manifest.Id
+        })];
+    }
+
+    // Whether the engines changed since this was last asked, as a plugin loaded or unloaded
+    internal bool RefreshEngines()
+    {
+        var names = string.Join('\n', Manager.Engines.Select(engine => engine.Name));
+        var changed = _engineNames != null && names != _engineNames;
+        _engineNames = names;
+        return changed;
     }
 
     // Makes each location's storage through the plugin that offers its kind now: as Naqel starts, and whenever a plugin

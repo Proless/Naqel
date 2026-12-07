@@ -25,3 +25,36 @@ override Naqel.Contracts.LocationItem.GetHashCode() -> int
 override Naqel.Contracts.LocationItem.ToString() -> string!
 static Naqel.Contracts.LocationItem.operator !=(Naqel.Contracts.LocationItem? left, Naqel.Contracts.LocationItem? right) -> bool
 static Naqel.Contracts.LocationItem.operator ==(Naqel.Contracts.LocationItem? left, Naqel.Contracts.LocationItem? right) -> bool
+Naqel.Contracts.IEngineOperations
+Naqel.Contracts.EngineInfo.Name.get -> string!
+Naqel.Contracts.EngineInfo.Title.get -> string!
+Naqel.Contracts.EngineInfo.Title.init -> void
+Naqel.Contracts.EngineInfo.Name.init -> void
+Naqel.Contracts.EngineInfo
+override Naqel.Contracts.EngineInfo.ToString() -> string!
+static Naqel.Contracts.EngineInfo.operator !=(Naqel.Contracts.EngineInfo? left, Naqel.Contracts.EngineInfo? right) -> bool
+static Naqel.Contracts.EngineInfo.operator ==(Naqel.Contracts.EngineInfo? left, Naqel.Contracts.EngineInfo? right) -> bool
+override Naqel.Contracts.EngineInfo.GetHashCode() -> int
+override Naqel.Contracts.EngineInfo.Equals(object? obj) -> bool
+Naqel.Contracts.EngineInfo.Equals(Naqel.Contracts.EngineInfo? other) -> bool
+Naqel.Contracts.EngineInfo.<Clone>$() -> Naqel.Contracts.EngineInfo!
+Naqel.Contracts.EngineInfo.Deconstruct(out string! Name, out string! Title) -> void
+Naqel.Contracts.EnginesChanged
+override Naqel.Contracts.EnginesChanged.ToString() -> string!
+static Naqel.Contracts.EnginesChanged.operator !=(Naqel.Contracts.EnginesChanged? left, Naqel.Contracts.EnginesChanged? right) -> bool
+static Naqel.Contracts.EnginesChanged.operator ==(Naqel.Contracts.EnginesChanged? left, Naqel.Contracts.EnginesChanged? right) -> bool
+override Naqel.Contracts.EnginesChanged.GetHashCode() -> int
+override Naqel.Contracts.EnginesChanged.Equals(object? obj) -> bool
+override sealed Naqel.Contracts.EnginesChanged.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+Naqel.Contracts.EnginesChanged.Equals(Naqel.Contracts.EnginesChanged? other) -> bool
+override Naqel.Contracts.EnginesChanged.<Clone>$() -> Naqel.Contracts.EnginesChanged!
+Naqel.Contracts.EnginesChanged.EnginesChanged() -> void
+Naqel.Contracts.IEngineOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.EngineInfo!>!>!
+Naqel.Contracts.EngineInfo.EngineInfo(string! Name, string! Title) -> void
+Naqel.Contracts.EngineInfo.PluginId.get -> string?
+Naqel.Contracts.EngineInfo.Capabilities.init -> void
+Naqel.Contracts.EngineInfo.PluginId.init -> void
+Naqel.Contracts.EngineInfo.Capabilities.get -> Naqel.Plugins.EngineCapabilities!
+Naqel.Contracts.INaqel.Engines.get -> Naqel.Contracts.IEngineOperations!
+Naqel.Contracts.NaqelSettings.HandOverToEngines.get -> bool
+Naqel.Contracts.NaqelSettings.HandOverToEngines.init -> void

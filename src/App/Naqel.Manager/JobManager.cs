@@ -26,6 +26,7 @@ public sealed class JobManager : IAsyncDisposable
     // since
     private readonly StorageLocations _locations;
     private readonly bool _localFiles;
+    private volatile bool _handsOver;
     private readonly TimeProvider _time;
     private List<IJobObserver>? _initialObservers;
     private readonly IJobStore _store;
@@ -42,6 +43,8 @@ public sealed class JobManager : IAsyncDisposable
     private EngineHost? _engineHost;
     private volatile JobInfo[] _published = [];
     private Task? _reportLoop;
+    // Completed jobs whose finished files may continue with another engine, in the order they completed (HandOver)
+    private ObserverQueue? _handOver;
     private int _maxActiveJobs;
     private bool _started;
     private bool _disposed;
@@ -56,6 +59,7 @@ public sealed class JobManager : IAsyncDisposable
         _localFiles = options.LocalFiles;
         _time = options.TimeProvider;
         _initialObservers = [.. options.Observers];
+        _handsOver = options.HandOver;
         if (options.Engines.Count == 0)
         {
             throw new ArgumentException("A manager needs at least one engine", nameof(options));
@@ -91,6 +95,16 @@ public sealed class JobManager : IAsyncDisposable
     /// Every job, in the order they were added, as they are now. Safe to read from any thread.
     /// </summary>
     public IReadOnlyList<JobInfo> Jobs => _published;
+
+    /// <summary>
+    /// Whether a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, continue
+    /// as that engine's jobs (<see cref="JobManagerOptions.HandOver"/>). Changes take effect for jobs that complete after.
+    /// </summary>
+    public bool HandsOver
+    {
+        get => _handsOver;
+        set => _handsOver = value;
+    }
 
     /// <summary>
     /// The engines, in the order new jobs are offered to them.
@@ -142,6 +156,7 @@ public sealed class JobManager : IAsyncDisposable
                 _observers.Add(new ObserverQueue(observer, OnObserverFailed, _shutdown.Token));
             }
             _initialObservers = null;
+            _handOver = new ObserverQueue(new HandOver(this), OnObserverFailed, _shutdown.Token);
             _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
             await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -183,6 +198,13 @@ public sealed class JobManager : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(destination);
         var engine = _engines.FirstOrDefault(engine => engine.CanHandle(reference))
             ?? throw new TransferException($"No engine handles {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+        return await AddAsync(engine, reference, destination, cancellationToken, labels, limits).ConfigureAwait(false);
+    }
+
+    // Adds a job for one engine, such as the one a finished file is handed over to (HandOver)
+    internal async Task<JobInfo> AddAsync(ITransferEngine engine, Uri reference, Uri destination, CancellationToken cancellationToken,
+        IEnumerable<string>? labels = null, JobLimits? limits = null)
+    {
         if (engine.CannotSaveTo(destination) is { } why)
         {
             throw new ArgumentException(why, nameof(destination));
@@ -550,6 +572,10 @@ public sealed class JobManager : IAsyncDisposable
         foreach (var observer in _observers)
         {
             await observer.StopAsync().ConfigureAwait(false);
+        }
+        if (_handOver != null)
+        {
+            await _handOver.StopAsync().ConfigureAwait(false);
         }
         foreach (var engine in _engines)
         {
@@ -939,6 +965,11 @@ public sealed class JobManager : IAsyncDisposable
         foreach (var observer in _observers)
         {
             observer.Post(jobEvent);
+        }
+        // Whether a job's files continue is decided as it completes
+        if (kind == JobEventKind.Completed && _handsOver)
+        {
+            _handOver?.Post(jobEvent);
         }
     }
 

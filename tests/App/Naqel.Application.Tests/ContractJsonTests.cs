@@ -77,6 +77,7 @@ public sealed class ContractJsonTests
             new LocationsChanged { Time = time },
             new AccountsChanged { Time = time },
             new PluginsChanged { Time = time },
+            new EnginesChanged { Time = time },
             new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = ["feed"] } }
         ];
 
@@ -91,8 +92,18 @@ public sealed class ContractJsonTests
         var asked = Assert.IsType<InteractionAsked>(back[2]).Interaction;
         Assert.Equal([1, 2, 3], asked.Request.Image.ToArray());
         Assert.Equal("job-1", asked.Request.JobId);
-        Assert.Equal(["feed"], Assert.IsType<SettingsChanged>(back[7]).Settings.PluginSources);
+        Assert.Equal(["feed"], Assert.IsType<SettingsChanged>(back[8]).Settings.PluginSources);
         Assert.Contains("\"type\":\"job\"", JsonSerializer.Serialize(events[0], NaqelJson.Options), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_engine_comes_back_with_its_capabilities_and_plugin()
+    {
+        var engine = new EngineInfo("bittorrent", "BitTorrent") { Capabilities = new() { Pause = true, Seeding = true }, PluginId = "Naqel.BitTorrent.Plugin" };
+
+        var back = JsonSerializer.Deserialize<EngineInfo>(JsonSerializer.Serialize(engine, NaqelJson.Options), NaqelJson.Options);
+
+        Assert.Equal(engine, back);
     }
 
     [Fact]

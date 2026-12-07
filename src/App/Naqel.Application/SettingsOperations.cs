@@ -40,6 +40,7 @@ internal sealed class SettingsOperations(NaqelApp app) : ISettingsOperations
         {
             await app.Manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
         }
+        app.Manager.HandsOver = settings.HandOverToEngines;
         var kept = settings with { PluginSources = [.. settings.PluginSources] };
         await app.SaveSettingsAsync(kept, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });

@@ -6,8 +6,8 @@ using Naqel.Streams;
 namespace Naqel.TestPlugin;
 
 /// <summary>
-/// Registers a site resolver for <c>greeting:name</c> links, whose content is the <c>greeting</c> setting, and an
-/// observer that writes the events it sees into the plugin's data folder. With the setting <c>fail</c> set to
+/// Registers a site resolver for <c>greeting:name</c> links, whose content is the <c>greeting</c> setting, an
+/// observer that writes the events it sees into the plugin's data folder, and an engine that takes no jobs. With the setting <c>fail</c> set to
 /// <c>true</c>, it fails while registering.
 /// </summary>
 public sealed class TestPlugin : INaqelPlugin
@@ -26,7 +26,33 @@ public sealed class TestPlugin : INaqelPlugin
         }
         registry.AddSourceResolver(new GreetingResolver(context.Settings), ResolverRole.Site);
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
+        registry.AddEngine(new IdleEngine(context.Manifest.Id));
     }
+}
+
+/// <summary>
+/// An engine that's there, to be listed, and takes no jobs: it handles only <c>idle:</c> links, and refuses them.
+/// Named after its plugin, as the tests install this plugin under other ids too, and engines' names are unique.
+/// </summary>
+public sealed class IdleEngine(string pluginId) : ITransferEngine
+{
+    public string Name => $"idle-{pluginId.ToLowerInvariant()}";
+
+    public string Title => "Idle";
+
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true };
+
+    public bool CanHandle(Uri reference) => reference.Scheme == "idle";
+
+    public Task StartAsync(IEngineHost host, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken) => throw new NotSupportedException("The idle engine takes no jobs");
+
+    public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) => Task.FromResult<IEngineJob?>(null);
+
+    public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public ValueTask DisposeAsync() => default;
 }
 
 /// <summary>

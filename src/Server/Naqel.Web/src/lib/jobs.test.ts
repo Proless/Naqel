@@ -7,7 +7,7 @@ const snapshot = (transferred: number, total: number | null = 10, rate = 0): Job
   ({ state: 'Transferring', transferred, total, rate, contentComplete: false, files: [], error: null }) as JobSnapshot
 
 const job = (id: string, state: JobState = 'Queued', progress = snapshot(0)): JobInfo =>
-  ({ id, reference: `https://example.test/${id}`, destination: 'location://downloads/', state, progress }) as JobInfo
+  ({ id, reference: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', state, progress }) as JobInfo
 
 const changed = (kind: 'Added' | 'StateChanged' | 'Completed' | 'Failed' | 'Removed', changedJob: JobInfo): NaqelEvent => ({
   type: 'job',
@@ -63,7 +63,7 @@ describe('the jobs the UI shows', () => {
 })
 
 describe('the way a transfer goes', () => {
-  const going = (reference: string, destination: string) => ({ reference, destination })
+  const going = (reference: string, destination: string, engine = 'naqel') => ({ reference, destination, engine })
 
   it('is a download from a link, an upload to one, and a copy between this side\'s own places', () => {
     expect(direction(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')
@@ -72,6 +72,8 @@ describe('the way a transfer goes', () => {
     expect(direction(going('file:///home/me/a.pdf', 'sftp://nas/backup/'))).toBe('upload')
     expect(direction(going('location://media/a.mkv', 'location://backup/'))).toBe('copy')
     expect(direction(going('file:///home/me/a.pdf', 'location://nas/'))).toBe('copy')
+    // Another engine gets the content from its network, even from a torrent file in a location
+    expect(direction(going('location://downloads/film.torrent', 'location://downloads/', 'bittorrent'))).toBe('download')
     // From one server to another, it leaves this side: an upload
     expect(direction(going('https://a.example.test/x', 'https://b.example.test/y/'))).toBe('upload')
   })

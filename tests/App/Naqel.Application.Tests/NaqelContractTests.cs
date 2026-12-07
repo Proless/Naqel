@@ -215,7 +215,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
     {
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
-        var settings = new NaqelSettings { MaxActiveJobs = 5, MaxBytesPerSecond = 1_000_000, DefaultDestination = ToDownloads, PluginSources = ["https://feed.test/v3/index.json"] };
+        // Files another engine takes continue with it unless the user says otherwise
+        Assert.True((await naqel.Settings.GetAsync(Token)).HandOverToEngines);
+        var settings = new NaqelSettings { MaxActiveJobs = 5, MaxBytesPerSecond = 1_000_000, DefaultDestination = ToDownloads, PluginSources = ["https://feed.test/v3/index.json"], HandOverToEngines = false };
         await naqel.Settings.SetAsync(settings, Token);
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "hello"))) { Labels = ["kept"] }, Token);
         await CompletedAsync(naqel, job.Id);
@@ -460,6 +462,33 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.DisableAsync(NaqelApp.BuiltInId, Token)));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.RemoveAsync("Never.Installed", Token)));
         await events.WaitForAsync<PluginsChanged>(_ => true, "the plugins changed");
+    }
+
+    [Fact]
+    public async Task The_engines_are_naqels_own_and_those_of_plugins_listed_again_as_plugins_come_and_go()
+    {
+        var feed = Path.Combine(_temp, "feed");
+        PluginPackages.Write(feed, "Naqel.TestPlugin", "1.0.0");
+        var naqel = await StartAsync();
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+        await using var events = new EventRecorder(naqel);
+
+        var own = Assert.Single(await naqel.Engines.ListAsync(Token));
+        Assert.Equal(("naqel", "Naqel", null), (own.Name, own.Title, own.PluginId));
+        Assert.True(own.Capabilities.Pause);
+        Assert.False(own.Capabilities.Seeding);
+
+        await naqel.Plugins.InstallAsync("Naqel.TestPlugin", cancellationToken: Token);
+        await events.WaitForAsync<EnginesChanged>(_ => true, "the engines changed as the plugin came");
+        // A plugin's engine is offered new jobs before Naqel's own
+        Assert.Equal(
+            [("idle-naqel.testplugin", "Idle", "Naqel.TestPlugin"), ("naqel", "Naqel", null)],
+            (await naqel.Engines.ListAsync(Token)).Select(engine => (engine.Name, engine.Title, engine.PluginId)));
+
+        var before = events.Events.OfType<EnginesChanged>().Count();
+        await naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token);
+        await events.WaitForAsync<EnginesChanged>(_ => events.Events.OfType<EnginesChanged>().Count() > before, "the engines changed as the plugin went");
+        Assert.Equal(["naqel"], (await naqel.Engines.ListAsync(Token)).Select(engine => engine.Name));
     }
 
     [Fact]

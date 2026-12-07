@@ -96,6 +96,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
         Interactions = new InteractionOperations(serverApi);
         Accounts = new AccountOperations(serverApi);
         Plugins = new PluginOperations(serverApi);
+        Engines = new EngineOperations(serverApi);
         Settings = new SettingsOperations(serverApi);
     }
 
@@ -118,6 +119,9 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
 
     /// <inheritdoc/>
     public IPluginOperations Plugins { get; }
+
+    /// <inheritdoc/>
+    public IEngineOperations Engines { get; }
 
     /// <inheritdoc/>
     public ISettingsOperations Settings { get; }

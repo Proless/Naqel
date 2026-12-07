@@ -172,6 +172,8 @@ public sealed class FollowTests : IAsyncLifetime
 
         public IPluginOperations Plugins => throw new NotSupportedException();
 
+        public IEngineOperations Engines => throw new NotSupportedException();
+
         public ISettingsOperations Settings => throw new NotSupportedException();
 
         public Task<NaqelInfo> GetInfoAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();

@@ -25,6 +25,11 @@ public interface INaqel
     /// <summary>Plugins: what's loaded, the catalog, and plugin settings.</summary>
     IPluginOperations Plugins { get; }
 
+    /// <summary>
+    /// The engines that run jobs: Naqel's own, and those plugins bring, such as BitTorrent.
+    /// </summary>
+    IEngineOperations Engines { get; }
+
     /// <summary>Naqel's own settings.</summary>
     ISettingsOperations Settings { get; }
 

@@ -49,6 +49,9 @@ public sealed class BitTorrentEngine : ITransferEngine
     public string Name => EngineName;
 
     /// <inheritdoc />
+    public string Title => "BitTorrent";
+
+    /// <inheritdoc />
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, Seeding = true };
 
     /// <summary>The options it runs with.</summary>

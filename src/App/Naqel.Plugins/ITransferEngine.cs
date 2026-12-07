@@ -20,6 +20,11 @@ public interface ITransferEngine : IAsyncDisposable
     string Name { get; }
 
     /// <summary>
+    /// The engine's name, to show, such as <c>BitTorrent</c>; its <see cref="Name"/> unless it says another.
+    /// </summary>
+    string Title => Name;
+
+    /// <summary>
     /// What the engine can do with its jobs.
     /// </summary>
     EngineCapabilities Capabilities { get; }

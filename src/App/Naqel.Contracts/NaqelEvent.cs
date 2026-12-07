@@ -14,6 +14,7 @@ namespace Naqel.Contracts;
 [JsonDerivedType(typeof(LocationsChanged), "locations")]
 [JsonDerivedType(typeof(AccountsChanged), "accounts")]
 [JsonDerivedType(typeof(PluginsChanged), "plugins")]
+[JsonDerivedType(typeof(EnginesChanged), "engines")]
 [JsonDerivedType(typeof(SettingsChanged), "settings")]
 public abstract record NaqelEvent
 {
@@ -84,6 +85,12 @@ public sealed record AccountsChanged : NaqelEvent;
 /// A plugin was installed or removed, or one of its settings changed.
 /// </summary>
 public sealed record PluginsChanged : NaqelEvent;
+
+/// <summary>
+/// An engine came or went, as plugins were installed, removed, turned on or off; list them again
+/// (<see cref="IEngineOperations.ListAsync"/>).
+/// </summary>
+public sealed record EnginesChanged : NaqelEvent;
 
 /// <summary>
 /// Naqel's settings changed.

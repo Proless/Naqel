@@ -13,6 +13,7 @@ export type NaqelEvent = { time: string } & (
   | { type: 'locations' }
   | { type: 'accounts' }
   | { type: 'plugins' }
+  | { type: 'engines' }
   | { type: 'settings'; settings: components['schemas']['NaqelSettings'] }
 )
 
