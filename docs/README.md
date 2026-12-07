@@ -9,6 +9,7 @@
 | [architecture/libraries.md](architecture/libraries.md) | The libraries: the engine, the contracts for protocols, the public API, and the guarantees the tests pin down |
 | [guides/development.md](guides/development.md) | Setting up, building and running every part |
 | [guides/testing.md](guides/testing.md) | The tests, running them, and CI |
+| [guides/manual-testing.md](guides/manual-testing.md) | Trying the desktop app and the server by hand, and what to check |
 | [guides/deployment.md](guides/deployment.md) | Running the server: Docker, a reverse proxy, configuration, backups |
 | [guides/ui-design.md](guides/ui-design.md) | How the web UI looks and behaves: principles, design tokens, components, accessibility, and a review checklist |
 | [guides/releasing.md](guides/releasing.md) | Releasing the packages and the image |

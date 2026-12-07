@@ -1,0 +1,139 @@
+# Manual testing
+
+How to try the desktop app and the server by hand, from this repository, and what to check. The automated tests ([testing](testing.md)) cover the logic, the API and the web UI in a headless browser; what only a person can check is here: the desktop app's window, tray, notifications and system integration, real downloads and torrents on the internet, and the desktop app managing a server.
+
+Try a change on Windows and on Linux where it touches the desktop app, and say in its pull request what you tried, where.
+
+## What you need
+
+- **The server:** a machine with Docker, Linux or Windows; nothing else, as the image builds everything.
+- **The desktop app:** Windows 10 or 11, or a Linux desktop, with a display, and the .NET 10 SDK and Node.js 24 or later. On Linux it needs WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu, `webkit2gtk4.1` on Fedora).
+- **A browser** for the server's web UI.
+
+Keep what you try apart from your own Naqel: the commands below use folders and a container of their own.
+
+## The server
+
+Build the image from the repository, and run it with a folder for downloads and BitTorrent's port:
+
+```bash
+docker build -f deploy/docker/Dockerfile -t naqel:dev .
+mkdir -p ~/naqel-test/downloads && sudo chown 1654:1654 ~/naqel-test/downloads
+docker run -d --name naqel-test -p 8080:8080 -p 6881:6881 -p 6881:6881/udp \
+  -v naqel-test-data:/data -v ~/naqel-test/downloads:/downloads naqel:dev
+```
+
+Open `http://<host>:8080`. The server runs as user 1654, so the downloads folder must be writable by it; without `sudo`, `chmod 777 ~/naqel-test/downloads` does too. It starts without a password, which every page warns about, so setting one from the banner is the first thing to try. A password given as `-e NAQEL_PASSWORD='…'` instead can't be changed in the web UI, which *Access* says.
+
+- **What it says:** `docker logs naqel-test`.
+- **Starting again from nothing:** `docker rm -f naqel-test && docker volume rm naqel-test-data`, and empty `~/naqel-test/downloads`.
+- **Without Docker:** `dotnet run --project src/Server/Naqel.Server -- --data ./server-data --urls http://localhost:5080`, after building the web UI as for the desktop app below ([development](development.md#the-server)).
+
+## The desktop app
+
+Build the web UI, then start the app on a data folder of its own:
+
+```bash
+(cd src/Server/Naqel.Web && npm ci && npm run build)
+dotnet run --project src/Desktop/Naqel.Desktop -- --data ~/naqel-test/desktop
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Push-Location src/Server/Naqel.Web; npm ci; npm run build; Pop-Location
+dotnet run --project src/Desktop/Naqel.Desktop -- --data $HOME\naqel-test\desktop
+```
+
+Without `--data` it uses your real Naqel's data, in `%LOCALAPPDATA%\Naqel` on Windows and `~/.local/share/Naqel` on Linux. Either way its first start makes your Downloads folder the `downloads` location, so what you download there lands in your real Downloads folder.
+
+- **What it says:** what it writes goes to the terminal it was started from.
+- **Starting again from nothing:** quit it from the tray, and delete the data folder.
+- **A blank window on Linux** with some NVIDIA drivers: start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+
+## What to check
+
+Each check says where it applies: **both**, the **desktop** app, or the **server**. The web UI is the same in both, so what's checked in one mostly holds for the other; try the desktop app on its own first, then managing the server from it.
+
+Links to try with:
+
+- **A plain download:** a test file such as `https://proof.ovh.net/files/10Mb.dat`, or `100Mb.dat` for one slow enough to pause.
+- **A torrent:** a Linux distribution's, which are legal and well seeded: its `.torrent` link, such as those on [releases.ubuntu.com](https://releases.ubuntu.com), or its magnet link.
+
+### The first start (both)
+
+| Do | Expect |
+|---|---|
+| Open *Plugins* | HTTP and BitTorrent, both loaded and switched on |
+| Open *Locations* | `downloads`, marked *Default*: your Downloads folder on the desktop, `/downloads` on the server |
+| Look at the side bar | *Main*: Transfers, BitTorrent and Direct, each with a count; *Management*: Locations, Plugins, Accounts, and Access on the server only; *Settings* and *About* at the foot |
+| Open *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
+
+### Downloading over HTTP (both)
+
+| Do | Expect |
+|---|---|
+| Paste the plain download into the bar above the list | It shows at once, goes through Preparing and Transferring with its speed and time left, and completes with a toast; the file is in the downloads folder |
+| Open its details (click its name) | Its link, destination, times, engine *Direct*, and its file with its parts while it ran |
+| Add the slow one, pause it, resume it | It stops and continues where it was, not from the start |
+| Set its speed limit in the details while it runs | Its speed follows within a few seconds |
+| Remove a completed one with *Also delete* | The row goes, and so does its file |
+| Add a link that doesn't exist, such as `https://example.com/nothing.bin` | It fails, saying why, with a toast that stays until it's closed |
+
+### BitTorrent (both)
+
+| Do | Expect |
+|---|---|
+| Add a magnet link with *New* | It's a BitTorrent transfer: on the *BitTorrent* page, with the engine's facts above the list (speeds, port, DHT nodes) and the torrent's in its row (seeds, peers, ratio) |
+| Wait for it to finish | It seeds until it has uploaded as much as it downloaded, then completes; for a quicker test set *Seed until ratio* to 0 in *Plugins* › BitTorrent › Settings |
+| Add the distribution's `.torrent` link (over HTTP) | The `.torrent` file downloads on *Direct*, then a torrent starts on *BitTorrent*; the download's details say *Continued as* the torrent, and the torrent's *Continues* the download; the `.torrent` file stays |
+| Turn off *Continue files another engine takes* in *Settings*, and add another `.torrent` link | Only the file downloads |
+| Pause a torrent, quit Naqel (or restart the container), start it again, resume | It continues where it was, not from the start |
+| On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
+
+### Files, locations and plugins (both)
+
+| Do | Expect |
+|---|---|
+| In *New*, choose *New location…* under *Save to* | The new location's dialog opens over *New*; once added, *Save to* has it |
+| In *New* › *Files*, pick a file in a location and send it to another | A copy, which shows as such in the list and can be filtered by way and location |
+| On the desktop, pick files of the computer in *New* › *Files*, or save links to *A folder on this computer…* | The system's file and folder pickers open, and the transfer uses what was picked |
+| Remove BitTorrent in *Plugins*, then add a magnet link | It's refused, with *Find a plugin for magnet links*, which opens the catalog searched for it; install BitTorrent from there and add the link again |
+| Turn a plugin off and on in *Plugins* | It's off at once, and on again at once, without a restart |
+
+### Settings, access and the look (both, access on the server)
+
+| Do | Expect |
+|---|---|
+| Change *Transfers at once* to 1 and add three downloads | One runs, two wait in the queue |
+| Set a speed limit | The total speed stays under it |
+| On the server, before anything else: *Set password* in the banner | The banner goes; another browser has to sign in |
+| On the server, in *Access*: change the password, make an API key, remove it | Each works at once; changing needs the current password, and signing in elsewhere needs the new one; a key is shown once, and a removed one stops working |
+| Switch the theme in the bar above, and make the window narrow (or open the server on a phone) | Light and dark both read well; below 1024px the side bar is a drawer behind ☰, and nothing scrolls sideways |
+
+### The desktop app's own (desktop)
+
+| Do | Expect |
+|---|---|
+| Drag the window by its title bar, maximize it, snap it (Windows), double-click the title bar | It moves, maximizes and snaps as other windows do |
+| Close the window | Naqel stays in the tray; its menu has *Show Naqel*, *Pause all*, *Resume all* and *Quit* |
+| Let a download finish while the window is hidden or behind another | A notification from the system says so |
+| Start a second Naqel with a link: `dotnet run --project src/Desktop/Naqel.Desktop -- --data ~/naqel-test/desktop https://proof.ovh.net/files/10Mb.dat` | No second window: the first comes forward with the link in *New* |
+| In *Settings* › *This computer*, turn on *Open magnet links and torrent files with Naqel*, then click a magnet link in a browser, or open a `.torrent` file | Naqel opens with it in *New* |
+| Turn on *Start with the system*, then sign out and in | Naqel starts in the tray |
+
+### The desktop app managing the server (desktop and server)
+
+| Do | Expect |
+|---|---|
+| In the title bar, open *This computer ▾* › *Servers…*, and add the server's address (`http://<host>:8080`) with its password | The window shows the server's web UI, signed in; the switcher says the server's name; the password isn't kept, only a key the app made there |
+| Add a download there | It runs on the server, into its `/downloads` |
+| Hide the window and let it finish | The notification comes from the server's download, with the server's name |
+| Use the tray's *Pause all* | It pauses the server's transfers, as the server is shown |
+| Click a magnet link while the server is shown | It opens in the server's *New* |
+| Switch back to *This computer* | This computer's transfers, as they were |
+| Change the server's password in its *Access*, then open it again from the switcher | The app's key still works, as changing the password keeps the keys; *Servers…* › *Forget* removes the server, and its key there |
+
+## When something's wrong
+
+Note what you did, what you expected and what happened, the version from *About*, the system (Windows or which Linux), and what the terminal or `docker logs` said; a screenshot helps. Report it in the repository's [issues](https://github.com/Proless/Naqel/issues), or fix it in a pull request with a test that fails without the fix ([contributing](../../CONTRIBUTING.md)).

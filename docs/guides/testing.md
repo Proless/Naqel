@@ -1,5 +1,7 @@
 # Testing
 
+What only a person can check, such as the desktop app's window, tray and notifications, real torrents, and the desktop app managing a server, is in [manual testing](manual-testing.md).
+
 Every change comes with tests, and each new test is proven able to fail: plant the bug it guards against, see it fail, and restore the code. Tests prefer deterministic fakes, such as in-memory sources and targets and fake `HttpMessageHandler`s, over real servers; the soak test and the samples cover real servers.
 
 ## The tests
