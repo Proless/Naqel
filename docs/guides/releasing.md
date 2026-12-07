@@ -21,9 +21,9 @@ The packages and the server are released together and share one version, set in 
 5. Commit, push `main`, then tag and push the tag:
 
    ```bash
-   git tag v0.1.0-preview.1
-   git push origin v0.1.0-preview.1
+   git tag v0.1.0-preview
+   git push origin v0.1.0-preview
    ```
 
 6. CI checks that the tag matches the package version, then publishes. Packages on nuget.org can be unlisted but never deleted, so a broken release is fixed with a new version.
-7. The image is tagged with the version, such as `0.1.0-preview.1`, and also `latest` unless the version is a prerelease. After the first release, check on the repository's Packages page that `naqel` is public and linked to the repository; the image's source label links it, so it takes the repository's visibility.
+7. The image is tagged with the version, such as `0.1.0-preview`, and also `latest` unless the version is a prerelease. After the first release, check on the repository's Packages page that `naqel` is public and linked to the repository; the image's source label links it, so it takes the repository's visibility.

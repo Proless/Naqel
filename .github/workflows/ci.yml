@@ -1,6 +1,6 @@
 # Builds and tests every push and pull request on Linux and Windows, for every target framework, checks, tests and
 # builds the web UI, packs the NuGet packages, and builds and checks the server's Docker image, web UI included.
-# Pushing a tag such as v0.1.0-preview.1 also publishes them to nuget.org, through trusted publishing with no stored
+# Pushing a tag such as v0.1.0-preview also publishes them to nuget.org, through trusted publishing with no stored
 # key, and the server's image to ghcr.io, which needs nothing more.
 name: CI
 
