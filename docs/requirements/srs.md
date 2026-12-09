@@ -175,10 +175,10 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | FR-DSK-01 | The desktop app must run Naqel in-process, complete without a server ([ADR-0004](../adr/0004-one-app-two-implementations.md)). | Must | Done | `DesktopServerTests`, `HostTests`; *by hand* |
-| FR-DSK-02 | It must show the downloads with filters and counts, a job's details with files and parts, and its limits. | Must | Done | through the web UI (FR-DSK-11): e2e `downloads.spec.ts`, `actions.spec.ts` |
+| FR-DSK-02 | It must show the downloads with filters and counts, a job's details with files and parts, and its limits. | Must | Done | through the web UI (FR-DSK-11): e2e `transfers.spec.ts`, `actions.spec.ts` |
 | FR-DSK-03 | It must manage locations, plugins, accounts and settings, and answer questions. | Must | Done | through the web UI (FR-DSK-11): e2e `locations.spec.ts`, `plugins.spec.ts`, `accounts.spec.ts`, `settings.spec.ts`, `actions.spec.ts` |
 | FR-DSK-04 | It must keep a tray icon: closing the window keeps the jobs going. | Must | Done | *by hand*; starting in the tray: `IntegrationTests` |
-| FR-DSK-05 | It must notify through the system (toasts on Windows, `notify-send` on Linux) while the window isn't looked at, and in the page while it is, for this computer's downloads and the server shown, by its name. | Should | Done | `IntegrationTests`, `HostTests`, `FollowTests`; e2e `downloads.spec.ts`; `NAQEL_TOAST_SMOKE=1` |
+| FR-DSK-05 | It must notify through the system (toasts on Windows, `notify-send` on Linux) while the window isn't looked at, and in the page while it is, for this computer's downloads and the server shown, by its name. | Should | Done | `IntegrationTests`, `HostTests`, `FollowTests`; e2e `transfers.spec.ts`; `NAQEL_TOAST_SMOKE=1` |
 | FR-DSK-06 | One app must run per data folder; a second start hands its links to the first. | Must | Done | `IntegrationTests` |
 | FR-DSK-07 | It should start with the system, in the tray, when the user asks. | Should | Done | `IntegrationTests` |
 | FR-DSK-08 | It should open `magnet:` links and `.torrent` files when the user asks. | Should | Done | `IntegrationTests` |
@@ -216,16 +216,16 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | FR-WEB-01 | The server must serve the web UI at its address ([ADR-0012](../adr/0012-vue-web-ui-typed-from-openapi.md)). | Must | Done | `ServerTests`, e2e |
-| FR-WEB-02 | It must ask for the password when there's one and return the user where they were going; without one it must warn that the server is open. | Must | Done | e2e `sign-in.spec.ts`, `downloads.spec.ts` |
-| FR-WEB-03 | It must show the transfers live, with filters and counts, every state's progress and details, reconnecting on its own. | Must | Done | `jobs.test.ts`, e2e `downloads.spec.ts`, `gallery.spec.ts` |
+| FR-WEB-02 | It must ask for the password when there's one and return the user where they were going; without one it must warn that the server is open. | Must | Done | e2e `sign-in.spec.ts`, `transfers.spec.ts` |
+| FR-WEB-03 | It must show the transfers live, with filters and counts, every state's progress and details, reconnecting on its own. | Must | Done | `jobs.test.ts`, e2e `transfers.spec.ts`, `gallery.spec.ts` |
 | FR-WEB-04 | It must add links and pause, resume, retry and remove downloads, one at a time or several together, and show a job's files, parts, limits and labels, and change its limits and labels. | Must | Done | e2e `actions.spec.ts`; `actions.test.ts` |
 | FR-WEB-05 | It must answer plugins' questions. | Must | Done | e2e `actions.spec.ts` |
 | FR-WEB-06 | It must manage locations, plugins, accounts and settings. | Must | Done | e2e `locations.spec.ts`, `plugins.spec.ts`, `accounts.spec.ts`, `settings.spec.ts`; `locations.test.ts`, `plugins.test.ts`, `settings.test.ts`, `server-settings.test.ts` |
 | FR-WEB-07 | It must manage the server's password and API keys. | Must | Done | e2e `password.spec.ts`, `settings.spec.ts` |
-| FR-WEB-08 | It should work on a phone's screen, in light and dark, following the system until the user picks a theme. | Should | Done | e2e `downloads.spec.ts` (phone, theme) |
-| FR-WEB-09 | It should tell the user when a download finishes or fails, with a way to see it; failures stay until dismissed. | Should | Done | e2e `downloads.spec.ts` |
-| FR-WEB-10 | Its page title should show the section, and while downloads run, how many and how far. | Should | Done | e2e `downloads.spec.ts`, `gallery.spec.ts` |
-| FR-WEB-11 | It should show transfers in every direction in one list, filtered on the page by state, direction and location, and start downloads of links, uploads of files and copies between locations from one *New* action. | Should | Done | `jobs.test.ts`, `files.test.ts`, `NaqelContractTests`, `HostTests` (picking files); e2e `actions.spec.ts`, `downloads.spec.ts` |
+| FR-WEB-08 | It should work on a phone's screen, in light and dark, following the system until the user picks a theme. | Should | Done | e2e `transfers.spec.ts` (phone, theme) |
+| FR-WEB-09 | It should tell the user when a download finishes or fails, with a way to see it; failures stay until dismissed. | Should | Done | e2e `transfers.spec.ts` |
+| FR-WEB-10 | Its page title should show the section, and while downloads run, how many and how far. | Should | Done | e2e `transfers.spec.ts`, `gallery.spec.ts` |
+| FR-WEB-11 | It should show transfers in every direction in one list, filtered on the page by state, direction and location, and start downloads of links, uploads of files and copies between locations from one *New* action. | Should | Done | `jobs.test.ts`, `files.test.ts`, `NaqelContractTests`, `HostTests` (picking files); e2e `actions.spec.ts`, `transfers.spec.ts` |
 | FR-WEB-12 | It should group its sections in a side bar (the transfers; managing locations, plugins, accounts and access; the settings and About at its foot), and let what's missing, such as a location or a plugin, be made where it's needed, without going to its page first. | Should | Done | e2e `navigation.spec.ts`, `plugins.spec.ts`, `desktop.spec.ts`; `plugins.test.ts` |
 | FR-WEB-13 | It should say what Naqel is: its version, whether it's the desktop app or a server, links to the project, and the open-source libraries it's built on with their licences. | Should | Done | e2e `navigation.spec.ts`, `desktop.spec.ts`; `about.test.ts` |
 | FR-WEB-14 | It should show an overview of every transfer from every engine, and a page per engine with its transfers and what's particular to it. | Should | Done | e2e `engines.spec.ts`, `navigation.spec.ts`; `facts.test.ts` |
@@ -308,7 +308,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
-| NFR-USA-01 | The UI must follow the system's light or dark mode. | Should | Done | e2e `downloads.spec.ts`, `settings.spec.ts` (dark) |
+| NFR-USA-01 | The UI must follow the system's light or dark mode. | Should | Done | e2e `transfers.spec.ts`, `settings.spec.ts` (dark) |
 | NFR-USA-02 | A button must be enabled only when it has something to do. | Should | Done | `actions.test.ts`; e2e `plugins.spec.ts`, `settings.spec.ts` |
 | NFR-USA-03 | Errors must say why in words, not codes. | Must | Done | `NaqelContractTests`, `AccessTests` |
 | NFR-USA-04 | Sizes and speeds must use decimal units (KB, MB, GB as 1000s) in the UI. | Must | Done | `format.test.ts` |

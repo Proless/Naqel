@@ -17,7 +17,7 @@ const pinia = createPinia()
 const router = createNaqelRouter()
 app.use(pinia).use(router).use(ui)
 
-// Who may use the server decides where the UI starts: signing in, or the downloads
+// Who may use the server decides where the UI starts: signing in, or the transfers
 const server = useServer(pinia)
 const started = server.start(router)
 // In the desktop app's window, the page connects to the app too; it needn't wait for that

@@ -16,8 +16,8 @@ import { usePlugins } from '../stores/plugins'
 import { useServer } from '../stores/server'
 
 // The plugins: those installed, with their settings, turned off and on, the catalog that installs more, and the
-// plugin sources it searches. Everything takes effect at once; a plugin a running download uses can't be taken away
-// until the download stops, which the server says when it refuses.
+// plugin sources it searches. Everything takes effect at once; a plugin a running transfer uses can't be taken away
+// until the transfer stops, which the server says when it refuses.
 const plugins = usePlugins()
 const server = useServer()
 const toast = useToast()

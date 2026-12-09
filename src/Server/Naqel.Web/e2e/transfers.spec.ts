@@ -36,7 +36,7 @@ test('downloads show, change and go as they happen, with a toast when one finish
   await expect(page.getByText('hello.bin finished', { exact: true })).toBeVisible()
   await expect(page.getByText('1 item · 2.1 MB total')).toBeVisible()
   await settled(page)
-  await page.screenshot({ path: `${screenshots}/downloads-light.png` })
+  await page.screenshot({ path: `${screenshots}/transfers-light.png` })
 
   // The page's tabs count them, and the toast's action shows them
   const states = page.getByTestId('states')
@@ -67,7 +67,7 @@ test('the theme follows the system until the user picks one, which stays', async
   await expect(html).toHaveClass(/\bdark\b/)
   await expect(page.getByText('No transfers yet')).toBeVisible()
   await settled(page)
-  await page.screenshot({ path: `${screenshots}/downloads-dark.png` })
+  await page.screenshot({ path: `${screenshots}/transfers-dark.png` })
   await page.getByRole('button', { name: 'Switch to light mode' }).click()
   await expect(html).not.toHaveClass(/\bdark\b/)
 })

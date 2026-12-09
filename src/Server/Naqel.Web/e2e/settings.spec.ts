@@ -19,10 +19,10 @@ test.describe("Naqel's settings", () => {
     await request.put('/api/v1/settings', { data: before })
   })
 
-  test('the downloads settings are checked, saved and undone, and follow a change from elsewhere', async ({ page, request }) => {
+  test('the transfers settings are checked, saved and undone, and follow a change from elsewhere', async ({ page, request }) => {
     await page.goto('/settings')
     await expect(page).toHaveTitle('Settings – Naqel')
-    const section = page.getByTestId('downloads')
+    const section = page.getByTestId('transfers')
     const atOnce = section.getByLabel('Transfers at once')
     await expect(atOnce).toHaveValue(String(before.maxActiveJobs))
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()

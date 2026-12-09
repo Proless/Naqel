@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A list of things a section manages, such as locations or plugins, as rows divided by lines in one card, as the
-// downloads are: skeleton rows until it's first listed, an error with a way to try again, or the rows, or what the
+// transfers are: skeleton rows until it's first listed, an error with a way to try again, or the rows, or what the
 // empty slot shows when there are none
 defineProps<{ label: string; loaded: boolean; count: number; error?: string | null }>()
 const emit = defineEmits<{ retry: [] }>()

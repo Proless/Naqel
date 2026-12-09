@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { downloadErrors, downloadFields, same, sourcesOf, withDownloads, type NaqelSettings } from './server-settings'
+import { transferErrors, transferFields, same, sourcesOf, withTransfers, type NaqelSettings } from './server-settings'
 
 const settings: NaqelSettings = {
   maxActiveJobs: 3,
@@ -12,24 +12,24 @@ const settings: NaqelSettings = {
 
 describe("Naqel's settings", () => {
   it('show the speed limit in KB/s, and none as empty', () => {
-    expect(downloadFields(settings).speedLimit).toBeNull()
-    expect(downloadFields({ ...settings, maxBytesPerSecond: 2_500_000 }).speedLimit).toBe(2500)
+    expect(transferFields(settings).speedLimit).toBeNull()
+    expect(transferFields({ ...settings, maxBytesPerSecond: 2_500_000 }).speedLimit).toBe(2500)
   })
 
   it('need at least one download and one connection, and a limit that is a whole number', () => {
-    const fields = downloadFields(settings)
-    expect(downloadErrors(fields)).toEqual({})
-    expect(downloadErrors({ ...fields, maxActiveJobs: 0, connectionsPerJob: null, speedLimit: -1 })).toEqual({
+    const fields = transferFields(settings)
+    expect(transferErrors(fields)).toEqual({})
+    expect(transferErrors({ ...fields, maxActiveJobs: 0, connectionsPerJob: null, speedLimit: -1 })).toEqual({
       maxActiveJobs: 'At least 1.',
       connectionsPerJob: 'At least 1.',
       speedLimit: 'A whole number of KB/s, or empty for none.',
     })
-    expect(downloadErrors({ ...fields, maxActiveJobs: 1.5 }).maxActiveJobs).toBe('At least 1.')
+    expect(transferErrors({ ...fields, maxActiveJobs: 1.5 }).maxActiveJobs).toBe('At least 1.')
   })
 
   it('send the fields with the rest kept as it was', () => {
     const fields = { maxActiveJobs: 5, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', handOverToEngines: false }
-    expect(withDownloads(settings, fields)).toEqual({
+    expect(withTransfers(settings, fields)).toEqual({
       ...settings,
       maxActiveJobs: 5,
       connectionsPerJob: 8,
@@ -37,8 +37,8 @@ describe("Naqel's settings", () => {
       defaultDestination: 'location://films/',
       handOverToEngines: false,
     })
-    expect(withDownloads(settings, { ...fields, speedLimit: null }).maxBytesPerSecond).toBe(0)
-    expect(same(downloadFields(withDownloads(settings, fields)), fields)).toBe(true)
+    expect(withTransfers(settings, { ...fields, speedLimit: null }).maxBytesPerSecond).toBe(0)
+    expect(same(transferFields(withTransfers(settings, fields)), fields)).toBe(true)
   })
 
   it('take plugin sources one per line, without blank lines', () => {

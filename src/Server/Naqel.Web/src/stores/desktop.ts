@@ -4,7 +4,7 @@ import { connectHost, host, type DesktopOption, type DesktopOptions, type Picked
 
 /**
  * The desktop app the page runs in, if it does: picking folders and files of the computer, the app's own options, and the links
- * another start of Naqel hands over, kept until the downloads take them.
+ * another start of Naqel hands over, kept until the transfers take them.
  */
 export const useDesktop = defineStore('desktop', () => {
   const available = ref(false)

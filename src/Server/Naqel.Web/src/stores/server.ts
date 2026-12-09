@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, dataOf, onUnauthorized, type AccessInfo, type NaqelInfo } from '../api/client'
 import { followEvents, type EventsStatus } from '../api/events'
-import { useDownloads } from './downloads'
+import { useTransfers } from './transfers'
 import { useLocations } from './locations'
 import { usePlugins } from './plugins'
 import { useAccounts } from './accounts'
@@ -31,7 +31,7 @@ export const useServer = defineStore('server', () => {
   }
 
   function follow(): void {
-    const downloads = useDownloads()
+    const transfers = useTransfers()
     const questions = useQuestions()
     // The other sections list what they show when they're first opened, and again when it changes
     const sections = [useLocations(), usePlugins(), useAccounts(), useEngines()]
@@ -41,7 +41,7 @@ export const useServer = defineStore('server', () => {
       onEvent(event) {
         questions.take(event)
         sections.forEach((section) => section.take(event))
-        const ended = downloads.take(event)
+        const ended = transfers.take(event)
         if (ended && router) {
           const name = jobName(ended.job)
           const go = router
@@ -69,7 +69,7 @@ export const useServer = defineStore('server', () => {
       },
       load: async () => {
         const [jobs, waiting] = await Promise.all([api.GET('/api/v1/jobs'), api.GET('/api/v1/interactions'), settings.load()])
-        downloads.reset(dataOf(jobs))
+        transfers.reset(dataOf(jobs))
         questions.reset(dataOf(waiting))
         // What the other sections show may have changed while the connection was lost
         sections.forEach((section) => section.take(null))

@@ -2,7 +2,7 @@
 import { useIntervalFn } from '@vueuse/core'
 import { shallowRef } from 'vue'
 import type { JobInfo } from '../../api/client'
-import DownloadRow from './DownloadRow.vue'
+import TransferRow from './TransferRow.vue'
 import { useQuestions } from '../../stores/questions'
 
 // The transfers as rows divided by lines, under their toolbar; skeleton rows until the first list arrives, and a footer
@@ -24,7 +24,7 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
 </script>
 
 <template>
-  <section class="download-list" aria-label="Transfers">
+  <section class="transfer-list" aria-label="Transfers">
     <slot name="toolbar" />
     <div v-if="!loaded" aria-busy="true" aria-label="Loading transfers">
       <div v-for="row in 4" :key="row" class="skeleton-row">
@@ -37,8 +37,8 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
       </div>
     </div>
     <template v-else>
-      <TransitionGroup name="row" tag="ul" class="download-list__rows" data-testid="jobs">
-        <DownloadRow
+      <TransitionGroup name="row" tag="ul" class="transfer-list__rows" data-testid="jobs">
+        <TransferRow
           v-for="job in jobs"
           :key="job.id"
           :job="job"
@@ -58,7 +58,7 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
       </TransitionGroup>
       <slot />
     </template>
-    <footer v-if="loaded && jobs.length > 0" class="download-list__footer tabular">
+    <footer v-if="loaded && jobs.length > 0" class="transfer-list__footer tabular">
       Showing {{ jobs.length }} of {{ of }}<template v-if="destination">
         · Downloads save to <span class="mono">{{ destination }}</span></template
       >
@@ -67,7 +67,7 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
 </template>
 
 <style scoped>
-.download-list {
+.transfer-list {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-bg);
@@ -94,12 +94,12 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
   flex-direction: column;
   gap: var(--space-2);
 }
-.download-list__rows {
+.transfer-list__rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.download-list__footer {
+.transfer-list__footer {
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--color-border);
   color: var(--color-text-muted);

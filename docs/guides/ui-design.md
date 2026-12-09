@@ -255,7 +255,7 @@ Make touch targets at least 40×40px (44px on mobile).
 
 ## 4. Components
 
-Build a small internal component library in `src/components/ui/` (prefix `Base…` or `Ui…`). Feature components in `src/components/downloads/` etc. use only these.
+Build a small internal component library in `src/components/ui/` (prefix `Base…` or `Ui…`). Feature components in `src/components/transfers/` etc. use only these.
 
 ### 4.1 Buttons
 
@@ -423,7 +423,7 @@ src/
     ui/               # BaseButton, BaseInput, BaseBadge, BaseProgress,
                       # BaseDialog, BaseMenu, BaseToast, BaseTooltip, EmptyState
     layout/           # AppHeader, AppSidebar, PageHeader, Toolbar
-    downloads/        # DownloadList, DownloadRow, DownloadDetails, AddDownloadDialog
+    transfers/        # TransferList, TransferRow, TransferDetails, NewTransferDialog
   composables/
     useTheme.ts
     useToasts.ts
@@ -571,8 +571,8 @@ export function useShortcuts(actions: {
 ### 7.7 Lists and transitions
 
 ```vue
-<TransitionGroup name="row" tag="ul" class="download-list">
-  <DownloadRow v-for="d in downloads" :key="d.id" :download="d" />
+<TransitionGroup name="row" tag="ul" class="transfer-list">
+  <TransferRow v-for="job in jobs" :key="job.id" :job="job" />
 </TransitionGroup>
 
 <style>

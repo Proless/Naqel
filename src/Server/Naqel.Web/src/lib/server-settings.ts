@@ -3,8 +3,8 @@ import type { components } from '../api/schema'
 
 export type NaqelSettings = Complete<components['schemas']['NaqelSettings']>
 
-/** Naqel's settings for downloads as the form edits them: the speed limit in KB/s, none when empty or 0. */
-export interface DownloadFields {
+/** Naqel's settings for transfers as the form edits them: the speed limit in KB/s, none when empty or 0. */
+export interface TransferFields {
   maxActiveJobs: number | null
   connectionsPerJob: number | null
   speedLimit: number | null
@@ -13,7 +13,7 @@ export interface DownloadFields {
   handOverToEngines: boolean
 }
 
-export function downloadFields(settings: NaqelSettings): DownloadFields {
+export function transferFields(settings: NaqelSettings): TransferFields {
   return {
     maxActiveJobs: settings.maxActiveJobs,
     connectionsPerJob: settings.connectionsPerJob,
@@ -24,8 +24,8 @@ export function downloadFields(settings: NaqelSettings): DownloadFields {
 }
 
 /** What's wrong with each field, as the desktop checks them: at least one download at once, and one connection. */
-export function downloadErrors(fields: DownloadFields): Partial<Record<keyof DownloadFields, string>> {
-  const errors: Partial<Record<keyof DownloadFields, string>> = {}
+export function transferErrors(fields: TransferFields): Partial<Record<keyof TransferFields, string>> {
+  const errors: Partial<Record<keyof TransferFields, string>> = {}
   if (!Number.isInteger(fields.maxActiveJobs) || fields.maxActiveJobs! < 1) errors.maxActiveJobs = 'At least 1.'
   if (!Number.isInteger(fields.connectionsPerJob) || fields.connectionsPerJob! < 1) errors.connectionsPerJob = 'At least 1.'
   if (fields.speedLimit !== null && (!Number.isInteger(fields.speedLimit) || fields.speedLimit < 0)) errors.speedLimit = 'A whole number of KB/s, or empty for none.'
@@ -33,7 +33,7 @@ export function downloadErrors(fields: DownloadFields): Partial<Record<keyof Dow
 }
 
 /** The settings with the fields in them, ready to send. */
-export function withDownloads(settings: NaqelSettings, fields: DownloadFields): NaqelSettings {
+export function withTransfers(settings: NaqelSettings, fields: TransferFields): NaqelSettings {
   return {
     ...settings,
     maxActiveJobs: fields.maxActiveJobs ?? settings.maxActiveJobs,

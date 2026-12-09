@@ -2,21 +2,21 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
-import { downloadErrors, downloadFields, same, withDownloads, type DownloadFields } from '../../lib/server-settings'
+import { transferErrors, transferFields, same, withTransfers, type TransferFields } from '../../lib/server-settings'
 import AddLocationDialog from '../locations/AddLocationDialog.vue'
 import type { LocationInfo } from '../../lib/locations'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
 
-// How many downloads run at once, with how many connections, how fast together, and where they go by default. The
+// How many transfers run at once, with how many connections, how fast together, and where they go by default. The
 // fields start from the settings as they're kept, and follow them while nothing is typed; saving sends them all.
 const settings = useSettings()
 const locations = useLocations()
 const toast = useToast()
 
-const fields = ref<DownloadFields | null>(null)
-const kept = ref<DownloadFields | null>(null)
-const errors = ref<ReturnType<typeof downloadErrors>>({})
+const fields = ref<TransferFields | null>(null)
+const kept = ref<TransferFields | null>(null)
+const errors = ref<ReturnType<typeof transferErrors>>({})
 const saving = ref(false)
 const problem = ref<string | null>(null)
 
@@ -24,7 +24,7 @@ watch(
   () => settings.current,
   (current) => {
     if (!current) return
-    const next = downloadFields(current)
+    const next = transferFields(current)
     // A change from elsewhere shows, unless something's typed that it would undo
     if (!fields.value || !kept.value || same(fields.value, kept.value)) fields.value = { ...next }
     kept.value = next
@@ -55,7 +55,7 @@ function locationAdded(location: LocationInfo): void {
 }
 
 function check(): boolean {
-  errors.value = fields.value ? downloadErrors(fields.value) : {}
+  errors.value = fields.value ? transferErrors(fields.value) : {}
   return Object.keys(errors.value).length === 0
 }
 
@@ -64,7 +64,7 @@ async function save(): Promise<void> {
   saving.value = true
   problem.value = null
   try {
-    await settings.save(withDownloads(settings.current, fields.value))
+    await settings.save(withTransfers(settings.current, fields.value))
     // What's kept now is what was typed; the event says so too
     kept.value = { ...fields.value }
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: 'Settings saved' })

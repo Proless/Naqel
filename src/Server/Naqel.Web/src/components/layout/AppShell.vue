@@ -7,7 +7,7 @@ import QuestionDialog from '../questions/QuestionDialog.vue'
 import { useTheme } from '../../composables/useTheme'
 import { rate } from '../../lib/format'
 import { useDesktop } from '../../stores/desktop'
-import { useDownloads } from '../../stores/downloads'
+import { useTransfers } from '../../stores/transfers'
 import { useEngines } from '../../stores/engines'
 import { engineIcon } from '../../lib/facts'
 import { matches } from '../../lib/jobs'
@@ -15,7 +15,7 @@ import { useServer } from '../../stores/server'
 
 // The page around every section: a side bar of a fixed width with the sections (a drawer on smaller screens), a bar with what's running, the connection, the theme and signing out, and the section itself
 const server = useServer()
-const downloads = useDownloads()
+const transfers = useTransfers()
 const engines = useEngines()
 void engines.load().catch(() => undefined)
 const { isDark, toggle } = useTheme()
@@ -33,7 +33,7 @@ watch(
 // The sections in groups: the transfers, every engine's and each engine's, and managing the places they use, the plugins, the accounts and, on a
 // server, who may use it; the settings and what Naqel is are at the foot
 const sections = computed<NavigationMenuItem[][]>(() => {
-  const counts = downloads.counts
+  const counts = transfers.counts
   return [
     [
       { label: 'Main', type: 'label' },
@@ -44,14 +44,14 @@ const sections = computed<NavigationMenuItem[][]>(() => {
         exact: true,
         // How many are under way, pulsing while bytes move; the page filters them further
         badge: count(counts.active),
-        chip: downloads.activity.transferring ? { color: 'primary', class: 'animate-pulse' } : undefined,
+        chip: transfers.activity.transferring ? { color: 'primary', class: 'animate-pulse' } : undefined,
       },
       // A page for each engine, with how many of its transfers are under way (ADR-0024)
       ...engines.all.map((engine) => ({
         label: engine.title,
         icon: engineIcon(engine.name),
         to: `/transfers/${engine.name}`,
-        badge: count(downloads.all.filter((job) => job.engine === engine.name && matches('active', job.state)).length),
+        badge: count(transfers.all.filter((job) => job.engine === engine.name && matches('active', job.state)).length),
       })),
     ],
     [
@@ -119,9 +119,9 @@ const connection = computed(() => {
       <template #header>
         <UDashboardNavbar :ui="{ right: 'gap-2' }">
           <template #right>
-            <span v-if="downloads.activity.running > 0" class="activity tabular" data-testid="activity">
-              {{ downloads.activity.running }} running<template v-if="downloads.activity.bytesPerSecond > 0">
-                · <strong>{{ rate(downloads.activity.bytesPerSecond) }}</strong></template
+            <span v-if="transfers.activity.running > 0" class="activity tabular" data-testid="activity">
+              {{ transfers.activity.running }} running<template v-if="transfers.activity.bytesPerSecond > 0">
+                · <strong>{{ rate(transfers.activity.bytesPerSecond) }}</strong></template
               >
             </span>
             <UBadge :color="connection.color" variant="soft" class="rounded-full" role="status" data-testid="status">
@@ -193,7 +193,7 @@ const connection = computed(() => {
   border-radius: var(--radius-full);
   background: currentColor;
 }
-.content--offline :deep(.download-list) {
+.content--offline :deep(.transfer-list) {
   opacity: 0.6;
 }
 @media (max-width: 639px) {

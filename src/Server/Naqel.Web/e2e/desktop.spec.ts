@@ -12,7 +12,7 @@ test("the desktop's window shows no password banner, password or API keys", asyn
   await desktop(page, true)
   await page.goto('/settings')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
-  await expect(page.getByTestId('downloads')).toBeVisible()
+  await expect(page.getByTestId('transfers')).toBeVisible()
   await expect(page.getByTestId('no-password')).toHaveCount(0)
   await expect(page.getByTestId('password')).toHaveCount(0)
   await expect(page.getByTestId('keys')).toHaveCount(0)
@@ -143,7 +143,7 @@ test('what the system refuses says why, and the switch stays as the system has i
 
 test('a browser on a server has no app to ask', async ({ page }) => {
   await page.goto('/settings')
-  await expect(page.getByTestId('downloads')).toBeVisible()
+  await expect(page.getByTestId('transfers')).toBeVisible()
   await expect(page.getByTestId('computer')).toHaveCount(0)
   await page.goto('/transfers')
   await page.getByRole('button', { name: /^New\b/ }).click()
