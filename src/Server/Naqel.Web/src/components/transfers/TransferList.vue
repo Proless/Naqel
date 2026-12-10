@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { useIntervalFn } from '@vueuse/core'
-import { shallowRef } from 'vue'
+import { useIntervalFn, useTimeoutFn } from '@vueuse/core'
+import { shallowRef, watch } from 'vue'
 import type { JobInfo } from '../../api/client'
 import TransferRow from './TransferRow.vue'
 import { useQuestions } from '../../stores/questions'
 
-// The transfers as rows divided by lines, under their toolbar; skeleton rows until the first list arrives, and a footer
-// that says where they save
-defineProps<{ jobs: JobInfo[]; loaded: boolean; of: number; destination: string | null; selected: Set<string>; compact: boolean }>()
+// The transfers as a ledger (ADR-0025): numbered lines against a copper margin, under their toolbar; skeleton lines until
+// the first list arrives, and a footer that says where they save
+const props = defineProps<{ jobs: JobInfo[]; loaded: boolean; of: number; destination: string | null; selected: Set<string>; compact: boolean }>()
 const emit = defineEmits<{
   select: [id: string, selected: boolean]
   open: [job: JobInfo]
@@ -21,6 +21,18 @@ const questions = useQuestions()
 // "3 minutes ago" moves on by itself
 const now = shallowRef(new Date())
 useIntervalFn(() => (now.value = new Date()), 30_000)
+// As the list first shows, its lines ink in one after another; lines that come later arrive on their own
+const firstShowing = shallowRef(false)
+const { start: endFirstShowing } = useTimeoutFn(() => (firstShowing.value = false), 1200, { immediate: false })
+watch(
+  () => props.loaded,
+  (loaded) => {
+    if (!loaded) return
+    firstShowing.value = true
+    endFirstShowing()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -28,7 +40,7 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
     <slot name="toolbar" />
     <div v-if="!loaded" aria-busy="true" aria-label="Loading transfers">
       <div v-for="row in 4" :key="row" class="skeleton-row">
-        <USkeleton class="skeleton-row__tile" />
+        <span class="skeleton-row__margin" />
         <div class="skeleton-row__lines">
           <USkeleton class="h-3 w-2/5" />
           <USkeleton class="h-2.5 w-3/5" />
@@ -37,11 +49,21 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
       </div>
     </div>
     <template v-else>
+      <!-- The ledger's column heads, for the eye; each line says what its parts are -->
+      <div v-if="jobs.length > 0 && !compact" class="transfer-list__heads caps" aria-hidden="true">
+        <span class="transfer-list__head--number">No.</span>
+        <span>Transfer</span>
+        <span class="transfer-list__head--value">Done</span>
+        <span />
+      </div>
       <TransitionGroup name="row" tag="ul" class="transfer-list__rows" data-testid="jobs">
         <TransferRow
-          v-for="job in jobs"
+          v-for="(job, index) in jobs"
           :key="job.id"
           :job="job"
+          :number="index + 1"
+          :class="{ reveal: firstShowing }"
+          :style="{ '--i': Math.min(index, 12) }"
           :now="now"
           :selected="selected.has(job.id)"
           :selecting="selected.size > 0"
@@ -67,32 +89,61 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
 </template>
 
 <style scoped>
+/* A sheet of the ledger on the parchment */
 .transfer-list {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-bg);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
   transition: opacity var(--duration-base) var(--ease-out);
+}
+/* The margin: two copper lines, as on ledger paper, beside the lines' numbers */
+.transfer-list__rows,
+.transfer-list > [aria-busy] {
+  background-image: linear-gradient(
+    to right,
+    transparent calc(var(--margin-width) - 4px),
+    var(--color-margin) calc(var(--margin-width) - 4px),
+    var(--color-margin) calc(var(--margin-width) - 3px),
+    transparent calc(var(--margin-width) - 3px),
+    transparent calc(var(--margin-width) - 1px),
+    var(--color-margin) calc(var(--margin-width) - 1px),
+    var(--color-margin) var(--margin-width),
+    transparent var(--margin-width)
+  );
 }
 .skeleton-row {
   display: flex;
   align-items: center;
   gap: var(--space-4);
   height: var(--row-height);
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  padding-right: var(--space-4);
+  border-bottom: 1px solid var(--color-rule);
 }
-.skeleton-row__tile {
-  width: 40px;
-  height: 40px;
+.skeleton-row__margin {
+  width: var(--margin-width);
   flex: none;
-  border-radius: var(--radius-md);
 }
 .skeleton-row__lines {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: var(--space-2);
+}
+.transfer-list__heads {
+  display: grid;
+  grid-template-columns: var(--margin-width) minmax(0, 1fr) 52px 68px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-subtle);
+}
+.transfer-list__head--number {
+  text-align: center;
+}
+.transfer-list__head--value {
+  text-align: right;
 }
 .transfer-list__rows {
   margin: 0;
@@ -102,21 +153,30 @@ useIntervalFn(() => (now.value = new Date()), 30_000)
 .transfer-list__footer {
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
 .row-enter-from,
 .row-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateX(-6px);
 }
 .row-enter-active,
 .row-leave-active {
   transition:
-    opacity var(--duration-base) var(--ease-out),
-    transform var(--duration-base) var(--ease-out);
+    opacity var(--duration-slow) var(--ease-ink),
+    transform var(--duration-slow) var(--ease-ink);
 }
 .row-move {
   transition: transform var(--duration-base) var(--ease-out);
+}
+@media (max-width: 639px) {
+  .transfer-list {
+    --margin-width: 40px;
+  }
+  .transfer-list__heads {
+    display: none;
+  }
 }
 </style>

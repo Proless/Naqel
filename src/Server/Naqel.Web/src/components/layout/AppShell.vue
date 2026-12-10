@@ -4,6 +4,7 @@ import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NoPasswordBanner from '../access/NoPasswordBanner.vue'
 import QuestionDialog from '../questions/QuestionDialog.vue'
+import Wordmark from './Wordmark.vue'
 import { useTheme } from '../../composables/useTheme'
 import { rate } from '../../lib/format'
 import { useDesktop } from '../../stores/desktop'
@@ -13,7 +14,9 @@ import { engineIcon } from '../../lib/facts'
 import { matches } from '../../lib/jobs'
 import { useServer } from '../../stores/server'
 
-// The page around every section: a side bar of a fixed width with the sections (a drawer on smaller screens), a bar with what's running, the connection, the theme and signing out, and the section itself
+// The page around every section (ADR-0025): the spine, a lapis side bar of a fixed width with the wordmark and the
+// sections over a girih pattern (a drawer on smaller screens); a running head with what's running, the connection, the
+// theme and signing out; and the section itself on parchment, which settles in as it opens
 const server = useServer()
 const transfers = useTransfers()
 const engines = useEngines()
@@ -42,15 +45,16 @@ const sections = computed<NavigationMenuItem[][]>(() => {
         icon: 'i-lucide-arrow-down-up',
         to: '/transfers',
         exact: true,
-        // How many are under way, pulsing while bytes move; the page filters them further
+        // How many are under way, glowing while bytes move; the page filters them further
         badge: count(counts.active),
         chip: transfers.activity.transferring ? { color: 'primary', class: 'animate-pulse' } : undefined,
       },
-      // A page for each engine, with how many of its transfers are under way (ADR-0024)
+      // A page for each engine, hung from the overview, with how many of its transfers are under way (ADR-0024)
       ...engines.all.map((engine) => ({
         label: engine.title,
         icon: engineIcon(engine.name),
         to: `/transfers/${engine.name}`,
+        class: 'spine__engine',
         badge: count(transfers.all.filter((job) => job.engine === engine.name && matches('active', job.state)).length),
       })),
     ],
@@ -64,9 +68,9 @@ const sections = computed<NavigationMenuItem[][]>(() => {
     ],
   ]
 })
-/** A count beside a section: quiet, as text, unless it needs attention */
+/** A count beside a section: quiet, in figures, unless it needs attention */
 function count(value: number, color: 'neutral' | 'error' = 'neutral') {
-  return { label: String(value), color, variant: color === 'neutral' ? ('ghost' as const) : ('soft' as const), class: 'tabular' }
+  return { label: String(value), color, variant: color === 'neutral' ? ('ghost' as const) : ('soft' as const), class: 'spine__count' }
 }
 
 const footer: NavigationMenuItem[] = [
@@ -74,14 +78,21 @@ const footer: NavigationMenuItem[] = [
   { label: 'About', icon: 'i-lucide-info', to: '/about' },
 ]
 
+// The spine's menus: small capitals for the groups, a copper rule beside the section shown
+const menuUi = {
+  label: 'spine__group caps',
+  link: 'spine__link',
+  linkLeadingIcon: 'size-4.5',
+}
+
 const connection = computed(() => {
   switch (server.status) {
     case 'live':
-      return { color: 'success' as const, text: 'Connected' }
+      return { tone: 'live', text: 'Connected' }
     case 'connecting':
-      return { color: 'neutral' as const, text: 'Connecting…' }
+      return { tone: 'connecting', text: 'Connecting…' }
     default:
-      return { color: 'warning' as const, text: 'Reconnecting…' }
+      return { tone: 'offline', text: 'Reconnecting…' }
   }
 })
 </script>
@@ -92,41 +103,51 @@ const connection = computed(() => {
       id="sections"
       :resizable="false"
       :collapsible="false"
-      :default-size="200"
-      :min-size="200"
-      :max-size="200"
-      :ui="{ footer: 'border-t border-default flex-col items-stretch' }"
+      :default-size="224"
+      :min-size="224"
+      :max-size="224"
+      :ui="{
+        root: 'spine border-e-0',
+        content: 'spine',
+        header: 'h-auto px-5 pt-6 pb-4',
+        body: 'px-3 gap-5',
+        footer: 'spine__footer flex-col items-stretch px-3 py-3',
+      }"
     >
       <template #header>
-        <RouterLink to="/" class="brand">
-          <span class="brand__logo" aria-hidden="true"><UIcon name="i-lucide-arrow-down-to-line" /></span>
-          <span class="brand__name">Naqel</span>
+        <RouterLink to="/" class="spine__brand" aria-label="Naqel">
+          <Wordmark />
         </RouterLink>
       </template>
       <template #default>
+        <div class="spine__pattern" aria-hidden="true"><div class="girih" /></div>
         <nav aria-label="Sections">
-          <UNavigationMenu :items="sections" orientation="vertical" />
+          <UNavigationMenu :items="sections" orientation="vertical" highlight highlight-color="primary" :ui="menuUi" />
         </nav>
       </template>
       <template #footer>
         <nav aria-label="More">
-          <UNavigationMenu :items="footer" orientation="vertical" />
+          <UNavigationMenu :items="footer" orientation="vertical" highlight highlight-color="primary" :ui="menuUi" />
         </nav>
       </template>
     </UDashboardSidebar>
 
-    <UDashboardPanel id="main">
+    <UDashboardPanel id="main" :ui="{ root: 'folio', body: 'folio__body' }">
       <template #header>
-        <UDashboardNavbar :ui="{ right: 'gap-2' }">
+        <UDashboardNavbar :ui="{ root: 'running-head', right: 'gap-1', title: 'running-head__title' }">
+          <template #leading>
+            <!-- On a phone, where the spine is a drawer, the wordmark heads the page; beside its heading, not in one -->
+            <RouterLink to="/" class="running-head__brand" aria-label="Naqel"><Wordmark compact /></RouterLink>
+          </template>
           <template #right>
-            <span v-if="transfers.activity.running > 0" class="activity tabular" data-testid="activity">
-              {{ transfers.activity.running }} running<template v-if="transfers.activity.bytesPerSecond > 0">
-                · <strong>{{ rate(transfers.activity.bytesPerSecond) }}</strong></template
+            <span v-if="transfers.activity.running > 0" class="activity" data-testid="activity">
+              <span class="activity__count tabular">{{ transfers.activity.running }}</span> running<template v-if="transfers.activity.bytesPerSecond > 0">
+                · <span class="activity__rate mono tabular">{{ rate(transfers.activity.bytesPerSecond) }}</span></template
               >
             </span>
-            <UBadge :color="connection.color" variant="soft" class="rounded-full" role="status" data-testid="status">
-              <span class="dot" aria-hidden="true" :class="{ 'animate-pulse': server.status === 'offline' }" />{{ connection.text }}
-            </UBadge>
+            <span class="seal" :class="`seal--${connection.tone}`" role="status" data-testid="status">
+              <span class="seal__star" aria-hidden="true" />{{ connection.text }}
+            </span>
             <UTooltip :text="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
               <UButton
                 :icon="isDark ? 'i-lucide-sun' : 'i-lucide-moon'"
@@ -144,6 +165,7 @@ const connection = computed(() => {
         </UDashboardNavbar>
       </template>
       <template #body>
+        <div class="folio__corner" aria-hidden="true"><div class="girih" /></div>
         <div class="content" :class="{ 'content--offline': server.status === 'offline' }">
           <NoPasswordBanner v-if="server.access && !server.access.passwordSet && !server.access.desktop" />
           <slot />
@@ -155,50 +177,223 @@ const connection = computed(() => {
   </UDashboardGroup>
 </template>
 
-<style scoped>
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+<style>
+/*
+ * The spine, here and in the drawer that holds it on smaller screens (which isn't inside this component): lapis in
+ * both themes, so Nuxt UI's colours are set anew inside it.
+ */
+.spine {
+  --ui-bg: var(--color-spine);
+  --ui-bg-elevated: var(--color-spine-raised);
+  --ui-text: var(--color-spine-text);
+  --ui-text-highlighted: var(--color-spine-text);
+  --ui-text-muted: var(--color-spine-muted);
+  --ui-text-dimmed: var(--color-spine-muted);
+  --ui-text-toned: var(--color-spine-muted);
+  --ui-border: var(--color-spine-border);
+  --ui-primary: var(--color-spine-accent);
+  --color-text: var(--color-spine-text);
+  --color-text-muted: var(--color-spine-muted);
+  /* Nuxt UI positions it: relative beside the page, fixed in the drawer */
+  isolation: isolate;
+  background: var(--color-spine);
+  color: var(--color-spine-text);
 }
-.brand__logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
+/* The girih, strongest at the foot of the spine and fading upwards */
+.spine__pattern {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(to top, black 0%, transparent 70%);
+  mask-image: linear-gradient(to top, black 0%, transparent 70%);
+}
+.spine__pattern .girih {
+  --girih-color: var(--color-spine-pattern);
+  position: absolute;
+  inset: 0;
+}
+.spine__brand {
+  display: block;
   border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-  font-size: 18px;
 }
-.brand__name {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
+.spine__brand:focus-visible {
+  outline: 2px solid var(--color-spine-accent);
+  outline-offset: 4px;
 }
-.activity {
-  margin-right: var(--space-2);
-  color: var(--color-text-muted);
+.spine__group {
+  padding-top: var(--space-2);
+  color: var(--color-spine-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
 }
-.activity strong {
-  color: var(--color-text);
-  font-weight: var(--weight-semibold);
+/* Each group's label hangs from a short copper rule */
+.spine__group::before {
+  content: '';
+  width: 10px;
+  height: 1px;
+  margin-right: var(--space-1);
+  background: var(--color-spine-accent);
 }
-.dot {
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  border-radius: var(--radius-full);
-  background: currentColor;
+.spine__link {
+  font-weight: var(--weight-regular);
+  letter-spacing: 0.01em;
+}
+.spine__link[aria-current='page'] {
+  font-weight: var(--weight-medium);
+}
+/* An engine's page hangs from the overview, on a fine rule */
+.spine__engine {
+  position: relative;
+  margin-left: 18px;
+}
+.spine__engine::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 1px;
+  background: var(--color-spine-border);
+}
+.spine__count {
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-spine-muted);
+}
+.spine__footer {
+  border-top: 1px solid var(--color-spine-border);
+}
+</style>
+
+<style scoped>
+/* The folio: the page beside the spine, parchment with the girih in its far corner */
+:deep(.folio) {
+  background: var(--color-bg-subtle);
+}
+:deep(.folio__body) {
+  position: relative;
+  isolation: isolate;
+  padding-top: var(--space-8);
+}
+.folio__corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: -1;
+  width: min(520px, 70%);
+  height: 360px;
+  -webkit-mask-image: radial-gradient(circle at top right, black 0%, transparent 70%);
+  mask-image: radial-gradient(circle at top right, black 0%, transparent 70%);
+}
+.folio__corner .girih {
+  position: absolute;
+  inset: 0;
+}
+.content {
+  counter-reset: chapter;
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+}
+/* A page opens in one movement: each of its parts settles in after the one before */
+.content > :deep(*) {
+  animation: ink-in var(--duration-reveal) var(--ease-ink) both;
+}
+.content > :deep(:nth-child(2)) {
+  animation-delay: calc(1 * var(--stagger));
+}
+.content > :deep(:nth-child(3)) {
+  animation-delay: calc(2 * var(--stagger));
+}
+.content > :deep(:nth-child(4)) {
+  animation-delay: calc(3 * var(--stagger));
+}
+.content > :deep(:nth-child(5)) {
+  animation-delay: calc(4 * var(--stagger));
+}
+.content > :deep(:nth-child(n + 6)) {
+  animation-delay: calc(5 * var(--stagger));
 }
 .content--offline :deep(.transfer-list) {
   opacity: 0.6;
 }
+
+/* The running head: no bar of its own, just a fine rule under what's running */
+:deep(.running-head) {
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg-subtle) 88%, transparent);
+  backdrop-filter: blur(6px);
+}
+.running-head__brand {
+  display: none;
+}
+.activity {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-right: var(--space-3);
+  color: var(--color-text-muted);
+}
+.activity__count {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+.activity__rate {
+  color: var(--color-accent-strong);
+  font-weight: var(--weight-medium);
+}
+/* The connection as a seal: an eight-pointed star in its state's colour, and its word */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: var(--space-1);
+  padding: 2px var(--space-3) 2px var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+.seal--live {
+  color: var(--color-success);
+}
+.seal--connecting {
+  color: var(--color-text-muted);
+}
+.seal--offline {
+  color: var(--color-warning);
+}
+.seal__star {
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  clip-path: var(--khatam);
+}
+.seal--offline .seal__star {
+  animation: turn var(--duration-turn) linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 1023px) {
+  .running-head__brand {
+    display: block;
+  }
+}
 @media (max-width: 639px) {
   .activity {
     display: none;
+  }
+  .seal {
+    padding-right: var(--space-2);
+    font-size: 0;
+    gap: 0;
   }
 }
 </style>

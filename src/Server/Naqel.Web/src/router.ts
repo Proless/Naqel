@@ -16,20 +16,20 @@ export const routes: RouteRecordRaw[] = [
   { path: '/sign-in', name: 'sign-in', component: SignInView, meta: { bare: true, title: 'Sign in' } },
   // Every engine's transfers, or one engine's (ADR-0024); what's shown is in the query: ?state=, ?direction=, ?location=,
   // and links to add as ?add=
-  { path: '/transfers/:engine?', name: 'transfers', component: TransfersView, meta: { title: 'Transfers' } },
-  { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'Locations' } },
-  { path: '/plugins', name: 'plugins', component: PluginsView, meta: { title: 'Plugins' } },
-  { path: '/accounts', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },
+  { path: '/transfers/:engine?', name: 'transfers', component: TransfersView, meta: { title: 'Transfers', group: 'Main' } },
+  { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'Locations', group: 'Management' } },
+  { path: '/plugins', name: 'plugins', component: PluginsView, meta: { title: 'Plugins', group: 'Management' } },
+  { path: '/accounts', name: 'accounts', component: AccountsView, meta: { title: 'Accounts', group: 'Management' } },
   // The desktop app's own API, for its window only, has no password or keys
   {
     path: '/access',
     name: 'access',
     component: AccessView,
-    meta: { title: 'Access' },
+    meta: { title: 'Access', group: 'Management' },
     beforeEnter: () => (useServer().access?.desktop ? { name: 'transfers' } : true),
   },
-  { path: '/settings', name: 'settings', component: SettingsView, meta: { title: 'Settings' } },
-  { path: '/about', name: 'about', component: AboutView, meta: { title: 'About' } },
+  { path: '/settings', name: 'settings', component: SettingsView, meta: { title: 'Settings', group: 'Naqel' } },
+  { path: '/about', name: 'about', component: AboutView, meta: { title: 'About', group: 'Naqel' } },
   { path: '/:rest(.*)*', redirect: '/transfers' },
 ]
 

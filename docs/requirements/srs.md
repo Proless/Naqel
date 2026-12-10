@@ -313,7 +313,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | NFR-USA-03 | Errors must say why in words, not codes. | Must | Done | `NaqelContractTests`, `AccessTests` |
 | NFR-USA-04 | Sizes and speeds must use decimal units (KB, MB, GB as 1000s) in the UI. | Must | Done | `format.test.ts` |
 | NFR-USA-05 | The web UI must be usable with the keyboard and a screen reader: visible focus, labelled controls and fields, progress with its values, live announcements of finished and failed downloads, and no sideways scrolling at 375px. | Must | Partial: built in; the guidelines' full accessibility checklist isn't audited yet | e2e (roles, labels, phone width) |
-| NFR-USA-06 | The web UI must follow the [UI design guidelines](../guides/ui-design.md): one accent, colour only for state, every value from a design token ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)). | Must | Done | review, e2e screenshots |
+| NFR-USA-06 | The web UI must follow the [UI design guidelines](../guides/ui-design.md): one accent, colour only for state, every value from a design token ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)), in the Kufic ledger's look ([ADR-0025](../adr/0025-kufic-ledger-look-for-the-web-ui.md)). | Must | Done | review, e2e screenshots |
 
 ### 5.7 Maintainability
 

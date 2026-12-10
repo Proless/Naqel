@@ -2,10 +2,17 @@
 body {
   font-family: var(--font-sans);
   font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
   line-height: var(--leading-normal);
   color: var(--color-text);
   background: var(--color-bg-subtle);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
 }
 
 /* Numbers that change (sizes, percentages, speeds, counts) don't jump */
@@ -15,6 +22,68 @@ body {
 
 .mono {
   font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
+}
+
+/* Small capitals for labels above things: group names, overlines, column heads */
+.caps {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+/* Titles in Kufi */
+.display {
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.005em;
+  word-spacing: var(--display-word-spacing);
+}
+
+/* Dialogs and panels title themselves in Kufi, as pages do */
+[role='dialog'] h2[data-slot='title'] {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.005em;
+  word-spacing: var(--display-word-spacing);
+}
+
+/*
+ * The girih pattern behind something, in the colour of --girih-color: the khatam tile from the tokens as a mask, so
+ * its colour follows the theme. Put it on a ::before or an element of its own, positioned over what it decorates.
+ */
+.girih {
+  background-color: var(--girih-color, var(--color-page-pattern));
+  -webkit-mask-image: var(--girih);
+  mask-image: var(--girih);
+  -webkit-mask-size: var(--girih-size);
+  mask-size: var(--girih-size);
+  pointer-events: none;
+}
+
+/*
+ * A page opens in one movement: what has .reveal settles in like ink, each after the one before, by its --i. Only as
+ * it first shows; what changes later moves on its own terms.
+ */
+@keyframes ink-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.reveal {
+  animation: ink-in var(--duration-reveal) var(--ease-ink) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -22,6 +91,7 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }

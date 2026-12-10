@@ -28,7 +28,9 @@ export const webLibraries: Library[] = [
   { name: 'SignalR client', licence: 'MIT', url: 'https://github.com/dotnet/aspnetcore', packages: ['@microsoft/signalr'] },
   { name: 'Iconify', licence: 'MIT', url: 'https://iconify.design', packages: ['@iconify/vue'] },
   { name: 'Lucide icons', licence: 'ISC', url: 'https://lucide.dev', packages: ['@iconify-json/lucide'] },
-  { name: 'Inter', licence: 'OFL-1.1', url: 'https://rsms.me/inter/', packages: ['@fontsource-variable/inter'] },
+  { name: 'Reem Kufi', licence: 'OFL-1.1', url: 'https://github.com/aliftype/reem-kufi', packages: ['@fontsource-variable/reem-kufi'] },
+  { name: 'Readex Pro', licence: 'OFL-1.1', url: 'https://github.com/ThomasJockin/readexpro', packages: ['@fontsource-variable/readex-pro'] },
+  { name: 'Martian Mono', licence: 'OFL-1.1', url: 'https://github.com/evilmartians/mono', packages: ['@fontsource-variable/martian-mono'] },
 ]
 
 /** The libraries in the app and the server, and the plugins that come with them, from NuGet; those of the desktop app are only in it. */

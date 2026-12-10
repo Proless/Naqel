@@ -38,7 +38,7 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0014](0014-monotorrent-as-first-external-engine.md) | MonoTorrent as the first engine besides Naqel's own | Accepted |
 | [0015](0015-repository-layout-by-area.md) | The repository laid out by area | Accepted |
 | [0016](0016-pull-requests-by-convention.md) | Pull requests by convention, keeping topic commits | Accepted |
-| [0017](0017-own-components-on-reka-ui-with-design-tokens.md) | The web UI's own components on Reka UI, with design tokens | Accepted; components superseded by 0019 |
+| [0017](0017-own-components-on-reka-ui-with-design-tokens.md) | The web UI's own components on Reka UI, with design tokens | Accepted; components superseded by 0019, the tokens' values by 0025 |
 | [0018](0018-one-web-ui-for-desktop-and-server.md) | One web UI for the desktop app and the server | Accepted |
 | [0019](0019-nuxt-ui-for-the-web-ui.md) | Nuxt UI for the web UI's components | Accepted |
 | [0020](0020-desktop-connections-to-a-server.md) | The desktop app connects to a server with an API key it keeps, from a switcher in its title bar | Accepted |
@@ -46,3 +46,4 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0022](0022-preinstalled-plugins-and-first-start-defaults.md) | The plugins that come with Naqel are installed on its first start, and a Downloads location is made the default | Accepted |
 | [0023](0023-bittorrent-engine-on-monotorrent-3.md) | The BitTorrent engine: MonoTorrent 3.0, folder locations only, seeding to a ratio of 1 | Accepted |
 | [0024](0024-a-page-per-engine-with-facts-as-data.md) | A page per engine, with the facts each engine gives as data | Accepted |
+| [0025](0025-kufic-ledger-look-for-the-web-ui.md) | The web UI looks like a Kufic ledger: parchment, lapis and copper, Kufi titles, a lapis spine and the transfers as a ledger | Accepted |

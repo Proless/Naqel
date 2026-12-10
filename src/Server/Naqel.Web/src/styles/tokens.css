@@ -1,58 +1,79 @@
 /*
- * Naqel's design tokens: every colour, size, radius, shadow and duration the web UI uses, from docs/guides/ui-design.md.
- * Light is the default; the class dark on <html> switches to dark (see composables/useTheme.ts). Nuxt UI's theme is
- * set from them at the end, so its components follow them too; our own styles use var(--…) only.
+ * Naqel's design tokens, the "Kufic ledger" (ADR-0025): every colour, font, size, radius, shadow and duration the web UI
+ * uses. Parchment and lapis ink, one copper accent, a lapis spine with a girih pattern, and status colours only for
+ * status. Light is the default; the class dark on <html> switches to dark (see composables/useTheme.ts). Nuxt UI's
+ * theme is set from them at the end, so its components follow them too; our own styles use var(--…) only.
  */
 :root {
-  /* Neutrals */
-  --color-bg: #ffffff;
-  --color-bg-subtle: #f7f8fa; /* sidebar, toolbar, page */
-  --color-bg-muted: #eef0f3; /* hover, progress track */
-  --color-border: #e4e7ec;
-  --color-border-strong: #d0d5dd;
-  --color-text: #101828;
-  --color-text-muted: #475467;
-  --color-text-subtle: #667085;
+  /* Paper: the page is parchment, what's raised on it (sheets, dialogs) a lighter leaf */
+  --color-bg: #fbf7ee; /* sheets, cards, dialogs */
+  --color-bg-subtle: #f1eadb; /* the page */
+  --color-bg-muted: #e7ddc8; /* hover, progress track */
+  --color-border: #dccfb6;
+  --color-border-strong: #c5b494;
+  --color-rule: rgba(26, 35, 66, 0.07); /* the ledger's ruled lines */
+  --color-text: #1a2342; /* lapis ink */
+  --color-text-muted: #454c68;
+  --color-text-subtle: #62657a;
 
-  /* Accent: one hue only */
-  --color-accent: #0e9f6e;
-  --color-accent-hover: #0b8a5f;
-  --color-accent-strong: #067a52; /* accent as text on light backgrounds, for contrast */
-  --color-accent-soft: #e7f6ef; /* selected nav item, soft badges */
-  --color-accent-text: #ffffff; /* text on accent */
+  /* Accent: copper, one hue only */
+  --color-accent: #a64b22;
+  --color-accent-hover: #8c3d19;
+  --color-accent-strong: #8c3d19; /* accent as text, for contrast */
+  --color-accent-soft: #f3e2d2; /* selected rows, soft badges */
+  --color-accent-text: #fff8f0; /* text on accent */
+  --color-margin: rgba(166, 75, 34, 0.45); /* the ledger's margin line */
 
-  /* Status: only for status */
-  --color-success: #079455;
-  --color-success-soft: #ecfdf3;
-  --color-warning: #b54708;
-  --color-warning-icon: #f79009;
-  --color-warning-soft: #fffaeb;
-  --color-warning-border: #fedf89;
-  --color-danger: #d92d20;
-  --color-danger-soft: #fef3f2;
-  --color-info: #1570ef;
-  --color-info-soft: #eff8ff;
+  /* The spine: the side bar, lapis in both themes */
+  --color-spine: #17204a;
+  --color-spine-raised: #212b5a;
+  --color-spine-border: rgba(237, 228, 211, 0.12);
+  --color-spine-text: #ede4d3;
+  --color-spine-muted: #a9a6b8;
+  --color-spine-accent: #e58a57;
+  --color-spine-pattern: rgba(237, 228, 211, 0.07);
+  --color-page-pattern: rgba(26, 35, 66, 0.05);
 
-  --color-tooltip-bg: #101828;
-  --color-tooltip-text: #f2f4f7;
-  --color-overlay: rgba(16, 24, 40, 0.45);
+  /* Status: only for status, always with a word or an icon */
+  --color-success: #22704a;
+  --color-success-soft: #dcebdc;
+  --color-warning: #8a5a00;
+  --color-warning-icon: #c48a0a;
+  --color-warning-soft: #f6eac8;
+  --color-warning-border: #e2c67c;
+  --color-danger: #a1173a;
+  --color-danger-soft: #f5dcdc;
+  --color-info: #2a55b8;
+  --color-info-soft: #dfe5f3;
 
-  --color-focus-ring: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  --color-tooltip-bg: #17204a;
+  --color-tooltip-text: #ede4d3;
+  --color-overlay: rgba(23, 32, 74, 0.45);
 
-  /* Typography */
-  --font-sans: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --color-focus-ring: color-mix(in srgb, var(--color-accent) 50%, transparent);
+
+  /* Typography: Reem Kufi for the wordmark and titles, Readex Pro for text, Martian Mono for numbers and links; all
+     three have Arabic, bundled with the UI */
+  --font-display: 'Reem Kufi Variable', 'Readex Pro Variable', sans-serif;
+  --font-sans: 'Readex Pro Variable', 'Segoe UI', sans-serif;
+  --font-mono: 'Martian Mono Variable', ui-monospace, Consolas, monospace;
+  --mono-stretch: 87.5%; /* Martian Mono a little narrower than its default */
+  --display-word-spacing: 0.2em; /* Reem Kufi's Latin space is narrow */
+  --text-2xs: 0.6875rem;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
-  --leading-tight: 1.25;
-  --leading-normal: 1.5;
+  --text-3xl: 2.25rem;
+  --leading-tight: 1.2;
+  --leading-normal: 1.55;
+  --weight-light: 300;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
+  --tracking-caps: 0.14em; /* small capitals: group labels, overlines */
 
   /* Spacing: a 4px scale */
   --space-1: 4px;
@@ -65,20 +86,31 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  /* Radius, shadows */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* Radius: crisp, as a ledger's corners; shadows: paper lying on paper */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
   --radius-full: 9999px;
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
-  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.14);
+  --shadow-sm: 0 1px 0 rgba(26, 35, 66, 0.06);
+  --shadow-md: 0 1px 0 rgba(26, 35, 66, 0.05), 0 6px 18px -6px rgba(26, 35, 66, 0.14);
+  --shadow-lg: 0 18px 40px -12px rgba(23, 32, 74, 0.3);
 
-  /* Motion */
+  /* The girih: a khatam (an eight-pointed star of two squares) on a 48px tile, a mask coloured by the pattern colours */
+  --girih: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M24 0L48 24L24 48L0 24Z'/%3E%3Cpath d='M7 7H41V41H7Z'/%3E%3Ccircle cx='24' cy='24' r='4.5'/%3E%3C/svg%3E");
+  --girih-size: 48px;
+  /* The khatam's outline, for clip-path: seals, tiles */
+  --khatam: polygon(50% 0, 65% 15%, 85% 15%, 85% 35%, 100% 50%, 85% 65%, 85% 85%, 65% 85%, 50% 100%, 35% 85%, 15% 85%, 15% 65%, 0 50%, 15% 35%, 15% 15%, 35% 15%);
+
+  /* Motion: ink settles in; one orchestrated reveal as a page opens */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-ink: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 120ms;
   --duration-base: 180ms;
   --duration-slow: 260ms;
+  --duration-reveal: 560ms;
+  --stagger: 45ms;
+  --duration-turn: 3s; /* a seal turning while what it marks goes on */
+  --duration-glow: 1.6s; /* the progress nib glowing */
 
   /* Layers */
   --z-sticky: 10;
@@ -88,10 +120,10 @@
   --z-toast: 200;
 
   /* Layout */
-  --header-height: 56px;
-  --sidebar-width: 240px;
-  --sidebar-collapsed-width: 64px;
-  --content-max-width: 1200px;
+  --header-height: 52px;
+  --sidebar-width: 224px;
+  --content-max-width: 1120px;
+  --margin-width: 56px; /* the ledger's numbered margin */
   --control-sm: 32px;
   --control-md: 36px;
   --control-lg: 44px;
@@ -101,47 +133,56 @@
 }
 
 :root.dark {
-  /* Raised surfaces (cards, the header, dialogs) are lighter than the page in dark, as light shows depth there */
-  --color-bg: #121826;
-  --color-bg-subtle: #0c111d;
-  --color-bg-muted: #1d2433;
-  --color-border: #252d3d;
-  --color-border-strong: #333d52;
-  --color-text: #f2f4f7;
-  --color-text-muted: #a3acbd;
-  --color-text-subtle: #7d879b;
+  /* Night lapis: the page dark, what's raised on it lighter, as light shows depth there */
+  --color-bg: #141b2f;
+  --color-bg-subtle: #0d1323;
+  --color-bg-muted: #1d263f;
+  --color-border: #2a3450;
+  --color-border-strong: #3a4566;
+  --color-rule: rgba(237, 228, 211, 0.05);
+  --color-text: #ede4d3;
+  --color-text-muted: #b8af9f;
+  --color-text-subtle: #8e8a84;
 
-  --color-accent: #2fbf8a;
-  --color-accent-hover: #4ccc9c;
-  --color-accent-strong: #4ccc9c;
-  --color-accent-soft: rgba(47, 191, 138, 0.14);
-  --color-accent-text: #04140d;
+  --color-accent: #e07a45;
+  --color-accent-hover: #ec9466;
+  --color-accent-strong: #ec9466;
+  --color-accent-soft: rgba(224, 122, 69, 0.15);
+  --color-accent-text: #1a0e06;
+  --color-margin: rgba(224, 122, 69, 0.4);
 
-  --color-success: #32d583;
-  --color-success-soft: rgba(18, 183, 106, 0.14);
-  --color-warning: #fdb022;
-  --color-warning-icon: #fdb022;
-  --color-warning-soft: rgba(247, 144, 9, 0.12);
-  --color-warning-border: rgba(247, 144, 9, 0.4);
-  --color-danger: #f97066;
-  --color-danger-soft: rgba(240, 68, 56, 0.14);
-  --color-info: #53b1fd;
-  --color-info-soft: rgba(46, 144, 250, 0.14);
+  --color-spine: #080c18;
+  --color-spine-raised: #121a30;
+  --color-spine-border: rgba(237, 228, 211, 0.09);
+  --color-spine-muted: #9c98a8;
+  --color-spine-pattern: rgba(229, 138, 87, 0.08);
+  --color-page-pattern: rgba(237, 228, 211, 0.035);
 
-  --color-tooltip-bg: #f2f4f7;
-  --color-tooltip-text: #101828;
-  --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-success: #62c690;
+  --color-success-soft: rgba(98, 198, 144, 0.14);
+  --color-warning: #e7b94c;
+  --color-warning-icon: #e7b94c;
+  --color-warning-soft: rgba(231, 185, 76, 0.12);
+  --color-warning-border: rgba(231, 185, 76, 0.4);
+  --color-danger: #f2708c;
+  --color-danger-soft: rgba(242, 112, 140, 0.14);
+  --color-info: #82a6f5;
+  --color-info-soft: rgba(130, 166, 245, 0.14);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --color-tooltip-bg: #ede4d3;
+  --color-tooltip-text: #17204a;
+  --color-overlay: rgba(4, 6, 12, 0.66);
+
+  --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 1px 0 rgba(0, 0, 0, 0.3), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
 
   color-scheme: dark;
 }
 
 /*
- * Nuxt UI's theme, from the tokens: its text, backgrounds, borders, brand and status colours, and radius. Unlayered,
- * so they win over its defaults, and following the tokens into dark.
+ * Nuxt UI's theme, from the tokens: its text, backgrounds, borders, brand and status colours, radius and fonts.
+ * Unlayered, so they win over its defaults, and following the tokens into dark.
  */
 :root {
   --ui-primary: var(--color-accent);
@@ -168,8 +209,7 @@
   --ui-border-accented: var(--color-border-strong);
   --ui-border-inverted: var(--color-text);
 
-  /* Nuxt UI's medium radius is 1.5 of this: 8px, as --radius-md */
+  /* Nuxt UI's medium radius is 1.5 of this: 4px, as --radius-md */
   --ui-radius: calc(var(--radius-md) / 1.5);
   --ui-header-height: var(--header-height);
-  --font-sans: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
 }

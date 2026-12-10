@@ -2,19 +2,28 @@
 
 Modern UI guidelines for the Naqel web app (Vue 3). The goal is an interface that feels fast, calm and trustworthy, and that puts the user's main tasks (adding, watching and managing downloads) in front.
 
-![The design the web UI starts from: the downloads list with its header, side bar, banner, rows in every state and a toast](images/ui-mockup.webp)
+![The design the web UI started from: the downloads list with its header, side bar, banner, rows in every state and a toast](images/ui-mockup.webp)
 
 ## How Naqel applies these guidelines
 
-The guidelines and the mockup above are where the web UI's design starts; the web UI follows them as closely as the app allows ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)). Where it differs, and why:
+The guidelines and the mockup above are where the web UI's design started; the web UI follows their rules as closely as the app allows ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)), with a look of its own, the *Kufic ledger* ([ADR-0025](../adr/0025-kufic-ledger-look-for-the-web-ui.md)), in place of their sample values. Where it differs, and why:
 
-- **Tokens** are in `src/Server/Naqel.Web/src/styles/tokens.css`, with the values below, plus a few the app needs: a stronger accent for accent-coloured text (contrast), header and sidebar sizes, and, in dark, raised surfaces lighter than the page. Dark is the class `dark` on `<html>`, not `data-theme`.
+- **Tokens** are in `src/Server/Naqel.Web/src/styles/tokens.css`, with the names below and the Kufic ledger's values: parchment pages and lighter sheets, lapis ink, one copper accent, and status colours apart from it (malachite, ochre, carmine, lapis blue), every pair at AA contrast or better. Besides the guidelines' tokens there are a stronger accent for accent-coloured text, the spine's colours, the ledger's rule and margin, the girih tile and the khatam's outline, the display and mono fonts, small capitals, and the reveal's timing. In dark, raised surfaces are lighter than the page. Dark is the class `dark` on `<html>`, not `data-theme`.
 - **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled.
-- **The layout** is Nuxt UI's dashboard: the logo sits at the top of the side bar rather than in a header across the page (the version is in About), and below 1024px the side bar is a drawer rather than folded to icons.
+- **The layout** is Nuxt UI's dashboard, as a ledger:
+  - **The spine:** a lapis side bar, in both themes, with the wordmark at its top and a girih pattern at its foot. The version is in About.
+  - **The running head:** a thin bar above the page with what's running and the connection.
+  - **The masthead:** each page opens with its group, its title in Kufi and a double rule.
+  - **Below 1024px,** the spine is a drawer rather than folded to icons.
+  - **Decoration** stays in this frame and never colours state.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
-- **Inter is bundled** with the UI, not loaded from a font service: Naqel sends nothing anywhere the user didn't ask for.
+- **Fonts:** Reem Kufi for titles and the figures that matter, Readex Pro for text and Martian Mono for links and numbers. All three are bundled with the UI, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
 - **The header** shows how many transfers are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not finished or failed.
-- **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, needs attention, paused, finishing, seeding, completed, failed). A completed row shows the storage location it went to, as the server has no "folder to show"; "Show in folder" belongs to the desktop app. Its file tile is neutral, green when done and red when failed, as colour shows state only.
+- **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, needs attention, paused, finishing, seeding, completed, failed), as numbered lines of a ledger:
+  - **The margin:** each line's number sits in a copper margin; it's neutral, green when done and red when failed, as colour shows state only, and its check box takes its place on hover.
+  - **The state:** a seal, an eight-pointed star with the state's word.
+  - **Progress:** a ruled line drawn in copper.
+  - **A completed row** shows the storage location it went to, as the server has no "folder to show"; "Show in folder" belongs to the desktop app.
 - **Not yet built:** the command palette (§4.12) and shortcuts besides N for New; `@tanstack/vue-virtual` once lists can grow into the hundreds. The queue position of a waiting download isn't known to the UI, so it says "Waiting in the queue".
 
 The guidelines as given:
@@ -237,8 +246,8 @@ Use a 4px base scale. Only these values are allowed:
 ```
 
 - **Header (56px):** logo and version on the left, global search / command palette in the middle, live status (connection, active count, total speed) and user/theme menu on the right.
-- **Sidebar (200px, fixed):** the sections with icons, in labelled groups: *Main* (Transfers, then a page for each engine) and *Management* (Locations, Plugins, Accounts, Access). Settings and About live at the bottom. It doesn't fold or resize, so nothing about it is remembered. What's missing is made where it's needed (a *New location…* in a location's choice) rather than only in its section.
-- **Content:** max width about 1200px for forms and settings pages; the download list may use the full width.
+- **Sidebar (224px, fixed):** the sections with icons, in labelled groups: *Main* (Transfers, then a page for each engine) and *Management* (Locations, Plugins, Accounts, Access). Settings and About live at the bottom. It doesn't fold or resize, so nothing about it is remembered. What's missing is made where it's needed (a *New location…* in a location's choice) rather than only in its section.
+- **Content:** max width 1120px for every page, the transfers included, so lines stay readable on wide screens.
 - **Page header:** title on the left, main action on the right. A toolbar row sits below it and stays sticky when scrolling.
 
 ### Responsive breakpoints
