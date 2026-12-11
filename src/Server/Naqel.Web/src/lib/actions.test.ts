@@ -5,7 +5,7 @@ import { arrange, canPause, canResume, parseLinks } from './actions'
 const job = (id: string, name: string, transferred: number, total: number | null): JobInfo =>
   ({ id, reference: `https://example.test/${name}`, state: 'Transferring', progress: { files: [], transferred, total } }) as unknown as JobInfo
 
-describe('what can be done with downloads', () => {
+describe('what can be done with transfers', () => {
   it('pauses and resumes in the states the desktop does', () => {
     const states: JobState[] = ['Queued', 'Preparing', 'Checking', 'Transferring', 'NeedsAttention', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed']
     expect(states.filter(canPause)).toEqual(['Queued', 'Preparing', 'Checking', 'Transferring', 'NeedsAttention'])

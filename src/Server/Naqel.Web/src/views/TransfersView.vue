@@ -4,19 +4,19 @@ import { useActiveElement, useLocalStorage, useMagicKeys, whenever } from '@vueu
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NaqelError, type JobInfo } from '../api/client'
-import AddBar from '../components/downloads/AddBar.vue'
-import NewTransferDialog from '../components/downloads/NewTransferDialog.vue'
-import DownloadDetails from '../components/downloads/DownloadDetails.vue'
-import DownloadList from '../components/downloads/DownloadList.vue'
-import DownloadToolbar from '../components/downloads/DownloadToolbar.vue'
-import RemoveDialog from '../components/downloads/RemoveDialog.vue'
+import AddBar from '../components/transfers/AddBar.vue'
+import NewTransferDialog from '../components/transfers/NewTransferDialog.vue'
+import TransferDetails from '../components/transfers/TransferDetails.vue'
+import TransferList from '../components/transfers/TransferList.vue'
+import TransferToolbar from '../components/transfers/TransferToolbar.vue'
+import RemoveDialog from '../components/transfers/RemoveDialog.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import { arrange, canPause, canResume, type JobSort } from '../lib/actions'
 import { copyText } from '../lib/clipboard'
 import { bytes } from '../lib/format'
 import { directions, goes, jobFilters, matches, totalSize, type Direction, type JobFilter, type TransferFilter } from '../lib/jobs'
 import { useDesktop } from '../stores/desktop'
-import { useDownloads } from '../stores/downloads'
+import { useTransfers } from '../stores/transfers'
 import { useEngines } from '../stores/engines'
 import { factValue } from '../lib/facts'
 import { useLocations } from '../stores/locations'
@@ -25,7 +25,7 @@ import { useServer } from '../stores/server'
 
 const route = useRoute()
 const router = useRouter()
-const downloads = useDownloads()
+const transfers = useTransfers()
 const questions = useQuestions()
 const server = useServer()
 const toast = useToast()
@@ -70,7 +70,7 @@ function setFilter(change: Partial<TransferFilter>): void {
   })
 }
 const stateTabs = computed(() => {
-  const going = downloads.all.filter((job) => ofEngine(job) && goes(filter.value, job))
+  const going = transfers.all.filter((job) => ofEngine(job) && goes(filter.value, job))
   const labels: Record<JobFilter, string> = { all: 'All', active: 'Active', completed: 'Completed', failed: 'Failed' }
   return jobFilters.map((state) => ({ label: labels[state], value: state, badge: String(going.filter((job) => matches(state, job.state)).length) }))
 })
@@ -86,7 +86,7 @@ const narrowed = computed(() => filter.value.direction !== null || filter.value.
 const search = ref('')
 const sort = useLocalStorage<JobSort>('naqel-sort', 'newest')
 const density = useLocalStorage<'comfortable' | 'compact'>('naqel-density', 'comfortable')
-const listed = computed(() => downloads.all.filter((job) => ofEngine(job) && matches(filter.value.state, job.state) && goes(filter.value, job)))
+const listed = computed(() => transfers.all.filter((job) => ofEngine(job) && matches(filter.value.state, job.state) && goes(filter.value, job)))
 const jobs = computed(() => arrange(listed.value, search.value, sort.value))
 
 // The selection: only of what's shown, and cleared on another filter
@@ -106,7 +106,7 @@ const empty = {
 }
 const subtitle = computed(() => {
   const shown = listed.value
-  if (!downloads.loaded || shown.length === 0) return undefined
+  if (!transfers.loaded || shown.length === 0) return undefined
   return `${shown.length} ${shown.length === 1 ? 'item' : 'items'} · ${bytes(totalSize(shown))} total`
 })
 
@@ -153,8 +153,8 @@ async function attempt(what: string, task: () => Promise<unknown>): Promise<void
     toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `Couldn't ${what}`, description: error instanceof NaqelError ? error.message : String(error) })
   }
 }
-const pause = (list: JobInfo[]) => attempt('pause', () => Promise.all(list.filter((job) => canPause(job.state)).map((job) => downloads.pause(job.id))))
-const resume = (list: JobInfo[]) => attempt('resume', () => Promise.all(list.filter((job) => canResume(job.state)).map((job) => downloads.resume(job.id))))
+const pause = (list: JobInfo[]) => attempt('pause', () => Promise.all(list.filter((job) => canPause(job.state)).map((job) => transfers.pause(job.id))))
+const resume = (list: JobInfo[]) => attempt('resume', () => Promise.all(list.filter((job) => canResume(job.state)).map((job) => transfers.resume(job.id))))
 
 const removing = ref<JobInfo[]>([])
 const removeOpen = ref(false)
@@ -167,7 +167,7 @@ function askRemove(list: JobInfo[], deleteData = false): void {
 async function remove(deleteData: boolean): Promise<void> {
   const list = removing.value
   removeOpen.value = false
-  await attempt('remove', () => Promise.all(list.map((job) => downloads.remove(job.id, deleteData))))
+  await attempt('remove', () => Promise.all(list.map((job) => transfers.remove(job.id, deleteData))))
   list.forEach((job) => selected.delete(job.id))
   if (details.value && list.some((job) => job.id === details.value?.id)) detailsOpen.value = false
 }
@@ -182,7 +182,7 @@ async function copy(job: JobInfo): Promise<void> {
 // Details, of the job as it is now
 const detailsId = ref<string | null>(null)
 const detailsOpen = ref(false)
-const details = computed(() => (detailsId.value ? (downloads.get(detailsId.value) ?? null) : null))
+const details = computed(() => (detailsId.value ? (transfers.get(detailsId.value) ?? null) : null))
 function openDetails(job: JobInfo): void {
   detailsId.value = job.id
   detailsOpen.value = true
@@ -236,10 +236,10 @@ function answer(job: JobInfo): void {
       />
     </div>
   </div>
-  <DownloadList
+  <TransferList
     :jobs="jobs"
-    :loaded="downloads.loaded"
-    :of="downloads.counts.all"
+    :loaded="transfers.loaded"
+    :of="transfers.counts.all"
     :destination="server.defaultDestination"
     :selected="selected"
     :compact="density === 'compact'"
@@ -252,8 +252,8 @@ function answer(job: JobInfo): void {
     @remove="(job, deleteData) => askRemove([job], deleteData)"
   >
     <template #toolbar>
-      <DownloadToolbar
-        v-if="downloads.loaded && listed.length > 0"
+      <TransferToolbar
+        v-if="transfers.loaded && listed.length > 0"
         v-model:search="search"
         v-model:sort="sort"
         v-model:density="density"
@@ -280,11 +280,11 @@ function answer(job: JobInfo): void {
       class="py-12"
     />
     <UEmpty v-else-if="jobs.length === 0" v-bind="empty[filter.state]" variant="naked" size="lg" class="py-12" />
-  </DownloadList>
+  </TransferList>
 
   <NewTransferDialog v-model:open="adding" :links="pasted" />
   <RemoveDialog v-model:open="removeOpen" :jobs="removing" :key="removeDeleting ? 'delete' : 'keep'" :delete-data="removeDeleting" @remove="remove" />
-  <DownloadDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" @show="(id) => (detailsId = id)" />
+  <TransferDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" @show="(id) => (detailsId = id)" />
 </template>
 
 <style scoped>

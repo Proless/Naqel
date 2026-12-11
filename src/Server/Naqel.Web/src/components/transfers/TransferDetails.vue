@@ -6,7 +6,7 @@ import { NaqelError, type JobInfo } from '../../api/client'
 import { canPause, canResume } from '../../lib/actions'
 import { copyText } from '../../lib/clipboard'
 import { absoluteTime, bytes, isDone, isRunning, jobName, percent, rate, remaining, stateText, stateTone } from '../../lib/format'
-import { useDownloads } from '../../stores/downloads'
+import { useTransfers } from '../../stores/transfers'
 import { useEngines } from '../../stores/engines'
 import { factValue } from '../../lib/facts'
 
@@ -14,7 +14,7 @@ import { factValue } from '../../lib/facts'
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ job: JobInfo | null }>()
 const emit = defineEmits<{ remove: []; show: [jobId: string] }>()
-const downloads = useDownloads()
+const transfers = useTransfers()
 const engines = useEngines()
 const toast = useToast()
 
@@ -43,7 +43,7 @@ const linked = (ids: string | undefined) =>
   (ids ?? '')
     .split(',')
     .filter(Boolean)
-    .map((id) => ({ id, job: downloads.get(id) }))
+    .map((id) => ({ id, job: transfers.get(id) }))
 const continuedAs = computed(() => linked(props.job?.data.continuedAs))
 const continuedFrom = computed(() => linked(props.job?.data.continuedFrom))
 const share = computed(() => (props.job ? (isDone(props.job.state) ? 100 : percent(props.job.progress.transferred, props.job.progress.total)) : null))
@@ -54,9 +54,9 @@ async function save(what: 'limits' | 'labels'): Promise<void> {
   saving.value = what
   try {
     if (what === 'limits') {
-      await downloads.setLimits(props.job.id, { maxBytesPerSecond: (speed.value ?? 0) * 1000, maxConnections: connections.value || null })
+      await transfers.setLimits(props.job.id, { maxBytesPerSecond: (speed.value ?? 0) * 1000, maxConnections: connections.value || null })
     } else {
-      await downloads.setLabels(props.job.id, labels.value)
+      await transfers.setLabels(props.job.id, labels.value)
     }
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: what === 'limits' ? 'Limits changed' : 'Labels saved' })
   } catch (error) {
@@ -188,8 +188,8 @@ async function copy(): Promise<void> {
     </template>
     <template #footer>
       <div v-if="job" class="details__actions">
-        <UButton v-if="canPause(job.state)" color="neutral" variant="outline" icon="i-lucide-pause" @click="downloads.pause(job.id)">Pause</UButton>
-        <UButton v-else-if="canResume(job.state)" color="neutral" variant="outline" :icon="job.state === 'Failed' ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="downloads.resume(job.id)">
+        <UButton v-if="canPause(job.state)" color="neutral" variant="outline" icon="i-lucide-pause" @click="transfers.pause(job.id)">Pause</UButton>
+        <UButton v-else-if="canResume(job.state)" color="neutral" variant="outline" :icon="job.state === 'Failed' ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="transfers.resume(job.id)">
           {{ job.state === 'Failed' ? 'Retry' : 'Resume' }}
         </UButton>
         <UButton color="error" variant="soft" icon="i-lucide-trash-2" class="ms-auto" @click="emit('remove')">Remove</UButton>

@@ -9,7 +9,7 @@ import { activity, apply, counts, matches, outcome, type JobFilter } from '../li
  * The server's jobs, its transfers in every direction, in the order they were added: listed whole, then kept up to date by the events. Each job is
  * replaced by id, so a row re-renders only when its own job changes.
  */
-export const useDownloads = defineStore('downloads', () => {
+export const useTransfers = defineStore('transfers', () => {
   const byId = shallowReactive(new Map<string, JobInfo>())
   /** Whether the jobs have been listed once, so the list shows skeleton rows until then. */
   const loaded = shallowRef(false)

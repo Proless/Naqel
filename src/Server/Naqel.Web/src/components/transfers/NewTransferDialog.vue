@@ -7,7 +7,7 @@ import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
 import type { LocationInfo } from '../../lib/locations'
 import { useDesktop } from '../../stores/desktop'
-import { useDownloads } from '../../stores/downloads'
+import { useTransfers } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 import AddLocationDialog from '../locations/AddLocationDialog.vue'
@@ -21,7 +21,7 @@ import FindPluginDialog from '../plugins/FindPluginDialog.vue'
 // any choice of one, and a plugin, found in the catalog, for links nothing handles.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ links?: string }>()
-const downloads = useDownloads()
+const transfers = useTransfers()
 const locations = useLocations()
 const server = useServer()
 const desktop = useDesktop()
@@ -184,7 +184,7 @@ async function addLinks(): Promise<void> {
   }
   adding.value = true
   try {
-    const results = await downloads.add(parsed.value.links, destination.value)
+    const results = await transfers.add(parsed.value.links, destination.value)
     const added = results.filter((result) => !result.error).length
     problems.value = results.flatMap((result) => (result.error ? [{ link: result.link, error: result.error, code: result.code }] : []))
     if (added > 0) {
@@ -222,7 +222,7 @@ async function addFiles(): Promise<void> {
   const items = [...picked.values()]
   adding.value = true
   try {
-    const results = await downloads.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })))
+    const results = await transfers.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })))
     const added = results.filter((result) => !result.error).length
     fileProblems.value = results.flatMap((result, i) => (result.error ? [{ name: items[i]!.name, error: result.error, code: result.code }] : []))
     if (added > 0) {

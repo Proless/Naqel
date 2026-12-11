@@ -4,7 +4,7 @@ import { api, type InteractionInfo } from '../api/client'
 import type { NaqelEvent } from '../api/events'
 
 /**
- * The questions plugins ask, such as a password for a protected link, oldest first: listed with the downloads, then
+ * The questions plugins ask, such as a password for a protected link, oldest first: listed with the transfers, then
  * kept up to date by the events. A job with one waiting needs attention until it's answered or declined.
  */
 export const useQuestions = defineStore('questions', () => {

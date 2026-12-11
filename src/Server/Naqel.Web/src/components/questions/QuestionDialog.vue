@@ -4,14 +4,14 @@ import { computed, ref, toRef, watch } from 'vue'
 import PasswordInput from '../access/PasswordInput.vue'
 import { NaqelError } from '../../api/client'
 import { jobName } from '../../lib/format'
-import { useDownloads } from '../../stores/downloads'
+import { useTransfers } from '../../stores/transfers'
 import { useQuestions } from '../../stores/questions'
 
 // A plugin's question, as the desktop asks it: a text, a secret, a choice, a confirmation, a page to open, or a
 // captcha. It opens by itself for the oldest one waiting, on any page; "Later" puts that one aside until it's opened
 // again, through the questions store's ask.
 const questions = useQuestions()
-const downloads = useDownloads()
+const transfers = useTransfers()
 const toast = useToast()
 
 const asideId = ref<string | null>(null)
@@ -39,7 +39,7 @@ watch(question, (current) => {
 
 const request = computed(() => question.value?.request)
 const kind = computed(() => request.value?.kind)
-const job = computed(() => (request.value?.jobId ? downloads.get(request.value.jobId) : undefined))
+const job = computed(() => (request.value?.jobId ? transfers.get(request.value.jobId) : undefined))
 const image = computed(() =>
   request.value?.image && request.value.imageType ? `data:${request.value.imageType};base64,${String(request.value.image)}` : null,
 )

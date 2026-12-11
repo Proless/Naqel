@@ -23,7 +23,7 @@ test('the side bar groups the sections, with the settings and About at its foot,
     ['Plugins', '/plugins', 'Plugins', 'plugins'],
     ['Accounts', '/accounts', 'Accounts', 'services'],
     ['Access', '/access', 'Access', 'keys'],
-    ['Settings', '/settings', 'Settings', 'downloads'],
+    ['Settings', '/settings', 'Settings', 'transfers'],
     ['About', '/about', 'About', 'naqel'],
   ] as const) {
     await page.getByRole('link', { name, exact: true }).click()
@@ -84,7 +84,7 @@ test.describe('on a server whose locations change', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click()
 
     await page.goto('/settings')
-    const section = page.getByTestId('downloads')
+    const section = page.getByTestId('transfers')
     await section.getByRole('combobox', { name: 'Default location' }).click()
     await page.getByRole('option', { name: 'New location…' }).click()
     const again = page.getByRole('dialog', { name: 'New location' })
