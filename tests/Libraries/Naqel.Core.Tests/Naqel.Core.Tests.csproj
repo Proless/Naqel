@@ -39,6 +39,15 @@
 	</ItemGroup>
 
 	<!--
+		On net48, System.Text.Json is a package, which the coverage extension brings in a version with a known
+		vulnerability (GHSA-jhxf-6qff-p2jg); restoring fails on it, as warnings are errors. This takes the patched one
+		until the extension does. On net10.0 it ships with .NET.
+	-->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+		<PackageReference Include="System.Text.Json" />
+	</ItemGroup>
+
+	<!--
 		On net10.0 the tests use the libraries' net8.0 build, which any current runtime picks. To test the netstandard2.1
 		build instead, run with -f net10.0 -p:NaqelTarget=netstandard2.1: the references then ask for that build explicitly.
 		Its one dependency ships with .NET, so this works; the netstandard2.0 build is tested on net48 instead.
