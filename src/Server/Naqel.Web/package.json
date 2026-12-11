@@ -1,7 +1,7 @@
 {
   "name": "naqel-web",
   "private": true,
-  "description": "Naqel Server's web UI: Vue 3 and Naive UI, on a client typed from the server's OpenAPI description",
+  "description": "Naqel Server's web UI: Vue 3 and Nuxt UI, on a client typed from the server's OpenAPI description",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,9 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@fontsource-variable/readex-pro": "^5.3.1",
+    "@fontsource-variable/reem-kufi": "^5.3.1",
     "@iconify/vue": "^5.0.5",
     "@microsoft/signalr": "^11.0.0",
     "@nuxt/ui": "^4.13.1",

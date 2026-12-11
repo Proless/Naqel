@@ -16,7 +16,7 @@ test('the side bar groups the sections, with the settings and About at its foot,
   await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link')).toHaveText(['Settings', 'About'])
   // It doesn't fold to its icons
   await expect(page.getByRole('button', { name: /Collapse|Expand/ })).toHaveCount(0)
-  expect(Math.round((await page.locator('[id$="-sidebar-sections"]').boundingBox())!.width)).toBe(200)
+  expect(Math.round((await page.locator('[id$="-sidebar-sections"]').boundingBox())!.width)).toBe(224)
 
   for (const [name, path, title, shows] of [
     ['Locations', '/locations', 'Locations', 'locations'],

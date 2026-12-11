@@ -68,6 +68,15 @@ function checkSetting(draft: SettingDraft): boolean {
   errors.value.settings[draft.definition.key] = settingError(draft)
   return !errors.value.settings[draft.definition.key]
 }
+// A field that shows what's wrong is checked again as it's typed in, so its error goes as soon as it's right, not on
+// leaving it, when the form shifting up under the pointer would make the click that left it miss
+watch(name, () => {
+  if (errors.value.name) checkName()
+})
+watch(
+  () => drafts.value.map((draft) => draft.value),
+  () => drafts.value.forEach((draft) => errors.value.settings[draft.definition.key] && checkSetting(draft)),
+)
 
 async function add(): Promise<void> {
   errors.value.form = null

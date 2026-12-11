@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PasswordInput from '../components/access/PasswordInput.vue'
+import Wordmark from '../components/layout/Wordmark.vue'
 import { NaqelError } from '../api/client'
 import { useServer } from '../stores/server'
 
@@ -39,23 +40,19 @@ async function signIn(): Promise<void> {
 </script>
 
 <template>
+  <!-- Lapis under the girih, as the spine is, with the form on a leaf of parchment (ADR-0025) -->
   <main class="sign-in">
-    <UCard class="sign-in__card">
+    <div class="sign-in__pattern" aria-hidden="true"><div class="girih" /></div>
+    <UCard class="sign-in__card" :ui="{ root: 'sign-in__leaf' }">
       <!-- The desktop app's window is signed in by the app; outside it, there's nothing to sign in with -->
       <div v-if="server.access?.desktop" class="sign-in__form" data-testid="desktop-only">
-        <div class="sign-in__brand">
-          <span class="sign-in__logo" aria-hidden="true"><UIcon name="i-lucide-arrow-down-to-line" /></span>
-          <span>Naqel</span>
-        </div>
-        <h1 class="sign-in__title">Open Naqel from its window</h1>
+        <div class="sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
+        <h1 class="sign-in__title display">Open Naqel from its window</h1>
         <p class="sign-in__text">This is the Naqel desktop app's own page, for its window only. Open Naqel from its icon in the tray, or start it again.</p>
       </div>
       <form v-else class="sign-in__form" novalidate @submit.prevent="signIn">
-        <div class="sign-in__brand">
-          <span class="sign-in__logo" aria-hidden="true"><UIcon name="i-lucide-arrow-down-to-line" /></span>
-          <span>Naqel</span>
-        </div>
-        <h1 class="sign-in__title">Sign in</h1>
+        <div class="sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
+        <h1 class="sign-in__title display">Sign in</h1>
         <p class="sign-in__text">This server has a password.</p>
         <UFormField label="Password" :error="problem ?? undefined">
           <PasswordInput v-model="password" autocomplete="current-password" autofocus />
@@ -68,44 +65,54 @@ async function signIn(): Promise<void> {
 
 <style scoped>
 .sign-in {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 100vh;
   padding: var(--space-4);
+  background:
+    radial-gradient(ellipse at 50% 35%, var(--color-spine-raised) 0%, transparent 60%),
+    var(--color-spine);
+}
+.sign-in__pattern {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
+  mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
+}
+.sign-in__pattern .girih {
+  --girih-color: var(--color-spine-pattern);
+  --girih-size: 64px;
+  position: absolute;
+  inset: 0;
 }
 .sign-in__card {
   width: 100%;
-  max-width: 380px;
+  max-width: 400px;
+  animation: ink-in var(--duration-reveal) var(--ease-ink) both;
+}
+:deep(.sign-in__leaf) {
+  border-top: 3px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-lg);
 }
 .sign-in__form {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-2);
+  padding: var(--space-4) var(--space-2) var(--space-2);
 }
 .sign-in__brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-}
-.sign-in__logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-  font-size: 18px;
+  padding-bottom: var(--space-4);
+  border-bottom: 3px double var(--color-border-strong);
 }
 .sign-in__title {
   margin-top: var(--space-2);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-2xl);
 }
 .sign-in__text {
   margin-top: calc(-1 * var(--space-3));

@@ -40,7 +40,7 @@ function onDrop(event: DragEvent): void {
     @dragleave="over = false"
     @drop.prevent="onDrop"
   >
-    <UIcon name="i-lucide-link" class="add-bar__icon" aria-hidden="true" />
+    <UIcon name="i-lucide-feather" class="add-bar__icon" aria-hidden="true" />
     <input
       v-model="text"
       class="add-bar__input"
@@ -54,24 +54,33 @@ function onDrop(event: DragEvent): void {
 </template>
 
 <style scoped>
+/* A slip to write a link on: a copper edge, a quill, and a ruled line it's written on */
 .add-bar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-md);
   background: var(--color-bg);
-  transition: border-color var(--duration-fast) var(--ease-out);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 .add-bar:focus-within,
 .add-bar--over {
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+.add-bar--over {
+  border-style: dashed;
 }
 .add-bar__icon {
   flex: none;
-  color: var(--color-text-subtle);
+  color: var(--color-accent-strong);
   font-size: 18px;
 }
 .add-bar__input {
@@ -79,12 +88,19 @@ function onDrop(event: DragEvent): void {
   min-width: 0;
   height: var(--control-md);
   border: 0;
+  border-bottom: 1px solid var(--color-rule);
   outline: none;
   background: transparent;
   color: var(--color-text);
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: var(--text-xs);
 }
 .add-bar__input::placeholder {
   color: var(--color-text-subtle);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-style: italic;
 }
 @media (max-width: 639px) {
   .add-bar__input {

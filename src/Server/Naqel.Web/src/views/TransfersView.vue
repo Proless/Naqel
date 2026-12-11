@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
-import { useActiveElement, useLocalStorage, useMagicKeys, whenever } from '@vueuse/core'
+import { useActiveElement, useLocalStorage, useMagicKeys, useMediaQuery, whenever } from '@vueuse/core'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NaqelError, type JobInfo } from '../api/client'
@@ -82,6 +82,9 @@ const directionItems = [
 ]
 const locationItems = computed(() => [{ label: 'Every location', value: 'any' }, ...locations.all.map((location) => ({ label: location.name, value: location.name }))])
 const narrowed = computed(() => filter.value.direction !== null || filter.value.location !== null)
+
+// On a phone the state tabs are smaller, so all four fit
+const narrow = useMediaQuery('(max-width: 639px)')
 
 const search = ref('')
 const sort = useLocalStorage<JobSort>('naqel-sort', 'newest')
@@ -195,7 +198,7 @@ function answer(job: JobInfo): void {
 </script>
 
 <template>
-  <PageHeader :title="engine?.title ?? 'Transfers'" :subtitle="subtitle">
+  <PageHeader :title="engine?.title ?? 'Transfers'" :subtitle="subtitle" :overline="engine ? 'Transfers' : undefined">
     <UButton icon="i-lucide-plus" size="lg" @click="add()">New <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></UButton>
   </PageHeader>
   <dl v-if="engine && engine.facts.length > 0" class="facts" aria-label="About the engine" data-testid="engine-facts">
@@ -210,8 +213,9 @@ function answer(job: JobInfo): void {
       :model-value="filter.state"
       :items="stateTabs"
       :content="false"
-      size="sm"
-      variant="pill"
+      :size="narrow ? 'sm' : 'md'"
+      variant="link"
+      :ui="{ list: 'border-b-0', trigger: 'px-2 sm:px-3', label: 'font-medium' }"
       aria-label="By state"
       class="filters__states"
       data-testid="states"
@@ -288,28 +292,45 @@ function answer(job: JobInfo): void {
 </template>
 
 <style scoped>
+/* What an engine says about itself, as a colophon between fine rules: small capitals, and figures in mono */
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-5);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
 }
 .facts__fact {
   display: flex;
   gap: var(--space-2);
   align-items: baseline;
 }
+.facts__fact + .facts__fact::before {
+  content: '✦';
+  margin-right: var(--space-2);
+  color: var(--color-accent);
+  font-size: var(--text-2xs);
+}
 .facts__fact dt {
   color: var(--color-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
 }
 .facts__fact dd {
   margin: 0;
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: var(--text-xs);
   font-weight: var(--weight-medium);
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-3);
   margin-bottom: var(--space-3);

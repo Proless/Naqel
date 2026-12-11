@@ -40,6 +40,7 @@ const emit = defineEmits<{ retry: [] }>()
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-bg);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
 }
 .item-list + .item-list {
@@ -54,13 +55,13 @@ const emit = defineEmits<{ retry: [] }>()
   gap: var(--space-4);
   height: var(--row-height);
   padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-rule);
 }
 .item-list__tile {
   width: 40px;
   height: 40px;
   flex: none;
-  border-radius: var(--radius-md);
+  clip-path: var(--khatam);
 }
 .item-list__lines {
   display: flex;

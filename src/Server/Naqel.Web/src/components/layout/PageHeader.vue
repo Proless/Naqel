@@ -1,37 +1,70 @@
 <script setup lang="ts">
-// A section's title on the left, its main action on the right
-defineProps<{ title: string; subtitle?: string }>()
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+// A section's masthead (ADR-0025): the side bar's group above it in small capitals, its title in Kufi, what it holds
+// below, its main action on the right, and a ledger's double rule under all of it. An engine's page says it's one of
+// the transfers.
+const props = defineProps<{ title: string; subtitle?: string; overline?: string }>()
+const route = useRoute()
+const above = computed(() => props.overline ?? route.meta.group ?? null)
 </script>
 
 <template>
-  <div class="page-header">
-    <div>
-      <h1 class="page-header__title">{{ title }}</h1>
-      <p v-if="subtitle" class="page-header__subtitle tabular">{{ subtitle }}</p>
+  <header class="masthead">
+    <div class="masthead__text">
+      <p v-if="above" class="masthead__overline caps">{{ above }}</p>
+      <h1 class="masthead__title display">{{ title }}</h1>
+      <p v-if="subtitle" class="masthead__subtitle tabular">{{ subtitle }}</p>
     </div>
-    <div class="page-header__actions"><slot /></div>
-  </div>
+    <div class="masthead__actions"><slot /></div>
+  </header>
 </template>
 
 <style scoped>
-.page-header {
+.masthead {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
   margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  /* The double rule: a heavy line, a gap, a fine one */
+  border-bottom: 3px double var(--color-text);
 }
-.page-header__title {
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
+.masthead__text {
+  min-width: 0;
+}
+.masthead__overline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  color: var(--color-accent-strong);
+}
+.masthead__overline::before {
+  content: '';
+  width: 18px;
+  height: 1px;
+  background: currentColor;
+}
+.masthead__title {
+  font-size: var(--text-3xl);
   line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
 }
-.page-header__subtitle {
+.masthead__subtitle {
   margin-top: var(--space-1);
   color: var(--color-text-muted);
 }
-.page-header__actions {
+.masthead__actions {
   display: flex;
+  flex: none;
   gap: var(--space-2);
+}
+@media (max-width: 639px) {
+  .masthead__title {
+    font-size: var(--text-2xl);
+  }
 }
 </style>
