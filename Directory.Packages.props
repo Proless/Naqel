@@ -64,6 +64,8 @@
 	<ItemGroup Label="Testing">
 		<PackageVersion Include="CsCheck" Version="4.9.1" />
 		<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+		<!-- Not used directly: the coverage extension brings 10.0.10 on net48, which GHSA-jhxf-6qff-p2jg (CVE-2026-128145) covers -->
+		<PackageVersion Include="System.Text.Json" Version="10.0.16" />
 		<PackageVersion Include="xunit.v3" Version="4.0.3" />
 	</ItemGroup>
 
