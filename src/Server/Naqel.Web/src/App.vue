@@ -3,15 +3,17 @@ import { useRoute } from 'vue-router'
 import AppShell from './components/layout/AppShell.vue'
 import { usePageTitle } from './composables/usePageTitle'
 import { applyAppearance } from './composables/useAppearance'
+import { applyLanguage } from './composables/useLanguage'
 
 const route = useRoute()
 applyAppearance()
+const { ui } = applyLanguage()
 usePageTitle()
 </script>
 
 <template>
   <!-- Toasts at the bottom right, three at most; tooltips after 400 ms -->
-  <UApp :toaster="{ position: 'bottom-right', max: 3 }" :tooltip="{ delayDuration: 400 }">
+  <UApp :toaster="{ position: 'bottom-right', max: 3 }" :tooltip="{ delayDuration: 400 }" :locale="ui">
     <!-- Nothing until the first route is known, so the layout doesn't flash before signing in -->
     <template v-if="!route.name" />
     <RouterView v-else-if="route.meta.bare" />

@@ -52,6 +52,13 @@ public sealed record NaqelSettings
 
     /// <summary>Whether the UI is light, dark, or as the system it's shown on is.</summary>
     public ColorScheme Scheme { get; init; } = ColorScheme.System;
+
+    /// <summary>
+    /// The language the UI speaks, as a language tag such as <c>en</c> or <c>ar</c>, or <c>null</c> for the language of
+    /// the browser or system it's shown on. The UI knows its languages; one it doesn't speak falls back as the
+    /// browser's does.
+    /// </summary>
+    public string? Language { get; init; }
 }
 
 /// <summary>

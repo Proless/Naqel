@@ -10,6 +10,7 @@ const settings: NaqelSettings = {
   pluginSources: ['/app/feed', 'https://api.nuget.org/v3/index.json'],
   design: 'kufic',
   scheme: 'System',
+  language: null,
 }
 
 describe("Naqel's settings", () => {

@@ -26,6 +26,7 @@ declare module 'vue' {
     FindPluginDialog: typeof import('./src/components/plugins/FindPluginDialog.vue')['default']
     ItemList: typeof import('./src/components/common/ItemList.vue')['default']
     ItemRow: typeof import('./src/components/common/ItemRow.vue')['default']
+    LanguageSettings: typeof import('./src/components/settings/LanguageSettings.vue')['default']
     ListSheet: typeof import('./src/components/common/ListSheet.vue')['default']
     LocationBrowser: typeof import('./src/components/locations/LocationBrowser.vue')['default']
     NavMenu: typeof import('./src/components/nav/NavMenu.vue')['default']

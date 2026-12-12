@@ -1,1 +1,3 @@
 #nullable enable
+Naqel.Contracts.NaqelSettings.Language.get -> string?
+Naqel.Contracts.NaqelSettings.Language.init -> void
