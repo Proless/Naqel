@@ -61,10 +61,10 @@ function onDrop(event: DragEvent): void {
   gap: var(--space-3);
   margin-bottom: var(--space-5);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-accent);
+  border: var(--line-thin) solid var(--color-border);
+  border-left: var(--line-thick) solid var(--color-accent);
   border-radius: var(--radius-md);
-  background: var(--color-bg);
+  background: var(--color-surface-raised);
   box-shadow: var(--shadow-sm);
   transition:
     border-color var(--duration-fast) var(--ease-out),
@@ -73,7 +73,7 @@ function onDrop(event: DragEvent): void {
 .add-bar:focus-within,
 .add-bar--over {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-soft);
+  box-shadow: 0 0 0 var(--ring-width) var(--color-accent-soft);
 }
 .add-bar--over {
   border-style: dashed;
@@ -81,24 +81,24 @@ function onDrop(event: DragEvent): void {
 .add-bar__icon {
   flex: none;
   color: var(--color-accent-strong);
-  font-size: 18px;
+  font-size: var(--icon-md);
 }
 .add-bar__input {
   flex: 1;
   min-width: 0;
   height: var(--control-md);
   border: 0;
-  border-bottom: 1px solid var(--color-rule);
+  border-bottom: var(--line-thin) solid var(--color-list-rule);
   outline: none;
   background: transparent;
   color: var(--color-text);
-  font-family: var(--font-mono);
-  font-stretch: var(--mono-stretch);
+  font-family: var(--font-numeric);
+  font-stretch: var(--font-numeric-stretch);
   font-size: var(--text-xs);
 }
 .add-bar__input::placeholder {
   color: var(--color-text-subtle);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
   font-style: italic;
 }

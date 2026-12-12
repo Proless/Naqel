@@ -1,0 +1,143 @@
+/*
+ * The Kufic ledger (ADR-0025): parchment and lapis ink, one copper accent, a lapis side bar with a girih pattern, and
+ * status colours only for status. Its values for every token of the design contract (src/designs/contract.ts), in
+ * light and in dark (ADR-0026).
+ */
+:root[data-design='kufic'] {
+  /* Paper: the page is parchment, what's raised on it (sheets, dialogs) a lighter leaf */
+  --color-surface-raised: #fbf7ee; /* sheets, cards, dialogs */
+  --color-surface-page: #f1eadb; /* the page */
+  --color-surface-muted: #e7ddc8; /* hover, progress track */
+  --color-border: #dccfb6;
+  --color-border-strong: #c5b494;
+  --color-list-rule: rgba(26, 35, 66, 0.07); /* the ledger's ruled lines */
+  --color-text: #1a2342; /* lapis ink */
+  --color-text-muted: #454c68;
+  --color-text-subtle: #62657a;
+
+  /* Accent: copper, one hue only */
+  --color-accent: #a64b22;
+  --color-accent-hover: #8c3d19;
+  --color-accent-strong: #8c3d19; /* accent as text, for contrast */
+  --color-accent-soft: #f3e2d2; /* selected rows, soft badges */
+  --color-on-accent: #fff8f0; /* text on accent */
+  --color-list-gutter: rgba(166, 75, 34, 0.45); /* the ledger's margin line */
+
+  /* The side bar: lapis in both schemes */
+  --color-nav: #17204a;
+  --color-nav-raised: #212b5a;
+  --color-nav-border: rgba(237, 228, 211, 0.12);
+  --color-nav-text: #ede4d3;
+  --color-nav-muted: #a9a6b8;
+  --color-nav-accent: #e58a57;
+  --color-nav-ornament: rgba(237, 228, 211, 0.07);
+  --color-page-ornament: rgba(26, 35, 66, 0.05);
+
+  /* Status: only for status, always with a word or an icon */
+  --color-success: #22704a;
+  --color-success-soft: #dcebdc;
+  --color-warning: #8a5a00;
+  --color-warning-icon: #c48a0a;
+  --color-warning-soft: #f6eac8;
+  --color-warning-border: #e2c67c;
+  --color-danger: #a1173a;
+  --color-danger-soft: #f5dcdc;
+  --color-info: #2a55b8;
+  --color-info-soft: #dfe5f3;
+
+  --color-tooltip-bg: #17204a;
+  --color-tooltip-text: #ede4d3;
+  --color-overlay: rgba(23, 32, 74, 0.45);
+
+  /* Typography: Reem Kufi for the wordmark and titles, Readex Pro for text, Martian Mono for numbers and links; all
+     three have Arabic, bundled with the UI */
+  --font-heading: 'Reem Kufi Variable', 'Readex Pro Variable', sans-serif;
+  --font-body: 'Readex Pro Variable', 'Segoe UI', sans-serif;
+  --font-numeric: 'Martian Mono Variable', ui-monospace, Consolas, monospace;
+  --font-numeric-stretch: 87.5%; /* Martian Mono a little narrower than its default */
+  --font-heading-word-spacing: 0.2em; /* Reem Kufi's Latin space is narrow */
+  --font-numeric-size: 0.92em; /* Martian Mono is large beside Readex Pro */
+  --tracking-caps: 0.14em; /* small capitals: group labels, overlines */
+  --tracking-heading: 0.005em;
+  --tracking-numeric: -0.01em;
+  --tracking-nav: 0.01em;
+  --tracking-label: 0.04em;
+  --tracking-wordmark: 0.32em; /* "NAQEL" under ناقل */
+  --tracking-wordmark-compact: 0.02em;
+
+  /* Radius: crisp, as a ledger's corners; shadows: paper lying on paper */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 0 rgba(26, 35, 66, 0.06);
+  --shadow-md: 0 1px 0 rgba(26, 35, 66, 0.05), 0 6px 18px -6px rgba(26, 35, 66, 0.14);
+  --shadow-lg: 0 18px 40px -12px rgba(23, 32, 74, 0.3);
+
+  /* The girih: a khatam (an eight-pointed star of two squares) on a 48px tile, a mask coloured by the pattern colours */
+  --ornament-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M24 0L48 24L24 48L0 24Z'/%3E%3Cpath d='M7 7H41V41H7Z'/%3E%3Ccircle cx='24' cy='24' r='4.5'/%3E%3C/svg%3E");
+  --ornament-size: 48px;
+  /* The khatam's outline, for clip-path: seals, tiles */
+  --marker-shape: polygon(50% 0, 65% 15%, 85% 15%, 85% 35%, 100% 50%, 85% 65%, 85% 85%, 65% 85%, 50% 100%, 35% 85%, 15% 85%, 15% 65%, 0 50%, 15% 35%, 15% 15%, 35% 15%);
+
+  /* Motion: ink settles in; one orchestrated reveal as a page opens */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+  --duration-reveal: 560ms;
+  --stagger: 45ms;
+  --duration-turn: 3s; /* a seal turning while what it marks goes on */
+  --duration-glow: 1.6s; /* the progress nib glowing */
+  --reveal-offset: 6px;
+  --reveal-blur: 3px;
+}
+
+:root[data-design='kufic'].dark {
+  /* Night lapis: the page dark, what's raised on it lighter, as light shows depth there */
+  --color-surface-raised: #141b2f;
+  --color-surface-page: #0d1323;
+  --color-surface-muted: #1d263f;
+  --color-border: #2a3450;
+  --color-border-strong: #3a4566;
+  --color-list-rule: rgba(237, 228, 211, 0.05);
+  --color-text: #ede4d3;
+  --color-text-muted: #b8af9f;
+  --color-text-subtle: #8e8a84;
+
+  --color-accent: #e07a45;
+  --color-accent-hover: #ec9466;
+  --color-accent-strong: #ec9466;
+  --color-accent-soft: rgba(224, 122, 69, 0.15);
+  --color-on-accent: #1a0e06;
+  --color-list-gutter: rgba(224, 122, 69, 0.4);
+
+  --color-nav: #080c18;
+  --color-nav-raised: #121a30;
+  --color-nav-border: rgba(237, 228, 211, 0.09);
+  --color-nav-text: #ede4d3;
+  --color-nav-muted: #9c98a8;
+  --color-nav-accent: #e58a57;
+  --color-nav-ornament: rgba(229, 138, 87, 0.08);
+  --color-page-ornament: rgba(237, 228, 211, 0.035);
+
+  --color-success: #62c690;
+  --color-success-soft: rgba(98, 198, 144, 0.14);
+  --color-warning: #e7b94c;
+  --color-warning-icon: #e7b94c;
+  --color-warning-soft: rgba(231, 185, 76, 0.12);
+  --color-warning-border: rgba(231, 185, 76, 0.4);
+  --color-danger: #f2708c;
+  --color-danger-soft: rgba(242, 112, 140, 0.14);
+  --color-info: #82a6f5;
+  --color-info-soft: rgba(130, 166, 245, 0.14);
+
+  --color-tooltip-bg: #ede4d3;
+  --color-tooltip-text: #17204a;
+  --color-overlay: rgba(4, 6, 12, 0.66);
+
+  --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 1px 0 rgba(0, 0, 0, 0.3), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+}

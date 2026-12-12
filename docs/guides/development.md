@@ -38,7 +38,7 @@ The web UI builds on its own, into the server's `wwwroot`:
 cd src/Server/Naqel.Web
 npm ci
 npm run generate   # the API's types, from openapi/naqel.json
-npm run check      # the type check
+npm run check      # the type check, and Stylelint keeping components to the tokens
 npm run build      # into ../Naqel.Server/wwwroot
 ```
 

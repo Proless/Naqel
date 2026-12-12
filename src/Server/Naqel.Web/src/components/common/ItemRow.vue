@@ -25,7 +25,7 @@ defineProps<{ icon: string; title: string; muted?: boolean }>()
   gap: var(--space-4);
   min-height: var(--row-height);
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-rule);
+  border-bottom: var(--line-thin) solid var(--color-list-rule);
 }
 .item-row:last-child {
   border-bottom: none;
@@ -34,17 +34,17 @@ defineProps<{ icon: string; title: string; muted?: boolean }>()
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--tile-lg);
+  height: var(--tile-lg);
   flex: none;
   /* A khatam: the eight-pointed star of two squares, as in the wordmark */
-  clip-path: var(--khatam);
+  clip-path: var(--marker-shape);
   background: var(--color-accent-soft);
   color: var(--color-accent-strong);
-  font-size: 18px;
+  font-size: var(--icon-md);
 }
 .item-row--muted .item-row__tile {
-  background: var(--color-bg-muted);
+  background: var(--color-surface-muted);
   color: var(--color-text-muted);
 }
 .item-row__main {
@@ -68,7 +68,7 @@ defineProps<{ icon: string; title: string; muted?: boolean }>()
 .item-row__meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   color: var(--color-text-muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;

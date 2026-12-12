@@ -55,16 +55,16 @@ const all = computed<boolean | 'indeterminate'>({
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 56px;
+  min-height: var(--toolbar-height);
   padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--line-thin) solid var(--color-border);
 }
 .toolbar--selecting {
   background: var(--color-accent-soft);
 }
 .toolbar__search {
   width: 100%;
-  max-width: 320px;
+  max-width: var(--search-width);
 }
 .toolbar__end {
   display: flex;

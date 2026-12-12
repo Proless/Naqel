@@ -97,10 +97,10 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           <UBadge v-if="location.uri === server.defaultDestination" color="primary" variant="soft" class="rounded-full">Default</UBadge>
           <UBadge v-if="!location.available" color="warning" variant="soft" icon="i-lucide-triangle-alert" class="rounded-full">Unavailable</UBadge>
         </template>
-        <span class="mono">{{ location.uri }}</span>
+        <span class="numeric">{{ location.uri }}</span>
         <span v-for="setting in describeSettings(location, locations.kinds)" :key="setting.title">
           {{ kindTitle(location.kind) === setting.title ? setting.title : `${kindTitle(location.kind)} · ${setting.title}` }}:
-          <span class="mono">{{ setting.value }}</span>
+          <span class="numeric">{{ setting.value }}</span>
         </span>
         <span>When a file is already there: {{ modeText(location).toLowerCase() }}</span>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>

@@ -52,7 +52,7 @@ async function save(): Promise<void> {
         :rows="3"
         autoresize
         class="w-full"
-        :ui="{ base: 'font-(family-name:--font-mono) text-xs' }"
+        :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }"
         placeholder="https://api.nuget.org/v3/index.json"
       />
     </UFormField>

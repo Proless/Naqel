@@ -14,7 +14,7 @@ const above = computed(() => props.overline ?? route.meta.group ?? null)
   <header class="masthead">
     <div class="masthead__text">
       <p v-if="above" class="masthead__overline caps">{{ above }}</p>
-      <h1 class="masthead__title display">{{ title }}</h1>
+      <h1 class="masthead__title headline">{{ title }}</h1>
       <p v-if="subtitle" class="masthead__subtitle tabular">{{ subtitle }}</p>
     </div>
     <div class="masthead__actions"><slot /></div>
@@ -30,7 +30,7 @@ const above = computed(() => props.overline ?? route.meta.group ?? null)
   margin-bottom: var(--space-6);
   padding-bottom: var(--space-4);
   /* The double rule: a heavy line, a gap, a fine one */
-  border-bottom: 3px double var(--color-text);
+  border-bottom: var(--line-thick) double var(--color-text);
 }
 .masthead__text {
   min-width: 0;
@@ -44,8 +44,8 @@ const above = computed(() => props.overline ?? route.meta.group ?? null)
 }
 .masthead__overline::before {
   content: '';
-  width: 18px;
-  height: 1px;
+  width: var(--rule-short);
+  height: var(--line-thin);
   background: currentColor;
 }
 .masthead__title {

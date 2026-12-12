@@ -292,7 +292,7 @@ function answer(job: JobInfo): void {
 </template>
 
 <style scoped>
-/* What an engine says about itself, as a colophon between fine rules: small capitals, and figures in mono */
+/* What an engine says about itself, as a colophon between fine rules: small capitals, and figures in the numeric font */
 .facts {
   display: flex;
   flex-wrap: wrap;
@@ -300,7 +300,7 @@ function answer(job: JobInfo): void {
   gap: var(--space-2) var(--space-4);
   margin: calc(-1 * var(--space-2)) 0 var(--space-5);
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--line-thin) solid var(--color-border);
 }
 .facts__fact {
   display: flex;
@@ -322,8 +322,8 @@ function answer(job: JobInfo): void {
 }
 .facts__fact dd {
   margin: 0;
-  font-family: var(--font-mono);
-  font-stretch: var(--mono-stretch);
+  font-family: var(--font-numeric);
+  font-stretch: var(--font-numeric-stretch);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
 }

@@ -1,64 +1,11 @@
 /*
- * Naqel's design tokens, the "Kufic ledger" (ADR-0025): every colour, font, size, radius, shadow and duration the web UI
- * uses. Parchment and lapis ink, one copper accent, a lapis spine with a girih pattern, and status colours only for
- * status. Light is the default; the class dark on <html> switches to dark (see composables/useTheme.ts). Nuxt UI's
- * theme is set from them at the end, so its components follow them too; our own styles use var(--…) only.
+ * The tokens every design shares: the type scale, spacing, layers, layout and sizes. A design's own values (colours,
+ * fonts, radius, shadows, ornaments and motion) are in src/designs/<id>/tokens.css, for the tokens the design contract
+ * names (ADR-0026); the class dark on <html> switches to dark (see composables/useTheme.ts). Nuxt UI's theme is set
+ * from them at the end, so its components follow them too; our own styles use var(--…) only.
  */
 :root {
-  /* Paper: the page is parchment, what's raised on it (sheets, dialogs) a lighter leaf */
-  --color-bg: #fbf7ee; /* sheets, cards, dialogs */
-  --color-bg-subtle: #f1eadb; /* the page */
-  --color-bg-muted: #e7ddc8; /* hover, progress track */
-  --color-border: #dccfb6;
-  --color-border-strong: #c5b494;
-  --color-rule: rgba(26, 35, 66, 0.07); /* the ledger's ruled lines */
-  --color-text: #1a2342; /* lapis ink */
-  --color-text-muted: #454c68;
-  --color-text-subtle: #62657a;
-
-  /* Accent: copper, one hue only */
-  --color-accent: #a64b22;
-  --color-accent-hover: #8c3d19;
-  --color-accent-strong: #8c3d19; /* accent as text, for contrast */
-  --color-accent-soft: #f3e2d2; /* selected rows, soft badges */
-  --color-accent-text: #fff8f0; /* text on accent */
-  --color-margin: rgba(166, 75, 34, 0.45); /* the ledger's margin line */
-
-  /* The spine: the side bar, lapis in both themes */
-  --color-spine: #17204a;
-  --color-spine-raised: #212b5a;
-  --color-spine-border: rgba(237, 228, 211, 0.12);
-  --color-spine-text: #ede4d3;
-  --color-spine-muted: #a9a6b8;
-  --color-spine-accent: #e58a57;
-  --color-spine-pattern: rgba(237, 228, 211, 0.07);
-  --color-page-pattern: rgba(26, 35, 66, 0.05);
-
-  /* Status: only for status, always with a word or an icon */
-  --color-success: #22704a;
-  --color-success-soft: #dcebdc;
-  --color-warning: #8a5a00;
-  --color-warning-icon: #c48a0a;
-  --color-warning-soft: #f6eac8;
-  --color-warning-border: #e2c67c;
-  --color-danger: #a1173a;
-  --color-danger-soft: #f5dcdc;
-  --color-info: #2a55b8;
-  --color-info-soft: #dfe5f3;
-
-  --color-tooltip-bg: #17204a;
-  --color-tooltip-text: #ede4d3;
-  --color-overlay: rgba(23, 32, 74, 0.45);
-
-  --color-focus-ring: color-mix(in srgb, var(--color-accent) 50%, transparent);
-
-  /* Typography: Reem Kufi for the wordmark and titles, Readex Pro for text, Martian Mono for numbers and links; all
-     three have Arabic, bundled with the UI */
-  --font-display: 'Reem Kufi Variable', 'Readex Pro Variable', sans-serif;
-  --font-sans: 'Readex Pro Variable', 'Segoe UI', sans-serif;
-  --font-mono: 'Martian Mono Variable', ui-monospace, Consolas, monospace;
-  --mono-stretch: 87.5%; /* Martian Mono a little narrower than its default */
-  --display-word-spacing: 0.2em; /* Reem Kufi's Latin space is narrow */
+  /* Type: the scale, line heights and weights */
   --text-2xs: 0.6875rem;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -73,7 +20,6 @@
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
-  --tracking-caps: 0.14em; /* small capitals: group labels, overlines */
 
   /* Spacing: a 4px scale */
   --space-1: 4px;
@@ -86,32 +32,6 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  /* Radius: crisp, as a ledger's corners; shadows: paper lying on paper */
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
-  --radius-full: 9999px;
-  --shadow-sm: 0 1px 0 rgba(26, 35, 66, 0.06);
-  --shadow-md: 0 1px 0 rgba(26, 35, 66, 0.05), 0 6px 18px -6px rgba(26, 35, 66, 0.14);
-  --shadow-lg: 0 18px 40px -12px rgba(23, 32, 74, 0.3);
-
-  /* The girih: a khatam (an eight-pointed star of two squares) on a 48px tile, a mask coloured by the pattern colours */
-  --girih: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M24 0L48 24L24 48L0 24Z'/%3E%3Cpath d='M7 7H41V41H7Z'/%3E%3Ccircle cx='24' cy='24' r='4.5'/%3E%3C/svg%3E");
-  --girih-size: 48px;
-  /* The khatam's outline, for clip-path: seals, tiles */
-  --khatam: polygon(50% 0, 65% 15%, 85% 15%, 85% 35%, 100% 50%, 85% 65%, 85% 85%, 65% 85%, 50% 100%, 35% 85%, 15% 85%, 15% 65%, 0 50%, 15% 35%, 15% 15%, 35% 15%);
-
-  /* Motion: ink settles in; one orchestrated reveal as a page opens */
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-ink: cubic-bezier(0.16, 1, 0.3, 1);
-  --duration-fast: 120ms;
-  --duration-base: 180ms;
-  --duration-slow: 260ms;
-  --duration-reveal: 560ms;
-  --stagger: 45ms;
-  --duration-turn: 3s; /* a seal turning while what it marks goes on */
-  --duration-glow: 1.6s; /* the progress nib glowing */
-
   /* Layers */
   --z-sticky: 10;
   --z-dropdown: 50;
@@ -123,60 +43,60 @@
   --header-height: 52px;
   --sidebar-width: 224px;
   --content-max-width: 1120px;
-  --margin-width: 56px; /* the ledger's numbered margin */
+  --list-gutter-width: 56px; /* the ledger's numbered margin */
   --control-sm: 32px;
   --control-md: 36px;
   --control-lg: 44px;
   --row-height: 64px;
+  --list-gutter-width-sm: 40px; /* a list's gutter on a phone */
+  --list-col-progress: 52px; /* a list's column of how far */
+  --list-col-size: 68px; /* a list's column of sizes */
+  --toolbar-height: 56px;
+  --search-width: 320px;
+  --form-width: 400px; /* a form on a page of its own, such as signing in */
+  --picker-height: 14rem; /* a list to pick from inside a dialog */
+  --card-min-width: 200px; /* the narrowest card in a grid of them */
+  --corner-width: 520px; /* the ornament in the page's corner */
+  --corner-height: 360px;
+
+  /* Lines: rules, borders and the strokes of marks */
+  --line-thin: 1px;
+  --line-medium: 2px;
+  --line-thick: 3px;
+
+  /* Steps finer than the spacing scale, inside small things */
+  --space-px: 1px;
+  --space-0-5: 2px;
+  --space-1-5: 6px;
+
+  /* Sizes of small things: marks (dots, stars, a dash), icons and tiles */
+  --mark-sm: 6px;
+  --mark-md: 8px;
+  --mark-lg: 10px;
+  --rule-short: 18px; /* the dash before an overline */
+  --icon-md: 18px;
+  --icon-lg: 20px;
+  --tile-sm: 28px;
+  --tile-md: 40px;
+  --tile-lg: 44px;
+  --text-wordmark: 1.875rem;
+
+  /* Focus, links and glows */
+  --focus-offset: 2px;
+  --underline-offset: 3px;
+  --ring-width: 3px; /* a soft ring around what's focused or moving */
+  --glow-width: 5px;
+  --blur-backdrop: 6px;
+  --duration-instant: 0.01ms; /* motion when it's reduced */
+
+
+  /* Focus: the design's accent, half see-through */
+  --color-focus-ring: color-mix(in srgb, var(--color-accent) 50%, transparent);
 
   color-scheme: light;
 }
 
 :root.dark {
-  /* Night lapis: the page dark, what's raised on it lighter, as light shows depth there */
-  --color-bg: #141b2f;
-  --color-bg-subtle: #0d1323;
-  --color-bg-muted: #1d263f;
-  --color-border: #2a3450;
-  --color-border-strong: #3a4566;
-  --color-rule: rgba(237, 228, 211, 0.05);
-  --color-text: #ede4d3;
-  --color-text-muted: #b8af9f;
-  --color-text-subtle: #8e8a84;
-
-  --color-accent: #e07a45;
-  --color-accent-hover: #ec9466;
-  --color-accent-strong: #ec9466;
-  --color-accent-soft: rgba(224, 122, 69, 0.15);
-  --color-accent-text: #1a0e06;
-  --color-margin: rgba(224, 122, 69, 0.4);
-
-  --color-spine: #080c18;
-  --color-spine-raised: #121a30;
-  --color-spine-border: rgba(237, 228, 211, 0.09);
-  --color-spine-muted: #9c98a8;
-  --color-spine-pattern: rgba(229, 138, 87, 0.08);
-  --color-page-pattern: rgba(237, 228, 211, 0.035);
-
-  --color-success: #62c690;
-  --color-success-soft: rgba(98, 198, 144, 0.14);
-  --color-warning: #e7b94c;
-  --color-warning-icon: #e7b94c;
-  --color-warning-soft: rgba(231, 185, 76, 0.12);
-  --color-warning-border: rgba(231, 185, 76, 0.4);
-  --color-danger: #f2708c;
-  --color-danger-soft: rgba(242, 112, 140, 0.14);
-  --color-info: #82a6f5;
-  --color-info-soft: rgba(130, 166, 245, 0.14);
-
-  --color-tooltip-bg: #ede4d3;
-  --color-tooltip-text: #17204a;
-  --color-overlay: rgba(4, 6, 12, 0.66);
-
-  --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 1px 0 rgba(0, 0, 0, 0.3), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
-
   color-scheme: dark;
 }
 
@@ -196,11 +116,11 @@
   --ui-text-toned: var(--color-text-muted);
   --ui-text: var(--color-text);
   --ui-text-highlighted: var(--color-text);
-  --ui-text-inverted: var(--color-accent-text);
+  --ui-text-inverted: var(--color-on-accent);
 
-  --ui-bg: var(--color-bg);
-  --ui-bg-muted: var(--color-bg-subtle);
-  --ui-bg-elevated: var(--color-bg-muted);
+  --ui-bg: var(--color-surface-raised);
+  --ui-bg-muted: var(--color-surface-page);
+  --ui-bg-elevated: var(--color-surface-muted);
   --ui-bg-accented: var(--color-border-strong);
   --ui-bg-inverted: var(--color-tooltip-bg);
 

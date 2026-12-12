@@ -142,7 +142,7 @@ function onClick(event: MouseEvent): void {
     @click="onClick"
   >
     <div class="row__margin">
-      <span class="row__number mono tabular" aria-hidden="true">{{ String(number).padStart(3, '0') }}</span>
+      <span class="row__number numeric tabular" aria-hidden="true">{{ String(number).padStart(3, '0') }}</span>
       <UCheckbox
         class="row__check"
         :model-value="selected"
@@ -172,7 +172,7 @@ function onClick(event: MouseEvent): void {
             <UTooltip :text="absoluteTime(completed)">
               <time :datetime="job.completed ?? undefined" tabindex="0">{{ relativeTime(completed, now) }}</time>
             </UTooltip>
-            · <span class="mono">{{ job.destination }}</span>
+            · <span class="numeric">{{ job.destination }}</span>
           </template>
         </p>
         <UProgress
@@ -207,12 +207,12 @@ function onClick(event: MouseEvent): void {
 /* A line of the ledger: the margin with its number, what the line is about, how far, and what can be done */
 .row {
   display: grid;
-  grid-template-columns: var(--margin-width) minmax(0, 1fr) auto auto;
+  grid-template-columns: var(--list-gutter-width) minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--row-height);
   padding: var(--space-3) var(--space-3) var(--space-3) 0;
-  border-bottom: 1px solid var(--color-rule);
+  border-bottom: var(--line-thin) solid var(--color-list-rule);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
@@ -223,7 +223,7 @@ function onClick(event: MouseEvent): void {
   background: var(--color-accent-soft);
 }
 .row--compact {
-  min-height: 44px;
+  min-height: var(--control-lg);
   padding-top: var(--space-1);
   padding-bottom: var(--space-1);
 }
@@ -268,7 +268,7 @@ function onClick(event: MouseEvent): void {
 .row__main {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .row__title {
@@ -293,8 +293,8 @@ function onClick(event: MouseEvent): void {
 }
 .row__name:hover {
   text-decoration: underline;
-  text-decoration-color: var(--color-margin);
-  text-underline-offset: 3px;
+  text-decoration-color: var(--color-list-gutter);
+  text-underline-offset: var(--underline-offset);
 }
 .row__way {
   display: inline-flex;
@@ -306,20 +306,20 @@ function onClick(event: MouseEvent): void {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
-  padding: 1px var(--space-2) 1px 6px;
-  border: 1px solid currentColor;
+  gap: var(--space-1);
+  padding: var(--space-px) var(--space-2) var(--space-px) var(--space-1-5);
+  border: var(--line-thin) solid currentColor;
   border-radius: var(--radius-sm);
   font-size: var(--text-2xs);
   font-weight: var(--weight-medium);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-label);
   line-height: 1.5;
 }
 .state__star {
-  width: 8px;
-  height: 8px;
+  width: var(--mark-md);
+  height: var(--mark-md);
   background: currentColor;
-  clip-path: var(--khatam);
+  clip-path: var(--marker-shape);
 }
 .state--neutral {
   color: var(--color-text-muted);
@@ -365,7 +365,7 @@ function onClick(event: MouseEvent): void {
   margin-top: var(--space-1);
 }
 .row__bar :deep(.row__track) {
-  height: 2px;
+  height: var(--line-medium);
   border-radius: 0;
   background: var(--color-border);
   /* Clipped at its ends only, so the nib stands proud of the line */
@@ -380,12 +380,12 @@ function onClick(event: MouseEvent): void {
   content: '';
   position: absolute;
   top: 50%;
-  right: -3px;
-  width: 6px;
-  height: 6px;
+  right: calc(var(--mark-sm) / -2);
+  width: var(--mark-sm);
+  height: var(--mark-sm);
   border-radius: var(--radius-full);
   background: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  box-shadow: 0 0 0 var(--ring-width) color-mix(in srgb, var(--color-accent) 22%, transparent);
   transform: translateY(-50%);
   animation: nib var(--duration-glow) var(--ease-out) infinite;
 }
@@ -394,26 +394,26 @@ function onClick(event: MouseEvent): void {
 }
 @keyframes nib {
   50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 8%, transparent);
+    box-shadow: 0 0 0 var(--glow-width) color-mix(in srgb, var(--color-accent) 8%, transparent);
   }
 }
 .row__value {
-  width: 52px;
+  width: var(--list-col-progress);
   color: var(--color-text);
-  font-family: var(--font-display);
+  font-family: var(--font-heading);
   font-size: var(--text-xl);
   line-height: 1;
   text-align: right;
 }
 .row__percent {
-  margin-left: 1px;
+  margin-left: var(--space-px);
   color: var(--color-text-subtle);
   font-size: var(--text-xs);
 }
 .row--done .row__value,
 .row[data-state='Queued'] .row__value {
   color: var(--color-text-muted);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
 }
 .row--compact .row__value {
@@ -422,17 +422,17 @@ function onClick(event: MouseEvent): void {
 .row__actions {
   display: flex;
   justify-content: flex-end;
-  width: 68px;
-  gap: 2px;
+  width: var(--list-col-size);
+  gap: var(--space-0-5);
 }
 @media (max-width: 639px) {
   .row {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-columns: var(--list-gutter-width-sm) minmax(0, 1fr) auto;
   }
   /* The name has the first line to itself; which way and the seal go below it */
   .row:not(.row--compact) .row__title {
     flex-wrap: wrap;
-    row-gap: 2px;
+    row-gap: var(--space-0-5);
   }
   .row:not(.row--compact) .row__name {
     flex: 1 1 100%;

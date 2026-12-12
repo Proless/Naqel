@@ -251,7 +251,7 @@ async function addFiles(): Promise<void> {
               :maxrows="10"
               placeholder="https://example.com/file.iso"
               class="w-full"
-              :ui="{ base: 'font-(family-name:--font-mono) text-xs' }"
+              :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }"
               autofocus
               @drop.prevent="onDrop"
               @dragover.prevent
@@ -261,7 +261,7 @@ async function addFiles(): Promise<void> {
             <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? 'Choose a folder or a location' : 'Choose a storage location'" class="w-full" />
           </UFormField>
           <ul v-if="problems.length" class="form__problems" role="alert">
-            <li v-for="failed in problems" :key="failed.link"><span class="mono">{{ failed.link }}</span>: {{ failed.error }}</li>
+            <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
         <template v-else>
@@ -281,10 +281,10 @@ async function addFiles(): Promise<void> {
             <USelect v-model="pickedTo" :items="targets" placeholder="Choose a location, or a link to upload to" class="w-full" />
           </UFormField>
           <UFormField v-if="toLink" label="Link" help="A folder on a server something uploads to, such as WebDAV.">
-            <UInput v-model="link" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-mono) text-xs' }" />
+            <UInput v-model="link" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" />
           </UFormField>
           <ul v-if="fileProblems.length" class="form__problems" role="alert">
-            <li v-for="failed in fileProblems" :key="failed.name"><span class="mono">{{ failed.name }}</span>: {{ failed.error }}</li>
+            <li v-for="failed in fileProblems" :key="failed.name"><span class="numeric">{{ failed.name }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
         <UButton v-if="unhandled" color="neutral" variant="outline" icon="i-lucide-puzzle" class="self-start" @click="finding = true">Find a plugin for {{ unhandled.query }} links</UButton>

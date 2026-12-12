@@ -1,7 +1,5 @@
-import '@fontsource-variable/reem-kufi'
-import '@fontsource-variable/readex-pro'
-import '@fontsource-variable/martian-mono/standard.css'
 import './styles/main.css'
+import './designs'
 import { _api as iconify } from '@iconify/vue'
 import ui from '@nuxt/ui/vue-plugin'
 import { createPinia } from 'pinia'

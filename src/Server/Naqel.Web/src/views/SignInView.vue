@@ -40,19 +40,19 @@ async function signIn(): Promise<void> {
 </script>
 
 <template>
-  <!-- Lapis under the girih, as the spine is, with the form on a leaf of parchment (ADR-0025) -->
+  <!-- Lapis under the ornament, as the spine is, with the form on a leaf of parchment (ADR-0025) -->
   <main class="sign-in">
-    <div class="sign-in__pattern" aria-hidden="true"><div class="girih" /></div>
+    <div class="sign-in__pattern" aria-hidden="true"><div class="ornament" /></div>
     <UCard class="sign-in__card" :ui="{ root: 'sign-in__leaf' }">
       <!-- The desktop app's window is signed in by the app; outside it, there's nothing to sign in with -->
       <div v-if="server.access?.desktop" class="sign-in__form" data-testid="desktop-only">
         <div class="sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
-        <h1 class="sign-in__title display">Open Naqel from its window</h1>
+        <h1 class="sign-in__title headline">Open Naqel from its window</h1>
         <p class="sign-in__text">This is the Naqel desktop app's own page, for its window only. Open Naqel from its icon in the tray, or start it again.</p>
       </div>
       <form v-else class="sign-in__form" novalidate @submit.prevent="signIn">
         <div class="sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
-        <h1 class="sign-in__title display">Sign in</h1>
+        <h1 class="sign-in__title headline">Sign in</h1>
         <p class="sign-in__text">This server has a password.</p>
         <UFormField label="Password" :error="problem ?? undefined">
           <PasswordInput v-model="password" autocomplete="current-password" autofocus />
@@ -73,8 +73,8 @@ async function signIn(): Promise<void> {
   min-height: 100vh;
   padding: var(--space-4);
   background:
-    radial-gradient(ellipse at 50% 35%, var(--color-spine-raised) 0%, transparent 60%),
-    var(--color-spine);
+    radial-gradient(ellipse at 50% 35%, var(--color-nav-raised) 0%, transparent 60%),
+    var(--color-nav);
 }
 .sign-in__pattern {
   position: absolute;
@@ -83,21 +83,21 @@ async function signIn(): Promise<void> {
   -webkit-mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
   mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
 }
-.sign-in__pattern .girih {
-  --girih-color: var(--color-spine-pattern);
-  --girih-size: 64px;
+.sign-in__pattern .ornament {
+  --ornament-color: var(--color-nav-ornament);
+  --ornament-scale: calc(4 / 3);
   position: absolute;
   inset: 0;
 }
 .sign-in__card {
   width: 100%;
-  max-width: 400px;
-  animation: ink-in var(--duration-reveal) var(--ease-ink) both;
+  max-width: var(--form-width);
+  animation: reveal-in var(--duration-reveal) var(--ease-reveal) both;
 }
 :deep(.sign-in__leaf) {
-  border-top: 3px solid var(--color-accent);
+  border-top: var(--line-thick) solid var(--color-accent);
   border-radius: var(--radius-md);
-  background: var(--color-bg);
+  background: var(--color-surface-raised);
   box-shadow: var(--shadow-lg);
 }
 .sign-in__form {
@@ -108,7 +108,7 @@ async function signIn(): Promise<void> {
 }
 .sign-in__brand {
   padding-bottom: var(--space-4);
-  border-bottom: 3px double var(--color-border-strong);
+  border-bottom: var(--line-thick) double var(--color-border-strong);
 }
 .sign-in__title {
   margin-top: var(--space-2);

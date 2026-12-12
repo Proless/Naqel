@@ -82,7 +82,7 @@ watch(
     </template>
     <footer v-if="loaded && jobs.length > 0" class="transfer-list__footer tabular">
       Showing {{ jobs.length }} of {{ of }}<template v-if="destination">
-        · Downloads save to <span class="mono">{{ destination }}</span></template
+        · Downloads save to <span class="numeric">{{ destination }}</span></template
       >
     </footer>
   </section>
@@ -91,9 +91,9 @@ watch(
 <style scoped>
 /* A sheet of the ledger on the parchment */
 .transfer-list {
-  border: 1px solid var(--color-border);
+  border: var(--line-thin) solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-bg);
+  background: var(--color-surface-raised);
   box-shadow: var(--shadow-md);
   overflow: hidden;
   transition: opacity var(--duration-base) var(--ease-out);
@@ -103,14 +103,14 @@ watch(
 .transfer-list > [aria-busy] {
   background-image: linear-gradient(
     to right,
-    transparent calc(var(--margin-width) - 4px),
-    var(--color-margin) calc(var(--margin-width) - 4px),
-    var(--color-margin) calc(var(--margin-width) - 3px),
-    transparent calc(var(--margin-width) - 3px),
-    transparent calc(var(--margin-width) - 1px),
-    var(--color-margin) calc(var(--margin-width) - 1px),
-    var(--color-margin) var(--margin-width),
-    transparent var(--margin-width)
+    transparent calc(var(--list-gutter-width) - var(--space-1)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--space-1)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--line-thick)),
+    transparent calc(var(--list-gutter-width) - var(--line-thick)),
+    transparent calc(var(--list-gutter-width) - var(--line-thin)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--line-thin)),
+    var(--color-list-gutter) var(--list-gutter-width),
+    transparent var(--list-gutter-width)
   );
 }
 .skeleton-row {
@@ -119,10 +119,10 @@ watch(
   gap: var(--space-4);
   height: var(--row-height);
   padding-right: var(--space-4);
-  border-bottom: 1px solid var(--color-rule);
+  border-bottom: var(--line-thin) solid var(--color-list-rule);
 }
 .skeleton-row__margin {
-  width: var(--margin-width);
+  width: var(--list-gutter-width);
   flex: none;
 }
 .skeleton-row__lines {
@@ -133,10 +133,10 @@ watch(
 }
 .transfer-list__heads {
   display: grid;
-  grid-template-columns: var(--margin-width) minmax(0, 1fr) 52px 68px;
+  grid-template-columns: var(--list-gutter-width) minmax(0, 1fr) var(--list-col-progress) var(--list-col-size);
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3) var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--line-thin) solid var(--color-border);
   color: var(--color-text-subtle);
 }
 .transfer-list__head--number {
@@ -152,8 +152,8 @@ watch(
 }
 .transfer-list__footer {
   padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-bg-subtle);
+  border-top: var(--line-thin) solid var(--color-border);
+  background: var(--color-surface-page);
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
@@ -165,15 +165,15 @@ watch(
 .row-enter-active,
 .row-leave-active {
   transition:
-    opacity var(--duration-slow) var(--ease-ink),
-    transform var(--duration-slow) var(--ease-ink);
+    opacity var(--duration-slow) var(--ease-reveal),
+    transform var(--duration-slow) var(--ease-reveal);
 }
 .row-move {
   transition: transform var(--duration-base) var(--ease-out);
 }
 @media (max-width: 639px) {
   .transfer-list {
-    --margin-width: 40px;
+    --list-gutter-width: var(--list-gutter-width-sm);
   }
   .transfer-list__heads {
     display: none;

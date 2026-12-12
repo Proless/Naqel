@@ -107,7 +107,7 @@ async function send(value: string | null): Promise<void> {
 .question__image {
   max-width: 100%;
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
+  border: var(--line-thin) solid var(--color-border);
 }
 .question__error {
   color: var(--color-danger);
