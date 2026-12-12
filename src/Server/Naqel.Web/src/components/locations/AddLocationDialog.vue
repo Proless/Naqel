@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
@@ -18,6 +19,7 @@ const locations = useLocations()
 const server = useServer()
 const desktop = useDesktop()
 const toast = useToast()
+const { t } = useI18n()
 
 const name = ref('')
 const kind = ref<string | undefined>()
@@ -43,7 +45,7 @@ function showSettings(): void {
     // A folder is the server's, not the browser's computer's, unless they're the same, as on the desktop
     draftOf(
       kind.value === 'folder' && definition.key === 'path' && !server.info?.localFiles
-        ? { ...definition, description: "The folder's full path on the server, such as one mounted into its container" }
+        ? { ...definition, description: t('locations.adding.folderOnServer') }
         : definition,
     ),
   )
@@ -85,12 +87,12 @@ async function add(): Promise<void> {
   adding.value = true
   try {
     const added = await locations.add(name.value.trim(), kind.value, mode.value, valuesOf(drafts.value))
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `Added ${added.name}`, description: 'Transfers can use it now.' })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.name }), description: t('locations.adding.addedDescription') })
     open.value = false
     emit('added', added)
   } catch (error) {
     if (error instanceof NaqelError && error.code === 'AlreadyExists') {
-      errors.value.name = 'A location has this name already.'
+      errors.value.name = t('locations.name.taken')
     } else {
       errors.value.form = error instanceof NaqelError ? error.message : String(error)
     }
@@ -101,27 +103,27 @@ async function add(): Promise<void> {
 </script>
 
 <template>
-  <AppDialog size="lg" v-model:open="open" title="New location" description="A place transfers read from and save to, set up once by name." >
+  <AppDialog size="lg" v-model:open="open" :title="t('locations.adding.title')" :description="t('locations.adding.description')">
     <template #body>
       <form id="add-location" class="form" novalidate @submit.prevent="add">
-        <UFormField label="Name" required help="Lowercase letters, digits and hyphens. Transfers refer to it as location://name/." :error="errors.name ?? undefined">
+        <UFormField :label="t('locations.adding.name')" required :help="t('locations.adding.nameHelp')" :error="errors.name ?? undefined">
           <UInput v-model="name" class="w-full" autocomplete="off" autofocus placeholder="downloads" @blur="name && checkName()" />
         </UFormField>
-        <UFormField v-if="kindChoices.length > 1" label="Kind">
+        <UFormField v-if="kindChoices.length > 1" :label="t('locations.adding.kind')">
           <USelect v-model="kind" :items="kindChoices" class="w-full" />
         </UFormField>
         <template v-for="draft in drafts" :key="draft.definition.key">
           <SettingField v-model="draft.value" :draft="draft" :error="errors.settings[draft.definition.key]" @blur="draft.value && checkSetting(draft)" />
-          <AppButton kind="secondary" v-if="browses(draft)" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">Choose a folder…</AppButton>
+          <AppButton kind="secondary" v-if="browses(draft)" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">{{ t('locations.adding.chooseFolder') }}</AppButton>
         </template>
-        <URadioGroup v-model="mode" :items="writeModes" legend="When a file is already there" />
+        <URadioGroup v-model="mode" :items="writeModes" :legend="t('locations.adding.whenThere')" />
         <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
       </form>
     </template>
     <template #footer>
       <div class="form__actions">
-        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
-        <AppButton type="submit" form="add-location" icon="i-lucide-plus" :loading="adding" :disabled="!kind">Add location</AppButton>
+        <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
+        <AppButton type="submit" form="add-location" icon="i-lucide-plus" :loading="adding" :disabled="!kind">{{ t('locations.adding.add') }}</AppButton>
       </div>
     </template>
   </AppDialog>

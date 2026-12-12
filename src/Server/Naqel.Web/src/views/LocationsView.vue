@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref } from 'vue'
@@ -19,6 +20,7 @@ const locations = useLocations()
 const server = useServer()
 const settings = useSettings()
 const toast = useToast()
+const { t } = useI18n()
 
 const error = ref<string | null>(null)
 async function load(): Promise<void> {
@@ -32,10 +34,10 @@ async function load(): Promise<void> {
 onMounted(load)
 
 const subtitle = computed(() =>
-  locations.loaded && locations.all.length > 0 ? `${locations.all.length} ${locations.all.length === 1 ? 'location' : 'locations'}` : undefined,
+  locations.loaded && locations.all.length > 0 ? t('locations.count', { count: locations.all.length }) : undefined,
 )
 const kindTitle = (kind: string) => locations.kinds.find((each) => each.kind === kind)?.title ?? kind
-const modeText = (location: LocationInfo) => writeModes.find((mode) => mode.value === location.mode)?.label ?? location.mode
+const modeText = (location: LocationInfo) => (writeModes.some((mode) => mode.value === location.mode) ? t(`locations.modes.${location.mode}.phrase`) : location.mode)
 
 const adding = ref(false)
 const removing = ref<LocationInfo | null>(null)
@@ -46,9 +48,9 @@ async function makeDefault(location: LocationInfo): Promise<void> {
   if (!settings.current) return
   try {
     await settings.save({ ...settings.current, defaultDestination: location.uri })
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `Downloads go to ${location.name} by default` })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.madeDefault', { name: location.name }) })
   } catch (failure) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: "Couldn't make it the default", description: failure instanceof NaqelError ? failure.message : String(failure) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('locations.defaultFailed'), description: failure instanceof NaqelError ? failure.message : String(failure) })
   }
 }
 
@@ -56,17 +58,17 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
   return [
     ...(location.uri === server.defaultDestination || !location.available
       ? []
-      : [{ label: 'Make default', icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),
+      : [{ label: t('locations.makeDefault'), icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),
     {
-      label: 'Copy link',
+      label: t('locations.copyLink'),
       icon: 'i-lucide-copy',
       onSelect: async () => {
         await copyText(location.uri)
-        toast.add({ color: 'success', icon: 'i-lucide-copy', title: 'Link copied' })
+        toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })
       },
     },
     {
-      label: 'Remove',
+      label: t('locations.remove'),
       icon: 'i-lucide-trash-2',
       color: 'error',
       onSelect: () => {
@@ -80,11 +82,11 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
 
 <template>
   <div class="page">
-    <PageHeader title="Locations" :subtitle="subtitle">
-      <AppButton icon="i-lucide-plus" size="lg" :disabled="!locations.loaded" @click="adding = true">New location</AppButton>
+    <PageHeader :title="t('nav.locations')" :subtitle="subtitle">
+      <AppButton icon="i-lucide-plus" size="lg" :disabled="!locations.loaded" @click="adding = true">{{ t('locations.new') }}</AppButton>
     </PageHeader>
 
-    <ItemList label="Locations" :loaded="locations.loaded" :count="locations.all.length" :error="error" data-testid="locations" @retry="load">
+    <ItemList :label="t('nav.locations')" :loaded="locations.loaded" :count="locations.all.length" :error="error" data-testid="locations" @retry="load">
       <ItemRow
         v-for="location in locations.all"
         :key="location.name"
@@ -94,28 +96,28 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         :data-location="location.name"
       >
         <template #badges>
-          <UBadge v-if="location.uri === server.defaultDestination" color="primary" variant="soft" class="rounded-full">Default</UBadge>
-          <UBadge v-if="!location.available" color="warning" variant="soft" icon="i-lucide-triangle-alert" class="rounded-full">Unavailable</UBadge>
+          <UBadge v-if="location.uri === server.defaultDestination" color="primary" variant="soft" class="rounded-full">{{ t('locations.default') }}</UBadge>
+          <UBadge v-if="!location.available" color="warning" variant="soft" icon="i-lucide-triangle-alert" class="rounded-full">{{ t('locations.unavailable') }}</UBadge>
         </template>
         <span class="numeric">{{ location.uri }}</span>
         <span v-for="setting in describeSettings(location, locations.kinds)" :key="setting.title">
-          {{ kindTitle(location.kind) === setting.title ? setting.title : `${kindTitle(location.kind)} · ${setting.title}` }}:
+          {{ kindTitle(location.kind) === setting.title ? setting.title : t('locations.setting', { kind: kindTitle(location.kind), setting: setting.title }) }}:
           <span class="numeric">{{ setting.value }}</span>
         </span>
-        <span>When a file is already there: {{ modeText(location).toLowerCase() }}</span>
+        <span>{{ t('locations.whenThere', { mode: modeText(location) }) }}</span>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
         <template #actions>
           <UDropdownMenu :items="menu(location)" :content="{ align: 'end' }">
-            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="`More for ${location.name}`" />
+            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('locations.more', { name: location.name })" />
           </UDropdownMenu>
         </template>
       </ItemRow>
       <template #empty>
         <UEmpty
           icon="i-lucide-folder-plus"
-          title="No locations yet"
-          description="Transfers read from and save to a location: a folder on the server, set up once by name."
-          :actions="[{ label: 'New location', icon: 'i-lucide-plus', onClick: () => (adding = true) }]"
+          :title="t('locations.empty.title')"
+          :description="t('locations.empty.description')"
+          :actions="[{ label: t('locations.new'), icon: 'i-lucide-plus', onClick: () => (adding = true) }]"
           variant="naked"
           size="lg"
           class="py-12"
@@ -126,9 +128,9 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
     <AddLocationDialog v-model:open="adding" />
     <ConfirmDialog
       v-model:open="removeOpen"
-      :title="`Remove ${removing?.name}?`"
-      description="Transfers that use it fail when they next need it. What's in it stays."
-      action="Remove"
+      :title="t('locations.removeTitle', { name: removing?.name })"
+      :description="t('locations.removeDescription')"
+      :action="t('locations.remove')"
       danger
       :run="() => locations.remove(removing!.name)"
     />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
 import type { PickedItem } from '../../lib/files'
@@ -9,6 +10,7 @@ import { useLocations } from '../../stores/locations'
 // What's in a storage location, a folder at a time, to pick files and folders from: a folder's name opens it, its
 // box picks it whole, and the path above goes back up
 const props = defineProps<{ location: string; picked: ReadonlySet<string> }>()
+const { t } = useI18n()
 const emit = defineEmits<{ toggle: [item: PickedItem, picked: boolean] }>()
 const locations = useLocations()
 
@@ -36,7 +38,7 @@ const trail = (folder: string) => {
 
 <template>
   <div class="browser" data-testid="location-browser">
-    <nav class="browser__trail" aria-label="Folder">
+    <nav class="browser__trail" :aria-label="t('locations.browser.folder')">
       <template v-for="(step, i) in trail(path)" :key="step.path">
         <span v-if="i > 0" aria-hidden="true" class="browser__separator">/</span>
         <AppButton kind="link" v-if="i < trail(path).length - 1" size="xs" class="p-0" @click="open(step.path)">{{ step.label }}</AppButton>
@@ -47,12 +49,12 @@ const trail = (folder: string) => {
     <div v-else-if="items === null" class="browser__rows" aria-busy="true">
       <USkeleton v-for="n in 3" :key="n" class="h-6 m-2" />
     </div>
-    <p v-else-if="items.length === 0" class="browser__empty">This folder is empty.</p>
-    <ul v-else class="browser__rows" :aria-label="`In ${path || location}`">
+    <p v-else-if="items.length === 0" class="browser__empty">{{ t('locations.browser.empty') }}</p>
+    <ul v-else class="browser__rows" :aria-label="t('locations.browser.in', { path: path || location })">
       <li v-for="item in items" :key="item.path" class="browser__row" :data-item="item.path">
         <UCheckbox
           :model-value="picked.has(item.uri)"
-          :aria-label="`Pick ${item.name}`"
+          :aria-label="t('locations.browser.pick', { name: item.name })"
           @update:model-value="(value) => emit('toggle', { name: item.name, uri: item.uri, isFolder: item.isFolder }, value === true)"
         />
         <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" class="browser__icon" aria-hidden="true" />

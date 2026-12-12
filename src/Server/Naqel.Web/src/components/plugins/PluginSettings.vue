@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
@@ -13,6 +14,7 @@ const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ plugin: PluginInfo | null }>()
 const plugins = usePlugins()
 const toast = useToast()
+const { t } = useI18n()
 
 const drafts = ref<SettingDraft[]>([])
 const errors = ref<Record<string, string | null>>({})
@@ -51,7 +53,7 @@ async function save(): Promise<void> {
     for (const draft of changed.value) {
       await plugins.setSetting(props.plugin.id, draft.definition.key, resultOf(draft))
     }
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `${props.plugin.name}'s settings saved` })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.settingsPanel.saved', { name: props.plugin.name }) })
     await load()
   } catch (error) {
     problem.value = error instanceof NaqelError ? error.message : String(error)
@@ -62,13 +64,13 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="plugin ? `${plugin.name} settings` : ''" :description="plugin?.description ?? undefined" :ui="{ content: 'sm:max-w-lg' }">
+  <USlideover v-model:open="open" :title="plugin ? t('plugins.settingsPanel.title', { name: plugin.name }) : ''" :description="plugin?.description ?? undefined" :ui="{ content: 'sm:max-w-lg' }">
     <template #body>
-      <div v-if="loading" class="settings" aria-busy="true" aria-label="Loading settings">
+      <div v-if="loading" class="settings" aria-busy="true" :aria-label="t('plugins.settingsPanel.loading')">
         <USkeleton v-for="row in 2" :key="row" class="h-14 w-full" />
       </div>
       <form v-else id="plugin-settings" class="settings" novalidate data-testid="plugin-settings" @submit.prevent="save">
-        <UEmpty v-if="drafts.length === 0 && !problem" icon="i-lucide-sliders-horizontal" title="Nothing to set" description="This plugin has no settings." variant="naked" />
+        <UEmpty v-if="drafts.length === 0 && !problem" icon="i-lucide-sliders-horizontal" :title="t('plugins.settingsPanel.noneTitle')" :description="t('plugins.settingsPanel.noneDescription')" variant="naked" />
         <SettingField
           v-for="draft in drafts"
           :key="draft.definition.key"
@@ -77,14 +79,14 @@ async function save(): Promise<void> {
           :error="errors[draft.definition.key]"
           @blur="check(draft)"
         />
-        <p v-if="drafts.length > 0" class="settings__hint">Clear a value to return it to its default.</p>
+        <p v-if="drafts.length > 0" class="settings__hint">{{ t('plugins.settingsPanel.hint') }}</p>
         <p v-if="problem" class="settings__error" role="alert">{{ problem }}</p>
       </form>
     </template>
     <template #footer>
       <div class="settings__actions">
-        <AppButton kind="secondary" @click="open = false">Close</AppButton>
-        <AppButton type="submit" form="plugin-settings" :loading="saving" :disabled="changed.length === 0">Save settings</AppButton>
+        <AppButton kind="secondary" @click="open = false">{{ t('plugins.settingsPanel.close') }}</AppButton>
+        <AppButton type="submit" form="plugin-settings" :loading="saving" :disabled="changed.length === 0">{{ t('plugins.settingsPanel.save') }}</AppButton>
       </div>
     </template>
   </USlideover>

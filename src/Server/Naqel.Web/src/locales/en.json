@@ -333,5 +333,176 @@
     "RateLimited": "Too many requests",
     "QuotaExceeded": "Quota exceeded",
     "Expired": "Expired"
+  },
+  "locations": {
+    "count": "{count, plural, one {# location} other {# locations}}",
+    "new": "New location",
+    "default": "Default",
+    "unavailable": "Unavailable",
+    "setting": "{kind} · {setting}",
+    "whenThere": "When a file is already there: {mode}",
+    "more": "More for {name}",
+    "makeDefault": "Make default",
+    "copyLink": "Copy link",
+    "remove": "Remove",
+    "madeDefault": "Downloads go to {name} by default",
+    "defaultFailed": "Couldn't make it the default",
+    "empty": {
+      "title": "No locations yet",
+      "description": "Transfers read from and save to a location: a folder on the server, set up once by name."
+    },
+    "removeTitle": "Remove {name}?",
+    "removeDescription": "Transfers that use it fail when they next need it. What's in it stays.",
+    "modes": {
+      "Overwrite": {
+        "label": "Replace it",
+        "phrase": "replace it",
+        "description": "The new file takes the place of the one there."
+      },
+      "KeepBoth": {
+        "label": "Keep both",
+        "phrase": "keep both",
+        "description": "The new file gets a number added to its name."
+      },
+      "Fail": {
+        "label": "Fail the transfer",
+        "phrase": "fail the transfer",
+        "description": "The file there stays, and the transfer fails."
+      }
+    },
+    "name": {
+      "empty": "Give it a name.",
+      "lowercase": "Use lowercase letters.",
+      "form": "Use lowercase letters, digits and hyphens, starting and ending with a letter or digit.",
+      "taken": "A location has this name already."
+    },
+    "adding": {
+      "title": "New location",
+      "description": "A place transfers read from and save to, set up once by name.",
+      "name": "Name",
+      "nameHelp": "Lowercase letters, digits and hyphens. Transfers refer to it as location://name/.",
+      "kind": "Kind",
+      "chooseFolder": "Choose a folder…",
+      "whenThere": "When a file is already there",
+      "add": "Add location",
+      "added": "Added {name}",
+      "addedDescription": "Transfers can use it now.",
+      "folderOnServer": "The folder's full path on the server, such as one mounted into its container"
+    },
+    "browser": {
+      "folder": "Folder",
+      "empty": "This folder is empty.",
+      "in": "In {path}",
+      "pick": "Pick {name}"
+    }
+  },
+  "plugins": {
+    "installedCount": "{count, number} installed",
+    "turnOnFailed": "Couldn't turn {name} on",
+    "turnOffFailed": "Couldn't turn {name} off",
+    "remove": "Remove",
+    "restartNaqel": "Restart Naqel to finish",
+    "restartServer": "Restart the server to finish",
+    "restartNaqelDescription": "A plugin whose files were still in use changes when Naqel starts next: quit it from the tray, and start it again.",
+    "restartServerDescription": "A plugin whose files were still in use changes when the server starts next.",
+    "installed": "Installed",
+    "installedPlugins": "Installed plugins",
+    "by": "by {authors}",
+    "use": "Use {name}",
+    "settings": "Settings",
+    "more": "More for {name}",
+    "empty": {
+      "title": "No plugins installed",
+      "description": "Plugins add protocols, sites and kinds of storage. Find them in the catalog below."
+    },
+    "catalog": "Catalog",
+    "sources": {
+      "title": "Plugin sources",
+      "description": "Where the catalog finds plugins to install.",
+      "label": "Sources",
+      "help": "A NuGet feed's address, or a folder of packages on the server, one per line, searched in this order.",
+      "searchCatalog": "Search the catalog",
+      "save": "Save",
+      "saved": "Plugin sources saved"
+    },
+    "removeTitle": "Remove {name}?",
+    "removeDescription": "It's unloaded and removed at once. Locations and accounts that need it stop working until it's installed again.",
+    "badges": {
+      "removedOnRestart": "Removed on restart",
+      "updatesOnRestart": "Updates to {version} on restart",
+      "installsOnRestart": "Installs on restart",
+      "turnedOff": "Turned off",
+      "didntLoad": "Didn't load"
+    },
+    "actions": {
+      "install": "Install",
+      "update": "Update",
+      "installed": "Installed"
+    },
+    "search": {
+      "label": "Search the catalog",
+      "placeholder": "Search the plugin sources",
+      "submit": "Search",
+      "failed": "Couldn't search the catalog",
+      "startTitle": "Search the catalog",
+      "startDescription": "Search with nothing typed to see every plugin the plugin sources have.",
+      "noneTitle": "Nothing found",
+      "noneMatches": "No plugin in the sources matches “{query}”.",
+      "noneAtAll": "The sources have no plugins."
+    },
+    "found": {
+      "notForThisVersion": "Not for this version of Naqel",
+      "action": "{action} {title}",
+      "idBy": "{id} · by {authors}",
+      "from": "from"
+    },
+    "install": {
+      "didntLoad": "{title} {version} is installed, but didn't load",
+      "nextNaqel": "{title} {version} installs when Naqel starts next",
+      "nextServer": "{title} {version} installs when the server starts next",
+      "done": "{title} {version} is installed",
+      "failed": "Couldn't install {title}"
+    },
+    "settingsPanel": {
+      "title": "{name} settings",
+      "loading": "Loading settings",
+      "noneTitle": "Nothing to set",
+      "noneDescription": "This plugin has no settings.",
+      "hint": "Clear a value to return it to its default.",
+      "close": "Close",
+      "save": "Save settings",
+      "saved": "{name}'s settings saved"
+    },
+    "find": {
+      "title": "Find a plugin",
+      "done": "Done"
+    }
+  },
+  "settingField": {
+    "kept": "Kept; type to replace"
+  },
+  "accounts": {
+    "count": "{count, plural, one {# account} other {# accounts}}",
+    "signedInCount": "{count, plural, =0 {Not signed in} one {# account signed in} other {# accounts signed in}}",
+    "signedInTo": "Signed in to {service} as {account}",
+    "signInFailed": "Couldn't sign in to {service}",
+    "signedIn": "Signed in",
+    "services": "Services",
+    "signOutOf": "Sign out of {name}",
+    "signOut": "Sign out",
+    "empty": {
+      "title": "No accounts yet",
+      "description": "Sign in to a service below, so its plugin can download what needs an account."
+    },
+    "signInToService": "Sign in to a service",
+    "signInTo": "Sign in to {service}",
+    "signIn": "Sign in",
+    "noServices": {
+      "title": "No service to sign in to",
+      "description": "Plugins bring services that need an account, such as a cloud storage. Install them in Plugins.",
+      "plugins": "Plugins"
+    },
+    "signOutTitle": "Sign out of {name}?",
+    "signOutDescription": "Naqel forgets this account and its credentials. Its plugin can't use it until you sign in again."
   }
 }

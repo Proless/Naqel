@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref } from 'vue'
 import { NaqelError } from '../api/client'
@@ -12,6 +13,7 @@ import { useAccounts, type AccountInfo, type ServiceInfo } from '../stores/accou
 // the plugins can sign in to. Signing in asks its questions in the questions' dialog, and lasts until they're answered.
 const accounts = useAccounts()
 const toast = useToast()
+const { t } = useI18n()
 
 const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure.message : String(failure))
 const error = ref<string | null>(null)
@@ -26,12 +28,12 @@ async function load(): Promise<void> {
 onMounted(load)
 
 const subtitle = computed(() =>
-  accounts.loaded && accounts.all.length > 0 ? `${accounts.all.length} ${accounts.all.length === 1 ? 'account' : 'accounts'}` : undefined,
+  accounts.loaded && accounts.all.length > 0 ? t('accounts.count', { count: accounts.all.length }) : undefined,
 )
 
 function signedInText(service: ServiceInfo): string {
   const count = accounts.all.filter((account) => account.service === service.service).length
-  return count === 0 ? 'Not signed in' : `${count} ${count === 1 ? 'account' : 'accounts'} signed in`
+  return t('accounts.signedInCount', { count })
 }
 
 const signingIn = ref(new Set<string>())
@@ -39,9 +41,9 @@ async function signIn(service: ServiceInfo): Promise<void> {
   signingIn.value.add(service.service)
   try {
     const account = await accounts.signIn(service.service)
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `Signed in to ${service.title} as ${account.name}` })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('accounts.signedInTo', { service: service.title, account: account.name }) })
   } catch (failure) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `Couldn't sign in to ${service.title}`, description: messageOf(failure) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('accounts.signInFailed', { service: service.title }), description: messageOf(failure) })
   } finally {
     signingIn.value.delete(service.service)
   }
@@ -57,10 +59,10 @@ function askSignOut(account: AccountInfo): void {
 
 <template>
   <div class="page">
-    <PageHeader title="Accounts" :subtitle="subtitle" />
+    <PageHeader :title="t('nav.accounts')" :subtitle="subtitle" />
 
-    <h2 class="heading">Signed in</h2>
-    <ItemList label="Accounts" :loaded="accounts.loaded" :count="accounts.all.length" :error="error" data-testid="accounts" @retry="load">
+    <h2 class="heading">{{ t('accounts.signedIn') }}</h2>
+    <ItemList :label="t('nav.accounts')" :loaded="accounts.loaded" :count="accounts.all.length" :error="error" data-testid="accounts" @retry="load">
       <ItemRow
         v-for="account in accounts.all"
         :key="`${account.service}/${account.id}`"
@@ -73,34 +75,34 @@ function askSignOut(account: AccountInfo): void {
         </template>
         <span v-if="account.id !== account.name">{{ account.id }}</span>
         <template #actions>
-          <AppButton kind="secondary" icon="i-lucide-log-out" :aria-label="`Sign out of ${account.name}`" @click="askSignOut(account)">Sign out</AppButton>
+          <AppButton kind="secondary" icon="i-lucide-log-out" :aria-label="t('accounts.signOutOf', { name: account.name })" @click="askSignOut(account)">{{ t('accounts.signOut') }}</AppButton>
         </template>
       </ItemRow>
       <template #empty>
         <UEmpty
           icon="i-lucide-user-round"
-          title="No accounts yet"
-          description="Sign in to a service below, so its plugin can download what needs an account."
+          :title="t('accounts.empty.title')"
+          :description="t('accounts.empty.description')"
           variant="naked"
           class="py-10"
         />
       </template>
     </ItemList>
 
-    <h2 class="heading heading--spaced">Sign in to a service</h2>
-    <ItemList label="Services" :loaded="accounts.loaded" :count="accounts.services.length" data-testid="services">
+    <h2 class="heading heading--spaced">{{ t('accounts.signInToService') }}</h2>
+    <ItemList :label="t('accounts.services')" :loaded="accounts.loaded" :count="accounts.services.length" data-testid="services">
       <ItemRow v-for="service in accounts.services" :key="service.service" icon="i-lucide-key-round" :title="service.title" :data-service="service.service">
         <span>{{ signedInText(service) }}</span>
         <template #actions>
-          <AppButton icon="i-lucide-log-in" :loading="signingIn.has(service.service)" :aria-label="`Sign in to ${service.title}`" @click="signIn(service)">Sign in</AppButton>
+          <AppButton icon="i-lucide-log-in" :loading="signingIn.has(service.service)" :aria-label="t('accounts.signInTo', { service: service.title })" @click="signIn(service)">{{ t('accounts.signIn') }}</AppButton>
         </template>
       </ItemRow>
       <template #empty>
         <UEmpty
           icon="i-lucide-key-round"
-          title="No service to sign in to"
-          description="Plugins bring services that need an account, such as a cloud storage. Install them in Plugins."
-          :actions="[{ label: 'Plugins', icon: 'i-lucide-puzzle', color: 'neutral', variant: 'outline', to: '/plugins' }]"
+          :title="t('accounts.noServices.title')"
+          :description="t('accounts.noServices.description')"
+          :actions="[{ label: t('accounts.noServices.plugins'), icon: 'i-lucide-puzzle', color: 'neutral', variant: 'outline', to: '/plugins' }]"
           variant="naked"
           class="py-10"
         />
@@ -109,9 +111,9 @@ function askSignOut(account: AccountInfo): void {
 
     <ConfirmDialog
       v-model:open="leaveOpen"
-      :title="`Sign out of ${leaving?.name}?`"
-      description="Naqel forgets this account and its credentials. Its plugin can't use it until you sign in again."
-      action="Sign out"
+      :title="t('accounts.signOutTitle', { name: leaving?.name })"
+      :description="t('accounts.signOutDescription')"
+      :action="t('accounts.signOut')"
       danger
       :run="() => accounts.signOut(leaving!)"
     />

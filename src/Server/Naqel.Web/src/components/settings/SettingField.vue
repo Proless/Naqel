@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import PasswordInput from '../access/PasswordInput.vue'
 import type { SettingDraft } from '../../lib/settings'
@@ -6,13 +7,14 @@ import type { SettingDraft } from '../../lib/settings'
 // A setting a plugin or a kind of storage defines, edited as its kind asks: text, a secret, a whole number, on or off,
 // or one of its choices. The error is the form's to show, after the field is left or the form sent.
 const props = defineProps<{ draft: SettingDraft; error?: string | null }>()
+const { t } = useI18n()
 const emit = defineEmits<{ blur: [] }>()
 const value = defineModel<string>({ required: true })
 
 const definition = computed(() => props.draft.definition)
 const on = computed({ get: () => value.value === 'true', set: (checked: boolean) => (value.value = checked ? 'true' : 'false') })
 const placeholder = computed(() =>
-  definition.value.kind === 'Secret' && props.draft.isSet ? 'Kept; type to replace' : (definition.value.default ?? undefined),
+  definition.value.kind === 'Secret' && props.draft.isSet ? t('settingField.kept') : (definition.value.default ?? undefined),
 )
 </script>
 
