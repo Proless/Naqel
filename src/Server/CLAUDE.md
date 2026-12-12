@@ -3,7 +3,7 @@
 ## Naqel.Server
 
 - **Endpoints** are minimal APIs in `Api/`, one per contract operation, with a `WithName` operation id named after it and a `WithSummary`. They only translate HTTP to `INaqel`; behaviour belongs in `src/App`. Access is in `Access/`.
-- **Errors:** `ErrorHandler` turns `NaqelException` into problem details with `code`; unreadable requests are `InvalidArgument` (`ThrowOnBadRequest` is on, in production too). The hub passes errors as `HubException` messages starting with the code.
+- **Errors:** `ErrorHandler` turns `NaqelException` into problem details with `code`, and `key` and `arguments` where it names its message (the server's own in `Access/AccessErrors.cs`, kept with the web catalog by `ErrorMessagesTests`; the web UI's `errorOf` words them from `server.<key>`); unreadable requests are `InvalidArgument` (`ThrowOnBadRequest` is on, in production too). The hub passes errors as `HubException` messages starting with the code.
 - **Events:** `EventsHub.Subscribe` starts its stream with `null` once subscribed (ADR-0010); `Naqel.Client` relies on it.
 - **Access:** the fallback authorization policy requires a sign-in or an API key while there's a password; an endpoint open to anyone says `AllowAnonymous()` explicitly. Password and keys are hashes in `server-access.json` (ADR-0011).
 - **OpenAPI:** the build writes it to `../Naqel.Web/openapi/naqel.json` without starting Naqel (`IsWritingOpenApiDescription`). After any API change, build, run `npm run generate` in `Naqel.Web`, and commit both; CI fails otherwise. Schema transformers in `NaqelServer.cs` make it say what the server writes.

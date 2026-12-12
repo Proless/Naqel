@@ -1,0 +1,67 @@
+using System.Text.Json;
+using Naqel.Application;
+using Naqel.Contracts;
+using Naqel.Server.Access;
+
+namespace Naqel.Server.Tests;
+
+/// <summary>
+/// The server's errors carry their message's key (ADR-0027), which the web UI words from its catalogs'
+/// <c>server.&lt;key&gt;</c>: every key is there, with the same English the server says.
+/// </summary>
+public sealed class ErrorMessagesTests
+{
+    private static Dictionary<string, string> Catalog()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder != null && !File.Exists(Path.Combine(folder.FullName, "Naqel.slnx")))
+        {
+            folder = folder.Parent;
+        }
+        Assert.NotNull(folder);
+        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder.FullName, "src", "Server", "Naqel.Web", "src", "locales", "en.json")));
+        var messages = new Dictionary<string, string>(StringComparer.Ordinal);
+        Flatten(json.RootElement.GetProperty("server"), "", messages);
+        return messages;
+    }
+
+    private static void Flatten(JsonElement element, string prefix, Dictionary<string, string> into)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            var key = prefix.Length == 0 ? property.Name : $"{prefix}.{property.Name}";
+            if (property.Value.ValueKind == JsonValueKind.Object)
+            {
+                Flatten(property.Value, key, into);
+            }
+            else
+            {
+                into[key] = property.Value.GetString()!;
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_error_the_server_names_is_in_the_web_catalog_with_the_same_english()
+    {
+        var catalog = Catalog();
+        var english = ErrorMessages.English.Concat(AccessErrors.English).ToList();
+
+        Assert.Empty(english.Where(message => !catalog.ContainsKey(message.Key)).Select(message => message.Key));
+        Assert.Empty(english.Where(message => catalog.TryGetValue(message.Key, out var text) && text != message.Value).Select(message => message.Key));
+        // And the catalog has no server message the server doesn't name
+        Assert.Empty(catalog.Keys.Except(english.Select(message => message.Key)));
+    }
+
+    [Fact]
+    public void An_error_says_its_english_with_its_arguments_and_plurals()
+    {
+        var one = ErrorMessages.Make(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", "HTTP"), ("count", 1), ("links", "https://a.test/x"));
+        var two = ErrorMessages.Make(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", "HTTP"), ("count", 2), ("links", "https://a.test/x, https://a.test/y"));
+
+        Assert.Equal("HTTP is used by a running transfer (https://a.test/x). Pause them or wait until they finish, then try again.", one.Message);
+        Assert.Equal("HTTP is used by 2 running transfers (https://a.test/x, https://a.test/y). Pause them or wait until they finish, then try again.", two.Message);
+        Assert.Equal("plugins.inUse", one.Key);
+        Assert.Equal("2", two.Arguments["count"]);
+    }
+}

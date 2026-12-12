@@ -34,7 +34,7 @@ internal sealed class EventHub(int capacity)
                 var channel = _subscribers[i];
                 if (!channel.Writer.TryWrite(naqelEvent))
                 {
-                    channel.Writer.TryComplete(new NaqelException(NaqelErrorCode.FellBehind, "The events weren't read fast enough; list what's shown again and subscribe anew"));
+                    channel.Writer.TryComplete(ErrorMessages.Make(NaqelErrorCode.FellBehind, "events.fellBehind"));
                     _subscribers.RemoveAt(i);
                 }
             }

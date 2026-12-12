@@ -15,6 +15,12 @@ internal sealed class ErrorHandler(IProblemDetailsService problems) : IException
     /// <summary>The problem details' extension that holds the <see cref="NaqelErrorCode"/>.</summary>
     public const string CodeKey = "code";
 
+    /// <summary>The message's key in the UI's catalogs, and its arguments, where it has them (ADR-0027).</summary>
+    public const string MessageKey = "key";
+
+    /// <summary>The values the message names, by their names in it.</summary>
+    public const string ArgumentsKey = "arguments";
+
     public static int StatusOf(NaqelErrorCode code) => code switch
     {
         NaqelErrorCode.NotFound => StatusCodes.Status404NotFound,
@@ -41,17 +47,23 @@ internal sealed class ErrorHandler(IProblemDetailsService problems) : IException
             return false;
         }
         httpContext.Response.StatusCode = StatusOf(naqel.Code);
+        var details = new ProblemDetails
+        {
+            Status = httpContext.Response.StatusCode,
+            Title = naqel.Code.ToString(),
+            Detail = naqel.Message,
+            Extensions = { [CodeKey] = naqel.Code.ToString() }
+        };
+        if (naqel.Key is { } key)
+        {
+            details.Extensions[MessageKey] = key;
+            details.Extensions[ArgumentsKey] = naqel.Arguments;
+        }
         return await problems.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ProblemDetails
-            {
-                Status = httpContext.Response.StatusCode,
-                Title = naqel.Code.ToString(),
-                Detail = naqel.Message,
-                Extensions = { [CodeKey] = naqel.Code.ToString() }
-            }
+            ProblemDetails = details
         }).ConfigureAwait(false);
     }
 }

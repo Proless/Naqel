@@ -58,6 +58,11 @@ export function currentLocale(): string {
   return i18n.global.locale.value
 }
 
+/** Whether the catalogs have a message, such as for an error the server names. */
+export function knows(key: string): boolean {
+  return i18n.global.te(key, 'en')
+}
+
 /** A message outside a component, such as in a store or src/lib. */
 export function t(key: string, values?: Record<string, unknown>): string {
   return values ? i18n.global.t(key, values) : i18n.global.t(key)

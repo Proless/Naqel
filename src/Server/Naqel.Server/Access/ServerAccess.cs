@@ -76,15 +76,15 @@ internal sealed class ServerAccess
     {
         if (_configured != null)
         {
-            throw new NaqelException(NaqelErrorCode.InvalidState, "The password is set in the server's configuration, so it's changed there");
+            throw AccessErrors.Make(NaqelErrorCode.InvalidState, "access.passwordFromConfiguration");
         }
         if (PasswordSet && (currentPassword == null || !CheckPassword(currentPassword)))
         {
-            throw new NaqelException(NaqelErrorCode.InvalidArgument, "The current password isn't right");
+            throw AccessErrors.Make(NaqelErrorCode.InvalidArgument, "access.currentWrong");
         }
         if (password != null && password.Length < MinPasswordLength)
         {
-            throw new NaqelException(NaqelErrorCode.InvalidArgument, $"A password needs at least {MinPasswordLength} characters");
+            throw AccessErrors.Make(NaqelErrorCode.InvalidArgument, "access.passwordTooShort", ("count", MinPasswordLength));
         }
         var hash = password == null ? null : PasswordHash.Create(password).ToString();
         Update(state => state with { Password = hash, PasswordStamp = hash == null ? null : Convert.ToHexString(RandomNumberGenerator.GetBytes(16)) });
@@ -99,7 +99,7 @@ internal sealed class ServerAccess
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 100)
         {
-            throw new NaqelException(NaqelErrorCode.InvalidArgument, "An API key needs a name of up to 100 characters, such as the app that uses it");
+            throw AccessErrors.Make(NaqelErrorCode.InvalidArgument, "access.keyName");
         }
         var key = KeyPrefix + Base64Url(RandomNumberGenerator.GetBytes(32));
         var info = new ApiKeyInfo(Base64Url(RandomNumberGenerator.GetBytes(9)), name.Trim(), _time.GetUtcNow());
@@ -117,7 +117,7 @@ internal sealed class ServerAccess
         });
         if (!found)
         {
-            throw new NaqelException(NaqelErrorCode.NotFound, $"There's no API key {id}");
+            throw AccessErrors.Make(NaqelErrorCode.NotFound, "access.keyNotFound", ("id", id));
         }
     }
 

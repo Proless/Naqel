@@ -226,6 +226,20 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal("a-design-2", (await naqel.Settings.GetAsync(Token)).Design);
     }
 
+    [Fact]
+    public async Task An_error_names_its_message_and_what_it_says_so_a_ui_can_word_it()
+    {
+        var naqel = await StartAsync();
+
+        var missing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.RemoveAsync("nowhere", Token));
+        var invalid = await Assert.ThrowsAsync<NaqelException>(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 0 }, Token));
+
+        // The same in-process and through the server's API, with the English for anyone without the catalog
+        Assert.Equal((NaqelErrorCode.NotFound, "locations.notFound", "nowhere"), (missing.Code, missing.Key, missing.Arguments["name"]));
+        Assert.Equal("There's no location nowhere", missing.Message);
+        Assert.Equal(("settings.maxActiveJobs", 0), (invalid.Key, invalid.Arguments.Count));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("e")]

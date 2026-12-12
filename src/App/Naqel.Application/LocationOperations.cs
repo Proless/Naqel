@@ -19,10 +19,10 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         ArgumentNullException.ThrowIfNull(request);
         if (app.LocationEntries.Any(entry => entry.Stored.Name == request.Name))
         {
-            throw new NaqelException(NaqelErrorCode.AlreadyExists, $"There's a location {request.Name} already");
+            throw ErrorMessages.Make(NaqelErrorCode.AlreadyExists, "locations.exists", ("name", request.Name));
         }
         var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
-            ?? throw Errors.Invalid($"No plugin offers storage of the kind {request.Kind}");
+            ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
         SettingRules.CheckAll(kind.Settings, request.Settings);
         var settings = WithDefaults(kind, request.Settings);
 
@@ -33,7 +33,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw Errors.Invalid($"The storage couldn't be made: {ex.Message}");
+            throw Errors.Invalid("locations.storageFailed", ("reason", ex.Message));
         }
         app.StorageLocations.Add(request.Name, storage, request.Mode);
 
@@ -63,7 +63,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         if (app.LocationEntries.All(entry => entry.Stored.Name != name))
         {
-            throw Errors.NotFound($"There's no location {name}");
+            throw Errors.NotFound("locations.notFound", ("name", name));
         }
         await app.Database.DeleteLocationAsync(name, cancellationToken).ConfigureAwait(false);
         app.StorageLocations.Remove(name);
@@ -77,12 +77,12 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         path = (path ?? "").Trim('/');
         if (path.Length > 0 && !RelativePath.IsValid(path))
         {
-            throw Errors.Invalid($"'{path}' isn't a path in a location");
+            throw Errors.Invalid("locations.notAPath", ("path", path));
         }
-        var entry = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound($"There's no location {name}");
+        var entry = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
         if (entry.Problem != null || app.StorageLocations.Find(name) is not { } location)
         {
-            throw new NaqelException(NaqelErrorCode.InvalidState, $"The location {name} isn't available: {entry.Problem}");
+            throw ErrorMessages.Make(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", entry.Problem));
         }
         var items = new List<LocationItem>();
         await foreach (var item in location.Storage.ListAsync(path, recursive: false, cancellationToken).ConfigureAwait(false))

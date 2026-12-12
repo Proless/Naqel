@@ -42,11 +42,11 @@ internal static class AccessEndpoints
             NotOnTheDesktop(context);
             if (!access.PasswordSet)
             {
-                throw new NaqelException(NaqelErrorCode.InvalidState, "This Naqel Server has no password, so there's nothing to sign in with");
+                throw AccessErrors.Make(NaqelErrorCode.InvalidState, "access.noPassword");
             }
             if (!access.CheckPassword(request.Password))
             {
-                throw new NaqelException(NaqelErrorCode.Unauthorized, "That isn't the server's password");
+                throw AccessErrors.Make(NaqelErrorCode.Unauthorized, "access.wrongPassword");
             }
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Authentication.SignedIn(access)).ConfigureAwait(false);
             return TypedResults.NoContent();
@@ -104,7 +104,7 @@ internal static class AccessEndpoints
             NotOnTheDesktop(context);
             if (access.PasswordSet && context.User.Identity?.AuthenticationType != Authentication.ApiKeyScheme)
             {
-                throw new NaqelException(NaqelErrorCode.Unauthorized, "Only an app with one of the server's API keys gets sign-in links");
+                throw AccessErrors.Make(NaqelErrorCode.Unauthorized, "access.keysOnly");
             }
             return TypedResults.Created((string?)null, new SignInLink(links.NewLink(context.Request.PathBase)));
         }).WithName("CreateSignInLink")
@@ -116,9 +116,7 @@ internal static class AccessEndpoints
         {
             if (token == null || !links.Redeem(token))
             {
-                throw new NaqelException(NaqelErrorCode.Unauthorized, context.RequestServices.GetService<DesktopAccess>() != null
-                    ? "This sign-in link was used already, or is too old: open Naqel from its window"
-                    : "This sign-in link was used already, or is too old: open the server again from the app");
+                throw AccessErrors.Make(NaqelErrorCode.Unauthorized, context.RequestServices.GetService<DesktopAccess>() != null ? "access.linkUsedDesktop" : "access.linkUsed");
             }
             if (context.RequestServices.GetService<DesktopAccess>() is { } desktop)
             {
@@ -137,7 +135,7 @@ internal static class AccessEndpoints
     {
         if (context.RequestServices.GetService<DesktopAccess>() != null)
         {
-            throw new NaqelException(NaqelErrorCode.NotSupported, "The desktop app's API is for its window only, so it has no password or API keys");
+            throw AccessErrors.Make(NaqelErrorCode.NotSupported, "access.desktopHasNone");
         }
     }
 }

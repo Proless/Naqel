@@ -50,9 +50,10 @@ const code = sources(src).map((path) => ({ path: relative(src, path), text: read
 // Keys written out in the code: t('a.b'), t(on ? 'a.on' : 'a.off'), and the routes' titles and groups; any quoted
 // name of the catalog's shape counts
 const written = new Set(code.flatMap(({ text }) => [...text.matchAll(/'([a-z][a-zA-Z]*(?:\.[a-zA-Z]+)+)'/g)].map((match) => match[1]!)))
-// Keys made as the UI runs, t(`states.${state}`): each a pattern, which the keys it matches are used by
+// Keys made as the UI runs, t(`states.${state}`): each a pattern, which the keys it matches are used by; one ending in
+// what's made, t(`server.${key}`), takes a key of any depth there, as the server's are (ErrorMessagesTests checks them)
 const patterns = code.flatMap(({ text }) =>
-  [...text.matchAll(/\bt\(\s*`([^`]+)`/g)].map((match) => new RegExp(`^${match[1]!.replace(/\./g, '\\.').replace(/\$\{[^}]+\}/g, '[^.]+')}$`)),
+  [...text.matchAll(/\bt\(\s*`([^`]+)`/g)].map((match) => new RegExp(`^${match[1]!.replace(/\./g, '\\.').replace(/\$\{[^}]+\}$/, '.+').replace(/\$\{[^}]+\}/g, '[^.]+')}$`)),
 )
 // Of those, the families that must be whole, from what the UI can show: every state, direction, unit and design
 const made = new Set([

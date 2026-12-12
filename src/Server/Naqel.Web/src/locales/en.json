@@ -684,5 +684,65 @@
     "serverAnswered": "The server answered {status, number} {text}",
     "desktopOnly": "Only the desktop app can do this",
     "connectionClosed": "The connection closed"
+  },
+  "server": {
+    "events": {
+      "fellBehind": "The events weren't read fast enough; list what's shown again and subscribe anew"
+    },
+    "questions": {
+      "notWaiting": "The question {id} isn't waiting"
+    },
+    "jobs": {
+      "notFound": "There's no transfer {id}",
+      "destinationNotAbsolute": "{destination} isn't an absolute destination",
+      "noSuchLocation": "There's no location {name}",
+      "locationsOnly": "This Naqel saves only to its locations, not to {destination}",
+      "linkNotAbsolute": "A transfer needs an absolute link",
+      "noDestination": "The transfer has no destination, and there's no default location",
+      "nothingUploads": "Nothing can save to {destination}: no plugin uploads to {scheme} links"
+    },
+    "locations": {
+      "noKind": "No plugin offers storage of the kind {kind}",
+      "notAPath": "{path} isn't a path in a location",
+      "storageFailed": "The storage couldn't be made: {reason}",
+      "notFound": "There's no location {name}",
+      "exists": "There's a location {name} already",
+      "unavailable": "The location {name} isn't available: {problem}"
+    },
+    "plugins": {
+      "notLoaded": "The plugin {id} isn't loaded",
+      "notInstalled": "The plugin {id} isn't installed",
+      "notTurnedOff": "The plugin {id} isn't turned off",
+      "builtIn": "{id} is built into Naqel",
+      "noSetting": "The plugin {id} has no setting {key}",
+      "inUse": "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again."
+    },
+    "settings": {
+      "needed": "{title} is needed",
+      "unknown": "There's no setting {key}",
+      "number": "{title} needs a number",
+      "boolean": "{title} is true or false",
+      "choice": "{title} is one of {choices}",
+      "maxActiveJobs": "At least one transfer needs to be able to run",
+      "connections": "A transfer needs at least one connection",
+      "negativeLimit": "A limit can't be negative",
+      "emptySource": "A plugin source can't be empty",
+      "design": "A design is named by lowercase letters, digits and hyphens, starting with a letter",
+      "scheme": "The scheme is System, Light or Dark",
+      "language": "A language is a language tag, such as en or ar, or none for the browser's"
+    },
+    "access": {
+      "noPassword": "This Naqel Server has no password, so there's nothing to sign in with",
+      "wrongPassword": "That isn't the server's password",
+      "keysOnly": "Only an app with one of the server's API keys gets sign-in links",
+      "linkUsedDesktop": "This sign-in link was used already, or is too old: open Naqel from its window",
+      "linkUsed": "This sign-in link was used already, or is too old: open the server again from the app",
+      "desktopHasNone": "The desktop app's API is for its window only, so it has no password or API keys",
+      "passwordFromConfiguration": "The password is set in the server's configuration, so it's changed there",
+      "currentWrong": "The current password isn't right",
+      "passwordTooShort": "A password needs at least {count} characters",
+      "keyName": "An API key needs a name of up to 100 characters, such as the app that uses it",
+      "keyNotFound": "There's no API key {id}"
+    }
   }
 }

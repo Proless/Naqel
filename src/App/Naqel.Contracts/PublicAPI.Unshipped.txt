@@ -1,3 +1,7 @@
 #nullable enable
 Naqel.Contracts.NaqelSettings.Language.get -> string?
 Naqel.Contracts.NaqelSettings.Language.init -> void
+Naqel.Contracts.NaqelException.Key.get -> string?
+Naqel.Contracts.NaqelException.Key.init -> void
+Naqel.Contracts.NaqelException.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Contracts.NaqelException.Arguments.init -> void
