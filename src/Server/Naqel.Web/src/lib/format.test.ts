@@ -7,6 +7,7 @@ import {
   jobName,
   middleTruncate,
   percent,
+  percentParts,
   rate,
   relativeTime,
   remaining,
@@ -101,5 +102,12 @@ describe('formats', () => {
     expect(stateTone('NeedsAttention')).toBe('warning')
     expect(stateTone('Queued')).toBe('neutral')
     expect(stateTone('Paused')).toBe('neutral')
+  })
+
+  it('splits a share into its number and its percent sign, in the language\'s order', () => {
+    expect(percentParts(75.9)).toEqual([
+      { text: '75', sign: false },
+      { text: '%', sign: true },
+    ])
   })
 })

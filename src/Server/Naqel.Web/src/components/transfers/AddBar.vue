@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 // The quick way to add: paste or drop links here; the dialog opens with them, to choose where they go
 const emit = defineEmits<{ add: [links: string] }>()
+const { t } = useI18n()
 const text = ref('')
 const over = ref(false)
 
@@ -45,11 +47,11 @@ function onDrop(event: DragEvent): void {
       v-model="text"
       class="add-bar__input"
       type="text"
-      aria-label="Paste a link to download"
-      placeholder="Paste a link or drop links here to start downloading"
+      :aria-label="t('transfers.addBar.label')"
+      :placeholder="t('transfers.addBar.placeholder')"
       @paste="onPaste"
     />
-    <AppButton kind="secondary" type="submit" :disabled="!text.trim()">Add</AppButton>
+    <AppButton kind="secondary" type="submit" :disabled="!text.trim()">{{ t('transfers.addBar.add') }}</AppButton>
   </form>
 </template>
 

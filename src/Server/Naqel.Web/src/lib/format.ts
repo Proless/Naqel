@@ -52,6 +52,15 @@ export function remaining(transferred: number, total: number | null, bytesPerSec
   return t('duration.seconds', { seconds: Math.max(1, Math.floor(seconds)) })
 }
 
+/**
+ * A share from 0 to 100 as its number and its percent sign, in the order the UI's language writes them, so the sign
+ * can be drawn smaller: [{ text: '75', sign: false }, { text: '%', sign: true }].
+ */
+export function percentParts(share: number): { text: string; sign: boolean }[] {
+  const parts = new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 0 }).formatToParts(Math.floor(share) / 100)
+  return parts.map((part) => ({ text: part.value, sign: part.type === 'percentSign' }))
+}
+
 /** A share from 0 to 100, kept inside that range. */
 export function clampPercent(value: number): number {
   return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0

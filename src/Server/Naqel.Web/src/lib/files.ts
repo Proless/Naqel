@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 /** A file or folder picked to upload or copy: of a storage location, or of the computer the desktop app runs on. */
 export interface PickedItem {
   name: string
@@ -21,14 +22,14 @@ export function destinationFor(item: PickedItem, to: string): string {
  */
 export function uploadLink(text: string): { link: string } | { error: string } {
   const trimmed = text.trim()
-  if (!trimmed) return { error: 'Type the link to upload to.' }
+  if (!trimmed) return { error: t('transfers.uploadLink.empty') }
   let url: URL
   try {
     url = new URL(trimmed)
   } catch {
-    return { error: `"${trimmed}" isn't a link.` }
+    return { error: t('transfers.uploadLink.notALink', { text: trimmed }) }
   }
-  if (url.protocol === 'location:' || url.protocol === 'file:') return { error: 'Choose the location or the folder above instead.' }
-  if (!url.hostname) return { error: `"${trimmed}" has no server in it.` }
+  if (url.protocol === 'location:' || url.protocol === 'file:') return { error: t('transfers.uploadLink.notHere') }
+  if (!url.hostname) return { error: t('transfers.uploadLink.noServer', { text: trimmed }) }
   return { link: trimmed.endsWith('/') ? trimmed : `${trimmed}/` }
 }

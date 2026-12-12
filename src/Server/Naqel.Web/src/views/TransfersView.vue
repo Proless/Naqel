@@ -2,6 +2,7 @@
 import { useToast } from '@nuxt/ui/composables'
 import { useActiveElement, useLocalStorage, useMagicKeys, useMediaQuery, whenever } from '@vueuse/core'
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { NaqelError, type JobInfo } from '../api/client'
 import AddBar from '../components/transfers/AddBar.vue'
@@ -29,6 +30,7 @@ const transfers = useTransfers()
 const questions = useQuestions()
 const server = useServer()
 const toast = useToast()
+const { t } = useI18n()
 
 // One engine's transfers, on its page (ADR-0024), with what it says about itself; an engine that isn't there leads to
 // every transfer
@@ -71,16 +73,15 @@ function setFilter(change: Partial<TransferFilter>): void {
 }
 const stateTabs = computed(() => {
   const going = transfers.all.filter((job) => ofEngine(job) && goes(filter.value, job))
-  const labels: Record<JobFilter, string> = { all: 'All', active: 'Active', completed: 'Completed', failed: 'Failed' }
-  return jobFilters.map((state) => ({ label: labels[state], value: state, badge: String(going.filter((job) => matches(state, job.state)).length) }))
+  return jobFilters.map((state) => ({ label: t(`transfers.filters.${state}`), value: state, badge: String(going.filter((job) => matches(state, job.state)).length) }))
 })
-const directionItems = [
-  { label: 'Every direction', value: 'any', icon: 'i-lucide-arrow-down-up' },
-  { label: 'Downloads', value: 'download', icon: 'i-lucide-arrow-down' },
-  { label: 'Uploads', value: 'upload', icon: 'i-lucide-arrow-up' },
-  { label: 'Copies', value: 'copy', icon: 'i-lucide-copy' },
-]
-const locationItems = computed(() => [{ label: 'Every location', value: 'any' }, ...locations.all.map((location) => ({ label: location.name, value: location.name }))])
+const directionItems = computed(() => [
+  { label: t('transfers.directions.any'), value: 'any', icon: 'i-lucide-arrow-down-up' },
+  { label: t('transfers.directions.download'), value: 'download', icon: 'i-lucide-arrow-down' },
+  { label: t('transfers.directions.upload'), value: 'upload', icon: 'i-lucide-arrow-up' },
+  { label: t('transfers.directions.copy'), value: 'copy', icon: 'i-lucide-copy' },
+])
+const locationItems = computed(() => [{ label: t('transfers.everyLocation'), value: 'any' }, ...locations.all.map((location) => ({ label: location.name, value: location.name }))])
 const narrowed = computed(() => filter.value.direction !== null || filter.value.location !== null)
 
 // On a phone the state tabs are smaller, so all four fit
@@ -101,16 +102,15 @@ watch(jobs, (shown) => {
 })
 const chosen = computed(() => jobs.value.filter((job) => selected.has(job.id)))
 
-const empty = {
-  all: { icon: 'i-lucide-inbox', title: 'No transfers yet', description: 'Paste a link above to download it, or start any transfer with New.' },
-  active: { icon: 'i-lucide-activity', title: 'Nothing is moving', description: 'Transfers that wait, run or are paused show here.' },
-  completed: { icon: 'i-lucide-circle-check', title: 'Nothing has completed yet', description: 'Completed transfers show here.' },
-  failed: { icon: 'i-lucide-circle-x', title: 'Nothing has failed', description: 'Transfers that fail show here, with why.' },
-}
+const icons = { all: 'i-lucide-inbox', active: 'i-lucide-activity', completed: 'i-lucide-circle-check', failed: 'i-lucide-circle-x' } as const
+const empty = computed(() => {
+  const state = filter.value.state
+  return { icon: icons[state], title: t(`transfers.empty.${state}.title`), description: t(`transfers.empty.${state}.description`) }
+})
 const subtitle = computed(() => {
   const shown = listed.value
   if (!transfers.loaded || shown.length === 0) return undefined
-  return `${shown.length} ${shown.length === 1 ? 'transfer' : 'transfers'} · ${bytes(totalSize(shown))} total`
+  return t('transfers.count', { count: shown.length, size: bytes(totalSize(shown)) })
 })
 
 // Adding
@@ -149,11 +149,11 @@ watch(
 )
 
 // What's done with transfers, one or several; their changes show when their events come
-async function attempt(what: string, task: () => Promise<unknown>): Promise<void> {
+async function attempt(what: 'pause' | 'resume' | 'remove' | 'copy', task: () => Promise<unknown>): Promise<void> {
   try {
     await task()
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `Couldn't ${what}`, description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t(`transfers.failed.${what}`), description: error instanceof NaqelError ? error.message : String(error) })
   }
 }
 const pause = (list: JobInfo[]) => attempt('pause', () => Promise.all(list.filter((job) => canPause(job.state)).map((job) => transfers.pause(job.id))))
@@ -176,9 +176,9 @@ async function remove(deleteData: boolean): Promise<void> {
 }
 
 async function copy(job: JobInfo): Promise<void> {
-  await attempt('copy the link', async () => {
+  await attempt('copy', async () => {
     await copyText(job.reference)
-    toast.add({ color: 'success', icon: 'i-lucide-copy', title: 'Link copied' })
+    toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })
   })
 }
 
@@ -198,17 +198,17 @@ function answer(job: JobInfo): void {
 </script>
 
 <template>
-  <PageHeader :title="engine?.title ?? 'Transfers'" :subtitle="subtitle" :overline="engine ? 'Transfers' : undefined">
-    <AppButton icon="i-lucide-plus" size="lg" @click="add()">New <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></AppButton>
+  <PageHeader :title="engine?.title ?? t('nav.transfers')" :subtitle="subtitle" :overline="engine ? t('nav.transfers') : undefined">
+    <AppButton icon="i-lucide-plus" size="lg" @click="add()">{{ t('transfers.new') }} <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></AppButton>
   </PageHeader>
-  <dl v-if="engine && engine.facts.length > 0" class="facts" aria-label="About the engine" data-testid="engine-facts">
+  <dl v-if="engine && engine.facts.length > 0" class="facts" :aria-label="t('transfers.aboutEngine')" data-testid="engine-facts">
     <div v-for="fact in engine.facts" :key="fact.key" class="facts__fact">
       <dt>{{ fact.title }}</dt>
       <dd class="tabular">{{ factValue(fact) }}</dd>
     </div>
   </dl>
   <AddBar @add="add" />
-  <div class="filters" role="group" aria-label="Show">
+  <div class="filters" role="group" :aria-label="t('transfers.show')">
     <UTabs
       :model-value="filter.state"
       :items="stateTabs"
@@ -216,7 +216,7 @@ function answer(job: JobInfo): void {
       :size="narrow ? 'sm' : 'md'"
       variant="link"
       :ui="{ list: 'border-b-0', trigger: 'px-2 sm:px-3', label: 'font-medium' }"
-      aria-label="By state"
+      :aria-label="t('transfers.byState')"
       class="filters__states"
       data-testid="states"
       @update:model-value="(state: string | number) => setFilter({ state: state as JobFilter })"
@@ -225,7 +225,7 @@ function answer(job: JobInfo): void {
       <USelect
         :model-value="filter.direction ?? 'any'"
         :items="directionItems"
-        aria-label="Direction"
+        :aria-label="t('transfers.direction')"
         class="w-40"
         data-testid="direction"
         @update:model-value="(way) => setFilter({ direction: way === 'any' ? null : (way as Direction) })"
@@ -233,7 +233,7 @@ function answer(job: JobInfo): void {
       <USelect
         :model-value="filter.location ?? 'any'"
         :items="locationItems"
-        aria-label="Location"
+        :aria-label="t('transfers.location')"
         class="w-44"
         data-testid="location"
         @update:model-value="(name) => setFilter({ location: name === 'any' ? null : String(name) })"
@@ -273,17 +273,17 @@ function answer(job: JobInfo): void {
         @clear="selected.clear()"
       />
     </template>
-    <UEmpty v-if="jobs.length === 0 && search" icon="i-lucide-search-x" title="Nothing matches" :description="`No transfer here has “${search}” in its name or link.`" variant="naked" class="py-12" />
+    <UEmpty v-if="jobs.length === 0 && search" icon="i-lucide-search-x" :title="t('transfers.empty.search.title')" :description="t('transfers.empty.search.description', { search })" variant="naked" class="py-12" />
     <UEmpty
       v-else-if="jobs.length === 0 && narrowed"
       icon="i-lucide-filter-x"
-      title="Nothing here"
-      description="No transfer in this direction touches this location."
-      :actions="[{ label: 'Show every transfer', color: 'neutral', variant: 'outline', onClick: () => setFilter({ direction: null, location: null }) }]"
+      :title="t('transfers.empty.narrowed.title')"
+      :description="t('transfers.empty.narrowed.description')"
+      :actions="[{ label: t('transfers.empty.narrowed.action'), color: 'neutral', variant: 'outline', onClick: () => setFilter({ direction: null, location: null }) }]"
       variant="naked"
       class="py-12"
     />
-    <UEmpty v-else-if="jobs.length === 0" v-bind="empty[filter.state]" variant="naked" size="lg" class="py-12" />
+    <UEmpty v-else-if="jobs.length === 0" v-bind="empty" variant="naked" size="lg" class="py-12" />
   </TransferList>
 
   <NewTransferDialog v-model:open="adding" :links="pasted" />

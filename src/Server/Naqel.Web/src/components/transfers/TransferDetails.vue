@@ -2,6 +2,7 @@
 import { direction, ways } from '../../lib/jobs'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { NaqelError, type JobInfo } from '../../api/client'
 import { canPause, canResume } from '../../lib/actions'
 import { copyText } from '../../lib/clipboard'
@@ -19,6 +20,7 @@ const emit = defineEmits<{ remove: []; show: [jobId: string] }>()
 const transfers = useTransfers()
 const engines = useEngines()
 const toast = useToast()
+const { t } = useI18n()
 
 const speed = ref<number | null>(null)
 const connections = ref<number | null>(null)
@@ -59,9 +61,9 @@ async function save(what: 'limits' | 'labels'): Promise<void> {
     } else {
       await transfers.setLabels(props.job.id, labels.value)
     }
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: what === 'limits' ? 'Limits changed' : 'Labels saved' })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: what === 'limits' ? t('transfers.details.limitsChanged') : t('transfers.details.labelsSaved') })
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: "That didn't work", description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('transfers.details.failed'), description: error instanceof NaqelError ? error.message : String(error) })
   } finally {
     saving.value = null
   }
@@ -70,7 +72,7 @@ async function save(what: 'limits' | 'labels'): Promise<void> {
 async function copy(): Promise<void> {
   if (!props.job) return
   await copyText(props.job.reference)
-  toast.add({ color: 'success', icon: 'i-lucide-copy', title: 'Link copied' })
+  toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })
 }
 </script>
 
@@ -82,10 +84,14 @@ async function copy(): Promise<void> {
           <div class="details__status">
             <StatusMarker :tone="stateTone(job.state)" :label="stateText(job.state)" :turning="stateTone(job.state) === 'accent'" size="sm" />
             <span class="tabular details__muted">
-              {{ job.progress.total === null ? bytes(job.progress.transferred) : `${bytes(job.progress.transferred)} of ${bytes(job.progress.total)}` }}
+              {{
+                job.progress.total === null
+                  ? bytes(job.progress.transferred)
+                  : t('transfers.row.sizeOf', { transferred: bytes(job.progress.transferred), total: bytes(job.progress.total) })
+              }}
               <template v-if="job.state === 'Transferring' && job.progress.rate > 0">
                 · {{ rate(job.progress.rate) }}<template v-if="remaining(job.progress.transferred, job.progress.total, job.progress.rate)">
-                  · {{ remaining(job.progress.transferred, job.progress.total, job.progress.rate) }} left</template
+                  · {{ t('duration.left', { duration: remaining(job.progress.transferred, job.progress.total, job.progress.rate) }) }}</template
                 ></template
               >
             </span>
@@ -96,48 +102,54 @@ async function copy(): Promise<void> {
             :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
             :label="name"
           />
-          <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="job.error.message" :description="`${job.error.kind}${job.error.isTransient ? ', may pass if tried again' : ''}`" />
+          <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="job.error.message" :description="t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })" />
           <UAlert
             v-if="job.data.handOverProblem"
             color="warning"
             variant="subtle"
             icon="i-lucide-triangle-alert"
-            title="It couldn't continue"
+            :title="t('transfers.details.handOverProblem')"
             :description="job.data.handOverProblem"
             data-testid="hand-over-problem"
           />
         </section>
 
         <dl class="details__facts">
-          <dt>Direction</dt>
+          <dt>{{ t('transfers.details.direction') }}</dt>
           <dd>{{ ways[direction(job)].label }}</dd>
-          <dt>From</dt>
+          <dt>{{ t('transfers.details.from') }}</dt>
           <dd class="details__link">
             <span class="numeric">{{ job.reference }}</span>
-            <AppButton kind="quiet" icon="i-lucide-copy" size="xs" aria-label="Copy link" @click="copy" />
+            <AppButton kind="quiet" icon="i-lucide-copy" size="xs" :aria-label="t('transfers.details.copyLink')" @click="copy" />
           </dd>
-          <dt>To</dt>
+          <dt>{{ t('transfers.details.to') }}</dt>
           <dd class="numeric">{{ job.destination }}</dd>
-          <dt>Added</dt>
+          <dt>{{ t('transfers.details.added') }}</dt>
           <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
           <template v-if="job.completed">
-            <dt>Completed</dt>
+            <dt>{{ t('transfers.details.completed') }}</dt>
             <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
           </template>
-          <dt>Engine</dt>
+          <dt>{{ t('transfers.details.engine') }}</dt>
           <dd>{{ engines.titleOf(job.engine) }}</dd>
           <!-- What its engine says about it, such as a torrent's peers and ratio (ADR-0024) -->
           <template v-for="fact in job.progress.facts" :key="fact.key">
             <dt>{{ fact.title }}</dt>
             <dd class="tabular" :data-fact="fact.key">{{ factValue(fact) }}</dd>
           </template>
-          <template v-for="link in [{ title: 'Continued as', jobs: continuedAs }, { title: 'Continues', jobs: continuedFrom }]" :key="link.title">
+          <template
+            v-for="link in [
+              { key: 'continuedAs', testid: 'continued-as', jobs: continuedAs },
+              { key: 'continues', testid: 'continues', jobs: continuedFrom },
+            ]"
+            :key="link.key"
+          >
             <template v-if="link.jobs.length > 0">
-              <dt>{{ link.title }}</dt>
-              <dd class="details__linked" :data-testid="link.title === 'Continued as' ? 'continued-as' : 'continues'">
+              <dt>{{ t(`transfers.details.${link.key}`) }}</dt>
+              <dd class="details__linked" :data-testid="link.testid">
                 <template v-for="other in link.jobs" :key="other.id">
                   <AppButton kind="accent-link" v-if="other.job" class="p-0" @click="emit('show', other.id)">{{ jobName(other.job) }}</AppButton>
-                  <span v-else class="details__gone">A transfer that's been removed</span>
+                  <span v-else class="details__gone">{{ t('transfers.details.removed') }}</span>
                 </template>
               </dd>
             </template>
@@ -145,34 +157,34 @@ async function copy(): Promise<void> {
         </dl>
 
         <section class="details__section">
-          <h3 class="details__heading">Limits</h3>
+          <h3 class="details__heading">{{ t('transfers.details.limits') }}</h3>
           <form class="details__limits" @submit.prevent="save('limits')">
-            <UFormField label="Speed limit" help="KB/s; empty for none">
-              <UInputNumber v-model="speed" :min="0" placeholder="None" class="w-full" />
+            <UFormField :label="t('transfers.details.speedLimit')" :help="t('transfers.details.speedHelp')">
+              <UInputNumber v-model="speed" :min="0" :placeholder="t('transfers.details.none')" class="w-full" />
             </UFormField>
-            <UFormField label="Connections" help="Empty for the setting's">
-              <UInputNumber v-model="connections" :min="1" :max="32" placeholder="Default" class="w-full" />
+            <UFormField :label="t('transfers.details.connections')" :help="t('transfers.details.connectionsHelp')">
+              <UInputNumber v-model="connections" :min="1" :max="32" :placeholder="t('transfers.details.default')" class="w-full" />
             </UFormField>
-            <AppButton kind="secondary" type="submit" :loading="saving === 'limits'" class="details__apply">Apply limits</AppButton>
+            <AppButton kind="secondary" type="submit" :loading="saving === 'limits'" class="details__apply">{{ t('transfers.details.applyLimits') }}</AppButton>
           </form>
         </section>
 
         <section class="details__section">
-          <h3 class="details__heading">Labels</h3>
+          <h3 class="details__heading">{{ t('transfers.details.labels') }}</h3>
           <!-- Not a form: Enter adds a label to the field, and only Save saves them -->
           <div class="details__row">
-            <UInputTags v-model="labels" placeholder="Add a label" aria-label="Labels" class="flex-1" />
-            <AppButton kind="secondary" :loading="saving === 'labels'" @click="save('labels')">Save</AppButton>
+            <UInputTags v-model="labels" :placeholder="t('transfers.details.addLabel')" :aria-label="t('transfers.details.labels')" class="flex-1" />
+            <AppButton kind="secondary" :loading="saving === 'labels'" @click="save('labels')">{{ t('transfers.details.save') }}</AppButton>
           </div>
         </section>
 
         <section v-if="job.progress.files.length" class="details__section">
-          <h3 class="details__heading">{{ job.progress.files.length === 1 ? 'File' : `${job.progress.files.length} files` }}</h3>
+          <h3 class="details__heading">{{ t('transfers.details.files', { count: job.progress.files.length }) }}</h3>
           <ul class="details__files">
             <li v-for="file in job.progress.files" :key="file.path + file.name" class="details__file">
               <div class="details__file-head">
                 <span class="details__file-name">{{ file.path ? `${file.path}/${file.name}` : file.name }}</span>
-                <span class="tabular details__muted">{{ file.length === null ? bytes(file.transferred) : `${bytes(file.transferred)} of ${bytes(file.length)}` }}</span>
+                <span class="tabular details__muted">{{ file.length === null ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
               </div>
               <ProgressLine
                 v-if="!file.done"
@@ -180,10 +192,19 @@ async function copy(): Promise<void> {
                 :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
                 :label="file.name"
               />
-              <ol v-if="file.parts.length > 1" class="details__parts" :aria-label="`Parts of ${file.name}`">
+              <ol v-if="file.parts.length > 1" class="details__parts" :aria-label="t('transfers.details.parts', { name: file.name })">
                 <li v-for="(part, index) in file.parts" :key="part.start" class="tabular">
-                  Part {{ index + 1 }}: {{ bytes(part.start) }}<template v-if="part.length !== null"> to {{ bytes(part.start + part.length) }}</template>
-                  · {{ part.state }} · {{ bytes(part.transferred) }}
+                  {{
+                    part.length === null
+                      ? t('transfers.details.part', { number: index + 1, from: bytes(part.start), state: t(`partStates.${part.state}`), transferred: bytes(part.transferred) })
+                      : t('transfers.details.partTo', {
+                          number: index + 1,
+                          from: bytes(part.start),
+                          to: bytes(part.start + part.length),
+                          state: t(`partStates.${part.state}`),
+                          transferred: bytes(part.transferred),
+                        })
+                  }}
                 </li>
               </ol>
             </li>
@@ -193,11 +214,11 @@ async function copy(): Promise<void> {
     </template>
     <template #footer>
       <div v-if="job" class="details__actions">
-        <AppButton kind="secondary" v-if="canPause(job.state)" icon="i-lucide-pause" @click="transfers.pause(job.id)">Pause</AppButton>
+        <AppButton kind="secondary" v-if="canPause(job.state)" icon="i-lucide-pause" @click="transfers.pause(job.id)">{{ t('transfers.details.pause') }}</AppButton>
         <AppButton kind="secondary" v-else-if="canResume(job.state)" :icon="job.state === 'Failed' ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="transfers.resume(job.id)">
-          {{ job.state === 'Failed' ? 'Retry' : 'Resume' }}
+          {{ job.state === 'Failed' ? t('transfers.details.retry') : t('transfers.details.resume') }}
         </AppButton>
-        <AppButton kind="danger-quiet" icon="i-lucide-trash-2" class="ms-auto" @click="emit('remove')">Remove</AppButton>
+        <AppButton kind="danger-quiet" icon="i-lucide-trash-2" class="ms-auto" @click="emit('remove')">{{ t('transfers.details.remove') }}</AppButton>
       </div>
     </template>
   </USlideover>

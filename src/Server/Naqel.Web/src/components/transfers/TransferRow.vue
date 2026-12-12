@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { JobInfo } from '../../api/client'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
@@ -14,6 +15,7 @@ import {
   isRunning,
   jobName,
   middleTruncate,
+  percentParts,
   percent,
   rate,
   relativeTime,
@@ -37,6 +39,7 @@ const emit = defineEmits<{
   remove: [deleteData: boolean]
 }>()
 
+const { t } = useI18n()
 const name = computed(() => jobName(props.job))
 // What its engine says about it, such as a torrent's peers, after what it's doing (ADR-0024)
 const facts = computed(() => factsLine(props.job.progress.facts))
@@ -47,7 +50,9 @@ const done = computed(() => isDone(state.value))
 const share = computed(() => (done.value ? 100 : percent(progress.value.transferred, progress.value.total)))
 const source = computed(() => sourceOf(props.job.reference))
 const size = computed(() =>
-  progress.value.total === null ? bytes(progress.value.transferred) : `${bytes(progress.value.transferred)} of ${bytes(progress.value.total)}`,
+  progress.value.total === null
+    ? bytes(progress.value.transferred)
+    : t('transfers.row.sizeOf', { transferred: bytes(progress.value.transferred), total: bytes(progress.value.total) }),
 )
 // Finished is never in the future, though the clock the list keeps moves on only every half minute
 const completed = computed(() => (props.job.completed ? new Date(Math.min(Date.parse(props.job.completed), props.now.getTime())) : null))
@@ -58,27 +63,30 @@ const meta = computed(() => {
   const p = progress.value
   switch (state.value) {
     case 'Queued':
-      parts.push('Waiting in the queue')
+      parts.push(t('transfers.row.queued'))
       if (p.total !== null) parts.push(bytes(p.total))
       break
     case 'Preparing':
     case 'Checking':
-      parts.push(source.value, `${stateText(state.value)}…`)
+      parts.push(source.value, t('transfers.row.working', { state: stateText(state.value) }))
       break
     case 'Transferring':
-      parts.push(source.value, size.value, rate(p.rate), remaining(p.transferred, p.total, p.rate) && `${remaining(p.transferred, p.total, p.rate)} left`)
+      parts.push(source.value, size.value, rate(p.rate), remaining(p.transferred, p.total, p.rate) && t('duration.left', { duration: remaining(p.transferred, p.total, p.rate) }))
       break
     case 'NeedsAttention':
-      parts.push(source.value, 'Waiting for an answer to a question')
+      parts.push(source.value, t('transfers.row.asking'))
       break
     case 'Paused':
-      parts.push(source.value, share.value === null ? `Paused at ${bytes(p.transferred)}` : `Paused at ${Math.floor(share.value)}%`)
+      parts.push(
+        source.value,
+        share.value === null ? t('transfers.row.pausedAt', { size: bytes(p.transferred) }) : t('transfers.row.pausedAtShare', { share: Math.floor(share.value) / 100 }),
+      )
       break
     case 'Finishing':
-      parts.push(source.value, 'Finishing…')
+      parts.push(source.value, t('transfers.row.finishing'))
       break
     case 'Seeding':
-      parts.push(bytes(p.total ?? p.transferred), 'Seeding')
+      parts.push(bytes(p.total ?? p.transferred), t('transfers.row.seeding'))
       break
     case 'Completed':
       parts.push(bytes(p.total ?? p.transferred))
@@ -98,21 +106,21 @@ const barValue = computed(() => (share.value === null ? (isRunning(state.value) 
 
 /** The one action the row shows: answering, pausing, resuming or retrying */
 const action = computed(() => {
-  if (props.asking) return { label: 'Answer the question', icon: 'i-lucide-message-circle-question', run: () => emit('answer') }
-  if (canPause(state.value)) return { label: 'Pause', icon: 'i-lucide-pause', run: () => emit('pause') }
-  if (state.value === 'Failed') return { label: 'Retry', icon: 'i-lucide-rotate-ccw', run: () => emit('resume') }
-  if (canResume(state.value)) return { label: 'Resume', icon: 'i-lucide-play', run: () => emit('resume') }
+  if (props.asking) return { label: t('transfers.row.answer'), icon: 'i-lucide-message-circle-question', run: () => emit('answer') }
+  if (canPause(state.value)) return { label: t('transfers.row.pause'), icon: 'i-lucide-pause', run: () => emit('pause') }
+  if (state.value === 'Failed') return { label: t('transfers.row.retry'), icon: 'i-lucide-rotate-ccw', run: () => emit('resume') }
+  if (canResume(state.value)) return { label: t('transfers.row.resume'), icon: 'i-lucide-play', run: () => emit('resume') }
   return null
 })
 
 const menu = computed<DropdownMenuItem[][]>(() => [
   [
-    { label: 'Details', icon: 'i-lucide-panel-right-open', onSelect: () => emit('open') },
-    { label: 'Copy link', icon: 'i-lucide-copy', onSelect: () => emit('copy') },
+    { label: t('transfers.row.details'), icon: 'i-lucide-panel-right-open', onSelect: () => emit('open') },
+    { label: t('transfers.row.copyLink'), icon: 'i-lucide-copy', onSelect: () => emit('copy') },
   ],
   [
-    { label: 'Remove from list', icon: 'i-lucide-list-x', onSelect: () => emit('remove', false) },
-    { label: 'Remove and delete files', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => emit('remove', true) },
+    { label: t('transfers.row.remove'), icon: 'i-lucide-list-x', onSelect: () => emit('remove', false) },
+    { label: t('transfers.row.removeAndDelete'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => emit('remove', true) },
   ],
 ])
 
@@ -149,7 +157,7 @@ function onClick(event: MouseEvent): void {
       <UCheckbox
         class="row__check"
         :model-value="selected"
-        :aria-label="`Select ${name}`"
+        :aria-label="t('transfers.row.select', { name })"
         @update:model-value="(value) => emit('select', value === true)"
       />
     </div>
@@ -163,15 +171,15 @@ function onClick(event: MouseEvent): void {
         </UTooltip>
         <StatusMarker :tone="tone" :label="stateText(state)" :turning="tone === 'accent'" size="sm" />
         <p v-if="compact" class="row__meta row__meta--inline tabular" :class="{ 'row__meta--error': state === 'Failed' }">
-          {{ state === 'Failed' ? (job.error?.message ?? 'It failed without saying why') : meta }}
+          {{ state === 'Failed' ? (job.error?.message ?? t('transfers.row.failedWithoutWhy')) : meta }}
         </p>
       </div>
       <template v-if="!compact">
         <p class="row__meta tabular" :class="{ 'row__meta--error': state === 'Failed' }">
-          <template v-if="state === 'Failed'">{{ job.error?.message ?? 'It failed without saying why' }}</template>
+          <template v-if="state === 'Failed'">{{ job.error?.message ?? t('transfers.row.failedWithoutWhy') }}</template>
           <template v-else>{{ meta }}<template v-if="facts"> · {{ facts }}</template></template>
           <template v-if="state === 'Completed' && completed">
-            · completed
+            · {{ t('transfers.row.completed') }}
             <UTooltip :text="absoluteTime(completed)">
               <time :datetime="job.completed ?? undefined" tabindex="0">{{ relativeTime(completed, now) }}</time>
             </UTooltip>
@@ -182,8 +190,12 @@ function onClick(event: MouseEvent): void {
       </template>
     </div>
     <span class="row__value tabular">
-      <template v-if="done">Done</template>
-      <template v-else-if="share !== null && state !== 'Queued'">{{ Math.floor(share) }}<span class="row__percent">%</span></template>
+      <template v-if="done">{{ t('transfers.row.done') }}</template>
+      <template v-else-if="share !== null && state !== 'Queued'"
+        ><template v-for="(part, index) in percentParts(share)" :key="index"
+          ><span v-if="part.sign" class="row__percent">{{ part.text }}</span><template v-else>{{ part.text }}</template></template
+        ></template
+      >
       <template v-else>—</template>
     </span>
     <div class="row__actions">
@@ -191,7 +203,7 @@ function onClick(event: MouseEvent): void {
         <AppButton kind="quiet" :icon="action.icon" :aria-label="action.label" :loading="busy" @click="run(action.run)" />
       </UTooltip>
       <UDropdownMenu :items="menu" :content="{ align: 'end' }">
-        <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="`More for ${name}`" />
+        <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('transfers.row.more', { name })" />
       </UDropdownMenu>
     </div>
   </li>

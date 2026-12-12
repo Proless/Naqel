@@ -68,7 +68,8 @@
   "duration": {
     "hours": "{hours, number} h {minutes, number} min",
     "minutes": "{minutes, number} min {seconds, number} s",
-    "seconds": "{seconds, number} s"
+    "seconds": "{seconds, number} s",
+    "left": "{duration} left"
   },
   "designs": {
     "kufic": {
@@ -96,5 +97,241 @@
     "dark": "Dark",
     "loading": "Loading the appearance",
     "failed": "Couldn't change it"
+  },
+  "transfers": {
+    "new": "New",
+    "count": "{count, plural, one {# transfer} other {# transfers}} · {size} total",
+    "aboutEngine": "About the engine",
+    "show": "Show",
+    "byState": "By state",
+    "direction": "Direction",
+    "location": "Location",
+    "filters": {
+      "all": "All",
+      "active": "Active",
+      "completed": "Completed",
+      "failed": "Failed"
+    },
+    "directions": {
+      "any": "Every direction",
+      "download": "Downloads",
+      "upload": "Uploads",
+      "copy": "Copies"
+    },
+    "everyLocation": "Every location",
+    "empty": {
+      "all": {
+        "title": "No transfers yet",
+        "description": "Paste a link above to download it, or start any transfer with New."
+      },
+      "active": {
+        "title": "Nothing is moving",
+        "description": "Transfers that wait, run or are paused show here."
+      },
+      "completed": {
+        "title": "Nothing has completed yet",
+        "description": "Completed transfers show here."
+      },
+      "failed": {
+        "title": "Nothing has failed",
+        "description": "Transfers that fail show here, with why."
+      },
+      "search": {
+        "title": "Nothing matches",
+        "description": "No transfer here has “{search}” in its name or link."
+      },
+      "narrowed": {
+        "title": "Nothing here",
+        "description": "No transfer in this direction touches this location.",
+        "action": "Show every transfer"
+      }
+    },
+    "failed": {
+      "pause": "Couldn't pause",
+      "resume": "Couldn't resume",
+      "remove": "Couldn't remove",
+      "copy": "Couldn't copy the link"
+    },
+    "linkCopied": "Link copied",
+    "row": {
+      "queued": "Waiting in the queue",
+      "working": "{state}…",
+      "sizeOf": "{transferred} of {total}",
+      "asking": "Waiting for an answer to a question",
+      "pausedAt": "Paused at {size}",
+      "pausedAtShare": "Paused at {share, number, ::percent}",
+      "finishing": "Finishing…",
+      "seeding": "Seeding",
+      "failedWithoutWhy": "It failed without saying why",
+      "completed": "completed",
+      "done": "Done",
+      "select": "Select {name}",
+      "more": "More for {name}",
+      "answer": "Answer the question",
+      "pause": "Pause",
+      "retry": "Retry",
+      "resume": "Resume",
+      "details": "Details",
+      "copyLink": "Copy link",
+      "remove": "Remove from list",
+      "removeAndDelete": "Remove and delete files"
+    },
+    "details": {
+      "limitsChanged": "Limits changed",
+      "labelsSaved": "Labels saved",
+      "failed": "That didn't work",
+      "errorKind": "{kind}",
+      "errorKindTransient": "{kind}, may pass if tried again",
+      "handOverProblem": "It couldn't continue",
+      "direction": "Direction",
+      "from": "From",
+      "to": "To",
+      "added": "Added",
+      "completed": "Completed",
+      "engine": "Engine",
+      "copyLink": "Copy link",
+      "continuedAs": "Continued as",
+      "continues": "Continues",
+      "removed": "A transfer that's been removed",
+      "limits": "Limits",
+      "speedLimit": "Speed limit",
+      "speedHelp": "KB/s; empty for none",
+      "none": "None",
+      "connections": "Connections",
+      "connectionsHelp": "Empty for the setting's",
+      "default": "Default",
+      "applyLimits": "Apply limits",
+      "labels": "Labels",
+      "addLabel": "Add a label",
+      "save": "Save",
+      "files": "{count, plural, one {File} other {# files}}",
+      "parts": "Parts of {name}",
+      "part": "Part {number, number}: {from} · {state} · {transferred}",
+      "partTo": "Part {number, number}: {from} to {to} · {state} · {transferred}",
+      "pause": "Pause",
+      "retry": "Retry",
+      "resume": "Resume",
+      "remove": "Remove"
+    },
+    "uploadLink": {
+      "empty": "Type the link to upload to.",
+      "notALink": "\"{text}\" isn't a link.",
+      "notHere": "Choose the location or the folder above instead.",
+      "noServer": "\"{text}\" has no server in it."
+    },
+    "sorts": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "name": "Name",
+      "size": "Size",
+      "progress": "Progress"
+    },
+    "adding": {
+      "title": "New transfer",
+      "linksDescription": "Paste or drop links, one per line.",
+      "filesDescription": "Pick files and folders, and where they go.",
+      "what": "What to transfer",
+      "links": "Links",
+      "files": "Files",
+      "linkCount": "{count, plural, one {# link} other {# links}}",
+      "saveTo": "Save to",
+      "chooseFolderOrLocation": "Choose a folder or a location",
+      "chooseLocation": "Choose a location",
+      "from": "From",
+      "chooseFrom": "Choose where they are",
+      "picked": "Picked",
+      "leaveOut": "Leave out {name}",
+      "to": "To",
+      "chooseTo": "Choose a location, or a link to upload to",
+      "link": "Link",
+      "linkHelp": "A folder on a server something uploads to, such as WebDAV.",
+      "newLocation": "New location…",
+      "computerFolder": "A folder on this computer…",
+      "thisComputer": "This computer",
+      "uploadLink": "A link to upload to…",
+      "pickFolder": "Save to",
+      "pickFiles": "Choose files",
+      "unhandledLinks": "Nothing handles {scheme} links yet. Install a plugin that does, then add them again.",
+      "unhandledUpload": "Nothing uploads to {scheme} links yet. Install a plugin that does, then add them again.",
+      "findPlugin": "Find a plugin for {scheme} links",
+      "addDownloads": "{count, plural, one {Add download} other {Add # downloads}}",
+      "addTransfers": "{count, plural, one {Add transfer} other {Add # transfers}}",
+      "notALink": "\"{text}\" isn't a link.",
+      "noLinks": "Paste or type at least one link.",
+      "chooseWhere": "Choose where they go.",
+      "chooseWhereServer": "Choose where they go. The server saves only to its locations.",
+      "pickSome": "Pick at least one file or folder.",
+      "addedDownloads": "{count, plural, one {Added a download} other {Added # downloads}}",
+      "addedTransfers": "{count, plural, one {Added a transfer} other {Added # transfers}}",
+      "chooseFiles": "Choose files…"
+    },
+    "toolbar": {
+      "selectedTransfers": "Selected transfers",
+      "transfers": "Transfers",
+      "selectNone": "Select none",
+      "selectAll": "Select all",
+      "search": "Filter by name",
+      "sort": "Sort",
+      "comfortable": "Comfortable",
+      "compact": "Compact",
+      "selected": "{count, number} selected",
+      "pause": "Pause",
+      "retry": "Retry",
+      "resume": "Resume",
+      "remove": "Remove",
+      "clear": "Clear selection"
+    },
+    "list": {
+      "label": "Transfers",
+      "loading": "Loading transfers",
+      "number": "No.",
+      "transfer": "Transfer",
+      "done": "Done",
+      "shown": "Showing {shown, number} of {of, number}",
+      "savesTo": "Downloads save to"
+    },
+    "remove": {
+      "one": "Remove {name}?",
+      "many": "Remove {count, number} transfers?",
+      "description": "They're removed from the list. What they saved stays, unless you choose otherwise.",
+      "alsoDelete": "Also delete what they saved",
+      "cantUndo": "This can't be undone.",
+      "remove": "Remove",
+      "removeAndDelete": "Remove and delete"
+    },
+    "addBar": {
+      "label": "Paste a link to download",
+      "placeholder": "Paste a link or drop links here to start downloading",
+      "add": "Add"
+    },
+    "toast": {
+      "failed": "{name} failed",
+      "completed": "{name} completed",
+      "show": "Show"
+    }
+  },
+  "partStates": {
+    "Waiting": "Waiting",
+    "Running": "Running",
+    "Retrying": "Retrying",
+    "Done": "Done",
+    "Failed": "Failed"
+  },
+  "errorKinds": {
+    "Unknown": "Unknown",
+    "NotFound": "Not found",
+    "AccessDenied": "Access denied",
+    "Network": "Network",
+    "Timeout": "Timeout",
+    "Protocol": "Protocol",
+    "SourceChanged": "The source changed",
+    "Integrity": "Integrity",
+    "InsufficientStorage": "Not enough space",
+    "AlreadyExists": "Already exists",
+    "Unsupported": "Unsupported",
+    "Unauthorized": "Unauthorized",
+    "RateLimited": "Too many requests",
+    "QuotaExceeded": "Quota exceeded",
+    "Expired": "Expired"
   }
 }
