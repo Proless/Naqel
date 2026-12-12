@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { jobSorts, type JobSort } from '../../lib/actions'
 
@@ -7,6 +8,7 @@ const props = defineProps<{ shown: number; selected: number; canPause: number; c
 const emit = defineEmits<{ selectAll: [selected: boolean]; pause: []; resume: []; remove: []; clear: [] }>()
 const search = defineModel<string>('search', { default: '' })
 const sort = defineModel<JobSort>('sort', { default: 'newest' })
+const { t } = useI18n()
 const density = defineModel<'comfortable' | 'compact'>('density', { default: 'comfortable' })
 
 const all = computed<boolean | 'indeterminate'>({
@@ -16,12 +18,12 @@ const all = computed<boolean | 'indeterminate'>({
 </script>
 
 <template>
-  <div class="toolbar" :class="{ 'toolbar--selecting': selected > 0 }" role="toolbar" :aria-label="selected > 0 ? 'Selected transfers' : 'Transfers'">
-    <UCheckbox v-model="all" :disabled="shown === 0" :aria-label="selected > 0 ? 'Select none' : 'Select all'" />
+  <div class="toolbar" :class="{ 'toolbar--selecting': selected > 0 }" role="toolbar" :aria-label="selected > 0 ? t('transfers.toolbar.selectedTransfers') : t('transfers.toolbar.transfers')">
+    <UCheckbox v-model="all" :disabled="shown === 0" :aria-label="selected > 0 ? t('transfers.toolbar.selectNone') : t('transfers.toolbar.selectAll')" />
     <template v-if="selected === 0">
-      <UInput v-model="search" icon="i-lucide-search" placeholder="Filter by name" aria-label="Filter by name" class="toolbar__search" />
+      <UInput v-model="search" icon="i-lucide-search" :placeholder="t('transfers.toolbar.search')" :aria-label="t('transfers.toolbar.search')" class="toolbar__search" />
       <div class="toolbar__end">
-        <USelect v-model="sort" :items="jobSorts" aria-label="Sort" class="w-40" />
+        <USelect v-model="sort" :items="jobSorts" :aria-label="t('transfers.toolbar.sort')" class="w-40" />
         <UFieldGroup class="toolbar__density">
           <UButton
             v-for="mode in ['comfortable', 'compact'] as const"
@@ -31,20 +33,20 @@ const all = computed<boolean | 'indeterminate'>({
             :aria-pressed="density === mode"
             @click="density = mode"
           >
-            {{ mode === 'comfortable' ? 'Comfortable' : 'Compact' }}
+            {{ t(`transfers.toolbar.${mode}`) }}
           </UButton>
         </UFieldGroup>
       </div>
     </template>
     <template v-else>
-      <span class="toolbar__count tabular" role="status">{{ selected }} selected</span>
+      <span class="toolbar__count tabular" role="status">{{ t('transfers.toolbar.selected', { count: selected }) }}</span>
       <div class="toolbar__end">
-        <AppButton kind="secondary" v-if="canPause > 0" icon="i-lucide-pause" @click="emit('pause')">Pause</AppButton>
+        <AppButton kind="secondary" v-if="canPause > 0" icon="i-lucide-pause" @click="emit('pause')">{{ t('transfers.toolbar.pause') }}</AppButton>
         <AppButton kind="secondary" v-if="canResume > 0" :icon="failed === canResume ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="emit('resume')">
-          {{ failed === canResume ? 'Retry' : 'Resume' }}
+          {{ failed === canResume ? t('transfers.toolbar.retry') : t('transfers.toolbar.resume') }}
         </AppButton>
-        <AppButton kind="danger-quiet" icon="i-lucide-trash-2" @click="emit('remove')">Remove</AppButton>
-        <AppButton kind="quiet" @click="emit('clear')">Clear selection</AppButton>
+        <AppButton kind="danger-quiet" icon="i-lucide-trash-2" @click="emit('remove')">{{ t('transfers.toolbar.remove') }}</AppButton>
+        <AppButton kind="quiet" @click="emit('clear')">{{ t('transfers.toolbar.clear') }}</AppButton>
       </div>
     </template>
   </div>

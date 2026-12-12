@@ -11,11 +11,12 @@ for (const [design, theme] of looks) {
   test(`a row in every state, in ${design}, ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await showIn(page, design)
-    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs }))
+    const jobs = galleryJobs()
+    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
     await page.goto('/transfers')
 
     const rows = page.locator('[data-job]')
-    await expect(rows).toHaveCount(galleryJobs.length)
+    await expect(rows).toHaveCount(jobs.length)
     const row = (id: string) => page.locator(`[data-job="${id}"]`)
     await expect(row('g1')).toContainText('releases.ubuntu.com · 1.2 GB of 5.8 GB · 12.4 MB/s · 6 min 10 s left')
     await expect(row('g1').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20')

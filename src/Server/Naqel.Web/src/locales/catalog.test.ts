@@ -3,6 +3,7 @@ import { join, relative } from 'node:path'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { describe, expect, it } from 'vitest'
 import { designs } from '../designs'
+import { jobFilters } from '../lib/jobs'
 import en from './en.json'
 
 // The catalogs (ADR-0027): every key the UI uses is in English, every English one is used, every message is ICU
@@ -48,12 +49,24 @@ const english = flatten(en as Catalog)
 const code = sources(src).map((path) => ({ path: relative(src, path), text: readFileSync(path, 'utf8') }))
 // Keys written out in the code: t('a.b'), and the routes' titles and groups
 const written = new Set(code.flatMap(({ text }) => [...text.matchAll(/\bt\(\s*'([a-zA-Z]+(?:\.[a-zA-Z]+)+)'/g), ...text.matchAll(/\b(?:title|group): '([a-z]+\.[a-zA-Z.]+)'/g)].map((match) => match[1]!)))
-// Keys made as the UI runs, from what it shows: a state, a direction, a unit, a design
+// Keys made as the UI runs, t(`states.${state}`): each a pattern, which the keys it matches are used by
+const patterns = code.flatMap(({ text }) =>
+  [...text.matchAll(/\bt\(\s*`([^`]+)`/g)].map((match) => new RegExp(`^${match[1]!.replace(/\./g, '\\.').replace(/\$\{[^}]+\}/g, '[^.]+')}$`)),
+)
+// Of those, the families that must be whole, from what the UI can show: every state, direction, unit and design
 const made = new Set([
   ...['Queued', 'Preparing', 'Checking', 'Transferring', 'NeedsAttention', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'].map((state) => `states.${state}`),
   ...['download', 'upload', 'copy'].map((direction) => `directions.${direction}`),
   ...['B', 'KB', 'MB', 'GB', 'TB'].map((unit) => `units.${unit}`),
   ...designs.flatMap((design) => [`designs.${design.id}.name`, `designs.${design.id}.description`]),
+  ...jobFilters.flatMap((filter) => [`transfers.filters.${filter}`, `transfers.empty.${filter}.title`, `transfers.empty.${filter}.description`]),
+  ...['pause', 'resume', 'remove', 'copy'].map((what) => `transfers.failed.${what}`),
+  ...['Waiting', 'Running', 'Retrying', 'Done', 'Failed'].map((state) => `partStates.${state}`),
+  ...['Unknown', 'NotFound', 'AccessDenied', 'Network', 'Timeout', 'Protocol', 'SourceChanged', 'Integrity', 'InsufficientStorage', 'AlreadyExists']
+    .concat(['Unsupported', 'Unauthorized', 'RateLimited', 'QuotaExceeded', 'Expired'])
+    .map((kind) => `errorKinds.${kind}`),
+  ...['comfortable', 'compact'].map((density) => `transfers.toolbar.${density}`),
+  ...['continuedAs', 'continues'].map((link) => `transfers.details.${link}`),
 ])
 
 describe('the catalogs', () => {
@@ -62,7 +75,7 @@ describe('the catalogs', () => {
   })
 
   it("have no English key the UI doesn't use", () => {
-    expect([...english.keys()].filter((key) => !written.has(key) && !made.has(key))).toEqual([])
+    expect([...english.keys()].filter((key) => !written.has(key) && !made.has(key) && !patterns.some((pattern) => pattern.test(key)))).toEqual([])
   })
 
   it('are all ICU MessageFormat', () => {

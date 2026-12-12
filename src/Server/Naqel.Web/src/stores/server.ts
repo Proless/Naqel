@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { t } from '../i18n'
 import { computed, ref } from 'vue'
 import { api, dataOf, onUnauthorized, type AccessInfo, type NaqelInfo } from '../api/client'
 import { followEvents, type EventsStatus } from '../api/events'
@@ -51,17 +52,17 @@ export const useServer = defineStore('server', () => {
               ? {
                   color: 'error',
                   icon: 'i-lucide-circle-x',
-                  title: `${name} failed`,
+                  title: t('transfers.toast.failed', { name }),
                   description: ended.job.error?.message,
                   duration: Infinity,
                   progress: false,
-                  actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/transfers?state=failed') }],
+                  actions: [{ label: t('transfers.toast.show'), variant: 'link', onClick: () => void go.push('/transfers?state=failed') }],
                 }
               : {
                   color: 'success',
                   icon: 'i-lucide-circle-check',
-                  title: `${name} completed`,
-                  actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/transfers?state=completed') }],
+                  title: t('transfers.toast.completed', { name }),
+                  actions: [{ label: t('transfers.toast.show'), variant: 'link', onClick: () => void go.push('/transfers?state=completed') }],
                 },
           )
         }

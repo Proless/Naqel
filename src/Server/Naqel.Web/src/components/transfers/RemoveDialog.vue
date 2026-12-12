@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { JobInfo } from '../../api/client'
 import { jobName } from '../../lib/format'
 
@@ -7,25 +8,26 @@ import { jobName } from '../../lib/format'
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ jobs: JobInfo[]; deleteData?: boolean }>()
 const emit = defineEmits<{ remove: [deleteData: boolean] }>()
+const { t } = useI18n()
 // Starts as asked, such as from "Remove and delete files"
 const deleteData = ref(props.deleteData ?? false)
 watch(open, (isOpen) => isOpen && (deleteData.value = props.deleteData ?? false))
 
 const title = computed(() =>
-  props.jobs.length === 1 ? `Remove ${jobName(props.jobs[0]!)}?` : `Remove ${props.jobs.length} transfers?`,
+  props.jobs.length === 1 ? t('transfers.remove.one', { name: jobName(props.jobs[0]!) }) : t('transfers.remove.many', { count: props.jobs.length }),
 )
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="title" description="They're removed from the list. What they saved stays, unless you choose otherwise.">
+  <AppDialog v-model:open="open" :title="title" :description="t('transfers.remove.description')">
     <template #body>
-      <UCheckbox v-model="deleteData" label="Also delete what they saved" description="This can't be undone." />
+      <UCheckbox v-model="deleteData" :label="t('transfers.remove.alsoDelete')" :description="t('transfers.remove.cantUndo')" />
     </template>
     <template #footer>
       <div class="actions">
-        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
         <AppButton :kind="deleteData ? 'danger' : 'primary'" @click="emit('remove', deleteData)">
-          {{ deleteData ? 'Remove and delete' : 'Remove' }}
+          {{ deleteData ? t('transfers.remove.removeAndDelete') : t('transfers.remove.remove') }}
         </AppButton>
       </div>
     </template>

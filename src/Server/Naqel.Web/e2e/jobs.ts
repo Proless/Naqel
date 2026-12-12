@@ -1,5 +1,4 @@
 /** Jobs in every state, as the server lists them, for the gallery of rows. */
-const now = Date.now()
 const file = (name: string, length: number | null, transferred: number) => ({
   path: '',
   name,
@@ -20,14 +19,15 @@ export function job(id: string, state: string, reference: string, name: string, 
     limits: { maxBytesPerSecond: 0, maxConnections: 4 },
     labels: [],
     data: {},
-    added: new Date(now - 3_600_000).toISOString(),
+    added: new Date(Date.now() - 3_600_000).toISOString(),
     completed: null,
     error: null,
     ...extra,
   }
 }
 
-export const galleryJobs = [
+// Made for each test, so "3 minutes ago" is three minutes before the test, however long the tests before it took
+export const galleryJobs = (now = Date.now()) => [
   job('g1', 'Transferring', 'https://releases.ubuntu.com/24.04.1/ubuntu-24.04.1-desktop-amd64.iso', 'ubuntu-24.04.1-desktop-amd64.iso', 1.2e9, 5.8e9, 12.4e6),
   job('g2', 'Transferring', 'https://download.blender.org/release/blender-4.3-linux-x64.tar.xz', 'blender-4.3-linux-x64.tar.xz', 214e6, 336e6, 4.4e6),
   job('g3', 'Preparing', 'https://cdn.example.org/stream/live-capture-without-a-length.ts', 'live-capture-without-a-length.ts', 0, null),

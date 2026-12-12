@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { NaqelErrorCode } from '../../api/client'
 import { parseLinks } from '../../lib/actions'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
@@ -26,12 +27,13 @@ const locations = useLocations()
 const server = useServer()
 const desktop = useDesktop()
 const toast = useToast()
+const { t } = useI18n()
 
 const tab = ref<'links' | 'files'>('links')
-const tabs = [
-  { label: 'Links', value: 'links', icon: 'i-lucide-link' },
-  { label: 'Files', value: 'files', icon: 'i-lucide-files' },
-]
+const tabs = computed(() => [
+  { label: t('transfers.adding.links'), value: 'links', icon: 'i-lucide-link' },
+  { label: t('transfers.adding.files'), value: 'files', icon: 'i-lucide-files' },
+])
 const adding = ref(false)
 const problem = ref<string | null>(null)
 
@@ -39,13 +41,13 @@ const problem = ref<string | null>(null)
 const PICK = '__pick__'
 const LINK = '__link__'
 const NEW = '__new__'
-const newLocation = { label: 'New location…', value: NEW, icon: 'i-lucide-folder-plus' }
+const newLocation = computed(() => ({ label: t('transfers.adding.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' }))
 const folders = ref<{ label: string; value: string }[]>([])
 const destinations = computed(() => [
   ...locations.all.filter((location) => location.available).map((location) => ({ label: `${location.name} · ${location.uri}`, value: location.uri })),
   ...folders.value,
-  ...(desktop.available ? [{ label: 'A folder on this computer…', value: PICK, icon: 'i-lucide-folder-search' }] : []),
-  newLocation,
+  ...(desktop.available ? [{ label: t('transfers.adding.computerFolder'), value: PICK, icon: 'i-lucide-folder-search' }] : []),
+  newLocation.value,
 ])
 const destination = ref<string | undefined>()
 function choose(value: string | undefined, set: (value: string) => void): void {
@@ -66,7 +68,7 @@ function locationAdded(location: LocationInfo): void {
   madeLocation = null
 }
 async function pickFolder(set: (value: string) => void): Promise<void> {
-  const folder = await desktop.pickFolder('Save to').catch(() => null)
+  const folder = await desktop.pickFolder(t('transfers.adding.pickFolder')).catch(() => null)
   if (!folder) return
   if (!folders.value.some((each) => each.value === folder.uri)) folders.value = [...folders.value, { label: folder.path, value: folder.uri }]
   set(folder.uri)
@@ -84,9 +86,9 @@ const parsed = computed(() => parseLinks(text.value))
 // Files: picked from a location, or from the computer in the desktop app, kept across folders and sources
 const COMPUTER = '__computer__'
 const sources = computed(() => [
-  ...(desktop.available ? [{ label: 'This computer', value: COMPUTER, icon: 'i-lucide-monitor' }] : []),
+  ...(desktop.available ? [{ label: t('transfers.adding.thisComputer'), value: COMPUTER, icon: 'i-lucide-monitor' }] : []),
   ...locations.all.filter((location) => location.available).map((location) => ({ label: location.name, value: location.name, icon: 'i-lucide-folder' })),
-  newLocation,
+  newLocation.value,
 ])
 const source = ref<string | undefined>()
 const pickedSource = computed({
@@ -103,7 +105,7 @@ function toggle(item: PickedItem, on: boolean): void {
   else picked.delete(item.uri)
 }
 async function pickFiles(): Promise<void> {
-  const files = await desktop.pickFiles('Choose files').catch(() => [])
+  const files = await desktop.pickFiles(t('transfers.adding.pickFiles')).catch(() => [])
   files.forEach((file) => picked.set(file.uri, { name: file.name, uri: file.uri, isFolder: false }))
 }
 const to = ref<string | undefined>()
@@ -111,7 +113,7 @@ const pickedTo = computed({
   get: () => to.value,
   set: (value: string | undefined) => (value === LINK ? (to.value = LINK) : choose(value, (chosen) => (to.value = chosen))),
 })
-const targets = computed(() => [...destinations.value, { label: 'A link to upload to…', value: LINK, icon: 'i-lucide-link' }])
+const targets = computed(() => [...destinations.value, { label: t('transfers.adding.uploadLink'), value: LINK, icon: 'i-lucide-link' }])
 const link = ref('')
 const toLink = computed(() => to.value === LINK)
 // What was wrong goes once something it was about changes
@@ -124,10 +126,10 @@ const unhandled = computed(() => {
   if (tab.value === 'links') {
     const link = problems.value.find((failed) => failed.code === 'UnsupportedLink')?.link
     const query = link ? catalogQueryFor(link) : null
-    return query ? { query, reason: `Nothing handles ${query} links yet. Install a plugin that does, then add them again.` } : null
+    return query ? { query, reason: t('transfers.adding.unhandledLinks', { scheme: query }) } : null
   }
   const query = toLink.value && fileProblems.value.some((failed) => failed.code === 'UnsupportedLink') ? catalogQueryFor(link.value) : null
-  return query ? { query, reason: `Nothing uploads to ${query} links yet. Install a plugin that does, then add them again.` } : null
+  return query ? { query, reason: t('transfers.adding.unhandledUpload', { scheme: query }) } : null
 })
 
 // Also when it's open from the start, as when links handed over open the transfers with it
@@ -163,8 +165,9 @@ function onDrop(event: DragEvent): void {
 
 const count = computed(() => (tab.value === 'links' ? parsed.value.links.length : picked.size))
 const action = computed(() => {
-  if (tab.value === 'links') return count.value > 1 ? `Add ${count.value} downloads` : 'Add download'
-  return count.value > 1 ? `Add ${count.value} transfers` : 'Add transfer'
+  // Nothing chosen yet still says what it will add, as one
+  const adds = Math.max(1, count.value)
+  return tab.value === 'links' ? t('transfers.adding.addDownloads', { count: adds }) : t('transfers.adding.addTransfers', { count: adds })
 })
 
 async function add(): Promise<void> {
@@ -175,11 +178,11 @@ async function add(): Promise<void> {
 
 async function addLinks(): Promise<void> {
   if (parsed.value.links.length === 0) {
-    problem.value = parsed.value.invalid.length > 0 ? `"${parsed.value.invalid[0]}" isn't a link.` : 'Paste or type at least one link.'
+    problem.value = parsed.value.invalid.length > 0 ? t('transfers.adding.notALink', { text: parsed.value.invalid[0] }) : t('transfers.adding.noLinks')
     return
   }
   if (!destination.value) {
-    problem.value = desktop.available ? 'Choose where they go.' : 'Choose where they go. The server saves only to its locations.'
+    problem.value = desktop.available ? t('transfers.adding.chooseWhere') : t('transfers.adding.chooseWhereServer')
     return
   }
   adding.value = true
@@ -188,7 +191,7 @@ async function addLinks(): Promise<void> {
     const added = results.filter((result) => !result.error).length
     problems.value = results.flatMap((result) => (result.error ? [{ link: result.link, error: result.error, code: result.code }] : []))
     if (added > 0) {
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: added === 1 ? 'Added a download' : `Added ${added} downloads` })
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('transfers.adding.addedDownloads', { count: added }) })
     }
     if (problems.value.length === 0) {
       open.value = false
@@ -203,7 +206,7 @@ async function addLinks(): Promise<void> {
 
 async function addFiles(): Promise<void> {
   if (picked.size === 0) {
-    problem.value = 'Pick at least one file or folder.'
+    problem.value = t('transfers.adding.pickSome')
     return
   }
   let target = to.value
@@ -216,7 +219,7 @@ async function addFiles(): Promise<void> {
     target = typed.link
   }
   if (!target) {
-    problem.value = 'Choose where they go.'
+    problem.value = t('transfers.adding.chooseWhere')
     return
   }
   const items = [...picked.values()]
@@ -226,7 +229,7 @@ async function addFiles(): Promise<void> {
     const added = results.filter((result) => !result.error).length
     fileProblems.value = results.flatMap((result, i) => (result.error ? [{ name: items[i]!.name, error: result.error, code: result.code }] : []))
     if (added > 0) {
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: added === 1 ? 'Added a transfer' : `Added ${added} transfers` })
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('transfers.adding.addedTransfers', { count: added }) })
     }
     // What couldn't be added stays picked, to change or try again
     items.forEach((item, i) => !results[i]!.error && picked.delete(item.uri))
@@ -238,12 +241,17 @@ async function addFiles(): Promise<void> {
 </script>
 
 <template>
-  <AppDialog size="lg" v-model:open="open" title="New transfer" :description="tab === 'links' ? 'Paste or drop links, one per line.' : 'Pick files and folders, and where they go.'" >
+  <AppDialog
+    size="lg"
+    v-model:open="open"
+    :title="t('transfers.adding.title')"
+    :description="tab === 'links' ? t('transfers.adding.linksDescription') : t('transfers.adding.filesDescription')"
+  >
     <template #body>
-      <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4" aria-label="What to transfer" />
+      <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4" :aria-label="t('transfers.adding.what')" />
       <form id="new-transfer" class="form" novalidate @submit.prevent="add">
         <template v-if="tab === 'links'">
-          <UFormField label="Links" :help="`${parsed.links.length} ${parsed.links.length === 1 ? 'link' : 'links'}`">
+          <UFormField :label="t('transfers.adding.links')" :help="t('transfers.adding.linkCount', { count: parsed.links.length })">
             <UTextarea
               v-model="text"
               :rows="4"
@@ -257,37 +265,37 @@ async function addFiles(): Promise<void> {
               @dragover.prevent
             />
           </UFormField>
-          <UFormField label="Save to">
-            <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? 'Choose a folder or a location' : 'Choose a location'" class="w-full" />
+          <UFormField :label="t('transfers.adding.saveTo')">
+            <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? t('transfers.adding.chooseFolderOrLocation') : t('transfers.adding.chooseLocation')" class="w-full" />
           </UFormField>
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
         <template v-else>
-          <UFormField label="From">
-            <USelect v-model="pickedSource" :items="sources" placeholder="Choose where they are" class="w-full" />
+          <UFormField :label="t('transfers.adding.from')">
+            <USelect v-model="pickedSource" :items="sources" :placeholder="t('transfers.adding.chooseFrom')" class="w-full" />
           </UFormField>
-          <AppButton kind="secondary" v-if="fromComputer" icon="i-lucide-folder-open" class="self-start" @click="pickFiles">Choose files…</AppButton>
+          <AppButton kind="secondary" v-if="fromComputer" icon="i-lucide-folder-open" class="self-start" @click="pickFiles">{{ t('transfers.adding.chooseFiles') }}</AppButton>
           <LocationBrowser v-else-if="source" :location="source" :picked="pickedUris" @toggle="toggle" />
-          <div v-if="pickedItems.length > 0" class="form__picked" aria-label="Picked">
+          <div v-if="pickedItems.length > 0" class="form__picked" :aria-label="t('transfers.adding.picked')">
             <UBadge v-for="item in pickedItems" :key="item.uri" color="neutral" variant="soft" class="form__chip">
               <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" aria-hidden="true" />
               {{ item.name }}
-              <AppButton kind="link" icon="i-lucide-x" size="xs" class="p-0" :aria-label="`Leave out ${item.name}`" @click="leaveOut(item.uri)" />
+              <AppButton kind="link" icon="i-lucide-x" size="xs" class="p-0" :aria-label="t('transfers.adding.leaveOut', { name: item.name })" @click="leaveOut(item.uri)" />
             </UBadge>
           </div>
-          <UFormField label="To">
-            <USelect v-model="pickedTo" :items="targets" placeholder="Choose a location, or a link to upload to" class="w-full" />
+          <UFormField :label="t('transfers.adding.to')">
+            <USelect v-model="pickedTo" :items="targets" :placeholder="t('transfers.adding.chooseTo')" class="w-full" />
           </UFormField>
-          <UFormField v-if="toLink" label="Link" help="A folder on a server something uploads to, such as WebDAV.">
+          <UFormField v-if="toLink" :label="t('transfers.adding.link')" :help="t('transfers.adding.linkHelp')">
             <UInput v-model="link" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" />
           </UFormField>
           <ul v-if="fileProblems.length" class="form__problems" role="alert">
             <li v-for="failed in fileProblems" :key="failed.name"><span class="numeric">{{ failed.name }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
-        <AppButton kind="secondary" v-if="unhandled" icon="i-lucide-puzzle" class="self-start" @click="finding = true">Find a plugin for {{ unhandled.query }} links</AppButton>
+        <AppButton kind="secondary" v-if="unhandled" icon="i-lucide-puzzle" class="self-start" @click="finding = true">{{ t('transfers.adding.findPlugin', { scheme: unhandled.query }) }}</AppButton>
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
       </form>
       <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
@@ -295,7 +303,7 @@ async function addFiles(): Promise<void> {
     </template>
     <template #footer>
       <div class="form__actions">
-        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
         <AppButton type="submit" form="new-transfer" icon="i-lucide-plus" :loading="adding">{{ action }}</AppButton>
       </div>
     </template>

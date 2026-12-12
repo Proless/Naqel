@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useIntervalFn, useTimeoutFn } from '@vueuse/core'
 import { shallowRef, watch } from 'vue'
 import type { JobInfo } from '../../api/client'
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   remove: [job: JobInfo, deleteData: boolean]
 }>()
 const questions = useQuestions()
+const { t } = useI18n()
 // "3 minutes ago" moves on by itself
 const now = shallowRef(new Date())
 useIntervalFn(() => (now.value = new Date()), 30_000)
@@ -37,9 +39,9 @@ watch(
 </script>
 
 <template>
-  <ListSheet class="transfer-list" label="Transfers" gutter>
+  <ListSheet class="transfer-list" :label="t('transfers.list.label')" gutter>
     <slot name="toolbar" />
-    <div v-if="!loaded" class="part-list__rows" aria-busy="true" aria-label="Loading transfers">
+    <div v-if="!loaded" class="part-list__rows" aria-busy="true" :aria-label="t('transfers.list.loading')">
       <div v-for="row in 4" :key="row" class="skeleton-row">
         <span class="skeleton-row__margin" />
         <div class="skeleton-row__lines">
@@ -52,9 +54,9 @@ watch(
     <template v-else>
       <!-- The column heads, for the eye; each line says what its parts are -->
       <div v-if="jobs.length > 0 && !compact" class="transfer-list__heads caps" aria-hidden="true">
-        <span class="transfer-list__head--number">No.</span>
-        <span>Transfer</span>
-        <span class="transfer-list__head--value">Done</span>
+        <span class="transfer-list__head--number">{{ t('transfers.list.number') }}</span>
+        <span>{{ t('transfers.list.transfer') }}</span>
+        <span class="transfer-list__head--value">{{ t('transfers.list.done') }}</span>
         <span />
       </div>
       <TransitionGroup name="row" tag="ul" class="part-list__rows" data-testid="jobs">
@@ -82,8 +84,8 @@ watch(
       <slot />
     </template>
     <footer v-if="loaded && jobs.length > 0" class="transfer-list__footer tabular">
-      Showing {{ jobs.length }} of {{ of }}<template v-if="destination">
-        · Downloads save to <span class="numeric">{{ destination }}</span></template
+      {{ t('transfers.list.shown', { shown: jobs.length, of }) }}<template v-if="destination">
+        · {{ t('transfers.list.savesTo') }} <span class="numeric">{{ destination }}</span></template
       >
     </footer>
   </ListSheet>

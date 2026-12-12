@@ -1,4 +1,5 @@
 import type { JobInfo, JobState } from '../api/client'
+import { t } from '../i18n'
 import { jobName } from './format'
 
 /** Whether a job can be paused now, as on the desktop. */
@@ -28,12 +29,12 @@ export function parseLinks(text: string): { links: string[]; invalid: string[] }
 
 export type JobSort = 'newest' | 'oldest' | 'name' | 'size' | 'progress'
 
-export const jobSorts: { value: JobSort; label: string }[] = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'name', label: 'Name' },
-  { value: 'size', label: 'Size' },
-  { value: 'progress', label: 'Progress' },
+export const jobSorts: { value: JobSort; readonly label: string }[] = [
+  { value: 'newest', get label() { return t('transfers.sorts.newest') } },
+  { value: 'oldest', get label() { return t('transfers.sorts.oldest') } },
+  { value: 'name', get label() { return t('transfers.sorts.name') } },
+  { value: 'size', get label() { return t('transfers.sorts.size') } },
+  { value: 'progress', get label() { return t('transfers.sorts.progress') } },
 ]
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
