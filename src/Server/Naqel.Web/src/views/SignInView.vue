@@ -40,18 +40,19 @@ async function signIn(): Promise<void> {
 </script>
 
 <template>
-  <!-- Lapis under the ornament, as the spine is, with the form on a leaf of parchment (ADR-0025) -->
-  <main class="sign-in">
-    <div class="sign-in__pattern" aria-hidden="true"><div class="ornament" /></div>
-    <UCard class="sign-in__card" :ui="{ root: 'sign-in__leaf' }">
+  <!-- In the side bar's colours, under the design's ornament, with the form on a raised sheet; a design decorates it as
+       part-sign-in, part-sign-in-ornament, part-sign-in__card and part-sign-in__brand -->
+  <main class="part-sign-in">
+    <div class="part-sign-in-ornament" aria-hidden="true"><div class="ornament" /></div>
+    <UCard class="sign-in__card" :ui="{ root: 'part-sign-in__card' }">
       <!-- The desktop app's window is signed in by the app; outside it, there's nothing to sign in with -->
       <div v-if="server.access?.desktop" class="sign-in__form" data-testid="desktop-only">
-        <div class="sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
+        <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
         <h1 class="sign-in__title headline">Open Naqel from its window</h1>
         <p class="sign-in__text">This is the Naqel desktop app's own page, for its window only. Open Naqel from its icon in the tray, or start it again.</p>
       </div>
       <form v-else class="sign-in__form" novalidate @submit.prevent="signIn">
-        <div class="sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
+        <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
         <h1 class="sign-in__title headline">Sign in</h1>
         <p class="sign-in__text">This server has a password.</p>
         <UFormField label="Password" :error="problem ?? undefined">
@@ -64,7 +65,7 @@ async function signIn(): Promise<void> {
 </template>
 
 <style scoped>
-.sign-in {
+.part-sign-in {
   position: relative;
   isolation: isolate;
   display: flex;
@@ -72,20 +73,15 @@ async function signIn(): Promise<void> {
   justify-content: center;
   min-height: 100vh;
   padding: var(--space-4);
-  background:
-    radial-gradient(ellipse at 50% 35%, var(--color-nav-raised) 0%, transparent 60%),
-    var(--color-nav);
+  background: var(--color-nav);
 }
-.sign-in__pattern {
+.part-sign-in-ornament {
   position: absolute;
   inset: 0;
   z-index: -1;
-  -webkit-mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
-  mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
 }
-.sign-in__pattern .ornament {
+.part-sign-in-ornament .ornament {
   --ornament-color: var(--color-nav-ornament);
-  --ornament-scale: calc(4 / 3);
   position: absolute;
   inset: 0;
 }
@@ -94,8 +90,7 @@ async function signIn(): Promise<void> {
   max-width: var(--form-width);
   animation: reveal-in var(--duration-reveal) var(--ease-reveal) both;
 }
-:deep(.sign-in__leaf) {
-  border-top: var(--line-thick) solid var(--color-accent);
+:deep(.part-sign-in__card) {
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-lg);
@@ -106,9 +101,9 @@ async function signIn(): Promise<void> {
   gap: var(--space-4);
   padding: var(--space-4) var(--space-2) var(--space-2);
 }
-.sign-in__brand {
+.part-sign-in__brand {
   padding-bottom: var(--space-4);
-  border-bottom: var(--line-thick) double var(--color-border-strong);
+  border-bottom: var(--line-thin) solid var(--color-border);
 }
 .sign-in__title {
   margin-top: var(--space-2);
