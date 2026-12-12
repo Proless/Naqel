@@ -226,6 +226,22 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal("a-design-2", (await naqel.Settings.GetAsync(Token)).Design);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("e")]
+    [InlineData("EN")]
+    [InlineData("english")]
+    [InlineData("en_US")]
+    [InlineData("\"><script>")]
+    public async Task A_language_is_a_language_tag_or_none(string language)
+    {
+        var naqel = await StartAsync();
+
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { Language = language }, Token)));
+        Assert.Equal("de-AT", (await naqel.Settings.SetAsync(new NaqelSettings { Language = "de-AT" }, Token)).Language);
+        Assert.Null((await naqel.Settings.SetAsync(new NaqelSettings { Language = null }, Token)).Language);
+    }
+
     [Fact]
     public async Task Jobs_locations_and_settings_survive_a_restart()
     {
@@ -235,7 +251,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.True((await naqel.Settings.GetAsync(Token)).HandOverToEngines);
         // The UI's look is the same wherever it's shown: the Kufic ledger as the system is, until it's chosen
         var defaults = await naqel.Settings.GetAsync(Token);
-        Assert.Equal(("kufic", ColorScheme.System), (defaults.Design, defaults.Scheme));
+        Assert.Equal(("kufic", ColorScheme.System, (string?)null), (defaults.Design, defaults.Scheme, defaults.Language));
         var settings = new NaqelSettings
         {
             MaxActiveJobs = 5,
@@ -245,6 +261,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
             HandOverToEngines = false,
             Design = "plain",
             Scheme = ColorScheme.Dark,
+            Language = "ar",
         };
         await naqel.Settings.SetAsync(settings, Token);
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "hello"))) { Labels = ["kept"] }, Token);

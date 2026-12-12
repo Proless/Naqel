@@ -5,6 +5,7 @@ import PageHeader from '../components/layout/PageHeader.vue'
 import DesktopOptions from '../components/settings/DesktopOptions.vue'
 import TransferSettings from '../components/settings/TransferSettings.vue'
 import AppearanceSettings from '../components/settings/AppearanceSettings.vue'
+import LanguageSettings from '../components/settings/LanguageSettings.vue'
 import SettingsSection from '../components/settings/SettingsSection.vue'
 
 const { t } = useI18n()
@@ -22,6 +23,9 @@ const desktop = useDesktop()
     </SettingsSection>
     <SettingsSection id="appearance" :title="t('settings.appearance.title')" :description="t('settings.appearance.description')">
       <AppearanceSettings />
+    </SettingsSection>
+    <SettingsSection id="language" :title="t('settings.language.title')" :description="t('settings.language.description')">
+      <LanguageSettings />
     </SettingsSection>
     <SettingsSection v-if="desktop.available" id="computer" :title="t('settings.computer.title')" :description="t('settings.computer.description')">
       <DesktopOptions />

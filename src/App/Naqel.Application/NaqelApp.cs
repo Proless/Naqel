@@ -217,6 +217,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "design", settings.Design, secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "scheme", settings.Scheme.ToString(), secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "language", settings.Language, secret: false, cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
             if (!_settings.PluginSources.SequenceEqual(settings.PluginSources, StringComparer.Ordinal))
@@ -347,6 +348,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         if (values.TryGetValue("scheme", out var scheme) && Enum.TryParse<ColorScheme>(scheme, out var colorScheme) && Enum.IsDefined(colorScheme))
         {
             settings = settings with { Scheme = colorScheme };
+        }
+        if (values.TryGetValue("language", out var language) && SettingsOperations.IsLanguageTag(language))
+        {
+            settings = settings with { Language = language };
         }
         return settings;
     }

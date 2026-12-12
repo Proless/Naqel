@@ -79,7 +79,7 @@ public sealed class ContractJsonTests
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
             new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [EngineFact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
-            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = ["feed"], Design = "plain", Scheme = ColorScheme.Dark } }
+            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = ["feed"], Design = "plain", Scheme = ColorScheme.Dark, Language = "ar" } }
         ];
 
         var back = events.Select(RoundTrip).ToList();

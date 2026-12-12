@@ -1,3 +1,4 @@
+import { en as nuxtEn } from '@nuxt/ui/locale'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { createI18n, type MessageCompiler, type MessageContext } from 'vue-i18n'
 import en from '../locales/en.json'
@@ -7,10 +8,12 @@ import en from '../locales/en.json'
  * source and the fallback; a message missing from another language shows in English.
  */
 export const languages = {
-  en: { name: 'English', dir: 'ltr' },
+  // Each by its own name, which way it writes, and Nuxt UI's words for its components in it
+  en: { name: 'English', dir: 'ltr', ui: nuxtEn },
 } as const
 
 export type Language = keyof typeof languages
+export const spoken = Object.keys(languages) as Language[]
 export type Messages = typeof en
 
 // Pseudo-localization, for the browser tests (e2e/pseudo.spec.ts): with naqel-pseudo set in this browser, every message

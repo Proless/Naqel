@@ -1897,6 +1897,13 @@
           "scheme": {
             "description": "Whether the UI is light, dark, or as the system it's shown on is.",
             "$ref": "#/components/schemas/ColorScheme"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language the UI speaks, as a language tag such as `en` or `ar`, or `null` for the language of\nthe browser or system it's shown on. The UI knows its languages; one it doesn't speak falls back as the\nbrowser's does."
           }
         },
         "description": "Naqel's own settings."

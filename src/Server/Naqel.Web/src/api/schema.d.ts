@@ -1011,6 +1011,12 @@ export interface components {
             design?: string;
             /** @description Whether the UI is light, dark, or as the system it's shown on is. */
             scheme?: components["schemas"]["ColorScheme"];
+            /**
+             * @description The language the UI speaks, as a language tag such as `en` or `ar`, or `null` for the language of
+             *     the browser or system it's shown on. The UI knows its languages; one it doesn't speak falls back as the
+             *     browser's does.
+             */
+            language?: null | string;
         };
         /** @description A new API key, with the key itself, which is shown only this once. */
         NewApiKey: {

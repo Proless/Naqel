@@ -621,6 +621,13 @@
       "needed": "This is needed.",
       "wholeNumber": "Type a whole number.",
       "chooseOne": "Choose one of the values."
+    },
+    "language": {
+      "title": "Language",
+      "description": "The language Naqel speaks, the same wherever it's shown.",
+      "label": "Language",
+      "browser": "As the browser ({language})",
+      "failed": "Couldn't change it"
     }
   },
   "about": {

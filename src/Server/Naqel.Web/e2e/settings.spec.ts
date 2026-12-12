@@ -111,6 +111,31 @@ test.describe('the appearance', () => {
   })
 })
 
+// NFR-USA-07 (ADR-0027): the language, chosen once for every browser, or the browser's
+test.describe('the language', () => {
+  test.use({ baseURL: servers.actions, locale: 'de-DE' })
+  test.afterEach(({ request }) => setAppearance(request, { language: null }))
+
+  test("is the browser's until one is chosen, which every browser then speaks", async ({ page, browser, request }) => {
+    await page.goto('/settings')
+    const field = page.getByTestId('language')
+    // German isn't spoken yet, so a German browser gets English
+    await expect(field.getByRole('combobox')).toHaveText('As the browser (English)')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+
+    await field.getByRole('combobox').click()
+    await page.getByRole('option', { name: 'English', exact: true }).click()
+
+    await expect.poll(async () => ((await (await request.get('/api/v1/settings')).json()) as { language: string | null }).language).toBe('en')
+    const other = await browser.newPage({ locale: 'ar-EG', baseURL: servers.actions })
+    await other.goto('/settings')
+    await expect(other.getByTestId('language').getByRole('combobox')).toHaveText('English')
+    await expect(other.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(other.locator('html')).toHaveAttribute('dir', 'ltr')
+    await other.close()
+  })
+})
+
 test.describe("a password from the server's configuration", () => {
   test.use({ baseURL: servers.protected })
 

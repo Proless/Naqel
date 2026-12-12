@@ -15,6 +15,12 @@
         var dark = last && last.scheme === 'Dark' || ((!last || last.scheme === 'System') && matchMedia('(prefers-color-scheme: dark)').matches)
         if (dark) document.documentElement.classList.add('dark')
       } catch (e) {}
+      // The language and its direction too, as this browser spoke it last (src/composables/useLanguage.ts)
+      try {
+        var spoke = JSON.parse(localStorage.getItem('naqel-language') || 'null')
+        if (spoke && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(spoke.language)) document.documentElement.lang = spoke.language
+        if (spoke && (spoke.dir === 'rtl' || spoke.dir === 'ltr')) document.documentElement.dir = spoke.dir
+      } catch (e) {}
     </script>
   </head>
   <body>

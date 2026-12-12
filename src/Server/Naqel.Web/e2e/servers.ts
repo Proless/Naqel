@@ -49,8 +49,11 @@ export async function feedOnly(request: import('@playwright/test').APIRequestCon
   }
 }
 
-/** Naqel's design and scheme on a server, as Settings changes them; a test that changes them puts them back after. */
-export async function setAppearance(request: import('@playwright/test').APIRequestContext, appearance: { design?: string; scheme?: string }): Promise<void> {
+/** Naqel's design, scheme and language on a server, as Settings changes them; a test that changes them puts them back after. */
+export async function setAppearance(
+  request: import('@playwright/test').APIRequestContext,
+  appearance: { design?: string; scheme?: string; language?: string | null },
+): Promise<void> {
   const settings = (await (await request.get('/api/v1/settings')).json()) as Record<string, unknown>
   const changed = await request.put('/api/v1/settings', { data: { ...settings, ...appearance } })
   if (!changed.ok()) {
