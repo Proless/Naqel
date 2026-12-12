@@ -504,5 +504,178 @@
     },
     "signOutTitle": "Sign out of {name}?",
     "signOutDescription": "Naqel forgets this account and its credentials. Its plugin can't use it until you sign in again."
+  },
+  "access": {
+    "password": {
+      "title": "Password",
+      "description": "Who may use the server: anyone who reaches it, or only who signs in.",
+      "fromConfiguration": "The server has a password from its configuration.",
+      "fromConfigurationMore": "It's changed where it's set, such as {variable}, and the server started again.",
+      "set": "The server has a password.",
+      "setMore": "The web UI and apps sign in with it, or with an API key.",
+      "none": "The server has no password.",
+      "noneMore": "Anyone who can reach it can use it.",
+      "remove": "Remove password",
+      "change": "Change password",
+      "setPassword": "Set password",
+      "removeTitle": "Remove the password?",
+      "removeDescription": "Anyone who can reach the server can use it then, without signing in or an API key.",
+      "current": "Current password",
+      "typeCurrent": "Type the password the server has now.",
+      "removed": "The server has no password now",
+      "removedDescription": "Anyone who can reach it can use it.",
+      "show": "Show password",
+      "hide": "Hide password"
+    },
+    "setPassword": {
+      "changeTitle": "Change the password",
+      "setTitle": "Set a password",
+      "changeDescription": "Browsers signed in with the current one sign in again; this one stays signed in. API keys keep working.",
+      "setDescription": "From now on, the web UI, the desktop app and other apps need it, or one of the server's API keys.",
+      "current": "Current password",
+      "newPassword": "New password",
+      "password": "Password",
+      "newAgain": "New password again",
+      "again": "Password again",
+      "atLeast": "At least {count, plural, one {# character} other {# characters}}.",
+      "useAtLeast": "Use at least {count, plural, one {# character} other {# characters}}.",
+      "notSame": "The two passwords aren't the same.",
+      "wrongCurrent": "That isn't the password the server has now.",
+      "changed": "Password changed",
+      "changedDescription": "Other browsers sign in again with the new one; API keys keep working.",
+      "nowSet": "The server has a password now",
+      "nowSetDescription": "Apps sign in with it, or with an API key.",
+      "change": "Change password",
+      "set": "Set password"
+    },
+    "banner": {
+      "title": "This server has no password.",
+      "description": "Anyone who can reach it can use it. Set one before it can be reached from outside a network you trust.",
+      "set": "Set password"
+    },
+    "keys": {
+      "title": "API keys",
+      "description": "For apps and scripts, such as the desktop app connected to this server.",
+      "nameMissing": "Say what uses it, such as an app or a script.",
+      "copied": "Key copied",
+      "listFailed": "Couldn't list the API keys",
+      "loading": "Loading API keys",
+      "none": "No API keys yet.",
+      "noneWithoutPassword": "Apps need one only once the server has a password.",
+      "made": "Made {date}",
+      "remove": "Remove {name}",
+      "new": "New API key",
+      "copyNow": "Copy the key now",
+      "copyNowDescription": "It isn't shown again. Give it to the app, which sends it as Authorization: Bearer.",
+      "newDescription": "For an app or a script, so it can use the server without the password.",
+      "theKey": "The new key",
+      "copy": "Copy",
+      "name": "Name",
+      "nameHelp": "What uses it, such as the desktop app on a laptop.",
+      "done": "Done",
+      "make": "Make key",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "What uses it can't use the server any more, at once.",
+      "removeKey": "Remove key"
+    }
+  },
+  "settings": {
+    "transfers": {
+      "title": "Transfers",
+      "description": "How many run at once, how fast, and where downloads go when nothing says.",
+      "loading": "Loading settings",
+      "atOnce": "Transfers at once",
+      "atOnceHelp": "How many transfer at the same time; the others wait.",
+      "connections": "Connections per transfer",
+      "connectionsHelp": "Unless a transfer says otherwise.",
+      "speedLimit": "Speed limit",
+      "speedLimitHelp": "KB/s for all transfers together; empty for none.",
+      "none": "None",
+      "defaultLocation": "Default location",
+      "defaultLocationHelp": "Where a download goes when it's added without one, such as through the API.",
+      "noDefault": "None: each download says where it goes",
+      "newLocation": "New location…",
+      "handOver": "Continue files another engine takes",
+      "handOverDescription": "A torrent file that finishes downloading continues as a torrent, into the same location. The file stays.",
+      "undo": "Undo changes",
+      "save": "Save",
+      "saved": "Settings saved",
+      "atLeastOne": "At least 1.",
+      "wholeKBs": "A whole number of KB/s, or empty for none."
+    },
+    "appearance": {
+      "title": "Appearance",
+      "description": "The design Naqel is drawn in, and whether it's light or dark, the same wherever it's shown."
+    },
+    "computer": {
+      "title": "This computer",
+      "description": "The desktop app's own options, which belong to this computer.",
+      "startWithSystem": "Start with the system",
+      "startsInTray": "Naqel starts in the tray when you sign in.",
+      "cantStart": "This system can't start Naqel when you sign in.",
+      "openTorrents": "Open magnet links and torrent files with Naqel",
+      "comeToNew": "They come to New.",
+      "cantOpen": "This system can't open them with Naqel."
+    },
+    "field": {
+      "needed": "This is needed.",
+      "wholeNumber": "Type a whole number.",
+      "chooseOne": "Choose one of the values."
+    }
+  },
+  "about": {
+    "naqel": {
+      "title": "Naqel",
+      "description": "A download and upload manager, as a desktop app and as a server."
+    },
+    "version": "Version",
+    "runsAs": "Runs as",
+    "asDesktop": "The desktop app, on this computer",
+    "asServer": "A Naqel Server",
+    "files": "Files",
+    "filesAnywhere": "Reads and saves them anywhere on this computer",
+    "filesLocations": "Only through its locations",
+    "contracts": "API contracts",
+    "contract": "v{version, number}",
+    "links": {
+      "title": "Links",
+      "description": "Open in your browser.",
+      "source": "Source code",
+      "sourceDescription": "On GitHub",
+      "problem": "Report a problem",
+      "problemDescription": "Issues on GitHub",
+      "docs": "Documentation",
+      "docsDescription": "Guides, architecture and decisions",
+      "licence": "Licence",
+      "licenceDescription": "MIT"
+    },
+    "libraries": {
+      "title": "Libraries",
+      "description": "The open-source libraries Naqel is built on, with their licences. Thank you.",
+      "web": "The web UI",
+      "app": "The app",
+      "server": "The server",
+      "desktop": "The desktop app"
+    }
+  },
+  "questions": {
+    "for": "For {name}",
+    "image": "The image to read, such as a captcha",
+    "fromPage": "When you're done, paste what the page gave you",
+    "answer": "Answer",
+    "chooseOne": "Choose one",
+    "typeOrChoose": "Type or choose an answer, or decline.",
+    "later": "Later",
+    "no": "No",
+    "decline": "Decline",
+    "yes": "Yes",
+    "send": "Answer",
+    "alreadyAnswered": "That question was already answered"
+  },
+  "errors": {
+    "tooMany": "Too many tries; wait a minute and try again",
+    "serverAnswered": "The server answered {status, number} {text}",
+    "desktopOnly": "Only the desktop app can do this",
+    "connectionClosed": "The connection closed"
   }
 }

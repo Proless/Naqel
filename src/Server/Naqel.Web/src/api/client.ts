@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from 'openapi-fetch'
+import { t } from '../i18n'
 import type { components, paths } from './schema'
 
 type Schemas = components['schemas']
@@ -48,10 +49,10 @@ export class NaqelError extends Error {
 /** Turns an answer that isn't a success into a NaqelError, from the server's problem details where it has them. */
 export async function errorOf(response: Response): Promise<NaqelError> {
   if (response.status === 429) {
-    return new NaqelError('TooManyRequests', 'Too many tries; wait a minute and try again', 429)
+    return new NaqelError('TooManyRequests', t('errors.tooMany'), 429)
   }
   let code: NaqelErrorCode = 'Failed'
-  let message = `The server answered ${response.status} ${response.statusText}`
+  let message = t('errors.serverAnswered', { status: response.status, text: response.statusText })
   try {
     const problem = (await response.clone().json()) as { code?: string; detail?: string }
     if (typeof problem.code === 'string') {

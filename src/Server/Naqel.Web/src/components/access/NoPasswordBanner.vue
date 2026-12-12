@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { ref } from 'vue'
 import SetPasswordDialog from './SetPasswordDialog.vue'
+
+const { t } = useI18n()
 
 // On every page while the server has no password; only setting one makes it go
 const setting = ref(false)
@@ -14,13 +17,11 @@ const setting = ref(false)
     orientation="horizontal"
     class="no-password"
     data-testid="no-password"
-    :actions="[{ label: 'Set password', color: 'neutral', variant: 'outline', size: 'md', onClick: () => (setting = true) }]"
+    :actions="[{ label: t('access.banner.set'), color: 'neutral', variant: 'outline', size: 'md', onClick: () => (setting = true) }]"
     :ui="{ title: 'text-(--color-text) font-semibold', description: 'text-(--color-text)', icon: 'text-(--color-warning-icon)' }"
   >
-    <template #title>This server has no password.</template>
-    <template #description>
-      Anyone who can reach it can use it. Set one before it can be reached from outside a network you trust.
-    </template>
+    <template #title>{{ t('access.banner.title') }}</template>
+    <template #description>{{ t('access.banner.description') }}</template>
   </UAlert>
   <SetPasswordDialog v-model:open="setting" />
 </template>
