@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// One thing in an ItemList: a tile with its icon, its name with badges beside it, lines about it below, and what can
-// be done with it on the right, which wraps below on a phone
+// One thing in an ItemList: a tile with its icon, in the design's marker shape, its name with badges beside it, lines
+// about it below, and what can be done with it on the right, which wraps below on a phone. A design decorates it as
+// part-list-row and part-list-tile.
 defineProps<{ icon: string; title: string; muted?: boolean }>()
 </script>
 
 <template>
-  <li class="item-row" :class="{ 'item-row--muted': muted }">
-    <span class="item-row__tile" aria-hidden="true"><UIcon :name="icon" /></span>
+  <li class="item-row part-list-row" :class="{ 'item-row--muted': muted }">
+    <span class="item-row__tile part-list-tile" aria-hidden="true"><UIcon :name="icon" /></span>
     <div class="item-row__main">
       <div class="item-row__head">
         <span class="item-row__title">{{ title }}</span>
@@ -37,7 +38,6 @@ defineProps<{ icon: string; title: string; muted?: boolean }>()
   width: var(--tile-lg);
   height: var(--tile-lg);
   flex: none;
-  /* A khatam: the eight-pointed star of two squares, as in the wordmark */
   clip-path: var(--marker-shape);
   background: var(--color-accent-soft);
   color: var(--color-accent-strong);
