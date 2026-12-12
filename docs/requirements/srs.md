@@ -107,8 +107,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LIB-07 | Uploads through sessions, such as Drive's or tus, should continue from what the server acknowledged (`ChunkedUploadTarget`). | Should | Done | `Naqel.Core.Tests` (Http) |
 | FR-LIB-08 | Drive-like storages should be one contract (`IStorage`) with ids and paths, and generic resolvers. | Should | Done | `Naqel.Core.Tests` (Storage) |
 | FR-LIB-09 | The speed limit and the number of connections should change while a transfer runs. | Should | Done | `Naqel.Core.Tests` (Transfers) |
-| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 12) | — |
-| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | Planned (phase 13) | — |
+| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 13) | — |
+| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | Planned (phase 14) | — |
 
 ### 3.2 Jobs and the queue
 
@@ -202,7 +202,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-SRV-09 | The events must accept an API key as `access_token` for browsers. | Should | Done | `AccessTests` |
 | FR-SRV-10 | The server must be available as a Docker image for linux/amd64 and linux/arm64 ([ADR-0013](../adr/0013-docker-image-for-linux.md)). | Must | Done | `smoke-test.sh`; CI |
 | FR-SRV-12 | An app with an API key must get links that sign a browser in once, within a minute, so its key never reaches a page ([ADR-0020](../adr/0020-desktop-connections-to-a-server.md)). | Must | Done | `AccessTests`, `DesktopServerTests` |
-| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 12): designed with the first plugin that signs in this way | — |
+| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 13): designed with the first plugin that signs in this way | — |
 
 ### 3.9 Client
 
@@ -242,8 +242,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ENG-05 | DHT, port forwarding (UPnP, NAT-PMP) and local peer discovery should be on, each a setting that can turn it off. | Should | Done | `BitTorrentPluginTests` |
 | FR-ENG-06 | The engines must be listed through the API, each with its title, what it can do and the plugin it comes from, with an event when they change. | Must | Done | `NaqelContractTests` (in-process and through `Naqel.Client`), `ContractJsonTests`, `ServerTests` |
 | FR-ENG-07 | Engines should say what matters about themselves and each job as facts the UIs show without code of their own, such as a torrent's peers and ratio, live ([ADR-0024](../adr/0024-a-page-per-engine-with-facts-as-data.md)). | Should | Done | `NaqelContractTests`, `ContractJsonTests`, `DatabaseTests`, `BitTorrentPluginTests` |
-| FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 14) | — |
-| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 13) | — |
+| FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 15) | — |
+| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 14) | — |
 
 ## 4. External interfaces
 
@@ -315,6 +315,9 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | NFR-USA-04 | Sizes and speeds must use decimal units (KB, MB, GB as 1000s) in the UI. | Must | Done | `format.test.ts` |
 | NFR-USA-05 | The web UI must be usable with the keyboard and a screen reader: visible focus, labelled controls and fields, progress with its values, live announcements of finished and failed downloads, and no sideways scrolling at 375px. | Must | Partial: built in; the guidelines' full accessibility checklist isn't audited yet | e2e (roles, labels, phone width) |
 | NFR-USA-06 | The web UI must follow the [UI design guidelines](../guides/ui-design.md): one accent, colour only for state, every value from a design token ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)), in the Kufic ledger's look ([ADR-0025](../adr/0025-kufic-ledger-look-for-the-web-ui.md)). | Must | Done | review, e2e screenshots |
+| NFR-USA-07 | The UI should be in English, Arabic and German, the language chosen in Naqel's settings or the browser's, every message from a catalog with CLDR plurals and numbers, dates and sizes formatted for the language; plugins' words too, where they bring them. | Should | Planned (phase 12) | — |
+| NFR-USA-08 | The UI must lay out right to left in a right-to-left language. | Should | Planned (phase 12) | — |
+| NFR-USA-09 | The UI's words must follow the glossary (`docs/glossary.md`): one word for each thing, the same in every place. | Should | Planned (phase 12) | — |
 
 ### 5.7 Maintainability
 
