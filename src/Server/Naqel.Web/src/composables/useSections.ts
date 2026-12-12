@@ -31,7 +31,7 @@ export function useSections() {
           count: transfers.counts.active,
           busy: transfers.activity.transferring,
           children: engines.all.map((engine) => ({
-            label: engine.title,
+            label: engines.titleOf(engine.name),
             icon: engineIcon(engine.name),
             to: `/transfers/${engine.name}`,
             count: transfers.all.filter((job) => job.engine === engine.name && matches('active', job.state)).length,

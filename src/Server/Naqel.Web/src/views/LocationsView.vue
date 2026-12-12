@@ -36,7 +36,7 @@ onMounted(load)
 const subtitle = computed(() =>
   locations.loaded && locations.all.length > 0 ? t('locations.count', { count: locations.all.length }) : undefined,
 )
-const kindTitle = (kind: string) => locations.kinds.find((each) => each.kind === kind)?.title ?? kind
+const kindTitle = (kind: string) => locations.titleOf(kind)
 const modeText = (location: LocationInfo) => (writeModes.some((mode) => mode.value === location.mode) ? t(`locations.modes.${location.mode}.phrase`) : location.mode)
 
 const adding = ref(false)

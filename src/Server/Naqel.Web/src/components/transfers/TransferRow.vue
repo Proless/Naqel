@@ -10,6 +10,8 @@ import StatusMarker from '../common/StatusMarker.vue'
 import { canPause, canResume } from '../../lib/actions'
 import { direction, ways } from '../../lib/jobs'
 import { factsLine } from '../../lib/facts'
+import { useEngines } from '../../stores/engines'
+import { keyed } from '../../i18n/words'
 import {
   absoluteTime,
   bytes,
@@ -45,7 +47,13 @@ const { t } = useI18n()
 const { dir } = useLanguage()
 const name = computed(() => jobName(props.job))
 // What its engine says about it, such as a torrent's peers, after what it's doing (ADR-0024)
-const facts = computed(() => factsLine(props.job.progress.facts))
+const engines = useEngines()
+const pluginId = computed(() => engines.pluginOf(props.job.engine))
+const facts = computed(() => factsLine(props.job.progress.facts, pluginId.value))
+// Why it failed, in the words of the plugin whose engine ran it, where they name it (ADR-0028)
+const failure = computed(() =>
+  props.job.error ? keyed(pluginId.value, props.job.error.key, props.job.error.message, props.job.error.arguments) : t('transfers.row.failedWithoutWhy'),
+)
 const way = computed(() => ways[direction(props.job)])
 const progress = computed(() => props.job.progress)
 const state = computed(() => props.job.state)
@@ -174,12 +182,12 @@ function onClick(event: MouseEvent): void {
         </UTooltip>
         <StatusMarker :tone="tone" :label="stateText(state)" :turning="tone === 'accent'" size="sm" />
         <p v-if="compact" class="row__meta row__meta--inline tabular" :class="{ 'row__meta--error': state === 'Failed' }">
-          {{ state === 'Failed' ? (job.error?.message ?? t('transfers.row.failedWithoutWhy')) : meta }}
+          {{ state === 'Failed' ? failure : meta }}
         </p>
       </div>
       <template v-if="!compact">
         <p class="row__meta tabular" :class="{ 'row__meta--error': state === 'Failed' }">
-          <template v-if="state === 'Failed'">{{ job.error?.message ?? t('transfers.row.failedWithoutWhy') }}</template>
+          <template v-if="state === 'Failed'">{{ failure }}</template>
           <template v-else>{{ meta }}<template v-if="facts"> · {{ facts }}</template></template>
           <template v-if="state === 'Completed' && completed">
             · {{ t('transfers.row.completed') }}

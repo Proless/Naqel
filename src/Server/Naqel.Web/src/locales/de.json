@@ -744,5 +744,23 @@
       "keyName": "Ein API-Schlüssel braucht einen Namen mit bis zu 100 Zeichen, etwa die App, die ihn verwendet",
       "keyNotFound": "Es gibt keinen API-Schlüssel {id}"
     }
+  },
+  "builtIn": {
+    "engines": {
+      "naqel": {
+        "title": "Direkt"
+      }
+    },
+    "storageKinds": {
+      "folder": {
+        "title": "Ordner",
+        "settings": {
+          "path": {
+            "title": "Ordner",
+            "description": "Der vollständige Pfad des Ordners auf diesem Computer"
+          }
+        }
+      }
+    }
   }
 }

@@ -15,6 +15,7 @@ import PluginSettings from '../components/plugins/PluginSettings.vue'
 import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
 import { useServer } from '../stores/server'
+import { word } from '../i18n/words'
 
 // The plugins: those installed, with their settings, turned off and on, the catalog that installs more, and the
 // plugin sources it searches. Everything takes effect at once; a plugin a running transfer uses can't be taken away
@@ -110,7 +111,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
           <span v-if="plugin.version" class="tabular version">{{ plugin.version }}</span>
           <UBadge v-if="pluginBadge(plugin)" :color="pluginBadge(plugin)!.color" variant="soft" class="rounded-full">{{ pluginBadge(plugin)!.label }}</UBadge>
         </template>
-        <span v-if="plugin.description">{{ plugin.description }}</span>
+        <span v-if="plugin.description">{{ word(plugin.id, 'description', plugin.description) }}</span>
         <!-- One waiting to install is known only by its id until it loads -->
         <span v-if="plugin.id !== plugin.name || plugin.authors">
           <bdi v-if="plugin.id !== plugin.name">{{ plugin.id }}</bdi><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">{{ t('plugins.by', { authors: plugin.authors }) }}</template>

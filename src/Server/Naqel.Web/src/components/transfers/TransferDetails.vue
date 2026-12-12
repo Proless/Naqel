@@ -12,7 +12,8 @@ import { useTransfers } from '../../stores/transfers'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
-import { factValue } from '../../lib/facts'
+import { factTitle, factValue } from '../../lib/facts'
+import { keyed } from '../../i18n/words'
 
 // A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
 const open = defineModel<boolean>('open', { default: false })
@@ -104,7 +105,7 @@ async function copy(): Promise<void> {
             :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
             :label="name"
           />
-          <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="job.error.message" :description="t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })" />
+          <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="keyed(engines.pluginOf(job.engine), job.error.key, job.error.message, job.error.arguments)" :description="t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })" />
           <UAlert
             v-if="job.data.handOverProblem"
             color="warning"
@@ -136,8 +137,8 @@ async function copy(): Promise<void> {
           <dd>{{ engines.titleOf(job.engine) }}</dd>
           <!-- What its engine says about it, such as a torrent's peers and ratio (ADR-0024) -->
           <template v-for="fact in job.progress.facts" :key="fact.key">
-            <dt>{{ fact.title }}</dt>
-            <dd class="tabular" :data-fact="fact.key">{{ factValue(fact) }}</dd>
+            <dt>{{ factTitle(fact, engines.pluginOf(job.engine)) }}</dt>
+            <dd class="tabular" :data-fact="fact.key">{{ factValue(fact, engines.pluginOf(job.engine)) }}</dd>
           </template>
           <template
             v-for="link in [

@@ -1,6 +1,7 @@
 import type { Complete } from '../api/client'
 import { t } from '../i18n'
 import type { components } from '../api/schema'
+import { wordSetting } from '../i18n/words'
 
 export type LocationInfo = Complete<components['schemas']['LocationInfo']>
 export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
@@ -41,9 +42,9 @@ export function locationNameError(name: string, existing: readonly { name: strin
 
 /** A location's settings to show, such as its folder, by their titles where its kind has them. */
 export function describeSettings(location: LocationInfo, kinds: readonly StorageKindInfo[]): { title: string; value: string }[] {
-  const definitions = kinds.find((kind) => kind.kind === location.kind)?.settings ?? []
-  return Object.entries(location.settings).map(([key, value]) => ({
-    title: definitions.find((definition) => definition.key === key)?.title ?? key,
-    value,
-  }))
+  const kind = kinds.find((each) => each.kind === location.kind)
+  return Object.entries(location.settings).map(([key, value]) => {
+    const definition = kind?.settings.find((each) => each.key === key)
+    return { title: definition ? wordSetting(definition, kind!.pluginId, `storageKinds.${kind!.kind}.settings`).title : key, value }
+  })
 }

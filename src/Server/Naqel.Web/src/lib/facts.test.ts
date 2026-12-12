@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { engineIcon, factsLine, factValue, type EngineFact } from './facts'
+import { pluginWords } from '../i18n/words'
+import { engineIcon, factsLine, factTitle, factValue, type EngineFact } from './facts'
 
 // Numbers as the machine's language writes them, as the UI's are
 const decimal = (value: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value)
@@ -20,10 +21,24 @@ describe("an engine's facts", () => {
 
   it('show the first few in a row, in the order the engine gives them', () => {
     const facts = [fact('Count', 4, 'Seeds'), fact('Count', 12, 'Peers'), fact('Ratio', 0.42, 'Ratio'), fact('Bytes', 1e6, 'Uploaded')]
-    expect(factsLine(facts)).toBe(`Seeds 4 · Peers 12 · Ratio ${twoPlaces(0.42)}`)
-    expect(factsLine(facts, 1)).toBe('Seeds 4')
-    expect(factsLine([])).toBe('')
-    expect(factsLine(undefined)).toBe('')
+    expect(factsLine(facts, null)).toBe(`Seeds 4 · Peers 12 · Ratio ${twoPlaces(0.42)}`)
+    expect(factsLine(facts, null, 1)).toBe('Seeds 4')
+    expect(factsLine([], null)).toBe('')
+    expect(factsLine(undefined, null)).toBe('')
+  })
+
+  it("are in their plugin's words where it has them, and in its English where not (ADR-0028)", () => {
+    pluginWords.value = { torrents: { 'facts.Seeds.title': 'Seeds!', 'facts.State.values.Off': 'Not on' } }
+    try {
+      const facts = [fact('Count', 4, 'Seeds'), fact('Count', 12, 'Peers')]
+      expect(factsLine(facts, 'torrents')).toBe('Seeds! 4 · Peers 12')
+      expect(factsLine(facts, 'someone-else')).toBe('Seeds 4 · Peers 12')
+      expect(factTitle(fact('Text', 'Off', 'State'), 'torrents')).toBe('State')
+      expect(factValue(fact('Text', 'Off', 'State'), 'torrents')).toBe('Not on')
+      expect(factValue(fact('Text', 'On', 'State'), 'torrents')).toBe('On')
+    } finally {
+      pluginWords.value = {}
+    }
   })
 
   it("give each engine Naqel knows its icon, and one to the others", () => {
