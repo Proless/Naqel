@@ -1,5 +1,5 @@
 import type { components } from '../api/schema'
-import { currentLocale } from '../i18n'
+import { currentLocale, inLine } from '../i18n'
 import { bytes, rate } from './format'
 
 export type EngineFact = components['schemas']['EngineFact']
@@ -27,10 +27,7 @@ export function factValue(fact: EngineFact): string {
 
 /** The first few facts in a line, as a row shows them: "Seeds 4 · Peers 12 · Ratio 0.42". */
 export function factsLine(facts: readonly EngineFact[] | undefined, most = 3): string {
-  return (facts ?? [])
-    .slice(0, most)
-    .map((fact) => `${fact.title} ${factValue(fact)}`)
-    .join(' · ')
+  return inLine(...(facts ?? []).slice(0, most).map((fact) => `${fact.title} ${factValue(fact)}`))
 }
 
 /** An engine's icon: those of the engines Naqel knows, and one for the others, as icons are bundled with the UI. */

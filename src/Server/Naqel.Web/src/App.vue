@@ -7,13 +7,13 @@ import { applyLanguage } from './composables/useLanguage'
 
 const route = useRoute()
 applyAppearance()
-const { ui } = applyLanguage()
+const { ui, dir } = applyLanguage()
 usePageTitle()
 </script>
 
 <template>
-  <!-- Toasts at the bottom right, three at most; tooltips after 400 ms -->
-  <UApp :toaster="{ position: 'bottom-right', max: 3 }" :tooltip="{ delayDuration: 400 }" :locale="ui">
+  <!-- Toasts at the bottom of the line's end, right or left, three at most; tooltips after 400 ms -->
+  <UApp :toaster="{ position: dir === 'rtl' ? 'bottom-left' : 'bottom-right', max: 3 }" :tooltip="{ delayDuration: 400 }" :locale="ui">
     <!-- Nothing until the first route is known, so the layout doesn't flash before signing in -->
     <template v-if="!route.name" />
     <RouterView v-else-if="route.meta.bare" />

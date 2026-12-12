@@ -3,6 +3,7 @@ import { direction, ways } from '../../lib/jobs'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useLanguage } from '../../composables/useLanguage'
 import { NaqelError, type JobInfo } from '../../api/client'
 import { canPause, canResume } from '../../lib/actions'
 import { copyText } from '../../lib/clipboard'
@@ -21,6 +22,7 @@ const transfers = useTransfers()
 const engines = useEngines()
 const toast = useToast()
 const { t } = useI18n()
+const { dir } = useLanguage()
 
 const speed = ref<number | null>(null)
 const connections = ref<number | null>(null)
@@ -77,7 +79,7 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="name" :description="job ? stateText(job.state) : undefined" :ui="{ content: 'sm:max-w-lg' }">
+  <USlideover v-model:open="open" :title="name" :description="job ? stateText(job.state) : undefined" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-lg' }">
     <template #body>
       <div v-if="job" class="details" data-testid="details">
         <section class="details__section">
@@ -119,11 +121,11 @@ async function copy(): Promise<void> {
           <dd>{{ ways[direction(job)].label }}</dd>
           <dt>{{ t('transfers.details.from') }}</dt>
           <dd class="details__link">
-            <span class="numeric">{{ job.reference }}</span>
+            <bdi class="numeric">{{ job.reference }}</bdi>
             <AppButton kind="quiet" icon="i-lucide-copy" size="xs" :aria-label="t('transfers.details.copyLink')" @click="copy" />
           </dd>
           <dt>{{ t('transfers.details.to') }}</dt>
-          <dd class="numeric">{{ job.destination }}</dd>
+          <dd><bdi class="numeric">{{ job.destination }}</bdi></dd>
           <dt>{{ t('transfers.details.added') }}</dt>
           <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
           <template v-if="job.completed">
@@ -173,7 +175,7 @@ async function copy(): Promise<void> {
           <h3 class="details__heading">{{ t('transfers.details.labels') }}</h3>
           <!-- Not a form: Enter adds a label to the field, and only Save saves them -->
           <div class="details__row">
-            <UInputTags v-model="labels" :placeholder="t('transfers.details.addLabel')" :aria-label="t('transfers.details.labels')" class="flex-1" />
+            <UInputTags v-model="labels" dir="auto" :placeholder="t('transfers.details.addLabel')" :aria-label="t('transfers.details.labels')" class="flex-1" />
             <AppButton kind="secondary" :loading="saving === 'labels'" @click="save('labels')">{{ t('transfers.details.save') }}</AppButton>
           </div>
         </section>
@@ -183,7 +185,7 @@ async function copy(): Promise<void> {
           <ul class="details__files">
             <li v-for="file in job.progress.files" :key="file.path + file.name" class="details__file">
               <div class="details__file-head">
-                <span class="details__file-name">{{ file.path ? `${file.path}/${file.name}` : file.name }}</span>
+                <bdi class="details__file-name">{{ file.path ? `${file.path}/${file.name}` : file.name }}</bdi>
                 <span class="tabular details__muted">{{ file.length === null ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
               </div>
               <ProgressLine

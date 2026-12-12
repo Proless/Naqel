@@ -268,6 +268,16 @@ Use a 4px base scale. Only these values are allowed:
 
 Make touch targets at least 40×40px (44px on mobile).
 
+### Right to left
+
+In a language written right to left, such as Arabic, the whole layout mirrors (`<html dir="rtl">`, set with the language, ADR-0027): the side bar on the right, a row's number at its right, progress filling from the right, a side panel opening on the left.
+
+- **Sides are the start and the end of a line,** never left and right: `margin-inline-start`, `padding-inline`, `inset-inline-end`, `border-inline-start`, `text-align: start`. Stylelint fails on `margin-left`, `left`, `text-align: right` and the like in a component. A design's own drawing that CSS can't turn (a gradient's direction, a background's position) gets a rule under `:root[data-design='<id>'][dir='rtl']`.
+- **A Nuxt UI component that takes a side** takes it from the language's direction: a slideover opens at the end (`side` by `useLanguage().dir`), the toasts at the bottom end.
+- **Icons that point the way a line reads mirror;** those that show a thing in the world don't. An arrow through a door (`log-in`, `log-out`) mirrors with `rtl:-scale-x-100`; an icon that names a side (`panel-right-open`) takes its other; download arrows, play and a clock's rotation stay as they are.
+- **Data keeps its own direction:** a link, a path or a name inside a line of the UI's words is isolated, so `location://downloads/` doesn't come out as `/location://downloads`. A message's text arguments are isolated for you; text in a template is `<bdi>`, and parts of a line joined by hand are `inLine(...)` from `src/i18n`. A field the user types data into (links, names, keys, searches) is `dir="auto"`.
+- **Vue's `:global()`** makes the whole selector global and drops what follows it, so `:global([dir='rtl']) .row` is `[dir='rtl']` alone; write `[dir='rtl'] .row`, whose scope goes on `.row` only. Stylelint fails on `:global`.
+
 ---
 
 ## 4. Components
@@ -647,5 +657,6 @@ export function useShortcuts(actions: {
 - [ ] Empty, loading, error states designed?
 - [ ] Works with keyboard only, focus visible?
 - [ ] Works at 375px width?
+- [ ] Mirrors right to left: sides by start and end, links and paths kept whole?
 - [ ] Numbers use tabular figures and consistent units?
 - [ ] Copy is short, specific, sentence case?

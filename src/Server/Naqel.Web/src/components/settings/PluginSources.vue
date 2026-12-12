@@ -50,6 +50,7 @@ async function save(): Promise<void> {
   <form v-else class="form" novalidate @submit.prevent="save">
     <UFormField :label="t('plugins.sources.label')" :help="t('plugins.sources.help')">
       <UTextarea
+        dir="auto"
         v-model="text"
         :rows="3"
         autoresize

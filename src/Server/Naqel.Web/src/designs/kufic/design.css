@@ -17,7 +17,7 @@
   content: '';
   width: var(--mark-lg);
   height: var(--line-thin);
-  margin-right: var(--space-1);
+  margin-inline-end: var(--space-1);
   background: var(--color-nav-accent);
 }
 :root[data-design='kufic'] .part-nav-group::after {
@@ -25,7 +25,7 @@
   position: absolute;
   top: calc(var(--space-2) + 0.5lh + var(--space-1));
   bottom: 0;
-  left: calc(var(--spacing) * 2.5 + var(--mark-lg) / 2);
+  inset-inline-start: calc(var(--spacing) * 2.5 + var(--mark-lg) / 2);
   width: var(--line-thin);
   background: var(--color-nav-border);
 }
@@ -125,7 +125,7 @@
   content: '';
   position: absolute;
   top: 50%;
-  right: calc(var(--mark-sm) / -2);
+  inset-inline-end: calc(var(--mark-sm) / -2);
   width: var(--mark-sm);
   height: var(--mark-sm);
   border-radius: var(--radius-full);
@@ -143,4 +143,39 @@
 /* A chapter of settings: its sheet headed by a rule in ink */
 :root[data-design='kufic'] .part-section-card {
   border-top: var(--line-medium) solid var(--color-text);
+}
+
+/*
+ * Right to left (ADR-0027): what's drawn at a measure from the start of a line, the side bar's rules and the ledger's
+ * margin, measures from the right; and the girih fades from the page's far corner, its top left
+ */
+:root[data-design='kufic'][dir='rtl'] .part-nav-item--grouped {
+  background-position: right var(--nav-group-rule) top 0;
+}
+:root[data-design='kufic'][dir='rtl'] .part-nav-item--parent {
+  background-position:
+    right var(--nav-group-rule) top 0,
+    right var(--nav-child-rule) bottom 0;
+}
+:root[data-design='kufic'][dir='rtl'] .part-nav-item--child {
+  background-position:
+    right var(--nav-group-rule) top 0,
+    right var(--nav-child-rule) top 0;
+}
+:root[data-design='kufic'][dir='rtl'] .part-page-ornament {
+  -webkit-mask-image: radial-gradient(circle at top left, black 0%, transparent 70%);
+  mask-image: radial-gradient(circle at top left, black 0%, transparent 70%);
+}
+:root[data-design='kufic'][dir='rtl'] .part-list--gutter .part-list__rows {
+  background-image: linear-gradient(
+    to left,
+    transparent calc(var(--list-gutter-width) - var(--space-1)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--space-1)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--line-thick)),
+    transparent calc(var(--list-gutter-width) - var(--line-thick)),
+    transparent calc(var(--list-gutter-width) - var(--line-thin)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--line-thin)),
+    var(--color-list-gutter) var(--list-gutter-width),
+    transparent var(--list-gutter-width)
+  );
 }

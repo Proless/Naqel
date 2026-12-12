@@ -102,12 +102,12 @@ const removeOpen = ref(false)
   >
     <template #body>
       <div v-if="made" class="made">
-        <UInput :model-value="made.key" readonly :aria-label="t('access.keys.theKey')" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" @focus="($event.target as HTMLInputElement).select()" />
+        <UInput :model-value="made.key" dir="auto" readonly :aria-label="t('access.keys.theKey')" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" @focus="($event.target as HTMLInputElement).select()" />
         <AppButton kind="secondary" icon="i-lucide-copy" @click="copy">{{ t('access.keys.copy') }}</AppButton>
       </div>
       <form v-else id="new-key" novalidate @submit.prevent="create">
         <UFormField :label="t('access.keys.name')" :help="t('access.keys.nameHelp')" :error="nameError ?? undefined">
-          <UInput v-model="name" class="w-full" autocomplete="off" autofocus />
+          <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus />
         </UFormField>
       </form>
     </template>
@@ -151,7 +151,8 @@ const removeOpen = ref(false)
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3) var(--space-2);
   border-bottom: var(--line-thin) solid var(--color-border);
 }
 .keys__key:last-child {

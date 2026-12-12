@@ -27,7 +27,8 @@ withDefaults(
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
-  padding: var(--space-0-5) var(--space-3) var(--space-0-5) var(--space-2);
+  padding-block: var(--space-0-5);
+  padding-inline: var(--space-2) var(--space-3);
   border: var(--line-thin) solid currentColor;
   border-radius: var(--radius-full);
   font-size: var(--text-xs);
@@ -37,7 +38,8 @@ withDefaults(
 .part-status--sm {
   flex: none;
   gap: var(--space-1);
-  padding: var(--space-px) var(--space-2) var(--space-px) var(--space-1-5);
+  padding-block: var(--space-px);
+  padding-inline: var(--space-1-5) var(--space-2);
   border-radius: var(--radius-sm);
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);

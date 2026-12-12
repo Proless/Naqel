@@ -44,6 +44,7 @@ function onDrop(event: DragEvent): void {
   >
     <UIcon name="i-lucide-feather" class="add-bar__icon" aria-hidden="true" />
     <input
+      dir="auto"
       v-model="text"
       class="add-bar__input"
       type="text"
@@ -62,9 +63,10 @@ function onDrop(event: DragEvent): void {
   align-items: center;
   gap: var(--space-3);
   margin-bottom: var(--space-5);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4) var(--space-2);
   border: var(--line-thin) solid var(--color-border);
-  border-left: var(--line-thick) solid var(--color-accent);
+  border-inline-start: var(--line-thick) solid var(--color-accent);
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-sm);

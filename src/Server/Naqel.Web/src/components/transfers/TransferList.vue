@@ -85,7 +85,7 @@ watch(
     </template>
     <footer v-if="loaded && jobs.length > 0" class="transfer-list__footer tabular">
       {{ t('transfers.list.shown', { shown: jobs.length, of }) }}<template v-if="destination">
-        · {{ t('transfers.list.savesTo') }} <span class="numeric">{{ destination }}</span></template
+        · {{ t('transfers.list.savesTo') }} <bdi class="numeric">{{ destination }}</bdi></template
       >
     </footer>
   </ListSheet>
@@ -97,7 +97,7 @@ watch(
   align-items: center;
   gap: var(--space-4);
   height: var(--row-height);
-  padding-right: var(--space-4);
+  padding-inline-end: var(--space-4);
   border-bottom: var(--line-thin) solid var(--color-list-rule);
 }
 .skeleton-row__margin {
@@ -114,7 +114,8 @@ watch(
   display: grid;
   grid-template-columns: var(--list-gutter-width) minmax(0, 1fr) var(--list-col-progress) var(--list-col-size);
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  padding-block: var(--space-2);
+  padding-inline: 0 var(--space-3);
   border-bottom: var(--line-thin) solid var(--color-border);
   color: var(--color-text-subtle);
 }
@@ -122,7 +123,7 @@ watch(
   text-align: center;
 }
 .transfer-list__head--value {
-  text-align: right;
+  text-align: end;
 }
 .transfer-list__footer {
   padding: var(--space-3) var(--space-4);
@@ -135,6 +136,11 @@ watch(
 .row-leave-to {
   opacity: 0;
   transform: translateX(calc(-1 * var(--reveal-offset)));
+}
+/* A line comes in from the start of the line, which is the right in right to left */
+[dir='rtl'] .row-enter-from,
+[dir='rtl'] .row-leave-to {
+  transform: translateX(var(--reveal-offset));
 }
 .row-enter-active,
 .row-leave-active {

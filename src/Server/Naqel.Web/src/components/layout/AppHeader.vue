@@ -37,7 +37,7 @@ const connection = computed(() => {
     <template #right>
       <span v-if="transfers.activity.running > 0" class="activity" data-testid="activity">
         <span class="activity__count tabular">{{ transfers.activity.running }}</span> {{ t('header.running', { count: transfers.activity.running }) }}<template v-if="transfers.activity.bytesPerSecond > 0">
-          · <span class="activity__rate numeric tabular">{{ rate(transfers.activity.bytesPerSecond) }}</span></template
+          · <bdi class="activity__rate numeric tabular">{{ rate(transfers.activity.bytesPerSecond) }}</bdi></template
         >
       </span>
       <StatusMarker
@@ -60,7 +60,7 @@ const connection = computed(() => {
         />
       </UTooltip>
       <UTooltip v-if="server.access?.passwordSet" :text="t('header.signOut')">
-        <AppButton kind="quiet" icon="i-lucide-log-out" :aria-label="t('header.signOut')" @click="server.signOut()" />
+        <AppButton kind="quiet" icon="i-lucide-log-out" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :aria-label="t('header.signOut')" @click="server.signOut()" />
       </UTooltip>
     </template>
   </UDashboardNavbar>
@@ -83,7 +83,7 @@ const connection = computed(() => {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-2);
-  margin-right: var(--space-3);
+  margin-inline-end: var(--space-3);
   color: var(--color-text-muted);
 }
 .activity__count {
@@ -97,7 +97,7 @@ const connection = computed(() => {
   font-weight: var(--weight-medium);
 }
 .connection {
-  margin-right: var(--space-1);
+  margin-inline-end: var(--space-1);
 }
 @media (max-width: 1023px) {
   .part-header__brand {
