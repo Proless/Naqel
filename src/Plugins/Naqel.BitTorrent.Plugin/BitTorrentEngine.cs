@@ -71,7 +71,7 @@ public sealed class BitTorrentEngine : ITransferEngine
                 EngineFact.TextOf("port", "Port", _options.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 _options.Dht
                     ? EngineFact.NumberOf("dht", "DHT nodes", FactKind.Count, engine.Dht.NodeCount)
-                    : EngineFact.TextOf("dht", "DHT", "Off")
+                    : EngineFact.TextOf("dht", "DHT nodes", "Off")
             ];
         }
     }

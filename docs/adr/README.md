@@ -49,3 +49,4 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0025](0025-kufic-ledger-look-for-the-web-ui.md) | The web UI looks like a Kufic ledger: parchment, lapis and copper, Kufi titles, a lapis spine and the transfers as a ledger | Accepted |
 | [0026](0026-designs-for-the-web-ui.md) | The web UI has designs to choose from, each in light and dark, built from tokens and CSS on shared components | Accepted |
 | [0027](0027-localization-and-a-glossary.md) | Naqel speaks English, Arabic and German, from ICU messages and one glossary | Accepted |
+| [0028](0028-plugins-words-by-convention.md) | Plugins' words come from their catalogs by keys their ids already give, and the desktop app's from MessageFormat.NET | Accepted |

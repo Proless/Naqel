@@ -330,6 +330,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/words/{language}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The loaded plugins' words in a language, by plugin id, each catalog's messages by key; a plugin without one isn't there. */
+        get: operations["PluginWords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plugins/{pluginId}/install": {
         parameters: {
             query?: never;
@@ -679,7 +696,8 @@ export interface components {
         /**
          * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
          *     UIs show as they show everything else (ADR-0024): its kind says how its value reads, so sizes and rates read the
-         *     same everywhere.
+         *     same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
+         *     `facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;` (ADR-0028).
          */
         EngineFact: {
             /** @description Its stable name, such as `peers` */
@@ -735,6 +753,11 @@ export interface components {
              * @description When it was asked
              */
             asked: string;
+            /**
+             * @description The id of the plugin whose catalogs word it (ADR-0028): for a question about a job, the plugin of the job's
+             *     engine; for one while signing in, the plugin of the service. `null` where neither is known.
+             */
+            pluginId?: null | string;
         };
         /**
          * @description What a plugin asks the user, which decides how the UIs show it.
@@ -762,6 +785,16 @@ export interface components {
             imageType?: null | string;
             /** @description The job it's about, if any; that job needs attention until the user answers. */
             jobId?: null | string;
+            /**
+             * @description Its message's key in the plugin's catalogs (ADR-0028), whose `&lt;key&gt;.title` and `&lt;key&gt;.message`
+             *     the UIs show in their language; string InteractionRequest.Title and string? InteractionRequest.Message are its English, shown where a
+             *     language has none. `null` shows the English everywhere.
+             */
+            key?: null | string;
+            /** @description The arguments of its messages, by name, as their English has them. */
+            arguments?: {
+                [key: string]: string;
+            };
         };
         IReadOnlySetOfstring: string[];
         /** @description Why a job failed, in the same terms as a failed transfer, whatever engine ran it. */
@@ -772,6 +805,16 @@ export interface components {
             message: string;
             /** @description Whether trying again later can succeed */
             isTransient: boolean;
+            /**
+             * @description Its message's key in the catalogs of the plugin whose engine ran the job (ADR-0028), which the UIs word in their
+             *     language; string JobError.Message is its English, shown where a language has none. `null` shows the English
+             *     everywhere.
+             */
+            key?: null | string;
+            /** @description The arguments of its message, by name, as its English has them. */
+            arguments?: {
+                [key: string]: string;
+            };
         };
         /** @description One file of a job, such as one file of a folder or of a torrent. */
         JobFile: {
@@ -1096,8 +1139,14 @@ export interface components {
             service: string;
             /** @description What the UIs call it */
             title: string;
+            /** @description The id of the plugin it comes from, whose catalogs word it (ADR-0028). */
+            pluginId?: null | string;
         };
-        /** @description One setting, described as data so both UIs can show it without code of the plugin's own. */
+        /**
+         * @description One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description
+         *     are English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind
+         *     of storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description` (ADR-0028).
+         */
         SettingDefinition: {
             /** @description The setting's stable key, such as `userAgent` */
             key: string;
@@ -1151,6 +1200,8 @@ export interface components {
             title: string;
             /** @description The settings a location of this kind needs */
             settings: components["schemas"]["SettingDefinition"][];
+            /** @description The id of the plugin it comes from, whose catalogs word it (ADR-0028), or `null` for Naqel's own. */
+            pluginId?: null | string;
         };
         /**
          * @description What went wrong in a transfer.
@@ -1640,6 +1691,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginPackage"][];
+                };
+            };
+        };
+    };
+    PluginWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: {
+                            [key: string]: string;
+                        };
+                    };
                 };
             };
         };

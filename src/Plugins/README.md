@@ -25,6 +25,7 @@ A plugin is a .NET 10 class library with:
 
 - a class implementing `INaqelPlugin`, whose `Register` adds what it offers to the `IPluginRegistry`;
 - `naqel-plugin.json`: its id, name, version, main assembly, and the plugin contract version it's built for;
-- a package tagged `naqel-plugin` and `naqel-contract-1`, with the manifest at its root and every assembly it needs, except `Naqel.Core` and `Naqel.Plugins`, in `plugin/`.
+- a package tagged `naqel-plugin` and `naqel-contract-1`, with the manifest at its root and every assembly it needs, except `Naqel.Core` and `Naqel.Plugins`, in `plugin/`;
+- optionally, its words in other languages than English: `locales/<language>.json`, packed into `plugin/locales/`, ICU MessageFormat nested by name, with keys from its ids, such as `settings.<key>.title` and `.description`, `facts.<key>.title`, `engines.<name>.title` and `description` ([ADR-0028](../../docs/adr/0028-plugins-words-by-convention.md)). Anything without a translation shows in its English.
 
 `Naqel.Http.Plugin`'s project shows how to pack that layout. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelplugins) describes loading, ordering, settings and trust.

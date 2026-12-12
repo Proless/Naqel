@@ -20,7 +20,8 @@ public interface ITransferEngine : IAsyncDisposable
     string Name { get; }
 
     /// <summary>
-    /// The engine's name, to show, such as <c>BitTorrent</c>; its <see cref="Name"/> unless it says another.
+    /// The engine's name, to show, such as <c>BitTorrent</c>; its <see cref="Name"/> unless it says another. Its English:
+    /// the plugin's catalogs word it as <c>engines.&lt;name&gt;.title</c> (ADR-0028).
     /// </summary>
     string Title => Name;
 

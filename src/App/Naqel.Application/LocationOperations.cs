@@ -12,7 +12,10 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         Task.FromResult<IReadOnlyList<LocationInfo>>([.. app.LocationEntries.Select(ToInfo)]);
 
     public Task<IReadOnlyList<StorageKindInfo>> ListKindsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<StorageKindInfo>>([.. app.PluginSet.StorageKinds.Select(kind => new StorageKindInfo(kind.Kind, kind.Title, kind.Settings))]);
+        Task.FromResult<IReadOnlyList<StorageKindInfo>>([.. app.PluginSet.StorageKinds.Select(kind => new StorageKindInfo(kind.Kind, kind.Title, kind.Settings)
+        {
+            PluginId = app.PluginIdOf(registrations => registrations.StorageKinds.Contains(kind))
+        })]);
 
     public Task<LocationInfo> AddAsync(AddLocationRequest request, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {

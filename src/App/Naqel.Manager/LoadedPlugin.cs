@@ -11,6 +11,7 @@ public sealed class LoadedPlugin
     {
         Manifest = manifest;
         Directory = directory;
+        Words = directory == null ? PluginWords.None : PluginWords.Read(directory);
         Settings = settings;
         Registrations = registrations;
         Context = context;
@@ -25,6 +26,11 @@ public sealed class LoadedPlugin
     /// Where it's installed, or <c>null</c> for what the host built in.
     /// </summary>
     public string? Directory { get; }
+
+    /// <summary>
+    /// Its words in the languages it brings, read as it loaded (ADR-0028).
+    /// </summary>
+    public PluginWords Words { get; }
 
     /// <summary>
     /// Its settings, as the user set them.

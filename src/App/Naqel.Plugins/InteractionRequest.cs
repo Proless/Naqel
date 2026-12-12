@@ -24,4 +24,14 @@ public sealed record InteractionRequest(InteractionKind Kind, string Title)
 
     /// <summary>The job it's about, if any; that job needs attention until the user answers.</summary>
     public string? JobId { get; init; }
+
+    /// <summary>
+    /// Its message's key in the plugin's catalogs (ADR-0028), whose <c>&lt;key&gt;.title</c> and <c>&lt;key&gt;.message</c>
+    /// the UIs show in their language; <see cref="Title"/> and <see cref="Message"/> are its English, shown where a
+    /// language has none. <c>null</c> shows the English everywhere.
+    /// </summary>
+    public string? Key { get; init; }
+
+    /// <summary>The arguments of its messages, by name, as their English has them.</summary>
+    public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
 }

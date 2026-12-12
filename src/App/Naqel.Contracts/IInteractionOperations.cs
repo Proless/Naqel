@@ -26,4 +26,11 @@ public interface IInteractionOperations
 /// <param name="Id">Its id, for answering it</param>
 /// <param name="Request">What's asked, and about which job</param>
 /// <param name="Asked">When it was asked</param>
-public sealed record InteractionInfo(string Id, InteractionRequest Request, DateTimeOffset Asked);
+public sealed record InteractionInfo(string Id, InteractionRequest Request, DateTimeOffset Asked)
+{
+    /// <summary>
+    /// The id of the plugin whose catalogs word it (ADR-0028): for a question about a job, the plugin of the job's
+    /// engine; for one while signing in, the plugin of the service. <c>null</c> where neither is known.
+    /// </summary>
+    public string? PluginId { get; init; }
+}

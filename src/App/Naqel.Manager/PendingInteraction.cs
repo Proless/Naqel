@@ -8,4 +8,8 @@ namespace Naqel.Manager;
 /// <param name="Id">Its id, to answer it with <see cref="Interactions.Answer"/></param>
 /// <param name="Request">What is asked</param>
 /// <param name="Asked">When it was asked</param>
-public sealed record PendingInteraction(string Id, InteractionRequest Request, DateTimeOffset Asked);
+public sealed record PendingInteraction(string Id, InteractionRequest Request, DateTimeOffset Asked)
+{
+    /// <summary>The service it's asked for while signing in, if it is.</summary>
+    public string? Service { get; init; }
+}

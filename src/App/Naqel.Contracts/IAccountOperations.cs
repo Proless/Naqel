@@ -36,4 +36,8 @@ public interface IAccountOperations
 /// </summary>
 /// <param name="Service">Its name, such as <c>dropbox</c></param>
 /// <param name="Title">What the UIs call it</param>
-public sealed record ServiceInfo(string Service, string Title);
+public sealed record ServiceInfo(string Service, string Title)
+{
+    /// <summary>The id of the plugin it comes from, whose catalogs word it (ADR-0028).</summary>
+    public string? PluginId { get; init; }
+}

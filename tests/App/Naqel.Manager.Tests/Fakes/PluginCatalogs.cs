@@ -1,0 +1,61 @@
+namespace Naqel.Manager.Tests.Fakes;
+
+/// <summary>
+/// What a plugin's catalogs word by ADR-0028's conventions, from what it registered: the keys each of its languages
+/// needs, and those it may have besides (its name and its engines' titles, which are often names that stay as they are).
+/// </summary>
+public static class PluginCatalogs
+{
+    /// <summary>
+    /// Fails unless the plugin brings every one of <paramref name="languages"/>, each with every key it needs and no
+    /// other than it may have. Facts come and go as the engine runs, so the test names them, with a text fact's values.
+    /// </summary>
+    public static void AssertComplete(LoadedPlugin plugin, string[] languages, params (string Key, string[] Values)[] facts)
+    {
+        ArgumentNullException.ThrowIfNull(plugin);
+        var needed = new HashSet<string>(StringComparer.Ordinal);
+        if (plugin.Manifest.Description != null)
+        {
+            needed.Add("description");
+        }
+        foreach (var setting in plugin.SettingDefinitions)
+        {
+            needed.Add($"settings.{setting.Key}.title");
+            if (setting.Description != null)
+            {
+                needed.Add($"settings.{setting.Key}.description");
+            }
+        }
+        foreach (var kind in plugin.Registrations.StorageKinds)
+        {
+            needed.Add($"storageKinds.{kind.Kind}.title");
+            foreach (var setting in kind.Settings)
+            {
+                needed.Add($"storageKinds.{kind.Kind}.settings.{setting.Key}.title");
+                if (setting.Description != null)
+                {
+                    needed.Add($"storageKinds.{kind.Kind}.settings.{setting.Key}.description");
+                }
+            }
+        }
+        foreach (var provider in plugin.Registrations.AccountProviders)
+        {
+            needed.Add($"services.{provider.Service}.title");
+        }
+        foreach (var (key, values) in facts)
+        {
+            needed.Add($"facts.{key}.title");
+            needed.UnionWith(values.Select(value => $"facts.{key}.values.{value}"));
+        }
+        var allowed = new HashSet<string>(needed, StringComparer.Ordinal) { "name" };
+        allowed.UnionWith(plugin.Registrations.Engines.Select(engine => $"engines.{engine.Name}.title"));
+
+        Assert.Equal(languages.Order(), plugin.Words.Languages.Order());
+        foreach (var language in languages)
+        {
+            var keys = plugin.Words.In(language).Keys.ToHashSet(StringComparer.Ordinal);
+            Assert.Empty(needed.Except(keys).Select(key => $"{language}: {key} is missing"));
+            Assert.Empty(keys.Except(allowed).Select(key => $"{language}: {key} isn't one the plugin words"));
+        }
+    }
+}

@@ -8,7 +8,10 @@ internal sealed class AccountOperations(NaqelApp app) : IAccountOperations
     public Task<IReadOnlyList<AccountInfo>> ListAsync(CancellationToken cancellationToken = default) => Task.FromResult(app.Manager.Accounts.All);
 
     public Task<IReadOnlyList<ServiceInfo>> ListServicesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ServiceInfo>>([.. app.Manager.Accounts.Providers.Select(provider => new ServiceInfo(provider.Service, provider.Title))]);
+        Task.FromResult<IReadOnlyList<ServiceInfo>>([.. app.Manager.Accounts.Providers.Select(provider => new ServiceInfo(provider.Service, provider.Title)
+        {
+            PluginId = app.PluginIdOf(registrations => registrations.AccountProviders.Contains(provider))
+        })]);
 
     public Task<AccountInfo> SignInAsync(string service, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {

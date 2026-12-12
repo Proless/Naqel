@@ -7,7 +7,7 @@ namespace Naqel.Application;
 internal sealed class InteractionOperations(NaqelApp app) : IInteractionOperations
 {
     public Task<IReadOnlyList<InteractionInfo>> ListAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<InteractionInfo>>([.. app.Manager.Interactions.Pending.Select(ToInfo)]);
+        Task.FromResult<IReadOnlyList<InteractionInfo>>([.. app.Manager.Interactions.Pending.Select(app.InteractionInfoOf)]);
 
     public Task AnswerAsync(string interactionId, InteractionAnswer answer, CancellationToken cancellationToken = default)
     {
@@ -16,6 +16,4 @@ internal sealed class InteractionOperations(NaqelApp app) : IInteractionOperatio
             ? Task.CompletedTask
             : Task.FromException(Errors.NotFound("questions.notWaiting", ("id", interactionId)));
     }
-
-    internal static InteractionInfo ToInfo(PendingInteraction pending) => new(pending.Id, pending.Request, pending.Asked);
 }

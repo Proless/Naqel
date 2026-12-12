@@ -26,9 +26,9 @@
 	<Target Name="CopyTestPlugin" AfterTargets="Build">
 		<Copy SourceFiles="..\Naqel.TestPlugin\bin\$(Configuration)\net10.0\Naqel.TestPlugin.dll" DestinationFolder="$(OutDir)test-plugin" SkipUnchangedFiles="true" />
 		<ItemGroup>
-			<HttpPluginFiles Include="..\..\..\src\Plugins\Naqel.Http.Plugin\bin\$(Configuration)\net10.0\*.*" />
+			<HttpPluginFiles Include="..\..\..\src\Plugins\Naqel.Http.Plugin\bin\$(Configuration)\net10.0\**\*.*" />
 		</ItemGroup>
-		<Copy SourceFiles="@(HttpPluginFiles)" DestinationFolder="$(OutDir)http-plugin" SkipUnchangedFiles="true" />
+		<Copy SourceFiles="@(HttpPluginFiles)" DestinationFolder="$(OutDir)http-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
 	</Target>
 
 </Project>

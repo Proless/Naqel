@@ -275,7 +275,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         set.ApplyTo(managerOptions);
 
         _manager = new JobManager(managerOptions);
-        _manager.Interactions.Asked += question => Events.Publish(new InteractionAsked { Time = Now, Interaction = InteractionOperations.ToInfo(question) });
+        _manager.Interactions.Asked += question => Events.Publish(new InteractionAsked { Time = Now, Interaction = InteractionInfoOf(question) });
         _manager.Interactions.Ended += question => Events.Publish(new InteractionEnded { Time = Now, InteractionId = question.Id });
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         RefreshEngines();
@@ -357,16 +357,25 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     }
 
     // The engines as the manager has them now, each with the plugin it comes from
-    internal IReadOnlyList<EngineInfo> EngineInfos()
-    {
-        var plugins = PluginSet.Plugins;
-        return [.. Manager.Engines.Select(engine => new EngineInfo(engine.Name, engine.Title)
+    internal IReadOnlyList<EngineInfo> EngineInfos() =>
+        [.. Manager.Engines.Select(engine => new EngineInfo(engine.Name, engine.Title)
         {
             Capabilities = engine.Capabilities,
             Facts = FactsOf(engine),
-            PluginId = plugins.FirstOrDefault(plugin => plugin.Registrations.Engines.Contains(engine))?.Manifest.Id
+            PluginId = PluginIdOf(registrations => registrations.Engines.Contains(engine))
         })];
-    }
+
+    // The plugin that registered something, whose catalogs word what it says (ADR-0028); null for Naqel's own
+    internal string? PluginIdOf(Func<PluginRegistrations, bool> registered) =>
+        PluginSet.Plugins.FirstOrDefault(plugin => registered(plugin.Registrations))?.Manifest.Id is { } id && id != BuiltInId ? id : null;
+
+    // The plugin a question is from, as far as Naqel knows it: a job's, its engine's; one while signing in, the service's
+    internal InteractionInfo InteractionInfoOf(PendingInteraction pending) => new(pending.Id, pending.Request, pending.Asked)
+    {
+        PluginId = pending.Request.JobId is { } jobId
+            ? Manager.Find(jobId) is { } job ? PluginIdOf(registrations => registrations.Engines.Any(engine => engine.Name == job.Engine)) : null
+            : pending.Service is { } service ? PluginIdOf(registrations => registrations.AccountProviders.Any(provider => provider.Service == service)) : null
+    };
 
     // An engine's facts, or none when it fails to say, which mustn't stop the others' or the jobs' progress
     private static IReadOnlyList<EngineFact> FactsOf(ITransferEngine engine)

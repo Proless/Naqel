@@ -1,0 +1,36 @@
+{
+  "description": "Lädt Magnet-Links und Torrent-Dateien über BitTorrent herunter und teilt sie, mit MonoTorrent.",
+  "settings": {
+    "seedRatio": {
+      "title": "Teilen bis zum Verhältnis",
+      "description": "Ein fertiger Torrent lädt so oft hoch, wie er heruntergeladen hat, und ist dann abgeschlossen; 0 schließt ihn sofort ab"
+    },
+    "port": {
+      "title": "Port",
+      "description": "Der Port, mit dem sich andere Peers verbinden"
+    },
+    "dht": {
+      "title": "DHT",
+      "description": "Peers ohne Tracker finden, wie es die meisten Magnet-Links brauchen"
+    },
+    "portForwarding": {
+      "title": "Portweiterleitung",
+      "description": "Den Router über UPnP oder NAT-PMP bitten, den Port zu öffnen, damit andere Peers diesen erreichen"
+    },
+    "localPeerDiscovery": {
+      "title": "Lokale Peer-Erkennung",
+      "description": "Peers für denselben Torrent im lokalen Netzwerk finden"
+    }
+  },
+  "facts": {
+    "download": { "title": "Herunterladen" },
+    "upload": { "title": "Hochladen" },
+    "port": { "title": "Port" },
+    "dht": { "title": "DHT-Knoten", "values": { "Off": "Aus" } },
+    "seeds": { "title": "Seeds" },
+    "peers": { "title": "Peers" },
+    "ratio": { "title": "Verhältnis" },
+    "uploaded": { "title": "Hochgeladen" },
+    "uploading": { "title": "Lädt hoch" }
+  }
+}

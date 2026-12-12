@@ -630,6 +630,43 @@
         }
       }
     },
+    "/api/v1/plugins/words/{language}": {
+      "get": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "The loaded plugins' words in a language, by plugin id, each catalog's messages by key; a plugin without one isn't there.",
+        "operationId": "PluginWords",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plugins/{pluginId}/install": {
       "post": {
         "tags": [
@@ -1293,7 +1330,7 @@
             "description": "Its value, for FactKind.Text."
           }
         },
-        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else (ADR-0024): its kind says how its value reads, so sizes and rates read the\nsame everywhere."
+        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else (ADR-0024): its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;` (ADR-0028)."
       },
       "EngineInfo": {
         "required": [
@@ -1381,6 +1418,13 @@
             "type": "string",
             "description": "When it was asked",
             "format": "date-time"
+          },
+          "pluginId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the plugin whose catalogs word it (ADR-0028): for a question about a job, the plugin of the job's\nengine; for one while signing in, the plugin of the service. `null` where neither is known."
           }
         },
         "description": "A question waiting for the user's answer."
@@ -1450,6 +1494,20 @@
               "string"
             ],
             "description": "The job it's about, if any; that job needs attention until the user answers."
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its message's key in the plugin's catalogs (ADR-0028), whose `&lt;key&gt;.title` and `&lt;key&gt;.message`\nthe UIs show in their language; string InteractionRequest.Title and string? InteractionRequest.Message are its English, shown where a\nlanguage has none. `null` shows the English everywhere."
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The arguments of its messages, by name, as their English has them."
           }
         },
         "description": "Something a plugin asks the user, described as data so both UIs can show it without code of the plugin's own."
@@ -1479,6 +1537,20 @@
           "isTransient": {
             "type": "boolean",
             "description": "Whether trying again later can succeed"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its message's key in the catalogs of the plugin whose engine ran the job (ADR-0028), which the UIs word in their\nlanguage; string JobError.Message is its English, shown where a language has none. `null` shows the English\neverywhere."
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The arguments of its message, by name, as its English has them."
           }
         },
         "description": "Why a job failed, in the same terms as a failed transfer, whatever engine ran it."
@@ -2105,6 +2177,13 @@
           "title": {
             "type": "string",
             "description": "What the UIs call it"
+          },
+          "pluginId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the plugin it comes from, whose catalogs word it (ADR-0028)."
           }
         },
         "description": "A service accounts can be signed in to."
@@ -2155,7 +2234,7 @@
             "description": "Whether it needs a value before it's used, such as a location's folder."
           }
         },
-        "description": "One setting, described as data so both UIs can show it without code of the plugin's own."
+        "description": "One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description\nare English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind\nof storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description` (ADR-0028)."
       },
       "SettingKind": {
         "enum": [
@@ -2255,6 +2334,13 @@
               "$ref": "#/components/schemas/SettingDefinition"
             },
             "description": "The settings a location of this kind needs"
+          },
+          "pluginId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the plugin it comes from, whose catalogs word it (ADR-0028), or `null` for Naqel's own."
           }
         },
         "description": "A kind of storage a location can be."

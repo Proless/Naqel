@@ -15,6 +15,10 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
 {
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "bittorrent-plugin");
 
+    // Every fact the engine and its jobs give, with a text fact's values, which its catalogs word (ADR-0028)
+    private static readonly (string Key, string[] Values)[] Facts =
+        [("download", []), ("upload", []), ("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", [])];
+
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelBitTorrentPluginTests", Guid.NewGuid().ToString("N"));
     private readonly MemoryJobStore _store = new();
     private Swarm? _swarm;
@@ -65,9 +69,11 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     {
         var directory = Path.Combine(_temp, "plugins", "bittorrent");
         Directory.CreateDirectory(directory);
-        foreach (var file in Directory.GetFiles(Output))
+        foreach (var file in Directory.GetFiles(Output, "*", SearchOption.AllDirectories))
         {
-            File.Copy(file, Path.Combine(directory, Path.GetFileName(file)));
+            var to = Path.Combine(directory, Path.GetRelativePath(Output, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
         }
 
         var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
@@ -80,6 +86,8 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         var engine = Assert.Single(set.Engines);
         Assert.Equal(BitTorrentEngine.EngineName, engine.Name);
         Assert.True(engine.Capabilities.Seeding);
+        // Everything it says, in Arabic and German
+        Naqel.Manager.Tests.Fakes.PluginCatalogs.AssertComplete(plugin, ["ar", "de"], Facts);
     }
 
     [Fact]
@@ -146,6 +154,10 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal(FactKind.Rate, engine["download"].Kind);
         Assert.Equal(((BitTorrentEngine)manager.Engines.Single()).Options.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), engine["port"].Text);
         Assert.Equal("Off", engine["dht"].Text);
+        // Every fact it gave is one its catalogs word, and a text one's value too, but for a number
+        Assert.Empty(engine.Values.Concat(done.Progress.Facts)
+            .Where(fact => !Facts.Any(known => known.Key == fact.Key && (fact.Text == null || known.Values.Contains(fact.Text) || int.TryParse(fact.Text, System.Globalization.CultureInfo.InvariantCulture, out _))))
+            .Select(fact => fact.Key));
         Assert.True(done.Progress.ContentComplete);
         Assert.Equal(Swarm.Content.Length, done.Progress.Total);
         var file = Assert.Single(done.Progress.Files);
