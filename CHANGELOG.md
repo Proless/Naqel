@@ -2,6 +2,12 @@
 
 All notable changes to the Naqel packages. The packages are released together and share one version.
 
+## Unreleased
+
+### Naqel.Core
+
+- A new speed limit applies at once, to reads already waiting at the old one: lifting or raising a limit, with `TransferOperation.SetMaxBytesPerSecond` or `BandwidthLimiter.BytesPerSecond`, no longer leaves a read waiting out its share at the old rate, which with a file's reads of 80 KB at a low rate could be seconds. A lower limit lengthens what's left of the wait the same way.
+
 ## 0.1.1-preview - 2026-12-12
 
 No changes to the packages: released with the app's second preview, whose changes are in the web UI.

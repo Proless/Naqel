@@ -250,14 +250,24 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var manager = await StartAsync();
         // 200 KB at 20 KB/s would take ten seconds
         var job = await manager.AddAsync(new Uri("slow:lifted.bin"), Output, limits: new JobLimits { MaxBytesPerSecond = 20_000 }, cancellationToken: Token);
-        await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 0, "the transfer started");
+        var started = await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 0, "the transfer started");
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
+        var pool = ThreadPoolNow();
         await manager.SetJobLimitsAsync(job.Id, JobLimits.None, Token);
+        var lifted = watch.Elapsed;
         await StateAsync(manager, job.Id, JobState.Completed);
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4), $"Took {watch.Elapsed.TotalMilliseconds} ms after lifting the limit");
+        // It failed once on Windows in CI (5.6 s) and never on Linux (about 40 ms): say enough to tell where the time
+        // went, whether lifting the limit, the transfer, or a thread pool short of threads
+        Assert.True(
+            watch.Elapsed < TimeSpan.FromSeconds(4),
+            $"Took {watch.Elapsed.TotalMilliseconds} ms after lifting the limit, {lifted.TotalMilliseconds} ms of it to lift it, from "
+                + $"{started.Progress.Transferred} bytes; thread pool before: {pool}, after: {ThreadPoolNow()}");
     }
+
+    private static string ThreadPoolNow() =>
+        $"{ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} items waiting, {Environment.ProcessorCount} processors";
 
     #region Storage locations and deleting data
 

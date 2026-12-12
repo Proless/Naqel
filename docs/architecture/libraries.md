@@ -356,13 +356,13 @@ A watchdog next to it enforces the **idle timeout**: when no bytes move for `Idl
 
 Throttling, progress and timeouts are therefore the same for every protocol and both directions, and no protocol contains that code.
 
-`BandwidthLimiter` is a small public token bucket. Passing the same instance to several transfers (or setting it on a `TransferClient`) limits their combined rate. Its `BytesPerSecond` can change at any time, and 0 means no limit.
+`BandwidthLimiter` is a small public token bucket. Passing the same instance to several transfers (or setting it on a `TransferClient`) limits their combined rate. Its `BytesPerSecond` can change at any time, and 0 means no limit; reads waiting at the old rate wait for what's left of their share at the new one, in the same order.
 
 ### 5.3.1 Changing limits while a transfer runs
 
 A download manager lets people change the speed limit or the number of connections of a transfer that is already running, so `TransferOperation` has `SetMaxBytesPerSecond` and `SetMaxConnections`, which work before and during a run, and `MaxBytesPerSecond` and `MaxConnections` to read the current values. `TransferOptions` stays immutable: it is what the transfer started with.
 
-- **The speed limit** is the transfer's own `BandwidthLimiter`, which every operation has, set to 0 when there is no limit. A new rate applies to the next read; a read already waiting finishes its wait. A shared limiter still applies on top.
+- **The speed limit** is the transfer's own `BandwidthLimiter`, which every operation has, set to 0 when there is no limit. A new rate applies at once: a read already waiting, which with a file's reads of 80 KB at a low rate can be seconds, waits only for what's left of its share at the new rate, or not at all once there's no limit. A shared limiter still applies on top.
 - **The connections** go through an internal gate the parts wait at, whose limit can change. Raising it starts waiting parts at once. Lowering it stops no running part, which would throw away the bytes it is moving and its connection; it starts no new parts until fewer run. The source's `SourceInfo.MaxConnections` still caps it.
 - More connections than parts are filled by splitting running parts (see [5.2.1](#521-splitting-running-parts)), so raising the connections of a transfer that started with one connection speeds it up too, when the target and the source allow it. With `AdaptiveSplitting` off, raising the connections only starts parts that are waiting.
 

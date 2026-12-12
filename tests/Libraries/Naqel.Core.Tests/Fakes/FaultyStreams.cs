@@ -116,6 +116,26 @@ public sealed class NonSeekableStream(Stream inner) : Stream
 /// <summary>
 /// The members a read-only, forward-only stream doesn't support.
 /// </summary>
+/// <summary>Says when a read has come back from the stream it wraps, before whoever read it goes on.</summary>
+public sealed class ObservedStream(Stream inner, Action<int> onRead) : ReadOnlyStream
+{
+    public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        var read = await inner.ReadAsync(buffer, offset, count, cancellationToken);
+        onRead(read);
+        return read;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            inner.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}
+
 public abstract class ReadOnlyStream : Stream
 {
     public override bool CanRead => true;

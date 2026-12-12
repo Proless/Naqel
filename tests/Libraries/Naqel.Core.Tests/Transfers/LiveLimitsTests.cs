@@ -1,4 +1,5 @@
 using Naqel.Engine;
+using Naqel.Files;
 using Naqel.Core.Tests.Fakes;
 
 namespace Naqel.Core.Tests.Transfers;
@@ -63,6 +64,29 @@ public sealed class LiveLimitsTests
         Assert.Equal(content, target.Session.Data);
         Assert.Equal(0, operation.MaxBytesPerSecond);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"Took {watch.Elapsed.TotalMilliseconds} ms after lifting the limit");
+    }
+
+    [Fact]
+    public async Task Lifting_the_speed_limit_wakes_a_read_already_waiting_at_it()
+    {
+        var content = Content(200_000);
+        using var folder = new TempDirectory();
+        // A file is written with the engine's reads of 80 KB: at 20 KB/s, the first waits about four seconds once it's
+        // read, before it's written, so it shows in no progress until then; the source says when it's read
+        var target = FileTarget.At(folder.File("lifted.bin"));
+        var reads = 0;
+        var source = new MemorySource(content) { WrapContent = (_, _, stream) => new ObservedStream(stream, _ => Interlocked.Increment(ref reads)) };
+        var options = Options with { BufferSize = TransferOptions.Default.BufferSize, MaxBytesPerSecond = 20_000 };
+        var operation = new TransferClient(options).From(source).To(target).Build();
+
+        var run = operation.RunAsync(cancellationToken: Token);
+        await WaitUntilAsync(() => Volatile.Read(ref reads) > 0);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        operation.SetMaxBytesPerSecond(0);
+        await run;
+
+        Assert.Equal(content, File.ReadAllBytes(folder.File("lifted.bin")));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Took {watch.Elapsed.TotalMilliseconds} ms after lifting the limit");
     }
 
     [Fact]

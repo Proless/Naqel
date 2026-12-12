@@ -95,7 +95,8 @@ public sealed class TransferOperation
 
     /// <summary>
     /// Changes the highest average rate of this transfer, before or while it runs, such as from a speed setting in an
-    /// app. A shared limiter given with <see cref="TransferClient"/> still applies on top.
+    /// app. It applies at once, to reads already waiting too. A shared limiter given with <see cref="TransferClient"/>
+    /// still applies on top.
     /// </summary>
     /// <param name="bytesPerSecond">The highest average rate, or 0 for no limit</param>
     public void SetMaxBytesPerSecond(long bytesPerSecond) => _limiter.BytesPerSecond = bytesPerSecond;

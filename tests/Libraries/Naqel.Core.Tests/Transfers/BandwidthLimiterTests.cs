@@ -60,4 +60,79 @@ public sealed class BandwidthLimiterTests
         Assert.True(watch.ElapsedMilliseconds >= 350, $"Waited only {watch.ElapsedMilliseconds} ms");
         Assert.Equal(100_000, limiter.BytesPerSecond);
     }
+
+    [Fact]
+    public async Task Lifting_the_limit_wakes_a_read_waiting_at_it()
+    {
+        var limiter = new BandwidthLimiter(1_000);
+        // 5 KB at 1 KB/s, past the tenth of a second let through: almost five seconds
+        var waiting = limiter.WaitAsync(5_000, Token);
+        Assert.False(waiting.IsCompleted);
+
+        var watch = Stopwatch.StartNew();
+        limiter.BytesPerSecond = 0;
+        await waiting;
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"Still waited {watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public async Task A_higher_rate_shortens_what_reads_waiting_have_left_and_keeps_their_order()
+    {
+        var limiter = new BandwidthLimiter(1_000);
+        var first = limiter.WaitAsync(5_000, Token);
+        var second = limiter.WaitAsync(5_000, Token);
+
+        var watch = Stopwatch.StartNew();
+        // About ten seconds of waiting between them, at a hundred times the rate: a tenth of a second
+        limiter.BytesPerSecond = 100_000;
+        var done = await Task.WhenAny(first, second);
+        Assert.Same(first, done);
+        await second;
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1.5), $"Still waited {watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public async Task A_lower_rate_lengthens_what_a_read_waiting_has_left()
+    {
+        var limiter = new BandwidthLimiter(100_000);
+        // 50 KB at 100 KB/s, past the 10 KB let through: 0.4 s, and 0.8 s at half the rate
+        var waiting = limiter.WaitAsync(50_000, Token);
+
+        var watch = Stopwatch.StartNew();
+        limiter.BytesPerSecond = 50_000;
+        await waiting;
+
+        Assert.True(watch.ElapsedMilliseconds >= 650, $"Waited only {watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public async Task What_was_owed_before_the_limit_was_lifted_doesnt_hold_up_a_new_limit()
+    {
+        var limiter = new BandwidthLimiter(1_000);
+        var waiting = limiter.WaitAsync(5_000, Token);
+        limiter.BytesPerSecond = 0;
+        await waiting;
+
+        limiter.BytesPerSecond = 1_000;
+
+        // The bucket starts almost empty, as from no limit to any; but not five seconds in debt
+        var watch = Stopwatch.StartNew();
+        await limiter.WaitAsync(100, Token);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"Waited {watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public async Task A_read_waiting_can_be_canceled_after_the_rate_changed()
+    {
+        var limiter = new BandwidthLimiter(1_000);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var waiting = limiter.WaitAsync(5_000, cancel.Token);
+        limiter.BytesPerSecond = 500;
+
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+    }
 }
