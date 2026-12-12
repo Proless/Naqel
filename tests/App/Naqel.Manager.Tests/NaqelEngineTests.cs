@@ -6,9 +6,19 @@ using Naqel.Storage;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
+/// Tests that measure how long something takes run alone, after the others: on a CI runner with a few processors, test
+/// classes running alongside can hold the thread pool's threads, with synchronous file work, so a transfer's every
+/// step waits for one. Lifting a job's limit once took 5.6 s on Windows that way, the pool growing from 5 threads to
+/// 10 meanwhile, where it takes about 40 ms.
+/// </summary>
+[CollectionDefinition(nameof(TimingCollection), DisableParallelization = true)]
+public sealed class TimingCollection;
+
+/// <summary>
 /// Naqel's own engine behind the manager: jobs of one file or a folder, pausing and resuming, restarts, failures and
 /// limits, with real files.
 /// </summary>
+[Collection(nameof(TimingCollection))]
 public sealed class NaqelEngineTests : IAsyncDisposable
 {
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelManagerTests", Guid.NewGuid().ToString("N"));
@@ -258,8 +268,8 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var lifted = watch.Elapsed;
         await StateAsync(manager, job.Id, JobState.Completed);
 
-        // It failed once on Windows in CI (5.6 s) and never on Linux (about 40 ms): say enough to tell where the time
-        // went, whether lifting the limit, the transfer, or a thread pool short of threads
+        // Say enough to tell where the time went, should it ever be slow again: lifting the limit, the transfer, or a
+        // thread pool short of threads (see TimingCollection)
         Assert.True(
             watch.Elapsed < TimeSpan.FromSeconds(4),
             $"Took {watch.Elapsed.TotalMilliseconds} ms after lifting the limit, {lifted.TotalMilliseconds} ms of it to lift it, from "
