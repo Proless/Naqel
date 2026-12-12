@@ -83,8 +83,8 @@ async function save(): Promise<void> {
     </template>
     <template #footer>
       <div class="settings__actions">
-        <UButton color="neutral" variant="outline" @click="open = false">Close</UButton>
-        <UButton type="submit" form="plugin-settings" :loading="saving" :disabled="changed.length === 0">Save settings</UButton>
+        <AppButton kind="secondary" @click="open = false">Close</AppButton>
+        <AppButton type="submit" form="plugin-settings" :loading="saving" :disabled="changed.length === 0">Save settings</AppButton>
       </div>
     </template>
   </USlideover>

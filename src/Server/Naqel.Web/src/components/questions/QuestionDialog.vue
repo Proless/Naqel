@@ -67,14 +67,14 @@ async function send(value: string | null): Promise<void> {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="request?.title ?? ''" :description="request?.message ?? undefined" :ui="{ content: 'sm:max-w-md' }">
+  <AppDialog size="sm" v-model:open="open" :title="request?.title ?? ''" :description="request?.message ?? undefined" >
     <template #body>
       <form v-if="request" id="question" class="question" novalidate @submit.prevent="send(kind === 'Confirm' ? 'yes' : answer)">
         <p v-if="job" class="question__job">For <strong>{{ jobName(job) }}</strong></p>
         <img v-if="image" :src="image" alt="The image to read, such as a captcha" class="question__image" />
-        <UButton v-if="request.url" :to="request.url" target="_blank" rel="noopener noreferrer" icon="i-lucide-external-link" color="neutral" variant="outline">
+        <AppButton kind="secondary" v-if="request.url" :to="request.url" target="_blank" rel="noopener noreferrer" icon="i-lucide-external-link" >
           Open the page
-        </UButton>
+        </AppButton>
         <UFormField v-if="needsText" :label="kind === 'OpenUrl' ? 'When you\'re done, paste what the page gave you' : 'Answer'" :error="problem ?? undefined">
           <UInput v-model="answer" class="w-full" autofocus />
         </UFormField>
@@ -87,12 +87,12 @@ async function send(value: string | null): Promise<void> {
     </template>
     <template #footer>
       <div class="question__actions">
-        <UButton color="neutral" variant="ghost" @click="open = false">Later</UButton>
-        <UButton color="neutral" variant="outline" class="ms-auto" :disabled="sending" @click="send(null)">{{ kind === 'Confirm' ? 'No' : 'Decline' }}</UButton>
-        <UButton type="submit" form="question" :loading="sending">{{ kind === 'Confirm' ? 'Yes' : 'Answer' }}</UButton>
+        <AppButton kind="quiet" @click="open = false">Later</AppButton>
+        <AppButton kind="secondary" class="ms-auto" :disabled="sending" @click="send(null)">{{ kind === 'Confirm' ? 'No' : 'Decline' }}</AppButton>
+        <AppButton type="submit" form="question" :loading="sending">{{ kind === 'Confirm' ? 'Yes' : 'Answer' }}</AppButton>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <style scoped>

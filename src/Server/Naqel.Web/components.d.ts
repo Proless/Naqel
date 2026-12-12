@@ -14,6 +14,8 @@ declare module 'vue' {
     AddBar: typeof import('./src/components/transfers/AddBar.vue')['default']
     AddLocationDialog: typeof import('./src/components/locations/AddLocationDialog.vue')['default']
     ApiKeys: typeof import('./src/components/access/ApiKeys.vue')['default']
+    AppButton: typeof import('./src/components/common/AppButton.vue')['default']
+    AppDialog: typeof import('./src/components/common/AppDialog.vue')['default']
     AppHeader: typeof import('./src/components/layout/AppHeader.vue')['default']
     AppNav: typeof import('./src/components/layout/AppNav.vue')['default']
     AppShell: typeof import('./src/components/layout/AppShell.vue')['default']

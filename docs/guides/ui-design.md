@@ -15,7 +15,7 @@ The guidelines and the mockup above are where the web UI's design started; the w
   - Stylelint, in `npm run check`, fails on a colour, a length or a duration written in a component instead of a token.
   - The Kufic ledger's values (`designs/kufic`): parchment pages and lighter sheets, lapis ink, one copper accent, and status colours apart from it (malachite, ochre, carmine, lapis blue), every pair at AA contrast or better. In dark, raised surfaces are lighter than the page.
   - The design is `data-design` on `<html>`, `kufic` until designs can be chosen; dark is the class `dark` on it.
-- **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled.
+- **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled. Buttons are chosen by role (`AppButton`: primary, secondary, quiet, danger, danger-quiet, link) and dialogs by size (`AppDialog`: small for a question or a confirmation, large for a form, wide for a catalog), as §4.1's variants are, so the same role looks the same everywhere.
 - **The layout** is Nuxt UI's dashboard, as a ledger:
   - **The side bar** (the Kufic ledger's spine): lapis, in both themes, with the wordmark at its top and a girih pattern at its foot. The version is in About.
   - **The header** (its running head): a thin bar above the page with what's running and the connection.

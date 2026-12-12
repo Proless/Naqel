@@ -238,7 +238,7 @@ async function addFiles(): Promise<void> {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="New transfer" :description="tab === 'links' ? 'Paste or drop links, one per line.' : 'Pick files and folders, and where they go.'" :ui="{ content: 'sm:max-w-xl' }">
+  <AppDialog size="lg" v-model:open="open" title="New transfer" :description="tab === 'links' ? 'Paste or drop links, one per line.' : 'Pick files and folders, and where they go.'" >
     <template #body>
       <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4" aria-label="What to transfer" />
       <form id="new-transfer" class="form" novalidate @submit.prevent="add">
@@ -268,13 +268,13 @@ async function addFiles(): Promise<void> {
           <UFormField label="From">
             <USelect v-model="pickedSource" :items="sources" placeholder="Choose where they are" class="w-full" />
           </UFormField>
-          <UButton v-if="fromComputer" color="neutral" variant="outline" icon="i-lucide-folder-open" class="self-start" @click="pickFiles">Choose files…</UButton>
+          <AppButton kind="secondary" v-if="fromComputer" icon="i-lucide-folder-open" class="self-start" @click="pickFiles">Choose files…</AppButton>
           <LocationBrowser v-else-if="source" :location="source" :picked="pickedUris" @toggle="toggle" />
           <div v-if="pickedItems.length > 0" class="form__picked" aria-label="Picked">
             <UBadge v-for="item in pickedItems" :key="item.uri" color="neutral" variant="soft" class="form__chip">
               <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" aria-hidden="true" />
               {{ item.name }}
-              <UButton icon="i-lucide-x" color="neutral" variant="link" size="xs" class="p-0" :aria-label="`Leave out ${item.name}`" @click="leaveOut(item.uri)" />
+              <AppButton kind="link" icon="i-lucide-x" size="xs" class="p-0" :aria-label="`Leave out ${item.name}`" @click="leaveOut(item.uri)" />
             </UBadge>
           </div>
           <UFormField label="To">
@@ -287,7 +287,7 @@ async function addFiles(): Promise<void> {
             <li v-for="failed in fileProblems" :key="failed.name"><span class="numeric">{{ failed.name }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
-        <UButton v-if="unhandled" color="neutral" variant="outline" icon="i-lucide-puzzle" class="self-start" @click="finding = true">Find a plugin for {{ unhandled.query }} links</UButton>
+        <AppButton kind="secondary" v-if="unhandled" icon="i-lucide-puzzle" class="self-start" @click="finding = true">Find a plugin for {{ unhandled.query }} links</AppButton>
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
       </form>
       <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
@@ -295,11 +295,11 @@ async function addFiles(): Promise<void> {
     </template>
     <template #footer>
       <div class="form__actions">
-        <UButton color="neutral" variant="outline" @click="open = false">Cancel</UButton>
-        <UButton type="submit" form="new-transfer" icon="i-lucide-plus" :loading="adding">{{ action }}</UButton>
+        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton type="submit" form="new-transfer" icon="i-lucide-plus" :loading="adding">{{ action }}</AppButton>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <style scoped>

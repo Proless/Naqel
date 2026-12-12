@@ -23,18 +23,18 @@ async function confirm(): Promise<void> {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title" :description="description" :ui="{ content: 'sm:max-w-md' }" @after:leave="problem = null">
+  <AppDialog size="sm" v-model:open="open" :title="title" :description="description" @after:leave="problem = null">
     <template v-if="problem || $slots.default" #body>
       <slot />
       <p v-if="problem" class="confirm__error" role="alert">{{ problem }}</p>
     </template>
     <template #footer>
       <div class="confirm__actions">
-        <UButton color="neutral" variant="outline" @click="open = false">Cancel</UButton>
-        <UButton :color="danger ? 'error' : 'primary'" :loading="busy" @click="confirm">{{ action }}</UButton>
+        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton :kind="danger ? 'danger' : 'primary'" :loading="busy" @click="confirm">{{ action }}</AppButton>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <style scoped>

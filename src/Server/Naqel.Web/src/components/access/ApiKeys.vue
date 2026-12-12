@@ -75,9 +75,8 @@ const removeOpen = ref(false)
           <span class="keys__name">{{ key.name }}</span>
           <span class="keys__created">Made {{ absoluteTime(new Date(key.created)) }}</span>
         </div>
-        <UButton
-          color="neutral"
-          variant="ghost"
+        <AppButton
+          kind="quiet"
           icon="i-lucide-trash-2"
           :aria-label="`Remove ${key.name}`"
           @click="
@@ -88,11 +87,11 @@ const removeOpen = ref(false)
       </li>
     </ul>
     <div class="keys__actions">
-      <UButton color="neutral" variant="outline" icon="i-lucide-plus" @click="creating = true">New API key</UButton>
+      <AppButton kind="secondary" icon="i-lucide-plus" @click="creating = true">New API key</AppButton>
     </div>
   </div>
 
-  <UModal
+  <AppDialog
     v-model:open="creating"
     :title="made ? 'Copy the key now' : 'New API key'"
     :description="made ? 'It isn\'t shown again. Give it to the app, which sends it as Authorization: Bearer.' : 'For an app or a script, so it can use the server without the password.'"
@@ -100,7 +99,7 @@ const removeOpen = ref(false)
     <template #body>
       <div v-if="made" class="made">
         <UInput :model-value="made.key" readonly aria-label="The new key" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" @focus="($event.target as HTMLInputElement).select()" />
-        <UButton icon="i-lucide-copy" color="neutral" variant="outline" @click="copy">Copy</UButton>
+        <AppButton kind="secondary" icon="i-lucide-copy" @click="copy">Copy</AppButton>
       </div>
       <form v-else id="new-key" novalidate @submit.prevent="create">
         <UFormField label="Name" help="What uses it, such as the desktop app on a laptop." :error="nameError ?? undefined">
@@ -110,14 +109,14 @@ const removeOpen = ref(false)
     </template>
     <template #footer>
       <div class="keys__dialog-actions">
-        <UButton v-if="made" @click="creating = false">Done</UButton>
+        <AppButton v-if="made" @click="creating = false">Done</AppButton>
         <template v-else>
-          <UButton color="neutral" variant="outline" @click="creating = false">Cancel</UButton>
-          <UButton type="submit" form="new-key" :loading="making">Make key</UButton>
+          <AppButton kind="secondary" @click="creating = false">Cancel</AppButton>
+          <AppButton type="submit" form="new-key" :loading="making">Make key</AppButton>
         </template>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
   <ConfirmDialog
     v-model:open="removeOpen"
     :title="`Remove ${removing?.name}?`"

@@ -58,7 +58,7 @@ async function signIn(): Promise<void> {
         <UFormField label="Password" :error="problem ?? undefined">
           <PasswordInput v-model="password" autocomplete="current-password" autofocus />
         </UFormField>
-        <UButton type="submit" block :loading="signingIn">Sign in</UButton>
+        <AppButton type="submit" block :loading="signingIn">Sign in</AppButton>
       </form>
     </UCard>
   </main>

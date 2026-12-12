@@ -67,7 +67,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <UModal
+  <AppDialog
     v-model:open="open"
     :title="changing ? 'Change the password' : 'Set a password'"
     :description="
@@ -92,11 +92,11 @@ async function save(): Promise<void> {
     </template>
     <template #footer>
       <div class="form__actions">
-        <UButton color="neutral" variant="outline" @click="open = false">Cancel</UButton>
-        <UButton type="submit" form="set-password" :loading="saving">{{ changing ? 'Change password' : 'Set password' }}</UButton>
+        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton type="submit" form="set-password" :loading="saving">{{ changing ? 'Change password' : 'Set password' }}</AppButton>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <style scoped>
