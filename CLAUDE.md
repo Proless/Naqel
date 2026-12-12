@@ -58,7 +58,7 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ### The app
 
-The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); next is 12 (languages).
+The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); 12 (languages) is done, next is 13.
 
 ### Libraries
 

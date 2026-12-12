@@ -84,7 +84,7 @@ public sealed class FollowTests : IAsyncLifetime
         // server, whose requests wait until it's subscribed, so nothing is missed
         var client = followed.Shown.Naqel;
         await client.Jobs.AddAsync(new AddJobRequest(new Uri("location://in/movie.mkv")) { Destination = new Uri("location://out/") }, Token);
-        await UntilAsync(() => Task.FromResult(Told().Any(told => told == ("NAS: Download complete", "movie.mkv"))), "the server's download to be told");
+        await UntilAsync(() => Task.FromResult(Told().Any(told => told == ("NAS: Transfer completed", "movie.mkv"))), "the server's download to be told");
 
         // The tray pauses and resumes the server's, not this computer's
         var slow = await client.Jobs.AddAsync(new AddJobRequest(new Uri("location://in/movie.mkv"))

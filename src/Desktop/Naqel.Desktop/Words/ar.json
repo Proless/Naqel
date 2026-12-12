@@ -1,0 +1,84 @@
+{
+  "app": {
+    "alreadyRunning": "ناقل يعمل مسبقًا على {folder}، لكنه لم يُجب.",
+    "couldntStart": "تعذّر بدء ناقل: {problem}"
+  },
+  "tray": {
+    "show": "إظهار ناقل",
+    "pauseAll": "إيقاف الكل مؤقتًا",
+    "resumeAll": "استئناف الكل",
+    "pauseAllOn": "إيقاف الكل مؤقتًا على {server}",
+    "resumeAllOn": "استئناف الكل على {server}",
+    "quit": "إنهاء"
+  },
+  "window": {
+    "starting": "جارٍ بدء ناقل…",
+    "opening": "جارٍ فتح ناقل…",
+    "openingServer": "جارٍ فتح {server}…",
+    "tryAgain": "حاول مجددًا",
+    "signInAgain": "سجّل الدخول مجددًا",
+    "cantShow": "لا يستطيع ناقل عرض {server}. {problem}.",
+    "pageDidntLoad": "لم تُحمَّل صفحة ناقل.",
+    "serverPageDidntLoad": "لم تُحمَّل صفحة {server}.",
+    "noWebView": "لا يستطيع ناقل عرض صفحته هنا: {reason}. {install}، ثم شغّل ناقل مجددًا.",
+    "noWebViewReason": "لا عارض ويب في هذا النظام",
+    "installWebView2": "ثبّت WebView2 من Microsoft",
+    "installWebKit": "ثبّت WebKitGTK (webkit2gtk 4.1)",
+    "minimize": "تصغير",
+    "maximize": "تكبير",
+    "restore": "استعادة",
+    "close": "إغلاق"
+  },
+  "switcher": {
+    "thisComputer": "هذا الحاسوب",
+    "which": "أي ناقل تعرضه هذه النافذة",
+    "addServer": "إضافة خادم…",
+    "servers": "الخوادم…"
+  },
+  "servers": {
+    "back": "رجوع",
+    "name": "الاسم",
+    "namePlaceholder": "مثل NAS؛ اسم الخادم إن تُرك فارغًا",
+    "address": "العنوان",
+    "password": "كلمة المرور",
+    "passwordPlaceholder": "فقط إن كانت للخادم كلمة مرور",
+    "yours": "خوادمك",
+    "signInAgainTitle": "سجّل الدخول إلى {server} مجددًا",
+    "signInAgainAbout": "مفتاح ناقل لـ {address} لم يعد يعمل. اكتب كلمة مرور الخادم، وينشئ ناقل مفتاحًا جديدًا هناك؛ ولا تُحفظ كلمة المرور.",
+    "theServersPassword": "كلمة مرور الخادم",
+    "signIn": "تسجيل الدخول",
+    "addTitle": "إضافة خادم",
+    "addAbout": "ناقل على حاسوب آخر، مثل NAS، لإدارته من هذه النافذة. لخادم له كلمة مرور، ينشئ ناقل مفتاحًا خاصًا به هناك ولا يحفظ إلا المفتاح، في {where}.",
+    "addAndOpen": "إضافة وفتح",
+    "none": "لا شيء بعد.",
+    "shown": "معروض",
+    "open": "فتح",
+    "forget": "نسيان",
+    "forgetAsk": "نسيانه؟ يُزال مفتاحه هناك أيضًا.",
+    "cancel": "إلغاء",
+    "withKey": "{address} · بمفتاح",
+    "keysInKeyring": "حلقة مفاتيح سطح المكتب",
+    "keysInFileWindows": "ملف في مجلد بيانات ناقل، مشفّر لحساب Windows الخاص بك",
+    "keysInFile": "ملف في مجلد بيانات ناقل، مشفّر بمفاتيح يحفظها المجلد، إذ لا حلقة مفاتيح في هذا النظام"
+  },
+  "connections": {
+    "hasPassword": "لـ {server} كلمة مرور: اكتبها، ليتمكن ناقل من إنشاء مفتاح خاص به هناك",
+    "typePassword": "اكتب كلمة مرور {server}، ليتمكن ناقل من إنشاء مفتاح جديد هناك",
+    "notAnAddress": "«{address}» ليس عنوان خادم، مثل http://nas:8080",
+    "tooOld": "يعمل على الخادم ناقل {version}، وهو أقدم من أن يعمل مع هذا التطبيق: حدّث الخادم",
+    "tooNew": "يعمل على الخادم ناقل {version}، وهو أحدث من أن يعمل مع هذا التطبيق: حدّث ناقل على هذا الحاسوب",
+    "refused": "لم يقبل {server} كلمة المرور، أو المفتاح الذي حفظه ناقل له: {problem}",
+    "keyringLocked": "بقيت حلقة المفاتيح مقفلة، فتعذّر حفظ مفتاح الخادم أو قراءته"
+  },
+  "notifications": {
+    "completed": "اكتملت عملية النقل",
+    "failed": "فشلت عملية النقل",
+    "failedWhy": "{name}: {problem}",
+    "question": "ناقل يحتاج إلى إجابة",
+    "from": "{server}: {title}"
+  },
+  "pickers": {
+    "folder": "اختر مجلدًا",
+    "files": "اختر ملفات"
+  }
+}

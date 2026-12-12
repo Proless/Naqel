@@ -1,6 +1,7 @@
 using System.Security;
 using System.Text.Json;
 using Naqel.Desktop.Integration;
+using Naqel.Desktop.Words;
 
 namespace Naqel.Desktop.Host;
 
@@ -76,11 +77,11 @@ internal sealed class DesktopBridge(IBridgeHost host, Func<string, Task> runScri
                     await ReadyAsync().ConfigureAwait(true);
                     break;
                 case "pickFolder":
-                    var title = message.TryGetProperty("title", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString()! : "Choose a folder";
+                    var title = message.TryGetProperty("title", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString()! : Say.Text("pickers.folder");
                     result = await host.PickFolderAsync(title).ConfigureAwait(true) is { } path ? new PickedFolder(path, FolderUri(path)) : null;
                     break;
                 case "pickFiles":
-                    var heading = message.TryGetProperty("title", out var words) && words.ValueKind == JsonValueKind.String ? words.GetString()! : "Choose files";
+                    var heading = message.TryGetProperty("title", out var words) && words.ValueKind == JsonValueKind.String ? words.GetString()! : Say.Text("pickers.files");
                     result = (await host.PickFilesAsync(heading).ConfigureAwait(true)).Select(file => new PickedFile(file, Path.GetFileName(file), FileUri(file))).ToList();
                     break;
                 case "desktopOptions":

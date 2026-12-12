@@ -46,6 +46,12 @@
 		<PackageReference Include="Avalonia.Fonts.Inter" />
 		<PackageReference Include="Semi.Avalonia" />
 		<PackageReference Include="Tmds.DBus.Protocol" />
+		<PackageReference Include="MessageFormat" />
+	</ItemGroup>
+
+	<!-- What the app itself says, in each language it speaks (Words/Say.cs) -->
+	<ItemGroup>
+		<EmbeddedResource Include="Words\*.json" LogicalName="Naqel.Desktop.Words.%(Filename)%(Extension)" WithCulture="false" />
 	</ItemGroup>
 
 	<Import Project="..\..\Plugins\Bundled.targets" />

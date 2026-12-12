@@ -9,6 +9,7 @@ using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Desktop.Integration;
 using Naqel.Server;
+using Naqel.Desktop.Words;
 
 namespace Naqel.Desktop;
 
@@ -28,8 +29,10 @@ internal sealed partial class App : Avalonia.Application
     private DesktopServer? _server;
     private DesktopBridge? _bridge;
     private FollowedNaqels? _followed;
+    private NativeMenuItem? _show;
     private NativeMenuItem? _pauseAll;
     private NativeMenuItem? _resumeAll;
+    private NativeMenuItem? _quit;
     private IKeyStore? _keys;
     private bool _quitting;
 
@@ -73,7 +76,7 @@ internal sealed partial class App : Avalonia.Application
         {
             if (startup.Instance is not { } instance)
             {
-                ShowProblem($"Naqel is already running on {command.DataDirectory}, but didn't answer.");
+                ShowProblem(Say.Text("app.alreadyRunning", ("folder", command.DataDirectory)));
                 return;
             }
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
@@ -85,6 +88,8 @@ internal sealed partial class App : Avalonia.Application
                 DefaultLocation = KnownFolders.Downloads()
             };
             _naqel = await Task.Run(() => NaqelApp.StartAsync(options)).ConfigureAwait(true);
+            // The app speaks Naqel's language, as the page does; DesktopEvents follows it as it changes
+            Say.Speak((await _naqel.Settings.GetAsync().ConfigureAwait(true)).Language);
             // Naqel's API, events and web UI on the loopback address, for the window to show (ADR-0018)
             _server = await DesktopServer.StartAsync(_naqel, options, Path.Combine(AppContext.BaseDirectory, "wwwroot")).ConfigureAwait(true);
             var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
@@ -131,7 +136,7 @@ internal sealed partial class App : Avalonia.Application
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            ShowProblem($"Naqel couldn't start: {ex.Message}");
+            ShowProblem(Say.Text("app.couldntStart", ("problem", ex.Message)));
         }
     }
 
@@ -161,15 +166,17 @@ internal sealed partial class App : Avalonia.Application
         {
             // Its key can't be read: the window says so when it opens the server
         }
-        Dispatcher.UIThread.Post(() =>
-        {
-            var on = _followed.ShownName is { } name ? $" on {name}" : "";
-            if (_pauseAll != null && _resumeAll != null)
-            {
-                _pauseAll.Header = "Pause all" + on;
-                _resumeAll.Header = "Resume all" + on;
-            }
-        });
+        Dispatcher.UIThread.Post(SayTray);
+    }
+
+    // The tray's items, in the language spoken, saying which Naqel they act on
+    private void SayTray()
+    {
+        var name = _followed?.ShownName;
+        _show?.Header = Say.Text("tray.show");
+        _pauseAll?.Header = name == null ? Say.Text("tray.pauseAll") : Say.Text("tray.pauseAllOn", ("server", name));
+        _resumeAll?.Header = name == null ? Say.Text("tray.resumeAll") : Say.Text("tray.resumeAllOn", ("server", name));
+        _quit?.Header = Say.Text("tray.quit");
     }
 
     // Whether the user looks at the window: it's shown, in front, and not minimized
@@ -177,14 +184,16 @@ internal sealed partial class App : Avalonia.Application
 
     private void AddTrayIcon()
     {
-        var show = new NativeMenuItem("Show Naqel");
+        var show = _show = new NativeMenuItem();
         show.Click += (_, _) => ShowWindow();
-        var pauseAll = _pauseAll = new NativeMenuItem("Pause all");
+        var pauseAll = _pauseAll = new NativeMenuItem();
         pauseAll.Click += (_, _) => Run(_followed == null ? null : _followed.Shown.PauseAllAsync);
-        var resumeAll = _resumeAll = new NativeMenuItem("Resume all");
+        var resumeAll = _resumeAll = new NativeMenuItem();
         resumeAll.Click += (_, _) => Run(_followed == null ? null : _followed.Shown.ResumeAllAsync);
-        var quit = new NativeMenuItem("Quit");
+        var quit = _quit = new NativeMenuItem();
         quit.Click += (_, _) => _ = QuitAsync();
+        SayTray();
+        Say.Changed += () => Dispatcher.UIThread.Post(SayTray);
 
         var tray = new TrayIcon
         {

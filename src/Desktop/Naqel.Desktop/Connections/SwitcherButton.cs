@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Naqel.Desktop.Words;
 
 namespace Naqel.Desktop.Connections;
 
@@ -10,8 +11,6 @@ namespace Naqel.Desktop.Connections;
 /// </summary>
 internal sealed class SwitcherButton : Button
 {
-    public const string ThisComputer = "This computer";
-
     private readonly ConnectionSwitcher _switcher;
     private readonly TextBlock _name = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
     private readonly MenuFlyout _menu = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
@@ -37,10 +36,10 @@ internal sealed class SwitcherButton : Button
                 new TextBlock { Text = "▾", FontSize = 10, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 }
             }
         };
-        ToolTip.SetTip(this, "Which Naqel this window shows");
         Flyout = _menu;
         _menu.Opening += (_, _) => FillMenu();
         switcher.Changed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(Update);
+        Say.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(Update);
         Update();
         FillMenu();
     }
@@ -52,19 +51,23 @@ internal sealed class SwitcherButton : Button
     public IReadOnlyList<MenuItem> Items => [.. _menu.Items.OfType<MenuItem>()];
 
     // The name of what's shown, such as "This computer" or "NAS"
-    private void Update() => _name.Text = _switcher.Current?.Name ?? ThisComputer;
+    private void Update()
+    {
+        _name.Text = _switcher.Current?.Name ?? Say.Text("switcher.thisComputer");
+        ToolTip.SetTip(this, Say.Text("switcher.which"));
+    }
 
     private void FillMenu()
     {
         _menu.Items.Clear();
-        _menu.Items.Add(Item(ThisComputer, _switcher.Current == null, () => _ = _switcher.ShowLocalAsync()));
+        _menu.Items.Add(Item(Say.Text("switcher.thisComputer"), _switcher.Current == null, () => _ = _switcher.ShowLocalAsync()));
         foreach (var server in _switcher.Servers)
         {
             _menu.Items.Add(Item(server.Name, _switcher.Current?.Id == server.Id, () => _ = _switcher.ShowAsync(server), server.Address.Authority));
         }
         _menu.Items.Add(new Separator());
-        _menu.Items.Add(Item("Add a server…", false, () => ShowServers(null)));
-        _menu.Items.Add(Item("Servers…", false, () => ShowServers(null)));
+        _menu.Items.Add(Item(Say.Text("switcher.addServer"), false, () => ShowServers(null)));
+        _menu.Items.Add(Item(Say.Text("switcher.servers"), false, () => ShowServers(null)));
     }
 
     private static MenuItem Item(string header, bool current, Action select, string? tip = null)

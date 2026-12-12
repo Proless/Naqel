@@ -1,0 +1,84 @@
+{
+  "app": {
+    "alreadyRunning": "Naqel is already running on {folder}, but didn't answer.",
+    "couldntStart": "Naqel couldn't start: {problem}"
+  },
+  "tray": {
+    "show": "Show Naqel",
+    "pauseAll": "Pause all",
+    "resumeAll": "Resume all",
+    "pauseAllOn": "Pause all on {server}",
+    "resumeAllOn": "Resume all on {server}",
+    "quit": "Quit"
+  },
+  "window": {
+    "starting": "Starting Naqel…",
+    "opening": "Opening Naqel…",
+    "openingServer": "Opening {server}…",
+    "tryAgain": "Try again",
+    "signInAgain": "Sign in again",
+    "cantShow": "Naqel can't show {server}. {problem}.",
+    "pageDidntLoad": "Naqel's page didn't load.",
+    "serverPageDidntLoad": "{server}'s page didn't load.",
+    "noWebView": "Naqel can't show its page here: {reason}. {install}, and start Naqel again.",
+    "noWebViewReason": "this system has no web view",
+    "installWebView2": "Install Microsoft's WebView2 runtime",
+    "installWebKit": "Install WebKitGTK (webkit2gtk 4.1)",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "switcher": {
+    "thisComputer": "This computer",
+    "which": "Which Naqel this window shows",
+    "addServer": "Add a server…",
+    "servers": "Servers…"
+  },
+  "servers": {
+    "back": "Back",
+    "name": "Name",
+    "namePlaceholder": "Such as NAS; the server's name if empty",
+    "address": "Address",
+    "password": "Password",
+    "passwordPlaceholder": "Only if the server has one",
+    "yours": "Your servers",
+    "signInAgainTitle": "Sign in to {server} again",
+    "signInAgainAbout": "Naqel's key for {address} doesn't work any more. Type the server's password, and Naqel makes a new key there; the password isn't kept.",
+    "theServersPassword": "The server's password",
+    "signIn": "Sign in",
+    "addTitle": "Add a server",
+    "addAbout": "Naqel on another computer, such as a NAS, to manage from this window. For a server with a password, Naqel makes a key of its own there and keeps only the key, in {where}.",
+    "addAndOpen": "Add and open",
+    "none": "None yet.",
+    "shown": "Shown",
+    "open": "Open",
+    "forget": "Forget",
+    "forgetAsk": "Forget it? Its key is removed there too.",
+    "cancel": "Cancel",
+    "withKey": "{address} · with a key",
+    "keysInKeyring": "the desktop's keyring",
+    "keysInFileWindows": "a file in Naqel's data folder, encrypted for your Windows account",
+    "keysInFile": "a file in Naqel's data folder, encrypted with keys the folder keeps, as this system has no keyring"
+  },
+  "connections": {
+    "hasPassword": "{server} has a password: type it, so Naqel can make a key of its own there",
+    "typePassword": "Type {server}'s password, so Naqel can make a new key there",
+    "notAnAddress": "\"{address}\" isn't a server's address, such as http://nas:8080",
+    "tooOld": "The server runs Naqel {version}, which is too old for this app: update the server",
+    "tooNew": "The server runs Naqel {version}, which is too new for this app: update Naqel on this computer",
+    "refused": "{server} didn't take the password, or the key Naqel kept for it: {problem}",
+    "keyringLocked": "The keyring stayed locked, so the server's key couldn't be kept or read"
+  },
+  "notifications": {
+    "completed": "Transfer completed",
+    "failed": "Transfer failed",
+    "failedWhy": "{name}: {problem}",
+    "question": "Naqel needs an answer",
+    "from": "{server}: {title}"
+  },
+  "pickers": {
+    "folder": "Choose a folder",
+    "files": "Choose files"
+  }
+}
