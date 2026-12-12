@@ -406,6 +406,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
                 return new FileStorage(settings["root"]);
             }));
         var naqel = await StartAsync(builtIns: vault);
+        // Each kind says whose catalogs word it (ADR-0028): Naqel's own folder none
+        Assert.Equal([(NaqelApp.FolderKind, null), ("vault", "test.vault")], (await naqel.Locations.ListKindsAsync(Token)).Select(kind => (kind.Kind, kind.PluginId)).Order());
         var added = await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault")
         {
             Settings = new Dictionary<string, string> { ["root"] = Downloads, ["password"] = "pa55word" }
@@ -427,6 +429,26 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal("pa55word", password);
         var job = await back.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/b.txt", "b"))) { Destination = new Uri("location://vault/") }, Token);
         await CompletedAsync(back, job.Id);
+    }
+
+    [Fact]
+    public async Task The_plugins_words_are_served_in_a_language_from_their_catalogs_by_plugin_id()
+    {
+        InstallTestPlugin();
+        var locales = Path.Combine(Data, "plugins", "Naqel.TestPlugin", "locales");
+        Directory.CreateDirectory(locales);
+        File.WriteAllText(Path.Combine(locales, "de.json"), """{ "settings": { "greeting": { "title": "Gruß", "description": "Was {name} sagt" } } }""");
+        // A catalog that isn't one is left out, and the plugin shows in its English there
+        File.WriteAllText(Path.Combine(locales, "fr.json"), "[\"not a catalog\"]");
+        var naqel = await StartAsync();
+
+        var german = await naqel.Plugins.WordsAsync("de-AT", Token);
+
+        var words = Assert.Single(german);
+        Assert.Equal("Naqel.TestPlugin", words.Key);
+        Assert.Equal(new Dictionary<string, string> { ["settings.greeting.title"] = "Gruß", ["settings.greeting.description"] = "Was {name} sagt" }, words.Value);
+        Assert.Empty(await naqel.Plugins.WordsAsync("fr", Token));
+        Assert.Empty(await naqel.Plugins.WordsAsync("ar", Token));
     }
 
     #endregion
@@ -464,10 +486,13 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var cloud = new BuiltInPlugin("test.cloud", registry => registry.AddAccountProvider(new FakeAccountProvider()));
         var naqel = await StartAsync(builtIns: cloud);
         await using var events = new EventRecorder(naqel);
-        Assert.Equal([new ServiceInfo("cloud", "Cloud")], await naqel.Accounts.ListServicesAsync(Token));
+        Assert.Equal([new ServiceInfo("cloud", "Cloud") { PluginId = "test.cloud" }], await naqel.Accounts.ListServicesAsync(Token));
 
         var signingIn = naqel.Accounts.SignInAsync("cloud", Token);
         var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.Kind == InteractionKind.OpenUrl, "the sign-in page was offered");
+        // Worded from the catalogs of the plugin whose service it signs in to (ADR-0028)
+        Assert.Equal("test.cloud", asked.Interaction.PluginId);
+        Assert.Equal("test.cloud", Assert.Single(await naqel.Interactions.ListAsync(Token)).PluginId);
         await naqel.Interactions.AnswerAsync(asked.Interaction.Id, new InteractionAnswer("code-alice"), Token);
         var account = await signingIn;
 

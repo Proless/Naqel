@@ -21,7 +21,7 @@ public sealed class Interactions
     {
         _time = time;
         _jobChanged = jobChanged;
-        General = new Asker(this, jobId: null);
+        General = new Asker(this, jobId: null, service: null);
     }
 
     /// <summary>
@@ -59,7 +59,16 @@ public sealed class Interactions
     public IInteraction For(string jobId)
     {
         ArgumentNullException.ThrowIfNull(jobId);
-        return new Asker(this, jobId);
+        return new Asker(this, jobId, service: null);
+    }
+
+    /// <summary>
+    /// Asks the user while signing in to <paramref name="service"/>.
+    /// </summary>
+    public IInteraction About(string service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        return new Asker(this, jobId: null, service);
     }
 
     /// <summary>
@@ -91,10 +100,10 @@ public sealed class Interactions
         }
     }
 
-    private async Task<InteractionAnswer> AskAsync(InteractionRequest request, CancellationToken cancellationToken)
+    private async Task<InteractionAnswer> AskAsync(InteractionRequest request, string? service, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var waiting = new Waiting(new PendingInteraction(Guid.NewGuid().ToString("N"), request, _time.GetUtcNow()));
+        var waiting = new Waiting(new PendingInteraction(Guid.NewGuid().ToString("N"), request, _time.GetUtcNow()) { Service = service });
         lock (_lock)
         {
             _pending.Add(waiting);
@@ -140,9 +149,9 @@ public sealed class Interactions
     }
 
     // Asks on behalf of one job, or of none
-    private sealed class Asker(Interactions interactions, string? jobId) : IInteraction
+    private sealed class Asker(Interactions interactions, string? jobId, string? service) : IInteraction
     {
         public Task<InteractionAnswer> AskAsync(InteractionRequest request, CancellationToken cancellationToken) =>
-            interactions.AskAsync(jobId == null ? request : request with { JobId = jobId }, cancellationToken);
+            interactions.AskAsync(jobId == null ? request : request with { JobId = jobId }, service, cancellationToken);
     }
 }

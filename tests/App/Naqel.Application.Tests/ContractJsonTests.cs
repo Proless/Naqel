@@ -30,7 +30,7 @@ public sealed class ContractJsonTests
         Limits = new JobLimits { MaxConnections = 2 },
         Labels = new HashSet<string>(["video"]),
         Data = new Dictionary<string, string> { ["k"] = "v" },
-        Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true)
+        Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" } }
     };
 
     // A record compares its lists by reference, so a file is compared apart from its parts
@@ -67,7 +67,14 @@ public sealed class ContractJsonTests
     public void Every_event_comes_back_as_the_kind_it_is()
     {
         var time = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
-        var question = new InteractionInfo("q1", new InteractionRequest(InteractionKind.Captcha, "Solve it") { Image = new byte[] { 1, 2, 3 }, ImageType = "image/png", JobId = "job-1" }, time);
+        var question = new InteractionInfo("q1", new InteractionRequest(InteractionKind.Captcha, "Solve it")
+        {
+            Image = new byte[] { 1, 2, 3 },
+            ImageType = "image/png",
+            JobId = "job-1",
+            Key = "questions.captcha",
+            Arguments = new Dictionary<string, string> { ["site"] = "example.com" }
+        }, time) { PluginId = "Example.Plugin" };
         NaqelEvent[] events =
         [
             new JobChanged { Time = time, Kind = JobEventKind.StateChanged, Job = Job, PreviousState = JobState.Transferring },
@@ -93,6 +100,7 @@ public sealed class ContractJsonTests
         var asked = Assert.IsType<InteractionAsked>(back[2]).Interaction;
         Assert.Equal([1, 2, 3], asked.Request.Image.ToArray());
         Assert.Equal("job-1", asked.Request.JobId);
+        Assert.Equal(("questions.captcha", "example.com", "Example.Plugin"), (asked.Request.Key, asked.Request.Arguments["site"], asked.PluginId));
         Assert.Equal(["feed"], Assert.IsType<SettingsChanged>(back[9]).Settings.PluginSources);
         Assert.Equal(("plain", ColorScheme.Dark), (Assert.IsType<SettingsChanged>(back[9]).Settings.Design, Assert.IsType<SettingsChanged>(back[9]).Settings.Scheme));
         Assert.Contains("\"scheme\":\"Dark\"", JsonSerializer.Serialize(events[9], NaqelJson.Options), StringComparison.Ordinal);

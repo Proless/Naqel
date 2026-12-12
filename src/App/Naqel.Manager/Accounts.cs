@@ -63,7 +63,7 @@ public sealed class Accounts : IAccounts
     public async Task<AccountInfo> SignInAsync(string service, CancellationToken cancellationToken = default)
     {
         var provider = ProviderOf(service);
-        var account = await provider.SignInAsync(_interactions.General, id => SecretsOf(service, id), cancellationToken).ConfigureAwait(false);
+        var account = await provider.SignInAsync(_interactions.About(service), id => SecretsOf(service, id), cancellationToken).ConfigureAwait(false);
         if (account.Service != service)
         {
             throw new InvalidOperationException($"The provider for {service} signed in to an account of {account.Service}");

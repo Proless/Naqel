@@ -23,12 +23,15 @@
 
 	<ItemGroup>
 		<None Include="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" />
+		<!-- Its words in other languages than English (ADR-0028), beside the manifest -->
+		<None Update="locales/*.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<Target Name="AddPluginFiles">
 		<ItemGroup>
 			<_PluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Core.dll;$(OutDir)Naqel.Plugins.dll" />
 			<TfmSpecificPackageFile Include="@(_PluginFile)" PackagePath="plugin/" />
+			<TfmSpecificPackageFile Include="$(OutDir)locales/*.json" PackagePath="plugin/locales/" />
 		</ItemGroup>
 		<!-- A package without its assemblies would install as nothing -->
 		<Error Condition="'@(_PluginFile)' == ''" Text="There's no build of the plugin in $(OutDir) to pack" />

@@ -1,0 +1,36 @@
+{
+  "description": "تنزيل الروابط المغناطيسية وملفات التورنت عبر BitTorrent ومشاركتها، باستخدام MonoTorrent.",
+  "settings": {
+    "seedRatio": {
+      "title": "المشاركة حتى النسبة",
+      "description": "يرفع التورنت المكتمل هذا العدد من أضعاف ما نزّله، ثم يكتمل؛ 0 يكمله فورًا"
+    },
+    "port": {
+      "title": "المنفذ",
+      "description": "المنفذ الذي يتصل به الأقران الآخرون"
+    },
+    "dht": {
+      "title": "DHT",
+      "description": "إيجاد الأقران دون متتبّع، كما تحتاج معظم الروابط المغناطيسية"
+    },
+    "portForwarding": {
+      "title": "توجيه المنفذ",
+      "description": "طلب فتح المنفذ من الموجّه، عبر UPnP أو NAT-PMP، ليتمكن الأقران الآخرون من الوصول إلى هذا"
+    },
+    "localPeerDiscovery": {
+      "title": "اكتشاف الأقران المحليين",
+      "description": "إيجاد أقران للتورنت نفسه على الشبكة المحلية"
+    }
+  },
+  "facts": {
+    "download": { "title": "التنزيل" },
+    "upload": { "title": "الرفع" },
+    "port": { "title": "المنفذ" },
+    "dht": { "title": "عُقد DHT", "values": { "Off": "متوقف" } },
+    "seeds": { "title": "البذور" },
+    "peers": { "title": "الأقران" },
+    "ratio": { "title": "النسبة" },
+    "uploaded": { "title": "المرفوع" },
+    "uploading": { "title": "الرفع الآن" }
+  }
+}

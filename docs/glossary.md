@@ -87,6 +87,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | torrent | What BitTorrent downloads, from a magnet link or a torrent file. | | | تورنت | Torrent | |
 | magnet link | A link to a torrent, starting `magnet:`. | magnet URI | | رابط مغناطيسي | Magnet-Link | |
 | torrent file | A `.torrent` file that says what a torrent holds. | | | ملف تورنت | Torrent-Datei | |
+| peer | Another computer sharing the same torrent. | client, node | `Peers` | قرين (pl. أقران) | Peer | |
+| seed | A peer that has all of a torrent, and only shares it. | seeder, host | `Seeds` | بذرة (pl. بذور) | Seed | |
 
 ## Accounts and access
 

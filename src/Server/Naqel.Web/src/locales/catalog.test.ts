@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { describe, expect, it } from 'vitest'
@@ -110,6 +110,28 @@ describe('the catalogs', () => {
       const catalog = flatten(JSON.parse(readFileSync(join(__dirname, `${language}.json`), 'utf8')) as Catalog)
       expect([...english.keys()].filter((key) => !catalog.has(key)), language).toEqual([])
     }
+  })
+
+  it("parse as ICU in the plugins that come with Naqel, whose catalogs the server serves (ADR-0028)", () => {
+    const plugins = join(repository, 'src/Plugins')
+    const catalogs = readdirSync(plugins, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((entry) => {
+        const folder = join(plugins, entry.name, 'locales')
+        return existsSync(folder) ? readdirSync(folder).map((name) => join(folder, name)) : []
+      })
+    expect(catalogs.length).toBeGreaterThan(0)
+    const broken = catalogs.flatMap((path) =>
+      [...flatten(JSON.parse(readFileSync(path, 'utf8')) as Catalog)].flatMap(([key, message]) => {
+        try {
+          argumentsOf(message)
+          return []
+        } catch {
+          return [`${relative(repository, path)}: ${key}`]
+        }
+      }),
+    )
+    expect(broken).toEqual([])
   })
 
   it('never write in English what the glossary says is never in the UI', () => {

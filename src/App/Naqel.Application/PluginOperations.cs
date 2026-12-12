@@ -210,4 +210,14 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         Description = manifest.Description,
         Authors = manifest.Authors
     };
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> WordsAsync(string language, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(language);
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> words = app.PluginSet.Plugins
+            .Select(plugin => (plugin.Manifest.Id, Messages: plugin.Words.In(language)))
+            .Where(plugin => plugin.Messages.Count > 0)
+            .ToDictionary(plugin => plugin.Id, plugin => plugin.Messages, StringComparer.Ordinal);
+        return Task.FromResult(words);
+    }
 }

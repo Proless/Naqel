@@ -30,9 +30,11 @@ public sealed class HttpPluginTests : IDisposable
     {
         var directory = Path.Combine(_temp, "plugins", folder);
         Directory.CreateDirectory(directory);
-        foreach (var file in Directory.GetFiles(source))
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
-            File.Copy(file, Path.Combine(directory, Path.GetFileName(file)));
+            var to = Path.Combine(directory, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
         }
         return directory;
     }
@@ -63,5 +65,15 @@ public sealed class HttpPluginTests : IDisposable
         Assert.Equal(["GreetingResolver", "HttpSourceResolver"], set.SourceResolvers.Select(resolver => resolver.GetType().Name));
         Assert.True(set.SourceResolvers[1].CanResolve(new Uri("https://example.com/file.zip")));
         Assert.True(Assert.Single(set.TargetResolvers).CanResolve(new Uri("https://example.com/upload/")));
+    }
+
+    [Fact]
+    public async Task It_words_everything_it_says_in_arabic_and_german()
+    {
+        Install(Output, "http");
+
+        var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
+
+        Fakes.PluginCatalogs.AssertComplete(set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Http.Plugin"), ["ar", "de"]);
     }
 }

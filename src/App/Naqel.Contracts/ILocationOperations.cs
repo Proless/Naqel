@@ -101,4 +101,8 @@ public sealed record AddLocationRequest(string Name, string Kind)
 /// <param name="Kind">Its name, such as <c>folder</c></param>
 /// <param name="Title">What the UIs call it</param>
 /// <param name="Settings">The settings a location of this kind needs</param>
-public sealed record StorageKindInfo(string Kind, string Title, IReadOnlyList<SettingDefinition> Settings);
+public sealed record StorageKindInfo(string Kind, string Title, IReadOnlyList<SettingDefinition> Settings)
+{
+    /// <summary>The id of the plugin it comes from, whose catalogs word it (ADR-0028), or <c>null</c> for Naqel's own.</summary>
+    public string? PluginId { get; init; }
+}
