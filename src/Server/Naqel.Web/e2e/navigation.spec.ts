@@ -18,7 +18,7 @@ test('the side bar groups the sections, with the settings and About at its foot,
   await expect(page.getByRole('button', { name: /Collapse|Expand/ })).toHaveCount(0)
   expect(Math.round((await page.locator('[id$="-sidebar-sections"]').boundingBox())!.width)).toBe(224)
   // The engines' pages hang indented from the overview, but every count stands in one column
-  const counts = await sections.locator('.spine__count').evaluateAll((badges) => badges.map((badge) => Math.round(badge.getBoundingClientRect().right)))
+  const counts = await sections.locator('.part-nav-count').evaluateAll((badges) => badges.map((badge) => Math.round(badge.getBoundingClientRect().right)))
   expect(counts).toHaveLength(3)
   expect(new Set(counts).size).toBe(1)
 

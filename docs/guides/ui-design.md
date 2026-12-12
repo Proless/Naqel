@@ -17,10 +17,11 @@ The guidelines and the mockup above are where the web UI's design started; the w
   - The design is `data-design` on `<html>`, `kufic` until designs can be chosen; dark is the class `dark` on it.
 - **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled.
 - **The layout** is Nuxt UI's dashboard, as a ledger:
-  - **The spine:** a lapis side bar, in both themes, with the wordmark at its top and a girih pattern at its foot. The version is in About.
-  - **The running head:** a thin bar above the page with what's running and the connection.
-  - **The masthead:** each page opens with its group, its title in Kufi and a double rule.
-  - **Below 1024px,** the spine is a drawer rather than folded to icons.
+  - **The side bar** (the Kufic ledger's spine): lapis, in both themes, with the wordmark at its top and a girih pattern at its foot. The version is in About.
+  - **The header** (its running head): a thin bar above the page with what's running and the connection.
+  - **The page header** (its masthead): each page opens with its group, its title in Kufi and a double rule.
+  - **Below 1024px,** the side bar is a drawer rather than folded to icons.
+  - **What a design draws:** components give each part its structure and a `part-…` class; the Kufic ledger draws its rules, ornaments and double rules on them in `designs/kufic/design.css`, and its own wordmark.
   - **Decoration** stays in this frame and never colours state.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
 - **Fonts:** Reem Kufi for titles and the figures that matter, Readex Pro for text and Martian Mono for links and numbers. All three are bundled with the UI by the design's folder, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.

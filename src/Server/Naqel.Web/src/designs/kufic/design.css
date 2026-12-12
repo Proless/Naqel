@@ -1,0 +1,101 @@
+/*
+ * The Kufic ledger's own drawing (ADR-0025), on the parts components mark (part-…, ADR-0026): what's left once a part
+ * has its structure. Every rule is under :root[data-design='kufic'], so another design shown draws none of it.
+ */
+
+/* The side bar's girih, strongest at its foot and fading upwards */
+:root[data-design='kufic'] .part-nav-ornament {
+  -webkit-mask-image: linear-gradient(to top, black 0%, transparent 70%);
+  mask-image: linear-gradient(to top, black 0%, transparent 70%);
+}
+
+/* Each group's label hangs from a short copper rule, and its sections' rule from the middle of that */
+:root[data-design='kufic'] .part-nav-group {
+  position: relative;
+}
+:root[data-design='kufic'] .part-nav-group::before {
+  content: '';
+  width: var(--mark-lg);
+  height: var(--line-thin);
+  margin-right: var(--space-1);
+  background: var(--color-nav-accent);
+}
+:root[data-design='kufic'] .part-nav-group::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--space-2) + 0.5lh + var(--space-1));
+  bottom: 0;
+  left: calc(var(--spacing) * 2.5 + var(--mark-lg) / 2);
+  width: var(--line-thin);
+  background: var(--color-nav-border);
+}
+
+/*
+ * A group's sections hang from that rule, and an engine's pages from their own, down from the middle of the overview's
+ * icon, beside the group's: drawn in the links' indent, which NavMenu leaves for it. The section shown marks its
+ * stretch of its rule in copper.
+ */
+:root[data-design='kufic'] .part-nav-item--grouped {
+  --nav-line: linear-gradient(var(--color-nav-border), var(--color-nav-border));
+  --nav-group-rule: calc(var(--nav-pad) + var(--mark-lg) / 2);
+  --nav-child-rule: calc(var(--nav-group-rule) + var(--nav-step) - var(--mark-lg) / 2 + var(--nav-icon) / 2);
+  --nav-rule: var(--nav-group-rule);
+  background: var(--nav-line) no-repeat var(--nav-group-rule) 0 / var(--line-thin) 100%;
+}
+:root[data-design='kufic'] .part-nav-item--parent {
+  background:
+    var(--nav-line) no-repeat var(--nav-group-rule) 0 / var(--line-thin) 100%,
+    var(--nav-line) no-repeat var(--nav-child-rule) 100% / var(--line-thin) calc(50% - var(--nav-icon) / 2 - var(--space-1));
+}
+:root[data-design='kufic'] .part-nav-item--child {
+  --nav-rule: var(--nav-child-rule);
+  background:
+    var(--nav-line) no-repeat var(--nav-group-rule) 0 / var(--line-thin) 100%,
+    var(--nav-line) no-repeat var(--nav-child-rule) 0 / var(--line-thin) 100%;
+}
+:root[data-design='kufic'] .part-nav-item--grouped[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset-block: var(--space-1);
+  inset-inline-start: calc(var(--nav-rule) - var(--line-medium) / 4);
+  width: var(--line-medium);
+  border-radius: var(--radius-full);
+  background: var(--color-nav-accent);
+}
+
+/* The girih in the page's far corner, fading towards the page */
+:root[data-design='kufic'] .part-page-ornament {
+  -webkit-mask-image: radial-gradient(circle at top right, black 0%, transparent 70%);
+  mask-image: radial-gradient(circle at top right, black 0%, transparent 70%);
+}
+
+/* A section's masthead: its group on a short rule, and a ledger's double rule under it, a heavy line, a gap, a fine one */
+:root[data-design='kufic'] .part-page-header {
+  border-bottom: var(--line-thick) double var(--color-text);
+}
+:root[data-design='kufic'] .part-page-header__overline::before {
+  content: '';
+  width: var(--rule-short);
+  height: var(--line-thin);
+  background: currentColor;
+}
+
+/* Signing in: lapis glowing under a larger girih that leaves the middle clear, and the form on a leaf of parchment */
+:root[data-design='kufic'] .part-sign-in {
+  background:
+    radial-gradient(ellipse at 50% 35%, var(--color-nav-raised) 0%, transparent 60%),
+    var(--color-nav);
+}
+:root[data-design='kufic'] .part-sign-in-ornament {
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
+  mask-image: radial-gradient(ellipse at center, transparent 20%, black 75%);
+}
+:root[data-design='kufic'] .part-sign-in-ornament .ornament {
+  --ornament-scale: calc(4 / 3);
+}
+:root[data-design='kufic'] .part-sign-in__card {
+  border-top: var(--line-thick) solid var(--color-accent);
+}
+:root[data-design='kufic'] .part-sign-in__brand {
+  border-bottom: var(--line-thick) double var(--color-border-strong);
+}
