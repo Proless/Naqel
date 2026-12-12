@@ -4,7 +4,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desktop app for Windows and Linux, and as the same app run as a self-hosted server, with a web UI and a REST API, for a home server, a NAS or Docker. The desktop app works on its own, and can also manage a Naqel Server. Plugins add protocols, sites and services, and engines for protocols such as BitTorrent. Later, an Android app will manage a server. macOS and iOS aren't supported.
 
-> **Status:** in development; the latest preview is 0.1.1-preview.
+> **Status:** in development; the latest preview is 0.1.2-preview.
 >
 > - **The libraries** Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own.
 > - **The desktop app** runs on its own on Windows and Linux: downloads, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it.
@@ -36,7 +36,7 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 
 ```bash
 docker run -d --name naqel -p 8080:8080 -v naqel-data:/data -v /srv/downloads:/downloads \
-  -e NAQEL_PASSWORD='a long password' ghcr.io/proless/naqel:0.1.1-preview
+  -e NAQEL_PASSWORD='a long password' ghcr.io/proless/naqel:0.1.2-preview
 ```
 
 Open `http://<host>:8080`. [Deployment](docs/guides/deployment.md) covers the first steps, permissions, a reverse proxy for HTTPS, Compose, configuration and backups.

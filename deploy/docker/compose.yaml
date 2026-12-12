@@ -4,7 +4,7 @@
 services:
   naqel:
     # A release's version; until 1.0 every release is a preview, which isn't tagged latest
-    image: ghcr.io/proless/naqel:0.1.1-preview
+    image: ghcr.io/proless/naqel:0.1.2-preview
     # Or build it from the repository instead, with
     # docker compose -f deploy/docker/compose.yaml up -d --build
     # build:

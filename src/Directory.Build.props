@@ -10,7 +10,7 @@
 
 	<!-- Everything is released together with the same version; the suffix marks a prerelease, which CI can override -->
 	<PropertyGroup>
-		<VersionPrefix>0.1.1</VersionPrefix>
+		<VersionPrefix>0.1.2</VersionPrefix>
 		<VersionSuffix>preview</VersionSuffix>
 		<Authors>Proless</Authors>
 		<PackageProjectUrl>https://github.com/Proless/Naqel</PackageProjectUrl>
