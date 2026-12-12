@@ -124,9 +124,9 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
             data-testid="plugin-switch"
             @update:model-value="(on: boolean) => setEnabled(plugin, on)"
           />
-          <UButton v-if="plugin.status === 'Loaded'" color="neutral" variant="outline" icon="i-lucide-sliders-horizontal" @click="openSettings(plugin)">Settings</UButton>
+          <AppButton kind="secondary" v-if="plugin.status === 'Loaded'" icon="i-lucide-sliders-horizontal" @click="openSettings(plugin)">Settings</AppButton>
           <UDropdownMenu :items="menu(plugin)" :content="{ align: 'end' }">
-            <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="`More for ${plugin.name}`" />
+            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="`More for ${plugin.name}`" />
           </UDropdownMenu>
         </template>
       </ItemRow>

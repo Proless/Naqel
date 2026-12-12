@@ -39,12 +39,12 @@ const all = computed<boolean | 'indeterminate'>({
     <template v-else>
       <span class="toolbar__count tabular" role="status">{{ selected }} selected</span>
       <div class="toolbar__end">
-        <UButton v-if="canPause > 0" color="neutral" variant="outline" icon="i-lucide-pause" @click="emit('pause')">Pause</UButton>
-        <UButton v-if="canResume > 0" color="neutral" variant="outline" :icon="failed === canResume ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="emit('resume')">
+        <AppButton kind="secondary" v-if="canPause > 0" icon="i-lucide-pause" @click="emit('pause')">Pause</AppButton>
+        <AppButton kind="secondary" v-if="canResume > 0" :icon="failed === canResume ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="emit('resume')">
           {{ failed === canResume ? 'Retry' : 'Resume' }}
-        </UButton>
-        <UButton color="error" variant="soft" icon="i-lucide-trash-2" @click="emit('remove')">Remove</UButton>
-        <UButton color="neutral" variant="ghost" @click="emit('clear')">Clear selection</UButton>
+        </AppButton>
+        <AppButton kind="danger-quiet" icon="i-lucide-trash-2" @click="emit('remove')">Remove</AppButton>
+        <AppButton kind="quiet" @click="emit('clear')">Clear selection</AppButton>
       </div>
     </template>
   </div>

@@ -199,7 +199,7 @@ function answer(job: JobInfo): void {
 
 <template>
   <PageHeader :title="engine?.title ?? 'Transfers'" :subtitle="subtitle" :overline="engine ? 'Transfers' : undefined">
-    <UButton icon="i-lucide-plus" size="lg" @click="add()">New <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></UButton>
+    <AppButton icon="i-lucide-plus" size="lg" @click="add()">New <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></AppButton>
   </PageHeader>
   <dl v-if="engine && engine.facts.length > 0" class="facts" aria-label="About the engine" data-testid="engine-facts">
     <div v-for="fact in engine.facts" :key="fact.key" class="facts__fact">

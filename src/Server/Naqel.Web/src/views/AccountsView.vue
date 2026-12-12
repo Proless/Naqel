@@ -73,7 +73,7 @@ function askSignOut(account: AccountInfo): void {
         </template>
         <span v-if="account.id !== account.name">{{ account.id }}</span>
         <template #actions>
-          <UButton color="neutral" variant="outline" icon="i-lucide-log-out" :aria-label="`Sign out of ${account.name}`" @click="askSignOut(account)">Sign out</UButton>
+          <AppButton kind="secondary" icon="i-lucide-log-out" :aria-label="`Sign out of ${account.name}`" @click="askSignOut(account)">Sign out</AppButton>
         </template>
       </ItemRow>
       <template #empty>
@@ -92,7 +92,7 @@ function askSignOut(account: AccountInfo): void {
       <ItemRow v-for="service in accounts.services" :key="service.service" icon="i-lucide-key-round" :title="service.title" :data-service="service.service">
         <span>{{ signedInText(service) }}</span>
         <template #actions>
-          <UButton icon="i-lucide-log-in" :loading="signingIn.has(service.service)" :aria-label="`Sign in to ${service.title}`" @click="signIn(service)">Sign in</UButton>
+          <AppButton icon="i-lucide-log-in" :loading="signingIn.has(service.service)" :aria-label="`Sign in to ${service.title}`" @click="signIn(service)">Sign in</AppButton>
         </template>
       </ItemRow>
       <template #empty>

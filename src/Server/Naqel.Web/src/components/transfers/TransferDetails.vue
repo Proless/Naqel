@@ -114,7 +114,7 @@ async function copy(): Promise<void> {
           <dt>From</dt>
           <dd class="details__link">
             <span class="numeric">{{ job.reference }}</span>
-            <UButton icon="i-lucide-copy" color="neutral" variant="ghost" size="xs" aria-label="Copy link" @click="copy" />
+            <AppButton kind="quiet" icon="i-lucide-copy" size="xs" aria-label="Copy link" @click="copy" />
           </dd>
           <dt>To</dt>
           <dd class="numeric">{{ job.destination }}</dd>
@@ -136,7 +136,7 @@ async function copy(): Promise<void> {
               <dt>{{ link.title }}</dt>
               <dd class="details__linked" :data-testid="link.title === 'Continued as' ? 'continued-as' : 'continues'">
                 <template v-for="other in link.jobs" :key="other.id">
-                  <UButton v-if="other.job" variant="link" color="primary" class="p-0" @click="emit('show', other.id)">{{ jobName(other.job) }}</UButton>
+                  <AppButton kind="accent-link" v-if="other.job" class="p-0" @click="emit('show', other.id)">{{ jobName(other.job) }}</AppButton>
                   <span v-else class="details__gone">A transfer that's been removed</span>
                 </template>
               </dd>
@@ -153,7 +153,7 @@ async function copy(): Promise<void> {
             <UFormField label="Connections" help="Empty for the setting's">
               <UInputNumber v-model="connections" :min="1" :max="32" placeholder="Default" class="w-full" />
             </UFormField>
-            <UButton type="submit" color="neutral" variant="outline" :loading="saving === 'limits'" class="details__apply">Apply limits</UButton>
+            <AppButton kind="secondary" type="submit" :loading="saving === 'limits'" class="details__apply">Apply limits</AppButton>
           </form>
         </section>
 
@@ -162,7 +162,7 @@ async function copy(): Promise<void> {
           <!-- Not a form: Enter adds a label to the field, and only Save saves them -->
           <div class="details__row">
             <UInputTags v-model="labels" placeholder="Add a label" aria-label="Labels" class="flex-1" />
-            <UButton color="neutral" variant="outline" :loading="saving === 'labels'" @click="save('labels')">Save</UButton>
+            <AppButton kind="secondary" :loading="saving === 'labels'" @click="save('labels')">Save</AppButton>
           </div>
         </section>
 
@@ -193,11 +193,11 @@ async function copy(): Promise<void> {
     </template>
     <template #footer>
       <div v-if="job" class="details__actions">
-        <UButton v-if="canPause(job.state)" color="neutral" variant="outline" icon="i-lucide-pause" @click="transfers.pause(job.id)">Pause</UButton>
-        <UButton v-else-if="canResume(job.state)" color="neutral" variant="outline" :icon="job.state === 'Failed' ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="transfers.resume(job.id)">
+        <AppButton kind="secondary" v-if="canPause(job.state)" icon="i-lucide-pause" @click="transfers.pause(job.id)">Pause</AppButton>
+        <AppButton kind="secondary" v-else-if="canResume(job.state)" :icon="job.state === 'Failed' ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="transfers.resume(job.id)">
           {{ job.state === 'Failed' ? 'Retry' : 'Resume' }}
-        </UButton>
-        <UButton color="error" variant="soft" icon="i-lucide-trash-2" class="ms-auto" @click="emit('remove')">Remove</UButton>
+        </AppButton>
+        <AppButton kind="danger-quiet" icon="i-lucide-trash-2" class="ms-auto" @click="emit('remove')">Remove</AppButton>
       </div>
     </template>
   </USlideover>

@@ -8,16 +8,16 @@ defineProps<{ query: string; reason: string }>()
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Find a plugin" :description="reason" :ui="{ content: 'sm:max-w-2xl' }">
+  <AppDialog size="xl" v-model:open="open" title="Find a plugin" :description="reason" >
     <template #body>
       <PluginCatalog v-if="open" :query="query" />
     </template>
     <template #footer>
       <div class="actions">
-        <UButton @click="open = false">Done</UButton>
+        <AppButton @click="open = false">Done</AppButton>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <style scoped>

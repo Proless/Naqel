@@ -20,9 +20,8 @@ const shown = ref(false)
     @blur="emit('blur')"
   >
     <template #trailing>
-      <UButton
-        color="neutral"
-        variant="link"
+      <AppButton
+        kind="link"
         size="sm"
         :icon="shown ? 'i-lucide-eye-off' : 'i-lucide-eye'"
         :aria-label="shown ? 'Hide password' : 'Show password'"

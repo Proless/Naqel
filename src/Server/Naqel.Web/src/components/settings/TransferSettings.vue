@@ -103,8 +103,8 @@ async function save(): Promise<void> {
     <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">
-      <UButton v-if="changed" color="neutral" variant="ghost" @click="fields = { ...kept! }">Undo changes</UButton>
-      <UButton type="submit" :loading="saving" :disabled="!changed">Save</UButton>
+      <AppButton kind="quiet" v-if="changed" @click="fields = { ...kept! }">Undo changes</AppButton>
+      <AppButton type="submit" :loading="saving" :disabled="!changed">Save</AppButton>
     </div>
   </form>
 </template>

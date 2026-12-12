@@ -62,7 +62,7 @@ async function install(found: PluginPackage): Promise<void> {
   <section class="catalog" aria-label="Catalog">
     <form class="catalog__search" role="search" @submit.prevent="search">
       <UInput v-model="query" icon="i-lucide-search" placeholder="Search the plugin sources" aria-label="Search the catalog" class="flex-1" />
-      <UButton type="submit" color="neutral" variant="outline" :loading="searching">Search</UButton>
+      <AppButton kind="secondary" type="submit" :loading="searching">Search</AppButton>
     </form>
     <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" title="Couldn't search the catalog" :description="searchError" class="m-4" />
     <UEmpty
@@ -90,16 +90,15 @@ async function install(found: PluginPackage): Promise<void> {
         <span v-if="found.description">{{ found.description }}</span>
         <span>{{ found.id }}<template v-if="found.authors"> · by {{ found.authors }}</template> · from <span class="numeric">{{ found.source }}</span></span>
         <template #actions>
-          <UButton
-            :color="packageAction(found, plugins.all).enabled ? 'primary' : 'neutral'"
-            :variant="packageAction(found, plugins.all).enabled ? 'solid' : 'ghost'"
+          <AppButton
+            :kind="packageAction(found, plugins.all).enabled ? 'primary' : 'quiet'"
             :disabled="!packageAction(found, plugins.all).enabled"
             :loading="installing === found.id"
             :aria-label="`${packageAction(found, plugins.all).label} ${found.title}`"
             @click="install(found)"
           >
             {{ packageAction(found, plugins.all).label }}
-          </UButton>
+          </AppButton>
         </template>
       </ItemRow>
     </ul>

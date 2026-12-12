@@ -188,10 +188,10 @@ function onClick(event: MouseEvent): void {
     </span>
     <div class="row__actions">
       <UTooltip v-if="action" :text="action.label">
-        <UButton :icon="action.icon" color="neutral" variant="ghost" :aria-label="action.label" :loading="busy" @click="run(action.run)" />
+        <AppButton kind="quiet" :icon="action.icon" :aria-label="action.label" :loading="busy" @click="run(action.run)" />
       </UTooltip>
       <UDropdownMenu :items="menu" :content="{ align: 'end' }">
-        <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="`More for ${name}`" />
+        <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="`More for ${name}`" />
       </UDropdownMenu>
     </div>
   </li>

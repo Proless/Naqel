@@ -47,17 +47,16 @@ const connection = computed(() => {
         data-testid="status"
       />
       <UTooltip :text="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
-        <UButton
+        <AppButton
+          kind="quiet"
           :icon="isDark ? 'i-lucide-sun' : 'i-lucide-moon'"
-          color="neutral"
-          variant="ghost"
           :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
           data-testid="theme"
           @click="toggle()"
         />
       </UTooltip>
       <UTooltip v-if="server.access?.passwordSet" text="Sign out">
-        <UButton icon="i-lucide-log-out" color="neutral" variant="ghost" aria-label="Sign out" @click="server.signOut()" />
+        <AppButton kind="quiet" icon="i-lucide-log-out" aria-label="Sign out" @click="server.signOut()" />
       </UTooltip>
     </template>
   </UDashboardNavbar>

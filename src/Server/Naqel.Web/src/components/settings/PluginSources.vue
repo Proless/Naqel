@@ -58,8 +58,8 @@ async function save(): Promise<void> {
     </UFormField>
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">
-      <UButton color="neutral" variant="ghost" icon="i-lucide-puzzle" to="/plugins" class="me-auto">Search the catalog</UButton>
-      <UButton type="submit" :loading="saving" :disabled="!changed">Save</UButton>
+      <AppButton kind="quiet" icon="i-lucide-puzzle" to="/plugins" class="me-auto">Search the catalog</AppButton>
+      <AppButton type="submit" :loading="saving" :disabled="!changed">Save</AppButton>
     </div>
   </form>
 </template>

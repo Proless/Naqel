@@ -17,19 +17,19 @@ const title = computed(() =>
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title" description="They're removed from the list. What they saved stays, unless you choose otherwise.">
+  <AppDialog v-model:open="open" :title="title" description="They're removed from the list. What they saved stays, unless you choose otherwise.">
     <template #body>
       <UCheckbox v-model="deleteData" label="Also delete what they saved" description="This can't be undone." />
     </template>
     <template #footer>
       <div class="actions">
-        <UButton color="neutral" variant="outline" @click="open = false">Cancel</UButton>
-        <UButton :color="deleteData ? 'error' : 'primary'" @click="emit('remove', deleteData)">
+        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton :kind="deleteData ? 'danger' : 'primary'" @click="emit('remove', deleteData)">
           {{ deleteData ? 'Remove and delete' : 'Remove' }}
-        </UButton>
+        </AppButton>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <style scoped>

@@ -46,10 +46,10 @@ async function remove(): Promise<void> {
   </div>
   <div v-if="!server.access?.passwordFromConfiguration" class="password__actions">
     <template v-if="server.access?.passwordSet">
-      <UButton color="error" variant="ghost" @click="removing = true">Remove password</UButton>
-      <UButton color="neutral" variant="outline" icon="i-lucide-key-round" @click="setting = true">Change password</UButton>
+      <AppButton kind="danger-quiet" @click="removing = true">Remove password</AppButton>
+      <AppButton kind="secondary" icon="i-lucide-key-round" @click="setting = true">Change password</AppButton>
     </template>
-    <UButton v-else icon="i-lucide-lock" @click="setting = true">Set password</UButton>
+    <AppButton v-else icon="i-lucide-lock" @click="setting = true">Set password</AppButton>
   </div>
 
   <SetPasswordDialog v-model:open="setting" />

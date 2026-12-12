@@ -49,7 +49,7 @@ function onDrop(event: DragEvent): void {
       placeholder="Paste a link or drop links here to start downloading"
       @paste="onPaste"
     />
-    <UButton type="submit" color="neutral" variant="outline" :disabled="!text.trim()">Add</UButton>
+    <AppButton kind="secondary" type="submit" :disabled="!text.trim()">Add</AppButton>
   </form>
 </template>
 

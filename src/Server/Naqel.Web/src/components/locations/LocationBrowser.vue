@@ -39,7 +39,7 @@ const trail = (folder: string) => {
     <nav class="browser__trail" aria-label="Folder">
       <template v-for="(step, i) in trail(path)" :key="step.path">
         <span v-if="i > 0" aria-hidden="true" class="browser__separator">/</span>
-        <UButton v-if="i < trail(path).length - 1" variant="link" color="neutral" size="xs" class="p-0" @click="open(step.path)">{{ step.label }}</UButton>
+        <AppButton kind="link" v-if="i < trail(path).length - 1" size="xs" class="p-0" @click="open(step.path)">{{ step.label }}</AppButton>
         <span v-else class="browser__here" aria-current="location">{{ step.label }}</span>
       </template>
     </nav>
@@ -56,7 +56,7 @@ const trail = (folder: string) => {
           @update:model-value="(value) => emit('toggle', { name: item.name, uri: item.uri, isFolder: item.isFolder }, value === true)"
         />
         <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" class="browser__icon" aria-hidden="true" />
-        <UButton v-if="item.isFolder" variant="link" color="neutral" class="browser__name p-0" @click="open(item.path)">{{ item.name }}</UButton>
+        <AppButton kind="link" v-if="item.isFolder" class="browser__name p-0" @click="open(item.path)">{{ item.name }}</AppButton>
         <span v-else class="browser__name">{{ item.name }}</span>
         <span v-if="item.size !== null" class="browser__size tabular">{{ bytes(item.size) }}</span>
       </li>

@@ -81,7 +81,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
 <template>
   <div class="page">
     <PageHeader title="Locations" :subtitle="subtitle">
-      <UButton icon="i-lucide-plus" size="lg" :disabled="!locations.loaded" @click="adding = true">New location</UButton>
+      <AppButton icon="i-lucide-plus" size="lg" :disabled="!locations.loaded" @click="adding = true">New location</AppButton>
     </PageHeader>
 
     <ItemList label="Locations" :loaded="locations.loaded" :count="locations.all.length" :error="error" data-testid="locations" @retry="load">
@@ -106,7 +106,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
         <template #actions>
           <UDropdownMenu :items="menu(location)" :content="{ align: 'end' }">
-            <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="`More for ${location.name}`" />
+            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="`More for ${location.name}`" />
           </UDropdownMenu>
         </template>
       </ItemRow>

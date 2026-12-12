@@ -101,7 +101,7 @@ async function add(): Promise<void> {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="New location" description="A place transfers read from and save to, set up once by name." :ui="{ content: 'sm:max-w-xl' }">
+  <AppDialog size="lg" v-model:open="open" title="New location" description="A place transfers read from and save to, set up once by name." >
     <template #body>
       <form id="add-location" class="form" novalidate @submit.prevent="add">
         <UFormField label="Name" required help="Lowercase letters, digits and hyphens. Transfers refer to it as location://name/." :error="errors.name ?? undefined">
@@ -112,7 +112,7 @@ async function add(): Promise<void> {
         </UFormField>
         <template v-for="draft in drafts" :key="draft.definition.key">
           <SettingField v-model="draft.value" :draft="draft" :error="errors.settings[draft.definition.key]" @blur="draft.value && checkSetting(draft)" />
-          <UButton v-if="browses(draft)" color="neutral" variant="outline" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">Choose a folder…</UButton>
+          <AppButton kind="secondary" v-if="browses(draft)" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">Choose a folder…</AppButton>
         </template>
         <URadioGroup v-model="mode" :items="writeModes" legend="When a file is already there" />
         <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
@@ -120,11 +120,11 @@ async function add(): Promise<void> {
     </template>
     <template #footer>
       <div class="form__actions">
-        <UButton color="neutral" variant="outline" @click="open = false">Cancel</UButton>
-        <UButton type="submit" form="add-location" icon="i-lucide-plus" :loading="adding" :disabled="!kind">Add location</UButton>
+        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton type="submit" form="add-location" icon="i-lucide-plus" :loading="adding" :disabled="!kind">Add location</AppButton>
       </div>
     </template>
-  </UModal>
+  </AppDialog>
 </template>
 
 <style scoped>
