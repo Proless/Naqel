@@ -4,6 +4,7 @@ import { IntlMessageFormat } from 'intl-messageformat'
 import { describe, expect, it } from 'vitest'
 import { designs } from '../designs'
 import { jobFilters } from '../lib/jobs'
+import { spoken } from '../i18n'
 import en from './en.json'
 
 // The catalogs (ADR-0027): every key the UI uses is in English, every English one is used, every message is ICU
@@ -101,6 +102,13 @@ describe('the catalogs', () => {
         expect(english.has(key), `${name}: ${key} isn't in English`).toBe(true)
         expect(argumentsOf(message), `${name}: ${key}`).toEqual(argumentsOf(english.get(key)!))
       }
+    }
+  })
+
+  it('have every English message in every language Naqel speaks', () => {
+    for (const language of spoken.filter((language) => language !== 'en')) {
+      const catalog = flatten(JSON.parse(readFileSync(join(__dirname, `${language}.json`), 'utf8')) as Catalog)
+      expect([...english.keys()].filter((key) => !catalog.has(key)), language).toEqual([])
     }
   })
 

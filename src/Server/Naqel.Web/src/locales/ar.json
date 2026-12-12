@@ -1,0 +1,748 @@
+{
+  "app": {
+    "name": "ناقل"
+  },
+  "title": {
+    "section": "{section} – ناقل",
+    "running": "({running, number}) ناقل",
+    "runningShare": "({running, number}) ناقل – {share, number, ::percent}"
+  },
+  "nav": {
+    "sections": "الأقسام",
+    "more": "المزيد",
+    "main": "الرئيسية",
+    "management": "الإدارة",
+    "naqel": "ناقل",
+    "transfers": "عمليات النقل",
+    "locations": "المواقع",
+    "plugins": "الإضافات",
+    "accounts": "الحسابات",
+    "access": "الوصول",
+    "settings": "الإعدادات",
+    "about": "حول",
+    "signIn": "تسجيل الدخول"
+  },
+  "header": {
+    "running": "{count, plural, other {قيد التشغيل}}",
+    "connected": "متصل",
+    "connecting": "جارٍ الاتصال…",
+    "reconnecting": "جارٍ إعادة الاتصال…",
+    "toLight": "التبديل إلى الوضع الفاتح",
+    "toDark": "التبديل إلى الوضع الداكن",
+    "signOut": "تسجيل الخروج"
+  },
+  "signIn": {
+    "title": "تسجيل الدخول",
+    "text": "لهذا الخادم كلمة مرور.",
+    "password": "كلمة المرور",
+    "submit": "تسجيل الدخول",
+    "wrong": "هذه ليست كلمة مرور الخادم.",
+    "tooMany": "محاولات كثيرة جدًا. انتظر دقيقة، ثم حاول مجددًا.",
+    "desktopTitle": "افتح ناقل من نافذته",
+    "desktopText": "هذه صفحة تطبيق سطح المكتب ناقل، لنافذته فقط. افتح ناقل من أيقونته في شريط النظام، أو شغّله مجددًا.",
+    "empty": "أدخل كلمة مرور الخادم."
+  },
+  "common": {
+    "cancel": "إلغاء",
+    "tryAgain": "حاول مجددًا",
+    "listFailed": "تعذّر عرض {what}",
+    "loading": "{what}، جارٍ التحميل"
+  },
+  "states": {
+    "Queued": "في قائمة الانتظار",
+    "Preparing": "قيد التحضير",
+    "Checking": "قيد التحقق",
+    "Transferring": "قيد النقل",
+    "NeedsAttention": "يحتاج إلى انتباه",
+    "Paused": "متوقف مؤقتًا",
+    "Finishing": "قيد الإنهاء",
+    "Seeding": "قيد المشاركة",
+    "Completed": "مكتمل",
+    "Failed": "فشل"
+  },
+  "directions": {
+    "download": "تنزيل",
+    "upload": "رفع",
+    "copy": "نسخ"
+  },
+  "duration": {
+    "hours": "{hours, number} س {minutes, number} د",
+    "minutes": "{minutes, number} د {seconds, number} ث",
+    "seconds": "{seconds, number} ث",
+    "left": "يتبقى {duration}"
+  },
+  "designs": {
+    "kufic": {
+      "name": "الدفتر الكوفي",
+      "description": "رَقّ ولازورد ونحاس، بعناوين بالخط الكوفي ونقش الگره."
+    },
+    "plain": {
+      "name": "بسيط",
+      "description": "رماديات محايدة ولون أزرق واحد، بخطوط نظامك، بلا زخارف."
+    }
+  },
+  "units": {
+    "B": "{value, number, ::.#} بايت",
+    "KB": "{value, number, ::.#} ك.ب",
+    "MB": "{value, number, ::.#} م.ب",
+    "GB": "{value, number, ::.#} ج.ب",
+    "TB": "{value, number, ::.#} ت.ب",
+    "perSecond": "{size}/ث"
+  },
+  "appearance": {
+    "design": "التصميم",
+    "scheme": "فاتح أو داكن",
+    "system": "حسب النظام",
+    "light": "فاتح",
+    "dark": "داكن",
+    "loading": "جارٍ تحميل المظهر",
+    "failed": "تعذّر تغييره"
+  },
+  "transfers": {
+    "new": "جديد",
+    "count": "{count, plural, zero {لا عمليات نقل} one {عملية نقل واحدة} two {عمليتا نقل} few {# عمليات نقل} many {# عملية نقل} other {# عملية نقل}} · {size} إجمالًا",
+    "aboutEngine": "حول المحرّك",
+    "show": "عرض",
+    "byState": "حسب الحالة",
+    "direction": "الاتجاه",
+    "location": "الموقع",
+    "filters": {
+      "all": "الكل",
+      "active": "نشط",
+      "completed": "مكتمل",
+      "failed": "فشل"
+    },
+    "directions": {
+      "any": "كل الاتجاهات",
+      "download": "التنزيلات",
+      "upload": "عمليات الرفع",
+      "copy": "عمليات النسخ"
+    },
+    "everyLocation": "كل المواقع",
+    "empty": {
+      "all": {
+        "title": "لا عمليات نقل بعد",
+        "description": "الصق رابطًا في الأعلى لتنزيله، أو ابدأ أي عملية نقل من «جديد»."
+      },
+      "active": {
+        "title": "لا شيء قيد النقل",
+        "description": "تظهر هنا عمليات النقل المنتظرة أو الجارية أو المتوقفة مؤقتًا."
+      },
+      "completed": {
+        "title": "لم يكتمل شيء بعد",
+        "description": "تظهر هنا عمليات النقل المكتملة."
+      },
+      "failed": {
+        "title": "لم يفشل شيء",
+        "description": "تظهر هنا عمليات النقل التي تفشل، مع السبب."
+      },
+      "search": {
+        "title": "لا تطابق",
+        "description": "لا توجد هنا عملية نقل في اسمها أو رابطها «{search}»."
+      },
+      "narrowed": {
+        "title": "لا شيء هنا",
+        "description": "لا عملية نقل في هذا الاتجاه تمسّ هذا الموقع.",
+        "action": "عرض كل عمليات النقل"
+      }
+    },
+    "failed": {
+      "pause": "تعذّر الإيقاف المؤقت",
+      "resume": "تعذّر الاستئناف",
+      "remove": "تعذّرت الإزالة",
+      "copy": "تعذّر نسخ الرابط"
+    },
+    "linkCopied": "نُسخ الرابط",
+    "row": {
+      "queued": "في قائمة الانتظار",
+      "working": "{state}…",
+      "sizeOf": "{transferred} من {total}",
+      "asking": "بانتظار إجابة عن سؤال",
+      "pausedAt": "متوقف مؤقتًا عند {size}",
+      "pausedAtShare": "متوقف مؤقتًا عند {share, number, ::percent}",
+      "finishing": "قيد الإنهاء…",
+      "seeding": "قيد المشاركة",
+      "failedWithoutWhy": "فشل دون ذكر السبب",
+      "completed": "اكتمل",
+      "done": "تم",
+      "select": "تحديد {name}",
+      "more": "المزيد لـ {name}",
+      "answer": "الإجابة عن السؤال",
+      "pause": "إيقاف مؤقت",
+      "retry": "إعادة المحاولة",
+      "resume": "استئناف",
+      "details": "التفاصيل",
+      "copyLink": "نسخ الرابط",
+      "remove": "إزالة من القائمة",
+      "removeAndDelete": "إزالة وحذف الملفات"
+    },
+    "details": {
+      "limitsChanged": "تغيّرت الحدود",
+      "labelsSaved": "حُفظت الوسوم",
+      "failed": "لم ينجح ذلك",
+      "errorKind": "{kind}",
+      "errorKindTransient": "{kind}، وقد يزول بإعادة المحاولة",
+      "handOverProblem": "تعذّرت المتابعة",
+      "direction": "الاتجاه",
+      "from": "من",
+      "to": "إلى",
+      "added": "أُضيف",
+      "completed": "اكتمل",
+      "engine": "المحرّك",
+      "copyLink": "نسخ الرابط",
+      "continuedAs": "تابع باسم",
+      "continues": "يتابع",
+      "removed": "عملية نقل أُزيلت",
+      "limits": "الحدود",
+      "speedLimit": "حد السرعة",
+      "speedHelp": "ك.ب/ث؛ فارغ لعدم التحديد",
+      "none": "بلا",
+      "connections": "الاتصالات",
+      "connectionsHelp": "فارغ لقيمة الإعدادات",
+      "default": "الافتراضي",
+      "applyLimits": "تطبيق الحدود",
+      "labels": "الوسوم",
+      "addLabel": "إضافة وسم",
+      "save": "حفظ",
+      "files": "{count, plural, one {ملف} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}}",
+      "parts": "أجزاء {name}",
+      "part": "الجزء {number, number}: {from} · {state} · {transferred}",
+      "partTo": "الجزء {number, number}: من {from} إلى {to} · {state} · {transferred}",
+      "pause": "إيقاف مؤقت",
+      "retry": "إعادة المحاولة",
+      "resume": "استئناف",
+      "remove": "إزالة"
+    },
+    "uploadLink": {
+      "empty": "اكتب الرابط الذي يُرفع إليه.",
+      "notALink": "«{text}» ليس رابطًا.",
+      "notHere": "اختر الموقع أو المجلد في الأعلى بدلًا من ذلك.",
+      "noServer": "لا خادم في «{text}»."
+    },
+    "sorts": {
+      "newest": "الأحدث أولًا",
+      "oldest": "الأقدم أولًا",
+      "name": "الاسم",
+      "size": "الحجم",
+      "progress": "التقدّم"
+    },
+    "adding": {
+      "title": "عملية نقل جديدة",
+      "linksDescription": "الصق الروابط أو أفلتها، رابطًا في كل سطر.",
+      "filesDescription": "اختر الملفات والمجلدات، وإلى أين تذهب.",
+      "what": "ما يُنقل",
+      "links": "روابط",
+      "files": "ملفات",
+      "linkCount": "{count, plural, zero {لا روابط} one {رابط واحد} two {رابطان} few {# روابط} many {# رابطًا} other {# رابط}}",
+      "saveTo": "الحفظ في",
+      "chooseFolderOrLocation": "اختر مجلدًا أو موقعًا",
+      "chooseLocation": "اختر موقعًا",
+      "from": "من",
+      "chooseFrom": "اختر مكانها",
+      "picked": "المختارة",
+      "leaveOut": "استبعاد {name}",
+      "to": "إلى",
+      "chooseTo": "اختر موقعًا، أو رابطًا للرفع إليه",
+      "link": "الرابط",
+      "linkHelp": "مجلد على خادم تُرفع إليه الملفات، مثل WebDAV.",
+      "newLocation": "موقع جديد…",
+      "computerFolder": "مجلد على هذا الحاسوب…",
+      "thisComputer": "هذا الحاسوب",
+      "uploadLink": "رابط للرفع إليه…",
+      "pickFolder": "الحفظ في",
+      "pickFiles": "اختيار الملفات",
+      "unhandledLinks": "لا شيء يتعامل مع روابط {scheme} بعد. ثبّت إضافة تتعامل معها، ثم أضفها مجددًا.",
+      "unhandledUpload": "لا شيء يرفع إلى روابط {scheme} بعد. ثبّت إضافة ترفع إليها، ثم أضفها مجددًا.",
+      "findPlugin": "البحث عن إضافة لروابط {scheme}",
+      "addDownloads": "{count, plural, one {إضافة تنزيل} two {إضافة تنزيلين} few {إضافة # تنزيلات} many {إضافة # تنزيلًا} other {إضافة # تنزيل}}",
+      "addTransfers": "{count, plural, one {إضافة عملية نقل} two {إضافة عمليتي نقل} few {إضافة # عمليات نقل} many {إضافة # عملية نقل} other {إضافة # عملية نقل}}",
+      "notALink": "«{text}» ليس رابطًا.",
+      "noLinks": "الصق رابطًا واحدًا على الأقل أو اكتبه.",
+      "chooseWhere": "اختر إلى أين تذهب.",
+      "chooseWhereServer": "اختر إلى أين تذهب. لا يحفظ الخادم إلا في مواقعه.",
+      "pickSome": "اختر ملفًا أو مجلدًا واحدًا على الأقل.",
+      "addedDownloads": "{count, plural, one {أُضيف تنزيل} two {أُضيف تنزيلان} few {أُضيفت # تنزيلات} many {أُضيف # تنزيلًا} other {أُضيف # تنزيل}}",
+      "addedTransfers": "{count, plural, one {أُضيفت عملية نقل} two {أُضيفت عمليتا نقل} few {أُضيفت # عمليات نقل} many {أُضيفت # عملية نقل} other {أُضيفت # عملية نقل}}",
+      "chooseFiles": "اختيار الملفات…"
+    },
+    "toolbar": {
+      "selectedTransfers": "عمليات النقل المحددة",
+      "transfers": "عمليات النقل",
+      "selectNone": "إلغاء التحديد",
+      "selectAll": "تحديد الكل",
+      "search": "التصفية بالاسم",
+      "sort": "الترتيب",
+      "comfortable": "مريح",
+      "compact": "مضغوط",
+      "selected": "{count, number} محدد",
+      "pause": "إيقاف مؤقت",
+      "retry": "إعادة المحاولة",
+      "resume": "استئناف",
+      "remove": "إزالة",
+      "clear": "مسح التحديد"
+    },
+    "list": {
+      "label": "عمليات النقل",
+      "loading": "جارٍ تحميل عمليات النقل",
+      "number": "رقم",
+      "transfer": "عملية النقل",
+      "done": "المنجَز",
+      "shown": "عرض {shown, number} من {of, number}",
+      "savesTo": "تُحفظ التنزيلات في"
+    },
+    "remove": {
+      "one": "إزالة {name}؟",
+      "many": "إزالة {count, number} من عمليات النقل؟",
+      "description": "تُزال من القائمة. يبقى ما حفظته، ما لم تختر غير ذلك.",
+      "alsoDelete": "حذف ما حفظته أيضًا",
+      "cantUndo": "لا يمكن التراجع عن هذا.",
+      "remove": "إزالة",
+      "removeAndDelete": "إزالة وحذف"
+    },
+    "addBar": {
+      "label": "الصق رابطًا لتنزيله",
+      "placeholder": "الصق رابطًا أو أفلت روابط هنا لبدء التنزيل",
+      "add": "إضافة"
+    },
+    "toast": {
+      "failed": "فشل {name}",
+      "completed": "اكتمل {name}",
+      "show": "عرض"
+    }
+  },
+  "partStates": {
+    "Waiting": "منتظر",
+    "Running": "جارٍ",
+    "Retrying": "إعادة المحاولة",
+    "Done": "تم",
+    "Failed": "فشل"
+  },
+  "errorKinds": {
+    "Unknown": "غير معروف",
+    "NotFound": "غير موجود",
+    "AccessDenied": "الوصول مرفوض",
+    "Network": "الشبكة",
+    "Timeout": "انتهت المهلة",
+    "Protocol": "البروتوكول",
+    "SourceChanged": "تغيّر المصدر",
+    "Integrity": "السلامة",
+    "InsufficientStorage": "لا مساحة كافية",
+    "AlreadyExists": "موجود مسبقًا",
+    "Unsupported": "غير مدعوم",
+    "Unauthorized": "غير مصرّح",
+    "RateLimited": "طلبات كثيرة جدًا",
+    "QuotaExceeded": "تجاوز الحصة",
+    "Expired": "منتهي الصلاحية"
+  },
+  "locations": {
+    "count": "{count, plural, zero {لا مواقع} one {موقع واحد} two {موقعان} few {# مواقع} many {# موقعًا} other {# موقع}}",
+    "new": "موقع جديد",
+    "default": "الافتراضي",
+    "unavailable": "غير متاح",
+    "setting": "{kind} · {setting}",
+    "whenThere": "إن كان الملف موجودًا: {mode}",
+    "more": "المزيد لـ {name}",
+    "makeDefault": "جعله الافتراضي",
+    "copyLink": "نسخ الرابط",
+    "remove": "إزالة",
+    "madeDefault": "تذهب التنزيلات إلى {name} افتراضيًا",
+    "defaultFailed": "تعذّر جعله الافتراضي",
+    "empty": {
+      "title": "لا مواقع بعد",
+      "description": "تقرأ عمليات النقل من موقع وتحفظ فيه: مجلد على الخادم، يُعدّ مرة واحدة باسم."
+    },
+    "removeTitle": "إزالة {name}؟",
+    "removeDescription": "تفشل عمليات النقل التي تستخدمه حين تحتاجه لاحقًا. يبقى ما فيه.",
+    "modes": {
+      "Overwrite": {
+        "label": "استبداله",
+        "phrase": "استبداله",
+        "description": "يحلّ الملف الجديد محلّ الموجود."
+      },
+      "KeepBoth": {
+        "label": "الإبقاء على كليهما",
+        "phrase": "الإبقاء على كليهما",
+        "description": "يُضاف رقم إلى اسم الملف الجديد."
+      },
+      "Fail": {
+        "label": "إفشال عملية النقل",
+        "phrase": "إفشال عملية النقل",
+        "description": "يبقى الملف الموجود، وتفشل عملية النقل."
+      }
+    },
+    "name": {
+      "empty": "أعطه اسمًا.",
+      "lowercase": "استخدم أحرفًا لاتينية صغيرة.",
+      "form": "استخدم أحرفًا لاتينية صغيرة وأرقامًا وشَرطات، يبدأ ويُختم بحرف أو رقم.",
+      "taken": "يوجد موقع بهذا الاسم مسبقًا."
+    },
+    "adding": {
+      "title": "موقع جديد",
+      "description": "مكان تقرأ منه عمليات النقل وتحفظ فيه، يُعدّ مرة واحدة باسم.",
+      "name": "الاسم",
+      "nameHelp": "أحرف لاتينية صغيرة وأرقام وشَرطات. تشير إليه عمليات النقل بـ location://name/.",
+      "kind": "النوع",
+      "chooseFolder": "اختيار مجلد…",
+      "whenThere": "إن كان الملف موجودًا",
+      "add": "إضافة الموقع",
+      "added": "أُضيف {name}",
+      "addedDescription": "يمكن لعمليات النقل استخدامه الآن.",
+      "folderOnServer": "المسار الكامل للمجلد على الخادم، مثل مجلد مركّب في حاويته"
+    },
+    "browser": {
+      "folder": "المجلد",
+      "empty": "هذا المجلد فارغ.",
+      "in": "في {path}",
+      "pick": "اختيار {name}"
+    }
+  },
+  "plugins": {
+    "installedCount": "{count, number} مثبّتة",
+    "turnOnFailed": "تعذّر تشغيل {name}",
+    "turnOffFailed": "تعذّر إيقاف {name}",
+    "remove": "إزالة",
+    "restartNaqel": "أعد تشغيل ناقل للإنهاء",
+    "restartServer": "أعد تشغيل الخادم للإنهاء",
+    "restartNaqelDescription": "تتغيّر الإضافة التي كانت ملفاتها قيد الاستخدام حين يبدأ ناقل في المرة القادمة: أغلقه من شريط النظام، ثم شغّله مجددًا.",
+    "restartServerDescription": "تتغيّر الإضافة التي كانت ملفاتها قيد الاستخدام حين يبدأ الخادم في المرة القادمة.",
+    "installed": "مثبّتة",
+    "installedPlugins": "الإضافات المثبّتة",
+    "by": "من {authors}",
+    "use": "استخدام {name}",
+    "settings": "الإعدادات",
+    "more": "المزيد لـ {name}",
+    "empty": {
+      "title": "لا إضافات مثبّتة",
+      "description": "تضيف الإضافات بروتوكولات ومواقع ويب وأنواع تخزين. ابحث عنها في الفهرس أدناه."
+    },
+    "catalog": "الفهرس",
+    "sources": {
+      "title": "مصادر الإضافات",
+      "description": "حيث يجد الفهرس الإضافات لتثبيتها.",
+      "label": "المصادر",
+      "help": "عنوان موجز NuGet، أو مجلد حزم على الخادم، واحد في كل سطر، يُبحث فيها بهذا الترتيب.",
+      "searchCatalog": "البحث في الفهرس",
+      "save": "حفظ",
+      "saved": "حُفظت مصادر الإضافات"
+    },
+    "removeTitle": "إزالة {name}؟",
+    "removeDescription": "تُلغى تحميلها وتُزال فورًا. تتوقف المواقع والحسابات التي تحتاجها عن العمل حتى تُثبّت مجددًا.",
+    "badges": {
+      "removedOnRestart": "تُزال عند إعادة التشغيل",
+      "updatesOnRestart": "تُحدَّث إلى {version} عند إعادة التشغيل",
+      "installsOnRestart": "تُثبَّت عند إعادة التشغيل",
+      "turnedOff": "متوقفة",
+      "didntLoad": "لم تُحمَّل"
+    },
+    "actions": {
+      "install": "تثبيت",
+      "update": "تحديث",
+      "installed": "مثبّتة"
+    },
+    "search": {
+      "label": "البحث في الفهرس",
+      "placeholder": "البحث في مصادر الإضافات",
+      "submit": "بحث",
+      "failed": "تعذّر البحث في الفهرس",
+      "startTitle": "البحث في الفهرس",
+      "startDescription": "ابحث دون كتابة شيء لترى كل الإضافات في مصادر الإضافات.",
+      "noneTitle": "لم يُعثر على شيء",
+      "noneMatches": "لا إضافة في المصادر تطابق «{query}».",
+      "noneAtAll": "لا إضافات في المصادر."
+    },
+    "found": {
+      "notForThisVersion": "ليست لهذا الإصدار من ناقل",
+      "action": "{action} {title}",
+      "idBy": "{id} · من {authors}",
+      "from": "من"
+    },
+    "install": {
+      "didntLoad": "ثُبّتت {title} {version}، لكنها لم تُحمَّل",
+      "nextNaqel": "تُثبَّت {title} {version} حين يبدأ ناقل في المرة القادمة",
+      "nextServer": "تُثبَّت {title} {version} حين يبدأ الخادم في المرة القادمة",
+      "done": "ثُبّتت {title} {version}",
+      "failed": "تعذّر تثبيت {title}"
+    },
+    "settingsPanel": {
+      "title": "إعدادات {name}",
+      "loading": "جارٍ تحميل الإعدادات",
+      "noneTitle": "لا شيء لضبطه",
+      "noneDescription": "لا إعدادات لهذه الإضافة.",
+      "hint": "امسح قيمة لإعادتها إلى قيمتها الافتراضية.",
+      "close": "إغلاق",
+      "save": "حفظ الإعدادات",
+      "saved": "حُفظت إعدادات {name}"
+    },
+    "find": {
+      "title": "البحث عن إضافة",
+      "done": "تم"
+    }
+  },
+  "settingField": {
+    "kept": "محفوظة؛ اكتب لاستبدالها"
+  },
+  "accounts": {
+    "count": "{count, plural, zero {لا حسابات} one {حساب واحد} two {حسابان} few {# حسابات} many {# حسابًا} other {# حساب}}",
+    "signedInCount": "{count, plural, =0 {لم يُسجَّل الدخول} one {حساب واحد مسجَّل الدخول} two {حسابان مسجَّلا الدخول} few {# حسابات مسجَّلة الدخول} many {# حسابًا مسجَّل الدخول} other {# حساب مسجَّل الدخول}}",
+    "signedInTo": "سُجِّل الدخول إلى {service} باسم {account}",
+    "signInFailed": "تعذّر تسجيل الدخول إلى {service}",
+    "signedIn": "مسجَّل الدخول",
+    "services": "الخدمات",
+    "signOutOf": "تسجيل الخروج من {name}",
+    "signOut": "تسجيل الخروج",
+    "empty": {
+      "title": "لا حسابات بعد",
+      "description": "سجّل الدخول إلى خدمة أدناه، لتتمكن إضافتها من تنزيل ما يحتاج إلى حساب."
+    },
+    "signInToService": "تسجيل الدخول إلى خدمة",
+    "signInTo": "تسجيل الدخول إلى {service}",
+    "signIn": "تسجيل الدخول",
+    "noServices": {
+      "title": "لا خدمة لتسجيل الدخول إليها",
+      "description": "تجلب الإضافات خدمات تحتاج إلى حساب، مثل تخزين سحابي. ثبّتها من «الإضافات».",
+      "plugins": "الإضافات"
+    },
+    "signOutTitle": "تسجيل الخروج من {name}؟",
+    "signOutDescription": "ينسى ناقل هذا الحساب وبيانات اعتماده. لا تستطيع إضافته استخدامه حتى تسجّل الدخول مجددًا."
+  },
+  "access": {
+    "password": {
+      "title": "كلمة المرور",
+      "description": "من يمكنه استخدام الخادم: كل من يصل إليه، أو من يسجّل الدخول فقط.",
+      "fromConfiguration": "للخادم كلمة مرور من إعداداته.",
+      "fromConfigurationMore": "تُغيَّر حيث ضُبطت، مثل {variable}، ثم يُعاد تشغيل الخادم.",
+      "set": "للخادم كلمة مرور.",
+      "setMore": "تسجّل واجهة الويب والتطبيقات الدخول بها، أو بمفتاح API.",
+      "none": "لا كلمة مرور للخادم.",
+      "noneMore": "يمكن لكل من يصل إليه استخدامه.",
+      "remove": "إزالة كلمة المرور",
+      "change": "تغيير كلمة المرور",
+      "setPassword": "تعيين كلمة مرور",
+      "removeTitle": "إزالة كلمة المرور؟",
+      "removeDescription": "يمكن حينها لكل من يصل إلى الخادم استخدامه، دون تسجيل الدخول أو مفتاح API.",
+      "current": "كلمة المرور الحالية",
+      "typeCurrent": "اكتب كلمة المرور التي للخادم الآن.",
+      "removed": "لا كلمة مرور للخادم الآن",
+      "removedDescription": "يمكن لكل من يصل إليه استخدامه.",
+      "show": "إظهار كلمة المرور",
+      "hide": "إخفاء كلمة المرور"
+    },
+    "setPassword": {
+      "changeTitle": "تغيير كلمة المرور",
+      "setTitle": "تعيين كلمة مرور",
+      "changeDescription": "تسجّل المتصفحات التي دخلت بالحالية الدخول مجددًا؛ ويبقى هذا مسجَّل الدخول. تبقى مفاتيح API تعمل.",
+      "setDescription": "من الآن، تحتاجها واجهة الويب وتطبيق سطح المكتب والتطبيقات الأخرى، أو أحد مفاتيح API للخادم.",
+      "current": "كلمة المرور الحالية",
+      "newPassword": "كلمة المرور الجديدة",
+      "password": "كلمة المرور",
+      "newAgain": "كلمة المرور الجديدة مجددًا",
+      "again": "كلمة المرور مجددًا",
+      "atLeast": "{count, plural, one {حرف واحد} two {حرفان} few {# أحرف} many {# حرفًا} other {# حرف}} على الأقل.",
+      "useAtLeast": "استخدم {count, plural, one {حرفًا واحدًا} two {حرفين} few {# أحرف} many {# حرفًا} other {# حرف}} على الأقل.",
+      "notSame": "كلمتا المرور غير متطابقتين.",
+      "wrongCurrent": "هذه ليست كلمة المرور التي للخادم الآن.",
+      "changed": "تغيّرت كلمة المرور",
+      "changedDescription": "تسجّل المتصفحات الأخرى الدخول مجددًا بالجديدة؛ وتبقى مفاتيح API تعمل.",
+      "nowSet": "للخادم كلمة مرور الآن",
+      "nowSetDescription": "تسجّل التطبيقات الدخول بها، أو بمفتاح API.",
+      "change": "تغيير كلمة المرور",
+      "set": "تعيين كلمة المرور"
+    },
+    "banner": {
+      "title": "لا كلمة مرور لهذا الخادم.",
+      "description": "يمكن لكل من يصل إليه استخدامه. عيّن واحدة قبل أن يصبح الوصول إليه ممكنًا من خارج شبكة تثق بها.",
+      "set": "تعيين كلمة مرور"
+    },
+    "keys": {
+      "title": "مفاتيح API",
+      "description": "للتطبيقات والبرامج النصية، مثل تطبيق سطح المكتب المتصل بهذا الخادم.",
+      "nameMissing": "اذكر ما يستخدمه، مثل تطبيق أو برنامج نصي.",
+      "copied": "نُسخ المفتاح",
+      "listFailed": "تعذّر عرض مفاتيح API",
+      "loading": "جارٍ تحميل مفاتيح API",
+      "none": "لا مفاتيح API بعد.",
+      "noneWithoutPassword": "لا تحتاج التطبيقات إلى مفتاح إلا بعد أن تصبح للخادم كلمة مرور.",
+      "made": "أُنشئ {date}",
+      "remove": "إزالة {name}",
+      "new": "مفتاح API جديد",
+      "copyNow": "انسخ المفتاح الآن",
+      "copyNowDescription": "لن يظهر مجددًا. أعطه للتطبيق، الذي يرسله في Authorization: Bearer.",
+      "newDescription": "لتطبيق أو برنامج نصي، ليستخدم الخادم دون كلمة المرور.",
+      "theKey": "المفتاح الجديد",
+      "copy": "نسخ",
+      "name": "الاسم",
+      "nameHelp": "ما يستخدمه، مثل تطبيق سطح المكتب على حاسوب محمول.",
+      "done": "تم",
+      "make": "إنشاء المفتاح",
+      "removeTitle": "إزالة {name}؟",
+      "removeDescription": "لن يستطيع ما يستخدمه استخدام الخادم بعد الآن، فورًا.",
+      "removeKey": "إزالة المفتاح"
+    }
+  },
+  "settings": {
+    "transfers": {
+      "title": "عمليات النقل",
+      "description": "كم منها يعمل معًا، وبأي سرعة، وإلى أين تذهب التنزيلات حين لا يُحدَّد شيء.",
+      "loading": "جارٍ تحميل الإعدادات",
+      "atOnce": "عمليات النقل المتزامنة",
+      "atOnceHelp": "كم عملية نقل تعمل في الوقت نفسه؛ وتنتظر البقية.",
+      "connections": "الاتصالات لكل عملية نقل",
+      "connectionsHelp": "ما لم تحدّد عملية النقل غير ذلك.",
+      "speedLimit": "حد السرعة",
+      "speedLimitHelp": "ك.ب/ث لكل عمليات النقل معًا؛ فارغ لعدم التحديد.",
+      "none": "بلا",
+      "defaultLocation": "الموقع الافتراضي",
+      "defaultLocationHelp": "حيث يذهب التنزيل إن أُضيف دون موقع، مثلًا عبر API.",
+      "noDefault": "بلا: كل تنزيل يحدّد وجهته",
+      "newLocation": "موقع جديد…",
+      "handOver": "متابعة الملفات التي يتولاها محرّك آخر",
+      "handOverDescription": "ملف التورنت الذي ينتهي تنزيله يتابع كتورنت، إلى الموقع نفسه. ويبقى الملف.",
+      "undo": "التراجع عن التغييرات",
+      "save": "حفظ",
+      "saved": "حُفظت الإعدادات",
+      "atLeastOne": "1 على الأقل.",
+      "wholeKBs": "عدد صحيح من ك.ب/ث، أو فارغ لعدم التحديد."
+    },
+    "appearance": {
+      "title": "المظهر",
+      "description": "التصميم الذي يُرسم به ناقل، وهل هو فاتح أم داكن، كما هو أينما عُرض."
+    },
+    "computer": {
+      "title": "هذا الحاسوب",
+      "description": "خيارات تطبيق سطح المكتب الخاصة بهذا الحاسوب.",
+      "startWithSystem": "البدء مع النظام",
+      "startsInTray": "يبدأ ناقل في شريط النظام حين تسجّل الدخول.",
+      "cantStart": "لا يستطيع هذا النظام تشغيل ناقل حين تسجّل الدخول.",
+      "openTorrents": "فتح الروابط المغناطيسية وملفات التورنت بناقل",
+      "comeToNew": "تأتي إلى «جديد».",
+      "cantOpen": "لا يستطيع هذا النظام فتحها بناقل."
+    },
+    "field": {
+      "needed": "هذا مطلوب.",
+      "wholeNumber": "اكتب عددًا صحيحًا.",
+      "chooseOne": "اختر إحدى القيم."
+    },
+    "language": {
+      "title": "اللغة",
+      "description": "اللغة التي يتحدث بها ناقل، كما هي أينما عُرض.",
+      "label": "اللغة",
+      "browser": "حسب المتصفح ({language})",
+      "failed": "تعذّر تغييرها"
+    }
+  },
+  "about": {
+    "naqel": {
+      "title": "ناقل",
+      "description": "مدير تنزيل ورفع، كتطبيق سطح مكتب وكخادم."
+    },
+    "version": "الإصدار",
+    "runsAs": "يعمل بصفته",
+    "asDesktop": "تطبيق سطح المكتب، على هذا الحاسوب",
+    "asServer": "خادم ناقل",
+    "files": "الملفات",
+    "filesAnywhere": "يقرؤها ويحفظها في أي مكان على هذا الحاسوب",
+    "filesLocations": "عبر مواقعه فقط",
+    "contracts": "عقود API",
+    "contract": "v{version, number}",
+    "links": {
+      "title": "روابط",
+      "description": "تُفتح في متصفحك.",
+      "source": "الشيفرة المصدرية",
+      "sourceDescription": "على GitHub",
+      "problem": "الإبلاغ عن مشكلة",
+      "problemDescription": "المشكلات على GitHub",
+      "docs": "التوثيق",
+      "docsDescription": "أدلة وبنية وقرارات",
+      "licence": "الترخيص",
+      "licenceDescription": "MIT"
+    },
+    "libraries": {
+      "title": "المكتبات",
+      "description": "المكتبات مفتوحة المصدر التي بُني عليها ناقل، مع تراخيصها. شكرًا لها.",
+      "web": "واجهة الويب",
+      "app": "التطبيق",
+      "server": "الخادم",
+      "desktop": "تطبيق سطح المكتب"
+    }
+  },
+  "questions": {
+    "for": "لـ {name}",
+    "image": "الصورة المطلوب قراءتها، مثل كابتشا",
+    "fromPage": "حين تنتهي، الصق ما أعطتك إياه الصفحة",
+    "answer": "الإجابة",
+    "chooseOne": "اختر واحدة",
+    "typeOrChoose": "اكتب إجابة أو اخترها، أو ارفض.",
+    "later": "لاحقًا",
+    "no": "لا",
+    "decline": "رفض",
+    "yes": "نعم",
+    "send": "إجابة",
+    "alreadyAnswered": "سبقت الإجابة عن هذا السؤال"
+  },
+  "errors": {
+    "tooMany": "محاولات كثيرة جدًا؛ انتظر دقيقة وحاول مجددًا",
+    "serverAnswered": "أجاب الخادم {status, number} {text}",
+    "desktopOnly": "لا يستطيع هذا إلا تطبيق سطح المكتب",
+    "connectionClosed": "أُغلق الاتصال"
+  },
+  "server": {
+    "events": {
+      "fellBehind": "لم تُقرأ الأحداث بالسرعة الكافية؛ اعرض ما يظهر مجددًا واشترك من جديد"
+    },
+    "questions": {
+      "notWaiting": "السؤال {id} ليس بانتظار إجابة"
+    },
+    "jobs": {
+      "notFound": "لا عملية نقل {id}",
+      "destinationNotAbsolute": "{destination} ليست وجهة مطلقة",
+      "noSuchLocation": "لا موقع {name}",
+      "locationsOnly": "لا يحفظ ناقل هذا إلا في مواقعه، لا في {destination}",
+      "linkNotAbsolute": "تحتاج عملية النقل إلى رابط مطلق",
+      "noDestination": "لا وجهة لعملية النقل، ولا موقع افتراضي",
+      "nothingUploads": "لا شيء يستطيع الحفظ في {destination}: لا إضافة ترفع إلى روابط {scheme}"
+    },
+    "locations": {
+      "noKind": "لا إضافة تقدّم تخزينًا من النوع {kind}",
+      "notAPath": "{path} ليس مسارًا في موقع",
+      "storageFailed": "تعذّر إنشاء التخزين: {reason}",
+      "notFound": "لا موقع {name}",
+      "exists": "يوجد موقع {name} مسبقًا",
+      "unavailable": "الموقع {name} غير متاح: {problem}"
+    },
+    "plugins": {
+      "notLoaded": "الإضافة {id} غير محمَّلة",
+      "notInstalled": "الإضافة {id} غير مثبّتة",
+      "notTurnedOff": "الإضافة {id} ليست متوقفة",
+      "builtIn": "{id} مدمجة في ناقل",
+      "noSetting": "لا إعداد {key} للإضافة {id}",
+      "inUse": "{name} مستخدَمة في {count, plural, one {عملية نقل جارية} two {عمليتي نقل جاريتين} few {# عمليات نقل جارية} many {# عملية نقل جارية} other {# عملية نقل جارية}} ({links}). أوقفها مؤقتًا أو انتظر حتى تنتهي، ثم حاول مجددًا."
+    },
+    "settings": {
+      "needed": "{title} مطلوب",
+      "unknown": "لا إعداد {key}",
+      "number": "{title} يحتاج إلى عدد",
+      "boolean": "{title} صحيح أو خطأ",
+      "choice": "{title} واحد من {choices}",
+      "maxActiveJobs": "يجب أن تتمكن عملية نقل واحدة على الأقل من العمل",
+      "connections": "تحتاج عملية النقل إلى اتصال واحد على الأقل",
+      "negativeLimit": "لا يمكن أن يكون الحد سالبًا",
+      "emptySource": "لا يمكن أن يكون مصدر الإضافات فارغًا",
+      "design": "يُسمّى التصميم بأحرف لاتينية صغيرة وأرقام وشَرطات، ويبدأ بحرف",
+      "scheme": "النمط هو System أو Light أو Dark",
+      "language": "اللغة وسم لغة، مثل en أو ar، أو لا شيء للغة المتصفح"
+    },
+    "access": {
+      "noPassword": "لا كلمة مرور لخادم ناقل هذا، فلا شيء لتسجيل الدخول به",
+      "wrongPassword": "هذه ليست كلمة مرور الخادم",
+      "keysOnly": "لا يحصل على روابط تسجيل الدخول إلا تطبيق معه أحد مفاتيح API للخادم",
+      "linkUsedDesktop": "استُخدم رابط تسجيل الدخول هذا مسبقًا، أو هو قديم جدًا: افتح ناقل من نافذته",
+      "linkUsed": "استُخدم رابط تسجيل الدخول هذا مسبقًا، أو هو قديم جدًا: افتح الخادم مجددًا من التطبيق",
+      "desktopHasNone": "واجهة API لتطبيق سطح المكتب لنافذته فقط، فلا كلمة مرور لها ولا مفاتيح API",
+      "passwordFromConfiguration": "كلمة المرور مضبوطة في إعدادات الخادم، فتُغيَّر هناك",
+      "currentWrong": "كلمة المرور الحالية غير صحيحة",
+      "passwordTooShort": "تحتاج كلمة المرور إلى {count, plural, one {حرف واحد} two {حرفين} few {# أحرف} many {# حرفًا} other {# حرف}} على الأقل",
+      "keyName": "يحتاج مفتاح API إلى اسم حتى 100 حرف، مثل التطبيق الذي يستخدمه",
+      "keyNotFound": "لا مفتاح API {id}"
+    }
+  }
+}

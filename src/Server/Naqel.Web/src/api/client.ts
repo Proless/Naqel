@@ -71,7 +71,9 @@ export async function errorOf(response: Response): Promise<NaqelError> {
     if (typeof problem.key === 'string') {
       key = problem.key
       args = problem.arguments ?? {}
-      if (knows(`server.${key}`)) message = t(`server.${key}`, args)
+      // The server says every argument as text; a number goes to ICU as one, for its plurals and the language's digits
+      const values = Object.fromEntries(Object.entries(args).map(([name, value]) => [name, /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value]))
+      if (knows(`server.${key}`)) message = t(`server.${key}`, values)
     }
   } catch {
     // Not problem details

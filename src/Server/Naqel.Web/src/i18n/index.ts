@@ -1,6 +1,7 @@
-import { en as nuxtEn } from '@nuxt/ui/locale'
+import { ar as nuxtAr, en as nuxtEn } from '@nuxt/ui/locale'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { createI18n, type MessageCompiler, type MessageContext } from 'vue-i18n'
+import ar from '../locales/ar.json'
 import en from '../locales/en.json'
 
 /** A language Naqel speaks: by its own name, which way it writes, and Nuxt UI's words for its components in it. */
@@ -14,6 +15,7 @@ export interface Spoken {
 // source and the fallback; a message missing from another language shows in English.
 const table = {
   en: { name: 'English', dir: 'ltr', ui: nuxtEn },
+  ar: { name: 'العربية', dir: 'rtl', ui: nuxtAr },
 } satisfies Record<string, Spoken>
 
 export type Language = keyof typeof table
@@ -52,7 +54,7 @@ export const i18n = createI18n({
   legacy: false,
   locale: 'en',
   fallbackLocale: 'en',
-  messages: { en },
+  messages: { en, ar },
   messageCompiler,
   // A missing key is a bug the tests find; the UI shows the key rather than a warning in the console
   missingWarn: false,
