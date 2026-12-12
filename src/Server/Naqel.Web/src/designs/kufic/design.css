@@ -99,3 +99,43 @@
 :root[data-design='kufic'] .part-sign-in__brand {
   border-bottom: var(--line-thick) double var(--color-border-strong);
 }
+
+/* A list with a gutter is a ledger: two copper lines, as on ledger paper, beside the lines' numbers */
+:root[data-design='kufic'] .part-list--gutter .part-list__rows {
+  background-image: linear-gradient(
+    to right,
+    transparent calc(var(--list-gutter-width) - var(--space-1)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--space-1)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--line-thick)),
+    transparent calc(var(--list-gutter-width) - var(--line-thick)),
+    transparent calc(var(--list-gutter-width) - var(--line-thin)),
+    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--line-thin)),
+    var(--color-list-gutter) var(--list-gutter-width),
+    transparent var(--list-gutter-width)
+  );
+}
+
+/* How far, as a ruled line drawn in copper, its nib glowing while it moves; the track is clipped at its ends only, so
+   the nib stands proud of the line */
+:root[data-design='kufic'] .part-progress__track {
+  overflow: visible;
+  clip-path: inset(calc(-1 * var(--mark-sm)) 0);
+}
+:root[data-design='kufic'] .part-progress--moving .part-progress__ink::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: calc(var(--mark-sm) / -2);
+  width: var(--mark-sm);
+  height: var(--mark-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 var(--ring-width) color-mix(in srgb, var(--color-accent) 22%, transparent);
+  transform: translateY(-50%);
+  animation: kufic-nib var(--duration-glow) var(--ease-out) infinite;
+}
+@keyframes kufic-nib {
+  50% {
+    box-shadow: 0 0 0 var(--glow-width) color-mix(in srgb, var(--color-accent) 8%, transparent);
+  }
+}

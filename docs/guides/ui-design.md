@@ -27,9 +27,9 @@ The guidelines and the mockup above are where the web UI's design started; the w
 - **Fonts:** Reem Kufi for titles and the figures that matter, Readex Pro for text and Martian Mono for links and numbers. All three are bundled with the UI by the design's folder, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
 - **The header** shows how many transfers are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not finished or failed.
 - **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, needs attention, paused, finishing, seeding, completed, failed), as numbered lines of a ledger:
-  - **The margin:** each line's number sits in a copper margin; it's neutral, green when done and red when failed, as colour shows state only, and its check box takes its place on hover.
-  - **The state:** a seal, an eight-pointed star with the state's word.
-  - **Progress:** a ruled line drawn in copper.
+  - **The margin:** each line's number sits in the list's gutter (`ListSheet`), which the Kufic ledger draws as a copper margin; it's neutral, green when done and red when failed, as colour shows state only, and its check box takes its place on hover.
+  - **The state:** a `StatusMarker`, its marker in the design's shape (the Kufic ledger's seal: an eight-pointed star) with the state's word, turning while the transfer is at work; the details show the same.
+  - **Progress:** a `ProgressLine`, in the rows and the details alike; the Kufic ledger draws it as a ruled line in copper with a glowing nib.
   - **A completed row** shows the storage location it went to, as the server has no "folder to show"; "Show in folder" belongs to the desktop app.
 - **Not yet built:** the command palette (§4.12) and shortcuts besides N for New; `@tanstack/vue-virtual` once lists can grow into the hundreds. The queue position of a waiting download isn't known to the UI, so it says "Waiting in the queue".
 

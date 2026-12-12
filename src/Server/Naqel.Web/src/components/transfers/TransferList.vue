@@ -3,10 +3,11 @@ import { useIntervalFn, useTimeoutFn } from '@vueuse/core'
 import { shallowRef, watch } from 'vue'
 import type { JobInfo } from '../../api/client'
 import TransferRow from './TransferRow.vue'
+import ListSheet from '../common/ListSheet.vue'
 import { useQuestions } from '../../stores/questions'
 
-// The transfers as a ledger (ADR-0025): numbered lines against a copper margin, under their toolbar; skeleton lines until
-// the first list arrives, and a footer that says where they save
+// The transfers, on a ListSheet with a gutter for the lines' numbers, under their toolbar and above column heads;
+// skeleton lines until the first list arrives, and a footer that says where they save
 const props = defineProps<{ jobs: JobInfo[]; loaded: boolean; of: number; destination: string | null; selected: Set<string>; compact: boolean }>()
 const emit = defineEmits<{
   select: [id: string, selected: boolean]
@@ -36,9 +37,9 @@ watch(
 </script>
 
 <template>
-  <section class="transfer-list" aria-label="Transfers">
+  <ListSheet class="transfer-list" label="Transfers" gutter>
     <slot name="toolbar" />
-    <div v-if="!loaded" aria-busy="true" aria-label="Loading transfers">
+    <div v-if="!loaded" class="part-list__rows" aria-busy="true" aria-label="Loading transfers">
       <div v-for="row in 4" :key="row" class="skeleton-row">
         <span class="skeleton-row__margin" />
         <div class="skeleton-row__lines">
@@ -49,14 +50,14 @@ watch(
       </div>
     </div>
     <template v-else>
-      <!-- The ledger's column heads, for the eye; each line says what its parts are -->
+      <!-- The column heads, for the eye; each line says what its parts are -->
       <div v-if="jobs.length > 0 && !compact" class="transfer-list__heads caps" aria-hidden="true">
         <span class="transfer-list__head--number">No.</span>
         <span>Transfer</span>
         <span class="transfer-list__head--value">Done</span>
         <span />
       </div>
-      <TransitionGroup name="row" tag="ul" class="transfer-list__rows" data-testid="jobs">
+      <TransitionGroup name="row" tag="ul" class="part-list__rows" data-testid="jobs">
         <TransferRow
           v-for="(job, index) in jobs"
           :key="job.id"
@@ -85,34 +86,10 @@ watch(
         · Downloads save to <span class="numeric">{{ destination }}</span></template
       >
     </footer>
-  </section>
+  </ListSheet>
 </template>
 
 <style scoped>
-/* A sheet of the ledger on the parchment */
-.transfer-list {
-  border: var(--line-thin) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
-  transition: opacity var(--duration-base) var(--ease-out);
-}
-/* The margin: two copper lines, as on ledger paper, beside the lines' numbers */
-.transfer-list__rows,
-.transfer-list > [aria-busy] {
-  background-image: linear-gradient(
-    to right,
-    transparent calc(var(--list-gutter-width) - var(--space-1)),
-    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--space-1)),
-    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--line-thick)),
-    transparent calc(var(--list-gutter-width) - var(--line-thick)),
-    transparent calc(var(--list-gutter-width) - var(--line-thin)),
-    var(--color-list-gutter) calc(var(--list-gutter-width) - var(--line-thin)),
-    var(--color-list-gutter) var(--list-gutter-width),
-    transparent var(--list-gutter-width)
-  );
-}
 .skeleton-row {
   display: flex;
   align-items: center;
@@ -145,11 +122,6 @@ watch(
 .transfer-list__head--value {
   text-align: right;
 }
-.transfer-list__rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .transfer-list__footer {
   padding: var(--space-3) var(--space-4);
   border-top: var(--line-thin) solid var(--color-border);
@@ -160,7 +132,7 @@ watch(
 .row-enter-from,
 .row-leave-to {
   opacity: 0;
-  transform: translateX(-6px);
+  transform: translateX(calc(-1 * var(--reveal-offset)));
 }
 .row-enter-active,
 .row-leave-active {
@@ -172,9 +144,6 @@ watch(
   transition: transform var(--duration-base) var(--ease-out);
 }
 @media (max-width: 639px) {
-  .transfer-list {
-    --list-gutter-width: var(--list-gutter-width-sm);
-  }
   .transfer-list__heads {
     display: none;
   }

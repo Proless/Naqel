@@ -2,6 +2,8 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { computed, ref } from 'vue'
 import type { JobInfo } from '../../api/client'
+import ProgressLine from '../common/ProgressLine.vue'
+import StatusMarker from '../common/StatusMarker.vue'
 import { canPause, canResume } from '../../lib/actions'
 import { direction, ways } from '../../lib/jobs'
 import { factsLine } from '../../lib/facts'
@@ -21,9 +23,9 @@ import {
   stateTone,
 } from '../../lib/format'
 
-// One transfer, as a line of the ledger (ADR-0025): its number in the margin (where its check box shows on hover), its
-// file, which way it goes, its state as a seal in words and colour, what it's doing, how far it got as a ruled line
-// drawn in copper, and what can be done with it
+// One transfer, as a line of a list with a gutter: its number in the gutter (where its check box shows on hover), its
+// file, which way it goes, its state as a marker in words and colour, turning while it's at work, what it's doing, how
+// far it got as a line, and what can be done with it. A design decorates it as part-list-row and part-list-number.
 const props = defineProps<{ job: JobInfo; number: number; now: Date; selected: boolean; selecting: boolean; compact: boolean; asking: boolean }>()
 const emit = defineEmits<{
   select: [selected: boolean]
@@ -87,10 +89,11 @@ const meta = computed(() => {
 
 const bar = computed(() => {
   if (done.value || state.value === 'Queued') return null
-  if (state.value === 'Failed') return 'error' as const
-  if (state.value === 'Paused') return 'neutral' as const
-  return 'primary' as const
+  if (state.value === 'Failed') return 'failed' as const
+  if (state.value === 'Paused') return 'paused' as const
+  return 'moving' as const
 })
+const tone = computed(() => stateTone(state.value))
 const barValue = computed(() => (share.value === null ? (isRunning(state.value) ? null : 0) : Math.floor(share.value)))
 
 /** The one action the row shows: answering, pausing, resuming or retrying */
@@ -134,7 +137,7 @@ function onClick(event: MouseEvent): void {
 
 <template>
   <li
-    class="row"
+    class="row part-list-row"
     :class="{ 'row--compact': compact, 'row--selected': selected, 'row--selecting': selecting, 'row--done': done, 'row--failed': state === 'Failed' }"
     :data-job="job.id"
     :data-state="job.state"
@@ -142,7 +145,7 @@ function onClick(event: MouseEvent): void {
     @click="onClick"
   >
     <div class="row__margin">
-      <span class="row__number numeric tabular" aria-hidden="true">{{ String(number).padStart(3, '0') }}</span>
+      <span class="row__number part-list-number numeric tabular" aria-hidden="true">{{ String(number).padStart(3, '0') }}</span>
       <UCheckbox
         class="row__check"
         :model-value="selected"
@@ -158,7 +161,7 @@ function onClick(event: MouseEvent): void {
         <UTooltip :text="way.label">
           <span class="row__way" role="img" :aria-label="way.label"><UIcon :name="way.icon" aria-hidden="true" /></span>
         </UTooltip>
-        <span class="state" :class="`state--${stateTone(state)}`"><span class="state__star" aria-hidden="true" />{{ stateText(state) }}</span>
+        <StatusMarker :tone="tone" :label="stateText(state)" :turning="tone === 'accent'" size="sm" />
         <p v-if="compact" class="row__meta row__meta--inline tabular" :class="{ 'row__meta--error': state === 'Failed' }">
           {{ state === 'Failed' ? (job.error?.message ?? 'It failed without saying why') : meta }}
         </p>
@@ -175,16 +178,7 @@ function onClick(event: MouseEvent): void {
             · <span class="numeric">{{ job.destination }}</span>
           </template>
         </p>
-        <UProgress
-          v-if="bar"
-          v-model="barValue"
-          class="row__bar"
-          :class="`row__bar--${bar}`"
-          :color="bar"
-          size="xs"
-          :aria-label="name"
-          :ui="{ base: 'row__track', indicator: 'row__ink' }"
-        />
+        <ProgressLine v-if="bar" class="row__bar" :value="barValue" :state="bar" :label="name" />
       </template>
     </div>
     <span class="row__value tabular">
@@ -301,49 +295,6 @@ function onClick(event: MouseEvent): void {
   flex: none;
   color: var(--color-text-subtle);
 }
-/* The state as a seal: an eight-pointed star in its colour, and its word */
-.state {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-px) var(--space-2) var(--space-px) var(--space-1-5);
-  border: var(--line-thin) solid currentColor;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-  line-height: 1.5;
-}
-.state__star {
-  width: var(--mark-md);
-  height: var(--mark-md);
-  background: currentColor;
-  clip-path: var(--marker-shape);
-}
-.state--neutral {
-  color: var(--color-text-muted);
-}
-.state--accent {
-  color: var(--color-accent-strong);
-}
-.state--accent .state__star {
-  animation: turn var(--duration-turn) linear infinite;
-}
-.state--success {
-  color: var(--color-success);
-}
-.state--warning {
-  color: var(--color-warning);
-}
-.state--danger {
-  color: var(--color-danger);
-}
-@keyframes turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .row__meta {
   overflow: hidden;
   color: var(--color-text-muted);
@@ -360,42 +311,8 @@ function onClick(event: MouseEvent): void {
 .row:not(.row--compact) .row__meta--error {
   white-space: normal;
 }
-/* How far, as a ruled line drawn in copper, its nib glowing while it moves */
 .row__bar {
   margin-top: var(--space-1);
-}
-.row__bar :deep(.row__track) {
-  height: var(--line-medium);
-  border-radius: 0;
-  background: var(--color-border);
-  /* Clipped at its ends only, so the nib stands proud of the line */
-  overflow: visible;
-  clip-path: inset(-6px 0);
-}
-.row__bar :deep(.row__ink) {
-  position: relative;
-  border-radius: 0;
-}
-.row__bar--primary :deep(.row__ink)::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: calc(var(--mark-sm) / -2);
-  width: var(--mark-sm);
-  height: var(--mark-sm);
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
-  box-shadow: 0 0 0 var(--ring-width) color-mix(in srgb, var(--color-accent) 22%, transparent);
-  transform: translateY(-50%);
-  animation: nib var(--duration-glow) var(--ease-out) infinite;
-}
-.row__bar--neutral :deep(.row__ink) {
-  background: var(--color-text-subtle);
-}
-@keyframes nib {
-  50% {
-    box-shadow: 0 0 0 var(--glow-width) color-mix(in srgb, var(--color-accent) 8%, transparent);
-  }
 }
 .row__value {
   width: var(--list-col-progress);

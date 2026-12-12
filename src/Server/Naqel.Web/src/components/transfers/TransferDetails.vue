@@ -7,6 +7,8 @@ import { canPause, canResume } from '../../lib/actions'
 import { copyText } from '../../lib/clipboard'
 import { absoluteTime, bytes, isDone, isRunning, jobName, percent, rate, remaining, stateText, stateTone } from '../../lib/format'
 import { useTransfers } from '../../stores/transfers'
+import ProgressLine from '../common/ProgressLine.vue'
+import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
 import { factValue } from '../../lib/facts'
 
@@ -47,7 +49,6 @@ const linked = (ids: string | undefined) =>
 const continuedAs = computed(() => linked(props.job?.data.continuedAs))
 const continuedFrom = computed(() => linked(props.job?.data.continuedFrom))
 const share = computed(() => (props.job ? (isDone(props.job.state) ? 100 : percent(props.job.progress.transferred, props.job.progress.total)) : null))
-const badgeColor = { neutral: 'neutral', accent: 'primary', success: 'success', warning: 'warning', danger: 'error' } as const
 
 async function save(what: 'limits' | 'labels'): Promise<void> {
   if (!props.job) return
@@ -79,7 +80,7 @@ async function copy(): Promise<void> {
       <div v-if="job" class="details" data-testid="details">
         <section class="details__section">
           <div class="details__status">
-            <UBadge :color="badgeColor[stateTone(job.state)]" variant="soft" class="rounded-full">{{ stateText(job.state) }}</UBadge>
+            <StatusMarker :tone="stateTone(job.state)" :label="stateText(job.state)" :turning="stateTone(job.state) === 'accent'" size="sm" />
             <span class="tabular details__muted">
               {{ job.progress.total === null ? bytes(job.progress.transferred) : `${bytes(job.progress.transferred)} of ${bytes(job.progress.total)}` }}
               <template v-if="job.state === 'Transferring' && job.progress.rate > 0">
@@ -89,12 +90,11 @@ async function copy(): Promise<void> {
               >
             </span>
           </div>
-          <UProgress
+          <ProgressLine
             v-if="!isDone(job.state)"
-            :model-value="share === null && isRunning(job.state) ? null : Math.floor(share ?? 0)"
-            :color="job.state === 'Failed' ? 'error' : 'primary'"
-            size="sm"
-            :aria-label="name"
+            :value="share === null && isRunning(job.state) ? null : Math.floor(share ?? 0)"
+            :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
+            :label="name"
           />
           <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="job.error.message" :description="`${job.error.kind}${job.error.isTransient ? ', may pass if tried again' : ''}`" />
           <UAlert
@@ -174,7 +174,12 @@ async function copy(): Promise<void> {
                 <span class="details__file-name">{{ file.path ? `${file.path}/${file.name}` : file.name }}</span>
                 <span class="tabular details__muted">{{ file.length === null ? bytes(file.transferred) : `${bytes(file.transferred)} of ${bytes(file.length)}` }}</span>
               </div>
-              <UProgress v-if="!file.done" :model-value="Math.floor(percent(file.transferred, file.length) ?? 0)" size="xs" :aria-label="file.name" />
+              <ProgressLine
+                v-if="!file.done"
+                :value="Math.floor(percent(file.transferred, file.length) ?? 0)"
+                :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
+                :label="file.name"
+              />
               <ol v-if="file.parts.length > 1" class="details__parts" :aria-label="`Parts of ${file.name}`">
                 <li v-for="(part, index) in file.parts" :key="part.start" class="tabular">
                   Part {{ index + 1 }}: {{ bytes(part.start) }}<template v-if="part.length !== null"> to {{ bytes(part.start + part.length) }}</template>
