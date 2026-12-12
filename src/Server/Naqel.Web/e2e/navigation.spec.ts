@@ -47,7 +47,7 @@ test('About says which Naqel it is, links to the project, and lists the librarie
   const naqel = page.getByTestId('naqel')
   await expect(naqel).toContainText(info.version)
   await expect(naqel).toContainText('A Naqel Server')
-  await expect(naqel).toContainText('Only through its storage locations')
+  await expect(naqel).toContainText('Only through its locations')
   const source = page.getByTestId('links').getByRole('link', { name: /Source code/ })
   await expect(source).toHaveAttribute('href', 'https://github.com/Proless/Naqel')
   await expect(source).toHaveAttribute('target', '_blank')

@@ -109,7 +109,7 @@ async function copy(): Promise<void> {
         </section>
 
         <dl class="details__facts">
-          <dt>Way</dt>
+          <dt>Direction</dt>
           <dd>{{ ways[direction(job)].label }}</dd>
           <dt>From</dt>
           <dd class="details__link">
@@ -121,7 +121,7 @@ async function copy(): Promise<void> {
           <dt>Added</dt>
           <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
           <template v-if="job.completed">
-            <dt>Finished</dt>
+            <dt>Completed</dt>
             <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
           </template>
           <dt>Engine</dt>

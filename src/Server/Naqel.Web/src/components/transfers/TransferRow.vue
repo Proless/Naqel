@@ -171,7 +171,7 @@ function onClick(event: MouseEvent): void {
           <template v-if="state === 'Failed'">{{ job.error?.message ?? 'It failed without saying why' }}</template>
           <template v-else>{{ meta }}<template v-if="facts"> · {{ facts }}</template></template>
           <template v-if="state === 'Completed' && completed">
-            · finished
+            · completed
             <UTooltip :text="absoluteTime(completed)">
               <time :datetime="job.completed ?? undefined" tabindex="0">{{ relativeTime(completed, now) }}</time>
             </UTooltip>

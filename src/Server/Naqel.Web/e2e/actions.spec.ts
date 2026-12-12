@@ -48,7 +48,7 @@ test('New adds links to a location, and keeps those it could not add with why', 
   const jobs = (await (await request.get('/api/v1/jobs')).json()) as { id: string; destination: string }[]
   expect(jobs).toHaveLength(1)
   expect(jobs[0]!.destination).toBe('location://e2e-out/')
-  await expect(row(page, jobs[0]!.id).getByText('Completed')).toBeVisible({ timeout: 15_000 })
+  await expect(row(page, jobs[0]!.id).getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
 
   // Pasting one link in the bar opens the dialog with it
   await page.getByLabel('Paste a link to download').fill('location://e2e-in/hello.bin')
@@ -126,7 +126,7 @@ test('New sends files picked in a location to another, and the list shows them b
   await expect(dialog).toHaveCount(0)
 
   const copy = page.locator('[data-direction="copy"]')
-  await expect(copy.getByText('Completed')).toBeVisible({ timeout: 15_000 })
+  await expect(copy.getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(copy.getByRole('img', { name: 'Copy' })).toBeVisible()
 
   // Filtered by way and location, in the address too

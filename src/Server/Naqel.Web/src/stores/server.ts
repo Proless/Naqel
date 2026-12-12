@@ -45,7 +45,7 @@ export const useServer = defineStore('server', () => {
         if (ended && router) {
           const name = jobName(ended.job)
           const go = router
-          // A failure stays until it's dismissed; a finished transfer goes after a few seconds
+          // A failure stays until it's dismissed; a completed transfer goes after a few seconds
           toast.add(
             ended.failed
               ? {
@@ -60,7 +60,7 @@ export const useServer = defineStore('server', () => {
               : {
                   color: 'success',
                   icon: 'i-lucide-circle-check',
-                  title: `${name} finished`,
+                  title: `${name} completed`,
                   actions: [{ label: 'Show', variant: 'link', onClick: () => void go.push('/transfers?state=completed') }],
                 },
           )

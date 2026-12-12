@@ -26,7 +26,7 @@ for (const [design, theme] of looks) {
     await expect(row('g4')).toContainText('—')
     await expect(row('g5')).toContainText('Waiting for an answer to a question')
     await expect(row('g6')).toContainText('Paused at 42%')
-    await expect(row('g7')).toContainText('2 MB · finished 3 minutes ago · location://downloads/')
+    await expect(row('g7')).toContainText('2 MB · completed 3 minutes ago · location://downloads/')
     await expect(row('g7').getByRole('progressbar')).toHaveCount(0)
     await expect(row('g8')).toContainText('The server refused the request (403)')
     await expect(row('g9')).toContainText('…')

@@ -17,7 +17,7 @@ One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the de
 | `samples` | `Naqel.Samples` (the libraries), `Naqel.ConsoleHost` (the app from the console) |
 | `build` | `dotnet.sh` (the SDK in Docker), `sdk.Dockerfile`, `Sync-PublicApi.ps1`, `check-links.py` |
 | `deploy/docker` | The server's `Dockerfile`, `compose.yaml`, `smoke-test.sh`, `e2e-web.sh` |
-| `docs` | `requirements/srs.md`, `adr/`, `architecture/` (`app.md`, `libraries.md`), `guides/` (development, testing, deployment, releasing) |
+| `docs` | `requirements/srs.md`, `adr/`, `architecture/` (`app.md`, `libraries.md`), `guides/` (development, testing, deployment, releasing), `glossary.md` (the words the UIs use) |
 
 Each area has a `README.md` for people and a `CLAUDE.md` with its own rules, which applies when working there: read it before changing code in that area.
 
