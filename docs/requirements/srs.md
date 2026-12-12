@@ -317,7 +317,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | NFR-USA-06 | The web UI must follow the [UI design guidelines](../guides/ui-design.md): one accent, colour only for state, every value from a design token ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)), in the Kufic ledger's look ([ADR-0025](../adr/0025-kufic-ledger-look-for-the-web-ui.md)). | Must | Done | review, e2e screenshots |
 | NFR-USA-07 | The UI should be in English, Arabic and German, the language chosen in Naqel's settings or the browser's, every message from a catalog with CLDR plurals and numbers, dates and sizes formatted for the language; plugins' words too, where they bring them. | Should | Planned (phase 12) | — |
 | NFR-USA-08 | The UI must lay out right to left in a right-to-left language. | Should | Planned (phase 12) | — |
-| NFR-USA-09 | The UI's words must follow the glossary (`docs/glossary.md`): one word for each thing, the same in every place. | Should | Planned (phase 12) | — |
+| NFR-USA-09 | The UI's words must follow the [glossary](../glossary.md): one word for each thing, the same in every place. | Should | Partial: the glossary, which the English UI follows; a test keeps the catalog to it from 12b | e2e `transfers.spec.ts`, `gallery.spec.ts`, `navigation.spec.ts` (the wording) |
 
 ### 5.7 Maintainability
 

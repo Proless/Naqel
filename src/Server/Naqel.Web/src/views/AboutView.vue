@@ -13,7 +13,7 @@ const facts = computed(() => {
   return [
     { term: 'Version', value: info?.version ?? '…', numeric: true },
     { term: 'Runs as', value: desktop.value ? 'The desktop app, on this computer' : 'A Naqel Server' },
-    { term: 'Files', value: info?.localFiles ? 'Reads and saves them anywhere on this computer' : 'Only through its storage locations' },
+    { term: 'Files', value: info?.localFiles ? 'Reads and saves them anywhere on this computer' : 'Only through its locations' },
     { term: 'API contracts', value: info?.contractVersions?.length ? info.contractVersions.map((version) => `v${version}`).join(', ') : '…', numeric: true },
   ]
 })

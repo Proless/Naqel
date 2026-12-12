@@ -28,13 +28,13 @@ test('downloads show, change and go as they happen, with a toast when one finish
   const row = page.locator(`[data-job="${job.id}"]`)
   await expect(row).toBeVisible()
   await expect(row.getByText('hello.bin')).toBeVisible()
-  await expect(row.getByText('Completed')).toBeVisible({ timeout: 15_000 })
+  await expect(row.getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(row).toContainText('2.1 MB')
   await expect(row).toContainText('Done')
-  // A finished download has no progress bar
+  // A completed download has no progress bar
   await expect(row.getByRole('progressbar')).toHaveCount(0)
-  await expect(page.getByText('hello.bin finished', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 item · 2.1 MB total')).toBeVisible()
+  await expect(page.getByText('hello.bin completed', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 transfer · 2.1 MB total')).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/transfers-light.png` })
 

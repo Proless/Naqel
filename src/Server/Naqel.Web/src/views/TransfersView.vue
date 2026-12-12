@@ -75,7 +75,7 @@ const stateTabs = computed(() => {
   return jobFilters.map((state) => ({ label: labels[state], value: state, badge: String(going.filter((job) => matches(state, job.state)).length) }))
 })
 const directionItems = [
-  { label: 'Every way', value: 'any', icon: 'i-lucide-arrow-down-up' },
+  { label: 'Every direction', value: 'any', icon: 'i-lucide-arrow-down-up' },
   { label: 'Downloads', value: 'download', icon: 'i-lucide-arrow-down' },
   { label: 'Uploads', value: 'upload', icon: 'i-lucide-arrow-up' },
   { label: 'Copies', value: 'copy', icon: 'i-lucide-copy' },
@@ -104,13 +104,13 @@ const chosen = computed(() => jobs.value.filter((job) => selected.has(job.id)))
 const empty = {
   all: { icon: 'i-lucide-inbox', title: 'No transfers yet', description: 'Paste a link above to download it, or start any transfer with New.' },
   active: { icon: 'i-lucide-activity', title: 'Nothing is moving', description: 'Transfers that wait, run or are paused show here.' },
-  completed: { icon: 'i-lucide-circle-check', title: 'Nothing has finished yet', description: 'Finished transfers show here.' },
+  completed: { icon: 'i-lucide-circle-check', title: 'Nothing has completed yet', description: 'Completed transfers show here.' },
   failed: { icon: 'i-lucide-circle-x', title: 'Nothing has failed', description: 'Transfers that fail show here, with why.' },
 }
 const subtitle = computed(() => {
   const shown = listed.value
   if (!transfers.loaded || shown.length === 0) return undefined
-  return `${shown.length} ${shown.length === 1 ? 'item' : 'items'} · ${bytes(totalSize(shown))} total`
+  return `${shown.length} ${shown.length === 1 ? 'transfer' : 'transfers'} · ${bytes(totalSize(shown))} total`
 })
 
 // Adding
@@ -225,7 +225,7 @@ function answer(job: JobInfo): void {
       <USelect
         :model-value="filter.direction ?? 'any'"
         :items="directionItems"
-        aria-label="Which way"
+        aria-label="Direction"
         class="w-40"
         data-testid="direction"
         @update:model-value="(way) => setFilter({ direction: way === 'any' ? null : (way as Direction) })"
@@ -278,7 +278,7 @@ function answer(job: JobInfo): void {
       v-else-if="jobs.length === 0 && narrowed"
       icon="i-lucide-filter-x"
       title="Nothing here"
-      description="No transfer goes this way or touches this location."
+      description="No transfer in this direction touches this location."
       :actions="[{ label: 'Show every transfer', color: 'neutral', variant: 'outline', onClick: () => setFilter({ direction: null, location: null }) }]"
       variant="naked"
       class="py-12"

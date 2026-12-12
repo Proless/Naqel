@@ -1,0 +1,96 @@
+# Glossary
+
+The words Naqel uses for what it shows, one for each thing, the same in every place ([ADR-0027](adr/0027-localization-and-a-glossary.md)): in the UIs, their messages and errors, and the docs for people using Naqel. Code and the API keep their own names, which the *In code* column gives where they differ.
+
+- **Use** is the word to write, in English; a word in *Avoid* is never written for that thing in what users read (the code may have it).
+- **Arabic** and **German** are the words their translations use. They're drafts until a native speaker has reviewed them, before the first public release.
+- A new term goes in here before it goes into the UI.
+
+## Transfers
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| transfer | Moving content from where it is to where it goes: a download, an upload or a copy. Naqel's list of them is *Transfers*. | job, task, item, entry | `JobInfo`, `/api/v1/jobs` | نقل (pl. عمليات النقل) | Übertragung | The general word; never translate it as *download*. |
+| download | A transfer from a link to a location, or to a folder on the desktop. | fetch, grab | `'download'` (`Direction`) | تنزيل | Download | |
+| upload | A transfer from a location or a file to a link. | publish, send | `'upload'` | رفع | Upload | |
+| copy | A transfer from one location to another. | move, duplicate | `'copy'` | نسخ | Kopie | |
+| direction | Whether a transfer is a download, an upload or a copy. | way | `direction()` | الاتجاه | Richtung | |
+| link | What a transfer starts from, or goes to in an upload: a web address, a magnet link, a torrent file, a location's path. | URL, reference, address | `reference` | رابط | Link | *URL* only where only a web address will do. |
+| destination | Where a transfer saves: a location, and a folder in it. | target, output | `destination` | الوجهة | Ziel | |
+| part | A piece of a transfer moved over a connection of its own. | chunk, segment | `JobPart`, `PartState` | جزء | Teil | |
+| connection | One of the links to a server a transfer moves its parts over at once. | thread, stream | `MaxConnections` | اتصال | Verbindung | |
+| speed limit | The most bytes per second a transfer, or all of them together, may move. | throttle, bandwidth | `MaxBytesPerSecond` | حد السرعة | Geschwindigkeitsbegrenzung | |
+| label | A word a transfer is tagged with, to find it again. | tag, category | `Labels` | وسم | Label | |
+
+## A transfer's states
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| queued | Waiting for its turn, as only so many run at once; the row says *Waiting in the queue*. | pending, scheduled | `Queued` | في قائمة الانتظار | In der Warteschlange | |
+| preparing | Finding out what the link holds. | starting, resolving | `Preparing` | قيد التحضير | Wird vorbereitet | |
+| checking | Checking what's saved against what was expected. | verifying, validating | `Checking` | قيد التحقق | Wird geprüft | |
+| transferring | Moving bytes. | downloading, running | `Transferring` | قيد النقل | Wird übertragen | *Downloading* is wrong for uploads and copies. |
+| needs attention | Waiting for an answer to a question. | blocked, waiting | `NeedsAttention` | يحتاج إلى انتباه | Benötigt Aufmerksamkeit | |
+| paused | Stopped by the user, to go on where it stopped. | stopped, suspended | `Paused` | متوقف مؤقتًا | Pausiert | |
+| finishing | Putting the saved file in its place. | saving, moving | `Finishing` | قيد الإنهاء | Wird abgeschlossen | |
+| seeding | Done, and sharing what it got with others over BitTorrent. | sharing, uploading | `Seeding` | قيد المشاركة | Wird geteilt | |
+| completed | Done: all of it is saved. A transfer *completes*. | finished, done, succeeded | `Completed` | مكتمل | Abgeschlossen | *Done* only as the row's short value. |
+| failed | Ended without all of it, with the reason why. | error, broken | `Failed` | فشل | Fehlgeschlagen | |
+| active | Not yet completed or failed: the count in the side bar and the filter *Active*. | running, current | `matches('active')` | نشط | Aktiv | |
+
+## What can be done with a transfer
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| pause | Stop it for now. | stop, suspend | `PauseAsync` | إيقاف مؤقت | Pausieren | |
+| resume | Go on with a paused one where it stopped. | continue, restart, start | `ResumeAsync` | استئناف | Fortsetzen | |
+| retry | Try a failed one again, from where it stopped. | restart, redo | `ResumeAsync` | إعادة المحاولة | Erneut versuchen | |
+| remove | Take it off the list; what it saved stays, unless deleted too. | delete, clear | `RemoveAsync` | إزالة | Entfernen | |
+| delete | Throw away what was saved, its files. | remove, erase | `deleteData` | حذف | Löschen | Only for files and data. |
+
+## Places
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| location | A named place transfers read from and save to: a folder, or a service's storage. | storage location, storage, drive | `LocationInfo`, `location://` | موقع | Speicherort | |
+| default location | Where downloads go when nothing says. | default destination, default folder | `DefaultDestination` | الموقع الافتراضي | Standardspeicherort | |
+| kind of storage | What a location is: a folder, or a service such as a cloud drive. | storage type, provider | `StorageKind` | نوع التخزين | Speicherart | |
+| folder | A folder on a disk, or in a location. | directory | `FileStorage` | مجلد | Ordner | |
+| file | One file. | document, item | | ملف | Datei | |
+
+## Engines and plugins
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| engine | What moves a transfer's bytes: Naqel's own, or one a plugin brings, such as BitTorrent. Each has a page below *Transfers*. | backend, protocol, downloader | `ITransferEngine` | محرّك | Engine | |
+| Direct | Naqel's own engine: links, files and copies it moves itself. | Naqel, built-in, HTTP | `naqel` | مباشر | Direkt | A name: keep it short. |
+| plugin | Something installed into Naqel that adds protocols, sites, kinds of storage, services or engines. | extension, add-on, module | `PluginInfo` | إضافة | Plugin | |
+| catalog | The plugins that can be installed, from the plugin sources. | store, marketplace, gallery | `PluginCatalog` | الفهرس | Katalog | |
+| plugin source | A feed or folder the catalog finds plugins in. | repository, registry | `PluginSources` | مصدر الإضافات | Plugin-Quelle | |
+| torrent | What BitTorrent downloads, from a magnet link or a torrent file. | | | تورنت | Torrent | |
+| magnet link | A link to a torrent, starting `magnet:`. | magnet URI | | رابط مغناطيسي | Magnet-Link | |
+| torrent file | A `.torrent` file that says what a torrent holds. | | | ملف تورنت | Torrent-Datei | |
+
+## Accounts and access
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| service | A site or cloud a plugin reaches, which may need an account, such as a cloud drive. | provider, site | `ServiceInfo` | خدمة | Dienst | |
+| account | The user's sign-in at a service, kept by Naqel. | login, credentials, profile | `AccountInfo` | حساب | Konto | |
+| sign in, sign out | Start and end using a service, or Naqel's server with its password. | log in, log out, login | `SignInAsync` | تسجيل الدخول، تسجيل الخروج | Anmelden, Abmelden | The verb is two words; *sign-in* is the noun. |
+| password | The server's own password. | passcode, PIN | | كلمة المرور | Passwort | |
+| API key | A key an app uses to reach the server instead of the password. | token, secret | `ApiKeyInfo` | مفتاح API | API-Schlüssel | |
+| question | Something a plugin asks, such as a code to sign in. | prompt, interaction, request | `InteractionRequest` | سؤال | Frage | |
+| answer | What the user replies to a question. | response, reply | | إجابة | Antwort | |
+
+## Naqel itself
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| Naqel | The app. Written in Latin letters everywhere but its Arabic wordmark, ناقل. | | | ناقل | Naqel | A name: don't translate it. |
+| server | Naqel run as a service of its own, with the web UI. | host, instance, backend | `Naqel.Server` | خادم | Server | |
+| desktop app | Naqel on the user's computer, with its window and tray icon. | client, desktop client | `Naqel.Desktop` | تطبيق سطح المكتب | Desktop-App | |
+| settings | Naqel's own choices, in *Settings*. | options, preferences | `NaqelSettings` | الإعدادات | Einstellungen | |
+| appearance | The design, and light or dark. | theme, look | | المظهر | Darstellung | |
+| design | How Naqel is drawn: the Kufic ledger, or Plain. | theme, skin, style | `Design` | التصميم | Design | |
+| light, dark, as the system | Whether the UI is light or dark, or follows the system's choice. | light mode, dark theme | `ColorScheme` | فاتح، داكن، حسب النظام | Hell, Dunkel, Wie das System | |

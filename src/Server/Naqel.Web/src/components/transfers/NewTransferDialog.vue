@@ -179,7 +179,7 @@ async function addLinks(): Promise<void> {
     return
   }
   if (!destination.value) {
-    problem.value = desktop.available ? 'Choose where they go.' : 'Choose where they go. The server saves only to its storage locations.'
+    problem.value = desktop.available ? 'Choose where they go.' : 'Choose where they go. The server saves only to its locations.'
     return
   }
   adding.value = true
@@ -258,7 +258,7 @@ async function addFiles(): Promise<void> {
             />
           </UFormField>
           <UFormField label="Save to">
-            <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? 'Choose a folder or a location' : 'Choose a storage location'" class="w-full" />
+            <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? 'Choose a folder or a location' : 'Choose a location'" class="w-full" />
           </UFormField>
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
