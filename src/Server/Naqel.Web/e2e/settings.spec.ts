@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { ensureLocations, screenshots, servers, setAppearance, settled } from './servers'
+import { ensureLocations, screenshots, servers, setAppearance, settled, showIn } from './servers'
 
 type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; handOverToEngines: boolean; pluginSources: string[] }
 
@@ -162,6 +162,41 @@ test.describe('on a phone, in dark', () => {
       await settled(page)
       await page.screenshot({ path: `${screenshots}/phone-${section}-dark.png`, fullPage: true })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    })
+  }
+})
+
+// NFR-USA-07 and NFR-USA-08: Arabic, written right to left, for an Arabic browser while no language is chosen
+test.describe('in Arabic', () => {
+  test.use({ baseURL: servers.open, locale: 'ar-EG' })
+
+  test('the UI speaks Arabic, right to left, its side bar on the right', async ({ page }) => {
+    await page.goto('/transfers')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('عمليات النقل')
+    const side = await page.locator('.part-nav').first().boundingBox()
+    expect(side!.x).toBeGreaterThan((page.viewportSize()!.width - side!.width) / 2)
+    await page.goto('/settings')
+    await expect(page.getByTestId('language').getByRole('combobox')).toHaveText('حسب المتصفح (\u2068العربية\u2069)')
+  })
+
+  for (const design of ['kufic', 'plain']) {
+    test.describe(`on a phone, in ${design}`, () => {
+      test.use({ viewport: { width: 375, height: 812 } })
+
+      for (const section of ['transfers', 'locations', 'plugins', 'accounts', 'access', 'settings', 'about']) {
+        test(`${section} fits without scrolling sideways`, async ({ page }) => {
+          await showIn(page, design)
+          await page.goto(`/${section}`)
+          await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+          await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+          await settled(page)
+          await page.screenshot({ path: `${screenshots}/arabic-${design}-phone-${section}.png`, fullPage: true })
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+        })
+      }
     })
   }
 })

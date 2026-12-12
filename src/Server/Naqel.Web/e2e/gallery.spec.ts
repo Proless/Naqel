@@ -40,3 +40,28 @@ for (const [design, theme] of looks) {
     await page.screenshot({ path: `${screenshots}/states-${design}-${theme}.png`, fullPage: true })
   })
 }
+
+// The same rows in Arabic, right to left, where a link or a path in a line keeps its own direction (NFR-USA-08)
+for (const design of ['kufic', 'plain'] as const) {
+  test(`a row in every state, in Arabic, in ${design}`, async ({ browser }) => {
+    const page = await browser.newPage({ locale: 'ar', baseURL: servers.open })
+    await showIn(page, design)
+    const jobs = galleryJobs()
+    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
+    await page.goto('/transfers')
+
+    await expect(page.locator('[data-job]')).toHaveCount(jobs.length)
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+    const row = (id: string) => page.locator(`[data-job="${id}"]`)
+    await expect(row('g4')).toContainText('في قائمة الانتظار')
+    await expect(row('g6')).toContainText('متوقف مؤقتًا')
+    // Kept whole between FSI and PDI, so it reads location://downloads/ and not /location://downloads
+    expect(await row('g7').locator('bdi').textContent()).toBe('location://downloads/')
+    await expect(page.getByTestId('activity')).toContainText('قيد التشغيل')
+    await expect(page).toHaveTitle(/ناقل/)
+
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/states-${design}-arabic.png`, fullPage: true })
+    await page.close()
+  })
+}

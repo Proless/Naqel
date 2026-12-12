@@ -110,6 +110,7 @@ Links to try with:
 | On the server, before anything else: *Set password* in the banner | The banner goes; another browser has to sign in |
 | On the server, in *Access*: change the password, make an API key, remove it | Each works at once; changing needs the current password, and signing in elsewhere needs the new one; a key is shown once, and a removed one stops working |
 | Switch the theme in the bar above, and make the window narrow (or open the server on a phone) | Light and dark both read well; below 1024px the side bar is a drawer behind ☰, and nothing scrolls sideways |
+| In Settings, choose العربية as the language, then open a transfer's details | Everything is in Arabic and mirrored: the side bar on the right, the details opening on the left, progress filling from the right; links and paths read as they're written, such as `location://downloads/` |
 
 ### The desktop app's own (desktop)
 
