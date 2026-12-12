@@ -1,0 +1,101 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { IntlMessageFormat } from 'intl-messageformat'
+import { describe, expect, it } from 'vitest'
+import { designs } from '../designs'
+import en from './en.json'
+
+// The catalogs (ADR-0027): every key the UI uses is in English, every English one is used, every message is ICU
+// MessageFormat with the same arguments in every language, and the English follows the glossary's words.
+const src = join(__dirname, '..')
+const repository = join(src, '../../../..')
+
+type Catalog = { [key: string]: string | Catalog }
+
+function flatten(catalog: Catalog, prefix = ''): Map<string, string> {
+  const messages = new Map<string, string>()
+  for (const [key, value] of Object.entries(catalog)) {
+    const name = prefix ? `${prefix}.${key}` : key
+    if (typeof value === 'string') messages.set(name, value)
+    else for (const [inner, text] of flatten(value, name)) messages.set(inner, text)
+  }
+  return messages
+}
+
+function sources(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name)
+    if (entry.isDirectory()) return entry.name === 'locales' ? [] : sources(path)
+    return /\.(vue|ts)$/.test(entry.name) && !/\.(test|d)\.ts$/.test(entry.name) ? [path] : []
+  })
+}
+
+// The names of a message's arguments, from its syntax tree
+function argumentsOf(message: string): string[] {
+  const names = new Set<string>()
+  const walk = (nodes: unknown[]): void => {
+    for (const node of nodes as { value?: unknown; options?: Record<string, { value: unknown[] }>; children?: unknown[] }[]) {
+      if (typeof node.value === 'string' && 'type' in node && (node as { type: number }).type !== 0) names.add(node.value)
+      for (const option of Object.values(node.options ?? {})) walk(option.value)
+      if (node.children) walk(node.children)
+    }
+  }
+  walk(new IntlMessageFormat(message, 'en').getAst())
+  return [...names].sort()
+}
+
+const english = flatten(en as Catalog)
+const code = sources(src).map((path) => ({ path: relative(src, path), text: readFileSync(path, 'utf8') }))
+// Keys written out in the code: t('a.b'), and the routes' titles and groups
+const written = new Set(code.flatMap(({ text }) => [...text.matchAll(/\bt\(\s*'([a-zA-Z]+(?:\.[a-zA-Z]+)+)'/g), ...text.matchAll(/\b(?:title|group): '([a-z]+\.[a-zA-Z.]+)'/g)].map((match) => match[1]!)))
+// Keys made as the UI runs, from what it shows: a state, a direction, a unit, a design
+const made = new Set([
+  ...['Queued', 'Preparing', 'Checking', 'Transferring', 'NeedsAttention', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'].map((state) => `states.${state}`),
+  ...['download', 'upload', 'copy'].map((direction) => `directions.${direction}`),
+  ...['B', 'KB', 'MB', 'GB', 'TB'].map((unit) => `units.${unit}`),
+  ...designs.flatMap((design) => [`designs.${design.id}.name`, `designs.${design.id}.description`]),
+])
+
+describe('the catalogs', () => {
+  it('have every key the UI uses, in English', () => {
+    expect([...written, ...made].filter((key) => !english.has(key))).toEqual([])
+  })
+
+  it("have no English key the UI doesn't use", () => {
+    expect([...english.keys()].filter((key) => !written.has(key) && !made.has(key))).toEqual([])
+  })
+
+  it('are all ICU MessageFormat', () => {
+    const broken = [...english].filter(([, message]) => {
+      try {
+        argumentsOf(message)
+        return false
+      } catch {
+        return true
+      }
+    })
+    expect(broken.map(([key]) => key)).toEqual([])
+  })
+
+  it('give every language the same arguments as English', () => {
+    const others = readdirSync(__dirname).filter((name) => name.endsWith('.json') && name !== 'en.json')
+    for (const name of others) {
+      const catalog = flatten(JSON.parse(readFileSync(join(__dirname, name), 'utf8')) as Catalog)
+      for (const [key, message] of catalog) {
+        expect(english.has(key), `${name}: ${key} isn't in English`).toBe(true)
+        expect(argumentsOf(message), `${name}: ${key}`).toEqual(argumentsOf(english.get(key)!))
+      }
+    }
+  })
+
+  it('never write in English what the glossary says is never in the UI', () => {
+    const glossary = readFileSync(join(repository, 'docs/glossary.md'), 'utf8')
+    const list = glossary.slice(glossary.indexOf('<!-- never -->'), glossary.indexOf('<!-- /never -->'))
+    const never = [...list.matchAll(/^- (.+)$/gm)].flatMap((line) => line[1]!.split(',').map((word) => word.trim()))
+    expect(never.length).toBeGreaterThan(5)
+    const found = [...english].flatMap(([key, message]) =>
+      never.filter((word) => new RegExp(`\\b${word.replace(/[-]/g, '\\-')}\\b`, 'i').test(message)).map((word) => `${key}: ${word}`),
+    )
+    expect(found).toEqual([])
+  })
+})

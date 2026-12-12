@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 // A section's header: the side bar's group above it in small capitals, its title, what it holds below, its main action
@@ -7,7 +8,9 @@ import { useRoute } from 'vue-router'
 // part-page-header, with part-page-header__overline for the group.
 const props = defineProps<{ title: string; subtitle?: string; overline?: string }>()
 const route = useRoute()
-const above = computed(() => props.overline ?? route.meta.group ?? null)
+const { t } = useI18n()
+// The route's group is a key in the catalog, as its title is
+const above = computed(() => props.overline ?? (typeof route.meta.group === 'string' ? t(route.meta.group) : null))
 </script>
 
 <template>

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import NavMenu from '../nav/NavMenu.vue'
 import Wordmark from './Wordmark.vue'
+import { useI18n } from 'vue-i18n'
 import { useSections } from '../../composables/useSections'
 
 // The side bar (9d): the wordmark, the sections in groups over the design's ornament, and the settings and About at
 // its foot; of a fixed width, and a drawer on smaller screens. Its own colours in both schemes (--color-nav-…), so
 // Nuxt UI's are set anew inside it. A design decorates it as part-nav, part-nav-brand and part-nav-ornament.
 const { sections, more } = useSections()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -26,16 +28,16 @@ const { sections, more } = useSections()
     }"
   >
     <template #header>
-      <RouterLink to="/" class="part-nav-brand" aria-label="Naqel">
+      <RouterLink to="/" class="part-nav-brand" :aria-label="t('app.name')">
         <Wordmark />
       </RouterLink>
     </template>
     <template #default>
       <div class="part-nav-ornament" aria-hidden="true"><div class="ornament" /></div>
-      <NavMenu :groups="sections" label="Sections" />
+      <NavMenu :groups="sections" :label="t('nav.sections')" />
     </template>
     <template #footer>
-      <NavMenu :groups="more" label="More" />
+      <NavMenu :groups="more" :label="t('nav.more')" />
     </template>
   </UDashboardSidebar>
 </template>

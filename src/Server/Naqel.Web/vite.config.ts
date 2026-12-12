@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     vue(),
     ui({
-      // The theme switch is ours (composables/useTheme.ts), as index.html applies it before anything draws
+      // Light or dark is ours (composables/useAppearance.ts), as index.html applies it before anything draws
       colorMode: false,
       ui: {
         colors: { primary: 'green', neutral: 'slate' },
@@ -26,14 +26,28 @@ export default defineConfig({
       dts: true,
     }),
   ],
+  // vue-i18n without its own message compiler, as messages are ICU, compiled by FormatJS (src/i18n), and without its
+  // legacy API
+  resolve: {
+    alias: { 'vue-i18n': 'vue-i18n/dist/vue-i18n.runtime.esm-bundler.js' },
+  },
+  define: {
+    __VUE_I18N_FULL_INSTALL__: true,
+    __VUE_I18N_LEGACY_API__: false,
+    __INTLIFY_PROD_DEVTOOLS__: false,
+  },
   build: {
     outDir: '../Naqel.Server/wwwroot',
     emptyOutDir: true,
-    // The libraries in a file of their own, which browsers keep across versions of Naqel's own code
+    // The libraries in files of their own, which browsers keep across versions of Naqel's own code: the languages'
+    // (vue-i18n and FormatJS) apart from the rest, as each is close to the limit below
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: 'libraries', test: /node_modules[\\/]/ }],
+          groups: [
+            { name: 'languages', test: /node_modules[\\/](vue-i18n|@intlify|intl-messageformat|@formatjs)[\\/]/, priority: 1 },
+            { name: 'libraries', test: /node_modules[\\/]/ },
+          ],
         },
       },
     },

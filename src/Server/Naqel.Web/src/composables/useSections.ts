@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { NavGroup } from '../lib/nav'
 import { engineIcon } from '../lib/facts'
 import { matches } from '../lib/jobs'
@@ -15,14 +16,15 @@ export function useSections() {
   const server = useServer()
   const transfers = useTransfers()
   const engines = useEngines()
+  const { t } = useI18n()
   void engines.load().catch(() => undefined)
 
   const sections = computed<NavGroup[]>(() => [
     {
-      label: 'Main',
+      label: t('nav.main'),
       items: [
         {
-          label: 'Transfers',
+          label: t('nav.transfers'),
           icon: 'i-lucide-arrow-down-up',
           to: '/transfers',
           exact: true,
@@ -38,25 +40,25 @@ export function useSections() {
       ],
     },
     {
-      label: 'Management',
+      label: t('nav.management'),
       items: [
-        { label: 'Locations', icon: 'i-lucide-folder', to: '/locations' },
-        { label: 'Plugins', icon: 'i-lucide-puzzle', to: '/plugins' },
-        { label: 'Accounts', icon: 'i-lucide-user', to: '/accounts' },
+        { label: t('nav.locations'), icon: 'i-lucide-folder', to: '/locations' },
+        { label: t('nav.plugins'), icon: 'i-lucide-puzzle', to: '/plugins' },
+        { label: t('nav.accounts'), icon: 'i-lucide-user', to: '/accounts' },
         // The desktop's window has no password or keys
-        ...(server.access?.desktop ? [] : [{ label: 'Access', icon: 'i-lucide-shield', to: '/access' }]),
+        ...(server.access?.desktop ? [] : [{ label: t('nav.access'), icon: 'i-lucide-shield', to: '/access' }]),
       ],
     },
   ])
 
-  const more: NavGroup[] = [
+  const more = computed<NavGroup[]>(() => [
     {
       items: [
-        { label: 'Settings', icon: 'i-lucide-settings', to: '/settings' },
-        { label: 'About', icon: 'i-lucide-info', to: '/about' },
+        { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' },
+        { label: t('nav.about'), icon: 'i-lucide-info', to: '/about' },
       ],
     },
-  ]
+  ])
 
   return { sections, more }
 }

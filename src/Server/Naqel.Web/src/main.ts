@@ -5,6 +5,7 @@ import ui from '@nuxt/ui/vue-plugin'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
+import { i18n } from './i18n'
 import { createNaqelRouter } from './router'
 import { useDesktop } from './stores/desktop'
 import { useServer } from './stores/server'
@@ -15,7 +16,7 @@ iconify.setFetch(() => Promise.reject(new Error('Icons are bundled with the UI')
 const app = createApp(App)
 const pinia = createPinia()
 const router = createNaqelRouter()
-app.use(pinia).use(router).use(ui)
+app.use(pinia).use(router).use(i18n).use(ui)
 
 // Who may use the server decides where the UI starts: signing in, or the transfers
 const server = useServer(pinia)
