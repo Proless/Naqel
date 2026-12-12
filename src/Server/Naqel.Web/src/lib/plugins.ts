@@ -1,4 +1,5 @@
 import type { Complete } from '../api/client'
+import { t } from '../i18n'
 import type { components } from '../api/schema'
 
 export type PluginInfo = Complete<components['schemas']['PluginInfo']>
@@ -14,11 +15,11 @@ export function restartNeeded(plugins: readonly PluginInfo[]): boolean {
 
 /** What a plugin's badge says, if anything: what waits for a restart, that it's turned off, or that it didn't load. */
 export function pluginBadge(plugin: PluginInfo): { label: string; color: 'warning' | 'error' | 'info' | 'neutral' } | null {
-  if (plugin.pendingRemoval) return { label: 'Removed on restart', color: 'warning' }
-  if (plugin.pendingVersion !== null && plugin.status !== 'Pending') return { label: `Updates to ${plugin.pendingVersion} on restart`, color: 'info' }
-  if (plugin.status === 'Pending') return { label: 'Installs on restart', color: 'info' }
-  if (plugin.status === 'Disabled') return { label: 'Turned off', color: 'neutral' }
-  if (plugin.status === 'Failed') return { label: "Didn't load", color: 'error' }
+  if (plugin.pendingRemoval) return { label: t('plugins.badges.removedOnRestart'), color: 'warning' }
+  if (plugin.pendingVersion !== null && plugin.status !== 'Pending') return { label: t('plugins.badges.updatesOnRestart', { version: plugin.pendingVersion }), color: 'info' }
+  if (plugin.status === 'Pending') return { label: t('plugins.badges.installsOnRestart'), color: 'info' }
+  if (plugin.status === 'Disabled') return { label: t('plugins.badges.turnedOff'), color: 'neutral' }
+  if (plugin.status === 'Failed') return { label: t('plugins.badges.didntLoad'), color: 'error' }
   return null
 }
 
@@ -32,10 +33,10 @@ export function canSwitch(plugin: PluginInfo): boolean {
  * installed or coming isn't offered again, another version of one installed is an update, and a package not built
  * for this Naqel can't be installed.
  */
-export function packageAction(found: PluginPackage, installed: readonly PluginInfo[]): { label: 'Install' | 'Update' | 'Installed'; enabled: boolean } {
+export function packageAction(found: PluginPackage, installed: readonly PluginInfo[]): { label: string; enabled: boolean } {
   const plugin = installed.find((each) => each.id.toLowerCase() === found.id.toLowerCase())
   const current = plugin !== undefined && (plugin.version === found.version || plugin.pendingVersion === found.version)
-  return { label: current ? 'Installed' : plugin ? 'Update' : 'Install', enabled: found.compatible && !current }
+  return { label: t(current ? 'plugins.actions.installed' : plugin ? 'plugins.actions.update' : 'plugins.actions.install'), enabled: found.compatible && !current }
 }
 
 /**

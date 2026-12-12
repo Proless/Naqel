@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
@@ -8,6 +9,7 @@ import { useSettings } from '../../stores/settings'
 // Where the catalog finds plugins: NuGet feeds or folders of packages on the server, one per line, searched in order
 const settings = useSettings()
 const toast = useToast()
+const { t } = useI18n()
 
 const text = ref<string | null>(null)
 const kept = ref<string[]>([])
@@ -34,7 +36,7 @@ async function save(): Promise<void> {
     await settings.save({ ...settings.current, pluginSources: sources })
     kept.value = sources
     text.value = sources.join('\n')
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: 'Plugin sources saved' })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.sources.saved') })
   } catch (error) {
     problem.value = error instanceof NaqelError ? error.message : String(error)
   } finally {
@@ -46,7 +48,7 @@ async function save(): Promise<void> {
 <template>
   <USkeleton v-if="text === null" class="h-24 w-full" />
   <form v-else class="form" novalidate @submit.prevent="save">
-    <UFormField label="Sources" help="A NuGet feed's address, or a folder of packages on the server, one per line, searched in this order.">
+    <UFormField :label="t('plugins.sources.label')" :help="t('plugins.sources.help')">
       <UTextarea
         v-model="text"
         :rows="3"
@@ -58,8 +60,8 @@ async function save(): Promise<void> {
     </UFormField>
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">
-      <AppButton kind="quiet" icon="i-lucide-puzzle" to="/plugins" class="me-auto">Search the catalog</AppButton>
-      <AppButton type="submit" :loading="saving" :disabled="!changed">Save</AppButton>
+      <AppButton kind="quiet" icon="i-lucide-puzzle" to="/plugins" class="me-auto">{{ t('plugins.sources.searchCatalog') }}</AppButton>
+      <AppButton type="submit" :loading="saving" :disabled="!changed">{{ t('plugins.sources.save') }}</AppButton>
     </div>
   </form>
 </template>

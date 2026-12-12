@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref } from 'vue'
@@ -21,6 +22,7 @@ import { useServer } from '../stores/server'
 const plugins = usePlugins()
 const server = useServer()
 const toast = useToast()
+const { t } = useI18n()
 
 const error = ref<string | null>(null)
 async function load(): Promise<void> {
@@ -35,7 +37,7 @@ onMounted(load)
 
 const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure.message : String(failure))
 const subtitle = computed(() =>
-  plugins.loaded && plugins.installed.length > 0 ? `${plugins.installed.length} installed` : undefined,
+  plugins.loaded && plugins.installed.length > 0 ? t('plugins.installedCount', { count: plugins.installed.length }) : undefined,
 )
 
 // Settings, of a loaded plugin
@@ -54,7 +56,7 @@ async function setEnabled(plugin: PluginInfo, enabled: boolean): Promise<void> {
     await plugins.setEnabled(plugin.id, enabled)
     await plugins.load()
   } catch (failure) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `Couldn't turn ${plugin.name} ${enabled ? 'on' : 'off'}`, description: messageOf(failure) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t(enabled ? 'plugins.turnOnFailed' : 'plugins.turnOffFailed', { name: plugin.name }), description: messageOf(failure) })
   } finally {
     switching.value = null
   }
@@ -65,7 +67,7 @@ const removeOpen = ref(false)
 function menu(plugin: PluginInfo): DropdownMenuItem[] {
   return [
     {
-      label: 'Remove',
+      label: t('plugins.remove'),
       icon: 'i-lucide-trash-2',
       color: 'error',
       disabled: plugin.pendingRemoval,
@@ -81,21 +83,21 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
 
 <template>
   <div class="page">
-    <PageHeader title="Plugins" :subtitle="subtitle" />
+    <PageHeader :title="t('nav.plugins')" :subtitle="subtitle" />
 
     <UAlert
       v-if="plugins.restartNeeded"
       color="info"
       variant="subtle"
       icon="i-lucide-refresh-cw"
-      :title="server.access?.desktop ? 'Restart Naqel to finish' : 'Restart the server to finish'"
-      :description="server.access?.desktop ? 'A plugin whose files were still in use changes when Naqel starts next: quit it from the tray, and start it again.' : 'A plugin whose files were still in use changes when the server starts next.'"
+      :title="server.access?.desktop ? t('plugins.restartNaqel') : t('plugins.restartServer')"
+      :description="server.access?.desktop ? t('plugins.restartNaqelDescription') : t('plugins.restartServerDescription')"
       class="mb-6"
       data-testid="restart-needed"
     />
 
-    <h2 class="heading">Installed</h2>
-    <ItemList label="Installed plugins" :loaded="plugins.loaded" :count="plugins.installed.length" :error="error" data-testid="plugins" @retry="load">
+    <h2 class="heading">{{ t('plugins.installed') }}</h2>
+    <ItemList :label="t('plugins.installedPlugins')" :loaded="plugins.loaded" :count="plugins.installed.length" :error="error" data-testid="plugins" @retry="load">
       <ItemRow
         v-for="plugin in plugins.installed"
         :key="plugin.id"
@@ -111,7 +113,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
         <span v-if="plugin.description">{{ plugin.description }}</span>
         <!-- One waiting to install is known only by its id until it loads -->
         <span v-if="plugin.id !== plugin.name || plugin.authors">
-          <template v-if="plugin.id !== plugin.name">{{ plugin.id }}</template><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">by {{ plugin.authors }}</template>
+          <template v-if="plugin.id !== plugin.name">{{ plugin.id }}</template><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">{{ t('plugins.by', { authors: plugin.authors }) }}</template>
         </span>
         <span v-if="plugin.problem" class="problem">{{ plugin.problem }}</span>
         <template #actions>
@@ -120,40 +122,40 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
             :model-value="plugin.status !== 'Disabled'"
             :loading="switching === plugin.id"
             :disabled="switching !== null"
-            :aria-label="`Use ${plugin.name}`"
+            :aria-label="t('plugins.use', { name: plugin.name })"
             data-testid="plugin-switch"
             @update:model-value="(on: boolean) => setEnabled(plugin, on)"
           />
-          <AppButton kind="secondary" v-if="plugin.status === 'Loaded'" icon="i-lucide-sliders-horizontal" @click="openSettings(plugin)">Settings</AppButton>
+          <AppButton kind="secondary" v-if="plugin.status === 'Loaded'" icon="i-lucide-sliders-horizontal" @click="openSettings(plugin)">{{ t('plugins.settings') }}</AppButton>
           <UDropdownMenu :items="menu(plugin)" :content="{ align: 'end' }">
-            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="`More for ${plugin.name}`" />
+            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('plugins.more', { name: plugin.name })" />
           </UDropdownMenu>
         </template>
       </ItemRow>
       <template #empty>
         <UEmpty
           icon="i-lucide-puzzle"
-          title="No plugins installed"
-          description="Plugins add protocols, sites and kinds of storage. Find them in the catalog below."
+          :title="t('plugins.empty.title')"
+          :description="t('plugins.empty.description')"
           variant="naked"
           class="py-10"
         />
       </template>
     </ItemList>
 
-    <h2 class="heading heading--spaced">Catalog</h2>
+    <h2 class="heading heading--spaced">{{ t('plugins.catalog') }}</h2>
     <PluginCatalog />
 
-    <SettingsSection id="sources" title="Plugin sources" description="Where the catalog finds plugins to install.">
+    <SettingsSection id="sources" :title="t('plugins.sources.title')" :description="t('plugins.sources.description')">
       <PluginSources />
     </SettingsSection>
 
     <PluginSettings v-model:open="settingsOpen" :plugin="settingsOf" />
     <ConfirmDialog
       v-model:open="removeOpen"
-      :title="`Remove ${removing?.name}?`"
-      description="It's unloaded and removed at once. Locations and accounts that need it stop working until it's installed again."
-      action="Remove"
+      :title="t('plugins.removeTitle', { name: removing?.name })"
+      :description="t('plugins.removeDescription')"
+      :action="t('plugins.remove')"
       danger
       :run="() => plugins.remove(removing!.id)"
     />

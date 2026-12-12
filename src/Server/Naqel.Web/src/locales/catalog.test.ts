@@ -47,8 +47,9 @@ function argumentsOf(message: string): string[] {
 
 const english = flatten(en as Catalog)
 const code = sources(src).map((path) => ({ path: relative(src, path), text: readFileSync(path, 'utf8') }))
-// Keys written out in the code: t('a.b'), and the routes' titles and groups
-const written = new Set(code.flatMap(({ text }) => [...text.matchAll(/\bt\(\s*'([a-zA-Z]+(?:\.[a-zA-Z]+)+)'/g), ...text.matchAll(/\b(?:title|group): '([a-z]+\.[a-zA-Z.]+)'/g)].map((match) => match[1]!)))
+// Keys written out in the code: t('a.b'), t(on ? 'a.on' : 'a.off'), and the routes' titles and groups; any quoted
+// name of the catalog's shape counts
+const written = new Set(code.flatMap(({ text }) => [...text.matchAll(/'([a-z][a-zA-Z]*(?:\.[a-zA-Z]+)+)'/g)].map((match) => match[1]!)))
 // Keys made as the UI runs, t(`states.${state}`): each a pattern, which the keys it matches are used by
 const patterns = code.flatMap(({ text }) =>
   [...text.matchAll(/\bt\(\s*`([^`]+)`/g)].map((match) => new RegExp(`^${match[1]!.replace(/\./g, '\\.').replace(/\$\{[^}]+\}/g, '[^.]+')}$`)),
@@ -67,6 +68,7 @@ const made = new Set([
     .map((kind) => `errorKinds.${kind}`),
   ...['comfortable', 'compact'].map((density) => `transfers.toolbar.${density}`),
   ...['continuedAs', 'continues'].map((link) => `transfers.details.${link}`),
+  ...['Overwrite', 'KeepBoth', 'Fail'].flatMap((mode) => ['label', 'phrase', 'description'].map((part) => `locations.modes.${mode}.${part}`)),
 ])
 
 describe('the catalogs', () => {

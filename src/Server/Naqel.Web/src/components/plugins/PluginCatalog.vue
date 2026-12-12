@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { onMounted, ref } from 'vue'
 import ItemRow from '../common/ItemRow.vue'
@@ -14,6 +15,7 @@ const emit = defineEmits<{ installed: [plugin: PluginPackage] }>()
 const plugins = usePlugins()
 const server = useServer()
 const toast = useToast()
+const { t } = useI18n()
 
 const query = ref(props.query ?? '')
 const searching = ref(false)
@@ -43,15 +45,15 @@ async function install(found: PluginPackage): Promise<void> {
     await plugins.load()
     const plugin = plugins.all.find((each) => each.id.toLowerCase() === found.id.toLowerCase())
     if (plugin?.status === 'Failed') {
-      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `${found.title} ${found.version} is installed, but didn't load`, description: plugin.problem ?? undefined })
+      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('plugins.install.didntLoad', { title: found.title, version: found.version }), description: plugin.problem ?? undefined })
     } else if (plugin?.status === 'Pending' || plugin?.pendingVersion) {
-      toast.add({ color: 'info', icon: 'i-lucide-refresh-cw', title: `${found.title} ${found.version} installs when ${server.access?.desktop ? 'Naqel' : 'the server'} starts next` })
+      toast.add({ color: 'info', icon: 'i-lucide-refresh-cw', title: t(server.access?.desktop ? 'plugins.install.nextNaqel' : 'plugins.install.nextServer', { title: found.title, version: found.version }) })
     } else {
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: `${found.title} ${found.version} is installed` })
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.install.done', { title: found.title, version: found.version }) })
       emit('installed', found)
     }
   } catch (failure) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: `Couldn't install ${found.title}`, description: messageOf(failure) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('plugins.install.failed', { title: found.title }), description: messageOf(failure) })
   } finally {
     installing.value = null
   }
@@ -59,25 +61,25 @@ async function install(found: PluginPackage): Promise<void> {
 </script>
 
 <template>
-  <section class="catalog" aria-label="Catalog">
+  <section class="catalog" :aria-label="t('plugins.catalog')">
     <form class="catalog__search" role="search" @submit.prevent="search">
-      <UInput v-model="query" icon="i-lucide-search" placeholder="Search the plugin sources" aria-label="Search the catalog" class="flex-1" />
-      <AppButton kind="secondary" type="submit" :loading="searching">Search</AppButton>
+      <UInput v-model="query" icon="i-lucide-search" :placeholder="t('plugins.search.placeholder')" :aria-label="t('plugins.search.label')" class="flex-1" />
+      <AppButton kind="secondary" type="submit" :loading="searching">{{ t('plugins.search.submit') }}</AppButton>
     </form>
-    <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" title="Couldn't search the catalog" :description="searchError" class="m-4" />
+    <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('plugins.search.failed')" :description="searchError" class="m-4" />
     <UEmpty
       v-else-if="plugins.found === null"
       icon="i-lucide-search"
-      title="Search the catalog"
-      description="Search with nothing typed to see every plugin the plugin sources have."
+      :title="t('plugins.search.startTitle')"
+      :description="t('plugins.search.startDescription')"
       variant="naked"
       class="py-10"
     />
     <UEmpty
       v-else-if="plugins.found.length === 0"
       icon="i-lucide-search-x"
-      title="Nothing found"
-      :description="query ? `No plugin in the sources matches “${query}”.` : 'The sources have no plugins.'"
+      :title="t('plugins.search.noneTitle')"
+      :description="query ? t('plugins.search.noneMatches', { query }) : t('plugins.search.noneAtAll')"
       variant="naked"
       class="py-10"
     />
@@ -85,16 +87,19 @@ async function install(found: PluginPackage): Promise<void> {
       <ItemRow v-for="found in plugins.found" :key="`${found.source}/${found.id}`" icon="i-lucide-package" :title="found.title" :data-package="found.id">
         <template #badges>
           <span class="tabular version">{{ found.version }}</span>
-          <UBadge v-if="!found.compatible" color="neutral" variant="soft" class="rounded-full">Not for this version of Naqel</UBadge>
+          <UBadge v-if="!found.compatible" color="neutral" variant="soft" class="rounded-full">{{ t('plugins.found.notForThisVersion') }}</UBadge>
         </template>
         <span v-if="found.description">{{ found.description }}</span>
-        <span>{{ found.id }}<template v-if="found.authors"> · by {{ found.authors }}</template> · from <span class="numeric">{{ found.source }}</span></span>
+        <span
+          >{{ found.authors ? t('plugins.found.idBy', { id: found.id, authors: found.authors }) : found.id }} · {{ t('plugins.found.from') }}
+          <span class="numeric">{{ found.source }}</span></span
+        >
         <template #actions>
           <AppButton
             :kind="packageAction(found, plugins.all).enabled ? 'primary' : 'quiet'"
             :disabled="!packageAction(found, plugins.all).enabled"
             :loading="installing === found.id"
-            :aria-label="`${packageAction(found, plugins.all).label} ${found.title}`"
+            :aria-label="t('plugins.found.action', { action: packageAction(found, plugins.all).label, title: found.title })"
             @click="install(found)"
           >
             {{ packageAction(found, plugins.all).label }}
