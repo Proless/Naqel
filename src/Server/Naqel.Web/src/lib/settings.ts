@@ -1,4 +1,5 @@
 import type { Complete } from '../api/client'
+import { t } from '../i18n'
 import type { components } from '../api/schema'
 
 export type SettingDefinition = Complete<components['schemas']['SettingDefinition']>
@@ -30,13 +31,13 @@ export function draftOf(definition: SettingDefinition, value: string | null = nu
 export function settingError(draft: SettingDraft): string | null {
   const { definition, value } = draft
   if (!value.trim()) {
-    return definition.required && !(definition.kind === 'Secret' && draft.isSet) ? 'This is needed.' : null
+    return definition.required && !(definition.kind === 'Secret' && draft.isSet) ? t('settings.field.needed') : null
   }
   if (definition.kind === 'Number' && !/^-?\d+$/.test(value.trim())) {
-    return 'Type a whole number.'
+    return t('settings.field.wholeNumber')
   }
   if (definition.kind === 'Choice' && definition.choices.length > 0 && !definition.choices.includes(value)) {
-    return 'Choose one of the values.'
+    return t('settings.field.chooseOne')
   }
   return null
 }

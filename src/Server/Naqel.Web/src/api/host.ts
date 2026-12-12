@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 /**
  * The desktop app the page runs in, when it does (ADR-0018): its window's web view gives the page invokeCSharpAction
  * to send it messages, and the app answers, and hands over links from another start of Naqel, by calling
@@ -52,7 +54,7 @@ export function hostAvailable(): boolean {
 
 function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!hostAvailable()) {
-    return Promise.reject(new Error('Only the desktop app can do this'))
+    return Promise.reject(new Error(t('errors.desktopOnly')))
   }
   const id = nextId++
   return new Promise<T>((resolve, reject) => {

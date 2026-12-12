@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
@@ -13,6 +14,7 @@ import { useSettings } from '../../stores/settings'
 const settings = useSettings()
 const locations = useLocations()
 const toast = useToast()
+const { t } = useI18n()
 
 const fields = ref<TransferFields | null>(null)
 const kept = ref<TransferFields | null>(null)
@@ -38,9 +40,9 @@ const NONE = '__none__'
 // A location can be made here, and is then the one chosen, to save with the rest
 const NEW = '__new__'
 const destinations = computed(() => [
-  { label: 'None: each download says where it goes', value: NONE },
+  { label: t('settings.transfers.noDefault'), value: NONE },
   ...locations.all.map((location) => ({ label: `${location.name} · ${location.uri}`, value: location.uri })),
-  { label: 'New location…', value: NEW, icon: 'i-lucide-folder-plus' },
+  { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const destination = computed({
   get: () => fields.value?.defaultDestination ?? NONE,
@@ -67,7 +69,7 @@ async function save(): Promise<void> {
     await settings.save(withTransfers(settings.current, fields.value))
     // What's kept now is what was typed; the event says so too
     kept.value = { ...fields.value }
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: 'Settings saved' })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('settings.transfers.saved') })
   } catch (error) {
     problem.value = error instanceof NaqelError ? error.message : String(error)
   } finally {
@@ -77,34 +79,34 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="!fields" class="skeleton" aria-busy="true" aria-label="Loading settings">
+  <div v-if="!fields" class="skeleton" aria-busy="true" :aria-label="t('settings.transfers.loading')">
     <USkeleton v-for="row in 3" :key="row" class="h-14 w-full" />
   </div>
   <form v-else class="form" novalidate @submit.prevent="save">
     <div class="form__row">
-      <UFormField label="Transfers at once" help="How many transfer at the same time; the others wait." :error="errors.maxActiveJobs">
+      <UFormField :label="t('settings.transfers.atOnce')" :help="t('settings.transfers.atOnceHelp')" :error="errors.maxActiveJobs">
         <UInputNumber v-model="fields.maxActiveJobs" :min="1" class="w-full" @blur="check()" />
       </UFormField>
-      <UFormField label="Connections per transfer" help="Unless a transfer says otherwise." :error="errors.connectionsPerJob">
+      <UFormField :label="t('settings.transfers.connections')" :help="t('settings.transfers.connectionsHelp')" :error="errors.connectionsPerJob">
         <UInputNumber v-model="fields.connectionsPerJob" :min="1" class="w-full" @blur="check()" />
       </UFormField>
     </div>
-    <UFormField label="Speed limit" help="KB/s for all transfers together; empty for none." :error="errors.speedLimit">
-      <UInputNumber v-model="fields.speedLimit" :min="0" placeholder="None" class="w-full sm:max-w-60" @blur="check()" />
+    <UFormField :label="t('settings.transfers.speedLimit')" :help="t('settings.transfers.speedLimitHelp')" :error="errors.speedLimit">
+      <UInputNumber v-model="fields.speedLimit" :min="0" :placeholder="t('settings.transfers.none')" class="w-full sm:max-w-60" @blur="check()" />
     </UFormField>
-    <UFormField label="Default location" help="Where a download goes when it's added without one, such as through the API.">
+    <UFormField :label="t('settings.transfers.defaultLocation')" :help="t('settings.transfers.defaultLocationHelp')">
       <USelect v-model="destination" :items="destinations" class="w-full" />
     </UFormField>
     <USwitch
       v-model="fields.handOverToEngines"
-      label="Continue files another engine takes"
-      description="A torrent file that finishes downloading continues as a torrent, into the same location. The file stays."
+      :label="t('settings.transfers.handOver')"
+      :description="t('settings.transfers.handOverDescription')"
     />
     <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">
-      <AppButton kind="quiet" v-if="changed" @click="fields = { ...kept! }">Undo changes</AppButton>
-      <AppButton type="submit" :loading="saving" :disabled="!changed">Save</AppButton>
+      <AppButton kind="quiet" v-if="changed" @click="fields = { ...kept! }">{{ t('settings.transfers.undo') }}</AppButton>
+      <AppButton type="submit" :loading="saving" :disabled="!changed">{{ t('settings.transfers.save') }}</AppButton>
     </div>
   </form>
 </template>

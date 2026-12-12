@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
@@ -13,6 +14,7 @@ import { useServer } from '../../stores/server'
 const keys = useKeys()
 const server = useServer()
 const toast = useToast()
+const { t } = useI18n()
 
 const error = ref<string | null>(null)
 async function load(): Promise<void> {
@@ -40,7 +42,7 @@ watch(creating, (isOpen) => {
 })
 async function create(): Promise<void> {
   if (!name.value.trim()) {
-    nameError.value = 'Say what uses it, such as an app or a script.'
+    nameError.value = t('access.keys.nameMissing')
     return
   }
   making.value = true
@@ -56,7 +58,7 @@ async function create(): Promise<void> {
 async function copy(): Promise<void> {
   if (!made.value) return
   await copyText(made.value.key)
-  toast.add({ color: 'success', icon: 'i-lucide-copy', title: 'Key copied' })
+  toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('access.keys.copied') })
 }
 
 const removing = ref<ApiKeyInfo | null>(null)
@@ -65,20 +67,22 @@ const removeOpen = ref(false)
 
 <template>
   <div class="keys">
-    <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-x" title="Couldn't list the API keys" :description="error" :actions="[{ label: 'Try again', color: 'neutral', variant: 'outline', onClick: load }]" />
-    <div v-else-if="!keys.loaded" aria-busy="true" aria-label="Loading API keys"><USkeleton class="h-10 w-full" /></div>
-    <p v-else-if="keys.all.length === 0" class="keys__empty">No API keys yet.<template v-if="!server.access?.passwordSet"> Apps need one only once the server has a password.</template></p>
+    <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('access.keys.listFailed')" :description="error" :actions="[{ label: t('common.tryAgain'), color: 'neutral', variant: 'outline', onClick: load }]" />
+    <div v-else-if="!keys.loaded" aria-busy="true" :aria-label="t('access.keys.loading')"><USkeleton class="h-10 w-full" /></div>
+    <p v-else-if="keys.all.length === 0" class="keys__empty">
+      {{ t('access.keys.none') }}<template v-if="!server.access?.passwordSet"> {{ t('access.keys.noneWithoutPassword') }}</template>
+    </p>
     <ul v-else class="keys__list">
       <li v-for="key in keys.all" :key="key.id" class="keys__key" :data-key="key.name">
         <UIcon name="i-lucide-key-round" class="keys__icon" />
         <div class="keys__about">
           <span class="keys__name">{{ key.name }}</span>
-          <span class="keys__created">Made {{ absoluteTime(new Date(key.created)) }}</span>
+          <span class="keys__created">{{ t('access.keys.made', { date: absoluteTime(new Date(key.created)) }) }}</span>
         </div>
         <AppButton
           kind="quiet"
           icon="i-lucide-trash-2"
-          :aria-label="`Remove ${key.name}`"
+          :aria-label="t('access.keys.remove', { name: key.name })"
           @click="
             removing = key;
             removeOpen = true
@@ -87,41 +91,41 @@ const removeOpen = ref(false)
       </li>
     </ul>
     <div class="keys__actions">
-      <AppButton kind="secondary" icon="i-lucide-plus" @click="creating = true">New API key</AppButton>
+      <AppButton kind="secondary" icon="i-lucide-plus" @click="creating = true">{{ t('access.keys.new') }}</AppButton>
     </div>
   </div>
 
   <AppDialog
     v-model:open="creating"
-    :title="made ? 'Copy the key now' : 'New API key'"
-    :description="made ? 'It isn\'t shown again. Give it to the app, which sends it as Authorization: Bearer.' : 'For an app or a script, so it can use the server without the password.'"
+    :title="made ? t('access.keys.copyNow') : t('access.keys.new')"
+    :description="made ? t('access.keys.copyNowDescription') : t('access.keys.newDescription')"
   >
     <template #body>
       <div v-if="made" class="made">
-        <UInput :model-value="made.key" readonly aria-label="The new key" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" @focus="($event.target as HTMLInputElement).select()" />
-        <AppButton kind="secondary" icon="i-lucide-copy" @click="copy">Copy</AppButton>
+        <UInput :model-value="made.key" readonly :aria-label="t('access.keys.theKey')" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" @focus="($event.target as HTMLInputElement).select()" />
+        <AppButton kind="secondary" icon="i-lucide-copy" @click="copy">{{ t('access.keys.copy') }}</AppButton>
       </div>
       <form v-else id="new-key" novalidate @submit.prevent="create">
-        <UFormField label="Name" help="What uses it, such as the desktop app on a laptop." :error="nameError ?? undefined">
+        <UFormField :label="t('access.keys.name')" :help="t('access.keys.nameHelp')" :error="nameError ?? undefined">
           <UInput v-model="name" class="w-full" autocomplete="off" autofocus />
         </UFormField>
       </form>
     </template>
     <template #footer>
       <div class="keys__dialog-actions">
-        <AppButton v-if="made" @click="creating = false">Done</AppButton>
+        <AppButton v-if="made" @click="creating = false">{{ t('access.keys.done') }}</AppButton>
         <template v-else>
-          <AppButton kind="secondary" @click="creating = false">Cancel</AppButton>
-          <AppButton type="submit" form="new-key" :loading="making">Make key</AppButton>
+          <AppButton kind="secondary" @click="creating = false">{{ t('common.cancel') }}</AppButton>
+          <AppButton type="submit" form="new-key" :loading="making">{{ t('access.keys.make') }}</AppButton>
         </template>
       </div>
     </template>
   </AppDialog>
   <ConfirmDialog
     v-model:open="removeOpen"
-    :title="`Remove ${removing?.name}?`"
-    description="What uses it can't use the server any more, at once."
-    action="Remove key"
+    :title="t('access.keys.removeTitle', { name: removing?.name })"
+    :description="t('access.keys.removeDescription')"
+    :action="t('access.keys.removeKey')"
     danger
     :run="() => keys.remove(removing!.id)"
   />

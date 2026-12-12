@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import SettingsSection from '../components/settings/SettingsSection.vue'
 import { appLibraries, desktopLibraries, project, webLibraries } from '../lib/about'
 import { useServer } from '../stores/server'
+
+const { t } = useI18n()
 
 // What Naqel is: its version, whether it's this computer's or a server, where to find more, and what it's built on
 const server = useServer()
@@ -11,29 +14,33 @@ const desktop = computed(() => server.access?.desktop ?? false)
 const facts = computed(() => {
   const info = server.info
   return [
-    { term: 'Version', value: info?.version ?? '…', numeric: true },
-    { term: 'Runs as', value: desktop.value ? 'The desktop app, on this computer' : 'A Naqel Server' },
-    { term: 'Files', value: info?.localFiles ? 'Reads and saves them anywhere on this computer' : 'Only through its locations' },
-    { term: 'API contracts', value: info?.contractVersions?.length ? info.contractVersions.map((version) => `v${version}`).join(', ') : '…', numeric: true },
+    { term: t('about.version'), value: info?.version ?? '…', numeric: true },
+    { term: t('about.runsAs'), value: desktop.value ? t('about.asDesktop') : t('about.asServer') },
+    { term: t('about.files'), value: info?.localFiles ? t('about.filesAnywhere') : t('about.filesLocations') },
+    {
+      term: t('about.contracts'),
+      value: info?.contractVersions?.length ? info.contractVersions.map((version) => t('about.contract', { version })).join(', ') : '…',
+      numeric: true,
+    },
   ]
 })
-const links = [
-  { label: 'Source code', description: 'On GitHub', icon: 'i-lucide-code', to: project.repository },
-  { label: 'Report a problem', description: 'Issues on GitHub', icon: 'i-lucide-bug', to: project.issues },
-  { label: 'Documentation', description: 'Guides, architecture and decisions', icon: 'i-lucide-book-open', to: project.docs },
-  { label: 'Licence', description: 'MIT', icon: 'i-lucide-scale', to: project.licence },
-]
+const links = computed(() => [
+  { label: t('about.links.source'), description: t('about.links.sourceDescription'), icon: 'i-lucide-code', to: project.repository },
+  { label: t('about.links.problem'), description: t('about.links.problemDescription'), icon: 'i-lucide-bug', to: project.issues },
+  { label: t('about.links.docs'), description: t('about.links.docsDescription'), icon: 'i-lucide-book-open', to: project.docs },
+  { label: t('about.links.licence'), description: t('about.links.licenceDescription'), icon: 'i-lucide-scale', to: project.licence },
+])
 const libraries = computed(() => [
-  { title: 'The web UI', items: webLibraries },
-  { title: desktop.value ? 'The app' : 'The server', items: appLibraries },
-  ...(desktop.value ? [{ title: 'The desktop app', items: desktopLibraries }] : []),
+  { title: t('about.libraries.web'), items: webLibraries },
+  { title: desktop.value ? t('about.libraries.app') : t('about.libraries.server'), items: appLibraries },
+  ...(desktop.value ? [{ title: t('about.libraries.desktop'), items: desktopLibraries }] : []),
 ])
 </script>
 
 <template>
   <div class="page">
-    <PageHeader title="About" />
-    <SettingsSection id="naqel" title="Naqel" description="A download and upload manager, as a desktop app and as a server.">
+    <PageHeader :title="t('nav.about')" />
+    <SettingsSection id="naqel" :title="t('about.naqel.title')" :description="t('about.naqel.description')">
       <dl class="facts">
         <template v-for="fact in facts" :key="fact.term">
           <dt>{{ fact.term }}</dt>
@@ -41,7 +48,7 @@ const libraries = computed(() => [
         </template>
       </dl>
     </SettingsSection>
-    <SettingsSection id="links" title="Links" description="Open in your browser.">
+    <SettingsSection id="links" :title="t('about.links.title')" :description="t('about.links.description')">
       <ul class="links">
         <li v-for="link in links" :key="link.label">
           <a :href="link.to" target="_blank" rel="noopener noreferrer" class="link">
@@ -55,7 +62,7 @@ const libraries = computed(() => [
         </li>
       </ul>
     </SettingsSection>
-    <SettingsSection id="libraries" title="Libraries" description="The open-source libraries Naqel is built on, with their licences. Thank you.">
+    <SettingsSection id="libraries" :title="t('about.libraries.title')" :description="t('about.libraries.description')">
       <div v-for="group in libraries" :key="group.title" class="libraries">
         <h3 class="libraries__title">{{ group.title }}</h3>
         <ul class="libraries__list">

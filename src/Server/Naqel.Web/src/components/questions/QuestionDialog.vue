@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, toRef, watch } from 'vue'
 import PasswordInput from '../access/PasswordInput.vue'
@@ -13,6 +14,7 @@ import { useQuestions } from '../../stores/questions'
 const questions = useQuestions()
 const transfers = useTransfers()
 const toast = useToast()
+const { t } = useI18n()
 
 const asideId = ref<string | null>(null)
 const chosenId = toRef(questions, 'chosen')
@@ -48,7 +50,7 @@ const needsText = computed(() => kind.value === 'Text' || kind.value === 'Captch
 async function send(value: string | null): Promise<void> {
   if (!question.value) return
   if (value !== null && kind.value !== 'Confirm' && !value.trim()) {
-    problem.value = 'Type or choose an answer, or decline.'
+    problem.value = t('questions.typeOrChoose')
     return
   }
   sending.value = true
@@ -58,7 +60,7 @@ async function send(value: string | null): Promise<void> {
   } catch (error) {
     problem.value = error instanceof NaqelError ? error.message : String(error)
     if (error instanceof NaqelError && error.code === 'NotFound') {
-      toast.add({ color: 'info', icon: 'i-lucide-info', title: 'That question was already answered' })
+      toast.add({ color: 'info', icon: 'i-lucide-info', title: t('questions.alreadyAnswered') })
     }
   } finally {
     sending.value = false
@@ -70,26 +72,26 @@ async function send(value: string | null): Promise<void> {
   <AppDialog size="sm" v-model:open="open" :title="request?.title ?? ''" :description="request?.message ?? undefined" >
     <template #body>
       <form v-if="request" id="question" class="question" novalidate @submit.prevent="send(kind === 'Confirm' ? 'yes' : answer)">
-        <p v-if="job" class="question__job">For <strong>{{ jobName(job) }}</strong></p>
-        <img v-if="image" :src="image" alt="The image to read, such as a captcha" class="question__image" />
+        <p v-if="job" class="question__job">{{ t('questions.for', { name: jobName(job) }) }}</p>
+        <img v-if="image" :src="image" :alt="t('questions.image')" class="question__image" />
         <AppButton kind="secondary" v-if="request.url" :to="request.url" target="_blank" rel="noopener noreferrer" icon="i-lucide-external-link" >
           Open the page
         </AppButton>
-        <UFormField v-if="needsText" :label="kind === 'OpenUrl' ? 'When you\'re done, paste what the page gave you' : 'Answer'" :error="problem ?? undefined">
+        <UFormField v-if="needsText" :label="kind === 'OpenUrl' ? t('questions.fromPage') : t('questions.answer')" :error="problem ?? undefined">
           <UInput v-model="answer" class="w-full" autofocus />
         </UFormField>
-        <UFormField v-else-if="kind === 'Secret'" label="Answer" :error="problem ?? undefined">
+        <UFormField v-else-if="kind === 'Secret'" :label="t('questions.answer')" :error="problem ?? undefined">
           <PasswordInput v-model="answer" autocomplete="off" autofocus />
         </UFormField>
-        <URadioGroup v-else-if="kind === 'Choice'" v-model="answer" :items="request.choices" legend="Choose one" />
+        <URadioGroup v-else-if="kind === 'Choice'" v-model="answer" :items="request.choices" :legend="t('questions.chooseOne')" />
         <p v-if="problem && !needsText && kind !== 'Secret'" class="question__error" role="alert">{{ problem }}</p>
       </form>
     </template>
     <template #footer>
       <div class="question__actions">
-        <AppButton kind="quiet" @click="open = false">Later</AppButton>
-        <AppButton kind="secondary" class="ms-auto" :disabled="sending" @click="send(null)">{{ kind === 'Confirm' ? 'No' : 'Decline' }}</AppButton>
-        <AppButton type="submit" form="question" :loading="sending">{{ kind === 'Confirm' ? 'Yes' : 'Answer' }}</AppButton>
+        <AppButton kind="quiet" @click="open = false">{{ t('questions.later') }}</AppButton>
+        <AppButton kind="secondary" class="ms-auto" :disabled="sending" @click="send(null)">{{ kind === 'Confirm' ? t('questions.no') : t('questions.decline') }}</AppButton>
+        <AppButton type="submit" form="question" :loading="sending">{{ kind === 'Confirm' ? t('questions.yes') : t('questions.send') }}</AppButton>
       </div>
     </template>
   </AppDialog>

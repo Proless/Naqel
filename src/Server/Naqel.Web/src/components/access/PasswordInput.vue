@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { ref } from 'vue'
+
+const { t } = useI18n()
 
 // A password field with a button that shows what's typed; its label comes from the UFormField around it
 defineProps<{ autocomplete?: string; autofocus?: boolean; placeholder?: string }>()
@@ -24,7 +27,7 @@ const shown = ref(false)
         kind="link"
         size="sm"
         :icon="shown ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-        :aria-label="shown ? 'Hide password' : 'Show password'"
+        :aria-label="shown ? t('access.password.hide') : t('access.password.show')"
         :aria-pressed="shown"
         @click="shown = !shown"
       />

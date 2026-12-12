@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { ref, watch } from 'vue'
 import PasswordInput from './PasswordInput.vue'
 import { NaqelError } from '../../api/client'
 import { useServer } from '../../stores/server'
+
+const { t } = useI18n()
 
 // Gives a server without a password one, or changes the one it has, which needs the current one; this browser stays
 // signed in with the new one, and other sign-ins end
@@ -33,13 +36,13 @@ watch(open, (isOpen) => {
 function check(field?: 'current' | 'password' | 'repeated'): boolean {
   const found: typeof errors.value = {}
   if (changing.value && !current.value && !field) {
-    found.current = 'Type the password the server has now.'
+    found.current = t('access.password.typeCurrent')
   }
   if (password.value.length < minLength && (field !== 'repeated' || password.value)) {
-    found.password = `Use at least ${minLength} characters.`
+    found.password = t('access.setPassword.useAtLeast', { count: minLength })
   }
   if (field !== 'password' && repeated.value !== password.value) {
-    found.repeated = "The two passwords aren't the same."
+    found.repeated = t('access.setPassword.notSame')
   }
   errors.value = found
   return Object.keys(found).length === 0
@@ -53,13 +56,13 @@ async function save(): Promise<void> {
     open.value = false
     toast.add(
       changing.value
-        ? { color: 'success', icon: 'i-lucide-circle-check', title: 'Password changed', description: 'Other browsers sign in again with the new one; API keys keep working.' }
-        : { color: 'success', icon: 'i-lucide-circle-check', title: 'The server has a password now', description: 'Apps sign in with it, or with an API key.' },
+        ? { color: 'success', icon: 'i-lucide-circle-check', title: t('access.setPassword.changed'), description: t('access.setPassword.changedDescription') }
+        : { color: 'success', icon: 'i-lucide-circle-check', title: t('access.setPassword.nowSet'), description: t('access.setPassword.nowSetDescription') },
     )
   } catch (error) {
     const message = error instanceof NaqelError ? error.message : String(error)
     // The server says when the current password is wrong
-    errors.value = changing.value && /current password/i.test(message) ? { current: 'That isn\'t the password the server has now.' } : { form: message }
+    errors.value = changing.value && /current password/i.test(message) ? { current: t('access.setPassword.wrongCurrent') } : { form: message }
   } finally {
     saving.value = false
   }
@@ -69,22 +72,22 @@ async function save(): Promise<void> {
 <template>
   <AppDialog
     v-model:open="open"
-    :title="changing ? 'Change the password' : 'Set a password'"
+    :title="changing ? t('access.setPassword.changeTitle') : t('access.setPassword.setTitle')"
     :description="
       changing
-        ? 'Browsers signed in with the current one sign in again; this one stays signed in. API keys keep working.'
-        : 'From now on, the web UI, the desktop app and other apps need it, or one of the server\'s API keys.'
+        ? t('access.setPassword.changeDescription')
+        : t('access.setPassword.setDescription')
     "
   >
     <template #body>
       <form id="set-password" class="form" novalidate @submit.prevent="save">
-        <UFormField v-if="changing" label="Current password" :error="errors.current">
+        <UFormField v-if="changing" :label="t('access.setPassword.current')" :error="errors.current">
           <PasswordInput v-model="current" autocomplete="current-password" autofocus />
         </UFormField>
-        <UFormField :label="changing ? 'New password' : 'Password'" :help="`At least ${minLength} characters.`" :error="errors.password">
+        <UFormField :label="changing ? t('access.setPassword.newPassword') : t('access.setPassword.password')" :help="t('access.setPassword.atLeast', { count: minLength })" :error="errors.password">
           <PasswordInput v-model="password" autocomplete="new-password" :autofocus="!changing" @blur="check('password')" />
         </UFormField>
-        <UFormField :label="changing ? 'New password again' : 'Password again'" :error="errors.repeated">
+        <UFormField :label="changing ? t('access.setPassword.newAgain') : t('access.setPassword.again')" :error="errors.repeated">
           <PasswordInput v-model="repeated" autocomplete="new-password" @blur="repeated && check('repeated')" />
         </UFormField>
         <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
@@ -92,8 +95,8 @@ async function save(): Promise<void> {
     </template>
     <template #footer>
       <div class="form__actions">
-        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
-        <AppButton type="submit" form="set-password" :loading="saving">{{ changing ? 'Change password' : 'Set password' }}</AppButton>
+        <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
+        <AppButton type="submit" form="set-password" :loading="saving">{{ changing ? t('access.setPassword.change') : t('access.setPassword.set') }}</AppButton>
       </div>
     </template>
   </AppDialog>

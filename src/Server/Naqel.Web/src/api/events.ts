@@ -1,4 +1,5 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
+import { t } from '../i18n'
 import type { Complete, InteractionInfo, JobInfo, JobSnapshot, JobState } from './client'
 import type { components } from './schema'
 
@@ -51,7 +52,7 @@ export function followEvents(follower: EventsFollower, url = '/api/v1/events'): 
     await connection.start()
     let waiting: NaqelEvent[] | undefined = []
     await new Promise<void>((resolve, reject) => {
-      connection!.onclose((error) => reject(error ?? new Error('The connection closed')))
+      connection!.onclose((error) => reject(error ?? new Error(t('errors.connectionClosed'))))
       connection!.stream<NaqelEvent | null>('Subscribe').subscribe({
         next(item) {
           if (item === null) {

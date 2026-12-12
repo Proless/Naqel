@@ -13,6 +13,18 @@ export const languages = {
 export type Language = keyof typeof languages
 export type Messages = typeof en
 
+// Pseudo-localization, for the browser tests (e2e/pseudo.spec.ts): with naqel-pseudo set in this browser, every message
+// shows accented between ⟦ and ⟧, so any text without them came from somewhere other than the catalog
+const pseudo = (() => {
+  try {
+    return localStorage.getItem('naqel-pseudo') === 'on'
+  } catch {
+    return false
+  }
+})()
+const accents: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', A: 'Á', E: 'É', I: 'Í', O: 'Ó', U: 'Ú', n: 'ñ', c: 'ç', s: 'š' }
+const accented = (text: string) => `⟦${text.replace(/[aeiouAEIOUncs]/g, (letter) => accents[letter]!)}⟧`
+
 // ICU messages, compiled by FormatJS rather than vue-i18n's own syntax, for CLDR's plurals and Intl's numbers and
 // dates; each is compiled once per language and kept
 const messageCompiler: MessageCompiler = (message, { locale, key }) => {
@@ -21,7 +33,10 @@ const messageCompiler: MessageCompiler = (message, { locale, key }) => {
     return () => key
   }
   const format = new IntlMessageFormat(message, locale, undefined, { ignoreTag: true })
-  return (context: MessageContext) => format.format(context.values as Record<string, unknown>) as string
+  return (context: MessageContext) => {
+    const text = format.format(context.values as Record<string, unknown>) as string
+    return pseudo ? accented(text) : text
+  }
 }
 
 export const i18n = createI18n({

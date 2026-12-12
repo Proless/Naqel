@@ -1,4 +1,5 @@
 import type { Complete } from '../api/client'
+import { t } from '../i18n'
 import type { components } from '../api/schema'
 
 export type NaqelSettings = Complete<components['schemas']['NaqelSettings']>
@@ -26,9 +27,9 @@ export function transferFields(settings: NaqelSettings): TransferFields {
 /** What's wrong with each field, as the desktop checks them: at least one download at once, and one connection. */
 export function transferErrors(fields: TransferFields): Partial<Record<keyof TransferFields, string>> {
   const errors: Partial<Record<keyof TransferFields, string>> = {}
-  if (!Number.isInteger(fields.maxActiveJobs) || fields.maxActiveJobs! < 1) errors.maxActiveJobs = 'At least 1.'
-  if (!Number.isInteger(fields.connectionsPerJob) || fields.connectionsPerJob! < 1) errors.connectionsPerJob = 'At least 1.'
-  if (fields.speedLimit !== null && (!Number.isInteger(fields.speedLimit) || fields.speedLimit < 0)) errors.speedLimit = 'A whole number of KB/s, or empty for none.'
+  if (!Number.isInteger(fields.maxActiveJobs) || fields.maxActiveJobs! < 1) errors.maxActiveJobs = t('settings.transfers.atLeastOne')
+  if (!Number.isInteger(fields.connectionsPerJob) || fields.connectionsPerJob! < 1) errors.connectionsPerJob = t('settings.transfers.atLeastOne')
+  if (fields.speedLimit !== null && (!Number.isInteger(fields.speedLimit) || fields.speedLimit < 0)) errors.speedLimit = t('settings.transfers.wholeKBs')
   return errors
 }
 
