@@ -653,6 +653,11 @@ export interface components {
              */
             created: string;
         };
+        /**
+         * @description Whether the UI is light or dark.
+         * @enum {unknown}
+         */
+        ColorScheme: "System" | "Light" | "Dark";
         /** @description A new API key. */
         CreateKeyRequest: {
             /** @description What it's for, such as the app that uses it */
@@ -999,6 +1004,13 @@ export interface components {
             handOverToEngines?: boolean;
             /** @description The catalog's sources, such as NuGet feeds or folders of packages. */
             pluginSources?: string[];
+            /**
+             * @description The design the UI is drawn in, by its id, such as `kufic`: lowercase letters, digits and hyphens, starting
+             *     with a letter. The UI knows its designs; one it doesn't know is drawn in its first.
+             */
+            design?: string;
+            /** @description Whether the UI is light, dark, or as the system it's shown on is. */
+            scheme?: components["schemas"]["ColorScheme"];
         };
         /** @description A new API key, with the key itself, which is shown only this once. */
         NewApiKey: {

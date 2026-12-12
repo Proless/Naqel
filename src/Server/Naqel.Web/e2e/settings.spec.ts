@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { ensureLocations, screenshots, servers, settled } from './servers'
+import { ensureLocations, screenshots, servers, setAppearance, settled } from './servers'
 
 type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; handOverToEngines: boolean; pluginSources: string[] }
 
@@ -70,6 +70,44 @@ test.describe("Naqel's settings", () => {
     await page.getByRole('menuitem', { name: 'Make default' }).click()
     await expect(row.getByText('Default', { exact: true })).toBeVisible()
     expect((await settingsOf(request)).defaultDestination).toBe('location://e2e-in/')
+  })
+})
+
+// FR-WEB-15 (ADR-0026): the design and light or dark, chosen once for every browser and the desktop app's window
+test.describe('the appearance', () => {
+  test.use({ baseURL: servers.actions })
+  test.afterEach(({ request }) => setAppearance(request, { design: 'kufic', scheme: 'System' }))
+
+  test('is chosen in Settings, takes effect at once, and shows in every browser', async ({ page, browser }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto('/settings')
+    const html = page.locator('html')
+    const appearance = page.getByTestId('appearance')
+    await expect(html).toHaveAttribute('data-design', 'kufic')
+    await expect(appearance.getByRole('radio', { name: /Kufic ledger/ })).toBeChecked()
+    await expect(appearance.getByRole('radio', { name: 'As the system' })).toBeChecked()
+    const other = await browser.newPage({ colorScheme: 'light', baseURL: servers.actions })
+    await other.goto('/transfers')
+    await expect(other.locator('html')).toHaveAttribute('data-design', 'kufic')
+
+    await appearance.getByRole('radio', { name: /Plain/ }).click()
+
+    await expect(html).toHaveAttribute('data-design', 'plain')
+    await expect(appearance.getByRole('radio', { name: /Plain/ })).toBeChecked()
+    // The other browser follows the settings' event, and draws Plain's parts: the default wordmark, not the Kufic ledger's
+    await expect(other.locator('html')).toHaveAttribute('data-design', 'plain')
+    await expect(other.locator('.part-nav-brand .wordmark__name')).toHaveText('Naqel')
+    await expect(other.locator('.part-nav-brand [lang="ar"]')).toHaveCount(0)
+
+    await appearance.getByRole('radio', { name: 'Dark' }).click()
+    await expect(html).toHaveClass(/\bdark\b/)
+    await expect(other.locator('html')).toHaveClass(/\bdark\b/)
+    // And again after a reload
+    await page.reload()
+    await expect(html).toHaveAttribute('data-design', 'plain')
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings-plain-dark.png`, fullPage: true })
+    await other.close()
   })
 })
 

@@ -30,6 +30,14 @@ internal sealed class SettingsOperations(NaqelApp app) : ISettingsOperations
         {
             throw Errors.Invalid("A plugin source can't be empty");
         }
+        if (!IsDesignId(settings.Design))
+        {
+            throw Errors.Invalid("A design is named by lowercase letters, digits and hyphens, starting with a letter");
+        }
+        if (!Enum.IsDefined(settings.Scheme))
+        {
+            throw Errors.Invalid("The scheme is System, Light or Dark");
+        }
 
         var before = app.CurrentSettings;
         if (settings.MaxActiveJobs != before.MaxActiveJobs)
@@ -46,4 +54,8 @@ internal sealed class SettingsOperations(NaqelApp app) : ISettingsOperations
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
         return kept;
     }, cancellationToken);
+
+    // A design's id, as the UI names its designs' folders: short, and safe in an attribute
+    internal static bool IsDesignId([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? id) =>
+        id is { Length: > 0 and <= 64 } && char.IsAsciiLetterLower(id[0]) && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
 }

@@ -210,6 +210,22 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Accounts.SignInAsync("nobody", Token)));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("Kufic")]
+    [InlineData("1st")]
+    [InlineData("plain design")]
+    [InlineData("\"><script>")]
+    public async Task A_design_is_named_by_lowercase_letters_digits_and_hyphens(string design)
+    {
+        var naqel = await StartAsync();
+
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { Design = design }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { Scheme = (ColorScheme)7 }, Token)));
+        Assert.Equal("a-design-2", (await naqel.Settings.SetAsync(new NaqelSettings { Design = "a-design-2" }, Token)).Design);
+        Assert.Equal("a-design-2", (await naqel.Settings.GetAsync(Token)).Design);
+    }
+
     [Fact]
     public async Task Jobs_locations_and_settings_survive_a_restart()
     {
@@ -217,7 +233,19 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await FolderAsync(naqel, "downloads", Downloads);
         // Files another engine takes continue with it unless the user says otherwise
         Assert.True((await naqel.Settings.GetAsync(Token)).HandOverToEngines);
-        var settings = new NaqelSettings { MaxActiveJobs = 5, MaxBytesPerSecond = 1_000_000, DefaultDestination = ToDownloads, PluginSources = ["https://feed.test/v3/index.json"], HandOverToEngines = false };
+        // The UI's look is the same wherever it's shown: the Kufic ledger as the system is, until it's chosen
+        var defaults = await naqel.Settings.GetAsync(Token);
+        Assert.Equal(("kufic", ColorScheme.System), (defaults.Design, defaults.Scheme));
+        var settings = new NaqelSettings
+        {
+            MaxActiveJobs = 5,
+            MaxBytesPerSecond = 1_000_000,
+            DefaultDestination = ToDownloads,
+            PluginSources = ["https://feed.test/v3/index.json"],
+            HandOverToEngines = false,
+            Design = "plain",
+            Scheme = ColorScheme.Dark,
+        };
         await naqel.Settings.SetAsync(settings, Token);
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "hello"))) { Labels = ["kept"] }, Token);
         await CompletedAsync(naqel, job.Id);

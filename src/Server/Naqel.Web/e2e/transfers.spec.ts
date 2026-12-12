@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { screenshots, servers, settled } from './servers'
+import { screenshots, servers, setAppearance, settled } from './servers'
 
 test.use({ baseURL: servers.open })
 
@@ -54,22 +54,31 @@ test('downloads show, change and go as they happen, with a toast when one finish
   await expect(page.locator(`[data-job="${job.id}"]`)).toHaveCount(0)
 })
 
-test('the theme follows the system until the user picks one, which stays', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/transfers')
-  const html = page.locator('html')
-  await expect(html).not.toHaveClass(/\bdark\b/)
+test("light or dark follows the system until it's switched, which every browser then shows", async ({ page, browser, request }) => {
+  try {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto('/transfers')
+    const html = page.locator('html')
+    await expect(html).not.toHaveClass(/\bdark\b/)
 
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click()
 
-  await expect(html).toHaveClass(/\bdark\b/)
-  await page.reload()
-  await expect(html).toHaveClass(/\bdark\b/)
-  await expect(page.getByText('No transfers yet')).toBeVisible()
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/transfers-dark.png` })
-  await page.getByRole('button', { name: 'Switch to light mode' }).click()
-  await expect(html).not.toHaveClass(/\bdark\b/)
+    await expect(html).toHaveClass(/\bdark\b/)
+    await page.reload()
+    await expect(html).toHaveClass(/\bdark\b/)
+    // It's one of Naqel's settings, not this browser's: another, on a light system, shows it dark too
+    const other = await browser.newPage({ colorScheme: 'light', baseURL: servers.open })
+    await other.goto('/transfers')
+    await expect(other.locator('html')).toHaveClass(/\bdark\b/)
+    await other.close()
+    await expect(page.getByText('No transfers yet')).toBeVisible()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/transfers-dark.png` })
+    await page.getByRole('button', { name: 'Switch to light mode' }).click()
+    await expect(html).not.toHaveClass(/\bdark\b/)
+  } finally {
+    await setAppearance(request, { scheme: 'System' })
+  }
 })
 
 test('on a phone the side bar is a drawer', async ({ page }) => {

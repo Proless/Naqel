@@ -1210,6 +1210,14 @@
         },
         "description": "One of the server's API keys, without the key itself."
       },
+      "ColorScheme": {
+        "enum": [
+          "System",
+          "Light",
+          "Dark"
+        ],
+        "description": "Whether the UI is light or dark."
+      },
       "CreateKeyRequest": {
         "required": [
           "name"
@@ -1881,6 +1889,14 @@
               "type": "string"
             },
             "description": "The catalog's sources, such as NuGet feeds or folders of packages."
+          },
+          "design": {
+            "type": "string",
+            "description": "The design the UI is drawn in, by its id, such as `kufic`: lowercase letters, digits and hyphens, starting\nwith a letter. The UI knows its designs; one it doesn't know is drawn in its first."
+          },
+          "scheme": {
+            "description": "Whether the UI is light, dark, or as the system it's shown on is.",
+            "$ref": "#/components/schemas/ColorScheme"
           }
         },
         "description": "Naqel's own settings."
