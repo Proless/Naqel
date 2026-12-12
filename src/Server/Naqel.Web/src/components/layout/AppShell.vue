@@ -48,6 +48,7 @@ const sections = computed<NavigationMenuItem[][]>(() => {
         // How many are under way, glowing while bytes move; the page filters them further
         badge: count(counts.active),
         chip: transfers.activity.transferring ? { color: 'primary', class: 'animate-pulse' } : undefined,
+        class: engines.all.length > 0 ? 'spine__parent' : undefined,
       },
       // A page for each engine, hung from the overview, with how many of its transfers are under way (ADR-0024)
       ...engines.all.map((engine) => ({
@@ -84,6 +85,9 @@ const menuUi = {
   link: 'spine__link',
   linkLeadingIcon: 'size-4.5',
 }
+
+// The sections hang from their group's label, the settings and About at the foot from nothing
+const sectionsUi = { ...menuUi, link: 'spine__link spine__item' }
 
 const connection = computed(() => {
   switch (server.status) {
@@ -122,7 +126,7 @@ const connection = computed(() => {
       <template #default>
         <div class="spine__pattern" aria-hidden="true"><div class="girih" /></div>
         <nav aria-label="Sections">
-          <UNavigationMenu :items="sections" orientation="vertical" highlight highlight-color="primary" :ui="menuUi" />
+          <UNavigationMenu :items="sections" orientation="vertical" highlight highlight-color="primary" :ui="sectionsUi" />
         </nav>
       </template>
       <template #footer>
@@ -226,13 +230,25 @@ const connection = computed(() => {
   font-size: var(--text-2xs);
   font-weight: var(--weight-medium);
 }
-/* Each group's label hangs from a short copper rule */
+/* Each group's label hangs from a short copper rule, and its sections' rule from the middle of that */
+.spine__group {
+  position: relative;
+}
 .spine__group::before {
   content: '';
   width: 10px;
   height: 1px;
   margin-right: var(--space-1);
   background: var(--color-spine-accent);
+}
+.spine__group::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--space-2) + 0.5lh + var(--space-1));
+  bottom: 0;
+  left: calc(var(--spacing) * 2.5 + 5px);
+  width: 1px;
+  background: var(--color-spine-border);
 }
 .spine__link {
   font-weight: var(--weight-regular);
@@ -241,19 +257,50 @@ const connection = computed(() => {
 .spine__link[aria-current='page'] {
   font-weight: var(--weight-medium);
 }
-/* An engine's page hangs from the overview, on a fine rule */
-.spine__engine {
-  position: relative;
-  margin-left: 18px;
+/*
+ * A group's sections hang from its label on a fine rule, down from the middle of the copper dash, and start where the
+ * label's words do; an engine's pages hang the same way from the middle of the overview's icon, beside the group's rule.
+ * The rules are drawn in the link's own indent, so its hover and the copper mark of the section shown sit beside its
+ * words, the mark on its rule, and every count stays in one column.
+ */
+.spine__item {
+  --spine-pad: calc(var(--spacing) * 2.5);
+  --spine-dash: 10px;
+  --spine-icon: calc(var(--spacing) * 4.5);
+  --spine-line: linear-gradient(var(--color-spine-border), var(--color-spine-border));
+  /* From the dash's middle to the words: the indent a group's rule leaves before a section's icon */
+  --spine-gap: calc(var(--space-1) + var(--spine-dash) / 2);
+  --spine-group-rule: calc(var(--spine-pad) + var(--spine-dash) / 2);
+  --spine-rule: var(--spine-group-rule);
+  --spine-indent: calc(var(--spine-rule) + var(--spine-gap) - var(--spine-pad));
+  padding-inline-start: calc(var(--spine-pad) + var(--spine-indent));
+  background: var(--spine-line) no-repeat var(--spine-group-rule) 0 / 1px 100%;
 }
-.spine__engine::before {
+.spine__item::before {
+  inset-inline-start: var(--spine-indent);
+}
+/* The section shown marks its stretch of the rule in copper */
+.spine__item[aria-current='page']::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -8px;
-  width: 1px;
-  background: var(--color-spine-border);
+  inset-block: var(--space-1);
+  inset-inline-start: calc(var(--spine-rule) - 0.5px);
+  width: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-spine-accent);
+}
+/* The overview, with the engines' pages below it, starts their rule just below its icon */
+.spine__parent {
+  --spine-child-rule: calc(var(--spine-group-rule) + var(--spine-gap) + var(--spine-icon) / 2);
+  background:
+    var(--spine-line) no-repeat var(--spine-group-rule) 0 / 1px 100%,
+    var(--spine-line) no-repeat var(--spine-child-rule) 100% / 1px calc(50% - var(--spine-icon) / 2 - var(--space-1));
+}
+.spine__engine {
+  --spine-rule: calc(var(--spine-group-rule) + var(--spine-gap) + var(--spine-icon) / 2);
+  background:
+    var(--spine-line) no-repeat var(--spine-group-rule) 0 / 1px 100%,
+    var(--spine-line) no-repeat var(--spine-rule) 0 / 1px 100%;
 }
 .spine__count {
   font-family: var(--font-mono);

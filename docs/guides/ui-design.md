@@ -246,7 +246,7 @@ Use a 4px base scale. Only these values are allowed:
 ```
 
 - **Header (56px):** logo and version on the left, global search / command palette in the middle, live status (connection, active count, total speed) and user/theme menu on the right.
-- **Sidebar (224px, fixed):** the sections with icons, in labelled groups: *Main* (Transfers, then a page for each engine) and *Management* (Locations, Plugins, Accounts, Access). Settings and About live at the bottom. It doesn't fold or resize, so nothing about it is remembered. What's missing is made where it's needed (a *New location…* in a location's choice) rather than only in its section.
+- **Sidebar (224px, fixed):** the sections with icons, in labelled groups: *Main* (Transfers, then a page for each engine) and *Management* (Locations, Plugins, Accounts, Access). A group's sections hang from its label on a fine rule, and the engines' pages from *Transfers* on one of their own; the section shown marks its stretch of the rule in copper, and every count stands in one column. Settings and About live at the bottom. It doesn't fold or resize, so nothing about it is remembered. What's missing is made where it's needed (a *New location…* in a location's choice) rather than only in its section.
 - **Content:** max width 1120px for every page, the transfers included, so lines stay readable on wide screens.
 - **Page header:** title on the left, main action on the right. A toolbar row sits below it and stays sticky when scrolling.
 
