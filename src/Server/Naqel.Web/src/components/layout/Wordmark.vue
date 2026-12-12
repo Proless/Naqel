@@ -27,32 +27,32 @@ defineProps<{ compact?: boolean }>()
   color: var(--color-text);
 }
 .wordmark__mark {
-  width: 44px;
-  height: 44px;
+  width: var(--tile-lg);
+  height: var(--tile-lg);
   flex: none;
 }
 .wordmark__star {
   fill: var(--color-accent);
 }
 :global(.spine) .wordmark__star {
-  fill: var(--color-spine-accent);
+  fill: var(--color-nav-accent);
 }
 .wordmark__frame {
-  stroke: var(--color-accent-text);
+  stroke: var(--color-on-accent);
   stroke-width: 1.25;
   opacity: 0.55;
 }
 :global(.spine) .wordmark__frame {
-  stroke: var(--color-spine);
+  stroke: var(--color-nav);
 }
 .wordmark__arrow {
-  stroke: var(--color-accent-text);
+  stroke: var(--color-on-accent);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 :global(.spine) .wordmark__arrow {
-  stroke: var(--color-spine);
+  stroke: var(--color-nav);
 }
 .wordmark__names {
   display: flex;
@@ -60,33 +60,33 @@ defineProps<{ compact?: boolean }>()
   line-height: 1;
 }
 .wordmark__arabic {
-  font-family: var(--font-display);
-  font-size: 30px;
+  font-family: var(--font-heading);
+  font-size: var(--text-wordmark);
   font-weight: var(--weight-semibold);
   line-height: 1.05;
 }
 .wordmark__latin {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   color: var(--color-text-muted);
   font-size: var(--text-2xs);
   font-weight: var(--weight-medium);
-  letter-spacing: 0.32em;
+  letter-spacing: var(--tracking-wordmark);
   text-transform: uppercase;
 }
 .wordmark--compact {
   gap: var(--space-2);
 }
 .wordmark--compact .wordmark__mark {
-  width: 28px;
-  height: 28px;
+  width: var(--tile-sm);
+  height: var(--tile-sm);
 }
 .wordmark--compact .wordmark__latin {
   margin: 0;
   color: var(--color-text);
-  font-family: var(--font-display);
+  font-family: var(--font-heading);
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--tracking-wordmark-compact);
   text-transform: none;
 }
 </style>

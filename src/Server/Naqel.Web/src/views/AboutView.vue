@@ -11,10 +11,10 @@ const desktop = computed(() => server.access?.desktop ?? false)
 const facts = computed(() => {
   const info = server.info
   return [
-    { term: 'Version', value: info?.version ?? '…', mono: true },
+    { term: 'Version', value: info?.version ?? '…', numeric: true },
     { term: 'Runs as', value: desktop.value ? 'The desktop app, on this computer' : 'A Naqel Server' },
     { term: 'Files', value: info?.localFiles ? 'Reads and saves them anywhere on this computer' : 'Only through its storage locations' },
-    { term: 'API contracts', value: info?.contractVersions?.length ? info.contractVersions.map((version) => `v${version}`).join(', ') : '…', mono: true },
+    { term: 'API contracts', value: info?.contractVersions?.length ? info.contractVersions.map((version) => `v${version}`).join(', ') : '…', numeric: true },
   ]
 })
 const links = [
@@ -37,7 +37,7 @@ const libraries = computed(() => [
       <dl class="facts">
         <template v-for="fact in facts" :key="fact.term">
           <dt>{{ fact.term }}</dt>
-          <dd :class="{ mono: fact.mono }">{{ fact.value }}</dd>
+          <dd :class="{ numeric: fact.numeric }">{{ fact.value }}</dd>
         </template>
       </dl>
     </SettingsSection>
@@ -106,11 +106,11 @@ const libraries = computed(() => [
   color: var(--color-text);
 }
 .link:hover {
-  background: var(--color-bg-muted);
+  background: var(--color-surface-muted);
 }
 .link:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: var(--line-medium) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
 }
 .link__icon {
   flex: none;
@@ -145,7 +145,7 @@ const libraries = computed(() => [
 }
 .libraries__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-min-width), 1fr));
   gap: var(--space-1) var(--space-4);
 }
 .library {
@@ -158,7 +158,7 @@ const libraries = computed(() => [
   color: var(--color-text);
   text-decoration: underline;
   text-decoration-color: var(--color-border);
-  text-underline-offset: 3px;
+  text-underline-offset: var(--underline-offset);
 }
 .library__name:hover {
   text-decoration-color: currentColor;

@@ -32,7 +32,7 @@ async function remove(): Promise<void> {
     <div class="password__about">
       <template v-if="server.access?.passwordFromConfiguration">
         <p class="password__state">The server has a password from its configuration.</p>
-        <p class="password__more">It's changed where it's set, such as <span class="mono">NAQEL_PASSWORD</span>, and the server started again.</p>
+        <p class="password__more">It's changed where it's set, such as <span class="numeric">NAQEL_PASSWORD</span>, and the server started again.</p>
       </template>
       <template v-else-if="server.access?.passwordSet">
         <p class="password__state">The server has a password.</p>
@@ -75,9 +75,9 @@ async function remove(): Promise<void> {
 }
 .password__icon {
   flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  margin-top: var(--space-0-5);
   color: var(--color-success);
 }
 .password__icon--open {

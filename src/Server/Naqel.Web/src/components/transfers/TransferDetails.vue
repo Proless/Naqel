@@ -113,11 +113,11 @@ async function copy(): Promise<void> {
           <dd>{{ ways[direction(job)].label }}</dd>
           <dt>From</dt>
           <dd class="details__link">
-            <span class="mono">{{ job.reference }}</span>
+            <span class="numeric">{{ job.reference }}</span>
             <UButton icon="i-lucide-copy" color="neutral" variant="ghost" size="xs" aria-label="Copy link" @click="copy" />
           </dd>
           <dt>To</dt>
-          <dd class="mono">{{ job.destination }}</dd>
+          <dd class="numeric">{{ job.destination }}</dd>
           <dt>Added</dt>
           <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
           <template v-if="job.completed">
@@ -277,7 +277,7 @@ async function copy(): Promise<void> {
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--line-thin) solid var(--color-border);
 }
 .details__file-head {
   display: flex;

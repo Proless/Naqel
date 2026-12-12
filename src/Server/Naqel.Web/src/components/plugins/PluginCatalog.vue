@@ -88,7 +88,7 @@ async function install(found: PluginPackage): Promise<void> {
           <UBadge v-if="!found.compatible" color="neutral" variant="soft" class="rounded-full">Not for this version of Naqel</UBadge>
         </template>
         <span v-if="found.description">{{ found.description }}</span>
-        <span>{{ found.id }}<template v-if="found.authors"> · by {{ found.authors }}</template> · from <span class="mono">{{ found.source }}</span></span>
+        <span>{{ found.id }}<template v-if="found.authors"> · by {{ found.authors }}</template> · from <span class="numeric">{{ found.source }}</span></span>
         <template #actions>
           <UButton
             :color="packageAction(found, plugins.all).enabled ? 'primary' : 'neutral'"
@@ -108,17 +108,17 @@ async function install(found: PluginPackage): Promise<void> {
 
 <style scoped>
 .catalog {
-  border: 1px solid var(--color-border);
+  border: var(--line-thin) solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-bg);
+  background: var(--color-surface-raised);
   overflow: hidden;
 }
 .catalog__search {
   display: flex;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-subtle);
+  border-bottom: var(--line-thin) solid var(--color-border);
+  background: var(--color-surface-page);
 }
 .catalog__rows {
   margin: 0;

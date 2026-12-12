@@ -99,7 +99,7 @@ const removeOpen = ref(false)
   >
     <template #body>
       <div v-if="made" class="made">
-        <UInput :model-value="made.key" readonly aria-label="The new key" class="w-full" :ui="{ base: 'font-(family-name:--font-mono) text-xs' }" @focus="($event.target as HTMLInputElement).select()" />
+        <UInput :model-value="made.key" readonly aria-label="The new key" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" @focus="($event.target as HTMLInputElement).select()" />
         <UButton icon="i-lucide-copy" color="neutral" variant="outline" @click="copy">Copy</UButton>
       </div>
       <form v-else id="new-key" novalidate @submit.prevent="create">
@@ -141,7 +141,7 @@ const removeOpen = ref(false)
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--color-border);
+  border: var(--line-thin) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 .keys__key {
@@ -149,7 +149,7 @@ const removeOpen = ref(false)
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--line-thin) solid var(--color-border);
 }
 .keys__key:last-child {
   border-bottom: none;

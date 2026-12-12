@@ -15,7 +15,7 @@ import { matches } from '../../lib/jobs'
 import { useServer } from '../../stores/server'
 
 // The page around every section (ADR-0025): the spine, a lapis side bar of a fixed width with the wordmark and the
-// sections over a girih pattern (a drawer on smaller screens); a running head with what's running, the connection, the
+// sections over an ornament pattern (a drawer on smaller screens); a running head with what's running, the connection, the
 // theme and signing out; and the section itself on parchment, which settles in as it opens
 const server = useServer()
 const transfers = useTransfers()
@@ -124,7 +124,7 @@ const connection = computed(() => {
         </RouterLink>
       </template>
       <template #default>
-        <div class="spine__pattern" aria-hidden="true"><div class="girih" /></div>
+        <div class="spine__pattern" aria-hidden="true"><div class="ornament" /></div>
         <nav aria-label="Sections">
           <UNavigationMenu :items="sections" orientation="vertical" highlight highlight-color="primary" :ui="sectionsUi" />
         </nav>
@@ -146,7 +146,7 @@ const connection = computed(() => {
           <template #right>
             <span v-if="transfers.activity.running > 0" class="activity" data-testid="activity">
               <span class="activity__count tabular">{{ transfers.activity.running }}</span> running<template v-if="transfers.activity.bytesPerSecond > 0">
-                · <span class="activity__rate mono tabular">{{ rate(transfers.activity.bytesPerSecond) }}</span></template
+                · <span class="activity__rate numeric tabular">{{ rate(transfers.activity.bytesPerSecond) }}</span></template
               >
             </span>
             <span class="seal" :class="`seal--${connection.tone}`" role="status" data-testid="status">
@@ -169,7 +169,7 @@ const connection = computed(() => {
         </UDashboardNavbar>
       </template>
       <template #body>
-        <div class="folio__corner" aria-hidden="true"><div class="girih" /></div>
+        <div class="folio__corner" aria-hidden="true"><div class="ornament" /></div>
         <div class="content" :class="{ 'content--offline': server.status === 'offline' }">
           <NoPasswordBanner v-if="server.access && !server.access.passwordSet && !server.access.desktop" />
           <slot />
@@ -187,23 +187,23 @@ const connection = computed(() => {
  * both themes, so Nuxt UI's colours are set anew inside it.
  */
 .spine {
-  --ui-bg: var(--color-spine);
-  --ui-bg-elevated: var(--color-spine-raised);
-  --ui-text: var(--color-spine-text);
-  --ui-text-highlighted: var(--color-spine-text);
-  --ui-text-muted: var(--color-spine-muted);
-  --ui-text-dimmed: var(--color-spine-muted);
-  --ui-text-toned: var(--color-spine-muted);
-  --ui-border: var(--color-spine-border);
-  --ui-primary: var(--color-spine-accent);
-  --color-text: var(--color-spine-text);
-  --color-text-muted: var(--color-spine-muted);
+  --ui-bg: var(--color-nav);
+  --ui-bg-elevated: var(--color-nav-raised);
+  --ui-text: var(--color-nav-text);
+  --ui-text-highlighted: var(--color-nav-text);
+  --ui-text-muted: var(--color-nav-muted);
+  --ui-text-dimmed: var(--color-nav-muted);
+  --ui-text-toned: var(--color-nav-muted);
+  --ui-border: var(--color-nav-border);
+  --ui-primary: var(--color-nav-accent);
+  --color-text: var(--color-nav-text);
+  --color-text-muted: var(--color-nav-muted);
   /* Nuxt UI positions it: relative beside the page, fixed in the drawer */
   isolation: isolate;
-  background: var(--color-spine);
-  color: var(--color-spine-text);
+  background: var(--color-nav);
+  color: var(--color-nav-text);
 }
-/* The girih, strongest at the foot of the spine and fading upwards */
+/* The ornament, strongest at the foot of the spine and fading upwards */
 .spine__pattern {
   position: absolute;
   inset: 0;
@@ -211,8 +211,8 @@ const connection = computed(() => {
   -webkit-mask-image: linear-gradient(to top, black 0%, transparent 70%);
   mask-image: linear-gradient(to top, black 0%, transparent 70%);
 }
-.spine__pattern .girih {
-  --girih-color: var(--color-spine-pattern);
+.spine__pattern .ornament {
+  --ornament-color: var(--color-nav-ornament);
   position: absolute;
   inset: 0;
 }
@@ -221,12 +221,12 @@ const connection = computed(() => {
   border-radius: var(--radius-md);
 }
 .spine__brand:focus-visible {
-  outline: 2px solid var(--color-spine-accent);
-  outline-offset: 4px;
+  outline: var(--line-medium) solid var(--color-nav-accent);
+  outline-offset: var(--space-1);
 }
 .spine__group {
   padding-top: var(--space-2);
-  color: var(--color-spine-muted);
+  color: var(--color-nav-muted);
   font-size: var(--text-2xs);
   font-weight: var(--weight-medium);
 }
@@ -236,23 +236,23 @@ const connection = computed(() => {
 }
 .spine__group::before {
   content: '';
-  width: 10px;
-  height: 1px;
+  width: var(--mark-lg);
+  height: var(--line-thin);
   margin-right: var(--space-1);
-  background: var(--color-spine-accent);
+  background: var(--color-nav-accent);
 }
 .spine__group::after {
   content: '';
   position: absolute;
   top: calc(var(--space-2) + 0.5lh + var(--space-1));
   bottom: 0;
-  left: calc(var(--spacing) * 2.5 + 5px);
-  width: 1px;
-  background: var(--color-spine-border);
+  left: calc(var(--spacing) * 2.5 + var(--mark-lg) / 2);
+  width: var(--line-thin);
+  background: var(--color-nav-border);
 }
 .spine__link {
   font-weight: var(--weight-regular);
-  letter-spacing: 0.01em;
+  letter-spacing: var(--tracking-nav);
 }
 .spine__link[aria-current='page'] {
   font-weight: var(--weight-medium);
@@ -265,16 +265,16 @@ const connection = computed(() => {
  */
 .spine__item {
   --spine-pad: calc(var(--spacing) * 2.5);
-  --spine-dash: 10px;
+  --spine-dash: var(--mark-lg);
   --spine-icon: calc(var(--spacing) * 4.5);
-  --spine-line: linear-gradient(var(--color-spine-border), var(--color-spine-border));
+  --spine-line: linear-gradient(var(--color-nav-border), var(--color-nav-border));
   /* From the dash's middle to the words: the indent a group's rule leaves before a section's icon */
   --spine-gap: calc(var(--space-1) + var(--spine-dash) / 2);
   --spine-group-rule: calc(var(--spine-pad) + var(--spine-dash) / 2);
   --spine-rule: var(--spine-group-rule);
   --spine-indent: calc(var(--spine-rule) + var(--spine-gap) - var(--spine-pad));
   padding-inline-start: calc(var(--spine-pad) + var(--spine-indent));
-  background: var(--spine-line) no-repeat var(--spine-group-rule) 0 / 1px 100%;
+  background: var(--spine-line) no-repeat var(--spine-group-rule) 0 / var(--line-thin) 100%;
 }
 .spine__item::before {
   inset-inline-start: var(--spine-indent);
@@ -284,40 +284,40 @@ const connection = computed(() => {
   content: '';
   position: absolute;
   inset-block: var(--space-1);
-  inset-inline-start: calc(var(--spine-rule) - 0.5px);
-  width: 2px;
+  inset-inline-start: calc(var(--spine-rule) - var(--line-medium) / 4);
+  width: var(--line-medium);
   border-radius: var(--radius-full);
-  background: var(--color-spine-accent);
+  background: var(--color-nav-accent);
 }
 /* The overview, with the engines' pages below it, starts their rule just below its icon */
 .spine__parent {
   --spine-child-rule: calc(var(--spine-group-rule) + var(--spine-gap) + var(--spine-icon) / 2);
   background:
-    var(--spine-line) no-repeat var(--spine-group-rule) 0 / 1px 100%,
-    var(--spine-line) no-repeat var(--spine-child-rule) 100% / 1px calc(50% - var(--spine-icon) / 2 - var(--space-1));
+    var(--spine-line) no-repeat var(--spine-group-rule) 0 / var(--line-thin) 100%,
+    var(--spine-line) no-repeat var(--spine-child-rule) 100% / var(--line-thin) calc(50% - var(--spine-icon) / 2 - var(--space-1));
 }
 .spine__engine {
   --spine-rule: calc(var(--spine-group-rule) + var(--spine-gap) + var(--spine-icon) / 2);
   background:
-    var(--spine-line) no-repeat var(--spine-group-rule) 0 / 1px 100%,
-    var(--spine-line) no-repeat var(--spine-rule) 0 / 1px 100%;
+    var(--spine-line) no-repeat var(--spine-group-rule) 0 / var(--line-thin) 100%,
+    var(--spine-line) no-repeat var(--spine-rule) 0 / var(--line-thin) 100%;
 }
 .spine__count {
-  font-family: var(--font-mono);
-  font-stretch: var(--mono-stretch);
+  font-family: var(--font-numeric);
+  font-stretch: var(--font-numeric-stretch);
   font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
-  color: var(--color-spine-muted);
+  color: var(--color-nav-muted);
 }
 .spine__footer {
-  border-top: 1px solid var(--color-spine-border);
+  border-top: var(--line-thin) solid var(--color-nav-border);
 }
 </style>
 
 <style scoped>
-/* The folio: the page beside the spine, parchment with the girih in its far corner */
+/* The folio: the page beside the spine, parchment with the ornament in its far corner */
 :deep(.folio) {
-  background: var(--color-bg-subtle);
+  background: var(--color-surface-page);
 }
 :deep(.folio__body) {
   position: relative;
@@ -329,12 +329,12 @@ const connection = computed(() => {
   top: 0;
   right: 0;
   z-index: -1;
-  width: min(520px, 70%);
-  height: 360px;
+  width: min(var(--corner-width), 70%);
+  height: var(--corner-height);
   -webkit-mask-image: radial-gradient(circle at top right, black 0%, transparent 70%);
   mask-image: radial-gradient(circle at top right, black 0%, transparent 70%);
 }
-.folio__corner .girih {
+.folio__corner .ornament {
   position: absolute;
   inset: 0;
 }
@@ -346,7 +346,7 @@ const connection = computed(() => {
 }
 /* A page opens in one movement: each of its parts settles in after the one before */
 .content > :deep(*) {
-  animation: ink-in var(--duration-reveal) var(--ease-ink) both;
+  animation: reveal-in var(--duration-reveal) var(--ease-reveal) both;
 }
 .content > :deep(:nth-child(2)) {
   animation-delay: calc(1 * var(--stagger));
@@ -369,9 +369,9 @@ const connection = computed(() => {
 
 /* The running head: no bar of its own, just a fine rule under what's running */
 :deep(.running-head) {
-  border-bottom: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-bg-subtle) 88%, transparent);
-  backdrop-filter: blur(6px);
+  border-bottom: var(--line-thin) solid var(--color-border);
+  background: color-mix(in srgb, var(--color-surface-page) 88%, transparent);
+  backdrop-filter: blur(var(--blur-backdrop));
 }
 .running-head__brand {
   display: none;
@@ -385,7 +385,7 @@ const connection = computed(() => {
 }
 .activity__count {
   color: var(--color-text);
-  font-family: var(--font-display);
+  font-family: var(--font-heading);
   font-size: var(--text-lg);
   line-height: 1;
 }
@@ -397,10 +397,10 @@ const connection = computed(() => {
 .seal {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin-right: var(--space-1);
-  padding: 2px var(--space-3) 2px var(--space-2);
-  border: 1px solid currentColor;
+  padding: var(--space-0-5) var(--space-3) var(--space-0-5) var(--space-2);
+  border: var(--line-thin) solid currentColor;
   border-radius: var(--radius-full);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
@@ -415,10 +415,10 @@ const connection = computed(() => {
   color: var(--color-warning);
 }
 .seal__star {
-  width: 10px;
-  height: 10px;
+  width: var(--mark-lg);
+  height: var(--mark-lg);
   background: currentColor;
-  clip-path: var(--khatam);
+  clip-path: var(--marker-shape);
 }
 .seal--offline .seal__star {
   animation: turn var(--duration-turn) linear infinite;

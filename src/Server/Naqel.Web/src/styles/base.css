@@ -1,11 +1,11 @@
 /* What the page needs besides Tailwind's reset and Nuxt UI's styles */
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: var(--weight-regular);
   line-height: var(--leading-normal);
   color: var(--color-text);
-  background: var(--color-bg-subtle);
+  background: var(--color-surface-page);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -20,11 +20,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.mono {
-  font-family: var(--font-mono);
-  font-stretch: var(--mono-stretch);
-  font-size: 0.92em;
-  letter-spacing: -0.01em;
+.numeric {
+  font-family: var(--font-numeric);
+  font-stretch: var(--font-numeric-stretch);
+  font-size: var(--font-numeric-size);
+  letter-spacing: var(--tracking-numeric);
 }
 
 /* Small capitals for labels above things: group names, overlines, column heads */
@@ -36,32 +36,33 @@ body {
 }
 
 /* Titles in Kufi */
-.display {
-  font-family: var(--font-display);
+.headline {
+  font-family: var(--font-heading);
   font-weight: var(--weight-semibold);
-  letter-spacing: 0.005em;
-  word-spacing: var(--display-word-spacing);
+  letter-spacing: var(--tracking-heading);
+  word-spacing: var(--font-heading-word-spacing);
 }
 
 /* Dialogs and panels title themselves in Kufi, as pages do */
 [role='dialog'] h2[data-slot='title'] {
-  font-family: var(--font-display);
+  font-family: var(--font-heading);
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
-  letter-spacing: 0.005em;
-  word-spacing: var(--display-word-spacing);
+  letter-spacing: var(--tracking-heading);
+  word-spacing: var(--font-heading-word-spacing);
 }
 
 /*
- * The girih pattern behind something, in the colour of --girih-color: the khatam tile from the tokens as a mask, so
- * its colour follows the theme. Put it on a ::before or an element of its own, positioned over what it decorates.
+ * The design's ornament pattern behind something, in the colour of --ornament-color: its tile as a mask, so its colour
+ * follows the scheme, larger by --ornament-scale. Put it on a ::before or an element of its own, positioned over what
+ * it decorates.
  */
-.girih {
-  background-color: var(--girih-color, var(--color-page-pattern));
-  -webkit-mask-image: var(--girih);
-  mask-image: var(--girih);
-  -webkit-mask-size: var(--girih-size);
-  mask-size: var(--girih-size);
+.ornament {
+  background-color: var(--ornament-color, var(--color-page-ornament));
+  -webkit-mask-image: var(--ornament-pattern);
+  mask-image: var(--ornament-pattern);
+  -webkit-mask-size: calc(var(--ornament-size) * var(--ornament-scale, 1));
+  mask-size: calc(var(--ornament-size) * var(--ornament-scale, 1));
   pointer-events: none;
 }
 
@@ -69,11 +70,11 @@ body {
  * A page opens in one movement: what has .reveal settles in like ink, each after the one before, by its --i. Only as
  * it first shows; what changes later moves on its own terms.
  */
-@keyframes ink-in {
+@keyframes reveal-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
-    filter: blur(3px);
+    transform: translateY(var(--reveal-offset));
+    filter: blur(var(--reveal-blur));
   }
   to {
     opacity: 1;
@@ -82,7 +83,7 @@ body {
   }
 }
 .reveal {
-  animation: ink-in var(--duration-reveal) var(--ease-ink) both;
+  animation: reveal-in var(--duration-reveal) var(--ease-reveal) both;
   animation-delay: calc(var(--i, 0) * var(--stagger));
 }
 
@@ -90,8 +91,8 @@ body {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: var(--duration-instant) !important;
     animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: var(--duration-instant) !important;
   }
 }

@@ -8,7 +8,13 @@ Modern UI guidelines for the Naqel web app (Vue 3). The goal is an interface tha
 
 The guidelines and the mockup above are where the web UI's design started; the web UI follows their rules as closely as the app allows ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)), with a look of its own, the *Kufic ledger* ([ADR-0025](../adr/0025-kufic-ledger-look-for-the-web-ui.md)), in place of their sample values. Where it differs, and why:
 
-- **Tokens** are in `src/Server/Naqel.Web/src/styles/tokens.css`, with the names below and the Kufic ledger's values: parchment pages and lighter sheets, lapis ink, one copper accent, and status colours apart from it (malachite, ochre, carmine, lapis blue), every pair at AA contrast or better. Besides the guidelines' tokens there are a stronger accent for accent-coloured text, the spine's colours, the ledger's rule and margin, the girih tile and the khatam's outline, the display and mono fonts, small capitals, and the reveal's timing. In dark, raised surfaces are lighter than the page. Dark is the class `dark` on `<html>`, not `data-theme`.
+- **Tokens** follow the design contract ([ADR-0026](../adr/0026-designs-for-the-web-ui.md)), named by role rather than the guidelines' names below. In `src/Server/Naqel.Web/src`:
+  - `designs/contract.ts` names the tokens every design gives values to: colours for light and for dark (surfaces, text, the accent, a list's rule and gutter, the side bar's `--color-nav-…`, the ornaments' colours, status), shadows, fonts by use (`--font-heading`, `--font-body`, `--font-numeric`) and their letter spacing, radius, the ornament's tile and the markers' shape, and motion.
+  - `designs/<id>/tokens.css` has a design's values, under `:root[data-design='<id>']` and its `.dark`; `designs/contract.test.ts` fails when one is missing, misspelt, or not set again for dark.
+  - `styles/tokens.css` has what every design shares: the type scale, spacing, layers, layout, lines and the sizes of small things.
+  - Stylelint, in `npm run check`, fails on a colour, a length or a duration written in a component instead of a token.
+  - The Kufic ledger's values (`designs/kufic`): parchment pages and lighter sheets, lapis ink, one copper accent, and status colours apart from it (malachite, ochre, carmine, lapis blue), every pair at AA contrast or better. In dark, raised surfaces are lighter than the page.
+  - The design is `data-design` on `<html>`, `kufic` until designs can be chosen; dark is the class `dark` on it.
 - **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled.
 - **The layout** is Nuxt UI's dashboard, as a ledger:
   - **The spine:** a lapis side bar, in both themes, with the wordmark at its top and a girih pattern at its foot. The version is in About.
@@ -17,7 +23,7 @@ The guidelines and the mockup above are where the web UI's design started; the w
   - **Below 1024px,** the spine is a drawer rather than folded to icons.
   - **Decoration** stays in this frame and never colours state.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
-- **Fonts:** Reem Kufi for titles and the figures that matter, Readex Pro for text and Martian Mono for links and numbers. All three are bundled with the UI, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
+- **Fonts:** Reem Kufi for titles and the figures that matter, Readex Pro for text and Martian Mono for links and numbers. All three are bundled with the UI by the design's folder, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
 - **The header** shows how many transfers are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not finished or failed.
 - **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, needs attention, paused, finishing, seeding, completed, failed), as numbered lines of a ledger:
   - **The margin:** each line's number sits in a copper margin; it's neutral, green when done and red when failed, as colour shows state only, and its check box takes its place on hover.

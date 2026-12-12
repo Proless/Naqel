@@ -66,7 +66,7 @@ const trail = (folder: string) => {
 
 <style scoped>
 .browser {
-  border: 1px solid var(--color-border);
+  border: var(--line-thin) solid var(--color-border);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
@@ -76,8 +76,8 @@ const trail = (folder: string) => {
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-subtle);
+  border-bottom: var(--line-thin) solid var(--color-border);
+  background: var(--color-surface-page);
   font-size: var(--text-xs);
 }
 .browser__separator {
@@ -87,7 +87,7 @@ const trail = (folder: string) => {
   font-weight: var(--weight-semibold);
 }
 .browser__rows {
-  max-height: 14rem;
+  max-height: var(--picker-height);
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -101,7 +101,7 @@ const trail = (folder: string) => {
   font-size: var(--text-sm);
 }
 .browser__row + .browser__row {
-  border-top: 1px solid var(--color-border);
+  border-top: var(--line-thin) solid var(--color-border);
 }
 .browser__icon {
   flex: none;
