@@ -8,11 +8,13 @@ import { useLocations } from './locations'
 import { usePlugins } from './plugins'
 import { useAccounts } from './accounts'
 import { useEngines } from './engines'
+import { useWords } from './words'
 import { useSettings } from './settings'
 import { useQuestions } from './questions'
 import { useToast } from '@nuxt/ui/composables'
 import { jobName } from '../lib/format'
 import type { Router } from 'vue-router'
+import { keyed } from '../i18n/words'
 
 /**
  * The server as the whole UI sees it: who may use it, which Naqel it is, where transfers go by default, and whether
@@ -35,7 +37,7 @@ export const useServer = defineStore('server', () => {
     const transfers = useTransfers()
     const questions = useQuestions()
     // The other sections list what they show when they're first opened, and again when it changes
-    const sections = [useLocations(), usePlugins(), useAccounts(), useEngines()]
+    const sections = [useLocations(), usePlugins(), useAccounts(), useEngines(), useWords()]
     const toast = useToast()
     stopFollowing?.()
     stopFollowing = followEvents({
@@ -53,7 +55,9 @@ export const useServer = defineStore('server', () => {
                   color: 'error',
                   icon: 'i-lucide-circle-x',
                   title: t('transfers.toast.failed', { name }),
-                  description: ended.job.error?.message,
+                  description: ended.job.error
+                    ? keyed(useEngines().pluginOf(ended.job.engine), ended.job.error.key, ended.job.error.message, ended.job.error.arguments)
+                    : undefined,
                   duration: Infinity,
                   progress: false,
                   actions: [{ label: t('transfers.toast.show'), variant: 'link', onClick: () => void go.push('/transfers?state=failed') }],

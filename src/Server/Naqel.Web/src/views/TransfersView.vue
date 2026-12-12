@@ -19,7 +19,7 @@ import { directions, goes, jobFilters, matches, totalSize, type Direction, type 
 import { useDesktop } from '../stores/desktop'
 import { useTransfers } from '../stores/transfers'
 import { useEngines } from '../stores/engines'
-import { factValue } from '../lib/facts'
+import { factTitle, factValue } from '../lib/facts'
 import { useLocations } from '../stores/locations'
 import { useQuestions } from '../stores/questions'
 import { useServer } from '../stores/server'
@@ -198,13 +198,13 @@ function answer(job: JobInfo): void {
 </script>
 
 <template>
-  <PageHeader :title="engine?.title ?? t('nav.transfers')" :subtitle="subtitle" :overline="engine ? t('nav.transfers') : undefined">
+  <PageHeader :title="engine ? engines.titleOf(engine.name) : t('nav.transfers')" :subtitle="subtitle" :overline="engine ? t('nav.transfers') : undefined">
     <AppButton icon="i-lucide-plus" size="lg" @click="add()">{{ t('transfers.new') }} <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></AppButton>
   </PageHeader>
   <dl v-if="engine && engine.facts.length > 0" class="facts" :aria-label="t('transfers.aboutEngine')" data-testid="engine-facts">
     <div v-for="fact in engine.facts" :key="fact.key" class="facts__fact">
-      <dt>{{ fact.title }}</dt>
-      <dd class="tabular">{{ factValue(fact) }}</dd>
+      <dt>{{ factTitle(fact, engine.pluginId) }}</dt>
+      <dd class="tabular">{{ factValue(fact, engine.pluginId) }}</dd>
     </div>
   </dl>
   <AddBar @add="add" />

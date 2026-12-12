@@ -744,5 +744,23 @@
       "keyName": "يحتاج مفتاح API إلى اسم حتى 100 حرف، مثل التطبيق الذي يستخدمه",
       "keyNotFound": "لا مفتاح API {id}"
     }
+  },
+  "builtIn": {
+    "engines": {
+      "naqel": {
+        "title": "مباشر"
+      }
+    },
+    "storageKinds": {
+      "folder": {
+        "title": "مجلد",
+        "settings": {
+          "path": {
+            "title": "المجلد",
+            "description": "المسار الكامل للمجلد على هذا الحاسوب"
+          }
+        }
+      }
+    }
   }
 }

@@ -74,3 +74,32 @@ test("Direct is Naqel's own engine, which says nothing of its own, and an engine
   await expect(page).toHaveURL(/\/transfers\?state=active$/)
   await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toBeVisible()
 })
+
+// ADR-0028: what the plugins say comes in the UI's language from their catalogs, which the server serves; Naqel's own
+// engine and kind of storage from the UI's
+test.describe('in German', () => {
+  test.use({ locale: 'de-DE' })
+
+  test("an engine's facts and its plugin's settings are in German, and Direct is Direkt", async ({ page }) => {
+    await page.goto('/transfers/bittorrent')
+    const facts = page.getByTestId('engine-facts')
+    await expect(facts).toContainText('DHT-Knoten212')
+    await expect(facts).toContainText('Herunterladen')
+    await expect(page.locator('[data-job="t1"]')).toContainText('Seeds 4 · Peers 12 · Verhältnis 0,42')
+    await expect(page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: /^Direkt/ })).toBeVisible()
+
+    await page.goto('/plugins')
+    const bittorrent = page.getByTestId('plugins').locator('[data-plugin="Naqel.BitTorrent.Plugin"]')
+    await expect(bittorrent).toContainText('Lädt Magnet-Links und Torrent-Dateien über BitTorrent herunter')
+    await bittorrent.getByRole('button', { name: 'Einstellungen' }).click()
+    const panel = page.getByTestId('plugin-settings')
+    await expect(panel.getByText('Teilen bis zum Verhältnis')).toBeVisible()
+    await expect(page.getByRole('dialog')).toContainText('Lädt Magnet-Links und Torrent-Dateien')
+    await expect(panel.getByText('Lokale Peer-Erkennung')).toBeVisible()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/plugin-settings-german.png` })
+
+    await page.goto('/locations')
+    await expect(page.locator('[data-location="downloads"]')).toContainText('Ordner')
+  })
+})

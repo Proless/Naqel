@@ -1,6 +1,7 @@
 import type { components } from '../api/schema'
 import { currentLocale, inLine } from '../i18n'
 import { bytes, rate } from './format'
+import { word } from '../i18n/words'
 
 export type EngineFact = components['schemas']['EngineFact']
 
@@ -8,8 +9,16 @@ export type EngineFact = components['schemas']['EngineFact']
 const count = () => new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 0 })
 const ratio = () => new Intl.NumberFormat(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-/** A fact's value as everything of its kind reads (ADR-0024): sizes and speeds in decimal units, ratios to two places. */
-export function factValue(fact: EngineFact): string {
+/** What a fact is, in the UI's language from its plugin's words (ADR-0028). */
+export function factTitle(fact: EngineFact, pluginId: string | null | undefined): string {
+  return word(pluginId, `facts.${fact.key}.title`, fact.title)
+}
+
+/**
+ * A fact's value as everything of its kind reads (ADR-0024): sizes and speeds in decimal units, ratios to two places, a
+ * text in its plugin's words where they have it.
+ */
+export function factValue(fact: EngineFact, pluginId?: string | null): string {
   const number = fact.number ?? 0
   switch (fact.kind) {
     case 'Count':
@@ -21,13 +30,13 @@ export function factValue(fact: EngineFact): string {
     case 'Ratio':
       return ratio().format(number)
     default:
-      return fact.text ?? ''
+      return fact.text ? word(pluginId, `facts.${fact.key}.values.${fact.text}`, fact.text) : ''
   }
 }
 
 /** The first few facts in a line, as a row shows them: "Seeds 4 · Peers 12 · Ratio 0.42". */
-export function factsLine(facts: readonly EngineFact[] | undefined, most = 3): string {
-  return inLine(...(facts ?? []).slice(0, most).map((fact) => `${fact.title} ${factValue(fact)}`))
+export function factsLine(facts: readonly EngineFact[] | undefined, pluginId: string | null | undefined, most = 3): string {
+  return inLine(...(facts ?? []).slice(0, most).map((fact) => `${factTitle(fact, pluginId)} ${factValue(fact, pluginId)}`))
 }
 
 /** An engine's icon: those of the engines Naqel knows, and one for the others, as icons are bundled with the UI. */

@@ -9,6 +9,7 @@ import { draftOf, settingError, valuesOf, type SettingDraft } from '../../lib/se
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
+import { wordSetting } from '../../i18n/words'
 
 // Adds a storage location: a name, the kind of storage with the settings it needs, such as a folder's path, and what
 // happens when a file is already there. Checked on leaving a field and on adding, then by the server. It opens from
@@ -28,7 +29,7 @@ const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
 const adding = ref(false)
 
-const kindChoices = computed(() => locations.kinds.map((each) => ({ label: each.title, value: each.kind })))
+const kindChoices = computed(() => locations.kinds.map((each) => ({ label: locations.titleOf(each.kind), value: each.kind })))
 
 watch(open, (isOpen) => {
   if (!isOpen) return
@@ -41,12 +42,13 @@ watch(open, (isOpen) => {
 // Each kind needs settings of its own
 watch(kind, () => showSettings())
 function showSettings(): void {
-  drafts.value = (locations.kinds.find((each) => each.kind === kind.value)?.settings ?? []).map((definition) =>
+  const chosen = locations.kinds.find((each) => each.kind === kind.value)
+  drafts.value = (chosen?.settings ?? []).map((definition) =>
     // A folder is the server's, not the browser's computer's, unless they're the same, as on the desktop
     draftOf(
       kind.value === 'folder' && definition.key === 'path' && !server.info?.localFiles
-        ? { ...definition, description: t('locations.adding.folderOnServer') }
-        : definition,
+        ? { ...wordSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`), description: t('locations.adding.folderOnServer') }
+        : wordSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`),
     ),
   )
   errors.value.settings = {}

@@ -91,7 +91,7 @@ function askSignOut(account: AccountInfo): void {
 
     <h2 class="heading heading--spaced">{{ t('accounts.signInToService') }}</h2>
     <ItemList :label="t('accounts.services')" :loaded="accounts.loaded" :count="accounts.services.length" data-testid="services">
-      <ItemRow v-for="service in accounts.services" :key="service.service" icon="i-lucide-key-round" :title="service.title" :data-service="service.service">
+      <ItemRow v-for="service in accounts.services" :key="service.service" icon="i-lucide-key-round" :title="accounts.titleOf(service.service)" :data-service="service.service">
         <span>{{ signedInText(service) }}</span>
         <template #actions>
           <AppButton icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn.has(service.service)" :aria-label="t('accounts.signInTo', { service: service.title })" @click="signIn(service)">{{ t('accounts.signIn') }}</AppButton>

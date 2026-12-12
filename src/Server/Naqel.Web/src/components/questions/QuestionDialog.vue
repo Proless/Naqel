@@ -7,6 +7,7 @@ import { NaqelError } from '../../api/client'
 import { jobName } from '../../lib/format'
 import { useTransfers } from '../../stores/transfers'
 import { useQuestions } from '../../stores/questions'
+import { keyed } from '../../i18n/words'
 
 // A plugin's question, as the desktop asks it: a text, a secret, a choice, a confirmation, a page to open, or a
 // captcha. It opens by itself for the oldest one waiting, on any page; "Later" puts that one aside until it's opened
@@ -40,6 +41,11 @@ watch(question, (current) => {
 })
 
 const request = computed(() => question.value?.request)
+// In the words of the plugin asking, where it names them (ADR-0028)
+const title = computed(() => (question.value ? keyed(question.value.pluginId, request.value?.key && `${request.value.key}.title`, request.value!.title, request.value!.arguments) : ''))
+const message = computed(() =>
+  question.value && request.value?.message ? keyed(question.value.pluginId, request.value.key && `${request.value.key}.message`, request.value.message, request.value.arguments) : undefined,
+)
 const kind = computed(() => request.value?.kind)
 const job = computed(() => (request.value?.jobId ? transfers.get(request.value.jobId) : undefined))
 const image = computed(() =>
@@ -69,7 +75,7 @@ async function send(value: string | null): Promise<void> {
 </script>
 
 <template>
-  <AppDialog size="sm" v-model:open="open" :title="request?.title ?? ''" :description="request?.message ?? undefined" >
+  <AppDialog size="sm" v-model:open="open" :title="title" :description="message" >
     <template #body>
       <form v-if="request" id="question" class="question" novalidate @submit.prevent="send(kind === 'Confirm' ? 'yes' : answer)">
         <p v-if="job" class="question__job">{{ t('questions.for', { name: jobName(job) }) }}</p>

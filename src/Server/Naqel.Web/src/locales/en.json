@@ -744,5 +744,23 @@
       "keyName": "An API key needs a name of up to 100 characters, such as the app that uses it",
       "keyNotFound": "There's no API key {id}"
     }
+  },
+  "builtIn": {
+    "engines": {
+      "naqel": {
+        "title": "Direct"
+      }
+    },
+    "storageKinds": {
+      "folder": {
+        "title": "Folder",
+        "settings": {
+          "path": {
+            "title": "Folder",
+            "description": "The folder's full path on this computer"
+          }
+        }
+      }
+    }
   }
 }
