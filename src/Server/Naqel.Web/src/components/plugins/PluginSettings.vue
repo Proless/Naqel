@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { useLanguage } from '../../composables/useLanguage'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
@@ -15,6 +16,7 @@ const props = defineProps<{ plugin: PluginInfo | null }>()
 const plugins = usePlugins()
 const toast = useToast()
 const { t } = useI18n()
+const { dir } = useLanguage()
 
 const drafts = ref<SettingDraft[]>([])
 const errors = ref<Record<string, string | null>>({})
@@ -64,7 +66,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="plugin ? t('plugins.settingsPanel.title', { name: plugin.name }) : ''" :description="plugin?.description ?? undefined" :ui="{ content: 'sm:max-w-lg' }">
+  <USlideover v-model:open="open" :title="plugin ? t('plugins.settingsPanel.title', { name: plugin.name }) : ''" :description="plugin?.description ?? undefined" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-lg' }">
     <template #body>
       <div v-if="loading" class="settings" aria-busy="true" :aria-label="t('plugins.settingsPanel.loading')">
         <USkeleton v-for="row in 2" :key="row" class="h-14 w-full" />

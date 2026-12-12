@@ -63,7 +63,7 @@ async function install(found: PluginPackage): Promise<void> {
 <template>
   <section class="catalog" :aria-label="t('plugins.catalog')">
     <form class="catalog__search" role="search" @submit.prevent="search">
-      <UInput v-model="query" icon="i-lucide-search" :placeholder="t('plugins.search.placeholder')" :aria-label="t('plugins.search.label')" class="flex-1" />
+      <UInput v-model="query" dir="auto" icon="i-lucide-search" :placeholder="t('plugins.search.placeholder')" :aria-label="t('plugins.search.label')" class="flex-1" />
       <AppButton kind="secondary" type="submit" :loading="searching">{{ t('plugins.search.submit') }}</AppButton>
     </form>
     <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('plugins.search.failed')" :description="searchError" class="m-4" />

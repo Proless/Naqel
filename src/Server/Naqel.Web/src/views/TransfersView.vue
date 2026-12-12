@@ -309,7 +309,7 @@ function answer(job: JobInfo): void {
 }
 .facts__fact + .facts__fact::before {
   content: '✦';
-  margin-right: var(--space-2);
+  margin-inline-end: var(--space-2);
   color: var(--color-accent);
   font-size: var(--text-2xs);
 }

@@ -34,7 +34,7 @@ defineProps<{ compact?: boolean }>()
 .wordmark__star {
   fill: var(--color-accent);
 }
-:global(.part-nav) .wordmark__star {
+.part-nav .wordmark__star {
   fill: var(--color-nav-accent);
 }
 .wordmark__frame {
@@ -42,7 +42,7 @@ defineProps<{ compact?: boolean }>()
   stroke-width: 1.25;
   opacity: 0.55;
 }
-:global(.part-nav) .wordmark__frame {
+.part-nav .wordmark__frame {
   stroke: var(--color-nav);
 }
 .wordmark__arrow {
@@ -51,7 +51,7 @@ defineProps<{ compact?: boolean }>()
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-:global(.part-nav) .wordmark__arrow {
+.part-nav .wordmark__arrow {
   stroke: var(--color-nav);
 }
 .wordmark__names {

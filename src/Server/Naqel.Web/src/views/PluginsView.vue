@@ -113,7 +113,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
         <span v-if="plugin.description">{{ plugin.description }}</span>
         <!-- One waiting to install is known only by its id until it loads -->
         <span v-if="plugin.id !== plugin.name || plugin.authors">
-          <template v-if="plugin.id !== plugin.name">{{ plugin.id }}</template><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">{{ t('plugins.by', { authors: plugin.authors }) }}</template>
+          <bdi v-if="plugin.id !== plugin.name">{{ plugin.id }}</bdi><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">{{ t('plugins.by', { authors: plugin.authors }) }}</template>
         </span>
         <span v-if="plugin.problem" class="problem">{{ plugin.problem }}</span>
         <template #actions>

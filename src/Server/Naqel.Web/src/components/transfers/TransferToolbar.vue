@@ -21,7 +21,7 @@ const all = computed<boolean | 'indeterminate'>({
   <div class="toolbar" :class="{ 'toolbar--selecting': selected > 0 }" role="toolbar" :aria-label="selected > 0 ? t('transfers.toolbar.selectedTransfers') : t('transfers.toolbar.transfers')">
     <UCheckbox v-model="all" :disabled="shown === 0" :aria-label="selected > 0 ? t('transfers.toolbar.selectNone') : t('transfers.toolbar.selectAll')" />
     <template v-if="selected === 0">
-      <UInput v-model="search" icon="i-lucide-search" :placeholder="t('transfers.toolbar.search')" :aria-label="t('transfers.toolbar.search')" class="toolbar__search" />
+      <UInput v-model="search" dir="auto" icon="i-lucide-search" :placeholder="t('transfers.toolbar.search')" :aria-label="t('transfers.toolbar.search')" class="toolbar__search" />
       <div class="toolbar__end">
         <USelect v-model="sort" :items="jobSorts" :aria-label="t('transfers.toolbar.sort')" class="w-40" />
         <UFieldGroup class="toolbar__density">
@@ -72,7 +72,7 @@ const all = computed<boolean | 'indeterminate'>({
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .toolbar__count {
   font-weight: var(--weight-medium);
@@ -91,7 +91,7 @@ const all = computed<boolean | 'indeterminate'>({
     flex: 1;
   }
   .toolbar__end {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }
 </style>

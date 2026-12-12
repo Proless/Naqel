@@ -29,7 +29,7 @@ defineProps<{ compact?: boolean }>()
   color: var(--color-on-accent);
   font-size: var(--icon-lg);
 }
-:global(.part-nav) .wordmark__mark {
+.part-nav .wordmark__mark {
   background: var(--color-nav-accent);
   color: var(--color-nav);
 }

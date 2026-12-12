@@ -107,7 +107,7 @@ async function add(): Promise<void> {
     <template #body>
       <form id="add-location" class="form" novalidate @submit.prevent="add">
         <UFormField :label="t('locations.adding.name')" required :help="t('locations.adding.nameHelp')" :error="errors.name ?? undefined">
-          <UInput v-model="name" class="w-full" autocomplete="off" autofocus placeholder="downloads" @blur="name && checkName()" />
+          <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus placeholder="downloads" @blur="name && checkName()" />
         </UFormField>
         <UFormField v-if="kindChoices.length > 1" :label="t('locations.adding.kind')">
           <USelect v-model="kind" :items="kindChoices" class="w-full" />

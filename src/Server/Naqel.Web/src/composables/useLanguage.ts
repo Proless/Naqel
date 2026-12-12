@@ -25,6 +25,8 @@ export function useLanguage() {
     chosen,
     /** The language spoken now */
     language,
+    /** Which way it writes: a side panel opens at the end of its lines, the left in right to left */
+    dir: computed(() => languages[language.value].dir),
     /** The language the browser's would be */
     browsers: computed(() => resolveLanguage(null, browser(), spoken) as Language),
     ready: computed(() => settings.current !== null),
@@ -44,17 +46,16 @@ function remembered(): string | null {
 
 /** Speaks the UI's language, and again as it changes: the catalog, <html lang> and its direction; App.vue does it once. */
 export function applyLanguage() {
-  const { language } = useLanguage()
+  const { language, dir } = useLanguage()
   watchEffect(() => {
-    const dir = languages[language.value].dir
     i18n.global.locale.value = language.value
     document.documentElement.lang = language.value
-    document.documentElement.dir = dir
+    document.documentElement.dir = dir.value
     try {
-      localStorage.setItem(languageKey, JSON.stringify({ language: language.value, dir }))
+      localStorage.setItem(languageKey, JSON.stringify({ language: language.value, dir: dir.value }))
     } catch {
       // Private windows may keep nothing; the settings still say
     }
   })
-  return { ui: computed(() => languages[language.value].ui) }
+  return { ui: computed(() => languages[language.value].ui), dir }
 }

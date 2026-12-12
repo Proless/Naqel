@@ -35,6 +35,7 @@ const placeholder = computed(() =>
     <PasswordInput v-if="definition.kind === 'Secret'" v-model="value" autocomplete="off" :placeholder="placeholder" @blur="emit('blur')" />
     <USelect v-else-if="definition.kind === 'Choice'" v-model="value" :items="definition.choices" class="w-full" @blur="emit('blur')" />
     <UInput
+      dir="auto"
       v-else
       v-model="value"
       :inputmode="definition.kind === 'Number' ? 'numeric' : undefined"

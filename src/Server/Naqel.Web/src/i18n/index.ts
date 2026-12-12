@@ -3,16 +3,21 @@ import { IntlMessageFormat } from 'intl-messageformat'
 import { createI18n, type MessageCompiler, type MessageContext } from 'vue-i18n'
 import en from '../locales/en.json'
 
-/**
- * The languages Naqel speaks (ADR-0027): their catalogs, ICU MessageFormat in JSON, keyed by name. English is the
- * source and the fallback; a message missing from another language shows in English.
- */
-export const languages = {
-  // Each by its own name, which way it writes, and Nuxt UI's words for its components in it
-  en: { name: 'English', dir: 'ltr', ui: nuxtEn },
-} as const
+/** A language Naqel speaks: by its own name, which way it writes, and Nuxt UI's words for its components in it. */
+export interface Spoken {
+  name: string
+  dir: 'ltr' | 'rtl'
+  ui: typeof nuxtEn
+}
 
-export type Language = keyof typeof languages
+// The languages Naqel speaks (ADR-0027): their catalogs, ICU MessageFormat in JSON, keyed by name. English is the
+// source and the fallback; a message missing from another language shows in English.
+const table = {
+  en: { name: 'English', dir: 'ltr', ui: nuxtEn },
+} satisfies Record<string, Spoken>
+
+export type Language = keyof typeof table
+export const languages: Record<Language, Spoken> = table
 export const spoken = Object.keys(languages) as Language[]
 export type Messages = typeof en
 
@@ -37,7 +42,8 @@ const messageCompiler: MessageCompiler = (message, { locale, key }) => {
   }
   const format = new IntlMessageFormat(message, locale, undefined, { ignoreTag: true })
   return (context: MessageContext) => {
-    const text = format.format(context.values as Record<string, unknown>) as string
+    const values = Object.fromEntries(Object.entries((context.values ?? {}) as Record<string, unknown>).map(([name, value]) => [name, typeof value === 'string' ? isolate(value) : value]))
+    const text = format.format(values) as string
     return pseudo ? accented(text) : text
   }
 }
@@ -56,6 +62,26 @@ export const i18n = createI18n({
 /** The language the UI is in now, for Intl's formats outside the catalog. */
 export function currentLocale(): string {
   return i18n.global.locale.value
+}
+
+// Text with its own direction inside a line of another, such as a link or a path in Arabic, is isolated between FSI and
+// PDI, so its neutral ends (the / of location://downloads/) stay with it; in a language written left to right, the text
+// stays as it is
+const firstStrongIsolate = '\u2068'
+const popDirectionalIsolate = '\u2069'
+
+/** Data in a line of the UI's words, such as a link, a path or a name, kept whole in a language written right to left. */
+export function isolate(text: string): string {
+  const spoken = languages[currentLocale() as Language]
+  return spoken?.dir === 'rtl' && text ? `${firstStrongIsolate}${text}${popDirectionalIsolate}` : text
+}
+
+/** Parts of a line, such as a row's host, size and speed, each kept whole, between middle dots; empty parts are left out. */
+export function inLine(...parts: (string | null | undefined | false)[]): string {
+  return parts
+    .filter((part): part is string => !!part)
+    .map(isolate)
+    .join(' · ')
 }
 
 /** Whether the catalogs have a message, such as for an error the server names. */

@@ -2,6 +2,7 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { inLine } from '../../i18n'
 import type { NaqelErrorCode } from '../../api/client'
 import { parseLinks } from '../../lib/actions'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
@@ -44,7 +45,7 @@ const NEW = '__new__'
 const newLocation = computed(() => ({ label: t('transfers.adding.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' }))
 const folders = ref<{ label: string; value: string }[]>([])
 const destinations = computed(() => [
-  ...locations.all.filter((location) => location.available).map((location) => ({ label: `${location.name} · ${location.uri}`, value: location.uri })),
+  ...locations.all.filter((location) => location.available).map((location) => ({ label: inLine(location.name, location.uri), value: location.uri })),
   ...folders.value,
   ...(desktop.available ? [{ label: t('transfers.adding.computerFolder'), value: PICK, icon: 'i-lucide-folder-search' }] : []),
   newLocation.value,
@@ -253,6 +254,7 @@ async function addFiles(): Promise<void> {
         <template v-if="tab === 'links'">
           <UFormField :label="t('transfers.adding.links')" :help="t('transfers.adding.linkCount', { count: parsed.links.length })">
             <UTextarea
+              dir="auto"
               v-model="text"
               :rows="4"
               autoresize
@@ -289,7 +291,7 @@ async function addFiles(): Promise<void> {
             <USelect v-model="pickedTo" :items="targets" :placeholder="t('transfers.adding.chooseTo')" class="w-full" />
           </UFormField>
           <UFormField v-if="toLink" :label="t('transfers.adding.link')" :help="t('transfers.adding.linkHelp')">
-            <UInput v-model="link" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" />
+            <UInput v-model="link" dir="auto" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" />
           </UFormField>
           <ul v-if="fileProblems.length" class="form__problems" role="alert">
             <li v-for="failed in fileProblems" :key="failed.name"><span class="numeric">{{ failed.name }}</span>: {{ failed.error }}</li>
@@ -322,7 +324,7 @@ async function addFiles(): Promise<void> {
 }
 .form__problems {
   margin: 0;
-  padding-left: var(--space-4);
+  padding-inline-start: var(--space-4);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }

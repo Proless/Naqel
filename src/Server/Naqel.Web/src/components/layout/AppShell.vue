@@ -55,7 +55,7 @@ watch(
 .part-page-ornament {
   position: absolute;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   z-index: -1;
   width: min(var(--corner-width), 70%);
   height: var(--corner-height);

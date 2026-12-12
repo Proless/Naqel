@@ -114,7 +114,7 @@ const trail = (folder: string) => {
   overflow-wrap: anywhere;
 }
 .browser__size {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }

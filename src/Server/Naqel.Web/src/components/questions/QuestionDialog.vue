@@ -78,7 +78,7 @@ async function send(value: string | null): Promise<void> {
           Open the page
         </AppButton>
         <UFormField v-if="needsText" :label="kind === 'OpenUrl' ? t('questions.fromPage') : t('questions.answer')" :error="problem ?? undefined">
-          <UInput v-model="answer" class="w-full" autofocus />
+          <UInput v-model="answer" dir="auto" class="w-full" autofocus />
         </UFormField>
         <UFormField v-else-if="kind === 'Secret'" :label="t('questions.answer')" :error="problem ?? undefined">
           <PasswordInput v-model="answer" autocomplete="off" autofocus />

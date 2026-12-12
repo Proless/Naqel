@@ -2,6 +2,8 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useLanguage } from '../../composables/useLanguage'
+import { inLine } from '../../i18n'
 import type { JobInfo } from '../../api/client'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
@@ -40,6 +42,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { dir } = useLanguage()
 const name = computed(() => jobName(props.job))
 // What its engine says about it, such as a torrent's peers, after what it's doing (ADR-0024)
 const facts = computed(() => factsLine(props.job.progress.facts))
@@ -92,7 +95,7 @@ const meta = computed(() => {
       parts.push(bytes(p.total ?? p.transferred))
       break
   }
-  return parts.filter(Boolean).join(' · ')
+  return inLine(...parts)
 })
 
 const bar = computed(() => {
@@ -115,7 +118,7 @@ const action = computed(() => {
 
 const menu = computed<DropdownMenuItem[][]>(() => [
   [
-    { label: t('transfers.row.details'), icon: 'i-lucide-panel-right-open', onSelect: () => emit('open') },
+    { label: t('transfers.row.details'), icon: dir.value === 'rtl' ? 'i-lucide-panel-left-open' : 'i-lucide-panel-right-open', onSelect: () => emit('open') },
     { label: t('transfers.row.copyLink'), icon: 'i-lucide-copy', onSelect: () => emit('copy') },
   ],
   [
@@ -163,7 +166,7 @@ function onClick(event: MouseEvent): void {
     </div>
     <div class="row__main">
       <div class="row__title">
-        <UTooltip :text="`${name} · ${job.reference}`">
+        <UTooltip :text="inLine(name, job.reference)">
           <button type="button" class="row__name" @click="emit('open')">{{ middleTruncate(name) }}</button>
         </UTooltip>
         <UTooltip :text="way.label">
@@ -183,7 +186,7 @@ function onClick(event: MouseEvent): void {
             <UTooltip :text="absoluteTime(completed)">
               <time :datetime="job.completed ?? undefined" tabindex="0">{{ relativeTime(completed, now) }}</time>
             </UTooltip>
-            · <span class="numeric">{{ job.destination }}</span>
+            · <bdi class="numeric">{{ job.destination }}</bdi>
           </template>
         </p>
         <ProgressLine v-if="bar" class="row__bar" :value="barValue" :state="bar" :label="name" />
@@ -217,7 +220,8 @@ function onClick(event: MouseEvent): void {
   align-items: center;
   gap: var(--space-3);
   min-height: var(--row-height);
-  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  padding-block: var(--space-3);
+  padding-inline: 0 var(--space-3);
   border-bottom: var(--line-thin) solid var(--color-list-rule);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
@@ -292,7 +296,7 @@ function onClick(event: MouseEvent): void {
   color: var(--color-text);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
-  text-align: left;
+  text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
@@ -332,10 +336,10 @@ function onClick(event: MouseEvent): void {
   font-family: var(--font-heading);
   font-size: var(--text-xl);
   line-height: 1;
-  text-align: right;
+  text-align: end;
 }
 .row__percent {
-  margin-left: var(--space-px);
+  margin-inline-start: var(--space-px);
   color: var(--color-text-subtle);
   font-size: var(--text-xs);
 }
