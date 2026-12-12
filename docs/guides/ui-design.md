@@ -14,6 +14,7 @@ The guidelines and the mockup above are where the web UI's design started; the w
   - `styles/tokens.css` has what every design shares: the type scale, spacing, layers, layout, lines and the sizes of small things.
   - Stylelint, in `npm run check`, fails on a colour, a length or a duration written in a component instead of a token.
   - The Kufic ledger's values (`designs/kufic`): parchment pages and lighter sheets, lapis ink, one copper accent, and status colours apart from it (malachite, ochre, carmine, lapis blue), every pair at AA contrast or better. In dark, raised surfaces are lighter than the page.
+  - Plain's values (`designs/plain`): neutral greys, one blue accent, the system's own fonts, a side bar as light as the page in light, no ornaments and round markers, every pair at AA contrast or better; it has no stylesheet or parts of its own, so it shows every part as it is by default.
   - The design is `data-design` on `<html>`, `kufic` until designs can be chosen; dark is the class `dark` on it.
 - **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled. Buttons are chosen by role (`AppButton`: primary, secondary, quiet, danger, danger-quiet, link) and dialogs by size (`AppDialog`: small for a question or a confirmation, large for a form, wide for a catalog), as §4.1's variants are, so the same role looks the same everywhere.
 - **The layout** is Nuxt UI's dashboard, as a ledger:

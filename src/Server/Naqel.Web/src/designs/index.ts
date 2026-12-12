@@ -1,5 +1,6 @@
 import { computed, shallowRef, type Component } from 'vue'
 import { kufic } from './kufic'
+import { plain } from './plain'
 
 /**
  * The parts a design may draw itself, where its stylesheet can't (ADR-0026); every part has a default, which a design
@@ -19,7 +20,7 @@ export interface Design {
 }
 
 /** Every design, the first the one Naqel starts in. */
-export const designs: readonly Design[] = [kufic]
+export const designs: readonly Design[] = [kufic, plain]
 
 // The design shown: the one <html> names, as index.html set it
 const shown = shallowRef(designs.find((design) => design.id === document.documentElement.dataset.design) ?? designs[0]!)
