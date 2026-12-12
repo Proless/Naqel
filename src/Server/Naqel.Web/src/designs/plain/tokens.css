@@ -1,0 +1,140 @@
+/*
+ * Plain (ADR-0026): neutral greys, one blue accent, the system's own fonts, no ornaments and round markers; a side bar
+ * as light as the page in light, and as dark in dark. Status colours only for status. Its values for every token of
+ * the design contract (src/designs/contract.ts), in light and in dark.
+ */
+:root[data-design='plain'] {
+  /* Surfaces: a cool grey page, white sheets */
+  --color-surface-raised: #ffffff;
+  --color-surface-page: #f5f6f8;
+  --color-surface-muted: #eceef2;
+  --color-border: #dfe2e8;
+  --color-border-strong: #c3c8d1;
+  --color-text: #16181d;
+  --color-text-muted: #4a515e;
+  --color-text-subtle: #626977;
+
+  /* Accent: one blue */
+  --color-accent: #3451c6;
+  --color-accent-hover: #2b44a8;
+  --color-accent-strong: #2b44a8;
+  --color-accent-soft: #e7ecfb;
+  --color-on-accent: #ffffff;
+  --color-list-rule: rgba(22, 24, 29, 0.07);
+  --color-list-gutter: rgba(52, 81, 198, 0.35);
+
+  /* The side bar: as light as the sheets, a fine line beside it */
+  --color-nav: #ffffff;
+  --color-nav-raised: #eef0f4;
+  --color-nav-border: #e3e6eb;
+  --color-nav-text: #16181d;
+  --color-nav-muted: #5c6370;
+  --color-nav-accent: #3451c6;
+  --color-nav-ornament: transparent;
+  --color-page-ornament: transparent;
+
+  /* Status: only for status, always with a word or an icon */
+  --color-success: #1d7148;
+  --color-success-soft: #e2f1e8;
+  --color-warning: #85570a;
+  --color-warning-icon: #b7791f;
+  --color-warning-soft: #fbf0d9;
+  --color-warning-border: #ead08c;
+  --color-danger: #b0213a;
+  --color-danger-soft: #fbe5e9;
+  --color-info: #2a58c9;
+  --color-info-soft: #e4ebfa;
+
+  --color-tooltip-bg: #16181d;
+  --color-tooltip-text: #ffffff;
+  --color-overlay: rgba(15, 17, 21, 0.45);
+
+  /* Type: the system's own fonts, nothing to load */
+  --font-heading: system-ui, 'Segoe UI', 'Noto Sans', Ubuntu, Cantarell, sans-serif;
+  --font-body: system-ui, 'Segoe UI', 'Noto Sans', Ubuntu, Cantarell, sans-serif;
+  --font-numeric: ui-monospace, 'Cascadia Mono', 'DejaVu Sans Mono', Consolas, monospace;
+  --font-numeric-stretch: 100%;
+  --font-numeric-size: 0.9em;
+  --font-heading-word-spacing: normal;
+  --tracking-caps: 0.08em;
+  --tracking-heading: -0.01em;
+  --tracking-numeric: 0;
+  --tracking-nav: 0;
+  --tracking-label: 0.02em;
+  --tracking-wordmark: 0.2em;
+  --tracking-wordmark-compact: 0;
+
+  /* Radius: soft corners; shadows: light */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px rgba(16, 18, 24, 0.06);
+  --shadow-md: 0 1px 2px rgba(16, 18, 24, 0.05), 0 4px 12px -4px rgba(16, 18, 24, 0.1);
+  --shadow-lg: 0 16px 36px -12px rgba(16, 18, 24, 0.25);
+
+  /* No ornament: an empty tile, and the ornaments' colours transparent; markers are dots */
+  --ornament-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E");
+  --ornament-size: 1px;
+  --marker-shape: circle(50%);
+
+  /* Motion: quick and plain */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 100ms;
+  --duration-base: 160ms;
+  --duration-slow: 220ms;
+  --duration-reveal: 320ms;
+  --duration-turn: 2s;
+  --duration-glow: 1.6s;
+  --stagger: 30ms;
+  --reveal-offset: 4px;
+  --reveal-blur: 0px;
+}
+
+:root[data-design='plain'].dark {
+  --color-surface-raised: #171a20;
+  --color-surface-page: #0f1115;
+  --color-surface-muted: #20242c;
+  --color-border: #2a2f38;
+  --color-border-strong: #3b414d;
+  --color-text: #e8eaee;
+  --color-text-muted: #b3b9c3;
+  --color-text-subtle: #8d94a0;
+
+  --color-accent: #7c94f2;
+  --color-accent-hover: #98acf5;
+  --color-accent-strong: #98acf5;
+  --color-accent-soft: rgba(124, 148, 242, 0.16);
+  --color-on-accent: #0b1020;
+  --color-list-rule: rgba(232, 234, 238, 0.06);
+  --color-list-gutter: rgba(124, 148, 242, 0.35);
+
+  --color-nav: #13151a;
+  --color-nav-raised: #1d2027;
+  --color-nav-border: #262a32;
+  --color-nav-text: #e8eaee;
+  --color-nav-muted: #9aa1ad;
+  --color-nav-accent: #8ea3f4;
+  --color-nav-ornament: transparent;
+  --color-page-ornament: transparent;
+
+  --color-success: #5cc28c;
+  --color-success-soft: rgba(92, 194, 140, 0.14);
+  --color-warning: #e3b341;
+  --color-warning-icon: #e3b341;
+  --color-warning-soft: rgba(227, 179, 65, 0.12);
+  --color-warning-border: rgba(227, 179, 65, 0.4);
+  --color-danger: #f2708c;
+  --color-danger-soft: rgba(242, 112, 140, 0.14);
+  --color-info: #82a6f5;
+  --color-info-soft: rgba(130, 166, 245, 0.14);
+
+  --color-tooltip-bg: #e8eaee;
+  --color-tooltip-text: #0f1115;
+  --color-overlay: rgba(0, 0, 0, 0.6);
+
+  --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 1px 0 rgba(0, 0, 0, 0.35), 0 6px 16px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+}
