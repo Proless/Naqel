@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { galleryJobs } from './jobs'
-import { screenshots, servers, settled } from './servers'
+import { screenshots, servers, settled, showIn } from './servers'
 
 test.use({ baseURL: servers.open })
 
-// The list is the server's own route, answered here with a row in every state, so they can be seen side by side
-for (const theme of ['light', 'dark'] as const) {
-  test(`a row in every state, in ${theme}`, async ({ page }) => {
+// The list is the server's own route, answered here with a row in every state, so they can be seen side by side, in
+// every design and both schemes (ADR-0026)
+const looks = (['kufic', 'plain'] as const).flatMap((design) => (['light', 'dark'] as const).map((theme) => [design, theme] as const))
+for (const [design, theme] of looks) {
+  test(`a row in every state, in ${design}, ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
+    await showIn(page, design)
     await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs }))
     await page.goto('/transfers')
 
@@ -32,6 +35,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('states').getByRole('tab', { name: /Failed\s*1/ })).toBeVisible()
 
     await settled(page)
-    await page.screenshot({ path: `${screenshots}/states-${theme}.png`, fullPage: true })
+    await expect(page.locator('html')).toHaveAttribute('data-design', design)
+    await page.screenshot({ path: `${screenshots}/states-${design}-${theme}.png`, fullPage: true })
   })
 }

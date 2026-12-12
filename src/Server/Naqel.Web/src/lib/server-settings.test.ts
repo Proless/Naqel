@@ -8,6 +8,8 @@ const settings: NaqelSettings = {
   defaultDestination: null,
   handOverToEngines: true,
   pluginSources: ['/app/feed', 'https://api.nuget.org/v3/index.json'],
+  design: 'kufic',
+  scheme: 'System',
 }
 
 describe("Naqel's settings", () => {

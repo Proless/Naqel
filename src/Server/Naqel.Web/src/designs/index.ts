@@ -16,6 +16,10 @@ export interface Design {
   /** Its folder's name, and data-design on <html> while it's shown */
   id: string
   name: string
+  /** What it looks like, in a few words, beside its name where it's chosen */
+  description: string
+  /** Its page, side bar and accent in light, as swatches where it's chosen: colours, as the tokens.css has them */
+  swatches: readonly [page: string, nav: string, accent: string]
   parts?: Partial<DesignParts>
 }
 

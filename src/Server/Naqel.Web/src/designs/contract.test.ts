@@ -43,3 +43,14 @@ describe('the designs', () => {
     for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]*$/)
   })
 })
+
+describe("the designs' swatches", () => {
+  it('are their own page, side bar and accent in light', () => {
+    for (const design of designs) {
+      const css = readFileSync(join(__dirname, design.id, 'tokens.css'), 'utf8')
+      const light = css.slice(0, css.indexOf('.dark {'))
+      const value = (token: string) => new RegExp(`${token}:\\s*([^;]+);`).exec(light)?.[1]?.trim()
+      expect(design.swatches, design.id).toEqual([value('--color-surface-page'), value('--color-nav'), value('--color-accent')])
+    }
+  })
+})

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import Wordmark from './Wordmark.vue'
-import { useTheme } from '../../composables/useTheme'
+import { useAppearance } from '../../composables/useAppearance'
 import { rate } from '../../lib/format'
 import { useServer } from '../../stores/server'
 import { useTransfers } from '../../stores/transfers'
@@ -11,7 +11,8 @@ import { useTransfers } from '../../stores/transfers'
 // the connection, the theme and signing out. A design decorates it as part-header.
 const server = useServer()
 const transfers = useTransfers()
-const { isDark, toggle } = useTheme()
+// Light or dark here changes it everywhere, as it's one of Naqel's settings
+const { isDark, ready, toggle } = useAppearance()
 
 const connection = computed(() => {
   switch (server.status) {
@@ -52,6 +53,7 @@ const connection = computed(() => {
           :icon="isDark ? 'i-lucide-sun' : 'i-lucide-moon'"
           :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
           data-testid="theme"
+          :disabled="!ready"
           @click="toggle()"
         />
       </UTooltip>

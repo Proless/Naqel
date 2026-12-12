@@ -222,14 +222,14 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-05 | It must answer plugins' questions. | Must | Done | e2e `actions.spec.ts` |
 | FR-WEB-06 | It must manage locations, plugins, accounts and settings. | Must | Done | e2e `locations.spec.ts`, `plugins.spec.ts`, `accounts.spec.ts`, `settings.spec.ts`; `locations.test.ts`, `plugins.test.ts`, `settings.test.ts`, `server-settings.test.ts` |
 | FR-WEB-07 | It must manage the server's password and API keys. | Must | Done | e2e `password.spec.ts`, `settings.spec.ts` |
-| FR-WEB-08 | It should work on a phone's screen, in light and dark, following the system until the user picks a theme. | Should | Done | e2e `transfers.spec.ts` (phone, theme) |
+| FR-WEB-08 | It should work on a phone's screen, in light and dark, following the system until light or dark is chosen. | Should | Done | e2e `transfers.spec.ts` (phone, light or dark) |
 | FR-WEB-09 | It should tell the user when a download finishes or fails, with a way to see it; failures stay until dismissed. | Should | Done | e2e `transfers.spec.ts` |
 | FR-WEB-10 | Its page title should show the section, and while downloads run, how many and how far. | Should | Done | e2e `transfers.spec.ts`, `gallery.spec.ts` |
 | FR-WEB-11 | It should show transfers in every direction in one list, filtered on the page by state, direction and location, and start downloads of links, uploads of files and copies between locations from one *New* action. | Should | Done | `jobs.test.ts`, `files.test.ts`, `NaqelContractTests`, `HostTests` (picking files); e2e `actions.spec.ts`, `transfers.spec.ts` |
 | FR-WEB-12 | It should group its sections in a side bar (the transfers; managing locations, plugins, accounts and access; the settings and About at its foot), and let what's missing, such as a location or a plugin, be made where it's needed, without going to its page first. | Should | Done | e2e `navigation.spec.ts`, `plugins.spec.ts`, `desktop.spec.ts`; `plugins.test.ts` |
 | FR-WEB-13 | It should say what Naqel is: its version, whether it's the desktop app or a server, links to the project, and the open-source libraries it's built on with their licences. | Should | Done | e2e `navigation.spec.ts`, `desktop.spec.ts`; `about.test.ts` |
 | FR-WEB-14 | It should show an overview of every transfer from every engine, and a page per engine with its transfers and what's particular to it. | Should | Done | e2e `engines.spec.ts`, `navigation.spec.ts`; `facts.test.ts` |
-| FR-WEB-15 | It should offer designs to choose from, each in light and dark, chosen once for every browser and the desktop app's window. | Should | Planned (phase 11) | — |
+| FR-WEB-15 | It should offer designs to choose from, each in light and dark, chosen once for every browser and the desktop app's window. | Should | Done | e2e `settings.spec.ts` (the appearance), `gallery.spec.ts`, `transfers.spec.ts`; `contract.test.ts`, `parts.test.ts`, `appearance.test.ts`, `roles.test.ts`; `NaqelContractTests` |
 
 ### 3.11 Engines and later apps
 

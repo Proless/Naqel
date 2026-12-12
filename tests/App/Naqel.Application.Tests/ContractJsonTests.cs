@@ -79,7 +79,7 @@ public sealed class ContractJsonTests
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
             new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [EngineFact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
-            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = ["feed"] } }
+            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = ["feed"], Design = "plain", Scheme = ColorScheme.Dark } }
         ];
 
         var back = events.Select(RoundTrip).ToList();
@@ -94,6 +94,8 @@ public sealed class ContractJsonTests
         Assert.Equal([1, 2, 3], asked.Request.Image.ToArray());
         Assert.Equal("job-1", asked.Request.JobId);
         Assert.Equal(["feed"], Assert.IsType<SettingsChanged>(back[9]).Settings.PluginSources);
+        Assert.Equal(("plain", ColorScheme.Dark), (Assert.IsType<SettingsChanged>(back[9]).Settings.Design, Assert.IsType<SettingsChanged>(back[9]).Settings.Scheme));
+        Assert.Contains("\"scheme\":\"Dark\"", JsonSerializer.Serialize(events[9], NaqelJson.Options), StringComparison.Ordinal);
         Assert.Contains("\"type\":\"job\"", JsonSerializer.Serialize(events[0], NaqelJson.Options), StringComparison.Ordinal);
         Assert.Equal(1_500, Assert.Single(Assert.Single(Assert.IsType<EnginesProgressed>(back[8]).Engines).Facts).Number);
     }

@@ -8,4 +8,10 @@ import './design.css'
 import type { Design } from '../index'
 import Wordmark from './Wordmark.vue'
 
-export const kufic: Design = { id: 'kufic', name: 'Kufic ledger', parts: { wordmark: Wordmark } }
+export const kufic: Design = {
+  id: 'kufic',
+  name: 'Kufic ledger',
+  description: 'Parchment, lapis and copper, with Kufi titles and a girih pattern.',
+  swatches: ['#f1eadb', '#17204a', '#a64b22'],
+  parts: { wordmark: Wordmark },
+}

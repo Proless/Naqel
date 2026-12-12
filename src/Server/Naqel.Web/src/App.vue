@@ -2,10 +2,10 @@
 import { useRoute } from 'vue-router'
 import AppShell from './components/layout/AppShell.vue'
 import { usePageTitle } from './composables/usePageTitle'
-import { useTheme } from './composables/useTheme'
+import { applyAppearance } from './composables/useAppearance'
 
 const route = useRoute()
-useTheme()
+applyAppearance()
 usePageTitle()
 </script>
 

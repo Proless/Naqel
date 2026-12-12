@@ -139,3 +139,8 @@
     box-shadow: 0 0 0 var(--glow-width) color-mix(in srgb, var(--color-accent) 8%, transparent);
   }
 }
+
+/* A chapter of settings: its sheet headed by a rule in ink */
+:root[data-design='kufic'] .part-section-card {
+  border-top: var(--line-medium) solid var(--color-text);
+}

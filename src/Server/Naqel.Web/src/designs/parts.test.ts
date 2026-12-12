@@ -4,7 +4,7 @@ import { designs, showDesign, useDesign, useDesignPart } from './index'
 import Wordmark from './kufic/Wordmark.vue'
 
 const fallback = defineComponent({ name: 'Fallback', render: () => null })
-const plain = { id: 'plain-test', name: 'Plain' }
+const plain = { id: 'plain-test', name: 'Plain', description: '', swatches: ['', '', ''] } as const
 
 afterEach(() => showDesign(designs[0]!))
 

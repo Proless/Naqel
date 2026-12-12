@@ -3,4 +3,9 @@
 import './tokens.css'
 import type { Design } from '../index'
 
-export const plain: Design = { id: 'plain', name: 'Plain' }
+export const plain: Design = {
+  id: 'plain',
+  name: 'Plain',
+  description: "Neutral greys and one blue, in your system's own fonts, without ornaments.",
+  swatches: ['#f5f6f8', '#ffffff', '#3451c6'],
+}

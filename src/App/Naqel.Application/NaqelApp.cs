@@ -215,6 +215,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "handOverToEngines", settings.HandOverToEngines ? "true" : "false", secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources), secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "design", settings.Design, secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "scheme", settings.Scheme.ToString(), secret: false, cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
             if (!_settings.PluginSources.SequenceEqual(settings.PluginSources, StringComparer.Ordinal))
@@ -337,6 +339,14 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         if (values.TryGetValue("pluginSources", out var sources) && JsonSerializer.Deserialize<List<string>>(sources) is { } list)
         {
             settings = settings with { PluginSources = list };
+        }
+        if (values.TryGetValue("design", out var design) && SettingsOperations.IsDesignId(design))
+        {
+            settings = settings with { Design = design };
+        }
+        if (values.TryGetValue("scheme", out var scheme) && Enum.TryParse<ColorScheme>(scheme, out var colorScheme) && Enum.IsDefined(colorScheme))
+        {
+            settings = settings with { Scheme = colorScheme };
         }
         return settings;
     }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// A group of settings as a chapter (ADR-0025): its number and title in Kufi, and what it's about, on the left; a sheet
-// with its fields on the right; stacked on smaller screens. The chapters of a page number themselves.
+// A group of settings as a chapter: its number and title, and what it's about, on the left; a sheet with its fields on
+// the right; stacked on smaller screens. The chapters of a page number themselves. A design decorates its sheet as
+// part-section-card.
 defineProps<{ title: string; description?: string; id?: string }>()
 </script>
 
@@ -10,7 +11,7 @@ defineProps<{ title: string; description?: string; id?: string }>()
       <h2 :id="id ? `${id}-title` : undefined" class="section__title">{{ title }}</h2>
       <p v-if="description" class="section__description">{{ description }}</p>
     </div>
-    <div class="section__card"><slot /></div>
+    <div class="section__card part-section-card"><slot /></div>
   </section>
 </template>
 
@@ -58,7 +59,6 @@ defineProps<{ title: string; description?: string; id?: string }>()
   gap: var(--space-4);
   padding: var(--space-6);
   border: var(--line-thin) solid var(--color-border);
-  border-top: var(--line-medium) solid var(--color-text);
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-md);
