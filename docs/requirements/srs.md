@@ -107,8 +107,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LIB-07 | Uploads through sessions, such as Drive's or tus, should continue from what the server acknowledged (`ChunkedUploadTarget`). | Should | Done | `Naqel.Core.Tests` (Http) |
 | FR-LIB-08 | Drive-like storages should be one contract (`IStorage`) with ids and paths, and generic resolvers. | Should | Done | `Naqel.Core.Tests` (Storage) |
 | FR-LIB-09 | The speed limit and the number of connections should change while a transfer runs. | Should | Done | `Naqel.Core.Tests` (Transfers) |
-| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 11) | — |
-| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | Planned (phase 12) | — |
+| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 12) | — |
+| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | Planned (phase 13) | — |
 
 ### 3.2 Jobs and the queue
 
@@ -202,7 +202,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-SRV-09 | The events must accept an API key as `access_token` for browsers. | Should | Done | `AccessTests` |
 | FR-SRV-10 | The server must be available as a Docker image for linux/amd64 and linux/arm64 ([ADR-0013](../adr/0013-docker-image-for-linux.md)). | Must | Done | `smoke-test.sh`; CI |
 | FR-SRV-12 | An app with an API key must get links that sign a browser in once, within a minute, so its key never reaches a page ([ADR-0020](../adr/0020-desktop-connections-to-a-server.md)). | Must | Done | `AccessTests`, `DesktopServerTests` |
-| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 11): designed with the first plugin that signs in this way | — |
+| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 12): designed with the first plugin that signs in this way | — |
 
 ### 3.9 Client
 
@@ -229,6 +229,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-12 | It should group its sections in a side bar (the transfers; managing locations, plugins, accounts and access; the settings and About at its foot), and let what's missing, such as a location or a plugin, be made where it's needed, without going to its page first. | Should | Done | e2e `navigation.spec.ts`, `plugins.spec.ts`, `desktop.spec.ts`; `plugins.test.ts` |
 | FR-WEB-13 | It should say what Naqel is: its version, whether it's the desktop app or a server, links to the project, and the open-source libraries it's built on with their licences. | Should | Done | e2e `navigation.spec.ts`, `desktop.spec.ts`; `about.test.ts` |
 | FR-WEB-14 | It should show an overview of every transfer from every engine, and a page per engine with its transfers and what's particular to it. | Should | Done | e2e `engines.spec.ts`, `navigation.spec.ts`; `facts.test.ts` |
+| FR-WEB-15 | It should offer designs to choose from, each in light and dark, chosen once for every browser and the desktop app's window. | Should | Planned (phase 11) | — |
 
 ### 3.11 Engines and later apps
 
@@ -241,8 +242,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ENG-05 | DHT, port forwarding (UPnP, NAT-PMP) and local peer discovery should be on, each a setting that can turn it off. | Should | Done | `BitTorrentPluginTests` |
 | FR-ENG-06 | The engines must be listed through the API, each with its title, what it can do and the plugin it comes from, with an event when they change. | Must | Done | `NaqelContractTests` (in-process and through `Naqel.Client`), `ContractJsonTests`, `ServerTests` |
 | FR-ENG-07 | Engines should say what matters about themselves and each job as facts the UIs show without code of their own, such as a torrent's peers and ratio, live ([ADR-0024](../adr/0024-a-page-per-engine-with-facts-as-data.md)). | Should | Done | `NaqelContractTests`, `ContractJsonTests`, `DatabaseTests`, `BitTorrentPluginTests` |
-| FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 13) | — |
-| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 12) | — |
+| FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 14) | — |
+| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 13) | — |
 
 ## 4. External interfaces
 

@@ -3,7 +3,7 @@
 - **Date:** 2026-12-01
 - **Status:** decided on 2026-12-01: option A and Nuxt UI, accepted as [ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md) and [ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)
 
-Naqel has two UIs today: the desktop app's, native with Avalonia 12, Semi.Avalonia and Ursa over the view models in `Naqel.Presentation` ([ADR-0008](../adr/0008-avalonia-desktop-with-framework-free-view-models.md)), and the server's web UI, Vue with components of its own on Reka UI ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)). [ADR-0004](../adr/0004-one-app-two-implementations.md) shares all logic below the UIs but writes the UIs twice, and an Android app (phase 13) would be a third.
+Naqel has two UIs today: the desktop app's, native with Avalonia 12, Semi.Avalonia and Ursa over the view models in `Naqel.Presentation` ([ADR-0008](../adr/0008-avalonia-desktop-with-framework-free-view-models.md)), and the server's web UI, Vue with components of its own on Reka UI ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)). [ADR-0004](../adr/0004-one-app-two-implementations.md) shares all logic below the UIs but writes the UIs twice, and an Android app (phase 14) would be a third.
 
 This re-evaluates both, weighed as decided: **one UI for both apps** first, then **less code to maintain**, then **ecosystem and longevity**. How closely each can follow [the design guidelines](../guides/ui-design.md) and how native the desktop feels weren't asked to weigh, and are noted only where they decide something.
 
@@ -78,7 +78,7 @@ With one UI carrying everything, its component library weighs more. ADR-0017 bui
 2. **The desktop host:** the desktop app serves `Naqel.Server`'s API and events on the loopback address, with local files allowed, a random port and a key only its window gets, and only `127.0.0.1` accepted as the host.
 3. **The window:** an Avalonia window with `Avalonia.Controls.WebView` showing the web UI; the bridge for picking folders and for links from a second start; the tray, notifications (from the host's own subscription to the events), autostart and link handling as they are.
 4. **Remove** `Naqel.Presentation`, the Avalonia views and their tests; the desktop's tests become the host's and the bridge's, while the UI's are the browser tests.
-5. **Phase 8** becomes the window pointed at a server, with the server's key kept in the OS's secure storage; **phase 13** starts from the web UI installable on a phone.
+5. **Phase 8** becomes the window pointed at a server, with the server's key kept in the OS's secure storage; **phase 14** starts from the web UI installable on a phone.
 
 Each is a pull request of its own; the desktop app keeps working throughout, as its native UI goes only in step 4.
 

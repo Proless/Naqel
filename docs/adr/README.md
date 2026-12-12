@@ -47,3 +47,4 @@ The first ones record decisions made before ADRs were kept, as the [architecture
 | [0023](0023-bittorrent-engine-on-monotorrent-3.md) | The BitTorrent engine: MonoTorrent 3.0, folder locations only, seeding to a ratio of 1 | Accepted |
 | [0024](0024-a-page-per-engine-with-facts-as-data.md) | A page per engine, with the facts each engine gives as data | Accepted |
 | [0025](0025-kufic-ledger-look-for-the-web-ui.md) | The web UI looks like a Kufic ledger: parchment, lapis and copper, Kufi titles, a lapis spine and the transfers as a ledger | Accepted |
+| [0026](0026-designs-for-the-web-ui.md) | The web UI has designs to choose from, each in light and dark, built from tokens and CSS on shared components | Accepted |
