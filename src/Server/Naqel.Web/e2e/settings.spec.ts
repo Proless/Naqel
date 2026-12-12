@@ -119,9 +119,10 @@ test.describe('the language', () => {
   test("is the browser's until one is chosen, which every browser then speaks", async ({ page, browser, request }) => {
     await page.goto('/settings')
     const field = page.getByTestId('language')
-    // German isn't spoken yet, so a German browser gets English
-    await expect(field.getByRole('combobox')).toHaveText('As the browser (English)')
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    // A German browser gets German
+    await expect(field.getByRole('combobox')).toHaveText('Wie der Browser (Deutsch)')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen')
 
     await field.getByRole('combobox').click()
     await page.getByRole('option', { name: 'English', exact: true }).click()
@@ -180,23 +181,27 @@ test.describe('in Arabic', () => {
     await page.goto('/settings')
     await expect(page.getByTestId('language').getByRole('combobox')).toHaveText('حسب المتصفح (\u2068العربية\u2069)')
   })
+})
 
+// Every page on a phone, in every design and every language but English (whose are above): German's long words and
+// Arabic's right to left both fit without scrolling sideways (NFR-USA-07, NFR-USA-08)
+for (const [language, locale, dir] of [['arabic', 'ar-EG', 'rtl'], ['german', 'de-DE', 'ltr']] as const) {
   for (const design of ['kufic', 'plain']) {
-    test.describe(`on a phone, in ${design}`, () => {
-      test.use({ viewport: { width: 375, height: 812 } })
+    test.describe(`on a phone, in ${language}, in ${design}`, () => {
+      test.use({ baseURL: servers.open, locale, viewport: { width: 375, height: 812 } })
 
       for (const section of ['transfers', 'locations', 'plugins', 'accounts', 'access', 'settings', 'about']) {
         test(`${section} fits without scrolling sideways`, async ({ page }) => {
           await showIn(page, design)
           await page.goto(`/${section}`)
-          await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+          await expect(page.locator('html')).toHaveAttribute('dir', dir)
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
           await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
           await settled(page)
-          await page.screenshot({ path: `${screenshots}/arabic-${design}-phone-${section}.png`, fullPage: true })
+          await page.screenshot({ path: `${screenshots}/${language}-${design}-phone-${section}.png`, fullPage: true })
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
         })
       }
     })
   }
-})
+}

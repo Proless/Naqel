@@ -65,3 +65,27 @@ for (const design of ['kufic', 'plain'] as const) {
     await page.close()
   })
 }
+
+// And in German, whose words are long: a row's state, its line and the toolbar still fit
+for (const design of ['kufic', 'plain'] as const) {
+  test(`a row in every state, in German, in ${design}`, async ({ browser }) => {
+    const page = await browser.newPage({ locale: 'de-DE', baseURL: servers.open })
+    await showIn(page, design)
+    const jobs = galleryJobs()
+    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
+    await page.goto('/transfers')
+
+    await expect(page.locator('[data-job]')).toHaveCount(jobs.length)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+    const row = (id: string) => page.locator(`[data-job="${id}"]`)
+    await expect(row('g1')).toContainText('1,2 GB von 5,8 GB · 12,4 MB/s · noch 6 Min. 10 Sek.')
+    await expect(row('g4')).toContainText('Wartet in der Warteschlange · 820 MB')
+    await expect(row('g5')).toContainText('Benötigt Aufmerksamkeit')
+    await expect(page.getByTestId('activity')).toContainText('5 laufen · 46,8 MB/s')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/states-${design}-german.png`, fullPage: true })
+    await page.close()
+  })
+}
