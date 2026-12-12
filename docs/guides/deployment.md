@@ -9,7 +9,7 @@ Each release publishes the image to GitHub's container registry as `ghcr.io/prol
 ```bash
 docker run -d --name naqel --restart unless-stopped -p 8080:8080 \
   -v naqel-data:/data -v /srv/downloads:/downloads \
-  -e NAQEL_PASSWORD='a long password' ghcr.io/proless/naqel:0.1.0-preview
+  -e NAQEL_PASSWORD='a long password' ghcr.io/proless/naqel:0.1.1-preview
 ```
 
 To run what's on `main` instead, build the image from the repository's root with `docker build -f deploy/docker/Dockerfile -t naqel .` and run `naqel`.

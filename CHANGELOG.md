@@ -2,6 +2,10 @@
 
 All notable changes to the Naqel packages. The packages are released together and share one version.
 
+## 0.1.1-preview - 2026-12-12
+
+No changes to the packages: released with the app's second preview, whose changes are in the web UI.
+
 ## 0.1.0-preview - 2026-12-07
 
 The first release: transfers from a source to a target through one shared engine, for files, streams and HTTP. The API may still change before 1.0.
