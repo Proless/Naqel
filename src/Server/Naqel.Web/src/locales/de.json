@@ -1,0 +1,748 @@
+{
+  "app": {
+    "name": "Naqel"
+  },
+  "title": {
+    "section": "{section} – Naqel",
+    "running": "({running, number}) Naqel",
+    "runningShare": "({running, number}) Naqel – {share, number, ::percent}"
+  },
+  "nav": {
+    "sections": "Bereiche",
+    "more": "Mehr",
+    "main": "Start",
+    "management": "Verwaltung",
+    "naqel": "Naqel",
+    "transfers": "Übertragungen",
+    "locations": "Speicherorte",
+    "plugins": "Plugins",
+    "accounts": "Konten",
+    "access": "Zugriff",
+    "settings": "Einstellungen",
+    "about": "Über",
+    "signIn": "Anmelden"
+  },
+  "header": {
+    "running": "{count, plural, other {laufen}}",
+    "connected": "Verbunden",
+    "connecting": "Verbinden…",
+    "reconnecting": "Erneut verbinden…",
+    "toLight": "Zum hellen Modus wechseln",
+    "toDark": "Zum dunklen Modus wechseln",
+    "signOut": "Abmelden"
+  },
+  "signIn": {
+    "title": "Anmelden",
+    "text": "Dieser Server hat ein Passwort.",
+    "password": "Passwort",
+    "submit": "Anmelden",
+    "wrong": "Das ist nicht das Passwort des Servers.",
+    "tooMany": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es dann erneut.",
+    "desktopTitle": "Naqel über sein Fenster öffnen",
+    "desktopText": "Dies ist die eigene Seite der Naqel-Desktop-App, nur für ihr Fenster. Öffnen Sie Naqel über sein Symbol im Infobereich, oder starten Sie es neu.",
+    "empty": "Geben Sie das Passwort des Servers ein."
+  },
+  "common": {
+    "cancel": "Abbrechen",
+    "tryAgain": "Erneut versuchen",
+    "listFailed": "{what} konnten nicht aufgelistet werden",
+    "loading": "{what}, wird geladen"
+  },
+  "states": {
+    "Queued": "In der Warteschlange",
+    "Preparing": "Wird vorbereitet",
+    "Checking": "Wird geprüft",
+    "Transferring": "Wird übertragen",
+    "NeedsAttention": "Benötigt Aufmerksamkeit",
+    "Paused": "Pausiert",
+    "Finishing": "Wird abgeschlossen",
+    "Seeding": "Wird geteilt",
+    "Completed": "Abgeschlossen",
+    "Failed": "Fehlgeschlagen"
+  },
+  "directions": {
+    "download": "Download",
+    "upload": "Upload",
+    "copy": "Kopie"
+  },
+  "duration": {
+    "hours": "{hours, number} Std. {minutes, number} Min.",
+    "minutes": "{minutes, number} Min. {seconds, number} Sek.",
+    "seconds": "{seconds, number} Sek.",
+    "left": "noch {duration}"
+  },
+  "designs": {
+    "kufic": {
+      "name": "Kufisches Kontobuch",
+      "description": "Pergament, Lapislazuli und Kupfer, mit kufischen Titeln und einem Girih-Muster."
+    },
+    "plain": {
+      "name": "Schlicht",
+      "description": "Neutrale Grautöne und ein Blau, in den Schriften Ihres Systems, ohne Ornamente."
+    }
+  },
+  "units": {
+    "B": "{value, number, ::.#} B",
+    "KB": "{value, number, ::.#} kB",
+    "MB": "{value, number, ::.#} MB",
+    "GB": "{value, number, ::.#} GB",
+    "TB": "{value, number, ::.#} TB",
+    "perSecond": "{size}/s"
+  },
+  "appearance": {
+    "design": "Design",
+    "scheme": "Hell oder dunkel",
+    "system": "Wie das System",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "loading": "Darstellung wird geladen",
+    "failed": "Konnte nicht geändert werden"
+  },
+  "transfers": {
+    "new": "Neu",
+    "count": "{count, plural, one {# Übertragung} other {# Übertragungen}} · {size} insgesamt",
+    "aboutEngine": "Über die Engine",
+    "show": "Anzeigen",
+    "byState": "Nach Status",
+    "direction": "Richtung",
+    "location": "Speicherort",
+    "filters": {
+      "all": "Alle",
+      "active": "Aktiv",
+      "completed": "Abgeschlossen",
+      "failed": "Fehlgeschlagen"
+    },
+    "directions": {
+      "any": "Jede Richtung",
+      "download": "Downloads",
+      "upload": "Uploads",
+      "copy": "Kopien"
+    },
+    "everyLocation": "Jeder Speicherort",
+    "empty": {
+      "all": {
+        "title": "Noch keine Übertragungen",
+        "description": "Fügen Sie oben einen Link ein, um ihn herunterzuladen, oder starten Sie eine Übertragung mit „Neu“."
+      },
+      "active": {
+        "title": "Nichts in Bewegung",
+        "description": "Übertragungen, die warten, laufen oder pausiert sind, erscheinen hier."
+      },
+      "completed": {
+        "title": "Noch nichts abgeschlossen",
+        "description": "Abgeschlossene Übertragungen erscheinen hier."
+      },
+      "failed": {
+        "title": "Nichts ist fehlgeschlagen",
+        "description": "Fehlgeschlagene Übertragungen erscheinen hier, mit dem Grund."
+      },
+      "search": {
+        "title": "Keine Treffer",
+        "description": "Keine Übertragung hier hat „{search}“ in ihrem Namen oder Link."
+      },
+      "narrowed": {
+        "title": "Hier ist nichts",
+        "description": "Keine Übertragung in dieser Richtung betrifft diesen Speicherort.",
+        "action": "Alle Übertragungen anzeigen"
+      }
+    },
+    "failed": {
+      "pause": "Pausieren fehlgeschlagen",
+      "resume": "Fortsetzen fehlgeschlagen",
+      "remove": "Entfernen fehlgeschlagen",
+      "copy": "Link konnte nicht kopiert werden"
+    },
+    "linkCopied": "Link kopiert",
+    "row": {
+      "queued": "Wartet in der Warteschlange",
+      "working": "{state}…",
+      "sizeOf": "{transferred} von {total}",
+      "asking": "Wartet auf die Antwort auf eine Frage",
+      "pausedAt": "Pausiert bei {size}",
+      "pausedAtShare": "Pausiert bei {share, number, ::percent}",
+      "finishing": "Wird abgeschlossen…",
+      "seeding": "Wird geteilt",
+      "failedWithoutWhy": "Ohne Angabe eines Grundes fehlgeschlagen",
+      "completed": "abgeschlossen",
+      "done": "Fertig",
+      "select": "{name} auswählen",
+      "more": "Mehr zu {name}",
+      "answer": "Frage beantworten",
+      "pause": "Pausieren",
+      "retry": "Erneut versuchen",
+      "resume": "Fortsetzen",
+      "details": "Details",
+      "copyLink": "Link kopieren",
+      "remove": "Aus der Liste entfernen",
+      "removeAndDelete": "Entfernen und Dateien löschen"
+    },
+    "details": {
+      "limitsChanged": "Begrenzungen geändert",
+      "labelsSaved": "Labels gespeichert",
+      "failed": "Das hat nicht geklappt",
+      "errorKind": "{kind}",
+      "errorKindTransient": "{kind}, vergeht vielleicht bei einem neuen Versuch",
+      "handOverProblem": "Konnte nicht fortgesetzt werden",
+      "direction": "Richtung",
+      "from": "Von",
+      "to": "Nach",
+      "added": "Hinzugefügt",
+      "completed": "Abgeschlossen",
+      "engine": "Engine",
+      "copyLink": "Link kopieren",
+      "continuedAs": "Fortgesetzt als",
+      "continues": "Setzt fort",
+      "removed": "Eine entfernte Übertragung",
+      "limits": "Begrenzungen",
+      "speedLimit": "Geschwindigkeitsbegrenzung",
+      "speedHelp": "kB/s; leer für keine",
+      "none": "Keine",
+      "connections": "Verbindungen",
+      "connectionsHelp": "Leer für die Einstellung",
+      "default": "Standard",
+      "applyLimits": "Begrenzungen anwenden",
+      "labels": "Labels",
+      "addLabel": "Label hinzufügen",
+      "save": "Speichern",
+      "files": "{count, plural, one {Datei} other {# Dateien}}",
+      "parts": "Teile von {name}",
+      "part": "Teil {number, number}: {from} · {state} · {transferred}",
+      "partTo": "Teil {number, number}: {from} bis {to} · {state} · {transferred}",
+      "pause": "Pausieren",
+      "retry": "Erneut versuchen",
+      "resume": "Fortsetzen",
+      "remove": "Entfernen"
+    },
+    "uploadLink": {
+      "empty": "Geben Sie den Link ein, zu dem hochgeladen wird.",
+      "notALink": "„{text}“ ist kein Link.",
+      "notHere": "Wählen Sie stattdessen oben den Speicherort oder den Ordner.",
+      "noServer": "„{text}“ enthält keinen Server."
+    },
+    "sorts": {
+      "newest": "Neueste zuerst",
+      "oldest": "Älteste zuerst",
+      "name": "Name",
+      "size": "Größe",
+      "progress": "Fortschritt"
+    },
+    "adding": {
+      "title": "Neue Übertragung",
+      "linksDescription": "Links einfügen oder ablegen, einer pro Zeile.",
+      "filesDescription": "Dateien und Ordner auswählen, und wohin sie gehen.",
+      "what": "Was übertragen wird",
+      "links": "Links",
+      "files": "Dateien",
+      "linkCount": "{count, plural, one {# Link} other {# Links}}",
+      "saveTo": "Speichern in",
+      "chooseFolderOrLocation": "Ordner oder Speicherort wählen",
+      "chooseLocation": "Speicherort wählen",
+      "from": "Von",
+      "chooseFrom": "Wählen, wo sie liegen",
+      "picked": "Ausgewählt",
+      "leaveOut": "{name} weglassen",
+      "to": "Nach",
+      "chooseTo": "Speicherort wählen, oder einen Link zum Hochladen",
+      "link": "Link",
+      "linkHelp": "Ein Ordner auf einem Server, zu dem etwas hochlädt, etwa WebDAV.",
+      "newLocation": "Neuer Speicherort…",
+      "computerFolder": "Ein Ordner auf diesem Computer…",
+      "thisComputer": "Dieser Computer",
+      "uploadLink": "Ein Link zum Hochladen…",
+      "pickFolder": "Speichern in",
+      "pickFiles": "Dateien wählen",
+      "unhandledLinks": "Noch nichts verarbeitet {scheme}-Links. Installieren Sie ein Plugin dafür und fügen Sie sie dann erneut hinzu.",
+      "unhandledUpload": "Noch nichts lädt zu {scheme}-Links hoch. Installieren Sie ein Plugin dafür und fügen Sie sie dann erneut hinzu.",
+      "findPlugin": "Plugin für {scheme}-Links suchen",
+      "addDownloads": "{count, plural, one {Download hinzufügen} other {# Downloads hinzufügen}}",
+      "addTransfers": "{count, plural, one {Übertragung hinzufügen} other {# Übertragungen hinzufügen}}",
+      "notALink": "„{text}“ ist kein Link.",
+      "noLinks": "Fügen Sie mindestens einen Link ein oder geben Sie ihn ein.",
+      "chooseWhere": "Wählen Sie, wohin sie gehen.",
+      "chooseWhereServer": "Wählen Sie, wohin sie gehen. Der Server speichert nur in seinen Speicherorten.",
+      "pickSome": "Wählen Sie mindestens eine Datei oder einen Ordner.",
+      "addedDownloads": "{count, plural, one {Download hinzugefügt} other {# Downloads hinzugefügt}}",
+      "addedTransfers": "{count, plural, one {Übertragung hinzugefügt} other {# Übertragungen hinzugefügt}}",
+      "chooseFiles": "Dateien wählen…"
+    },
+    "toolbar": {
+      "selectedTransfers": "Ausgewählte Übertragungen",
+      "transfers": "Übertragungen",
+      "selectNone": "Keine auswählen",
+      "selectAll": "Alle auswählen",
+      "search": "Nach Name filtern",
+      "sort": "Sortieren",
+      "comfortable": "Bequem",
+      "compact": "Kompakt",
+      "selected": "{count, number} ausgewählt",
+      "pause": "Pausieren",
+      "retry": "Erneut versuchen",
+      "resume": "Fortsetzen",
+      "remove": "Entfernen",
+      "clear": "Auswahl aufheben"
+    },
+    "list": {
+      "label": "Übertragungen",
+      "loading": "Übertragungen werden geladen",
+      "number": "Nr.",
+      "transfer": "Übertragung",
+      "done": "Fertig",
+      "shown": "{shown, number} von {of, number} angezeigt",
+      "savesTo": "Downloads werden gespeichert in"
+    },
+    "remove": {
+      "one": "{name} entfernen?",
+      "many": "{count, number} Übertragungen entfernen?",
+      "description": "Sie werden aus der Liste entfernt. Was sie gespeichert haben, bleibt, sofern Sie nichts anderes wählen.",
+      "alsoDelete": "Auch löschen, was sie gespeichert haben",
+      "cantUndo": "Dies kann nicht rückgängig gemacht werden.",
+      "remove": "Entfernen",
+      "removeAndDelete": "Entfernen und löschen"
+    },
+    "addBar": {
+      "label": "Link zum Herunterladen einfügen",
+      "placeholder": "Link einfügen oder Links hier ablegen, um den Download zu starten",
+      "add": "Hinzufügen"
+    },
+    "toast": {
+      "failed": "{name} fehlgeschlagen",
+      "completed": "{name} abgeschlossen",
+      "show": "Anzeigen"
+    }
+  },
+  "partStates": {
+    "Waiting": "Wartet",
+    "Running": "Läuft",
+    "Retrying": "Neuer Versuch",
+    "Done": "Fertig",
+    "Failed": "Fehlgeschlagen"
+  },
+  "errorKinds": {
+    "Unknown": "Unbekannt",
+    "NotFound": "Nicht gefunden",
+    "AccessDenied": "Zugriff verweigert",
+    "Network": "Netzwerk",
+    "Timeout": "Zeitüberschreitung",
+    "Protocol": "Protokoll",
+    "SourceChanged": "Die Quelle hat sich geändert",
+    "Integrity": "Integrität",
+    "InsufficientStorage": "Nicht genug Platz",
+    "AlreadyExists": "Existiert bereits",
+    "Unsupported": "Nicht unterstützt",
+    "Unauthorized": "Nicht autorisiert",
+    "RateLimited": "Zu viele Anfragen",
+    "QuotaExceeded": "Kontingent überschritten",
+    "Expired": "Abgelaufen"
+  },
+  "locations": {
+    "count": "{count, plural, one {# Speicherort} other {# Speicherorte}}",
+    "new": "Neuer Speicherort",
+    "default": "Standard",
+    "unavailable": "Nicht verfügbar",
+    "setting": "{kind} · {setting}",
+    "whenThere": "Wenn eine Datei schon da ist: {mode}",
+    "more": "Mehr zu {name}",
+    "makeDefault": "Als Standard festlegen",
+    "copyLink": "Link kopieren",
+    "remove": "Entfernen",
+    "madeDefault": "Downloads gehen standardmäßig nach {name}",
+    "defaultFailed": "Konnte nicht als Standard festgelegt werden",
+    "empty": {
+      "title": "Noch keine Speicherorte",
+      "description": "Übertragungen lesen aus einem Speicherort und speichern darin: einem Ordner auf dem Server, einmal mit einem Namen eingerichtet."
+    },
+    "removeTitle": "{name} entfernen?",
+    "removeDescription": "Übertragungen, die ihn verwenden, schlagen fehl, wenn sie ihn das nächste Mal brauchen. Was darin ist, bleibt.",
+    "modes": {
+      "Overwrite": {
+        "label": "Ersetzen",
+        "phrase": "ersetzen",
+        "description": "Die neue Datei tritt an die Stelle der vorhandenen."
+      },
+      "KeepBoth": {
+        "label": "Beide behalten",
+        "phrase": "beide behalten",
+        "description": "Der Name der neuen Datei erhält eine Nummer."
+      },
+      "Fail": {
+        "label": "Übertragung fehlschlagen lassen",
+        "phrase": "Übertragung fehlschlagen lassen",
+        "description": "Die vorhandene Datei bleibt, und die Übertragung schlägt fehl."
+      }
+    },
+    "name": {
+      "empty": "Geben Sie ihm einen Namen.",
+      "lowercase": "Verwenden Sie Kleinbuchstaben.",
+      "form": "Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche, am Anfang und Ende ein Buchstabe oder eine Ziffer.",
+      "taken": "Es gibt schon einen Speicherort mit diesem Namen."
+    },
+    "adding": {
+      "title": "Neuer Speicherort",
+      "description": "Ein Ort, aus dem Übertragungen lesen und in dem sie speichern, einmal mit einem Namen eingerichtet.",
+      "name": "Name",
+      "nameHelp": "Kleinbuchstaben, Ziffern und Bindestriche. Übertragungen verweisen darauf als location://name/.",
+      "kind": "Art",
+      "chooseFolder": "Ordner wählen…",
+      "whenThere": "Wenn eine Datei schon da ist",
+      "add": "Speicherort hinzufügen",
+      "added": "{name} hinzugefügt",
+      "addedDescription": "Übertragungen können ihn jetzt verwenden.",
+      "folderOnServer": "Der vollständige Pfad des Ordners auf dem Server, etwa einer, der in seinen Container eingebunden ist"
+    },
+    "browser": {
+      "folder": "Ordner",
+      "empty": "Dieser Ordner ist leer.",
+      "in": "In {path}",
+      "pick": "{name} wählen"
+    }
+  },
+  "plugins": {
+    "installedCount": "{count, number} installiert",
+    "turnOnFailed": "{name} konnte nicht eingeschaltet werden",
+    "turnOffFailed": "{name} konnte nicht ausgeschaltet werden",
+    "remove": "Entfernen",
+    "restartNaqel": "Naqel neu starten, um abzuschließen",
+    "restartServer": "Server neu starten, um abzuschließen",
+    "restartNaqelDescription": "Ein Plugin, dessen Dateien noch verwendet wurden, ändert sich beim nächsten Start von Naqel: Beenden Sie es über den Infobereich und starten Sie es erneut.",
+    "restartServerDescription": "Ein Plugin, dessen Dateien noch verwendet wurden, ändert sich beim nächsten Start des Servers.",
+    "installed": "Installiert",
+    "installedPlugins": "Installierte Plugins",
+    "by": "von {authors}",
+    "use": "{name} verwenden",
+    "settings": "Einstellungen",
+    "more": "Mehr zu {name}",
+    "empty": {
+      "title": "Keine Plugins installiert",
+      "description": "Plugins fügen Protokolle, Websites und Speicherarten hinzu. Sie finden sie unten im Katalog."
+    },
+    "catalog": "Katalog",
+    "sources": {
+      "title": "Plugin-Quellen",
+      "description": "Wo der Katalog Plugins zum Installieren findet.",
+      "label": "Quellen",
+      "help": "Die Adresse eines NuGet-Feeds oder ein Ordner mit Paketen auf dem Server, einer pro Zeile, in dieser Reihenfolge durchsucht.",
+      "searchCatalog": "Katalog durchsuchen",
+      "save": "Speichern",
+      "saved": "Plugin-Quellen gespeichert"
+    },
+    "removeTitle": "{name} entfernen?",
+    "removeDescription": "Es wird sofort entladen und entfernt. Speicherorte und Konten, die es brauchen, funktionieren nicht mehr, bis es wieder installiert ist.",
+    "badges": {
+      "removedOnRestart": "Wird beim Neustart entfernt",
+      "updatesOnRestart": "Wird beim Neustart auf {version} aktualisiert",
+      "installsOnRestart": "Wird beim Neustart installiert",
+      "turnedOff": "Ausgeschaltet",
+      "didntLoad": "Nicht geladen"
+    },
+    "actions": {
+      "install": "Installieren",
+      "update": "Aktualisieren",
+      "installed": "Installiert"
+    },
+    "search": {
+      "label": "Katalog durchsuchen",
+      "placeholder": "Plugin-Quellen durchsuchen",
+      "submit": "Suchen",
+      "failed": "Der Katalog konnte nicht durchsucht werden",
+      "startTitle": "Katalog durchsuchen",
+      "startDescription": "Suchen Sie ohne Eingabe, um jedes Plugin der Plugin-Quellen zu sehen.",
+      "noneTitle": "Nichts gefunden",
+      "noneMatches": "Kein Plugin in den Quellen passt zu „{query}“.",
+      "noneAtAll": "Die Quellen haben keine Plugins."
+    },
+    "found": {
+      "notForThisVersion": "Nicht für diese Version von Naqel",
+      "action": "{action}: {title}",
+      "idBy": "{id} · von {authors}",
+      "from": "aus"
+    },
+    "install": {
+      "didntLoad": "{title} {version} ist installiert, wurde aber nicht geladen",
+      "nextNaqel": "{title} {version} wird beim nächsten Start von Naqel installiert",
+      "nextServer": "{title} {version} wird beim nächsten Start des Servers installiert",
+      "done": "{title} {version} ist installiert",
+      "failed": "{title} konnte nicht installiert werden"
+    },
+    "settingsPanel": {
+      "title": "Einstellungen für {name}",
+      "loading": "Einstellungen werden geladen",
+      "noneTitle": "Nichts einzustellen",
+      "noneDescription": "Dieses Plugin hat keine Einstellungen.",
+      "hint": "Leeren Sie einen Wert, um ihn auf seinen Standard zurückzusetzen.",
+      "close": "Schließen",
+      "save": "Einstellungen speichern",
+      "saved": "Einstellungen für {name} gespeichert"
+    },
+    "find": {
+      "title": "Plugin suchen",
+      "done": "Fertig"
+    }
+  },
+  "settingField": {
+    "kept": "Gespeichert; zum Ersetzen eingeben"
+  },
+  "accounts": {
+    "count": "{count, plural, one {# Konto} other {# Konten}}",
+    "signedInCount": "{count, plural, =0 {Nicht angemeldet} one {# Konto angemeldet} other {# Konten angemeldet}}",
+    "signedInTo": "Bei {service} angemeldet als {account}",
+    "signInFailed": "Anmeldung bei {service} fehlgeschlagen",
+    "signedIn": "Angemeldet",
+    "services": "Dienste",
+    "signOutOf": "Von {name} abmelden",
+    "signOut": "Abmelden",
+    "empty": {
+      "title": "Noch keine Konten",
+      "description": "Melden Sie sich unten bei einem Dienst an, damit sein Plugin herunterladen kann, was ein Konto braucht."
+    },
+    "signInToService": "Bei einem Dienst anmelden",
+    "signInTo": "Bei {service} anmelden",
+    "signIn": "Anmelden",
+    "noServices": {
+      "title": "Kein Dienst zum Anmelden",
+      "description": "Plugins bringen Dienste mit, die ein Konto brauchen, etwa einen Cloud-Speicher. Installieren Sie sie unter „Plugins“.",
+      "plugins": "Plugins"
+    },
+    "signOutTitle": "Von {name} abmelden?",
+    "signOutDescription": "Naqel vergisst dieses Konto und seine Zugangsdaten. Sein Plugin kann es erst wieder verwenden, wenn Sie sich erneut anmelden."
+  },
+  "access": {
+    "password": {
+      "title": "Passwort",
+      "description": "Wer den Server verwenden darf: jeder, der ihn erreicht, oder nur, wer sich anmeldet.",
+      "fromConfiguration": "Der Server hat ein Passwort aus seiner Konfiguration.",
+      "fromConfigurationMore": "Es wird dort geändert, wo es festgelegt ist, etwa {variable}, und der Server neu gestartet.",
+      "set": "Der Server hat ein Passwort.",
+      "setMore": "Die Weboberfläche und Apps melden sich damit an, oder mit einem API-Schlüssel.",
+      "none": "Der Server hat kein Passwort.",
+      "noneMore": "Jeder, der ihn erreicht, kann ihn verwenden.",
+      "remove": "Passwort entfernen",
+      "change": "Passwort ändern",
+      "setPassword": "Passwort festlegen",
+      "removeTitle": "Passwort entfernen?",
+      "removeDescription": "Dann kann jeder, der den Server erreicht, ihn verwenden, ohne Anmeldung oder API-Schlüssel.",
+      "current": "Aktuelles Passwort",
+      "typeCurrent": "Geben Sie das Passwort ein, das der Server jetzt hat.",
+      "removed": "Der Server hat jetzt kein Passwort",
+      "removedDescription": "Jeder, der ihn erreicht, kann ihn verwenden.",
+      "show": "Passwort anzeigen",
+      "hide": "Passwort verbergen"
+    },
+    "setPassword": {
+      "changeTitle": "Passwort ändern",
+      "setTitle": "Passwort festlegen",
+      "changeDescription": "Mit dem aktuellen angemeldete Browser melden sich erneut an; dieser bleibt angemeldet. API-Schlüssel funktionieren weiter.",
+      "setDescription": "Ab jetzt brauchen die Weboberfläche, die Desktop-App und andere Apps es, oder einen der API-Schlüssel des Servers.",
+      "current": "Aktuelles Passwort",
+      "newPassword": "Neues Passwort",
+      "password": "Passwort",
+      "newAgain": "Neues Passwort wiederholen",
+      "again": "Passwort wiederholen",
+      "atLeast": "Mindestens {count, plural, one {# Zeichen} other {# Zeichen}}.",
+      "useAtLeast": "Verwenden Sie mindestens {count, plural, one {# Zeichen} other {# Zeichen}}.",
+      "notSame": "Die beiden Passwörter stimmen nicht überein.",
+      "wrongCurrent": "Das ist nicht das Passwort, das der Server jetzt hat.",
+      "changed": "Passwort geändert",
+      "changedDescription": "Andere Browser melden sich mit dem neuen erneut an; API-Schlüssel funktionieren weiter.",
+      "nowSet": "Der Server hat jetzt ein Passwort",
+      "nowSetDescription": "Apps melden sich damit an, oder mit einem API-Schlüssel.",
+      "change": "Passwort ändern",
+      "set": "Passwort festlegen"
+    },
+    "banner": {
+      "title": "Dieser Server hat kein Passwort.",
+      "description": "Jeder, der ihn erreicht, kann ihn verwenden. Legen Sie eines fest, bevor er von außerhalb eines Netzwerks erreichbar ist, dem Sie vertrauen.",
+      "set": "Passwort festlegen"
+    },
+    "keys": {
+      "title": "API-Schlüssel",
+      "description": "Für Apps und Skripte, etwa die mit diesem Server verbundene Desktop-App.",
+      "nameMissing": "Geben Sie an, was ihn verwendet, etwa eine App oder ein Skript.",
+      "copied": "Schlüssel kopiert",
+      "listFailed": "Die API-Schlüssel konnten nicht aufgelistet werden",
+      "loading": "API-Schlüssel werden geladen",
+      "none": "Noch keine API-Schlüssel.",
+      "noneWithoutPassword": "Apps brauchen erst einen, wenn der Server ein Passwort hat.",
+      "made": "Erstellt {date}",
+      "remove": "{name} entfernen",
+      "new": "Neuer API-Schlüssel",
+      "copyNow": "Kopieren Sie den Schlüssel jetzt",
+      "copyNowDescription": "Er wird nicht wieder angezeigt. Geben Sie ihn der App, die ihn als Authorization: Bearer sendet.",
+      "newDescription": "Für eine App oder ein Skript, damit es den Server ohne das Passwort verwenden kann.",
+      "theKey": "Der neue Schlüssel",
+      "copy": "Kopieren",
+      "name": "Name",
+      "nameHelp": "Was ihn verwendet, etwa die Desktop-App auf einem Laptop.",
+      "done": "Fertig",
+      "make": "Schlüssel erstellen",
+      "removeTitle": "{name} entfernen?",
+      "removeDescription": "Was ihn verwendet, kann den Server sofort nicht mehr verwenden.",
+      "removeKey": "Schlüssel entfernen"
+    }
+  },
+  "settings": {
+    "transfers": {
+      "title": "Übertragungen",
+      "description": "Wie viele gleichzeitig laufen, wie schnell, und wohin Downloads gehen, wenn nichts angegeben ist.",
+      "loading": "Einstellungen werden geladen",
+      "atOnce": "Gleichzeitige Übertragungen",
+      "atOnceHelp": "Wie viele zur selben Zeit übertragen; die anderen warten.",
+      "connections": "Verbindungen pro Übertragung",
+      "connectionsHelp": "Sofern eine Übertragung nichts anderes angibt.",
+      "speedLimit": "Geschwindigkeitsbegrenzung",
+      "speedLimitHelp": "kB/s für alle Übertragungen zusammen; leer für keine.",
+      "none": "Keine",
+      "defaultLocation": "Standardspeicherort",
+      "defaultLocationHelp": "Wohin ein Download geht, der ohne einen hinzugefügt wird, etwa über die API.",
+      "noDefault": "Keiner: Jeder Download gibt an, wohin er geht",
+      "newLocation": "Neuer Speicherort…",
+      "handOver": "Dateien fortsetzen, die eine andere Engine übernimmt",
+      "handOverDescription": "Eine fertig heruntergeladene Torrent-Datei wird als Torrent fortgesetzt, in denselben Speicherort. Die Datei bleibt.",
+      "undo": "Änderungen verwerfen",
+      "save": "Speichern",
+      "saved": "Einstellungen gespeichert",
+      "atLeastOne": "Mindestens 1.",
+      "wholeKBs": "Eine ganze Zahl kB/s, oder leer für keine."
+    },
+    "appearance": {
+      "title": "Darstellung",
+      "description": "Das Design, in dem Naqel gezeichnet wird, und ob es hell oder dunkel ist, überall gleich, wo es angezeigt wird."
+    },
+    "computer": {
+      "title": "Dieser Computer",
+      "description": "Die eigenen Optionen der Desktop-App, die zu diesem Computer gehören.",
+      "startWithSystem": "Mit dem System starten",
+      "startsInTray": "Naqel startet im Infobereich, wenn Sie sich anmelden.",
+      "cantStart": "Dieses System kann Naqel nicht beim Anmelden starten.",
+      "openTorrents": "Magnet-Links und Torrent-Dateien mit Naqel öffnen",
+      "comeToNew": "Sie kommen zu „Neu“.",
+      "cantOpen": "Dieses System kann sie nicht mit Naqel öffnen."
+    },
+    "field": {
+      "needed": "Das wird benötigt.",
+      "wholeNumber": "Geben Sie eine ganze Zahl ein.",
+      "chooseOne": "Wählen Sie einen der Werte."
+    },
+    "language": {
+      "title": "Sprache",
+      "description": "Die Sprache, die Naqel spricht, überall gleich, wo es angezeigt wird.",
+      "label": "Sprache",
+      "browser": "Wie der Browser ({language})",
+      "failed": "Konnte nicht geändert werden"
+    }
+  },
+  "about": {
+    "naqel": {
+      "title": "Naqel",
+      "description": "Ein Download- und Upload-Manager, als Desktop-App und als Server."
+    },
+    "version": "Version",
+    "runsAs": "Läuft als",
+    "asDesktop": "Die Desktop-App, auf diesem Computer",
+    "asServer": "Ein Naqel-Server",
+    "files": "Dateien",
+    "filesAnywhere": "Liest und speichert sie überall auf diesem Computer",
+    "filesLocations": "Nur über seine Speicherorte",
+    "contracts": "API-Verträge",
+    "contract": "v{version, number}",
+    "links": {
+      "title": "Links",
+      "description": "Im Browser öffnen.",
+      "source": "Quellcode",
+      "sourceDescription": "Auf GitHub",
+      "problem": "Problem melden",
+      "problemDescription": "Issues auf GitHub",
+      "docs": "Dokumentation",
+      "docsDescription": "Anleitungen, Architektur und Entscheidungen",
+      "licence": "Lizenz",
+      "licenceDescription": "MIT"
+    },
+    "libraries": {
+      "title": "Bibliotheken",
+      "description": "Die Open-Source-Bibliotheken, auf denen Naqel aufbaut, mit ihren Lizenzen. Danke.",
+      "web": "Die Weboberfläche",
+      "app": "Die App",
+      "server": "Der Server",
+      "desktop": "Die Desktop-App"
+    }
+  },
+  "questions": {
+    "for": "Für {name}",
+    "image": "Das zu lesende Bild, etwa ein Captcha",
+    "fromPage": "Wenn Sie fertig sind, fügen Sie ein, was die Seite Ihnen gegeben hat",
+    "answer": "Antwort",
+    "chooseOne": "Eine wählen",
+    "typeOrChoose": "Geben Sie eine Antwort ein oder wählen Sie eine, oder lehnen Sie ab.",
+    "later": "Später",
+    "no": "Nein",
+    "decline": "Ablehnen",
+    "yes": "Ja",
+    "send": "Antworten",
+    "alreadyAnswered": "Diese Frage wurde schon beantwortet"
+  },
+  "errors": {
+    "tooMany": "Zu viele Versuche; warten Sie eine Minute und versuchen Sie es erneut",
+    "serverAnswered": "Der Server antwortete {status, number} {text}",
+    "desktopOnly": "Das kann nur die Desktop-App",
+    "connectionClosed": "Die Verbindung wurde geschlossen"
+  },
+  "server": {
+    "events": {
+      "fellBehind": "Die Ereignisse wurden nicht schnell genug gelesen; listen Sie das Angezeigte erneut auf und abonnieren Sie neu"
+    },
+    "questions": {
+      "notWaiting": "Die Frage {id} wartet nicht"
+    },
+    "jobs": {
+      "notFound": "Es gibt keine Übertragung {id}",
+      "destinationNotAbsolute": "{destination} ist kein absolutes Ziel",
+      "noSuchLocation": "Es gibt keinen Speicherort {name}",
+      "locationsOnly": "Dieses Naqel speichert nur in seinen Speicherorten, nicht in {destination}",
+      "linkNotAbsolute": "Eine Übertragung braucht einen absoluten Link",
+      "noDestination": "Die Übertragung hat kein Ziel, und es gibt keinen Standardspeicherort",
+      "nothingUploads": "Nichts kann in {destination} speichern: Kein Plugin lädt zu {scheme}-Links hoch"
+    },
+    "locations": {
+      "noKind": "Kein Plugin bietet Speicher der Art {kind}",
+      "notAPath": "{path} ist kein Pfad in einem Speicherort",
+      "storageFailed": "Der Speicher konnte nicht erstellt werden: {reason}",
+      "notFound": "Es gibt keinen Speicherort {name}",
+      "exists": "Es gibt schon einen Speicherort {name}",
+      "unavailable": "Der Speicherort {name} ist nicht verfügbar: {problem}"
+    },
+    "plugins": {
+      "notLoaded": "Das Plugin {id} ist nicht geladen",
+      "notInstalled": "Das Plugin {id} ist nicht installiert",
+      "notTurnedOff": "Das Plugin {id} ist nicht ausgeschaltet",
+      "builtIn": "{id} ist in Naqel eingebaut",
+      "noSetting": "Das Plugin {id} hat keine Einstellung {key}",
+      "inUse": "{name} wird von {count, plural, one {einer laufenden Übertragung} other {# laufenden Übertragungen}} verwendet ({links}). Pausieren Sie sie oder warten Sie, bis sie fertig sind, und versuchen Sie es dann erneut."
+    },
+    "settings": {
+      "needed": "{title} wird benötigt",
+      "unknown": "Es gibt keine Einstellung {key}",
+      "number": "{title} braucht eine Zahl",
+      "boolean": "{title} ist wahr oder falsch",
+      "choice": "{title} ist eines von {choices}",
+      "maxActiveJobs": "Mindestens eine Übertragung muss laufen können",
+      "connections": "Eine Übertragung braucht mindestens eine Verbindung",
+      "negativeLimit": "Eine Begrenzung kann nicht negativ sein",
+      "emptySource": "Eine Plugin-Quelle kann nicht leer sein",
+      "design": "Ein Design wird mit Kleinbuchstaben, Ziffern und Bindestrichen benannt und beginnt mit einem Buchstaben",
+      "scheme": "Das Schema ist System, Light oder Dark",
+      "language": "Eine Sprache ist ein Sprachtag, etwa en oder ar, oder keiner für die des Browsers"
+    },
+    "access": {
+      "noPassword": "Dieser Naqel-Server hat kein Passwort, also gibt es nichts, womit man sich anmelden könnte",
+      "wrongPassword": "Das ist nicht das Passwort des Servers",
+      "keysOnly": "Nur eine App mit einem der API-Schlüssel des Servers erhält Anmeldelinks",
+      "linkUsedDesktop": "Dieser Anmeldelink wurde schon verwendet oder ist zu alt: Öffnen Sie Naqel über sein Fenster",
+      "linkUsed": "Dieser Anmeldelink wurde schon verwendet oder ist zu alt: Öffnen Sie den Server erneut aus der App",
+      "desktopHasNone": "Die API der Desktop-App ist nur für ihr Fenster, daher hat sie kein Passwort und keine API-Schlüssel",
+      "passwordFromConfiguration": "Das Passwort ist in der Konfiguration des Servers festgelegt und wird dort geändert",
+      "currentWrong": "Das aktuelle Passwort ist nicht richtig",
+      "passwordTooShort": "Ein Passwort braucht mindestens {count} Zeichen",
+      "keyName": "Ein API-Schlüssel braucht einen Namen mit bis zu 100 Zeichen, etwa die App, die ihn verwendet",
+      "keyNotFound": "Es gibt keinen API-Schlüssel {id}"
+    }
+  }
+}
