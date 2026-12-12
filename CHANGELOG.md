@@ -2,7 +2,7 @@
 
 All notable changes to the Naqel packages. The packages are released together and share one version.
 
-## Unreleased
+## 0.1.2-preview - 2026-12-12
 
 ### Naqel.Core
 

@@ -1,7 +1,7 @@
 {
   "id": "Naqel.BitTorrent.Plugin",
   "name": "BitTorrent",
-  "version": "0.1.1-preview",
+  "version": "0.1.2-preview",
   "contract": 1,
   "assembly": "Naqel.BitTorrent.Plugin.dll",
   "description": "Downloads magnet links and torrent files over BitTorrent, and seeds them, with MonoTorrent.",
