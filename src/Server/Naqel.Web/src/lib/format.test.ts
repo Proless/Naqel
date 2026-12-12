@@ -16,7 +16,7 @@ import {
 } from './format'
 
 // Numbers follow the user's language: 1.5 in English, 1,5 in German
-const decimal = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)
+const decimal = (value: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value)
 
 const job = (reference: string, names: string[] = []) =>
   ({ reference, progress: { files: names.map((name) => ({ name })) } }) as unknown as JobInfo
@@ -58,7 +58,7 @@ describe('formats', () => {
 
   it('says times relative to now', () => {
     const now = new Date('2026-12-01T12:00:00Z')
-    const words = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+    const words = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
     expect(relativeTime(new Date('2026-12-01T11:57:00Z'), now)).toBe(words.format(-3, 'minute'))
     expect(relativeTime(new Date('2026-11-29T12:00:00Z'), now)).toBe(words.format(-2, 'day'))
   })

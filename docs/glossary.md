@@ -6,6 +6,23 @@ The words Naqel uses for what it shows, one for each thing, the same in every pl
 - **Arabic** and **German** are the words their translations use. They're drafts until a native speaker has reviewed them, before the first public release.
 - A new term goes in here before it goes into the UI.
 
+## Never in the UI
+
+Words that mean nothing to someone using Naqel, or always mean one of the terms below. The English catalog never has them; `src/Server/Naqel.Web/src/locales/catalog.test.ts` reads this list and fails on any of them.
+
+<!-- never -->
+- job, jobs
+- task, tasks
+- storage location, storage locations
+- finished
+- log in, log out, login
+- add-on, add-ons
+- marketplace
+- directory, directories
+<!-- /never -->
+
+The *Avoid* column of each term is the same for that thing alone: *delete* is avoided for *remove* but is a term of its own, so it's checked by review, not the test.
+
 ## Transfers
 
 | Use | Means | Avoid | In code | Arabic | German | For translators |

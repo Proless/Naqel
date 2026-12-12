@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import ListSheet from './ListSheet.vue'
 
 // A list of things a section manages, such as locations or plugins, on a ListSheet, as the transfers are: skeleton
@@ -6,6 +7,7 @@ import ListSheet from './ListSheet.vue'
 // are none
 defineProps<{ label: string; loaded: boolean; count: number; error?: string | null }>()
 const emit = defineEmits<{ retry: [] }>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -16,12 +18,12 @@ const emit = defineEmits<{ retry: [] }>()
         color="error"
         variant="subtle"
         icon="i-lucide-circle-x"
-        :title="`Couldn't list the ${label.toLowerCase()}`"
+        :title="t('common.listFailed', { what: label })"
         :description="error"
-        :actions="[{ label: 'Try again', color: 'neutral', variant: 'outline', onClick: () => emit('retry') }]"
+        :actions="[{ label: t('common.tryAgain'), color: 'neutral', variant: 'outline', onClick: () => emit('retry') }]"
       />
     </div>
-    <div v-else-if="!loaded" class="part-list__rows" aria-busy="true" :aria-label="`Loading ${label.toLowerCase()}`">
+    <div v-else-if="!loaded" class="part-list__rows" aria-busy="true" :aria-label="t('common.loading', { what: label })">
       <div v-for="row in 3" :key="row" class="item-list__skeleton">
         <USkeleton class="item-list__tile" />
         <div class="item-list__lines">

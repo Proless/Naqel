@@ -1,23 +1,25 @@
 import type { components } from '../api/schema'
+import { currentLocale } from '../i18n'
 import { bytes, rate } from './format'
 
 export type EngineFact = components['schemas']['EngineFact']
 
-const count = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
-const ratio = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// In the UI's language, as everything else it writes
+const count = () => new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 0 })
+const ratio = () => new Intl.NumberFormat(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** A fact's value as everything of its kind reads (ADR-0024): sizes and speeds in decimal units, ratios to two places. */
 export function factValue(fact: EngineFact): string {
   const number = fact.number ?? 0
   switch (fact.kind) {
     case 'Count':
-      return count.format(number)
+      return count().format(number)
     case 'Bytes':
       return bytes(number)
     case 'Rate':
       return rate(number)
     case 'Ratio':
-      return ratio.format(number)
+      return ratio().format(number)
     default:
       return fact.text ?? ''
   }

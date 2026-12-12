@@ -1,12 +1,27 @@
 import type { JobInfo, JobState } from '../api/client'
+import { currentLocale, t } from '../i18n'
 
-const units = ['B', 'KB', 'MB', 'GB', 'TB']
-const oneDecimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+const units = ['B', 'KB', 'MB', 'GB', 'TB'] as const
+
+// Intl's formats in the UI's language, made once for each
+const formats = new Map<string, { relative: Intl.RelativeTimeFormat; absolute: Intl.DateTimeFormat }>()
+function formatsNow() {
+  const locale = currentLocale()
+  let made = formats.get(locale)
+  if (!made) {
+    made = {
+      relative: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
+      absolute: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    }
+    formats.set(locale, made)
+  }
+  return made
+}
 
 /** A size in decimal units, such as 1.5 MB, as the desktop app shows it too. */
 export function bytes(count: number): string {
   if (!Number.isFinite(count) || count < 0) {
-    return '0 B'
+    return t('units.B', { value: 0 })
   }
   let value = count
   let unit = 0
@@ -14,12 +29,12 @@ export function bytes(count: number): string {
     value /= 1000
     unit++
   }
-  return unit === 0 ? `${Math.trunc(count)} B` : `${oneDecimal.format(value)} ${units[unit]}`
+  return t(`units.${units[unit]}`, { value: unit === 0 ? Math.trunc(count) : value })
 }
 
 /** A speed, such as 2.3 MB/s, or empty when nothing moves. */
 export function rate(bytesPerSecond: number): string {
-  return bytesPerSecond > 0 ? `${bytes(bytesPerSecond)}/s` : ''
+  return bytesPerSecond > 0 ? t('units.perSecond', { size: bytes(bytesPerSecond) }) : ''
 }
 
 /** How long is left, such as 3 min 20 s, or empty when it can't be told. */
@@ -29,12 +44,12 @@ export function remaining(transferred: number, total: number | null, bytesPerSec
   }
   const seconds = (total - transferred) / bytesPerSecond
   if (seconds >= 3600) {
-    return `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`
+    return t('duration.hours', { hours: Math.floor(seconds / 3600), minutes: Math.floor((seconds % 3600) / 60) })
   }
   if (seconds >= 60) {
-    return `${Math.floor(seconds / 60)} min ${Math.floor(seconds % 60)} s`
+    return t('duration.minutes', { minutes: Math.floor(seconds / 60), seconds: Math.floor(seconds % 60) })
   }
-  return `${Math.max(1, Math.floor(seconds))} s`
+  return t('duration.seconds', { seconds: Math.max(1, Math.floor(seconds)) })
 }
 
 /** A share from 0 to 100, kept inside that range. */
@@ -47,11 +62,9 @@ export function percent(transferred: number, total: number | null): number | nul
   return total !== null && total > 0 ? clampPercent((transferred / total) * 100) : null
 }
 
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-const absolute = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
 /** A time as "3 minutes ago", for the tooltip of which absoluteTime gives the exact time. */
 export function relativeTime(date: Date, now = new Date()): string {
+  const { relative } = formatsNow()
   const seconds = Math.round((date.getTime() - now.getTime()) / 1000)
   const size = Math.abs(seconds)
   if (size < 60) {
@@ -67,7 +80,7 @@ export function relativeTime(date: Date, now = new Date()): string {
 }
 
 export function absoluteTime(date: Date): string {
-  return absolute.format(date)
+  return formatsNow().absolute.format(date)
 }
 
 /** A long name shortened in its middle, so its end, the extension, stays visible: very-long-na…part2.zip. */
@@ -116,7 +129,7 @@ export function jobName(job: Pick<JobInfo, 'reference' | 'progress'>): string {
 
 /** A job's state, as the UI says it. */
 export function stateText(state: JobState): string {
-  return state === 'NeedsAttention' ? 'Needs attention' : state
+  return t(`states.${state}`)
 }
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'

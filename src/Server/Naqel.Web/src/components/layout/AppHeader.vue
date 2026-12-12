@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import StatusMarker from '../common/StatusMarker.vue'
 import Wordmark from './Wordmark.vue'
 import { useAppearance } from '../../composables/useAppearance'
@@ -13,15 +14,16 @@ const server = useServer()
 const transfers = useTransfers()
 // Light or dark here changes it everywhere, as it's one of Naqel's settings
 const { isDark, ready, toggle } = useAppearance()
+const { t } = useI18n()
 
 const connection = computed(() => {
   switch (server.status) {
     case 'live':
-      return { tone: 'success' as const, text: 'Connected', turning: false }
+      return { tone: 'success' as const, text: t('header.connected'), turning: false }
     case 'connecting':
-      return { tone: 'neutral' as const, text: 'Connecting…', turning: false }
+      return { tone: 'neutral' as const, text: t('header.connecting'), turning: false }
     default:
-      return { tone: 'warning' as const, text: 'Reconnecting…', turning: true }
+      return { tone: 'warning' as const, text: t('header.reconnecting'), turning: true }
   }
 })
 </script>
@@ -30,11 +32,11 @@ const connection = computed(() => {
   <UDashboardNavbar :ui="{ root: 'part-header', right: 'gap-1', title: 'part-header__title' }">
     <template #leading>
       <!-- Beside its heading, not in one -->
-      <RouterLink to="/" class="part-header__brand" aria-label="Naqel"><Wordmark compact /></RouterLink>
+      <RouterLink to="/" class="part-header__brand" :aria-label="t('app.name')"><Wordmark compact /></RouterLink>
     </template>
     <template #right>
       <span v-if="transfers.activity.running > 0" class="activity" data-testid="activity">
-        <span class="activity__count tabular">{{ transfers.activity.running }}</span> running<template v-if="transfers.activity.bytesPerSecond > 0">
+        <span class="activity__count tabular">{{ transfers.activity.running }}</span> {{ t('header.running', { count: transfers.activity.running }) }}<template v-if="transfers.activity.bytesPerSecond > 0">
           · <span class="activity__rate numeric tabular">{{ rate(transfers.activity.bytesPerSecond) }}</span></template
         >
       </span>
@@ -47,18 +49,18 @@ const connection = computed(() => {
         role="status"
         data-testid="status"
       />
-      <UTooltip :text="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
+      <UTooltip :text="isDark ? t('header.toLight') : t('header.toDark')">
         <AppButton
           kind="quiet"
           :icon="isDark ? 'i-lucide-sun' : 'i-lucide-moon'"
-          :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+          :aria-label="isDark ? t('header.toLight') : t('header.toDark')"
           data-testid="theme"
           :disabled="!ready"
           @click="toggle()"
         />
       </UTooltip>
-      <UTooltip v-if="server.access?.passwordSet" text="Sign out">
-        <AppButton kind="quiet" icon="i-lucide-log-out" aria-label="Sign out" @click="server.signOut()" />
+      <UTooltip v-if="server.access?.passwordSet" :text="t('header.signOut')">
+        <AppButton kind="quiet" icon="i-lucide-log-out" :aria-label="t('header.signOut')" @click="server.signOut()" />
       </UTooltip>
     </template>
   </UDashboardNavbar>

@@ -1,0 +1,46 @@
+import { IntlMessageFormat } from 'intl-messageformat'
+import { createI18n, type MessageCompiler, type MessageContext } from 'vue-i18n'
+import en from '../locales/en.json'
+
+/**
+ * The languages Naqel speaks (ADR-0027): their catalogs, ICU MessageFormat in JSON, keyed by name. English is the
+ * source and the fallback; a message missing from another language shows in English.
+ */
+export const languages = {
+  en: { name: 'English', dir: 'ltr' },
+} as const
+
+export type Language = keyof typeof languages
+export type Messages = typeof en
+
+// ICU messages, compiled by FormatJS rather than vue-i18n's own syntax, for CLDR's plurals and Intl's numbers and
+// dates; each is compiled once per language and kept
+const messageCompiler: MessageCompiler = (message, { locale, key }) => {
+  // Every message in the catalogs is text; anything else shows as its key, which the catalog tests would have found
+  if (typeof message !== 'string') {
+    return () => key
+  }
+  const format = new IntlMessageFormat(message, locale, undefined, { ignoreTag: true })
+  return (context: MessageContext) => format.format(context.values as Record<string, unknown>) as string
+}
+
+export const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  fallbackLocale: 'en',
+  messages: { en },
+  messageCompiler,
+  // A missing key is a bug the tests find; the UI shows the key rather than a warning in the console
+  missingWarn: false,
+  fallbackWarn: false,
+})
+
+/** The language the UI is in now, for Intl's formats outside the catalog. */
+export function currentLocale(): string {
+  return i18n.global.locale.value
+}
+
+/** A message outside a component, such as in a store or src/lib. */
+export function t(key: string, values?: Record<string, unknown>): string {
+  return values ? i18n.global.t(key, values) : i18n.global.t(key)
+}

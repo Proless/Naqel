@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 // Asks before something that can't be undone: the title says what happens, the description what follows, and the
 // button does it. While it's being done the button waits; an error stays in the dialog.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ title: string; description?: string; action: string; danger?: boolean; run: () => Promise<unknown> }>()
+const { t } = useI18n()
 const busy = ref(false)
 const problem = ref<string | null>(null)
 
@@ -30,7 +32,7 @@ async function confirm(): Promise<void> {
     </template>
     <template #footer>
       <div class="confirm__actions">
-        <AppButton kind="secondary" @click="open = false">Cancel</AppButton>
+        <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
         <AppButton :kind="danger ? 'danger' : 'primary'" :loading="busy" @click="confirm">{{ action }}</AppButton>
       </div>
     </template>

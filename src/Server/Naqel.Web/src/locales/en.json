@@ -1,0 +1,100 @@
+{
+  "app": {
+    "name": "Naqel"
+  },
+  "title": {
+    "section": "{section} – Naqel",
+    "running": "({running, number}) Naqel",
+    "runningShare": "({running, number}) Naqel – {share, number, ::percent}"
+  },
+  "nav": {
+    "sections": "Sections",
+    "more": "More",
+    "main": "Main",
+    "management": "Management",
+    "naqel": "Naqel",
+    "transfers": "Transfers",
+    "locations": "Locations",
+    "plugins": "Plugins",
+    "accounts": "Accounts",
+    "access": "Access",
+    "settings": "Settings",
+    "about": "About",
+    "signIn": "Sign in"
+  },
+  "header": {
+    "running": "{count, plural, other {running}}",
+    "connected": "Connected",
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting…",
+    "toLight": "Switch to light mode",
+    "toDark": "Switch to dark mode",
+    "signOut": "Sign out"
+  },
+  "signIn": {
+    "title": "Sign in",
+    "text": "This server has a password.",
+    "password": "Password",
+    "submit": "Sign in",
+    "wrong": "That isn't the server's password.",
+    "tooMany": "Too many tries. Wait a minute, then try again.",
+    "desktopTitle": "Open Naqel from its window",
+    "desktopText": "This is the Naqel desktop app's own page, for its window only. Open Naqel from its icon in the tray, or start it again.",
+    "empty": "Enter the server's password."
+  },
+  "common": {
+    "cancel": "Cancel",
+    "tryAgain": "Try again",
+    "listFailed": "{what} couldn't be listed",
+    "loading": "{what}, loading"
+  },
+  "states": {
+    "Queued": "Queued",
+    "Preparing": "Preparing",
+    "Checking": "Checking",
+    "Transferring": "Transferring",
+    "NeedsAttention": "Needs attention",
+    "Paused": "Paused",
+    "Finishing": "Finishing",
+    "Seeding": "Seeding",
+    "Completed": "Completed",
+    "Failed": "Failed"
+  },
+  "directions": {
+    "download": "Download",
+    "upload": "Upload",
+    "copy": "Copy"
+  },
+  "duration": {
+    "hours": "{hours, number} h {minutes, number} min",
+    "minutes": "{minutes, number} min {seconds, number} s",
+    "seconds": "{seconds, number} s"
+  },
+  "designs": {
+    "kufic": {
+      "name": "Kufic ledger",
+      "description": "Parchment, lapis and copper, with Kufi titles and a girih pattern."
+    },
+    "plain": {
+      "name": "Plain",
+      "description": "Neutral greys and one blue, in your system's own fonts, without ornaments."
+    }
+  },
+  "units": {
+    "B": "{value, number, ::.#} B",
+    "KB": "{value, number, ::.#} KB",
+    "MB": "{value, number, ::.#} MB",
+    "GB": "{value, number, ::.#} GB",
+    "TB": "{value, number, ::.#} TB",
+    "perSecond": "{size}/s"
+  },
+  "appearance": {
+    "design": "Design",
+    "scheme": "Light or dark",
+    "system": "As the system",
+    "light": "Light",
+    "dark": "Dark",
+    "loading": "Loading the appearance",
+    "failed": "Couldn't change it"
+  }
+}

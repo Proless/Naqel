@@ -13,11 +13,9 @@ export interface DesignParts {
 
 /** A design the web UI can be drawn in (ADR-0026), in light and dark. */
 export interface Design {
-  /** Its folder's name, and data-design on <html> while it's shown */
+  /** Its folder's name, and data-design on <html> while it's shown; its name and a few words on it are the catalogs'
+   * designs.<id>.name and .description */
   id: string
-  name: string
-  /** What it looks like, in a few words, beside its name where it's chosen */
-  description: string
   /** Its page, side bar and accent in light, as swatches where it's chosen: colours, as the tokens.css has them */
   swatches: readonly [page: string, nav: string, accent: string]
   parts?: Partial<DesignParts>

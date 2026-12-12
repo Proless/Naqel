@@ -1,4 +1,5 @@
 import type { JobInfo, JobState } from '../api/client'
+import { t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
 import { isDone, isRunning, percent } from './format'
 
@@ -27,10 +28,10 @@ function schemeOf(link: string): string {
 }
 
 /** How a way is shown: in words, and as an icon. */
-export const ways: Record<Direction, { label: string; icon: string }> = {
-  download: { label: 'Download', icon: 'i-lucide-arrow-down' },
-  upload: { label: 'Upload', icon: 'i-lucide-arrow-up' },
-  copy: { label: 'Copy', icon: 'i-lucide-copy' },
+export const ways: Record<Direction, { readonly label: string; icon: string }> = {
+  download: { get label() { return t('directions.download') }, icon: 'i-lucide-arrow-down' },
+  upload: { get label() { return t('directions.upload') }, icon: 'i-lucide-arrow-up' },
+  copy: { get label() { return t('directions.copy') }, icon: 'i-lucide-copy' },
 }
 
 export function direction(job: Pick<JobInfo, 'reference' | 'destination' | 'engine'>): Direction {

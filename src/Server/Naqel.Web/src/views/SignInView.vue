@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import PasswordInput from '../components/access/PasswordInput.vue'
 import Wordmark from '../components/layout/Wordmark.vue'
@@ -9,6 +10,7 @@ import { useServer } from '../stores/server'
 const server = useServer()
 const router = useRouter()
 const route = useRoute()
+const { t } = useI18n()
 
 const password = ref('')
 const signingIn = ref(false)
@@ -16,7 +18,7 @@ const problem = ref<string | null>(null)
 
 async function signIn(): Promise<void> {
   if (!password.value) {
-    problem.value = "Enter the server's password."
+    problem.value = t('signIn.empty')
     return
   }
   signingIn.value = true
@@ -27,9 +29,9 @@ async function signIn(): Promise<void> {
   } catch (error) {
     problem.value =
       error instanceof NaqelError && error.code === 'Unauthorized'
-        ? "That isn't the server's password."
+        ? t('signIn.wrong')
         : error instanceof NaqelError && error.code === 'TooManyRequests'
-          ? 'Too many tries. Wait a minute, then try again.'
+          ? t('signIn.tooMany')
           : error instanceof Error
             ? error.message
             : String(error)
@@ -47,18 +49,18 @@ async function signIn(): Promise<void> {
     <UCard class="sign-in__card" :ui="{ root: 'part-sign-in__card' }">
       <!-- The desktop app's window is signed in by the app; outside it, there's nothing to sign in with -->
       <div v-if="server.access?.desktop" class="sign-in__form" data-testid="desktop-only">
-        <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
-        <h1 class="sign-in__title headline">Open Naqel from its window</h1>
-        <p class="sign-in__text">This is the Naqel desktop app's own page, for its window only. Open Naqel from its icon in the tray, or start it again.</p>
+        <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">{{ t('app.name') }}</span></div>
+        <h1 class="sign-in__title headline">{{ t('signIn.desktopTitle') }}</h1>
+        <p class="sign-in__text">{{ t('signIn.desktopText') }}</p>
       </div>
       <form v-else class="sign-in__form" novalidate @submit.prevent="signIn">
-        <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">Naqel</span></div>
-        <h1 class="sign-in__title headline">Sign in</h1>
-        <p class="sign-in__text">This server has a password.</p>
-        <UFormField label="Password" :error="problem ?? undefined">
+        <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">{{ t('app.name') }}</span></div>
+        <h1 class="sign-in__title headline">{{ t('signIn.title') }}</h1>
+        <p class="sign-in__text">{{ t('signIn.text') }}</p>
+        <UFormField :label="t('signIn.password')" :error="problem ?? undefined">
           <PasswordInput v-model="password" autocomplete="current-password" autofocus />
         </UFormField>
-        <AppButton type="submit" block :loading="signingIn">Sign in</AppButton>
+        <AppButton type="submit" block :loading="signingIn">{{ t('signIn.submit') }}</AppButton>
       </form>
     </UCard>
   </main>

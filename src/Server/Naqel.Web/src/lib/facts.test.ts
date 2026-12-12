@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { engineIcon, factsLine, factValue, type EngineFact } from './facts'
 
 // Numbers as the machine's language writes them, as the UI's are
-const decimal = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)
-const twoPlaces = (value: number) => new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+const decimal = (value: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value)
+const twoPlaces = (value: number) => new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 
 const fact = (kind: EngineFact['kind'], value: number | string, title = 'Fact'): EngineFact =>
   typeof value === 'string' ? { key: title, title, kind, text: value } : { key: title, title, kind, number: value }

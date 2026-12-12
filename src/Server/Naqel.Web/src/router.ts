@@ -13,23 +13,23 @@ import { useServer } from './stores/server'
 // and at its foot the settings and what Naqel is
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/transfers' },
-  { path: '/sign-in', name: 'sign-in', component: SignInView, meta: { bare: true, title: 'Sign in' } },
+  { path: '/sign-in', name: 'sign-in', component: SignInView, meta: { bare: true, title: 'nav.signIn' } },
   // Every engine's transfers, or one engine's (ADR-0024); what's shown is in the query: ?state=, ?direction=, ?location=,
   // and links to add as ?add=
-  { path: '/transfers/:engine?', name: 'transfers', component: TransfersView, meta: { title: 'Transfers', group: 'Main' } },
-  { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'Locations', group: 'Management' } },
-  { path: '/plugins', name: 'plugins', component: PluginsView, meta: { title: 'Plugins', group: 'Management' } },
-  { path: '/accounts', name: 'accounts', component: AccountsView, meta: { title: 'Accounts', group: 'Management' } },
+  { path: '/transfers/:engine?', name: 'transfers', component: TransfersView, meta: { title: 'nav.transfers', group: 'nav.main' } },
+  { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'nav.locations', group: 'nav.management' } },
+  { path: '/plugins', name: 'plugins', component: PluginsView, meta: { title: 'nav.plugins', group: 'nav.management' } },
+  { path: '/accounts', name: 'accounts', component: AccountsView, meta: { title: 'nav.accounts', group: 'nav.management' } },
   // The desktop app's own API, for its window only, has no password or keys
   {
     path: '/access',
     name: 'access',
     component: AccessView,
-    meta: { title: 'Access', group: 'Management' },
+    meta: { title: 'nav.access', group: 'nav.management' },
     beforeEnter: () => (useServer().access?.desktop ? { name: 'transfers' } : true),
   },
-  { path: '/settings', name: 'settings', component: SettingsView, meta: { title: 'Settings', group: 'Naqel' } },
-  { path: '/about', name: 'about', component: AboutView, meta: { title: 'About', group: 'Naqel' } },
+  { path: '/settings', name: 'settings', component: SettingsView, meta: { title: 'nav.settings', group: 'nav.naqel' } },
+  { path: '/about', name: 'about', component: AboutView, meta: { title: 'nav.about', group: 'nav.naqel' } },
   { path: '/:rest(.*)*', redirect: '/transfers' },
 ]
 

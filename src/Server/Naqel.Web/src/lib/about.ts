@@ -19,6 +19,8 @@ export interface Library {
 export const webLibraries: Library[] = [
   { name: 'Vue', licence: 'MIT', url: 'https://vuejs.org', packages: ['vue'] },
   { name: 'Vue Router', licence: 'MIT', url: 'https://router.vuejs.org', packages: ['vue-router'] },
+  { name: 'Vue I18n', licence: 'MIT', url: 'https://vue-i18n.intlify.dev', packages: ['vue-i18n'] },
+  { name: 'FormatJS Intl MessageFormat', licence: 'BSD-3-Clause', url: 'https://formatjs.github.io', packages: ['intl-messageformat'] },
   { name: 'Pinia', licence: 'MIT', url: 'https://pinia.vuejs.org', packages: ['pinia'] },
   { name: 'VueUse', licence: 'MIT', url: 'https://vueuse.org', packages: ['@vueuse/core'] },
   { name: 'Nuxt UI', licence: 'MIT', url: 'https://ui.nuxt.com', packages: ['@nuxt/ui'] },
