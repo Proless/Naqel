@@ -98,7 +98,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             return;
         }
         var manifest = app.PluginSet.Disabled.FirstOrDefault(plugin => plugin.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase))
-            ?? throw Errors.NotFound($"The plugin {pluginId} isn't turned off");
+            ?? throw Errors.NotFound("plugins.notTurnedOff", ("id", pluginId));
         var disabled = await app.LoadDisabledAsync(cancellationToken).ConfigureAwait(false);
         await app.SaveDisabledAsync(disabled.Where(id => !id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
         await app.Runtime.LoadAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
@@ -123,7 +123,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             // One that failed to load is turned off too, so it stops trying
             id = set.Failures.FirstOrDefault(failure => failure.Manifest?.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase) == true)?.Manifest!.Id
-                ?? throw Errors.NotFound($"The plugin {pluginId} isn't installed");
+                ?? throw Errors.NotFound("plugins.notInstalled", ("id", pluginId));
             app.Host.Disable(id);
         }
         var disabled = await app.LoadDisabledAsync(cancellationToken).ConfigureAwait(false);
@@ -146,7 +146,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     {
         var plugin = Loaded(pluginId);
         var definition = plugin.SettingDefinitions.FirstOrDefault(definition => definition.Key == key)
-            ?? throw Errors.Invalid($"The plugin {pluginId} has no setting {key}");
+            ?? throw Errors.Invalid("plugins.noSetting", ("id", pluginId), ("key", key));
         SettingRules.Check(definition, value);
         await app.Host.SetSettingAsync(pluginId, key, value, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new PluginsChanged { Time = app.Now });
@@ -175,11 +175,9 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
 
     private static NaqelException InUse(string name, IReadOnlyList<JobInfo> jobs)
     {
-        var named = string.Join(", ", jobs.Take(3).Select(job => job.Reference.OriginalString));
-        var more = jobs.Count > 3 ? $" and {jobs.Count - 3} more" : "";
-        var count = jobs.Count == 1 ? "a running job" : $"{jobs.Count} running jobs";
-        return new NaqelException(NaqelErrorCode.InvalidState,
-            $"{name} is used by {count} ({named}{more}). Pause them or wait until they finish, then try again.");
+        // The first few links, and an ellipsis for any more
+        var links = string.Join(", ", jobs.Take(3).Select(job => job.Reference.OriginalString)) + (jobs.Count > 3 ? ", …" : "");
+        return ErrorMessages.Make(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", jobs.Count), ("links", links));
     }
 
     // The plugins changed, and with them maybe the storage kinds the locations use, and the engines
@@ -197,13 +195,13 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     }
 
     private LoadedPlugin Loaded(string pluginId) =>
-        app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id == pluginId) ?? throw Errors.NotFound($"The plugin {pluginId} isn't loaded");
+        app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id == pluginId) ?? throw Errors.NotFound("plugins.notLoaded", ("id", pluginId));
 
     private void CheckNotBuiltIn(string pluginId)
     {
         if (app.PluginSet.Plugins.Any(plugin => plugin.Manifest.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase) && plugin.Directory == null))
         {
-            throw Errors.Invalid($"{pluginId} is built into Naqel");
+            throw Errors.Invalid("plugins.builtIn", ("id", pluginId));
         }
     }
 

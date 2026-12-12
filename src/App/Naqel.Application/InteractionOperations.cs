@@ -14,7 +14,7 @@ internal sealed class InteractionOperations(NaqelApp app) : IInteractionOperatio
         ArgumentNullException.ThrowIfNull(answer);
         return app.Manager.Interactions.Answer(interactionId, answer)
             ? Task.CompletedTask
-            : Task.FromException(Errors.NotFound($"The question {interactionId} isn't waiting"));
+            : Task.FromException(Errors.NotFound("questions.notWaiting", ("id", interactionId)));
     }
 
     internal static InteractionInfo ToInfo(PendingInteraction pending) => new(pending.Id, pending.Request, pending.Asked);

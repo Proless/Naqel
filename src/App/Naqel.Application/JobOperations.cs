@@ -9,17 +9,17 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     public Task<IReadOnlyList<JobInfo>> ListAsync(CancellationToken cancellationToken = default) => Task.FromResult(app.Manager.Jobs);
 
     public Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
-        app.Manager.Find(jobId) is { } job ? Task.FromResult(job) : Task.FromException<JobInfo>(Errors.NotFound($"There's no job {jobId}"));
+        app.Manager.Find(jobId) is { } job ? Task.FromResult(job) : Task.FromException<JobInfo>(Errors.NotFound("jobs.notFound", ("id", jobId)));
 
     public Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Reference is not { IsAbsoluteUri: true })
         {
-            throw Errors.Invalid("A job needs an absolute link");
+            throw Errors.Invalid("jobs.linkNotAbsolute");
         }
         var destination = request.Destination ?? app.CurrentSettings.DefaultDestination
-            ?? throw Errors.Invalid("The job has no destination, and there's no default destination");
+            ?? throw Errors.Invalid("jobs.noDestination");
         CheckDestination(destination);
         // A job that doesn't say how many connections it may use gets the setting's, kept with it
         var limits = request.Limits ?? JobLimits.None;
@@ -52,22 +52,22 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     {
         if (!destination.IsAbsoluteUri)
         {
-            throw Errors.Invalid($"{destination} isn't an absolute destination");
+            throw Errors.Invalid("jobs.destinationNotAbsolute", ("destination", destination));
         }
         if (destination.Scheme == StorageLocations.Scheme)
         {
             if (!app.StorageLocations.TryLocate(destination, out _, out _))
             {
-                throw Errors.Invalid($"There's no storage location {destination.Host}");
+                throw Errors.Invalid("jobs.noSuchLocation", ("name", destination.Host));
             }
         }
         else if (destination.IsFile && !app.Options.LocalFiles)
         {
-            throw Errors.Invalid($"This Naqel saves only to its storage locations, not to {destination}");
+            throw Errors.Invalid("jobs.locationsOnly", ("destination", destination));
         }
         else if (!app.PluginSet.TargetResolvers.Any(resolver => resolver.CanResolve(destination)))
         {
-            throw new NaqelException(NaqelErrorCode.UnsupportedLink, $"Nothing can save to {destination}: no plugin uploads to {destination.Scheme} links");
+            throw ErrorMessages.Make(NaqelErrorCode.UnsupportedLink, "jobs.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
         }
     }
 }

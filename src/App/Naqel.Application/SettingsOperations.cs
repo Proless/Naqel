@@ -12,15 +12,15 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         ArgumentNullException.ThrowIfNull(settings);
         if (settings.MaxActiveJobs <= 0)
         {
-            throw Errors.Invalid("At least one job needs to be able to run");
+            throw Errors.Invalid("settings.maxActiveJobs");
         }
         if (settings.ConnectionsPerJob <= 0)
         {
-            throw Errors.Invalid("A job needs at least one connection");
+            throw Errors.Invalid("settings.connections");
         }
         if (settings.MaxBytesPerSecond < 0)
         {
-            throw Errors.Invalid("A limit can't be negative");
+            throw Errors.Invalid("settings.negativeLimit");
         }
         if (settings.DefaultDestination is { } destination)
         {
@@ -28,19 +28,19 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
         if (settings.PluginSources.Any(string.IsNullOrWhiteSpace))
         {
-            throw Errors.Invalid("A plugin source can't be empty");
+            throw Errors.Invalid("settings.emptySource");
         }
         if (!IsDesignId(settings.Design))
         {
-            throw Errors.Invalid("A design is named by lowercase letters, digits and hyphens, starting with a letter");
+            throw Errors.Invalid("settings.design");
         }
         if (!Enum.IsDefined(settings.Scheme))
         {
-            throw Errors.Invalid("The scheme is System, Light or Dark");
+            throw Errors.Invalid("settings.scheme");
         }
         if (settings.Language is not null && !IsLanguageTag(settings.Language))
         {
-            throw Errors.Invalid("A language is a language tag, such as en or ar, or none for the browser's");
+            throw Errors.Invalid("settings.language");
         }
 
         var before = app.CurrentSettings;

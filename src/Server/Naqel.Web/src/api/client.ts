@@ -1,5 +1,5 @@
 import createClient, { type Middleware } from 'openapi-fetch'
-import { t } from '../i18n'
+import { knows, t } from '../i18n'
 import type { components, paths } from './schema'
 
 type Schemas = components['schemas']
@@ -34,12 +34,17 @@ export type NaqelErrorCode =
   | 'Unauthorized'
   | 'TooManyRequests'
 
-/** An operation the server couldn't do, with its problem details' code and message. */
+/**
+ * An operation the server couldn't do, with its problem details' code and message: worded in the UI's language from
+ * the catalogs' server.<key> where the server names its message (ADR-0027), else as the server said it.
+ */
 export class NaqelError extends Error {
   constructor(
     readonly code: NaqelErrorCode,
     message: string,
     readonly status: number,
+    readonly key: string | null = null,
+    readonly args: Record<string, string> = {},
   ) {
     super(message)
     this.name = 'NaqelError'
@@ -53,18 +58,25 @@ export async function errorOf(response: Response): Promise<NaqelError> {
   }
   let code: NaqelErrorCode = 'Failed'
   let message = t('errors.serverAnswered', { status: response.status, text: response.statusText })
+  let key: string | null = null
+  let args: Record<string, string> = {}
   try {
-    const problem = (await response.clone().json()) as { code?: string; detail?: string }
+    const problem = (await response.clone().json()) as { code?: string; detail?: string; key?: string; arguments?: Record<string, string> }
     if (typeof problem.code === 'string') {
       code = problem.code as NaqelErrorCode
     }
     if (typeof problem.detail === 'string') {
       message = problem.detail
     }
+    if (typeof problem.key === 'string') {
+      key = problem.key
+      args = problem.arguments ?? {}
+      if (knows(`server.${key}`)) message = t(`server.${key}`, args)
+    }
   } catch {
     // Not problem details
   }
-  return new NaqelError(code, message, response.status)
+  return new NaqelError(code, message, response.status, key, args)
 }
 
 const listeners = new Set<() => void>()

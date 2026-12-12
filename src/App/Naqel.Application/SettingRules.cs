@@ -23,12 +23,12 @@ internal static class SettingRules
         };
         if (!valid)
         {
-            throw Errors.Invalid(definition.Kind switch
+            throw definition.Kind switch
             {
-                SettingKind.Number => $"{definition.Title} needs a number",
-                SettingKind.Boolean => $"{definition.Title} is true or false",
-                _ => $"{definition.Title} is one of {string.Join(", ", definition.Choices)}"
-            });
+                SettingKind.Number => Errors.Invalid("settings.number", ("title", definition.Title)),
+                SettingKind.Boolean => Errors.Invalid("settings.boolean", ("title", definition.Title)),
+                _ => Errors.Invalid("settings.choice", ("title", definition.Title), ("choices", string.Join(", ", definition.Choices))),
+            };
         }
     }
 
@@ -37,14 +37,14 @@ internal static class SettingRules
     {
         foreach (var key in values.Keys.Where(key => definitions.All(definition => definition.Key != key)))
         {
-            throw Errors.Invalid($"There's no setting {key}");
+            throw Errors.Invalid("settings.unknown", ("key", key));
         }
         foreach (var definition in definitions)
         {
             values.TryGetValue(definition.Key, out var value);
             if (definition.Required && string.IsNullOrEmpty(value) && definition.Default == null)
             {
-                throw Errors.Invalid($"{definition.Title} is needed");
+                throw Errors.Invalid("settings.needed", ("title", definition.Title));
             }
             Check(definition, value);
         }

@@ -36,6 +36,15 @@ public sealed class NaqelException : Exception
 
     /// <summary>Why it failed.</summary>
     public NaqelErrorCode Code { get; } = NaqelErrorCode.Failed;
+
+    /// <summary>
+    /// The message's key in the UI's catalogs, such as <c>locations.notFound</c>, so a UI can say it in its own language
+    /// (ADR-0027), or <c>null</c> when it has none, such as a plugin's own words; the message is the English.
+    /// </summary>
+    public string? Key { get; init; }
+
+    /// <summary>The values the message names, such as the location's name, by their names in the message.</summary>
+    public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>
