@@ -1,16 +1,16 @@
 namespace Naqel.Manager.Tests.Fakes;
 
 /// <summary>
-/// What a plugin's catalogs word by ADR-0028's conventions, from what it registered: the keys each of its languages
+/// Checks a plugin's translations against ADR-0028's conventions, from what it registered: the keys each of its languages
 /// needs, and those it may have besides (its name and its engines' titles, which are often names that stay as they are).
 /// </summary>
-public static class PluginCatalogs
+public static class PluginTranslationAssert
 {
     /// <summary>
     /// Fails unless the plugin brings every one of <paramref name="languages"/>, each with every key it needs and no
     /// other than it may have. Facts come and go as the engine runs, so the test names them, with a text fact's values.
     /// </summary>
-    public static void AssertComplete(LoadedPlugin plugin, string[] languages, params (string Key, string[] Values)[] facts)
+    public static void Complete(LoadedPlugin plugin, string[] languages, params (string Key, string[] Values)[] facts)
     {
         ArgumentNullException.ThrowIfNull(plugin);
         var needed = new HashSet<string>(StringComparer.Ordinal);
@@ -50,12 +50,12 @@ public static class PluginCatalogs
         var allowed = new HashSet<string>(needed, StringComparer.Ordinal) { "name" };
         allowed.UnionWith(plugin.Registrations.Engines.Select(engine => $"engines.{engine.Name}.title"));
 
-        Assert.Equal(languages.Order(), plugin.Words.Languages.Order());
+        Assert.Equal(languages.Order(), plugin.Translations.Languages.Order());
         foreach (var language in languages)
         {
-            var keys = plugin.Words.In(language).Keys.ToHashSet(StringComparer.Ordinal);
+            var keys = plugin.Translations.ForLanguage(language).Keys.ToHashSet(StringComparer.Ordinal);
             Assert.Empty(needed.Except(keys).Select(key => $"{language}: {key} is missing"));
-            Assert.Empty(keys.Except(allowed).Select(key => $"{language}: {key} isn't one the plugin words"));
+            Assert.Empty(keys.Except(allowed).Select(key => $"{language}: {key} isn't one the plugin translates"));
         }
     }
 }

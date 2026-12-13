@@ -3,7 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLanguage } from '../../composables/useLanguage'
-import { inLine } from '../../i18n'
+import { joinParts } from '../../i18n'
 import type { JobInfo } from '../../api/client'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
@@ -11,7 +11,7 @@ import { canPause, canResume } from '../../lib/actions'
 import { direction, ways } from '../../lib/jobs'
 import { factsLine } from '../../lib/facts'
 import { useEngines } from '../../stores/engines'
-import { keyed } from '../../i18n/words'
+import { translatePluginMessage } from '../../i18n/plugins'
 import {
   absoluteTime,
   bytes,
@@ -52,7 +52,7 @@ const pluginId = computed(() => engines.pluginOf(props.job.engine))
 const facts = computed(() => factsLine(props.job.progress.facts, pluginId.value))
 // Why it failed, in the words of the plugin whose engine ran it, where they name it (ADR-0028)
 const failure = computed(() =>
-  props.job.error ? keyed(pluginId.value, props.job.error.key, props.job.error.message, props.job.error.arguments) : t('transfers.row.failedWithoutWhy'),
+  props.job.error ? translatePluginMessage(pluginId.value, props.job.error.key, props.job.error.message, props.job.error.arguments) : t('transfers.row.failedWithoutWhy'),
 )
 const way = computed(() => ways[direction(props.job)])
 const progress = computed(() => props.job.progress)
@@ -103,7 +103,7 @@ const meta = computed(() => {
       parts.push(bytes(p.total ?? p.transferred))
       break
   }
-  return inLine(...parts)
+  return joinParts(...parts)
 })
 
 const bar = computed(() => {
@@ -174,7 +174,7 @@ function onClick(event: MouseEvent): void {
     </div>
     <div class="row__main">
       <div class="row__title">
-        <UTooltip :text="inLine(name, job.reference)">
+        <UTooltip :text="joinParts(name, job.reference)">
           <button type="button" class="row__name" @click="emit('open')">{{ middleTruncate(name) }}</button>
         </UTooltip>
         <UTooltip :text="way.label">

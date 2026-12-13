@@ -13,7 +13,7 @@ import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
 import { factTitle, factValue } from '../../lib/facts'
-import { keyed } from '../../i18n/words'
+import { translatePluginMessage } from '../../i18n/plugins'
 
 // A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
 const open = defineModel<boolean>('open', { default: false })
@@ -105,7 +105,7 @@ async function copy(): Promise<void> {
             :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
             :label="name"
           />
-          <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="keyed(engines.pluginOf(job.engine), job.error.key, job.error.message, job.error.arguments)" :description="t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })" />
+          <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="translatePluginMessage(engines.pluginOf(job.engine), job.error.key, job.error.message, job.error.arguments)" :description="t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })" />
           <UAlert
             v-if="job.data.handOverProblem"
             color="warning"

@@ -1,0 +1,69 @@
+import { IntlMessageFormat } from 'intl-messageformat'
+import { shallowRef } from 'vue'
+import { bidiIsolate, currentLocale, knows, t } from '.'
+
+/**
+ * The plugins' translations into the UI's language (ADR-0028): each loaded plugin's catalog, by plugin id, its messages
+ * by key, as the server serves them for the language (`stores/pluginMessages.ts` loads them). Reactive, so what's
+ * translated from them changes with the language.
+ */
+export const pluginMessages = shallowRef<Record<string, Record<string, string>>>({})
+
+// Each message compiled once per language
+const compiled = new Map<string, IntlMessageFormat>()
+
+function format(message: string, values: Record<string, unknown> | undefined): string {
+  const locale = currentLocale()
+  const id = `${locale}\u0000${message}`
+  let formatter = compiled.get(id)
+  if (!formatter) {
+    formatter = new IntlMessageFormat(message, locale, undefined, { ignoreTag: true })
+    compiled.set(id, formatter)
+  }
+  // A plugin sends its arguments as text: a number goes to ICU as one, other text is isolated in its own direction
+  const args = Object.fromEntries(
+    Object.entries(values ?? {}).map(([name, value]) => [
+      name,
+      typeof value === 'string' ? (/^-?\d+(\.\d+)?$/.test(value) ? Number(value) : bidiIsolate(value)) : value,
+    ]),
+  )
+  return formatter.format(args) as string
+}
+
+/**
+ * Translates text a plugin sent: its catalog's message for `key` (`settings.port.title`); for Naqel's own (no plugin),
+ * the web UI's `builtIn.<key>`; otherwise `fallback`, the English the server sent. A message that isn't valid ICU falls
+ * back too.
+ */
+export function translatePlugin(pluginId: string | null | undefined, key: string, fallback: string, values?: Record<string, unknown>): string {
+  const message = pluginId ? pluginMessages.value[pluginId]?.[key] : undefined
+  if (message !== undefined) {
+    try {
+      return format(message, values)
+    } catch {
+      return fallback
+    }
+  }
+  if (!pluginId && knows(`builtIn.${key}`)) {
+    return t(`builtIn.${key}`, values)
+  }
+  return fallback
+}
+
+/**
+ * Translates a setting's title and description. `prefix` is where its keys are: `settings` for a plugin's own settings,
+ * `storageKinds.<kind>.settings` for a kind of storage's.
+ */
+export function translateSetting<T extends { key: string; title: string; description?: string | null }>(definition: T, pluginId: string | null | undefined, prefix: string): T {
+  return {
+    ...definition,
+    title: translatePlugin(pluginId, `${prefix}.${definition.key}.title`, definition.title),
+    description:
+      definition.description == null ? definition.description : translatePlugin(pluginId, `${prefix}.${definition.key}.description`, definition.description),
+  }
+}
+
+/** Translates a message a plugin may name by key, such as a question or a job's error; without a key, `fallback`. */
+export function translatePluginMessage(pluginId: string | null | undefined, key: string | null | undefined, fallback: string, values?: Record<string, unknown>): string {
+  return key ? translatePlugin(pluginId, key, fallback, values) : fallback
+}

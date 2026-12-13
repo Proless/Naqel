@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { inLine } from '../../i18n'
+import { joinParts } from '../../i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
@@ -42,7 +42,7 @@ const NONE = '__none__'
 const NEW = '__new__'
 const destinations = computed(() => [
   { label: t('settings.transfers.noDefault'), value: NONE },
-  ...locations.all.map((location) => ({ label: inLine(location.name, location.uri), value: location.uri })),
+  ...locations.all.map((location) => ({ label: joinParts(location.name, location.uri), value: location.uri })),
   { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const destination = computed({

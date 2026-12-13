@@ -61,13 +61,13 @@ public interface IPluginOperations
     Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The loaded plugins' words in a language, for the UIs to word what the plugins say (ADR-0028): each plugin's
-    /// catalog for it, by plugin id, its messages by key, such as <c>settings.port.title</c>. A plugin without one isn't
-    /// there, and shows in its English.
+    /// The loaded plugins' translations into a language, for the UIs to translate what the plugins say (ADR-0028):
+    /// each plugin's catalog for it, by plugin id, its messages by key, such as <c>settings.port.title</c>. A plugin
+    /// without one isn't there, and shows in its English.
     /// </summary>
     /// <param name="language">A language tag, such as <c>ar</c>; a plugin with only <c>de</c> answers for <c>de-AT</c></param>
     /// <param name="cancellationToken">Stops the call</param>
-    Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> WordsAsync(string language, CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> GetTranslationsAsync(string language, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

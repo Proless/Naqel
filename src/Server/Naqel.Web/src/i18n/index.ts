@@ -12,7 +12,7 @@ export interface Spoken {
   ui: typeof nuxtEn
 }
 
-// The languages Naqel speaks (ADR-0027): their catalogs, ICU MessageFormat in JSON, keyed by name. English is the
+// The languages Naqel speaks (ADR-0027): their catalogs, ICU MessageFormat in JSON, translatePluginMessage by name. English is the
 // source and the fallback; a message missing from another language shows in English.
 const table = {
   en: { name: 'English', dir: 'ltr', ui: nuxtEn },
@@ -46,7 +46,7 @@ const messageCompiler: MessageCompiler = (message, { locale, key }) => {
   }
   const format = new IntlMessageFormat(message, locale, undefined, { ignoreTag: true })
   return (context: MessageContext) => {
-    const values = Object.fromEntries(Object.entries((context.values ?? {}) as Record<string, unknown>).map(([name, value]) => [name, typeof value === 'string' ? isolate(value) : value]))
+    const values = Object.fromEntries(Object.entries((context.values ?? {}) as Record<string, unknown>).map(([name, value]) => [name, typeof value === 'string' ? bidiIsolate(value) : value]))
     const text = format.format(values) as string
     return pseudo ? accented(text) : text
   }
@@ -74,17 +74,20 @@ export function currentLocale(): string {
 const firstStrongIsolate = '\u2068'
 const popDirectionalIsolate = '\u2069'
 
-/** Data in a line of the UI's words, such as a link, a path or a name, kept whole in a language written right to left. */
-export function isolate(text: string): string {
+/**
+ * Wraps text, such as a link, a path or a name, in Unicode's first-strong isolate (FSI…PDI) when the UI is right to left,
+ * so it keeps its own direction inside the sentence around it.
+ */
+export function bidiIsolate(text: string): string {
   const spoken = languages[currentLocale() as Language]
   return spoken?.dir === 'rtl' && text ? `${firstStrongIsolate}${text}${popDirectionalIsolate}` : text
 }
 
-/** Parts of a line, such as a row's host, size and speed, each kept whole, between middle dots; empty parts are left out. */
-export function inLine(...parts: (string | null | undefined | false)[]): string {
+/** Joins the parts of a line, such as a row's host, size and speed, with middle dots, each bidi-isolated; empty parts are left out. */
+export function joinParts(...parts: (string | null | undefined | false)[]): string {
   return parts
     .filter((part): part is string => !!part)
-    .map(isolate)
+    .map(bidiIsolate)
     .join(' · ')
 }
 

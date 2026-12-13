@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { api, dataOf, type Complete } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
-import { word } from '../i18n/words'
+import { translatePlugin } from '../i18n/plugins'
 
 export type EngineInfo = Complete<components['schemas']['EngineInfo']>
 
@@ -28,7 +28,7 @@ export const useEngines = defineStore('engines', () => {
     /** An engine's title, in the UI's language from its plugin's words, or its name for one that's gone */
     titleOf: (name: string) => {
       const engine = all.value.find((each) => each.name === name)
-      return engine ? word(engine.pluginId, `engines.${engine.name}.title`, engine.title) : name
+      return engine ? translatePlugin(engine.pluginId, `engines.${engine.name}.title`, engine.title) : name
     },
     /** The plugin an engine comes from, whose words its jobs' facts and errors are in */
     pluginOf: (name: string) => all.value.find((engine) => engine.name === name)?.pluginId ?? null,

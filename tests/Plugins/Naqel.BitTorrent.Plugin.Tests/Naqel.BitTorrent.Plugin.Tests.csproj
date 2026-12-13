@@ -21,7 +21,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginCatalogs.cs" Link="Fakes\PluginCatalogs.cs" />
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginTranslationAssert.cs" Link="Fakes\PluginTranslationAssert.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

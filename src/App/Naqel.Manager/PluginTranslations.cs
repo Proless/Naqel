@@ -3,21 +3,21 @@ using System.Text.Json;
 namespace Naqel.Manager;
 
 /// <summary>
-/// A plugin's words in the languages it brings (ADR-0028): its <c>locales/&lt;language&gt;.json</c> catalogs, ICU
+/// A plugin's translations into the languages it brings (ADR-0028): its <c>locales/&lt;language&gt;.json</c> catalogs, ICU
 /// MessageFormat nested by name as the web UI's are, read flat (<c>settings.port.title</c>). English is the plugin's
 /// code, so it needs no catalog.
 /// </summary>
-public sealed class PluginWords
+public sealed class PluginTranslations
 {
     /// <summary>The folder of a plugin's catalogs.</summary>
     public const string FolderName = "locales";
 
     private readonly Dictionary<string, IReadOnlyDictionary<string, string>> _languages;
 
-    private PluginWords(Dictionary<string, IReadOnlyDictionary<string, string>> languages) => _languages = languages;
+    private PluginTranslations(Dictionary<string, IReadOnlyDictionary<string, string>> languages) => _languages = languages;
 
-    /// <summary>No words but the plugin's English.</summary>
-    public static PluginWords None { get; } = new([]);
+    /// <summary>No translations: the plugin shows in its English.</summary>
+    public static PluginTranslations None { get; } = new([]);
 
     /// <summary>The languages it has catalogs for, by their tags in lowercase.</summary>
     public IReadOnlyCollection<string> Languages => _languages.Keys;
@@ -26,7 +26,7 @@ public sealed class PluginWords
     /// Reads the catalogs in a plugin's folder. A catalog that isn't JSON of names and texts is left out, so the
     /// plugin shows in its English there rather than not at all.
     /// </summary>
-    public static PluginWords Read(string directory)
+    public static PluginTranslations Read(string directory)
     {
         var folder = Path.Combine(directory, FolderName);
         if (!Directory.Exists(folder))
@@ -48,14 +48,14 @@ public sealed class PluginWords
                 // Left out: shown in English
             }
         }
-        return new PluginWords(languages);
+        return new PluginTranslations(languages);
     }
 
     /// <summary>
     /// Its messages in <paramref name="language"/>, a tag such as <c>ar</c> or <c>de-AT</c>: the catalog of that tag,
     /// or of its language alone (<c>de</c>); none when it has neither.
     /// </summary>
-    public IReadOnlyDictionary<string, string> In(string language)
+    public IReadOnlyDictionary<string, string> ForLanguage(string language)
     {
         ArgumentNullException.ThrowIfNull(language);
         if (_languages.TryGetValue(language, out var messages))

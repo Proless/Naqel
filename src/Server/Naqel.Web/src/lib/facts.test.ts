@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pluginWords } from '../i18n/words'
+import { pluginMessages } from '../i18n/plugins'
 import { engineIcon, factsLine, factTitle, factValue, type EngineFact } from './facts'
 
 // Numbers as the machine's language writes them, as the UI's are
@@ -27,8 +27,8 @@ describe("an engine's facts", () => {
     expect(factsLine(undefined, null)).toBe('')
   })
 
-  it("are in their plugin's words where it has them, and in its English where not (ADR-0028)", () => {
-    pluginWords.value = { torrents: { 'facts.Seeds.title': 'Seeds!', 'facts.State.values.Off': 'Not on' } }
+  it("are in their plugin's translation where it has one, and in its English where not (ADR-0028)", () => {
+    pluginMessages.value = { torrents: { 'facts.Seeds.title': 'Seeds!', 'facts.State.values.Off': 'Not on' } }
     try {
       const facts = [fact('Count', 4, 'Seeds'), fact('Count', 12, 'Peers')]
       expect(factsLine(facts, 'torrents')).toBe('Seeds! 4 · Peers 12')
@@ -37,7 +37,7 @@ describe("an engine's facts", () => {
       expect(factValue(fact('Text', 'Off', 'State'), 'torrents')).toBe('Not on')
       expect(factValue(fact('Text', 'On', 'State'), 'torrents')).toBe('On')
     } finally {
-      pluginWords.value = {}
+      pluginMessages.value = {}
     }
   })
 

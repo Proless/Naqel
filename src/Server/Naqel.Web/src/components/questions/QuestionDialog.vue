@@ -7,7 +7,7 @@ import { NaqelError } from '../../api/client'
 import { jobName } from '../../lib/format'
 import { useTransfers } from '../../stores/transfers'
 import { useQuestions } from '../../stores/questions'
-import { keyed } from '../../i18n/words'
+import { translatePluginMessage } from '../../i18n/plugins'
 
 // A plugin's question, as the desktop asks it: a text, a secret, a choice, a confirmation, a page to open, or a
 // captcha. It opens by itself for the oldest one waiting, on any page; "Later" puts that one aside until it's opened
@@ -42,9 +42,9 @@ watch(question, (current) => {
 
 const request = computed(() => question.value?.request)
 // In the words of the plugin asking, where it names them (ADR-0028)
-const title = computed(() => (question.value ? keyed(question.value.pluginId, request.value?.key && `${request.value.key}.title`, request.value!.title, request.value!.arguments) : ''))
+const title = computed(() => (question.value ? translatePluginMessage(question.value.pluginId, request.value?.key && `${request.value.key}.title`, request.value!.title, request.value!.arguments) : ''))
 const message = computed(() =>
-  question.value && request.value?.message ? keyed(question.value.pluginId, request.value.key && `${request.value.key}.message`, request.value.message, request.value.arguments) : undefined,
+  question.value && request.value?.message ? translatePluginMessage(question.value.pluginId, request.value.key && `${request.value.key}.message`, request.value.message, request.value.arguments) : undefined,
 )
 const kind = computed(() => request.value?.kind)
 const job = computed(() => (request.value?.jobId ? transfers.get(request.value.jobId) : undefined))

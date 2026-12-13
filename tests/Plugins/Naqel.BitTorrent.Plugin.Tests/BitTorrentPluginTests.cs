@@ -87,7 +87,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal(BitTorrentEngine.EngineName, engine.Name);
         Assert.True(engine.Capabilities.Seeding);
         // Everything it says, in Arabic and German
-        Naqel.Manager.Tests.Fakes.PluginCatalogs.AssertComplete(plugin, ["ar", "de"], Facts);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Facts);
     }
 
     [Fact]

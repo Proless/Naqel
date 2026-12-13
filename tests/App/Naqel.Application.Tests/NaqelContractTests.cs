@@ -432,7 +432,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_plugins_words_are_served_in_a_language_from_their_catalogs_by_plugin_id()
+    public async Task The_plugins_translations_are_served_for_a_language_from_their_catalogs_by_plugin_id()
     {
         InstallTestPlugin();
         var locales = Path.Combine(Data, "plugins", "Naqel.TestPlugin", "locales");
@@ -442,13 +442,13 @@ public abstract class NaqelContractTests : IAsyncLifetime
         File.WriteAllText(Path.Combine(locales, "fr.json"), "[\"not a catalog\"]");
         var naqel = await StartAsync();
 
-        var german = await naqel.Plugins.WordsAsync("de-AT", Token);
+        var german = await naqel.Plugins.GetTranslationsAsync("de-AT", Token);
 
-        var words = Assert.Single(german);
-        Assert.Equal("Naqel.TestPlugin", words.Key);
-        Assert.Equal(new Dictionary<string, string> { ["settings.greeting.title"] = "Gruß", ["settings.greeting.description"] = "Was {name} sagt" }, words.Value);
-        Assert.Empty(await naqel.Plugins.WordsAsync("fr", Token));
-        Assert.Empty(await naqel.Plugins.WordsAsync("ar", Token));
+        var translations = Assert.Single(german);
+        Assert.Equal("Naqel.TestPlugin", translations.Key);
+        Assert.Equal(new Dictionary<string, string> { ["settings.greeting.title"] = "Gruß", ["settings.greeting.description"] = "Was {name} sagt" }, translations.Value);
+        Assert.Empty(await naqel.Plugins.GetTranslationsAsync("fr", Token));
+        Assert.Empty(await naqel.Plugins.GetTranslationsAsync("ar", Token));
     }
 
     #endregion
