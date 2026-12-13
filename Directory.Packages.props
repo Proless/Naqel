@@ -47,6 +47,8 @@
 		<PackageVersion Include="Semi.Avalonia" Version="12.1.0.2" />
 		<!-- The Secret Service on Linux, for servers' keys (ADR-0020); the version Avalonia brings along -->
 		<PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
+		<!-- ICU MessageFormat with CLDR's plurals, for the app's own words (ADR-0028) -->
+		<PackageVersion Include="MessageFormat" Version="8.0.0" />
 	</ItemGroup>
 
 	<!-- The server: its OpenAPI description, written at build time for the web UI too, and the SignalR client its tests and Naqel.Client use -->

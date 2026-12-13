@@ -1,5 +1,6 @@
 using Naqel.Client;
 using Naqel.Contracts;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop.Connections;
 
@@ -57,7 +58,7 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
         {
             if (string.IsNullOrEmpty(password))
             {
-                throw new ConnectionException(ConnectionProblem.NeedsPassword, $"{connection.Name} has a password: type it, so Naqel can make a key of its own there");
+                throw new ConnectionException(ConnectionProblem.NeedsPassword, Localizer.Format("connections.hasPassword", ("server", connection.Name)));
             }
             var key = await Guard(() => NaqelClient.CreateApiKeyAsync(server, password, $"Naqel Desktop on {Environment.MachineName}",
                 new NaqelClientOptions { CreateHandler = createHandler }, cancellationToken), server).ConfigureAwait(false);
@@ -77,7 +78,7 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
         ArgumentNullException.ThrowIfNull(connection);
         if (string.IsNullOrEmpty(password))
         {
-            throw new ConnectionException(ConnectionProblem.NeedsPassword, $"Type {connection.Name}'s password, so Naqel can make a new key there");
+            throw new ConnectionException(ConnectionProblem.NeedsPassword, Localizer.Format("connections.typePassword", ("server", connection.Name)));
         }
         var key = await Guard(() => NaqelClient.CreateApiKeyAsync(connection.Address, password, $"Naqel Desktop on {Environment.MachineName}",
             new NaqelClientOptions { CreateHandler = createHandler }, cancellationToken), connection.Address).ConfigureAwait(false);
@@ -151,8 +152,8 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
             return null;
         }
         return info.ContractVersions.Count > 0 && info.ContractVersions.Max() < NaqelContract.Version
-            ? $"The server runs Naqel {info.Version}, which is too old for this app: update the server"
-            : $"The server runs Naqel {info.Version}, which is too new for this app: update Naqel on this computer";
+            ? Localizer.Format("connections.tooOld", ("version", info.Version))
+            : Localizer.Format("connections.tooNew", ("version", info.Version));
     }
 
     /// <summary>A server's address as the app keeps it: absolute, http or https, ending with a slash.</summary>
@@ -166,7 +167,7 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
         }
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0)
         {
-            throw new ConnectionException(ConnectionProblem.Unreachable, $"\"{address}\" isn't a server's address, such as http://nas:8080");
+            throw new ConnectionException(ConnectionProblem.Unreachable, Localizer.Format("connections.notAnAddress", ("address", address)));
         }
         return uri.AbsoluteUri.EndsWith('/') ? uri : new Uri(uri.AbsoluteUri + "/");
     }
@@ -191,7 +192,7 @@ internal sealed class ServerConnector(ConnectionStore store, IKeyStore keys, Fun
         }
         catch (NaqelException ex) when (ex.Code == NaqelErrorCode.Unauthorized)
         {
-            throw new ConnectionException(ConnectionProblem.Unauthorized, $"{server.Authority} didn't take the password, or the key Naqel kept for it: {ex.Message}", ex);
+            throw new ConnectionException(ConnectionProblem.Unauthorized, Localizer.Format("connections.refused", ("server", server.Authority), ("problem", ex.Message)), ex);
         }
         catch (NaqelException ex)
         {

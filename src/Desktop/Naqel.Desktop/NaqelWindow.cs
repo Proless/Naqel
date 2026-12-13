@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop;
 
@@ -52,6 +54,29 @@ internal class NaqelWindow : Window
         Icon = AppIcon.Create();
         TitleIcon = AppIcon.Render(32);
         UpdateState();
+        // In the app's language, right to left in Arabic, and again when it changes
+        Localizer.LanguageChanged += HandleLanguageChanged;
+        Closed += (_, _) => Localizer.LanguageChanged -= HandleLanguageChanged;
+        FlowDirection = Localizer.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+    }
+
+    /// <summary>Called on the UI thread when the app's language changes, to update the window's direction and text.</summary>
+    protected virtual void OnLanguageChanged()
+    {
+        FlowDirection = Localizer.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        UpdateCaptionToolTips();
+    }
+
+    private void HandleLanguageChanged() => Dispatcher.UIThread.Post(OnLanguageChanged);
+
+    private void UpdateCaptionToolTips()
+    {
+        if (_minimize != null)
+        {
+            ToolTip.SetTip(_minimize, Localizer.Format("window.minimize"));
+            ToolTip.SetTip(_maximize!, Localizer.Format(WindowState == WindowState.Maximized ? "window.restore" : "window.maximize"));
+            ToolTip.SetTip(_close!, Localizer.Format("window.close"));
+        }
     }
 
     /// <summary>Whether the title bar shows the app's icon and the window's title, before <see cref="TitleBarLeftContent"/>.</summary>
@@ -122,6 +147,7 @@ internal class NaqelWindow : Window
             _maximize!.Click += OnMaximize;
             _close!.Click += OnClose;
         }
+        UpdateCaptionToolTips();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -137,6 +163,7 @@ internal class NaqelWindow : Window
     {
         PseudoClasses.Set(":maximized", WindowState == WindowState.Maximized);
         PseudoClasses.Set(":inactive", !IsActive);
+        UpdateCaptionToolTips();
     }
 
     private void OnMinimize(object? sender, EventArgs e) => WindowState = WindowState.Minimized;

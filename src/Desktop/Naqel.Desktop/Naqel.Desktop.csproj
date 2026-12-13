@@ -46,6 +46,12 @@
 		<PackageReference Include="Avalonia.Fonts.Inter" />
 		<PackageReference Include="Semi.Avalonia" />
 		<PackageReference Include="Tmds.DBus.Protocol" />
+		<PackageReference Include="MessageFormat" />
+	</ItemGroup>
+
+	<!-- The app's own catalogs, one per language (Localization/Localizer.cs) -->
+	<ItemGroup>
+		<EmbeddedResource Include="Localization\Locales\*.json" LogicalName="Naqel.Desktop.Localization.Locales.%(Filename)%(Extension)" WithCulture="false" />
 	</ItemGroup>
 
 	<Import Project="..\..\Plugins\Bundled.targets" />

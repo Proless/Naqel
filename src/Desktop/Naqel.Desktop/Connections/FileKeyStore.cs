@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Naqel.Data;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop.Connections;
 
@@ -17,9 +18,7 @@ internal sealed class FileKeyStore(string dataDirectory, ISecretProtector? prote
     private readonly ISecretProtector _protector = protector ?? new DataProtectionSecretProtector(Path.Combine(dataDirectory, "keys"));
     private readonly Lock _lock = new();
 
-    public string Where => OperatingSystem.IsWindows()
-        ? "a file in Naqel's data folder, encrypted for your Windows account"
-        : "a file in Naqel's data folder, encrypted with keys the folder keeps, as this system has no keyring";
+    public string Where => Localizer.Format(OperatingSystem.IsWindows() ? "servers.keysInFileWindows" : "servers.keysInFile");
 
     public Task<string?> GetAsync(string connectionId, CancellationToken cancellationToken = default)
     {

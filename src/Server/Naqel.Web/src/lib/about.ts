@@ -72,4 +72,5 @@ export const desktopLibraries: Library[] = [
   { name: 'SkiaSharp and HarfBuzzSharp', licence: 'MIT', url: 'https://github.com/mono/SkiaSharp', packages: [] },
   { name: 'Semi.Avalonia', licence: 'MIT', url: 'https://github.com/irihitech/Semi.Avalonia', packages: ['Semi.Avalonia'] },
   { name: 'Tmds.DBus', licence: 'MIT', url: 'https://github.com/tmds/Tmds.DBus', packages: ['Tmds.DBus.Protocol'] },
+  { name: 'MessageFormat.NET', licence: 'MIT', url: 'https://github.com/jeffijoe/messageformat.net', packages: ['MessageFormat'] },
 ]

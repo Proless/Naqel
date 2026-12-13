@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Server;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop;
 
@@ -18,7 +19,7 @@ namespace Naqel.Desktop;
 /// </summary>
 internal sealed class WebWindow : NaqelWindow, IConnectionView
 {
-    private readonly TextBlock _status = new() { Text = "Starting Naqel…", HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 480, TextAlignment = TextAlignment.Center };
+    private readonly TextBlock _status = new() { Text = Localizer.Format("window.starting"), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 480, TextAlignment = TextAlignment.Center };
     private readonly StackPanel _actions = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _starting;
     private readonly Panel _content = new();
@@ -68,20 +69,20 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     }
 
     /// <summary>Says why Naqel can't be shown, in place of it.</summary>
-    public void ShowProblem(string problem) => Say(problem, []);
+    public void ShowProblem(string problem) => ShowMessage(problem, []);
 
     /// <summary>Says why a server can't be shown, with what can be done: try again, sign in again, or this computer.</summary>
     public void ShowProblem(ServerConnection connection, ConnectionException problem)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(problem);
-        var actions = new List<(string, Action)> { ("Try again", () => _ = _switcher?.ShowAsync(connection)) };
+        var actions = new List<(string, Action)> { (Localizer.Format("window.tryAgain"), () => _ = _switcher?.ShowAsync(connection)) };
         if (problem.Problem == ConnectionProblem.Unauthorized)
         {
-            actions.Insert(0, ("Sign in again", () => ShowServers(connection)));
+            actions.Insert(0, (Localizer.Format("window.signInAgain"), () => ShowServers(connection)));
         }
-        actions.Add((SwitcherButton.ThisComputer, () => _ = _switcher?.ShowLocalAsync()));
-        Say($"Naqel can't show {connection.Name}. {problem.Message.TrimEnd('.')}.", actions);
+        actions.Add((Localizer.Format("switcher.thisComputer"), () => _ = _switcher?.ShowLocalAsync()));
+        ShowMessage(Localizer.Format("window.cantShow", ("server", connection.Name), ("problem", problem.Message.TrimEnd('.'))), actions);
     }
 
     /// <summary>Opens the servers in place of the page: to add one, or with one to sign in to again.</summary>
@@ -145,8 +146,8 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
             page.IsVisible = e.IsSuccess;
             if (!e.IsSuccess)
             {
-                Say(_local ? "Naqel's page didn't load." : $"{_switcher?.Current?.Name ?? "The server"}'s page didn't load.",
-                    [("Try again", () => _ = _switcher?.ReloadAsync())]);
+                ShowMessage(_local || _switcher?.Current?.Name is not { } server ? Localizer.Format("window.pageDidntLoad") : Localizer.Format("window.serverPageDidntLoad", ("server", server)),
+                    [(Localizer.Format("window.tryAgain"), () => _ = _switcher?.ReloadAsync())]);
             }
         };
         // A page that opens another window, such as a plugin's sign-in page, opens it in the browser
@@ -200,7 +201,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         {
             _servers.IsVisible = false;
         }
-        Say(local ? "Opening Naqel…" : $"Opening {_switcher?.Current?.Name ?? "the server"}…", []);
+        ShowMessage(local || _switcher?.Current?.Name is not { } name ? Localizer.Format("window.opening") : Localizer.Format("window.openingServer", ("server", name)), []);
         if (_page != null)
         {
             _page.IsVisible = false;
@@ -210,11 +211,9 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
 
     /// <summary>What the window says when the system has no web view it can use.</summary>
     public static string Missing(DetailedWebViewAdapterInfo info) =>
-        $"Naqel can't show its page here: {info.UnavailableReason?.TrimEnd('.') ?? "this system has no web view"}. "
-        + (OperatingSystem.IsWindows()
-            ? "Install Microsoft's WebView2 runtime"
-            : "Install WebKitGTK (webkit2gtk 4.1)")
-        + ", and start Naqel again.";
+        Localizer.Format("window.noWebView",
+            ("reason", info.UnavailableReason?.TrimEnd('.') ?? Localizer.Format("window.noWebViewReason")),
+            ("install", Localizer.Format(OperatingSystem.IsWindows() ? "window.installWebView2" : "window.installWebKit")));
 
     /// <summary>Runs a script in the page, once it's loaded; one before then, or on another page, is dropped.</summary>
     public async Task RunScriptAsync(string script)
@@ -242,7 +241,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     public static bool TalksToApp(Uri localAddress, bool localShown, Uri? source) => localShown && source != null && IsOwn(localAddress, source);
 
     // In place of the page: what's going on, or why it can't be shown, with what can be done
-    private void Say(string text, IReadOnlyList<(string Label, Action Act)> actions)
+    private void ShowMessage(string text, IReadOnlyList<(string Label, Action Act)> actions)
     {
         _status.Text = text;
         _actions.Children.Clear();

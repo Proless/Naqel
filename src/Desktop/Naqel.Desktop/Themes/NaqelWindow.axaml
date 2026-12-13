@@ -67,18 +67,18 @@
                                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
                                                   chrome:WindowDecorationProperties.ElementRole="User" />
                                 <StackPanel Name="PART_CaptionButtons" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top">
-                                    <Button Name="PART_Minimize" Theme="{StaticResource CaptionButton}" ToolTip.Tip="Minimize"
+                                    <Button Name="PART_Minimize" Theme="{StaticResource CaptionButton}"
                                             chrome:WindowDecorationProperties.ElementRole="MinimizeButton">
                                         <Path Data="M0,5.5 H10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" />
                                     </Button>
-                                    <Button Name="PART_Maximize" Theme="{StaticResource CaptionButton}" ToolTip.Tip="Maximize"
+                                    <Button Name="PART_Maximize" Theme="{StaticResource CaptionButton}"
                                             chrome:WindowDecorationProperties.ElementRole="MaximizeButton">
                                         <Panel>
                                             <Path Name="PART_MaximizeGlyph" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" />
                                             <Path Name="PART_RestoreGlyph" Data="M0.5,2.5 H7.5 V9.5 H0.5 Z M2.5,2.5 V0.5 H9.5 V7.5 H7.5" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" IsVisible="False" />
                                         </Panel>
                                     </Button>
-                                    <Button Name="PART_Close" Classes="close" Theme="{StaticResource CaptionButton}" ToolTip.Tip="Close"
+                                    <Button Name="PART_Close" Classes="close" Theme="{StaticResource CaptionButton}"
                                             chrome:WindowDecorationProperties.ElementRole="CloseButton">
                                         <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1" Width="10" Height="10" />
                                     </Button>
@@ -102,9 +102,6 @@
         </Style>
         <Style Selector="^:maximized /template/ Path#PART_RestoreGlyph">
             <Setter Property="IsVisible" Value="True" />
-        </Style>
-        <Style Selector="^:maximized /template/ Button#PART_Maximize">
-            <Setter Property="ToolTip.Tip" Value="Restore" />
         </Style>
         <!-- An inactive window's title bar is quieter -->
         <Style Selector="^:inactive /template/ StackPanel#PART_Heading, ^:inactive /template/ StackPanel#PART_CaptionButtons">
