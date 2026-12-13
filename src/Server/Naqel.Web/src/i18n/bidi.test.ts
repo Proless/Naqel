@@ -1,9 +1,9 @@
 import { en as nuxtEn } from '@nuxt/ui/locale'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { i18n, joinParts, bidiIsolate, languages, t, type Language, type Spoken } from '.'
+import { i18n, joinParts, bidiIsolate, languages, t, type Language, type LanguageInfo } from '.'
 
 // A language written right to left, speaking English's messages, until Naqel speaks one of its own
-const table = languages as Record<string, Spoken>
+const table = languages as Record<string, LanguageInfo>
 const fsi = '⁨'
 const pdi = '⁩'
 
