@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Naqel.Desktop.Words;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop.Connections;
 
@@ -89,26 +89,26 @@ internal sealed class ServersPanel : UserControl
         _signingIn = signInAgain;
         _problem.IsVisible = false;
         _password.Text = "";
-        // Said each time it opens, in the language spoken then
-        _back.Content = Say.Text("servers.back");
-        _nameLabel.Text = Say.Text("servers.name");
-        _name.PlaceholderText = Say.Text("servers.namePlaceholder");
-        _addressLabel.Text = Say.Text("servers.address");
-        _passwordLabel.Text = Say.Text("servers.password");
-        _yours.Text = Say.Text("servers.yours");
+        // Localized each time it opens, in the current language
+        _back.Content = Localizer.Format("servers.back");
+        _nameLabel.Text = Localizer.Format("servers.name");
+        _name.PlaceholderText = Localizer.Format("servers.namePlaceholder");
+        _addressLabel.Text = Localizer.Format("servers.address");
+        _passwordLabel.Text = Localizer.Format("servers.password");
+        _yours.Text = Localizer.Format("servers.yours");
         if (signInAgain is { } server)
         {
-            _heading.Text = Say.Text("servers.signInAgainTitle", ("server", server.Name));
-            _about.Text = Say.Text("servers.signInAgainAbout", ("address", server.Address.Authority));
-            _password.PlaceholderText = Say.Text("servers.theServersPassword");
-            _submit.Content = Say.Text("servers.signIn");
+            _heading.Text = Localizer.Format("servers.signInAgainTitle", ("server", server.Name));
+            _about.Text = Localizer.Format("servers.signInAgainAbout", ("address", server.Address.Authority));
+            _password.PlaceholderText = Localizer.Format("servers.theServersPassword");
+            _submit.Content = Localizer.Format("servers.signIn");
         }
         else
         {
-            _heading.Text = Say.Text("servers.addTitle");
-            _about.Text = Say.Text("servers.addAbout", ("where", _switcher.KeysWhere));
-            _password.PlaceholderText = Say.Text("servers.passwordPlaceholder");
-            _submit.Content = Say.Text("servers.addAndOpen");
+            _heading.Text = Localizer.Format("servers.addTitle");
+            _about.Text = Localizer.Format("servers.addAbout", ("where", _switcher.KeysWhere));
+            _password.PlaceholderText = Localizer.Format("servers.passwordPlaceholder");
+            _submit.Content = Localizer.Format("servers.addAndOpen");
             _name.Text = "";
             _address.Text = "";
         }
@@ -154,7 +154,7 @@ internal sealed class ServersPanel : UserControl
         _list.Children.Clear();
         if (_switcher.Servers.Count == 0)
         {
-            _list.Children.Add(new TextBlock { Text = Say.Text("servers.none"), Opacity = 0.75 });
+            _list.Children.Add(new TextBlock { Text = Localizer.Format("servers.none"), Opacity = 0.75 });
         }
         foreach (var server in _switcher.Servers)
         {
@@ -172,19 +172,19 @@ internal sealed class ServersPanel : UserControl
                 _switcher.Rename(server, name.Text ?? "");
             }
         };
-        var open = new Button { Content = Say.Text(_switcher.Current?.Id == server.Id ? "servers.shown" : "servers.open"), IsEnabled = _switcher.Current?.Id != server.Id };
+        var open = new Button { Content = Localizer.Format(_switcher.Current?.Id == server.Id ? "servers.shown" : "servers.open"), IsEnabled = _switcher.Current?.Id != server.Id };
         open.Click += async (_, _) => await _switcher.ShowAsync(server).ConfigureAwait(true);
-        var forget = new Button { Content = Say.Text("servers.forget") };
+        var forget = new Button { Content = Localizer.Format("servers.forget") };
         var confirm = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
             IsVisible = false,
-            Children = { new TextBlock { Text = Say.Text("servers.forgetAsk"), VerticalAlignment = VerticalAlignment.Center } }
+            Children = { new TextBlock { Text = Localizer.Format("servers.forgetAsk"), VerticalAlignment = VerticalAlignment.Center } }
         };
-        var yes = new Button { Content = Say.Text("servers.forget") };
+        var yes = new Button { Content = Localizer.Format("servers.forget") };
         yes.Click += async (_, _) => await _switcher.ForgetAsync(server).ConfigureAwait(true);
-        var no = new Button { Content = Say.Text("servers.cancel") };
+        var no = new Button { Content = Localizer.Format("servers.cancel") };
         no.Click += (_, _) => confirm.IsVisible = false;
         confirm.Children.Add(yes);
         confirm.Children.Add(no);
@@ -208,7 +208,7 @@ internal sealed class ServersPanel : UserControl
                             new StackPanel
                             {
                                 Spacing = 2,
-                                Children = { name, new TextBlock { Text = server.KeyId == null ? server.Address.AbsoluteUri : Say.Text("servers.withKey", ("address", server.Address.AbsoluteUri)), FontSize = 12, Opacity = 0.75 } }
+                                Children = { name, new TextBlock { Text = server.KeyId == null ? server.Address.AbsoluteUri : Localizer.Format("servers.withKey", ("address", server.Address.AbsoluteUri)), FontSize = 12, Opacity = 0.75 } }
                             }
                         }
                     },

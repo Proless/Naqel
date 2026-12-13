@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Naqel.Desktop.Words;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop;
 
@@ -54,28 +54,28 @@ internal class NaqelWindow : Window
         Icon = AppIcon.Create();
         TitleIcon = AppIcon.Render(32);
         UpdateState();
-        // In the language the app speaks, right to left in Arabic, and again when it changes
-        Say.Changed += OnLanguageChanged;
-        Closed += (_, _) => Say.Changed -= OnLanguageChanged;
-        FlowDirection = Say.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        // In the app's language, right to left in Arabic, and again when it changes
+        Localizer.LanguageChanged += HandleLanguageChanged;
+        Closed += (_, _) => Localizer.LanguageChanged -= HandleLanguageChanged;
+        FlowDirection = Localizer.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
     }
 
-    /// <summary>Says what the window shows again, in the language the app speaks now.</summary>
-    protected virtual void SayAgain()
+    /// <summary>Called on the UI thread when the app's language changes, to update the window's direction and text.</summary>
+    protected virtual void OnLanguageChanged()
     {
-        FlowDirection = Say.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        SayCaptions();
+        FlowDirection = Localizer.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        UpdateCaptionToolTips();
     }
 
-    private void OnLanguageChanged() => Dispatcher.UIThread.Post(SayAgain);
+    private void HandleLanguageChanged() => Dispatcher.UIThread.Post(OnLanguageChanged);
 
-    private void SayCaptions()
+    private void UpdateCaptionToolTips()
     {
         if (_minimize != null)
         {
-            ToolTip.SetTip(_minimize, Say.Text("window.minimize"));
-            ToolTip.SetTip(_maximize!, Say.Text(WindowState == WindowState.Maximized ? "window.restore" : "window.maximize"));
-            ToolTip.SetTip(_close!, Say.Text("window.close"));
+            ToolTip.SetTip(_minimize, Localizer.Format("window.minimize"));
+            ToolTip.SetTip(_maximize!, Localizer.Format(WindowState == WindowState.Maximized ? "window.restore" : "window.maximize"));
+            ToolTip.SetTip(_close!, Localizer.Format("window.close"));
         }
     }
 
@@ -147,7 +147,7 @@ internal class NaqelWindow : Window
             _maximize!.Click += OnMaximize;
             _close!.Click += OnClose;
         }
-        SayCaptions();
+        UpdateCaptionToolTips();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -163,7 +163,7 @@ internal class NaqelWindow : Window
     {
         PseudoClasses.Set(":maximized", WindowState == WindowState.Maximized);
         PseudoClasses.Set(":inactive", !IsActive);
-        SayCaptions();
+        UpdateCaptionToolTips();
     }
 
     private void OnMinimize(object? sender, EventArgs e) => WindowState = WindowState.Minimized;

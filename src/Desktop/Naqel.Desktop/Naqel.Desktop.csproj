@@ -49,9 +49,9 @@
 		<PackageReference Include="MessageFormat" />
 	</ItemGroup>
 
-	<!-- What the app itself says, in each language it speaks (Words/Say.cs) -->
+	<!-- The app's own catalogs, one per language (Localization/Localizer.cs) -->
 	<ItemGroup>
-		<EmbeddedResource Include="Words\*.json" LogicalName="Naqel.Desktop.Words.%(Filename)%(Extension)" WithCulture="false" />
+		<EmbeddedResource Include="Localization\Locales\*.json" LogicalName="Naqel.Desktop.Localization.Locales.%(Filename)%(Extension)" WithCulture="false" />
 	</ItemGroup>
 
 	<Import Project="..\..\Plugins\Bundled.targets" />

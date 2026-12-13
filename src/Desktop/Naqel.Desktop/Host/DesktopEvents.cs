@@ -1,6 +1,6 @@
 using Naqel.Contracts;
 using Naqel.Plugins;
-using Naqel.Desktop.Words;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop.Host;
 
@@ -58,10 +58,10 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     /// <summary>What the user is told of an event, if anything.</summary>
     public static (string Title, string Message)? NotificationOf(NaqelEvent @event) => @event switch
     {
-        JobChanged { Kind: JobEventKind.Completed } changed => (Say.Text("notifications.completed"), NameOf(changed.Job.Reference)),
-        JobChanged { Kind: JobEventKind.Failed } changed => (Say.Text("notifications.failed"),
-            Say.Text("notifications.failedWhy", ("name", NameOf(changed.Job.Reference)), ("problem", changed.Job.Error?.Message ?? ""))),
-        InteractionAsked asked => (Say.Text("notifications.question"), asked.Interaction.Request.Title),
+        JobChanged { Kind: JobEventKind.Completed } changed => (Localizer.Format("notifications.completed"), NameOf(changed.Job.Reference)),
+        JobChanged { Kind: JobEventKind.Failed } changed => (Localizer.Format("notifications.failed"),
+            Localizer.Format("notifications.failedWhy", ("name", NameOf(changed.Job.Reference)), ("problem", changed.Job.Error?.Message ?? ""))),
+        InteractionAsked asked => (Localizer.Format("notifications.question"), asked.Interaction.Request.Title),
         _ => null
     };
 
@@ -107,14 +107,14 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
                 await foreach (var @event in naqel.SubscribeAsync(_stopping.Token).ConfigureAwait(false))
                 {
                     failures = 0;
-                    // This computer's Naqel says which language the app speaks
+                    // This computer's Naqel settings set the app's language
                     if (source == null && @event is SettingsChanged settings)
                     {
-                        Say.Speak(settings.Settings.Language);
+                        Localizer.SetLanguage(settings.Settings.Language);
                     }
                     if (NotificationOf(@event) is { } notification)
                     {
-                        notify(source == null ? notification.Title : Say.Text("notifications.from", ("server", source), ("title", notification.Title)), notification.Message);
+                        notify(source == null ? notification.Title : Localizer.Format("notifications.from", ("server", source), ("title", notification.Title)), notification.Message);
                     }
                 }
                 return;

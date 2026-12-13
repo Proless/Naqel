@@ -1,43 +1,43 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-using Naqel.Desktop.Words;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop.Tests;
 
 /// <summary>
-/// The tests speak English whatever the machine's language, so what they check reads the same everywhere: a settings
-/// event without a language leaves the app at the system's, which here is the invariant culture's, so English.
+/// Pins the tests' UI culture to the invariant culture, so the localizer falls back to English whatever the machine's
+/// language is (a settings event without a language selects the system's).
 /// </summary>
-internal static class EnglishTests
+internal static class TestCulture
 {
     [ModuleInitializer]
-    internal static void SpeakEnglish()
+    internal static void UseInvariantCulture()
     {
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
     }
 }
 
-/// <summary>Changing the language the app speaks, which every other test reads, so alone.</summary>
-[CollectionDefinition(nameof(WordsTests), DisableParallelization = true)]
-public sealed class SpokenAlone;
+/// <summary>Tests that change the localizer's global language run alone, as every other test reads it.</summary>
+[CollectionDefinition(nameof(LocalizerTests), DisableParallelization = true)]
+public sealed class LocalizerCollection;
 
 /// <summary>
-/// What the app itself says (ADR-0027, ADR-0028): every message in English, Arabic and German with the same arguments,
-/// every key the code says in the catalogs and every key there said, and the language as Naqel's setting says.
+/// The desktop app's localization (ADR-0027, ADR-0028): every message in English, Arabic and German with the same
+/// arguments, every key the code uses present in the catalogs and every catalog key used, and language selection.
 /// </summary>
-[Collection(nameof(WordsTests))]
-public sealed partial class WordsTests : IDisposable
+[Collection(nameof(LocalizerTests))]
+public sealed partial class LocalizerTests : IDisposable
 {
     private static readonly string[] Languages = ["en", "ar", "de"];
 
-    public void Dispose() => Say.Speak("en");
+    public void Dispose() => Localizer.SetLanguage("en");
 
     [GeneratedRegex(@"\{(\w+)")]
     private static partial Regex Argument();
 
-    // The keys the app's code says: any quoted name of a catalog's shape, such as "tray.show"
+    // The message keys the app's code uses: any quoted string shaped like a catalog key, such as "tray.show"
     [GeneratedRegex(@"""([a-z]+\.[a-zA-Z0-9]+)""")]
     private static partial Regex Quoted();
 
@@ -55,10 +55,10 @@ public sealed partial class WordsTests : IDisposable
     [Fact]
     public void Every_language_has_every_english_message_with_its_arguments_and_none_besides()
     {
-        var english = Say.Catalog("en");
+        var english = Localizer.GetCatalog("en");
         foreach (var language in Languages[1..])
         {
-            var catalog = Say.Catalog(language);
+            var catalog = Localizer.GetCatalog(language);
             Assert.Empty(english.Keys.Except(catalog.Keys).Select(key => $"{language}: {key} is missing"));
             Assert.Empty(catalog.Keys.Except(english.Keys).Select(key => $"{language}: {key} isn't in English"));
             Assert.Empty(catalog.Where(message => !ArgumentsOf(message.Value).SetEquals(ArgumentsOf(english[message.Key])))
@@ -71,10 +71,10 @@ public sealed partial class WordsTests : IDisposable
     {
         foreach (var language in Languages)
         {
-            Say.Speak(language);
-            foreach (var (key, message) in Say.Catalog(language))
+            Localizer.SetLanguage(language);
+            foreach (var (key, message) in Localizer.GetCatalog(language))
             {
-                var text = Say.Text(key, [.. ArgumentsOf(message).Select(name => (name, (object?)"x"))]);
+                var text = Localizer.Format(key, [.. ArgumentsOf(message).Select(name => (name, (object?)"x"))]);
                 Assert.False(string.IsNullOrWhiteSpace(text), $"{language}: {key}");
                 Assert.DoesNotContain("{", text, StringComparison.Ordinal);
             }
@@ -82,50 +82,50 @@ public sealed partial class WordsTests : IDisposable
     }
 
     [Fact]
-    public void Every_key_the_app_says_is_in_the_catalog_and_every_one_there_is_said()
+    public void Every_key_the_code_uses_is_in_the_catalog_and_every_catalog_key_is_used()
     {
-        var english = Say.Catalog("en");
+        var english = Localizer.GetCatalog("en");
         var groups = english.Keys.Select(key => key.Split('.')[0]).ToHashSet(StringComparer.Ordinal);
-        var said = Directory.GetFiles(Source(), "*.cs", SearchOption.AllDirectories)
+        var used = Directory.GetFiles(Source(), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .SelectMany(path => Quoted().Matches(File.ReadAllText(path)).Select(match => match.Groups[1].Value))
             .Where(key => groups.Contains(key.Split('.')[0]) && !key.EndsWith(".json", StringComparison.Ordinal))
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.Empty(said.Except(english.Keys));
-        Assert.Empty(english.Keys.Except(said));
+        Assert.Empty(used.Except(english.Keys));
+        Assert.Empty(english.Keys.Except(used));
     }
 
     [Fact]
-    public void It_speaks_naqels_language_or_the_systems_in_english_where_it_speaks_neither()
+    public void The_language_is_naqels_setting_or_the_systems_and_english_when_unsupported()
     {
         var changes = 0;
         void Count() => changes++;
-        Say.Changed += Count;
+        Localizer.LanguageChanged += Count;
         try
         {
-            Say.Speak("de-AT");
-            Assert.Equal(("de", false), (Say.Language, Say.RightToLeft));
-            Assert.Equal("Alle pausieren", Say.Text("tray.pauseAll"));
-            Say.Speak("de");
+            Localizer.SetLanguage("de-AT");
+            Assert.Equal(("de", false), (Localizer.CurrentLanguage, Localizer.IsRightToLeft));
+            Assert.Equal("Alle pausieren", Localizer.Format("tray.pauseAll"));
+            Localizer.SetLanguage("de");
             Assert.Equal(1, changes);
 
-            Say.Speak("ar");
-            Assert.True(Say.RightToLeft);
+            Localizer.SetLanguage("ar");
+            Assert.True(Localizer.IsRightToLeft);
             // A server's name is kept whole in its own direction inside Arabic
-            Assert.Equal("إيقاف الكل مؤقتًا على ⁨NAS⁩", Say.Text("tray.pauseAllOn", ("server", "NAS")));
+            Assert.Equal("إيقاف الكل مؤقتًا على ⁨NAS⁩", Localizer.Format("tray.pauseAllOn", ("server", "NAS")));
 
-            Say.Speak("fr");
-            Assert.Equal("en", Say.Language);
+            Localizer.SetLanguage("fr");
+            Assert.Equal("en", Localizer.CurrentLanguage);
             // The system's, invariant here, is English too
-            Say.Speak(null);
-            Assert.Equal("en", Say.Language);
-            Assert.Equal("Naqel's page didn't load.", Say.Text("window.pageDidntLoad"));
-            Assert.Equal("Pause all on NAS", Say.Text("tray.pauseAllOn", ("server", "NAS")));
+            Localizer.SetLanguage(null);
+            Assert.Equal("en", Localizer.CurrentLanguage);
+            Assert.Equal("Naqel's page didn't load.", Localizer.Format("window.pageDidntLoad"));
+            Assert.Equal("Pause all on NAS", Localizer.Format("tray.pauseAllOn", ("server", "NAS")));
         }
         finally
         {
-            Say.Changed -= Count;
+            Localizer.LanguageChanged -= Count;
         }
     }
 

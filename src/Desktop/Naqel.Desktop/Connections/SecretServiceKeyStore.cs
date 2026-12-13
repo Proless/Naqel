@@ -1,6 +1,6 @@
 using System.Text;
 using Tmds.DBus.Protocol;
-using Naqel.Desktop.Words;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop.Connections;
 
@@ -31,7 +31,7 @@ internal sealed class SecretServiceKeyStore : IKeyStore, IDisposable
         _dataDirectory = dataDirectory;
     }
 
-    public string Where => Say.Text("servers.keysInKeyring");
+    public string Where => Localizer.Format("servers.keysInKeyring");
 
     /// <summary>
     /// The keyring, when the session has one that answers; <c>null</c> otherwise, such as without a desktop session.
@@ -203,7 +203,7 @@ internal sealed class SecretServiceKeyStore : IKeyStore, IDisposable
             static (_, _) => true).ConfigureAwait(false);
         if (await completed.Task.WaitAsync(cancellationToken).ConfigureAwait(false))
         {
-            throw new InvalidOperationException(Say.Text("connections.keyringLocked"));
+            throw new InvalidOperationException(Localizer.Format("connections.keyringLocked"));
         }
     }
 

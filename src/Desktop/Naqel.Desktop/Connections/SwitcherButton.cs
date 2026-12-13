@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Naqel.Desktop.Words;
+using Naqel.Desktop.Localization;
 
 namespace Naqel.Desktop.Connections;
 
@@ -39,7 +39,7 @@ internal sealed class SwitcherButton : Button
         Flyout = _menu;
         _menu.Opening += (_, _) => FillMenu();
         switcher.Changed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(Update);
-        Say.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(Update);
+        Localizer.LanguageChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(Update);
         Update();
         FillMenu();
     }
@@ -53,21 +53,21 @@ internal sealed class SwitcherButton : Button
     // The name of what's shown, such as "This computer" or "NAS"
     private void Update()
     {
-        _name.Text = _switcher.Current?.Name ?? Say.Text("switcher.thisComputer");
-        ToolTip.SetTip(this, Say.Text("switcher.which"));
+        _name.Text = _switcher.Current?.Name ?? Localizer.Format("switcher.thisComputer");
+        ToolTip.SetTip(this, Localizer.Format("switcher.which"));
     }
 
     private void FillMenu()
     {
         _menu.Items.Clear();
-        _menu.Items.Add(Item(Say.Text("switcher.thisComputer"), _switcher.Current == null, () => _ = _switcher.ShowLocalAsync()));
+        _menu.Items.Add(Item(Localizer.Format("switcher.thisComputer"), _switcher.Current == null, () => _ = _switcher.ShowLocalAsync()));
         foreach (var server in _switcher.Servers)
         {
             _menu.Items.Add(Item(server.Name, _switcher.Current?.Id == server.Id, () => _ = _switcher.ShowAsync(server), server.Address.Authority));
         }
         _menu.Items.Add(new Separator());
-        _menu.Items.Add(Item(Say.Text("switcher.addServer"), false, () => ShowServers(null)));
-        _menu.Items.Add(Item(Say.Text("switcher.servers"), false, () => ShowServers(null)));
+        _menu.Items.Add(Item(Localizer.Format("switcher.addServer"), false, () => ShowServers(null)));
+        _menu.Items.Add(Item(Localizer.Format("switcher.servers"), false, () => ShowServers(null)));
     }
 
     private static MenuItem Item(string header, bool current, Action select, string? tip = null)
