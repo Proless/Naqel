@@ -1,50 +1,51 @@
 import { computed, watchEffect } from 'vue'
-import { i18n, languages, spoken, type Language } from '../i18n'
-import { languageKey, rememberedLanguage, resolveLanguage } from '../lib/language'
+import { i18n, languages, supportedLanguages, type Language } from '../i18n'
+import { languageStorageKey, parseStoredLanguage, resolveLanguage } from '../lib/language'
 import { useSettings } from '../stores/settings'
 
-const browser = () => (typeof navigator === 'undefined' ? [] : [...navigator.languages])
+const browserLanguages = () => (typeof navigator === 'undefined' ? [] : [...navigator.languages])
 
 /**
- * The language the UI speaks (ADR-0027): Naqel's setting, the same in every browser and the desktop app's window, or
- * the browser's when none is chosen; what this browser spoke last until the settings arrive. Choosing one saves the
- * settings, and it's spoken when their event comes.
+ * The UI's language (ADR-0027): Naqel's `language` setting, the same in every browser and the desktop app's window, or
+ * the browser's when none is selected; until the settings arrive, the language stored in this browser. Setting it saves
+ * the settings, and the UI switches when their event arrives.
  */
 export function useLanguage() {
   const settings = useSettings()
-  const chosen = computed(() => settings.current?.language ?? null)
+  const selected = computed(() => settings.current?.language ?? null)
   const language = computed<Language>(() => {
     if (!settings.current) {
-      const last = rememberedLanguage(remembered())
-      if (last && spoken.includes(last.language as Language)) return last.language as Language
+      const stored = parseStoredLanguage(readStoredLanguage())
+      if (stored && supportedLanguages.includes(stored.language as Language)) return stored.language as Language
     }
-    return resolveLanguage(chosen.value, browser(), spoken) as Language
+    return resolveLanguage(selected.value, browserLanguages(), supportedLanguages) as Language
   })
   return {
-    /** The language chosen, or null for the browser's */
-    chosen,
-    /** The language spoken now */
+    /** The language selected in the settings, or null for the browser's */
+    selected,
+    /** The language the UI uses now */
     language,
-    /** Which way it writes: a side panel opens at the end of its lines, the left in right to left */
+    /** Its text direction: a side panel opens at the end of a line, which is the left in right to left */
     dir: computed(() => languages[language.value].dir),
-    /** The language the browser's would be */
-    browsers: computed(() => resolveLanguage(null, browser(), spoken) as Language),
+    /** The language the browser's preferences resolve to */
+    browserLanguage: computed(() => resolveLanguage(null, browserLanguages(), supportedLanguages) as Language),
     ready: computed(() => settings.current !== null),
-    async choose(language: string | null): Promise<void> {
+    /** Saves the language setting: a tag, or null for the browser's */
+    async setLanguage(language: string | null): Promise<void> {
       if (settings.current) await settings.save({ ...settings.current, language })
     },
   }
 }
 
-function remembered(): string | null {
+function readStoredLanguage(): string | null {
   try {
-    return localStorage.getItem(languageKey)
+    return localStorage.getItem(languageStorageKey)
   } catch {
     return null
   }
 }
 
-/** Speaks the UI's language, and again as it changes: the catalog, <html lang> and its direction; App.vue does it once. */
+/** Applies the UI's language, and again as it changes: the catalog, <html lang> and dir; App.vue calls it once. */
 export function applyLanguage() {
   const { language, dir } = useLanguage()
   watchEffect(() => {
@@ -52,7 +53,7 @@ export function applyLanguage() {
     document.documentElement.lang = language.value
     document.documentElement.dir = dir.value
     try {
-      localStorage.setItem(languageKey, JSON.stringify({ language: language.value, dir: dir.value }))
+      localStorage.setItem(languageStorageKey, JSON.stringify({ language: language.value, dir: dir.value }))
     } catch {
       // Private windows may keep nothing; the settings still say
     }

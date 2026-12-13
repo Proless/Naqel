@@ -4,24 +4,24 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NaqelError } from '../../api/client'
 import { useLanguage } from '../../composables/useLanguage'
-import { languages, spoken } from '../../i18n'
+import { languages, supportedLanguages } from '../../i18n'
 
 // The language Naqel speaks (ADR-0027): one of Naqel's settings, so the choice shows in every browser and the desktop
-// app's window; or the browser's. Each language is named in its own words, so it can be found whatever is spoken now.
+// app's window; or the browser's. Each language is named in its own words, so it can be found whatever is supportedLanguages now.
 const { t } = useI18n()
 const toast = useToast()
-const { chosen, browsers, ready, choose } = useLanguage()
+const { selected, browserLanguage, ready, setLanguage } = useLanguage()
 const BROWSER = '__browser__'
 
 const items = computed(() => [
-  { label: t('settings.language.browser', { language: languages[browsers.value].name }), value: BROWSER },
-  ...spoken.map((language) => ({ label: languages[language].name, value: language, lang: language })),
+  { label: t('settings.language.browser', { language: languages[browserLanguage.value].name }), value: BROWSER },
+  ...supportedLanguages.map((language) => ({ label: languages[language].name, value: language, lang: language })),
 ])
-const value = computed(() => (chosen.value && spoken.some((language) => language === chosen.value) ? chosen.value : BROWSER))
+const value = computed(() => (selected.value && supportedLanguages.some((language) => language === selected.value) ? selected.value : BROWSER))
 
 async function pick(language: string): Promise<void> {
   try {
-    await choose(language === BROWSER ? null : language)
+    await setLanguage(language === BROWSER ? null : language)
   } catch (error) {
     toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('settings.language.failed'), description: error instanceof NaqelError ? error.message : String(error) })
   }

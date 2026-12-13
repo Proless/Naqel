@@ -22,7 +22,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         ArgumentNullException.ThrowIfNull(request);
         if (app.LocationEntries.Any(entry => entry.Stored.Name == request.Name))
         {
-            throw ErrorMessages.Make(NaqelErrorCode.AlreadyExists, "locations.exists", ("name", request.Name));
+            throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.exists", ("name", request.Name));
         }
         var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
             ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
@@ -85,7 +85,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var entry = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
         if (entry.Problem != null || app.StorageLocations.Find(name) is not { } location)
         {
-            throw ErrorMessages.Make(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", entry.Problem));
+            throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", entry.Problem));
         }
         var items = new List<LocationItem>();
         await foreach (var item in location.Storage.ListAsync(path, recursive: false, cancellationToken).ConfigureAwait(false))

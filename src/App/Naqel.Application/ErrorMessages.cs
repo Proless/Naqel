@@ -5,13 +5,13 @@ using Naqel.Contracts;
 namespace Naqel.Application;
 
 /// <summary>
-/// The English of the errors Naqel's operations throw, by their keys (ADR-0027). The web UI words each in its own
-/// language from its catalogs' <c>server.&lt;key&gt;</c>, which <c>ErrorMessagesTests</c> keeps the same as these.
-/// They're ICU MessageFormat, of which these use plain arguments and English plurals only.
+/// The English message templates of the errors Naqel's operations throw, by key (ADR-0027). The web UI translates each
+/// from its catalogs' <c>server.&lt;key&gt;</c>, which <c>ErrorMessagesTests</c> keeps identical to these in English.
+/// They're ICU MessageFormat, using plain arguments and English plurals only.
 /// </summary>
 internal static partial class ErrorMessages
 {
-    public static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>(StringComparer.Ordinal)
+    public static readonly IReadOnlyDictionary<string, string> Templates = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["events.fellBehind"] = "The events weren't read fast enough; list what's shown again and subscribe anew",
         ["questions.notWaiting"] = "The question {id} isn't waiting",
@@ -49,21 +49,21 @@ internal static partial class ErrorMessages
         ["settings.language"] = "A language is a language tag, such as en or ar, or none for the browser's",
     };
 
-    /// <summary>An error with its key, its arguments and its English.</summary>
-    public static NaqelException Make(NaqelErrorCode code, string key, params (string Name, object? Value)[] arguments) =>
-        Make(code, key, null, arguments);
+    /// <summary>Creates an error with its message key, its arguments and its English message.</summary>
+    public static NaqelException Create(NaqelErrorCode code, string key, params (string Name, object? Value)[] arguments) =>
+        Create(code, key, null, arguments);
 
-    /// <summary>An error with its key, its arguments and its English, caused by <paramref name="inner"/>.</summary>
-    public static NaqelException Make(NaqelErrorCode code, string key, Exception? inner, params (string Name, object? Value)[] arguments)
+    /// <summary>Creates an error with its message key, its arguments and its English message, caused by <paramref name="inner"/>.</summary>
+    public static NaqelException Create(NaqelErrorCode code, string key, Exception? inner, params (string Name, object? Value)[] arguments)
     {
         var values = arguments.ToDictionary(
             argument => argument.Name,
             argument => Convert.ToString(argument.Value, CultureInfo.InvariantCulture) ?? "",
             StringComparer.Ordinal);
-        return new NaqelException(code, Format(English[key], values), inner) { Key = key, Arguments = values };
+        return new NaqelException(code, Format(Templates[key], values), inner) { Key = key, Arguments = values };
     }
 
-    /// <summary>A message in English: plain arguments, and plurals by English's rules (one, or other).</summary>
+    /// <summary>Formats an English template: plain arguments, and plurals by English rules (one, or other).</summary>
     public static string Format(string template, IReadOnlyDictionary<string, string> values)
     {
         var plurals = Plural().Replace(template, match =>

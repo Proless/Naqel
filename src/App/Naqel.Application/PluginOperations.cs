@@ -177,7 +177,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     {
         // The first few links, and an ellipsis for any more
         var links = string.Join(", ", jobs.Take(3).Select(job => job.Reference.OriginalString)) + (jobs.Count > 3 ? ", …" : "");
-        return ErrorMessages.Make(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", jobs.Count), ("links", links));
+        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", jobs.Count), ("links", links));
     }
 
     // The plugins changed, and with them maybe the storage kinds the locations use, and the engines

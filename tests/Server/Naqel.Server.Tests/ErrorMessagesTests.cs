@@ -45,7 +45,7 @@ public sealed class ErrorMessagesTests
     public void Every_error_the_server_names_is_in_the_web_catalog_with_the_same_english()
     {
         var catalog = Catalog();
-        var english = ErrorMessages.English.Concat(AccessErrors.English).ToList();
+        var english = ErrorMessages.Templates.Concat(AccessErrors.Templates).ToList();
 
         Assert.Empty(english.Where(message => !catalog.ContainsKey(message.Key)).Select(message => message.Key));
         Assert.Empty(english.Where(message => catalog.TryGetValue(message.Key, out var text) && text != message.Value).Select(message => message.Key));
@@ -56,8 +56,8 @@ public sealed class ErrorMessagesTests
     [Fact]
     public void An_error_says_its_english_with_its_arguments_and_plurals()
     {
-        var one = ErrorMessages.Make(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", "HTTP"), ("count", 1), ("links", "https://a.test/x"));
-        var two = ErrorMessages.Make(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", "HTTP"), ("count", 2), ("links", "https://a.test/x, https://a.test/y"));
+        var one = ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", "HTTP"), ("count", 1), ("links", "https://a.test/x"));
+        var two = ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", "HTTP"), ("count", 2), ("links", "https://a.test/x, https://a.test/y"));
 
         Assert.Equal("HTTP is used by a running transfer (https://a.test/x). Pause them or wait until they finish, then try again.", one.Message);
         Assert.Equal("HTTP is used by 2 running transfers (https://a.test/x, https://a.test/y). Pause them or wait until they finish, then try again.", two.Message);

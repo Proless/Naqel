@@ -1,31 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { rememberedLanguage, resolveLanguage } from './language'
+import { parseStoredLanguage, resolveLanguage } from './language'
 
-const spoken = ['en', 'ar', 'de']
+const supported = ['en', 'ar', 'de']
 
-describe('the language spoken', () => {
-  it('is the one chosen, when Naqel speaks it', () => {
-    expect(resolveLanguage('ar', ['de-DE'], spoken)).toBe('ar')
-    expect(resolveLanguage('de-AT', ['en'], spoken)).toBe('de')
+describe('resolving the UI language', () => {
+  it('is the selected one, when it is supported', () => {
+    expect(resolveLanguage('ar', ['de-DE'], supported)).toBe('ar')
+    expect(resolveLanguage('de-AT', ['en'], supported)).toBe('de')
   })
 
-  it("is the browser's first that Naqel speaks, by its tag or its language, when none is chosen", () => {
-    expect(resolveLanguage(null, ['fr-FR', 'de-CH', 'en'], spoken)).toBe('de')
-    expect(resolveLanguage(undefined, ['ar-EG'], spoken)).toBe('ar')
+  it("is the browser's first supported one, by its tag or its primary subtag, when none is selected", () => {
+    expect(resolveLanguage(null, ['fr-FR', 'de-CH', 'en'], supported)).toBe('de')
+    expect(resolveLanguage(undefined, ['ar-EG'], supported)).toBe('ar')
   })
 
-  it("is the browser's, then English, when the one chosen isn't spoken", () => {
-    expect(resolveLanguage('fr', ['de-DE'], spoken)).toBe('de')
-    expect(resolveLanguage('fr', ['ja'], spoken)).toBe('en')
-    expect(resolveLanguage(null, [], spoken)).toBe('en')
+  it("is the browser's, then English, when the selected one isn't supported", () => {
+    expect(resolveLanguage('fr', ['de-DE'], supported)).toBe('de')
+    expect(resolveLanguage('fr', ['ja'], supported)).toBe('en')
+    expect(resolveLanguage(null, [], supported)).toBe('en')
   })
 })
 
-describe('the language remembered', () => {
-  it('reads only as a language and its direction', () => {
-    expect(rememberedLanguage('{"language":"ar","dir":"rtl"}')).toEqual({ language: 'ar', dir: 'rtl' })
-    expect(rememberedLanguage('{"language":"ar","dir":"up"}')).toBeNull()
-    expect(rememberedLanguage('ar')).toBeNull()
-    expect(rememberedLanguage(null)).toBeNull()
+describe('parsing the stored language', () => {
+  it('accepts only a language tag with a text direction', () => {
+    expect(parseStoredLanguage('{"language":"ar","dir":"rtl"}')).toEqual({ language: 'ar', dir: 'rtl' })
+    expect(parseStoredLanguage('{"language":"ar","dir":"up"}')).toBeNull()
+    expect(parseStoredLanguage('ar')).toBeNull()
+    expect(parseStoredLanguage(null)).toBeNull()
   })
 })

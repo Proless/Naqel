@@ -4,13 +4,13 @@ using Naqel.Contracts;
 namespace Naqel.Server.Access;
 
 /// <summary>
-/// The English of the server's own errors, about its password, keys and sign-in links, by their keys (ADR-0027), as
-/// the app's errors are: the web UI words each from its catalogs' <c>server.&lt;key&gt;</c>, which
-/// <c>ErrorMessagesTests</c> keeps the same as these. Plain arguments only.
+/// The English message templates of the server's own errors, about its password, keys and sign-in links, by key
+/// (ADR-0027), like the app's: the web UI translates each from its catalogs' <c>server.&lt;key&gt;</c>, which
+/// <c>ErrorMessagesTests</c> keeps identical to these in English. Plain arguments only.
 /// </summary>
 internal static class AccessErrors
 {
-    public static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>(StringComparer.Ordinal)
+    public static readonly IReadOnlyDictionary<string, string> Templates = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["access.noPassword"] = "This Naqel Server has no password, so there's nothing to sign in with",
         ["access.wrongPassword"] = "That isn't the server's password",
@@ -25,14 +25,14 @@ internal static class AccessErrors
         ["access.keyNotFound"] = "There's no API key {id}",
     };
 
-    /// <summary>An error with its key, its arguments and its English.</summary>
-    public static NaqelException Make(NaqelErrorCode code, string key, params (string Name, object? Value)[] arguments)
+    /// <summary>Creates an error with its message key, its arguments and its English message.</summary>
+    public static NaqelException Create(NaqelErrorCode code, string key, params (string Name, object? Value)[] arguments)
     {
         var values = arguments.ToDictionary(
             argument => argument.Name,
             argument => Convert.ToString(argument.Value, CultureInfo.InvariantCulture) ?? "",
             StringComparer.Ordinal);
-        var message = values.Aggregate(English[key], (text, value) => text.Replace($"{{{value.Key}}}", value.Value, StringComparison.Ordinal));
+        var message = values.Aggregate(Templates[key], (text, value) => text.Replace($"{{{value.Key}}}", value.Value, StringComparison.Ordinal));
         return new NaqelException(code, message) { Key = key, Arguments = values };
     }
 }

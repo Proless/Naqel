@@ -5,8 +5,8 @@ import ar from '../locales/ar.json'
 import de from '../locales/de.json'
 import en from '../locales/en.json'
 
-/** A language Naqel speaks: by its own name, which way it writes, and Nuxt UI's words for its components in it. */
-export interface Spoken {
+/** A supported language: its name in itself, its text direction, and Nuxt UI's locale for it. */
+export interface LanguageInfo {
   name: string
   dir: 'ltr' | 'rtl'
   ui: typeof nuxtEn
@@ -18,11 +18,11 @@ const table = {
   en: { name: 'English', dir: 'ltr', ui: nuxtEn },
   ar: { name: 'العربية', dir: 'rtl', ui: nuxtAr },
   de: { name: 'Deutsch', dir: 'ltr', ui: nuxtDe },
-} satisfies Record<string, Spoken>
+} satisfies Record<string, LanguageInfo>
 
 export type Language = keyof typeof table
-export const languages: Record<Language, Spoken> = table
-export const spoken = Object.keys(languages) as Language[]
+export const languages: Record<Language, LanguageInfo> = table
+export const supportedLanguages = Object.keys(languages) as Language[]
 export type Messages = typeof en
 
 // Pseudo-localization, for the browser tests (e2e/pseudo.spec.ts): with naqel-pseudo set in this browser, every message
@@ -79,8 +79,8 @@ const popDirectionalIsolate = '\u2069'
  * so it keeps its own direction inside the sentence around it.
  */
 export function bidiIsolate(text: string): string {
-  const spoken = languages[currentLocale() as Language]
-  return spoken?.dir === 'rtl' && text ? `${firstStrongIsolate}${text}${popDirectionalIsolate}` : text
+  const info = languages[currentLocale() as Language]
+  return info?.dir === 'rtl' && text ? `${firstStrongIsolate}${text}${popDirectionalIsolate}` : text
 }
 
 /** Joins the parts of a line, such as a row's host, size and speed, with middle dots, each bidi-isolated; empty parts are left out. */
@@ -92,7 +92,7 @@ export function joinParts(...parts: (string | null | undefined | false)[]): stri
 }
 
 /** Whether the catalogs have a message, such as for an error the server names. */
-export function knows(key: string): boolean {
+export function hasMessage(key: string): boolean {
   return i18n.global.te(key, 'en')
 }
 

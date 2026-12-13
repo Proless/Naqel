@@ -34,11 +34,11 @@ internal static class Errors
 
     /// <summary>Something asked for that isn't there, by its message's key (<see cref="ErrorMessages"/>).</summary>
     public static NaqelException NotFound(string key, params (string Name, object? Value)[] arguments) =>
-        ErrorMessages.Make(NaqelErrorCode.NotFound, key, arguments);
+        ErrorMessages.Create(NaqelErrorCode.NotFound, key, arguments);
 
     /// <summary>Something asked for that can't be, by its message's key (<see cref="ErrorMessages"/>).</summary>
     public static NaqelException Invalid(string key, params (string Name, object? Value)[] arguments) =>
-        ErrorMessages.Make(NaqelErrorCode.InvalidArgument, key, arguments);
+        ErrorMessages.Create(NaqelErrorCode.InvalidArgument, key, arguments);
 
     // Cancelling stays cancelling; whatever else fails, an operation says so with a NaqelException
     private static NaqelException? Map(Exception exception) => exception switch

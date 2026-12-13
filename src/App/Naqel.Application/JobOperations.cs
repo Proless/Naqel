@@ -67,7 +67,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         }
         else if (!app.PluginSet.TargetResolvers.Any(resolver => resolver.CanResolve(destination)))
         {
-            throw ErrorMessages.Make(NaqelErrorCode.UnsupportedLink, "jobs.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
+            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
         }
     }
 }

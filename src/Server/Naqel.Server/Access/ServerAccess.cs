@@ -76,15 +76,15 @@ internal sealed class ServerAccess
     {
         if (_configured != null)
         {
-            throw AccessErrors.Make(NaqelErrorCode.InvalidState, "access.passwordFromConfiguration");
+            throw AccessErrors.Create(NaqelErrorCode.InvalidState, "access.passwordFromConfiguration");
         }
         if (PasswordSet && (currentPassword == null || !CheckPassword(currentPassword)))
         {
-            throw AccessErrors.Make(NaqelErrorCode.InvalidArgument, "access.currentWrong");
+            throw AccessErrors.Create(NaqelErrorCode.InvalidArgument, "access.currentWrong");
         }
         if (password != null && password.Length < MinPasswordLength)
         {
-            throw AccessErrors.Make(NaqelErrorCode.InvalidArgument, "access.passwordTooShort", ("count", MinPasswordLength));
+            throw AccessErrors.Create(NaqelErrorCode.InvalidArgument, "access.passwordTooShort", ("count", MinPasswordLength));
         }
         var hash = password == null ? null : PasswordHash.Create(password).ToString();
         Update(state => state with { Password = hash, PasswordStamp = hash == null ? null : Convert.ToHexString(RandomNumberGenerator.GetBytes(16)) });
@@ -99,7 +99,7 @@ internal sealed class ServerAccess
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 100)
         {
-            throw AccessErrors.Make(NaqelErrorCode.InvalidArgument, "access.keyName");
+            throw AccessErrors.Create(NaqelErrorCode.InvalidArgument, "access.keyName");
         }
         var key = KeyPrefix + Base64Url(RandomNumberGenerator.GetBytes(32));
         var info = new ApiKeyInfo(Base64Url(RandomNumberGenerator.GetBytes(9)), name.Trim(), _time.GetUtcNow());
@@ -117,7 +117,7 @@ internal sealed class ServerAccess
         });
         if (!found)
         {
-            throw AccessErrors.Make(NaqelErrorCode.NotFound, "access.keyNotFound", ("id", id));
+            throw AccessErrors.Create(NaqelErrorCode.NotFound, "access.keyNotFound", ("id", id));
         }
     }
 

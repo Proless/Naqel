@@ -1,6 +1,6 @@
 import { IntlMessageFormat } from 'intl-messageformat'
 import { shallowRef } from 'vue'
-import { bidiIsolate, currentLocale, knows, t } from '.'
+import { bidiIsolate, currentLocale, hasMessage, t } from '.'
 
 /**
  * The plugins' translations into the UI's language (ADR-0028): each loaded plugin's catalog, by plugin id, its messages
@@ -44,7 +44,7 @@ export function translatePlugin(pluginId: string | null | undefined, key: string
       return fallback
     }
   }
-  if (!pluginId && knows(`builtIn.${key}`)) {
+  if (!pluginId && hasMessage(`builtIn.${key}`)) {
     return t(`builtIn.${key}`, values)
   }
   return fallback

@@ -42,11 +42,11 @@ internal static class AccessEndpoints
             NotOnTheDesktop(context);
             if (!access.PasswordSet)
             {
-                throw AccessErrors.Make(NaqelErrorCode.InvalidState, "access.noPassword");
+                throw AccessErrors.Create(NaqelErrorCode.InvalidState, "access.noPassword");
             }
             if (!access.CheckPassword(request.Password))
             {
-                throw AccessErrors.Make(NaqelErrorCode.Unauthorized, "access.wrongPassword");
+                throw AccessErrors.Create(NaqelErrorCode.Unauthorized, "access.wrongPassword");
             }
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Authentication.SignedIn(access)).ConfigureAwait(false);
             return TypedResults.NoContent();
@@ -104,7 +104,7 @@ internal static class AccessEndpoints
             NotOnTheDesktop(context);
             if (access.PasswordSet && context.User.Identity?.AuthenticationType != Authentication.ApiKeyScheme)
             {
-                throw AccessErrors.Make(NaqelErrorCode.Unauthorized, "access.keysOnly");
+                throw AccessErrors.Create(NaqelErrorCode.Unauthorized, "access.keysOnly");
             }
             return TypedResults.Created((string?)null, new SignInLink(links.NewLink(context.Request.PathBase)));
         }).WithName("CreateSignInLink")
@@ -116,7 +116,7 @@ internal static class AccessEndpoints
         {
             if (token == null || !links.Redeem(token))
             {
-                throw AccessErrors.Make(NaqelErrorCode.Unauthorized, context.RequestServices.GetService<DesktopAccess>() != null ? "access.linkUsedDesktop" : "access.linkUsed");
+                throw AccessErrors.Create(NaqelErrorCode.Unauthorized, context.RequestServices.GetService<DesktopAccess>() != null ? "access.linkUsedDesktop" : "access.linkUsed");
             }
             if (context.RequestServices.GetService<DesktopAccess>() is { } desktop)
             {
@@ -135,7 +135,7 @@ internal static class AccessEndpoints
     {
         if (context.RequestServices.GetService<DesktopAccess>() != null)
         {
-            throw AccessErrors.Make(NaqelErrorCode.NotSupported, "access.desktopHasNone");
+            throw AccessErrors.Create(NaqelErrorCode.NotSupported, "access.desktopHasNone");
         }
     }
 }
