@@ -1,4 +1,17 @@
 #nullable enable
+Naqel.Contracts.NaqelSettings.Language.get -> string?
+Naqel.Contracts.NaqelSettings.Language.init -> void
+Naqel.Contracts.NaqelException.Key.get -> string?
+Naqel.Contracts.NaqelException.Key.init -> void
+Naqel.Contracts.NaqelException.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Contracts.NaqelException.Arguments.init -> void
+Naqel.Contracts.ServiceInfo.PluginId.init -> void
+Naqel.Contracts.ServiceInfo.PluginId.get -> string?
+Naqel.Contracts.InteractionInfo.PluginId.get -> string?
+Naqel.Contracts.InteractionInfo.PluginId.init -> void
+Naqel.Contracts.StorageKindInfo.PluginId.get -> string?
+Naqel.Contracts.IPluginOperations.GetTranslationsAsync(string! language, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>!
+Naqel.Contracts.StorageKindInfo.PluginId.init -> void
 Naqel.Contracts.AccountsChanged
 Naqel.Contracts.AccountsChanged.AccountsChanged() -> void
 Naqel.Contracts.AccountsChanged.Equals(Naqel.Contracts.AccountsChanged? other) -> bool

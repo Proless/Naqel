@@ -1,4 +1,12 @@
 #nullable enable
+Naqel.Plugins.JobError.Key.init -> void
+Naqel.Plugins.JobError.Arguments.init -> void
+Naqel.Plugins.JobError.Key.get -> string?
+Naqel.Plugins.JobError.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.InteractionRequest.Key.get -> string?
+Naqel.Plugins.InteractionRequest.Key.init -> void
+Naqel.Plugins.InteractionRequest.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.InteractionRequest.Arguments.init -> void
 Naqel.Plugins.AccountInfo
 Naqel.Plugins.AccountInfo.<Clone>$() -> Naqel.Plugins.AccountInfo!
 Naqel.Plugins.AccountInfo.AccountInfo(string! Service, string! Id, string! Name) -> void

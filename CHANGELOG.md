@@ -2,6 +2,10 @@
 
 All notable changes to the Naqel packages. The packages are released together and share one version.
 
+## 0.1.3-preview - 2026-12-13
+
+No changes to the packages: released with the app's languages (English, Arabic and German, with right to left), whose changes are in the app, the server and the web UI.
+
 ## 0.1.2-preview - 2026-12-12
 
 ### Naqel.Core
