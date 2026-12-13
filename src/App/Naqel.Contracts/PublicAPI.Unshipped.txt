@@ -10,5 +10,5 @@ Naqel.Contracts.ServiceInfo.PluginId.get -> string?
 Naqel.Contracts.InteractionInfo.PluginId.get -> string?
 Naqel.Contracts.InteractionInfo.PluginId.init -> void
 Naqel.Contracts.StorageKindInfo.PluginId.get -> string?
-Naqel.Contracts.IPluginOperations.WordsAsync(string! language, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>!
+Naqel.Contracts.IPluginOperations.GetTranslationsAsync(string! language, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>!
 Naqel.Contracts.StorageKindInfo.PluginId.init -> void

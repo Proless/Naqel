@@ -1,7 +1,7 @@
 import type { Complete } from '../api/client'
 import { t } from '../i18n'
 import type { components } from '../api/schema'
-import { wordSetting } from '../i18n/words'
+import { translateSetting } from '../i18n/plugins'
 
 export type LocationInfo = Complete<components['schemas']['LocationInfo']>
 export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
@@ -45,6 +45,6 @@ export function describeSettings(location: LocationInfo, kinds: readonly Storage
   const kind = kinds.find((each) => each.kind === location.kind)
   return Object.entries(location.settings).map(([key, value]) => {
     const definition = kind?.settings.find((each) => each.key === key)
-    return { title: definition ? wordSetting(definition, kind!.pluginId, `storageKinds.${kind!.kind}.settings`).title : key, value }
+    return { title: definition ? translateSetting(definition, kind!.pluginId, `storageKinds.${kind!.kind}.settings`).title : key, value }
   })
 }

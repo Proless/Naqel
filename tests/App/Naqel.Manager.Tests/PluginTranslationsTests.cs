@@ -4,16 +4,16 @@ namespace Naqel.Manager.Tests;
 /// A plugin's catalogs (ADR-0028): read flat from its locales/ folder, found for a language or its language alone, and
 /// left out when they aren't catalogs, so the plugin shows in its English there.
 /// </summary>
-public sealed class PluginWordsTests : IDisposable
+public sealed class PluginTranslationsTests : IDisposable
 {
-    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelPluginWordsTests", Guid.NewGuid().ToString("N"));
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelPluginTranslationsTests", Guid.NewGuid().ToString("N"));
 
     public void Dispose() => Directory.Delete(_temp, recursive: true);
 
     private void Write(string name, string json)
     {
-        Directory.CreateDirectory(Path.Combine(_temp, PluginWords.FolderName));
-        File.WriteAllText(Path.Combine(_temp, PluginWords.FolderName, name), json);
+        Directory.CreateDirectory(Path.Combine(_temp, PluginTranslations.FolderName));
+        File.WriteAllText(Path.Combine(_temp, PluginTranslations.FolderName, name), json);
     }
 
     [Fact]
@@ -22,18 +22,18 @@ public sealed class PluginWordsTests : IDisposable
         Write("de.json", """{ "description": "Lädt herunter", "settings": { "port": { "title": "Port", "description": "Für {count, plural, one {# Peer} other {# Peers}}" } } }""");
         Write("AR.json", """{ "settings": { "port": { "title": "المنفذ" } } }""");
 
-        var words = PluginWords.Read(_temp);
+        var translations = PluginTranslations.Read(_temp);
 
-        Assert.Equal(["ar", "de"], words.Languages.Order());
+        Assert.Equal(["ar", "de"], translations.Languages.Order());
         Assert.Equal(new Dictionary<string, string>
         {
             ["description"] = "Lädt herunter",
             ["settings.port.title"] = "Port",
             ["settings.port.description"] = "Für {count, plural, one {# Peer} other {# Peers}}"
-        }, words.In("de-AT"));
-        Assert.Equal("المنفذ", words.In("ar")["settings.port.title"]);
-        Assert.Empty(words.In("fr"));
-        Assert.Empty(words.In("fr-DE"));
+        }, translations.ForLanguage("de-AT"));
+        Assert.Equal("المنفذ", translations.ForLanguage("ar")["settings.port.title"]);
+        Assert.Empty(translations.ForLanguage("fr"));
+        Assert.Empty(translations.ForLanguage("fr-DE"));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class PluginWordsTests : IDisposable
         Write("fr.json", "{ not json");
         Write("es.json", """{ "description": "Descarga" }""");
 
-        Assert.Equal(["es"], PluginWords.Read(_temp).Languages);
-        Assert.Empty(PluginWords.Read(Path.Combine(_temp, "elsewhere")).Languages);
+        Assert.Equal(["es"], PluginTranslations.Read(_temp).Languages);
+        Assert.Empty(PluginTranslations.Read(Path.Combine(_temp, "elsewhere")).Languages);
     }
 }

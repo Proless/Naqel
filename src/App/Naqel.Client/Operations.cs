@@ -99,8 +99,8 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Put, $"plugins/{Segment(pluginId)}/settings/{Segment(key)}", cancellationToken, new SettingRequest(value));
 
-    public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> WordsAsync(string language, CancellationToken cancellationToken = default) =>
-        api.GetAsync<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>($"plugins/words/{Segment(language)}", cancellationToken);
+    public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> GetTranslationsAsync(string language, CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>($"plugins/translations/{Segment(language)}", cancellationToken);
 
     // The body of setting a plugin's setting, as the server reads it
     private sealed record SettingRequest(string? Value);

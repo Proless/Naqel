@@ -9,7 +9,7 @@ import { draftOf, settingError, valuesOf, type SettingDraft } from '../../lib/se
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
-import { wordSetting } from '../../i18n/words'
+import { translateSetting } from '../../i18n/plugins'
 
 // Adds a storage location: a name, the kind of storage with the settings it needs, such as a folder's path, and what
 // happens when a file is already there. Checked on leaving a field and on adding, then by the server. It opens from
@@ -47,8 +47,8 @@ function showSettings(): void {
     // A folder is the server's, not the browser's computer's, unless they're the same, as on the desktop
     draftOf(
       kind.value === 'folder' && definition.key === 'path' && !server.info?.localFiles
-        ? { ...wordSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`), description: t('locations.adding.folderOnServer') }
-        : wordSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`),
+        ? { ...translateSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`), description: t('locations.adding.folderOnServer') }
+        : translateSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`),
     ),
   )
   errors.value.settings = {}

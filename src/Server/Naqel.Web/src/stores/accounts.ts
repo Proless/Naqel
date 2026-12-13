@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { api, dataOf, type Complete } from '../api/client'
 import type { NaqelEvent } from '../api/events'
 import type { components } from '../api/schema'
-import { word } from '../i18n/words'
+import { translatePlugin } from '../i18n/plugins'
 
 export type AccountInfo = Complete<components['schemas']['AccountInfo']>
 export type ServiceInfo = Complete<components['schemas']['ServiceInfo']>
@@ -37,7 +37,7 @@ export const useAccounts = defineStore('accounts', () => {
     },
     titleOf: (service: string) => {
       const found = services.value.find((each) => each.service === service)
-      return found ? word(found.pluginId, `services.${found.service}.title`, found.title) : service
+      return found ? translatePlugin(found.pluginId, `services.${found.service}.title`, found.title) : service
     },
     /**
      * Signs in to a service. Its plugin asks what it needs, such as to open a sign-in page, as questions, which open

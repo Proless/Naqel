@@ -2,7 +2,7 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { inLine } from '../../i18n'
+import { joinParts } from '../../i18n'
 import type { NaqelErrorCode } from '../../api/client'
 import { parseLinks } from '../../lib/actions'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
@@ -45,7 +45,7 @@ const NEW = '__new__'
 const newLocation = computed(() => ({ label: t('transfers.adding.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' }))
 const folders = ref<{ label: string; value: string }[]>([])
 const destinations = computed(() => [
-  ...locations.all.filter((location) => location.available).map((location) => ({ label: inLine(location.name, location.uri), value: location.uri })),
+  ...locations.all.filter((location) => location.available).map((location) => ({ label: joinParts(location.name, location.uri), value: location.uri })),
   ...folders.value,
   ...(desktop.available ? [{ label: t('transfers.adding.computerFolder'), value: PICK, icon: 'i-lucide-folder-search' }] : []),
   newLocation.value,

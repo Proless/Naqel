@@ -68,12 +68,12 @@ public sealed class HttpPluginTests : IDisposable
     }
 
     [Fact]
-    public async Task It_words_everything_it_says_in_arabic_and_german()
+    public async Task It_translates_everything_it_says_into_arabic_and_german()
     {
         Install(Output, "http");
 
         var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
 
-        Fakes.PluginCatalogs.AssertComplete(set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Http.Plugin"), ["ar", "de"]);
+        Fakes.PluginTranslationAssert.Complete(set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Http.Plugin"), ["ar", "de"]);
     }
 }

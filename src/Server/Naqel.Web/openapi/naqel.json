@@ -630,13 +630,13 @@
         }
       }
     },
-    "/api/v1/plugins/words/{language}": {
+    "/api/v1/plugins/translations/{language}": {
       "get": {
         "tags": [
           "Plugins"
         ],
-        "summary": "The loaded plugins' words in a language, by plugin id, each catalog's messages by key; a plugin without one isn't there.",
-        "operationId": "PluginWords",
+        "summary": "The loaded plugins' translations into a language, by plugin id, each catalog's messages by key; a plugin without one isn't there.",
+        "operationId": "GetPluginTranslations",
         "parameters": [
           {
             "name": "language",

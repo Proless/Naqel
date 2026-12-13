@@ -330,15 +330,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/words/{language}": {
+    "/api/v1/plugins/translations/{language}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The loaded plugins' words in a language, by plugin id, each catalog's messages by key; a plugin without one isn't there. */
-        get: operations["PluginWords"];
+        /** The loaded plugins' translations into a language, by plugin id, each catalog's messages by key; a plugin without one isn't there. */
+        get: operations["GetPluginTranslations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1695,7 +1695,7 @@ export interface operations {
             };
         };
     };
-    PluginWords: {
+    GetPluginTranslations: {
         parameters: {
             query?: never;
             header?: never;

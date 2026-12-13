@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
 import type { LocationInfo, LocationItem, StorageKindInfo, WriteMode } from '../lib/locations'
-import { word } from '../i18n/words'
+import { translatePlugin } from '../i18n/plugins'
 
 export type { LocationInfo } from '../lib/locations'
 
@@ -28,7 +28,7 @@ export const useLocations = defineStore('locations', () => {
     /** A kind of storage's title, in the UI's language from its plugin's words */
     titleOf: (kind: string) => {
       const found = kinds.value.find((each) => each.kind === kind)
-      return found ? word(found.pluginId, `storageKinds.${found.kind}.title`, found.title) : kind
+      return found ? translatePlugin(found.pluginId, `storageKinds.${found.kind}.title`, found.title) : kind
     },
     all,
     kinds,
