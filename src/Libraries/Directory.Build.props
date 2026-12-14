@@ -8,6 +8,11 @@
 		later; netstandard2.1 serves .NET 5 to 7, .NET Core 3.x, Mono and Unity; net8.0 serves .NET 8 and later with no
 		dependencies.
 	-->
+	<!-- The libraries' version, Naqel.Core's and Naqel.Http's, released together; Naqel.Abstractions has its own -->
+	<PropertyGroup>
+		<VersionPrefix>0.1.3</VersionPrefix>
+	</PropertyGroup>
+
 	<PropertyGroup>
 		<TargetFrameworks>netstandard2.0;netstandard2.1;net8.0</TargetFrameworks>
 		<IsNetStandard>$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)').Equals('.NETStandard'))</IsNetStandard>

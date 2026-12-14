@@ -3,16 +3,12 @@
 	<!--
 		Building a plugin for the Naqel app. A project that sets NaqelPlugin to true gets, from its own properties:
 		the manifest, naqel-plugin.json, in its build output (a plugin folder the app loads) and at its package's root;
-		and a package the app's catalog installs, tagged naqel-plugin and naqel-contract-N, with its assemblies, every
+		and a package the app's catalog installs, tagged naqel-plugin and naqel-abstractions-<version>, with its assemblies, every
 		library it uses among them, and its locales/ in plugin/, without Naqel.Abstractions, which the app brings itself.
 		The manifest's id is the PackageId, its name the Title (or the AssemblyName), and its version, description and
-		authors the package's. Without NaqelPlugin, this file does nothing.
+		authors the package's, and the version of Naqel.Abstractions it's built against the one it references: the oldest
+		the plugin needs, which Naqel compares with its own. Without NaqelPlugin, this file does nothing.
 	-->
-
-	<PropertyGroup>
-		<!-- The plugin contracts' version of this Naqel.Abstractions; PluginContract.Version says the same, a test checks -->
-		<NaqelPluginContract>2</NaqelPluginContract>
-	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(NaqelPlugin)' == 'true'">
 		<!-- Everything the plugin uses goes into its build output, as it brings what it uses -->
@@ -20,7 +16,7 @@
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(Title)</NaqelPluginName>
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(AssemblyName)</NaqelPluginName>
 		<NaqelPluginManifest>$(BaseIntermediateOutputPath)naqel-plugin/naqel-plugin.json</NaqelPluginManifest>
-		<PackageTags>naqel-plugin naqel-contract-$(NaqelPluginContract) $(PackageTags)</PackageTags>
+		<PackageTags>naqel-plugin $(PackageTags)</PackageTags>
 		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
 		<IncludeBuildOutput>false</IncludeBuildOutput>
 		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
@@ -76,18 +72,46 @@
 		</Task>
 	</UsingTask>
 
-	<Target Name="NaqelWritePluginManifest" BeforeTargets="BeforeBuild" Condition="'$(NaqelPlugin)' == 'true'">
+	<!-- Written once the references are known, for the version of Naqel.Abstractions among them -->
+	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" Condition="'$(NaqelPlugin)' == 'true'">
 		<Error Condition="'$(PackageId)' == '' or '$(Version)' == ''" Text="A plugin needs a PackageId and a Version for its manifest" />
+		<ItemGroup>
+			<_NaqelAbstractions Include="@(ReferencePath)" Condition="'%(Filename)' == 'Naqel.Abstractions'" />
+		</ItemGroup>
+		<Error Condition="'@(_NaqelAbstractions)' == ''" Text="A plugin references Naqel.Abstractions, the plugin contracts" />
+		<GetAssemblyIdentity AssemblyFiles="@(_NaqelAbstractions)">
+			<Output TaskParameter="Assemblies" ItemName="_NaqelAbstractionsIdentity" />
+		</GetAssemblyIdentity>
+		<PropertyGroup>
+			<_NaqelAbstractionsVersion>@(_NaqelAbstractionsIdentity->'%(Version)')</_NaqelAbstractionsVersion>
+			<_NaqelAbstractionsVersion>$([System.Version]::Parse('$(_NaqelAbstractionsVersion)').ToString(3))</_NaqelAbstractionsVersion>
+		</PropertyGroup>
 		<ItemGroup>
 			<_NaqelManifestValue Include="id" Value="$(PackageId)" />
 			<_NaqelManifestValue Include="name" Value="$(NaqelPluginName)" />
 			<_NaqelManifestValue Include="version" Value="$(Version)" />
-			<_NaqelManifestValue Include="contract" Value="$(NaqelPluginContract)" Number="true" />
+			<_NaqelManifestValue Include="abstractionsVersion" Value="$(_NaqelAbstractionsVersion)" />
 			<_NaqelManifestValue Include="assembly" Value="$(TargetFileName)" />
 			<_NaqelManifestValue Include="description" Value="$(Description)" />
 			<_NaqelManifestValue Include="authors" Value="$(Authors)" />
 		</ItemGroup>
 		<NaqelWriteManifest File="$(NaqelPluginManifest)" Values="@(_NaqelManifestValue)" />
+		<!-- The version alone too, for packing, which can come without building -->
+		<WriteLinesToFile File="$(NaqelPluginManifest).abstractions" Lines="$(_NaqelAbstractionsVersion)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+	</Target>
+
+	<!--
+		The tag with the version the manifest names, for the catalog to tell which plugins fit without downloading them.
+		From what the build wrote, as packing can come without building (NoBuild).
+	-->
+	<Target Name="NaqelTagPlugin" BeforeTargets="GenerateNuspec" Condition="'$(NaqelPlugin)' == 'true'">
+		<ReadLinesFromFile File="$(NaqelPluginManifest).abstractions" Condition="Exists('$(NaqelPluginManifest).abstractions')">
+			<Output TaskParameter="Lines" PropertyName="_NaqelBuiltAgainst" />
+		</ReadLinesFromFile>
+		<Error Condition="'$(_NaqelBuiltAgainst)' == ''" Text="There's no manifest of the plugin in $(NaqelPluginManifest) to pack; build it first" />
+		<PropertyGroup>
+			<PackageTags>$([System.String]::Copy('$(PackageTags) naqel-abstractions-$(_NaqelBuiltAgainst)').Replace('  ', ' ').Trim())</PackageTags>
+		</PropertyGroup>
 	</Target>
 
 	<Target Name="NaqelAddPluginFiles" Condition="'$(NaqelPlugin)' == 'true'">

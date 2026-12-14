@@ -13,7 +13,19 @@ public static class PluginPackages
 {
     public static readonly string TestPlugin = Path.Combine(AppContext.BaseDirectory, "test-plugin", "Naqel.TestPlugin.dll");
 
-    public static string Write(string feed, string id, string version, int contract = PluginContract.Version, bool tagged = true,
+    /// <summary>The version of the plugin contracts this Naqel has, as a plugin built against it says it.</summary>
+    public static string Current => PluginContract.Version.ToString(3);
+
+    /// <summary>A version of the contracts a newer Naqel has, after a change that breaks plugins.</summary>
+    public static string NextMajor => $"{PluginContract.Version.Major + 1}.0.0";
+
+    /// <summary>A version of the contracts a newer Naqel has, with an addition.</summary>
+    public static string NextMinor => $"{PluginContract.Version.Major}.{PluginContract.Version.Minor + 1}.0";
+
+    /// <summary>A version of the contracts an older Naqel had, before a change that broke plugins.</summary>
+    public static string PreviousMajor => $"{PluginContract.Version.Major - 1}.0.0";
+
+    public static string Write(string feed, string id, string version, string? abstractions = null, bool tagged = true,
         bool manifest = true, string? manifestId = null, string assembly = "Naqel.TestPlugin.dll",
         IReadOnlyDictionary<string, byte[]>? extraFiles = null, bool includeAssembly = true)
     {
@@ -21,7 +33,8 @@ public static class PluginPackages
         var path = Path.Combine(feed, $"{id}.{version}.nupkg");
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
 
-        var tags = tagged ? $"{PluginCatalog.PackageTag} naqel-contract-{contract}" : "library";
+        abstractions ??= Current;
+        var tags = tagged ? $"{PluginCatalog.PackageTag} {PluginCatalog.AbstractionsTagPrefix}{abstractions}" : "library";
         Add(zip, $"{id}.nuspec", $"""
             <?xml version="1.0" encoding="utf-8"?>
             <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
@@ -37,7 +50,7 @@ public static class PluginPackages
             """);
         if (manifest)
         {
-            var content = new PluginManifest { Id = manifestId ?? id, Name = id, Version = version, Contract = contract, Assembly = assembly };
+            var content = new PluginManifest { Id = manifestId ?? id, Name = id, Version = version, AbstractionsVersion = abstractions, Assembly = assembly };
             Add(zip, PluginManifest.FileName, JsonSerializer.Serialize(content));
         }
         if (includeAssembly)

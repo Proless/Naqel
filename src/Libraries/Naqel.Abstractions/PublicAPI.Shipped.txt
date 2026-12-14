@@ -295,8 +295,6 @@ Naqel.Plugins.PluginManifest.Assembly.get -> string!
 Naqel.Plugins.PluginManifest.Assembly.init -> void
 Naqel.Plugins.PluginManifest.Authors.get -> string?
 Naqel.Plugins.PluginManifest.Authors.init -> void
-Naqel.Plugins.PluginManifest.Contract.get -> int
-Naqel.Plugins.PluginManifest.Contract.init -> void
 Naqel.Plugins.PluginManifest.Description.get -> string?
 Naqel.Plugins.PluginManifest.Description.init -> void
 Naqel.Plugins.PluginManifest.Equals(Naqel.Plugins.PluginManifest? other) -> bool

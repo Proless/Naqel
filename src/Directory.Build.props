@@ -8,7 +8,11 @@
 		group's own Directory.Build.props adds what only it needs, such as the libraries' target frameworks.
 	-->
 
-	<!-- Everything is released together with the same version; the suffix marks a prerelease, which CI can override -->
+	<!--
+		The app's version: the desktop app's, the server's and their core's in src/App. The libraries, Naqel.Abstractions
+		(the plugin contracts) and each plugin have their own, set where they are; the suffix, for all, marks a
+		prerelease, which CI can override.
+	-->
 	<PropertyGroup>
 		<VersionPrefix>0.1.3</VersionPrefix>
 		<VersionSuffix>preview</VersionSuffix>

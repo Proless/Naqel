@@ -39,7 +39,7 @@ describe('a message the server names', () => {
   it("is worded in the UI's language, and in the server's English without a key or for one the catalog doesn't have", () => {
     i18n.global.locale.value = 'de'
     try {
-      expect(serverMessage('plugins.otherContract', { built: '1', current: '2' }, 'English')).toBe('Es ist für Version 1 der Plugin-Verträge gebaut, und dieses Naqel hat Version 2')
+      expect(serverMessage('plugins.otherContract', { built: '2.0.0', current: '1.0.0' }, 'English')).toBe('Es ist für Version 2.0.0 der Plugin-Verträge gebaut, die dieses Naqel mit Version 1.0.0 nicht unterstützt')
       expect(serverMessage(null, null, 'Its own words')).toBe('Its own words')
       expect(serverMessage('plugins.fromTheFuture', {}, 'Newer words')).toBe('Newer words')
     } finally {

@@ -39,7 +39,7 @@ public sealed class PluginHostTests : IAsyncDisposable
         }
     }
 
-    private string Install(string folder, int contract = PluginContract.Version, string id = "Naqel.TestPlugin", string assembly = "Naqel.TestPlugin.dll")
+    private string Install(string folder, string? abstractions = null, string id = "Naqel.TestPlugin", string assembly = "Naqel.TestPlugin.dll")
     {
         var directory = Path.Combine(Plugins, folder);
         Directory.CreateDirectory(directory);
@@ -47,7 +47,7 @@ public sealed class PluginHostTests : IAsyncDisposable
         // A plugin brings its own Naqel.Core, and a careless one its own copy of the contracts, which Naqel ignores
         File.Copy(typeof(StreamSource).Assembly.Location, Path.Combine(directory, "Naqel.Core.dll"));
         File.Copy(typeof(INaqelPlugin).Assembly.Location, Path.Combine(directory, "Naqel.Abstractions.dll"));
-        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", Contract = contract, Assembly = assembly };
+        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", AbstractionsVersion = abstractions ?? Fakes.PluginPackages.Current, Assembly = assembly };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
         return directory;
     }
@@ -178,7 +178,7 @@ public sealed class PluginHostTests : IAsyncDisposable
     public async Task Plugins_that_cant_load_are_left_out_with_a_reason_and_the_others_load()
     {
         Install("a-good");
-        Install("b-newer", contract: PluginContract.Version + 1, id: "Newer");
+        Install("b-newer", abstractions: Fakes.PluginPackages.NextMinor, id: "Newer");
         Install("c-missing", id: "Missing", assembly: "Nothing.dll");
         Install("d-outside", id: "Outside", assembly: "../a-good/Naqel.TestPlugin.dll");
         Directory.CreateDirectory(Path.Combine(Plugins, "e-no-manifest"));

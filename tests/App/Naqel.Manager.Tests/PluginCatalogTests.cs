@@ -41,7 +41,7 @@ public sealed class PluginCatalogTests : IDisposable
     {
         PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
         PluginPackages.Write(Feed, "Acme.Greeting", "1.2.0");
-        PluginPackages.Write(Feed, "Acme.Future", "2.0.0", contract: PluginContract.Version + 1);
+        PluginPackages.Write(Feed, "Acme.Future", "2.0.0", abstractions: PluginPackages.NextMajor);
         PluginPackages.Write(Feed, "Acme.Library", "1.0.0", tagged: false);
 
         var all = await Catalog().SearchAsync(cancellationToken: Token);
@@ -167,7 +167,7 @@ public sealed class PluginCatalogTests : IDisposable
     {
         PluginPackages.Write(Feed, "Acme.Bad", "1.0.0",
             manifest: problem != "no-manifest",
-            contract: problem == "other-contract" ? PluginContract.Version + 1 : PluginContract.Version,
+            abstractions: problem == "other-contract" ? PluginPackages.NextMajor : null,
             manifestId: problem == "other-id" ? "Acme.Other" : null,
             includeAssembly: problem != "no-assembly",
             extraFiles: problem == "escaping-file" ? new Dictionary<string, byte[]> { ["plugin/../../evil.dll"] = [1] } : null);
@@ -178,6 +178,23 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.Empty(catalog.Pending);
         Assert.False(File.Exists(Path.Combine(_temp, "evil.dll")));
         Assert.False(File.Exists(Path.Combine(Plugins, "evil.dll")));
+    }
+
+    [Fact]
+    public async Task A_search_offers_the_newest_version_this_Naqel_supports_when_the_newest_needs_newer_contracts()
+    {
+        PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
+        PluginPackages.Write(Feed, "Acme.Greeting", "1.1.0");
+        PluginPackages.Write(Feed, "Acme.Greeting", "2.0.0", abstractions: PluginPackages.NextMinor);
+        PluginPackages.Write(Feed, "Acme.Later", "1.0.0", abstractions: PluginPackages.NextMinor);
+
+        var found = await Catalog().SearchAsync(cancellationToken: Token);
+
+        var greeting = Assert.Single(found, entry => entry.Id == "Acme.Greeting");
+        Assert.Equal(("1.1.0", true), (greeting.Version, greeting.Compatible));
+        // None fits: the newest is offered, as not built for this Naqel
+        var later = Assert.Single(found, entry => entry.Id == "Acme.Later");
+        Assert.Equal(("1.0.0", false), (later.Version, later.Compatible));
     }
 
     [Fact]
@@ -242,14 +259,14 @@ public sealed class PluginCatalogTests : IDisposable
         PluginCatalog.ApplyPending(Plugins);
         // Installed by an older Naqel, whose plugins were built for other contracts
         var manifestPath = Path.Combine(Plugins, "Acme.Greeting", PluginManifest.FileName);
-        var old = PluginHost.ReadManifest(Path.GetDirectoryName(manifestPath)!) with { Contract = PluginContract.Version - 1 };
+        var old = PluginHost.ReadManifest(Path.GetDirectoryName(manifestPath)!) with { AbstractionsVersion = PluginPackages.PreviousMajor };
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(old));
 
         await catalog.InstallBundledAsync(Bundled, offered, Token);
         PluginCatalog.ApplyPending(Plugins);
 
         var installed = Assert.Single(catalog.Installed);
-        Assert.Equal(("1.0.0", PluginContract.Version), (installed.Version, installed.Contract));
+        Assert.Equal(("1.0.0", PluginPackages.Current), (installed.Version, installed.AbstractionsVersion));
     }
 
     [Fact]

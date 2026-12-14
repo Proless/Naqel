@@ -3,7 +3,7 @@ namespace Naqel.Plugins;
 /// <summary>
 /// What a plugin is, from the <c>naqel-plugin.json</c> file in its package, which the package's build targets write
 /// for a project with <c>NaqelPlugin</c> set: read before the plugin loads, so Naqel can
-/// refuse one built for other contracts without running its code.
+/// refuse one built for contracts it doesn't have without running its code.
 /// </summary>
 public sealed record PluginManifest
 {
@@ -21,8 +21,11 @@ public sealed record PluginManifest
     /// <summary>The plugin's version, such as <c>1.2.0</c>.</summary>
     public string Version { get; init; } = "";
 
-    /// <summary>The version of the plugin contracts the plugin was built for (<see cref="PluginContract.Version"/>).</summary>
-    public int Contract { get; init; }
+    /// <summary>
+    /// The version of <c>Naqel.Abstractions</c>, the plugin contracts, the plugin was built against, such as <c>1.0.0</c>:
+    /// the oldest it needs. Naqel loads it if <see cref="PluginContract.Supports(string)"/> says so.
+    /// </summary>
+    public string AbstractionsVersion { get; init; } = "";
 
     /// <summary>The file name of the plugin's main assembly, such as <c>Naqel.Plugin.Http.dll</c>.</summary>
     public string Assembly { get; init; } = "";
