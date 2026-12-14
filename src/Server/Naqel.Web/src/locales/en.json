@@ -405,23 +405,27 @@
     "restartServer": "Restart the server to finish",
     "restartNaqelDescription": "A plugin whose files were still in use changes when Naqel starts next: quit it from the tray, and start it again.",
     "restartServerDescription": "A plugin whose files were still in use changes when the server starts next.",
-    "installed": "Installed",
     "installedPlugins": "Installed plugins",
+    "add": "Add plugin",
+    "addTitle": "Add a plugin",
+    "addDescription": "Search the plugin sources, and install what you need.",
+    "updateTo": "Update to {version}",
+    "updateLabel": "Update {name} to {version}",
     "by": "by {authors}",
     "use": "Use {name}",
     "settings": "Settings",
     "more": "More for {name}",
     "empty": {
       "title": "No plugins installed",
-      "description": "Plugins add protocols, sites and kinds of storage. Find them in the catalog below."
+      "description": "Plugins add protocols, sites and kinds of storage. Add one from the plugin sources with Add plugin."
     },
     "catalog": "Catalog",
+    "catalogDone": "Done",
     "sources": {
       "title": "Plugin sources",
       "description": "Where the catalog finds plugins to install.",
       "label": "Sources",
       "help": "A NuGet feed's address, or a folder of packages on the server, one per line, searched in this order.",
-      "searchCatalog": "Search the catalog",
       "save": "Save",
       "saved": "Plugin sources saved"
     },
@@ -444,11 +448,10 @@
       "placeholder": "Search the plugin sources",
       "submit": "Search",
       "failed": "Couldn't search the catalog",
-      "startTitle": "Search the catalog",
-      "startDescription": "Search with nothing typed to see every plugin the plugin sources have.",
       "noneTitle": "Nothing found",
       "noneMatches": "No plugin in the sources matches “{query}”.",
-      "noneAtAll": "The sources have no plugins."
+      "noneAtAll": "The sources have no plugins.",
+      "searching": "Searching the plugin sources"
     },
     "found": {
       "notForThisVersion": "Not for this version of Naqel",
@@ -473,10 +476,7 @@
       "save": "Save settings",
       "saved": "{name}'s settings saved"
     },
-    "find": {
-      "title": "Find a plugin",
-      "done": "Done"
-    }
+    "find": "Find a plugin"
   },
   "settingField": {
     "kept": "Kept; type to replace"

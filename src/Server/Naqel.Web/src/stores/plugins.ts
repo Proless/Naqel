@@ -7,13 +7,16 @@ import type { SettingValue } from '../lib/settings'
 
 /**
  * The server's plugins: those installed, listed when they're first needed and again when the events say they changed,
- * and what the catalog found. Installing, updating, removing and turning plugins off and on take effect at once.
+ * the updates the catalog has for them, and what the catalog found. Installing, updating, removing and turning plugins off and on take effect at once.
  */
 export const usePlugins = defineStore('plugins', () => {
   const all = ref<PluginInfo[]>([])
   const loaded = ref(false)
   /** What the last search found, or null before searching. */
   const found = ref<PluginPackage[] | null>(null)
+  /** The newer versions the catalog has for those installed, once asked for; none where the sources can't be read. */
+  const updates = ref<PluginPackage[]>([])
+  let updatesWanted = false
 
   async function load(): Promise<void> {
     all.value = dataOf(await api.GET('/api/v1/plugins'))
@@ -22,6 +25,16 @@ export const usePlugins = defineStore('plugins', () => {
 
   const path = (pluginId: string) => ({ params: { path: { pluginId } } })
 
+  async function checkUpdates(): Promise<void> {
+    updatesWanted = true
+    try {
+      updates.value = dataOf(await api.GET('/api/v1/plugins/updates'))
+    } catch {
+      // A source that can't be reached offers no updates; installing says why
+      updates.value = []
+    }
+  }
+
   return {
     all,
     /** Those installed, not those built into Naqel, as the desktop shows them. */
@@ -29,10 +42,17 @@ export const usePlugins = defineStore('plugins', () => {
     restartNeeded: computed(() => restartNeeded(all.value)),
     loaded,
     found,
+    updates,
     load,
+    checkUpdates,
+    /** The update the catalog has for an installed plugin, or undefined */
+    updateFor(pluginId: string): PluginPackage | undefined {
+      return updates.value.find((update) => update.id.toLowerCase() === pluginId.toLowerCase())
+    },
     take(event: NaqelEvent | null): void {
       if (loaded.value && (event === null || event.type === 'plugins')) {
         void load().catch(() => undefined)
+        if (updatesWanted) void checkUpdates()
       }
     },
     async search(query: string): Promise<void> {

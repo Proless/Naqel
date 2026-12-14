@@ -1,27 +1,23 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useToast } from '@nuxt/ui/composables'
 import { onMounted, ref } from 'vue'
 import ItemRow from '../common/ItemRow.vue'
 import { NaqelError } from '../../api/client'
+import { usePluginInstall } from '../../composables/usePluginInstall'
 import { packageAction, type PluginPackage } from '../../lib/plugins'
 import { usePlugins } from '../../stores/plugins'
-import { useServer } from '../../stores/server'
 
-// The catalog: searches the plugin sources, and installs or updates what it finds, at once. Searched as it opens when
-// it's given something to search for, such as a link's scheme that nothing handles.
+// The catalog: searches the plugin sources, and installs or updates what it finds, at once. Searched as it opens, for
+// what it's given, such as a link's scheme that nothing handles, or for everything.
 const props = defineProps<{ query?: string }>()
 const emit = defineEmits<{ installed: [plugin: PluginPackage] }>()
 const plugins = usePlugins()
-const server = useServer()
-const toast = useToast()
 const { t } = useI18n()
+const { installing, install: installPackage } = usePluginInstall()
 
 const query = ref(props.query ?? '')
 const searching = ref(false)
 const searchError = ref<string | null>(null)
-const installing = ref<string | null>(null)
-const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure.message : String(failure))
 
 async function search(): Promise<void> {
   searching.value = true
@@ -29,34 +25,15 @@ async function search(): Promise<void> {
   try {
     await plugins.search(query.value.trim())
   } catch (failure) {
-    searchError.value = messageOf(failure)
+    searchError.value = failure instanceof NaqelError ? failure.message : String(failure)
   } finally {
     searching.value = false
   }
 }
-onMounted(() => {
-  if (props.query !== undefined) void search()
-})
+onMounted(search)
 
 async function install(found: PluginPackage): Promise<void> {
-  installing.value = found.id
-  try {
-    await plugins.install(found.id, found.version)
-    await plugins.load()
-    const plugin = plugins.all.find((each) => each.id.toLowerCase() === found.id.toLowerCase())
-    if (plugin?.status === 'Failed') {
-      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('plugins.install.didntLoad', { title: found.title, version: found.version }), description: plugin.problem ?? undefined })
-    } else if (plugin?.status === 'Pending' || plugin?.pendingVersion) {
-      toast.add({ color: 'info', icon: 'i-lucide-refresh-cw', title: t(server.access?.desktop ? 'plugins.install.nextNaqel' : 'plugins.install.nextServer', { title: found.title, version: found.version }) })
-    } else {
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.install.done', { title: found.title, version: found.version }) })
-      emit('installed', found)
-    }
-  } catch (failure) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('plugins.install.failed', { title: found.title }), description: messageOf(failure) })
-  } finally {
-    installing.value = null
-  }
+  if (await installPackage(found)) emit('installed', found)
 }
 </script>
 
@@ -67,14 +44,9 @@ async function install(found: PluginPackage): Promise<void> {
       <AppButton kind="secondary" type="submit" :loading="searching">{{ t('plugins.search.submit') }}</AppButton>
     </form>
     <UAlert v-if="searchError" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('plugins.search.failed')" :description="searchError" class="m-4" />
-    <UEmpty
-      v-else-if="plugins.found === null"
-      icon="i-lucide-search"
-      :title="t('plugins.search.startTitle')"
-      :description="t('plugins.search.startDescription')"
-      variant="naked"
-      class="py-10"
-    />
+    <div v-else-if="plugins.found === null" class="catalog__loading" :aria-label="t('plugins.search.searching')" aria-busy="true">
+      <USkeleton v-for="row in 2" :key="row" class="h-14 w-full" />
+    </div>
     <UEmpty
       v-else-if="plugins.found.length === 0"
       icon="i-lucide-search-x"
@@ -123,6 +95,12 @@ async function install(found: PluginPackage): Promise<void> {
   padding: var(--space-3) var(--space-4);
   border-bottom: var(--line-thin) solid var(--color-border);
   background: var(--color-surface-page);
+}
+.catalog__loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
 }
 .catalog__rows {
   margin: 0;

@@ -20,6 +20,12 @@ public interface IPluginOperations
     Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The updates the catalog's sources have for the plugins installed: for each, its newest version built for this
+    /// Naqel, where that's newer than the one installed or waiting for the next start.
+    /// </summary>
+    Task<IReadOnlyList<PluginPackage>> GetUpdatesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Installs a plugin from the catalog and loads it, or updates it. A plugin that's turned off stays off.
     /// </summary>
     /// <param name="pluginId">The plugin's id</param>

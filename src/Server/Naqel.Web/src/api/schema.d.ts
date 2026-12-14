@@ -330,6 +330,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** For each plugin installed, its newest version built for this Naqel, where that's newer than the one installed. */
+        get: operations["GetPluginUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plugins/translations/{language}": {
         parameters: {
             query?: never;
@@ -1692,6 +1709,26 @@ export interface operations {
             query?: {
                 query?: string;
             };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginPackage"][];
+                };
+            };
+        };
+    };
+    GetPluginUpdates: {
+        parameters: {
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

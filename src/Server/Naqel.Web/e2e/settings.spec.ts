@@ -53,13 +53,17 @@ test.describe("Naqel's settings", () => {
 
   test('the plugin sources are saved one per line, with the plugins', async ({ page, request }) => {
     await page.goto('/plugins')
-    const sources = page.getByTestId('sources').getByLabel('Sources')
+    await page.getByRole('button', { name: 'Plugin sources' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Plugin sources' })
+    const sources = dialog.getByLabel('Sources')
     await expect(sources).toHaveValue(before.pluginSources.join('\n'))
     await sources.fill(`${before.pluginSources.join('\n')}\n\n  /e2e/packages  `)
-    await page.getByTestId('sources').getByRole('button', { name: 'Save' }).click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Plugin sources saved')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
     expect((await settingsOf(request)).pluginSources).toEqual([...before.pluginSources, '/e2e/packages'])
-    await expect(sources).toHaveValue([...before.pluginSources, '/e2e/packages'].join('\n'))
+    await page.getByRole('button', { name: 'Plugin sources' }).click()
+    await expect(page.getByRole('dialog', { name: 'Plugin sources' }).getByLabel('Sources')).toHaveValue([...before.pluginSources, '/e2e/packages'].join('\n'))
   })
 
   test('a location is made the default from its menu', async ({ page, request }) => {

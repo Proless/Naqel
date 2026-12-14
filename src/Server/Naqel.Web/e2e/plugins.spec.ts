@@ -61,14 +61,20 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
   })
 
-  test('the catalog says what is installed, a plugin is removed at once after asking, and installed again', async ({ page, request }) => {
+  test('the catalog says what is installed, a plugin is removed at once after asking, and added again', async ({ page, request }) => {
     await feedOnly(request)
     await page.goto('/plugins')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
-    // The plugins that come with Naqel are the catalog's first source, so a removed one can come back without the internet
-    const found = page.getByTestId('catalog').locator(`[data-package="${http}"]`)
+    // Add plugin opens the catalog, searched for everything; the plugins that come with Naqel are its first source, so
+    // a removed one can come back without the internet
+    await page.getByTestId('add-plugin').click()
+    const adding = page.getByRole('dialog', { name: 'Add a plugin' })
+    const found = adding.getByTestId('catalog').locator(`[data-package="${http}"]`)
     await expect(found).toContainText('/app/plugins')
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/add-a-plugin.png` })
+    await adding.getByRole('button', { name: 'Done' }).click()
+    await expect(adding).toHaveCount(0)
 
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
     await row.getByRole('button', { name: /^More for / }).click()
@@ -80,13 +86,32 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.BitTorrent.Plugin"]')).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
 
+    await page.getByTestId('add-plugin').click()
     await found.getByRole('button', { name: /^Install / }).click()
     await expect(toast(page, 'is installed')).toBeVisible()
+    await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
+    await adding.getByRole('button', { name: 'Done' }).click()
     await expect(row.getByRole('switch', { name: 'Use HTTP' })).toBeChecked()
     await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
-    await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugins.png`, fullPage: true })
+  })
+
+  test("a newer version the catalog has shows on its plugin's row, which updates to it", async ({ page }) => {
+    // The image has no newer version of a plugin, so the catalog's answer is made up, and the update it offers fails
+    await page.route('**/api/v1/plugins/updates', (route) =>
+      route.fulfill({ json: [{ id: http, version: '9.0.0', title: 'HTTP', description: null, authors: 'Proless', source: '/app/plugins', compatible: true }] }),
+    )
+    await page.goto('/plugins')
+    const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
+    const update = row.getByRole('button', { name: 'Update HTTP to 9.0.0' })
+    await expect(update).toHaveText('Update to 9.0.0')
+    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.BitTorrent.Plugin"]').getByTestId('plugin-update')).toHaveCount(0)
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/plugin-update.png` })
+
+    await update.click()
+    await expect(toast(page, "Couldn't install HTTP")).toBeVisible()
   })
 
   test('a link nothing handles finds its plugin from New, which adds it once the plugin is installed', async ({ page, request }) => {

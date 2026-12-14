@@ -42,6 +42,30 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         })];
     });
 
+    public Task<IReadOnlyList<PluginPackage>> GetUpdatesAsync(CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        var updates = new List<PluginPackage>();
+        foreach (var plugin in await ListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (plugin.BuiltIn || plugin.PendingRemoval)
+            {
+                continue;
+            }
+            var newest = await app.Catalog.FindUpdateAsync(plugin.Id, plugin.PendingVersion ?? plugin.Version, cancellationToken).ConfigureAwait(false);
+            if (newest != null)
+            {
+                updates.Add(new PluginPackage(newest.Id, newest.Version, newest.Title)
+                {
+                    Description = newest.Description,
+                    Authors = newest.Authors,
+                    Source = newest.Source,
+                    Compatible = true
+                });
+            }
+        }
+        return (IReadOnlyList<PluginPackage>)updates;
+    });
+
     // An update replaces a loaded plugin's folder once it's unloaded, and loads the new version; a plugin that's
     // turned off stays off. Files still in use keep the change for the next start, with the plugin as it was meanwhile.
     public Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
