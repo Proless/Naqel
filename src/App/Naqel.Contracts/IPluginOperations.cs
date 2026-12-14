@@ -15,7 +15,13 @@ public interface IPluginOperations
     Task<IReadOnlyList<PluginInfo>> ListAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Searches the catalog's sources (<see cref="NaqelSettings.PluginSources"/>) for plugins.
+    /// The sources the catalog searches, in order: the folder of plugins that come with Naqel first, where there is one
+    /// (<see cref="PluginSource.BuiltIn"/>), then <see cref="NaqelSettings.PluginSources"/>, those turned off included.
+    /// </summary>
+    Task<IReadOnlyList<PluginSource>> ListSourcesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Searches the catalog's sources that are turned on for plugins.
     /// </summary>
     Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default);
 

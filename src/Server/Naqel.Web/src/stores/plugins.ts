@@ -1,9 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, dataOf } from '../api/client'
+import { t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
 import { restartNeeded, type PluginInfo, type PluginPackage } from '../lib/plugins'
 import type { SettingValue } from '../lib/settings'
+import type { PluginSource } from '../lib/server-settings'
 
 /**
  * The server's plugins: those installed, listed when they're first needed and again when the events say they changed,
@@ -17,6 +19,8 @@ export const usePlugins = defineStore('plugins', () => {
   /** The newer versions the catalog has for those installed, once asked for; none where the sources can't be read. */
   const updates = ref<PluginPackage[]>([])
   let updatesWanted = false
+  /** Every source the catalog searches, the one that comes with Naqel first, once asked for. */
+  const sources = ref<PluginSource[]>([])
 
   async function load(): Promise<void> {
     all.value = dataOf(await api.GET('/api/v1/plugins'))
@@ -43,6 +47,15 @@ export const usePlugins = defineStore('plugins', () => {
     loaded,
     found,
     updates,
+    sources,
+    async loadSources(): Promise<void> {
+      sources.value = dataOf(await api.GET('/api/v1/plugins/sources'))
+    },
+    /** What the UIs call the source at an address: its name, or the address for one that isn't listed */
+    sourceName(address: string): string {
+      const source = sources.value.find((each) => each.address === address)
+      return source?.builtIn ? t('plugins.sources.bundled') : (source?.name ?? address)
+    },
     load,
     checkUpdates,
     /** The update the catalog has for an installed plugin, or undefined */

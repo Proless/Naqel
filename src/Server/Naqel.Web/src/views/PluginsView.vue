@@ -169,7 +169,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
     </ItemList>
 
     <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" :description="t('plugins.addDescription')" />
-    <AppDialog size="md" v-model:open="sourcesOpen" :title="t('plugins.sources.title')" :description="t('plugins.sources.description')" data-testid="sources-dialog">
+    <AppDialog size="lg" v-model:open="sourcesOpen" :title="t('plugins.sources.title')" :description="t('plugins.sources.description')" data-testid="sources-dialog">
       <template #body>
         <PluginSources v-if="sourcesOpen" @saved="sourcesOpen = false" />
       </template>

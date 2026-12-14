@@ -69,7 +69,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await page.getByTestId('add-plugin').click()
     const adding = page.getByRole('dialog', { name: 'Add a plugin' })
     const found = adding.getByTestId('catalog').locator(`[data-package="${http}"]`)
-    await expect(found).toContainText('/app/plugins')
+    await expect(found).toContainText('Comes with Naqel')
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/add-a-plugin.png` })

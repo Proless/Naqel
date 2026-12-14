@@ -1,3 +1,4 @@
+using Naqel.Contracts;
 using Naqel.Data;
 using Naqel.Plugins;
 
@@ -28,7 +29,21 @@ public sealed class NaqelAppOptions
     /// <summary>
     /// The catalog's sources until the user changes them.
     /// </summary>
-    public IReadOnlyList<string> DefaultPluginSources { get; init; } = ["https://api.nuget.org/v3/index.json"];
+    public IReadOnlyList<PluginSource> DefaultPluginSources { get; init; } = [SourceAt("https://api.nuget.org/v3/index.json")];
+
+    /// <summary>
+    /// A plugin source at an address, named after it: a feed after its host, without an <c>api.</c> in front
+    /// (<c>nuget.org</c>), a folder after its own name.
+    /// </summary>
+    /// <param name="address">A NuGet feed's address, or a folder of packages</param>
+    public static PluginSource SourceAt(string address)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        var name = Uri.TryCreate(address, UriKind.Absolute, out var uri) && !uri.IsFile
+            ? (uri.Host.StartsWith("api.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host)
+            : Path.GetFileName(Path.TrimEndingDirectorySeparator(address));
+        return new PluginSource(name is { Length: > 0 } ? name : address, address);
+    }
 
     /// <summary>
     /// A folder of plugin packages that comes with the host, such as <c>plugins</c> next to the app: installed as Naqel

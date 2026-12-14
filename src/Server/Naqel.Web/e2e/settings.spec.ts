@@ -1,7 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { ensureLocations, screenshots, servers, setAppearance, settled, showIn } from './servers'
 
-type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; handOverToEngines: boolean; pluginSources: string[] }
+type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; handOverToEngines: boolean; pluginSources: Source[] }
+type Source = { name: string; address: string; enabled: boolean; builtIn: boolean }
 
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as Settings
 const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', { hasText: text })
@@ -51,19 +52,37 @@ test.describe("Naqel's settings", () => {
     await expect(atOnce).toHaveValue('5')
   })
 
-  test('the plugin sources are saved one per line, with the plugins', async ({ page, request }) => {
+  test('the plugin sources are listed after the one that comes with Naqel, and added, named, turned off and checked', async ({ page, request }) => {
     await page.goto('/plugins')
     await page.getByRole('button', { name: 'Plugin sources' }).click()
     const dialog = page.getByRole('dialog', { name: 'Plugin sources' })
-    const sources = dialog.getByLabel('Sources')
-    await expect(sources).toHaveValue(before.pluginSources.join('\n'))
-    await sources.fill(`${before.pluginSources.join('\n')}\n\n  /e2e/packages  `)
+    await expect(dialog.getByTestId('bundled-source')).toContainText('Comes with Naqel')
+    await expect(dialog.getByTestId('bundled-source')).toContainText('/app/plugins')
+    await expect(dialog.locator('[data-source]')).toHaveCount(before.pluginSources.length)
+
+    // A source without a name or an address isn't saved
+    await dialog.getByTestId('add-source').click()
+    const added = dialog.locator('[data-source]').last()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(added).toContainText('Give it a name')
+    await expect(added).toContainText("A NuGet feed's address or a folder on the server")
+    // Typed without a name, it's named after its address
+    await added.getByLabel('Address').fill('/e2e/packages/')
+    await added.getByLabel('Address').blur()
+    await expect(added.getByLabel('Name')).toHaveValue('packages')
+    await added.getByRole('switch').click()
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/plugin-sources.png` })
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Plugin sources saved')).toBeVisible()
     await expect(dialog).toHaveCount(0)
-    expect((await settingsOf(request)).pluginSources).toEqual([...before.pluginSources, '/e2e/packages'])
+    expect((await settingsOf(request)).pluginSources).toEqual([...before.pluginSources, { name: 'packages', address: '/e2e/packages/', enabled: false, builtIn: false }])
+
+    // Moved to the top, it's searched first after the one that comes with Naqel
     await page.getByRole('button', { name: 'Plugin sources' }).click()
-    await expect(page.getByRole('dialog', { name: 'Plugin sources' }).getByLabel('Sources')).toHaveValue([...before.pluginSources, '/e2e/packages'].join('\n'))
+    await page.getByRole('dialog', { name: 'Plugin sources' }).getByRole('button', { name: 'Move packages up' }).click()
+    await page.getByRole('dialog', { name: 'Plugin sources' }).getByRole('button', { name: 'Save' }).click()
+    await expect.poll(async () => (await settingsOf(request)).pluginSources[0]?.name).toBe('packages')
   })
 
   test('a location is made the default from its menu', async ({ page, request }) => {

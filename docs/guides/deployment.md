@@ -114,7 +114,7 @@ Every setting can be a command-line option or an environment variable.
 |---|---|---|---|
 | The data folder | `--data` | `NAQEL_DATA` | Naqel Server's folder in the local application data; `/data` in the image |
 | A fixed password | `--password` | `NAQEL_PASSWORD` | none: the API sets one, or the server stays open |
-| The catalog's sources, until changed in *Plugins* | `--PluginSources:0=…` | `NAQEL_PLUGINSOURCES__0`, `__1`, … | nuget.org |
+| The catalog's sources, until changed in *Plugins*: addresses, each named after its host or folder | `--PluginSources:0=…` | `NAQEL_PLUGINSOURCES__0`, `__1`, … | nuget.org |
 | The plugins that come with it, installed on the first start and always the catalog's first source | `--BundledPlugins` | `NAQEL_BUNDLEDPLUGINS` | `plugins` next to the server; `/app/plugins` in the image |
 | A folder made the `downloads` location, and the default, on the first start | `--DefaultLocation` | `NAQEL_DEFAULTLOCATION` | none; `/downloads` in the image |
 | Addresses to listen on | `--urls` | `ASPNETCORE_URLS`, `ASPNETCORE_HTTP_PORTS` | port 5000; 8080 in the image |

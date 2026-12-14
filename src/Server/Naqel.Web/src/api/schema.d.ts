@@ -313,6 +313,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sources the catalog searches, in order: the plugins that come with Naqel first, then the settings' own, those turned off included. */
+        get: operations["ListPluginSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plugins/catalog": {
         parameters: {
             query?: never;
@@ -1064,8 +1081,11 @@ export interface components {
              *     destination, such as a torrent file downloaded over HTTP as a torrent.
              */
             handOverToEngines?: boolean;
-            /** @description The catalog's sources, such as NuGet feeds or folders of packages. */
-            pluginSources?: string[];
+            /**
+             * @description Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
+             *     folders of packages, each with a name and turned on or off.
+             */
+            pluginSources?: components["schemas"]["PluginSource"][];
             /**
              * @description The design the UI is drawn in, by its id, such as `kufic`: lowercase letters, digits and hyphens, starting
              *     with a letter. The UI knows its designs; one it doesn't know is drawn in its first.
@@ -1145,6 +1165,23 @@ export interface components {
             source?: string;
             /** @description Whether it's built for this Naqel, so it can be installed. */
             compatible?: boolean;
+        };
+        /** @description A place the catalog finds plugins: a NuGet feed or a folder of packages. */
+        PluginSource: {
+            /** @description What the UIs call it, such as `nuget.org` */
+            name: string;
+            /**
+             * @description A NuGet feed's address, such as `https://api.nuget.org/v3/index.json`, or a folder of
+             *                 packages where Naqel runs
+             */
+            address: string;
+            /** @description Whether the catalog searches it, and looks for updates in it. */
+            enabled?: boolean;
+            /**
+             * @description Whether it's the folder of plugins that come with Naqel, which the catalog always searches first; it isn't one of
+             *     the settings' sources, and can't be changed.
+             */
+            builtIn?: boolean;
         };
         /**
          * @description Whether a plugin is loaded.
@@ -1700,6 +1737,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginInfo"][];
+                };
+            };
+        };
+    };
+    ListPluginSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSource"][];
                 };
             };
         };

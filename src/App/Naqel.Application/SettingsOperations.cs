@@ -26,9 +26,21 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             ((JobOperations)app.Jobs).CheckDestination(destination);
         }
-        if (settings.PluginSources.Any(string.IsNullOrWhiteSpace))
+        if (settings.PluginSources.Any(source => string.IsNullOrWhiteSpace(source.Address)))
         {
             throw Errors.Invalid("settings.emptySource");
+        }
+        if (settings.PluginSources.Any(source => string.IsNullOrWhiteSpace(source.Name)))
+        {
+            throw Errors.Invalid("settings.unnamedSource");
+        }
+        if (settings.PluginSources.Any(source => source.BuiltIn))
+        {
+            throw Errors.Invalid("settings.builtInSource");
+        }
+        if (settings.PluginSources.GroupBy(source => source.Address.Trim(), StringComparer.OrdinalIgnoreCase).FirstOrDefault(same => same.Count() > 1) is { } twice)
+        {
+            throw Errors.Invalid("settings.sameSource", ("address", twice.Key));
         }
         if (!IsDesignId(settings.Design))
         {
@@ -53,7 +65,7 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
             await app.Manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
         }
         app.Manager.HandsOver = settings.HandOverToEngines;
-        var kept = settings with { PluginSources = [.. settings.PluginSources] };
+        var kept = settings with { PluginSources = [.. settings.PluginSources.Select(source => source with { Name = source.Name.Trim(), Address = source.Address.Trim() })] };
         await app.SaveSettingsAsync(kept, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
         return kept;

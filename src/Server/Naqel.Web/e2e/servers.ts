@@ -41,9 +41,8 @@ export async function ensureLocations(request: import('@playwright/test').APIReq
 
 /** Leaves the catalog only the plugins that come with the image, its first source, so searching needs no internet. */
 export async function feedOnly(request: import('@playwright/test').APIRequestContext): Promise<void> {
-  const settings = (await (await request.get('/api/v1/settings')).json()) as { pluginSources: string[] }
-  const sources: string[] = []
-  const saved = await request.put('/api/v1/settings', { data: { ...settings, pluginSources: sources } })
+  const settings = (await (await request.get('/api/v1/settings')).json()) as Record<string, unknown>
+  const saved = await request.put('/api/v1/settings', { data: { ...settings, pluginSources: [] } })
   if (!saved.ok()) {
     throw new Error(`Setting the plugin sources failed: ${saved.status()} ${await saved.text()}`)
   }

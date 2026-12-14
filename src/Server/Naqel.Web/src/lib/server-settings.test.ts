@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { transferErrors, transferFields, same, sourcesOf, withTransfers, type NaqelSettings } from './server-settings'
+import { transferErrors, transferFields, same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withTransfers, type NaqelSettings } from './server-settings'
 
 const settings: NaqelSettings = {
   maxActiveJobs: 3,
@@ -7,7 +7,10 @@ const settings: NaqelSettings = {
   maxBytesPerSecond: 0,
   defaultDestination: null,
   handOverToEngines: true,
-  pluginSources: ['/app/feed', 'https://api.nuget.org/v3/index.json'],
+  pluginSources: [
+    { name: 'feed', address: '/app/feed', enabled: true, builtIn: false },
+    { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false, builtIn: false },
+  ],
   design: 'kufic',
   scheme: 'System',
   language: null,
@@ -44,8 +47,31 @@ describe("Naqel's settings", () => {
     expect(same(transferFields(withTransfers(settings, fields)), fields)).toBe(true)
   })
 
-  it('take plugin sources one per line, without blank lines', () => {
-    expect(sourcesOf(' /app/feed \r\n\nhttps://api.nuget.org/v3/index.json\n  ')).toEqual(['/app/feed', 'https://api.nuget.org/v3/index.json'])
-    expect(sourcesOf('')).toEqual([])
+  it('edit plugin sources as rows, without the one that comes with Naqel, and keep them trimmed', () => {
+    const rows = sourceRows([{ name: 'Naqel', address: '/app/plugins', enabled: true, builtIn: true }, ...settings.pluginSources])
+    expect(rows).toEqual([
+      { name: 'feed', address: '/app/feed', enabled: true },
+      { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false },
+    ])
+    expect(sourcesFrom([{ name: ' Mine ', address: ' /srv/feed ', enabled: true }])).toEqual([{ name: 'Mine', address: '/srv/feed', enabled: true, builtIn: false }])
+  })
+
+  it('name a plugin source after its address, as the server does', () => {
+    expect(sourceNameFor('https://api.nuget.org/v3/index.json')).toBe('nuget.org')
+    expect(sourceNameFor('https://nuget.pkg.github.com/me/index.json')).toBe('nuget.pkg.github.com')
+    expect(sourceNameFor(' /srv/naqel/packages/ ')).toBe('packages')
+    expect(sourceNameFor('C:\\Plugins\\feed')).toBe('feed')
+    expect(sourceNameFor('  ')).toBe('')
+  })
+
+  it('need a name and an address for each plugin source, and no address twice', () => {
+    const errors = sourceErrors([
+      { name: 'One', address: '/srv/feed', enabled: true },
+      { name: ' ', address: ' ', enabled: true },
+      { name: 'Two', address: '/SRV/feed ', enabled: false },
+    ])
+    expect(errors[0]).toEqual({})
+    expect(Object.keys(errors[1]!)).toEqual(['name', 'address'])
+    expect(Object.keys(errors[2]!)).toEqual(['address'])
   })
 })

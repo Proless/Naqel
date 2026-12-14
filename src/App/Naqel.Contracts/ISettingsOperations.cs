@@ -41,8 +41,11 @@ public sealed record NaqelSettings
     /// </summary>
     public bool HandOverToEngines { get; init; } = true;
 
-    /// <summary>The catalog's sources, such as NuGet feeds or folders of packages.</summary>
-    public IReadOnlyList<string> PluginSources { get; init; } = [];
+    /// <summary>
+    /// Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
+    /// folders of packages, each with a name and turned on or off.
+    /// </summary>
+    public IReadOnlyList<PluginSource> PluginSources { get; init; } = [];
 
     /// <summary>
     /// The design the UI is drawn in, by its id, such as <c>kufic</c>: lowercase letters, digits and hyphens, starting
@@ -102,4 +105,22 @@ public static class NaqelContract
     /// understand.
     /// </summary>
     public const int Version = 1;
+}
+
+/// <summary>
+/// A place the catalog finds plugins: a NuGet feed or a folder of packages.
+/// </summary>
+/// <param name="Name">What the UIs call it, such as <c>nuget.org</c></param>
+/// <param name="Address">A NuGet feed's address, such as <c>https://api.nuget.org/v3/index.json</c>, or a folder of
+/// packages where Naqel runs</param>
+public sealed record PluginSource(string Name, string Address)
+{
+    /// <summary>Whether the catalog searches it, and looks for updates in it.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>
+    /// Whether it's the folder of plugins that come with Naqel, which the catalog always searches first; it isn't one of
+    /// the settings' sources, and can't be changed.
+    /// </summary>
+    public bool BuiltIn { get; init; }
 }

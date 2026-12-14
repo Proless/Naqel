@@ -14,6 +14,9 @@ internal static class PluginEndpoints
         plugins.MapGet("/", (INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.ListAsync(cancellationToken))
             .WithName("ListPlugins").WithSummary("The plugins loaded, turned off, failed and waiting for a restart.");
 
+        plugins.MapGet("/sources", (INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.ListSourcesAsync(cancellationToken))
+            .WithName("ListPluginSources").WithSummary("The sources the catalog searches, in order: the plugins that come with Naqel first, then the settings' own, those turned off included.");
+
         plugins.MapGet("/catalog", (INaqel naqel, CancellationToken cancellationToken, string query = "") => naqel.Plugins.SearchAsync(query, cancellationToken))
             .WithName("SearchPlugins").WithSummary("Searches the catalog's sources for plugins.");
 
