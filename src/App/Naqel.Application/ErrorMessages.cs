@@ -31,6 +31,7 @@ internal static partial class ErrorMessages
         ["plugins.notLoaded"] = "The plugin {id} isn't loaded",
         ["plugins.notInstalled"] = "The plugin {id} isn't installed",
         ["plugins.notTurnedOff"] = "The plugin {id} isn't turned off",
+        ["plugins.otherContract"] = "It's built for version {built} of the plugin contracts, and this Naqel has version {current}",
         ["plugins.builtIn"] = "{id} is built into Naqel",
         ["plugins.noSetting"] = "The plugin {id} has no setting {key}",
         ["plugins.inUse"] =

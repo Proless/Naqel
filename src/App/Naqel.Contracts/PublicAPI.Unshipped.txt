@@ -2,6 +2,10 @@
 Naqel.Contracts.IPluginOperations.GetUpdatesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginPackage!>!>!
 Naqel.Contracts.IPluginOperations.ListSourcesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginSource!>!>!
 Naqel.Contracts.NaqelSettings.PluginSources.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginSource!>!
+Naqel.Contracts.PluginInfo.ProblemArguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Naqel.Contracts.PluginInfo.ProblemArguments.init -> void
+Naqel.Contracts.PluginInfo.ProblemKey.get -> string?
+Naqel.Contracts.PluginInfo.ProblemKey.init -> void
 Naqel.Contracts.PluginSource
 Naqel.Contracts.PluginSource.<Clone>$() -> Naqel.Contracts.PluginSource!
 Naqel.Contracts.PluginSource.Address.get -> string!

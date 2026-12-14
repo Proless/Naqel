@@ -724,6 +724,7 @@
       "notLoaded": "The plugin {id} isn't loaded",
       "notInstalled": "The plugin {id} isn't installed",
       "notTurnedOff": "The plugin {id} isn't turned off",
+      "otherContract": "It's built for version {built} of the plugin contracts, and this Naqel has version {current}",
       "builtIn": "{id} is built into Naqel",
       "noSetting": "The plugin {id} has no setting {key}",
       "inUse": "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again."

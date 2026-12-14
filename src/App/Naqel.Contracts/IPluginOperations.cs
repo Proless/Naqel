@@ -105,6 +105,12 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// <summary>Why it didn't load, or <c>null</c>.</summary>
     public string? Problem { get; init; }
 
+    /// <summary>The key of <see cref="Problem"/>'s message, for the UIs to translate it, or <c>null</c> for one only in English.</summary>
+    public string? ProblemKey { get; init; }
+
+    /// <summary>The values in <see cref="Problem"/>'s message, by name.</summary>
+    public IReadOnlyDictionary<string, string>? ProblemArguments { get; init; }
+
     /// <summary>The version it's updated to on the next start, as its files are in use, or <c>null</c>.</summary>
     public string? PendingVersion { get; init; }
 

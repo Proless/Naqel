@@ -245,6 +245,9 @@ public sealed class PluginCatalog
         }
         var bundled = new PluginCatalog(_plugins, [folder]);
         var installed = Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version, StringComparer.OrdinalIgnoreCase);
+        // One built for other contracts can't load, whatever its version: the one that comes with Naqel replaces it
+        var unloadable = Installed.Where(manifest => manifest.Contract != PluginContract.Version)
+            .Select(manifest => manifest.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var change in Pending)
         {
             if (change.IsRemoval)
@@ -254,6 +257,7 @@ public sealed class PluginCatalog
             else if (change.Version != null)
             {
                 installed[change.Id] = change.Version;
+                unloadable.Remove(change.Id);
             }
         }
         foreach (var entry in await bundled.SearchAsync(cancellationToken: cancellationToken).ConfigureAwait(false))
@@ -265,11 +269,11 @@ public sealed class PluginCatalog
             var version = NuGetVersion.Parse(entry.Version);
             var isInstalled = installed.TryGetValue(entry.Id, out var current);
             var newer = !isInstalled || !NuGetVersion.TryParse(current, out var installedVersion) || version > installedVersion;
-            var install = now.TryGetValue(entry.Id, out var before)
+            var install = unloadable.Contains(entry.Id) || (now.TryGetValue(entry.Id, out var before)
                 // Offered before: only a newer version, of one that's still installed
                 ? NuGetVersion.TryParse(before, out var beforeVersion) && version > beforeVersion && isInstalled && newer
                 // Never offered: unless the user installed it, in this version or a newer one
-                : newer;
+                : newer);
             if (install)
             {
                 try

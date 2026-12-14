@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref } from 'vue'
-import { NaqelError } from '../api/client'
+import { NaqelError, serverMessage } from '../api/client'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
@@ -128,7 +128,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
         <span v-if="plugin.id !== plugin.name || plugin.authors">
           <bdi v-if="plugin.id !== plugin.name">{{ plugin.id }}</bdi><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">{{ t('plugins.by', { authors: plugin.authors }) }}</template>
         </span>
-        <span v-if="plugin.problem" class="problem">{{ plugin.problem }}</span>
+        <span v-if="plugin.problem" class="problem">{{ serverMessage(plugin.problemKey, plugin.problemArguments, plugin.problem) }}</span>
         <template #actions>
           <USwitch
             v-if="canSwitch(plugin)"

@@ -10,6 +10,8 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   builtIn: false,
   status: 'Loaded',
   problem: null,
+  problemKey: null,
+  problemArguments: null,
   pendingVersion: null,
   pendingRemoval: false,
   ...more,
