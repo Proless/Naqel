@@ -31,6 +31,7 @@ export const useServer = defineStore('server', () => {
 
   async function refreshAccess(): Promise<void> {
     access.value = dataOf(await api.GET('/api/v1/auth'))
+    settings.takeUi(access.value.ui)
   }
 
   function follow(): void {

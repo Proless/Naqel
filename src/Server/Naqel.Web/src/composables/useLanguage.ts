@@ -7,14 +7,14 @@ const browserLanguages = () => (typeof navigator === 'undefined' ? [] : [...navi
 
 /**
  * The UI's language: Naqel's `language` setting, the same in every browser and the desktop app's window, or
- * the browser's when none is selected; until the settings arrive, the language stored in this browser. Setting it saves
- * the settings, and the UI switches when their event arrives.
+ * the browser's when none is selected, which the server tells the sign-in page too; until it does, the language stored
+ * in this browser. Setting it saves the settings, and the UI switches when their event arrives.
  */
 export function useLanguage() {
   const settings = useSettings()
-  const selected = computed(() => settings.current?.language ?? null)
+  const selected = computed(() => settings.ui?.language ?? null)
   const language = computed<Language>(() => {
-    if (!settings.current) {
+    if (!settings.ui) {
       const stored = parseStoredLanguage(readStoredLanguage())
       if (stored && supportedLanguages.includes(stored.language as Language)) return stored.language as Language
     }

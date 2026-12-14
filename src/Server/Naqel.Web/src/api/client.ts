@@ -20,6 +20,7 @@ export type JobState = Schemas['JobState']
 export type InteractionInfo = Complete<Schemas['InteractionInfo']>
 export type NaqelInfo = Complete<Schemas['NaqelInfo']>
 export type AccessInfo = Complete<Schemas['AccessInfo']>
+export type UiSettings = Complete<Schemas['UiSettings']>
 
 /** Why an operation can't be done, as the contracts' NaqelErrorCode says; Failed for anything else. */
 export type NaqelErrorCode =

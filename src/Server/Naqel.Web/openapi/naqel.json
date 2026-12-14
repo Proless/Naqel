@@ -925,7 +925,7 @@
         "tags": [
           "Access"
         ],
-        "summary": "Whether the server has a password, and whether this caller may use it.",
+        "summary": "Whether the server has a password, whether this caller may use it, and how the UI shows itself before signing in.",
         "operationId": "GetAccess",
         "responses": {
           "200": {
@@ -1108,7 +1108,8 @@
         "required": [
           "passwordSet",
           "passwordFromConfiguration",
-          "allowed"
+          "allowed",
+          "ui"
         ],
         "type": "object",
         "properties": {
@@ -1123,6 +1124,10 @@
           "allowed": {
             "type": "boolean",
             "description": "Whether this caller may use the server: it has no password, or the caller signed in or sent an API key"
+          },
+          "ui": {
+            "description": "The settings the UI shows itself in, which it needs before signing in",
+            "$ref": "#/components/schemas/UiSettings"
           },
           "desktop": {
             "type": "boolean",
@@ -2364,6 +2369,32 @@
           "Expired"
         ],
         "description": "What went wrong in a transfer."
+      },
+      "UiSettings": {
+        "required": [
+          "design",
+          "scheme",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "design": {
+            "type": "string",
+            "description": "The design the UI is drawn in, by its id"
+          },
+          "scheme": {
+            "description": "Whether the UI is light, dark, or as the system it's shown on is",
+            "$ref": "#/components/schemas/ColorScheme"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language the UI speaks, or `null` for the browser's"
+          }
+        },
+        "description": "The settings the UI shows itself in, from Naqel's settings: anyone who reaches the server sees them, so its sign-in\npage looks and speaks as the UI does."
       },
       "WriteMode": {
         "enum": [
