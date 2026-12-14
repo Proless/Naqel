@@ -25,9 +25,10 @@ WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/Directory.Build.props src/
 COPY src/Libraries/Directory.Build.props src/Libraries/README.md src/Libraries/
-COPY src/Plugins/Directory.Build.props src/Plugins/
+COPY src/Plugins/Directory.Build.props src/Plugins/Directory.Build.targets src/Plugins/
 COPY src/Libraries/Compat/ src/Libraries/Compat/
 COPY src/Libraries/Naqel.Abstractions/*.csproj src/Libraries/Naqel.Abstractions/
+COPY src/Libraries/Naqel.Abstractions/build/ src/Libraries/Naqel.Abstractions/build/
 COPY src/Libraries/Naqel.Core/*.csproj src/Libraries/Naqel.Core/
 COPY src/Libraries/Naqel.Http/*.csproj src/Libraries/Naqel.Http/
 COPY src/App/Naqel.Manager/*.csproj src/App/Naqel.Manager/

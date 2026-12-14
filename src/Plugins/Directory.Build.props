@@ -12,6 +12,8 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<TrackPublicApi>false</TrackPublicApi>
+		<!-- Built and packed as plugins by Naqel.Abstractions' build/Naqel.Abstractions.targets, which Directory.Build.targets imports -->
+		<NaqelPlugin>true</NaqelPlugin>
 		<!-- Published plugins come later; until then the solution's pack leaves them out -->
 		<IsPackable Condition="'$(PackPlugins)' != 'true'">false</IsPackable>
 	</PropertyGroup>

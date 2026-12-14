@@ -40,12 +40,16 @@ public sealed class HttpPluginTests : IDisposable
     }
 
     [Fact]
-    public void Its_manifest_is_built_for_these_plugin_contracts()
+    public void Its_manifest_is_written_from_its_project_for_these_plugin_contracts()
     {
         var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
+        // The contract from Naqel.Abstractions' build targets, the rest from the project's own properties
         Assert.Equal(PluginContract.Version, manifest.Contract);
-        Assert.Equal("Naqel.Plugin.Http", manifest.Id);
+        Assert.Equal(("Naqel.Plugin.Http", "HTTP", "Proless"), (manifest.Id, manifest.Name, manifest.Authors));
+        // Its version is the one every project under src has, as Naqel.Manager has it
+        Assert.StartsWith(typeof(PluginHost).Assembly.GetName().Version!.ToString(3), manifest.Version, StringComparison.Ordinal);
+        Assert.Equal("Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.", manifest.Description);
         Assert.True(File.Exists(Path.Combine(Output, manifest.Assembly)));
     }
 

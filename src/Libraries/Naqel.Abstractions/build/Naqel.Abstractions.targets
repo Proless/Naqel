@@ -1,0 +1,103 @@
+<Project>
+
+	<!--
+		Building a plugin for the Naqel app. A project that sets NaqelPlugin to true gets, from its own properties:
+		the manifest, naqel-plugin.json, in its build output (a plugin folder the app loads) and at its package's root;
+		and a package the app's catalog installs, tagged naqel-plugin and naqel-contract-N, with its assemblies, every
+		library it uses among them, and its locales/ in plugin/, without Naqel.Abstractions, which the app brings itself.
+		The manifest's id is the PackageId, its name the Title (or the AssemblyName), and its version, description and
+		authors the package's. Without NaqelPlugin, this file does nothing.
+	-->
+
+	<PropertyGroup>
+		<!-- The plugin contracts' version of this Naqel.Abstractions; PluginContract.Version says the same, a test checks -->
+		<NaqelPluginContract>2</NaqelPluginContract>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(NaqelPlugin)' == 'true'">
+		<!-- Everything the plugin uses goes into its build output, as it brings what it uses -->
+		<EnableDynamicLoading>true</EnableDynamicLoading>
+		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(Title)</NaqelPluginName>
+		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(AssemblyName)</NaqelPluginName>
+		<NaqelPluginManifest>$(BaseIntermediateOutputPath)naqel-plugin/naqel-plugin.json</NaqelPluginManifest>
+		<PackageTags>naqel-plugin naqel-contract-$(NaqelPluginContract) $(PackageTags)</PackageTags>
+		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+		<NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+		<TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);NaqelAddPluginFiles</TargetsForTfmSpecificContentInPackage>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(NaqelPlugin)' == 'true'">
+		<None Include="$(NaqelPluginManifest)" Link="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" Visible="false" />
+		<!-- Its words in other languages than English, beside its assembly -->
+		<None Update="locales/*.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<!-- Writes the manifest as JSON, escaped by code rather than through MSBuild's item lists, which change \ into / on Linux -->
+	<UsingTask TaskName="NaqelWriteManifest" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+		<ParameterGroup>
+			<File ParameterType="System.String" Required="true" />
+			<Values ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+		</ParameterGroup>
+		<Task>
+			<Using Namespace="System.Text" />
+			<Code Type="Fragment" Language="cs"><![CDATA[
+				var json = new StringBuilder("{\n");
+				for (var i = 0; i < Values.Length; i++)
+				{
+					var value = Values[i].GetMetadata("Value");
+					json.Append("  \"").Append(Values[i].ItemSpec).Append("\": ");
+					if (Values[i].GetMetadata("Number") == "true")
+					{
+						json.Append(value);
+					}
+					else
+					{
+						json.Append('"');
+						foreach (var c in value)
+						{
+							if (c == '"' || c == '\\') json.Append('\\').Append(c);
+							else if (c < ' ') json.Append("\\u").Append(((int)c).ToString("x4"));
+							else json.Append(c);
+						}
+						json.Append('"');
+					}
+					json.Append(i < Values.Length - 1 ? ",\n" : "\n");
+				}
+				json.Append("}\n");
+				System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(File));
+				var text = json.ToString();
+				if (!System.IO.File.Exists(File) || System.IO.File.ReadAllText(File) != text)
+				{
+					System.IO.File.WriteAllText(File, text, new UTF8Encoding(false));
+				}
+			]]></Code>
+		</Task>
+	</UsingTask>
+
+	<Target Name="NaqelWritePluginManifest" BeforeTargets="BeforeBuild" Condition="'$(NaqelPlugin)' == 'true'">
+		<Error Condition="'$(PackageId)' == '' or '$(Version)' == ''" Text="A plugin needs a PackageId and a Version for its manifest" />
+		<ItemGroup>
+			<_NaqelManifestValue Include="id" Value="$(PackageId)" />
+			<_NaqelManifestValue Include="name" Value="$(NaqelPluginName)" />
+			<_NaqelManifestValue Include="version" Value="$(Version)" />
+			<_NaqelManifestValue Include="contract" Value="$(NaqelPluginContract)" Number="true" />
+			<_NaqelManifestValue Include="assembly" Value="$(TargetFileName)" />
+			<_NaqelManifestValue Include="description" Value="$(Description)" />
+			<_NaqelManifestValue Include="authors" Value="$(Authors)" />
+		</ItemGroup>
+		<NaqelWriteManifest File="$(NaqelPluginManifest)" Values="@(_NaqelManifestValue)" />
+	</Target>
+
+	<Target Name="NaqelAddPluginFiles" Condition="'$(NaqelPlugin)' == 'true'">
+		<ItemGroup>
+			<_NaqelPluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Abstractions.dll" />
+			<TfmSpecificPackageFile Include="@(_NaqelPluginFile)" PackagePath="plugin/" />
+			<TfmSpecificPackageFile Include="$(OutDir)locales/*.json" PackagePath="plugin/locales/" />
+		</ItemGroup>
+		<!-- A package without its assemblies would install as nothing -->
+		<Error Condition="'@(_NaqelPluginFile)' == ''" Text="There's no build of the plugin in $(OutDir) to pack" />
+	</Target>
+
+</Project>

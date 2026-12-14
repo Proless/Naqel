@@ -7,34 +7,12 @@
 	-->
 	<PropertyGroup>
 		<Title>HTTP</Title>
-		<Description>HTTP and HTTPS downloads and uploads for the Naqel app, as a plugin.</Description>
-		<PackageTags>naqel-plugin naqel-contract-2</PackageTags>
-		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
-		<IncludeBuildOutput>false</IncludeBuildOutput>
-		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-		<NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
-		<TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddPluginFiles</TargetsForTfmSpecificContentInPackage>
+		<Description>Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.</Description>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\Libraries\Naqel.Http\Naqel.Http.csproj" />
 		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
 	</ItemGroup>
-
-	<ItemGroup>
-		<None Include="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" />
-		<!-- Its words in other languages than English, beside the manifest -->
-		<None Update="locales/*.json" CopyToOutputDirectory="PreserveNewest" />
-	</ItemGroup>
-
-	<Target Name="AddPluginFiles">
-		<ItemGroup>
-			<_PluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Abstractions.dll" />
-			<TfmSpecificPackageFile Include="@(_PluginFile)" PackagePath="plugin/" />
-			<TfmSpecificPackageFile Include="$(OutDir)locales/*.json" PackagePath="plugin/locales/" />
-		</ItemGroup>
-		<!-- A package without its assemblies would install as nothing -->
-		<Error Condition="'@(_PluginFile)' == ''" Text="There's no build of the plugin in $(OutDir) to pack" />
-	</Target>
 
 </Project>
