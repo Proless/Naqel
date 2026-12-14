@@ -724,7 +724,7 @@
       "notLoaded": "Das Plugin {id} ist nicht geladen",
       "notInstalled": "Das Plugin {id} ist nicht installiert",
       "notTurnedOff": "Das Plugin {id} ist nicht ausgeschaltet",
-      "otherContract": "Es ist für Version {built} der Plugin-Verträge gebaut, und dieses Naqel hat Version {current}",
+      "otherContract": "Es ist für Version {built} der Plugin-Verträge gebaut, die dieses Naqel mit Version {current} nicht unterstützt",
       "builtIn": "{id} ist in Naqel eingebaut",
       "noSetting": "Das Plugin {id} hat keine Einstellung {key}",
       "inUse": "{name} wird von {count, plural, one {einer laufenden Übertragung} other {# laufenden Übertragungen}} verwendet ({links}). Pausieren Sie sie oder warten Sie, bis sie fertig sind, und versuchen Sie es dann erneut."

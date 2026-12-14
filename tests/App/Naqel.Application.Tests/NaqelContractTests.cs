@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Naqel.Contracts;
@@ -97,12 +96,12 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Eventually.Async(() => naqel.Jobs.GetAsync(jobId, Token).Result.State == JobState.Completed, $"job {jobId} completed");
 
     // A plugin in the plugins folder, as the catalog leaves it after installing
-    private void InstallTestPlugin(string id = "Naqel.TestPlugin", int contract = PluginContract.Version)
+    private void InstallTestPlugin(string id = "Naqel.TestPlugin", string? abstractions = null)
     {
         var directory = Path.Combine(Data, "plugins", id);
         Directory.CreateDirectory(directory);
         File.Copy(PluginPackages.TestPlugin, Path.Combine(directory, "Naqel.TestPlugin.dll"));
-        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", Contract = contract, Assembly = "Naqel.TestPlugin.dll" };
+        var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", AbstractionsVersion = abstractions ?? PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll" };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
     }
 
@@ -518,7 +517,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
     {
         InstallTestPlugin();
         Directory.CreateDirectory(Path.Combine(Data, "plugins", "Broken"));
-        InstallTestPlugin("Old.Plugin", PluginContract.Version + 1);
+        InstallTestPlugin("Old.Plugin", PluginPackages.NextMajor);
         var feed = Path.Combine(_temp, "feed");
         PluginPackages.Write(feed, "Other.Plugin", "2.0.0");
         var naqel = await StartAsync();
@@ -537,8 +536,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
         // Built for other contracts, it's said in words the UIs translate
         var old = Assert.Single(plugins, plugin => plugin.Id == "Old.Plugin");
         Assert.Equal((PluginStatus.Failed, "plugins.otherContract"), (old.Status, old.ProblemKey));
-        Assert.Equal((PluginContract.Version + 1).ToString(CultureInfo.InvariantCulture), old.ProblemArguments!["built"]);
-        Assert.Equal($"It's built for version {PluginContract.Version + 1} of the plugin contracts, and this Naqel has version {PluginContract.Version}", old.Problem);
+        Assert.Equal((PluginPackages.NextMajor, PluginPackages.Current), (old.ProblemArguments!["built"], old.ProblemArguments["current"]));
+        Assert.Equal($"It's built for version {PluginPackages.NextMajor} of the plugin contracts, which this Naqel, with version {PluginPackages.Current}, doesn't support", old.Problem);
 
         var found = Assert.Single(await naqel.Plugins.SearchAsync("", Token));
         Assert.Equal(("Other.Plugin", "2.0.0", true), (found.Id, found.Version, found.Compatible));
@@ -563,7 +562,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var feed = Path.Combine(_temp, "feed");
         PluginPackages.Write(feed, "Naqel.TestPlugin", "1.0.0");
         PluginPackages.Write(feed, "Naqel.TestPlugin", "2.0.0");
-        PluginPackages.Write(feed, "Naqel.TestPlugin", "3.0.0", contract: PluginContract.Version + 1);
+        PluginPackages.Write(feed, "Naqel.TestPlugin", "3.0.0", abstractions: PluginPackages.NextMinor);
         PluginPackages.Write(feed, "Other.Plugin", "5.0.0");
         var naqel = await StartAsync();
         await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);

@@ -7,6 +7,12 @@
 		a plugin is built for.
 	-->
 	<PropertyGroup>
+		<!--
+			The plugin contracts' version, by semantic versioning: a change that breaks a plugin or a library built on
+			the contracts raises the major version, an addition the minor one. A plugin records the version it's built
+			against, and Naqel loads it if it has the same major version and no older (PluginContract.Supports).
+		-->
+		<VersionPrefix>1.0.0</VersionPrefix>
 		<RootNamespace>Naqel</RootNamespace>
 		<!-- The plugin contracts were written for the app, with its implicit usings -->
 		<ImplicitUsings>enable</ImplicitUsings>

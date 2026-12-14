@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Naqel.Plugins;
 using NuGet.Common;
@@ -17,11 +16,13 @@ namespace Naqel.Manager;
 /// <remarks>
 /// A plugin's package:
 /// <list type="bullet">
-/// <item>has the tags <see cref="PackageTag"/> and <c>naqel-contract-</c> followed by the
-/// <see cref="PluginContract.Version"/> it's built for, so a search can tell which fit;</item>
+/// <item>has the tags <see cref="PackageTag"/> and <see cref="AbstractionsTagPrefix"/> followed by the version of
+/// <c>Naqel.Abstractions</c> it's built against, so a search can tell which fit (<see cref="PluginContract.Supports(string)"/>)
+/// without downloading them. That's a tag rather than a dependency, as a plugin package has none: the catalog installs
+/// it alone;</item>
 /// <item>has its <see cref="PluginManifest.FileName"/> at the package's root, whose id is the package's id;</item>
 /// <item>has its assemblies in a <c>plugin/</c> folder: its own, and those of every library it uses, since the catalog
-/// installs one package, not its dependencies. Naqel brings <c>Naqel.Core</c> and <c>Naqel.Plugins</c> itself.</item>
+/// installs one package, not its dependencies. Naqel brings <c>Naqel.Abstractions</c> itself.</item>
 /// </list>
 /// </remarks>
 public sealed class PluginCatalog
@@ -31,11 +32,16 @@ public sealed class PluginCatalog
     /// </summary>
     public const string PackageTag = "naqel-plugin";
 
+    /// <summary>
+    /// The start of the tag that says which version of <c>Naqel.Abstractions</c> a plugin package is built against,
+    /// such as <c>naqel-abstractions-1.0.0</c>.
+    /// </summary>
+    public const string AbstractionsTagPrefix = "naqel-abstractions-";
+
     private const string PendingFolder = ".pending";
     private const string TrashFolder = ".trash";
     private const string RemovalSuffix = ".remove";
     private const string PluginFolder = "plugin/";
-    private static readonly string ContractTag = "naqel-contract-" + PluginContract.Version.ToString(CultureInfo.InvariantCulture);
     private static readonly JsonSerializerOptions ManifestJson = new() { PropertyNameCaseInsensitive = true };
 
     private readonly string _plugins;
@@ -125,8 +131,9 @@ public sealed class PluginCatalog
                 {
                     continue;
                 }
-                entries.Add(new CatalogEntry(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title is { Length: > 0 } title ? title : package.Identity.Id,
-                    package.Description, package.Authors, source, tags.Contains(ContractTag, StringComparer.OrdinalIgnoreCase)));
+                // The newest version is built for newer contracts than Naqel's: an older one may still fit
+                var fitting = Fits(package) ? package : await NewestFittingAsync(source, package.Identity.Id, cancellationToken).ConfigureAwait(false) ?? package;
+                entries.Add(EntryOf(fitting, source));
             }
         }
         return entries;
@@ -142,29 +149,45 @@ public sealed class PluginCatalog
     public async Task<CatalogEntry?> FindUpdateAsync(string id, string? current, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
-        using var cache = new SourceCacheContext();
         foreach (var source in Sources)
         {
-            var metadata = await Repository.Factory.GetCoreV3(source).GetResourceAsync<PackageMetadataResource>(cancellationToken).ConfigureAwait(false);
-            if (metadata == null)
-            {
-                continue;
-            }
-            var packages = await metadata.GetMetadataAsync(id, includePrerelease: true, includeUnlisted: false, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false);
-            var newest = packages
-                .Where(package => (package.Tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries).Contains(ContractTag, StringComparer.OrdinalIgnoreCase))
-                .MaxBy(package => package.Identity.Version);
+            var newest = await NewestFittingAsync(source, id, cancellationToken).ConfigureAwait(false);
             if (newest != null)
             {
                 if (NuGetVersion.TryParse(current, out var installed) && newest.Identity.Version <= installed)
                 {
                     return null;
                 }
-                return new CatalogEntry(newest.Identity.Id, newest.Identity.Version.ToNormalizedString(), newest.Title is { Length: > 0 } title ? title : newest.Identity.Id,
-                    newest.Description, newest.Authors, source, Compatible: true);
+                return EntryOf(newest, source);
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// The version of <c>Naqel.Abstractions</c> a package's tags say it's built against, or <c>null</c>.
+    /// </summary>
+    public static string? AbstractionsVersionOf(string? tags) =>
+        (tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault(tag => tag.StartsWith(AbstractionsTagPrefix, StringComparison.OrdinalIgnoreCase))?[AbstractionsTagPrefix.Length..];
+
+    private static bool Fits(IPackageSearchMetadata package) => PluginContract.Supports(AbstractionsVersionOf(package.Tags));
+
+    private static CatalogEntry EntryOf(IPackageSearchMetadata package, string source) =>
+        new(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title is { Length: > 0 } title ? title : package.Identity.Id,
+            package.Description, package.Authors, source, Fits(package));
+
+    // The newest version of a plugin in a source that this Naqel's contracts support
+    private static async Task<IPackageSearchMetadata?> NewestFittingAsync(string source, string id, CancellationToken cancellationToken)
+    {
+        var metadata = await Repository.Factory.GetCoreV3(source).GetResourceAsync<PackageMetadataResource>(cancellationToken).ConfigureAwait(false);
+        if (metadata == null)
+        {
+            return null;
+        }
+        using var cache = new SourceCacheContext();
+        var packages = await metadata.GetMetadataAsync(id, includePrerelease: true, includeUnlisted: false, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false);
+        return packages.Where(Fits).MaxBy(package => package.Identity.Version);
     }
 
     /// <summary>
@@ -246,7 +269,7 @@ public sealed class PluginCatalog
         var bundled = new PluginCatalog(_plugins, [folder]);
         var installed = Installed.ToDictionary(manifest => manifest.Id, manifest => manifest.Version, StringComparer.OrdinalIgnoreCase);
         // One built for other contracts can't load, whatever its version: the one that comes with Naqel replaces it
-        var unloadable = Installed.Where(manifest => manifest.Contract != PluginContract.Version)
+        var unloadable = Installed.Where(manifest => !PluginContract.Supports(manifest.AbstractionsVersion))
             .Select(manifest => manifest.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var change in Pending)
         {
@@ -481,9 +504,9 @@ public sealed class PluginCatalog
         {
             throw new InvalidDataException($"The package {id} has a {PluginManifest.FileName} with another id, or without an assembly");
         }
-        if (manifest.Contract != PluginContract.Version)
+        if (!PluginContract.Supports(manifest.AbstractionsVersion))
         {
-            throw new InvalidDataException($"The plugin {id} is built for version {manifest.Contract} of the plugin contracts, and this Naqel has version {PluginContract.Version}");
+            throw new InvalidDataException($"The plugin {id} is built for version {manifest.AbstractionsVersion} of the plugin contracts, which this Naqel, with version {PluginContract.Version.ToString(3)}, doesn't support");
         }
         // The package's version is the one installed
         return manifest with { Version = reader.NuspecReader.GetVersion().ToNormalizedString() };

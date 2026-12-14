@@ -12,7 +12,7 @@ namespace Naqel.Manager;
 /// <remarks>
 /// <list type="bullet">
 /// <item>Each plugin has a folder of its own, named by its id, with its <see cref="PluginManifest.FileName"/> and its
-/// assemblies. The manifest is read first: a plugin built for other contracts than <see cref="PluginContract.Version"/>
+/// assemblies. The manifest is read first: a plugin built for contracts <see cref="PluginContract.Supports(string)"/> refuses
 /// doesn't load, and none of its code runs.</item>
 /// <item>A plugin that can't load or fails to register is left out, with a <see cref="PluginFailure"/> saying why;
 /// the others load.</item>
@@ -75,7 +75,7 @@ public sealed class PluginHost
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentNullException.ThrowIfNull(register);
-        _builtIn.Add((new PluginManifest { Id = id, Name = id, Version = "", Contract = PluginContract.Version }, register));
+        _builtIn.Add((new PluginManifest { Id = id, Name = id, Version = "", AbstractionsVersion = PluginContract.Version.ToString(3) }, register));
     }
 
     /// <summary>
@@ -310,9 +310,9 @@ public sealed class PluginHost
                 return null;
             }
         }
-        if (manifest.Contract != PluginContract.Version)
+        if (!PluginContract.Supports(manifest.AbstractionsVersion))
         {
-            Fail(new PluginFailure(directory, manifest, $"It's built for version {manifest.Contract} of the plugin contracts, and this Naqel has version {PluginContract.Version}"));
+            Fail(new PluginFailure(directory, manifest, $"It's built for version {manifest.AbstractionsVersion} of the plugin contracts, which this Naqel, with version {PluginContract.Version.ToString(3)}, doesn't support"));
             return null;
         }
         var assemblyPath = Path.GetFullPath(Path.Combine(directory, manifest.Assembly));

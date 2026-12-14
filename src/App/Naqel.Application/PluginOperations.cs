@@ -1,4 +1,3 @@
-using System.Globalization;
 using Naqel.Contracts;
 using Naqel.Manager;
 using Naqel.Plugins;
@@ -235,11 +234,11 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
 
     // A plugin built for other contracts, which the UIs word themselves; other problems are the plugin's own words
     private static (string Key, IReadOnlyDictionary<string, string> Arguments)? OtherContract(PluginFailure failure) =>
-        failure.Manifest is { } manifest && manifest.Contract != PluginContract.Version
+        failure.Manifest is { } manifest && !PluginContract.Supports(manifest.AbstractionsVersion)
             ? ("plugins.otherContract", new Dictionary<string, string>
             {
-                ["built"] = manifest.Contract.ToString(CultureInfo.InvariantCulture),
-                ["current"] = PluginContract.Version.ToString(CultureInfo.InvariantCulture),
+                ["built"] = manifest.AbstractionsVersion,
+                ["current"] = PluginContract.Version.ToString(3),
             })
             : null;
 

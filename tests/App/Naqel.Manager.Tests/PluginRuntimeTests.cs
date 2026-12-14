@@ -44,7 +44,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         var directory = Path.Combine(Plugins, Id);
         Directory.CreateDirectory(directory);
         File.Copy(TestPlugin, Path.Combine(directory, "Naqel.TestPlugin.dll"));
-        var manifest = new PluginManifest { Id = Id, Name = "Test plugin", Version = "1.0.0", Contract = PluginContract.Version, Assembly = "Naqel.TestPlugin.dll" };
+        var manifest = new PluginManifest { Id = Id, Name = "Test plugin", Version = "1.0.0", AbstractionsVersion = Fakes.PluginPackages.Current, Assembly = "Naqel.TestPlugin.dll" };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
         return directory;
     }

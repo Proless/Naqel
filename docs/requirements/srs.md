@@ -119,7 +119,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-JOB-04 | A job must show its state, progress, speed, time left, files, and each file's parts. | Must | Done | `NaqelEngineTests`; e2e `actions.spec.ts`, `gallery.spec.ts` |
 | FR-JOB-05 | The user should be able to change a job's speed limit and connections while it runs. | Should | Done | `NaqelEngineTests`, `NaqelContractTests` |
 | FR-JOB-06 | A link no engine or resolver handles must be refused when it's added, saying why. | Must | Done | `NaqelContractTests` |
-| FR-JOB-07 | The manager must offer a link to the engines first, then resolve it with the plugins' resolvers in order: site, format, protocol. | Must | Done | `JobManagerTests`, `PluginHostTests` |
+| FR-JOB-07 | The manager must offer a link to the engines first, then resolve it with the plugins' resolvers in order: site, format, protocol. | Must | Done | `JobManagerTests`, `PluginHostTests`, `PluginContractTests` |
 | FR-JOB-08 | Jobs, their labels, data and engines' state must survive a restart, and unfinished jobs continue. | Must | Done | `NaqelContractTests`, `DatabaseTests`, `NaqelEngineTests` |
 | FR-JOB-09 | Plugins should be able to follow every job's events, add completion steps and keep data on jobs. | Should | Done | `JobManagerTests` |
 
@@ -140,7 +140,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 |---|---|---|---|---|
 | FR-PLG-01 | The user must be able to search NuGet sources for plugins, see which are built for this Naqel, and install, update and remove them. | Must | Done | `PluginCatalogTests`, `NaqelContractTests` |
 | FR-PLG-02 | Installing, updating and removing a plugin must take effect at once, without a restart, leaving a plugin whole; only a plugin whose files stay in use, such as a native library, waits for the next start. | Must | Done | `PluginRuntimeTests`, `PluginCatalogTests`, `NaqelContractTests`; e2e `plugins.spec.ts`; smoke test |
-| FR-PLG-03 | A plugin built for another contract version must be refused before its code runs; one that fails to load must be listed with the reason, and the others load. | Must | Done | `PluginHostTests` |
+| FR-PLG-03 | A plugin built for plugin contracts of another major version, or a newer one, must be refused before its code runs, and one built for an older one of the same major version must load; one that fails to load must be listed with the reason, and the others load. | Must | Done | `PluginHostTests` |
 | FR-PLG-04 | Plugins must be able to add resolvers (site, format, protocol), storage kinds, engines, observers, completion steps, account providers and settings. | Must | Done | `PluginHostTests` |
 | FR-PLG-05 | Each plugin must load in its own load context, sharing only Naqel's contracts. | Must | Done | `PluginHostTests` |
 | FR-PLG-06 | A plugin's settings must be described as data, shown and edited by every UI, checked, and kept encrypted when secret. | Must | Done | `NaqelContractTests`; `settings.test.ts`; e2e `plugins.spec.ts`, `locations.spec.ts` |
@@ -253,8 +253,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | REST API | The contracts over HTTP, JSON as `NaqelJson` writes it | `/api/v1`, `/api/info`, described at `/api/openapi/v1.json`, checked in as `src/Server/Naqel.Web/openapi/naqel.json` |
 | Events | The contracts' events as a SignalR stream | `/api/v1/events`, method `Subscribe` |
 | Access | Signing in, the password and API keys | `/api/v1/auth` |
-| Plugin contract | `INaqelPlugin`, `IPluginRegistry` and the contracts a plugin implements; contract version `PluginContract.Version` | `src/Libraries/Naqel.Abstractions` (`Plugins/`) |
-| Plugin packages | NuGet packages tagged `naqel-plugin` and `naqel-contract-N`, a manifest at the root, assemblies in `plugin/` | [libraries](../architecture/app.md#65-plugins-in-naqelabstractions) |
+| Plugin contract | `INaqelPlugin`, `IPluginRegistry` and the contracts a plugin implements; contract version `PluginContract.Version`, which is `Naqel.Abstractions`' own, by semantic versioning | `src/Libraries/Naqel.Abstractions` (`Plugins/`) |
+| Plugin packages | NuGet packages tagged `naqel-plugin` and `naqel-abstractions-<version>`, a manifest at the root, assemblies in `plugin/` | [libraries](../architecture/app.md#65-plugins-in-naqelabstractions) |
 | Libraries | `Naqel.Core` and `Naqel.Http` on NuGet, their public API listed in `PublicAPI.*.txt` | `src/Libraries` |
 | Data folder | `naqel.db`, `plugins`, `plugin-data`, `keys`; on the server also `server-access.json`, `server-keys` | [deployment](../guides/deployment.md) |
 | Operating system | Tray, notifications, autostart, link handlers, one instance per data folder | `src/Desktop/Naqel.Desktop/Integration` |
