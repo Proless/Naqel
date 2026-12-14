@@ -15,7 +15,7 @@ One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the de
 | `src/Plugins` | `Naqel.Plugin.Http`, `Naqel.Plugin.BitTorrent` |
 | `tests` | The same groups as `src`; the web UI's tests live with it |
 | `samples` | `Naqel.Samples` (the libraries), `Naqel.ConsoleHost` (the app from the console) |
-| `build` | `dotnet.sh` (the SDK in Docker), `sdk.Dockerfile`, `Sync-PublicApi.ps1`, `check-links.py` |
+| `build` | `dotnet.sh` (the SDK in Docker), `sdk.Dockerfile`, `Sync-PublicApi.ps1`, `check-links.py`, `release.py` (the parts, their versions and release tags) |
 | `deploy/docker` | The server's `Dockerfile`, `compose.yaml`, `smoke-test.sh`, `e2e-web.sh` |
 | `docs` | `requirements/srs.md`, `architecture/` (`app.md`, `libraries.md`), `guides/` (development, testing, deployment, releasing), `glossary.md` (the words the UIs use) |
 

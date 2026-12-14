@@ -1,13 +1,14 @@
 # Builds and tests every push and pull request on Linux and Windows, for every target framework, checks, tests and
-# builds the web UI, packs the NuGet packages, and builds and checks the server's Docker image, web UI included.
-# Pushing a tag such as v0.1.0-preview also publishes them to nuget.org, through trusted publishing with no stored
-# key, and the server's image to ghcr.io, which needs nothing more. 
+# builds the web UI, packs the NuGet packages and the plugins, and builds and checks the server's Docker image, web UI
+# included. Each part is released on its own by its tag (build/release.py): v<version> publishes the server's image
+# to ghcr.io, which needs nothing more; libraries/v<version>, abstractions/v<version> and plugins/<name>/v<version>
+# publish that part's packages to nuget.org, through trusted publishing with no stored key.
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'libraries/v*', 'abstractions/v*', 'plugins/*/v*']
   pull_request:
 
 permissions:
@@ -23,10 +24,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Every commit and tag, for the versions' check
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+
+      # A part that changed since its release needs a newer version, so a release publishes only what's new
+      - name: Check the parts' versions
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 build/release.py check
 
       - name: Build
         run: dotnet build Naqel.slnx --configuration Release
@@ -74,27 +83,38 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: dotnet test --project tests/Libraries/Naqel.Core.Tests/Naqel.Core.Tests.csproj --configuration Release --framework net10.0 -p:NaqelTarget=netstandard2.1
 
+      # The libraries and the plugins, which the solution packs only when asked
       - name: Pack
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet pack Naqel.slnx --configuration Release --no-build --output artifacts
-
-      - name: Check that the tag matches the package version
-        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          for package in Naqel.Core Naqel.Http; do
-            if [ ! -f "artifacts/$package.$version.nupkg" ]; then
-              echo "::error::The tag says $version, but artifacts/ has: $(ls artifacts)"
-              exit 1
-            fi
-          done
+        run: dotnet pack Naqel.slnx --configuration Release --no-build --output artifacts -p:PackPlugins=true
 
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:
           name: packages
           path: artifacts/*
+
+      # A tag publishes its part's packages only: they're checked against it and set apart, with their symbols
+      - name: Pick the tag's packages
+        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          mkdir release
+          for package in $(python3 build/release.py packages "$GITHUB_REF_NAME"); do
+            if [ ! -f "artifacts/$package" ]; then
+              echo "::error::The tag $GITHUB_REF_NAME publishes $package, but artifacts/ has: $(ls artifacts)"
+              exit 1
+            fi
+            cp "artifacts/$package" release/
+            symbols="artifacts/${package%.nupkg}.snupkg"
+            if [ -f "$symbols" ]; then cp "$symbols" release/; fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release
+          path: release/*
 
   # The server's Docker image, built and run as a user would: deploy/docker/smoke-test.sh says what it checks
   docker:
@@ -119,7 +139,7 @@ jobs:
           path: src/Server/Naqel.Web/test-results
           if-no-files-found: ignore
 
-  # A tag also publishes the server's image to GitHub's container registry, for linux/amd64 and linux/arm64: tagged
+  # The app's tag publishes the server's image to GitHub's container registry, for linux/amd64 and linux/arm64: tagged
   # with the version, and latest unless it's a prerelease
   image:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -132,16 +152,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The image's version comes from the same props as the packages', which the build job checked against the tag
-      - name: Check that the tag matches the server's version
-        run: |
-          version="$(grep -oP '(?<=<VersionPrefix>)[^<]+' src/Directory.Build.props)"
-          suffix="$(grep -oP '(?<=<VersionSuffix>)[^<]*' src/Directory.Build.props || true)"
-          [ -n "$suffix" ] && version="$version-$suffix"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::The tag says $GITHUB_REF_NAME, but the server's version is $version"
-            exit 1
-          fi
+      - name: Check that the tag matches the app's version
+        run: python3 build/release.py packages "$GITHUB_REF_NAME"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -170,8 +182,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+  # Any other part's tag publishes its packages to nuget.org
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     environment: nuget
@@ -184,8 +197,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: packages
-          path: artifacts
+          name: release
+          path: release
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -198,6 +211,7 @@ jobs:
         with:
           user: Proless
 
-      # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server
+      # Pushing a .nupkg also pushes the .snupkg next to it to the symbol server. A version nuget.org has already fails,
+      # rather than leaving the release out unseen
       - name: Publish to nuget.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "release/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json

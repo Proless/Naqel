@@ -14,7 +14,7 @@
 		prerelease, which CI can override.
 	-->
 	<PropertyGroup>
-		<VersionPrefix>0.1.3</VersionPrefix>
+		<VersionPrefix>0.1.4</VersionPrefix>
 		<VersionSuffix>preview</VersionSuffix>
 		<Authors>Proless</Authors>
 		<PackageProjectUrl>https://github.com/Proless/Naqel</PackageProjectUrl>
