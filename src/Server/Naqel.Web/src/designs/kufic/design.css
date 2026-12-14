@@ -140,7 +140,20 @@
   }
 }
 
-/* A chapter of settings: its sheet headed by a rule in ink */
+/* A page's section: its title hangs from a short copper rule, as the side bar's groups do, and its sheet is headed by
+   a rule in ink */
+:root[data-design='kufic'] .part-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+:root[data-design='kufic'] .part-section-title::before {
+  content: '';
+  flex: none;
+  width: var(--mark-lg);
+  height: var(--line-thin);
+  background: var(--color-accent);
+}
 :root[data-design='kufic'] .part-section-card {
   border-top: var(--line-medium) solid var(--color-text);
 }

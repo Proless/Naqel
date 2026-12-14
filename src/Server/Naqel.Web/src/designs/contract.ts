@@ -62,9 +62,11 @@ export const schemeTokens = [
 
 /** Tokens with one value for both schemes, under :root[data-design='<id>']. */
 export const designTokens = [
-  // Fonts by use: titles, text, and numbers and links
+  // Fonts by use: titles, a page's sections' titles, text, and numbers and links
   '--font-heading',
   '--font-heading-word-spacing',
+  '--font-section',
+  '--font-section-word-spacing',
   '--font-body',
   '--font-numeric',
   '--font-numeric-stretch',

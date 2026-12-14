@@ -56,6 +56,8 @@
   --font-numeric-stretch: 100%;
   --font-numeric-size: 0.9em;
   --font-heading-word-spacing: normal;
+  --font-section: var(--font-heading);
+  --font-section-word-spacing: normal;
   --tracking-caps: 0.08em;
   --tracking-heading: -0.01em;
   --tracking-numeric: 0;

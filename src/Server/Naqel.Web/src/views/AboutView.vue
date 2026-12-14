@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import PageHeader from '../components/layout/PageHeader.vue'
-import SettingsSection from '../components/settings/SettingsSection.vue'
+import PageSection from '../components/common/PageSection.vue'
 import { appLibraries, desktopLibraries, project, webLibraries } from '../lib/about'
 import { useServer } from '../stores/server'
 
@@ -40,15 +40,15 @@ const libraries = computed(() => [
 <template>
   <div class="page">
     <PageHeader :title="t('nav.about')" />
-    <SettingsSection id="naqel" :title="t('about.naqel.title')" :description="t('about.naqel.description')">
+    <PageSection id="naqel" :title="t('about.naqel.title')" :description="t('about.naqel.description')">
       <dl class="facts">
         <template v-for="fact in facts" :key="fact.term">
           <dt>{{ fact.term }}</dt>
           <dd :class="{ numeric: fact.numeric }">{{ fact.value }}</dd>
         </template>
       </dl>
-    </SettingsSection>
-    <SettingsSection id="links" :title="t('about.links.title')" :description="t('about.links.description')">
+    </PageSection>
+    <PageSection id="links" :title="t('about.links.title')" :description="t('about.links.description')">
       <ul class="links">
         <li v-for="link in links" :key="link.label">
           <a :href="link.to" target="_blank" rel="noopener noreferrer" class="link">
@@ -61,8 +61,8 @@ const libraries = computed(() => [
           </a>
         </li>
       </ul>
-    </SettingsSection>
-    <SettingsSection id="libraries" :title="t('about.libraries.title')" :description="t('about.libraries.description')">
+    </PageSection>
+    <PageSection id="libraries" :title="t('about.libraries.title')" :description="t('about.libraries.description')">
       <div v-for="group in libraries" :key="group.title" class="libraries">
         <h3 class="libraries__title">{{ group.title }}</h3>
         <ul class="libraries__list">
@@ -72,7 +72,7 @@ const libraries = computed(() => [
           </li>
         </ul>
       </div>
-    </SettingsSection>
+    </PageSection>
   </div>
 </template>
 
