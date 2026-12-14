@@ -24,7 +24,7 @@ namespace Naqel;
 /// <item>Anything that needs the user, such as signing in, belongs to the caller; a resolver gets what it needs, such
 /// as credentials, when it's created.</item>
 /// </list>
-/// Use <see cref="Resolve.SourcesAsync"/> to resolve with several resolvers and follow references between them.
+/// Use <c>Resolve.SourcesAsync</c> to resolve with several resolvers and follow references between them.
 /// </remarks>
 public interface ISourceResolver
 {

@@ -8,8 +8,8 @@ One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the de
 
 | Path | What |
 |---|---|
-| `src/Libraries` | `Naqel.Core`, `Naqel.Http`, `Compat` (polyfills): the NuGet packages |
-| `src/App` | The app's core: `Naqel.Plugins`, `Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client` |
+| `src/Libraries` | `Naqel.Abstractions` (the contracts, the plugins' too), `Naqel.Core`, `Naqel.Http`, `Compat` (polyfills): the NuGet packages |
+| `src/App` | The app's core: `Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client` |
 | `src/Desktop` | `Naqel.Desktop` (assembly `Naqel`): the web UI in an Avalonia window, tray, system integration |
 | `src/Server` | `Naqel.Server` (ASP.NET Core), `Naqel.Web` (Vue web UI) |
 | `src/Plugins` | `Naqel.Http.Plugin`, `Naqel.BitTorrent.Plugin` |

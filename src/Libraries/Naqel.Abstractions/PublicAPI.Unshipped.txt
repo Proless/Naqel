@@ -1,0 +1,4 @@
+#nullable enable
+Naqel.PartProgress.PartProgress(Naqel.ByteRange range, long transferred, Naqel.PartState state) -> void
+Naqel.TransferProgress.TransferProgress(Naqel.TransferState state, long transferred, long? total, double currentRate, double averageRate, System.TimeSpan elapsed, int activeParts, int completedParts, int totalParts, System.Exception? lastError, System.Collections.Generic.IReadOnlyList<Naqel.PartProgress!>! parts) -> void
+const Naqel.Plugins.PluginContract.Version = 2 -> int

@@ -7,7 +7,7 @@ namespace Naqel.Storage;
 /// <summary>
 /// A place where files live and can be browsed, such as a local folder, a network share, an SFTP server or a cloud
 /// drive: one account on one service. A storage only lists, describes, reads and writes;
-/// <see cref="StorageSourceResolver"/> and <see cref="StorageTargetResolver"/> do the resolving for every storage.
+/// <c>StorageSourceResolver</c> and <c>StorageTargetResolver</c> do the resolving for every storage.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">

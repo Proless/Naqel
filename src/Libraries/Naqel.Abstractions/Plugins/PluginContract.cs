@@ -9,5 +9,5 @@ public static class PluginContract
     /// <summary>
     /// The version of the contracts in this assembly.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 }

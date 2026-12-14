@@ -92,7 +92,7 @@ dotnet pack src/Plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
 
 ### The public API
 
-The libraries, `Naqel.Plugins`, `Naqel.Contracts` and `Naqel.Client` list their public API in `PublicAPI.Unshipped.txt`. A change fails the build with RS0016 (missing) or RS0017 (removed) until the list matches:
+The libraries (`Naqel.Abstractions` with the plugin contracts), `Naqel.Contracts` and `Naqel.Client` list their public API in `PublicAPI.Unshipped.txt`. A change fails the build with RS0016 (missing) or RS0017 (removed) until the list matches:
 
 ```bash
 pwsh build/Sync-PublicApi.ps1    # run it until it reports no changes, then review the diff

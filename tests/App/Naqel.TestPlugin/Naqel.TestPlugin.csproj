@@ -11,7 +11,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\..\src\App\Naqel.Plugins\Naqel.Plugins.csproj" Private="false" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
+		<!-- Carried with the plugin, as a plugin brings everything but the contracts -->
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" />
 	</ItemGroup>
 
 </Project>

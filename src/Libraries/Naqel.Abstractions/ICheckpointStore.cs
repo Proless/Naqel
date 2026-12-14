@@ -8,10 +8,10 @@ namespace Naqel;
 /// failure or a restart of the process.
 /// </summary>
 /// <remarks>
-/// Pass one to <see cref="TransferBuilder.WithCheckpointStore"/>. The engine loads it before starting, saves it every
-/// <see cref="TransferOptions.CheckpointInterval"/> while the transfer runs and once more when it stops, and deletes it
+/// Pass one to <c>TransferBuilder.WithCheckpointStore</c>. The engine loads it before starting, saves it every
+/// <c>TransferOptions.CheckpointInterval</c> while the transfer runs and once more when it stops, and deletes it
 /// when the transfer completes. The store is best effort: a store that fails, or takes longer than
-/// <see cref="TransferOptions.ResponseTimeout"/>, doesn't fail the transfer. If loading fails, the transfer starts over.
+/// <c>TransferOptions.ResponseTimeout</c>, doesn't fail the transfer. If loading fails, the transfer starts over.
 /// </remarks>
 public interface ICheckpointStore
 {

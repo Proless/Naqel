@@ -14,9 +14,9 @@ namespace Naqel.Manager;
 /// </remarks>
 internal sealed class PluginLoadContext : AssemblyLoadContext
 {
-    // The assemblies whose types cross between a plugin and Naqel; a plugin's own copy of them would make its
-    // resolvers and engines types Naqel doesn't know
-    private static readonly HashSet<string> Shared = new(StringComparer.OrdinalIgnoreCase) { "Naqel.Core", "Naqel.Plugins" };
+    // The only assembly whose types cross between a plugin and Naqel: a plugin's own copy of it would make its
+    // resolvers and engines types Naqel doesn't know. Anything else, Naqel.Core included, a plugin brings itself
+    private const string Shared = "Naqel.Abstractions";
 
     private readonly string _directory;
     private readonly AssemblyDependencyResolver _resolver;
@@ -51,7 +51,7 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
-        if (assemblyName.Name == null || Shared.Contains(assemblyName.Name))
+        if (assemblyName.Name == null || string.Equals(assemblyName.Name, Shared, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }

@@ -689,7 +689,7 @@ There's no `ILogger` in the core: it would add a package dependency, which secti
 | `Naqel.Http` | `HttpSource` (GET with ranges, probing, `If-Range`, the name from `Content-Disposition`, the checksum from `Repr-Digest`, `Accept-Encoding: identity` on every request so the bytes are the content's, and an `Unsupported` error for a response encoded anyway), `HttpTarget` (PUT, POST or a multipart form in one request), `HttpTransport` (the `HttpClient`, headers, a request configurator for authentication), and for packages for particular services `HttpSourceOptions`, `BearerTokenHandler`, `ChunkedUploadTarget`, `HttpSourceResolver` and `HttpTargetResolver` | `Naqel` |
 | Later | `Naqel.Tus`, `Naqel.Sftp`, `Naqel.Ftp`, `Naqel.S3`, `Naqel.AzureBlob` | `Naqel.Core` and that protocol's client library |
 
-The core package is `Naqel.Core`, but its namespace is `Naqel`, so code reads `using Naqel;` next to `Naqel.Files` and `Naqel.Http`, the way `Polly.Core` uses `Polly`. The name `Naqel` alone belongs to the manager app built on the libraries, whose namespaces name its parts (`Naqel.Plugins`, `Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client`), so its types never mix with the library's.
+The core package is `Naqel.Core`, with its contracts in `Naqel.Abstractions`, but the namespace of both is `Naqel`, so code reads `using Naqel;` next to `Naqel.Files` and `Naqel.Http`, the way `Polly.Core` uses `Polly`. The name `Naqel` alone belongs to the manager app built on the libraries, whose namespaces name its parts (`Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client`), so its types never mix with the library's.
 
 ### 7.1 Which endpoints belong in the core
 

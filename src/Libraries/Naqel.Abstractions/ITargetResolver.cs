@@ -11,7 +11,7 @@ namespace Naqel;
 /// <remarks>
 /// A target resolver must keep every path inside the destination and make each segment of
 /// <c>relativePath</c> acceptable to its storage; <see cref="RelativePath.Split"/> checks and splits it.
-/// Use <see cref="Resolve.TargetAsync"/> to pick one of several resolvers.
+/// Use <c>Resolve.TargetAsync</c> to pick one of several resolvers.
 /// </remarks>
 public interface ITargetResolver
 {

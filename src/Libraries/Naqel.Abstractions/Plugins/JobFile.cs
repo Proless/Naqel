@@ -10,7 +10,7 @@ namespace Naqel.Plugins;
 /// <param name="Transferred">The bytes of it moved so far</param>
 /// <param name="Done">Whether all of it was moved</param>
 /// <param name="Location">Where it ended up once done, such as a file path or a URL, as
-/// <see cref="TransferResult.Location"/> says</param>
+/// <c>TransferResult.Location</c> says</param>
 public sealed record JobFile(string Path, string Name, long? Length, long Transferred, bool Done, string? Location = null)
 {
     /// <summary>

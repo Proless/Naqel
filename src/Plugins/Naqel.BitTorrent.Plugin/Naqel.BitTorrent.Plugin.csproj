@@ -4,12 +4,12 @@
 		BitTorrent for the Naqel app, as a plugin: an engine on MonoTorrent. Its build output, with
 		the manifest and MonoTorrent's assemblies, is a plugin folder the host loads; its package, made with
 		-p:PackPlugins=true, is what the plugin catalog installs: the manifest at the root and the assemblies in plugin/,
-		without Naqel.Core and Naqel.Plugins, which Naqel brings itself.
+		without Naqel.Abstractions, which Naqel brings itself.
 	-->
 	<PropertyGroup>
 		<Title>BitTorrent</Title>
 		<Description>BitTorrent for the Naqel app, as a plugin: magnet links and torrent files, with seeding.</Description>
-		<PackageTags>naqel-plugin naqel-contract-1 bittorrent torrent magnet</PackageTags>
+		<PackageTags>naqel-plugin naqel-contract-2 bittorrent torrent magnet</PackageTags>
 		<!-- MonoTorrent's assemblies go into the build output, as a plugin brings what it uses -->
 		<EnableDynamicLoading>true</EnableDynamicLoading>
 		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
@@ -24,7 +24,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\App\Naqel.Plugins\Naqel.Plugins.csproj" Private="false" />
+		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -35,7 +35,7 @@
 
 	<Target Name="AddPluginFiles">
 		<ItemGroup>
-			<_PluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Core.dll;$(OutDir)Naqel.Plugins.dll" />
+			<_PluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Abstractions.dll" />
 			<TfmSpecificPackageFile Include="@(_PluginFile)" PackagePath="plugin/" />
 			<TfmSpecificPackageFile Include="$(OutDir)locales/*.json" PackagePath="plugin/locales/" />
 		</ItemGroup>

@@ -14,6 +14,7 @@ The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a download 
 
 | Package | Contents |
 |---|---|
+| `Naqel.Abstractions` | The contracts: sources, targets, resolvers, storage, progress and errors, without an implementation, for writing a source, a target or a resolver; and, on .NET 8 and later, the contracts for plugins of the Naqel app |
 | `Naqel.Core` | The engine, file sources and targets (`Naqel.Files`), and stream sources and targets (`Naqel.Streams`) |
 | `Naqel.Http` | HTTP and HTTPS downloads (with ranges and `If-Range`) and uploads (PUT, POST, multipart forms) |
 
@@ -25,7 +26,7 @@ The first release is a preview, so install it with `--prerelease`:
 dotnet add package Naqel.Http --prerelease
 ```
 
-`Naqel.Http` brings in `Naqel.Core`; install only `Naqel.Core` for file and stream transfers. The packages' namespaces start with `Naqel`: `Naqel`, `Naqel.Files`, `Naqel.Streams` and `Naqel.Http`.
+`Naqel.Http` brings in `Naqel.Core`, which brings in `Naqel.Abstractions`; install only `Naqel.Core` for file and stream transfers, and only `Naqel.Abstractions` to implement the contracts without the engine. The packages' namespaces start with `Naqel`: `Naqel`, `Naqel.Files`, `Naqel.Streams` and `Naqel.Http`.
 
 ## Usage
 

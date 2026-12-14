@@ -41,7 +41,7 @@ public sealed class ResolveContext
 
     /// <summary>
     /// Which sources to keep, given their place in the whole structure, or <c>null</c> to keep all.
-    /// <see cref="Resolve.SourcesAsync"/> applies it to each source once its path is final, such as
+    /// <c>Resolve.SourcesAsync</c> applies it to each source once its path is final, such as
     /// <c>album/02.mp3</c>, so it can choose by path, name, length or type.
     /// </summary>
     public Func<ResolvedSource, bool>? Filter { get; }

@@ -1,6 +1,6 @@
 # src/App
 
-The app's core. All projects are net10.0; `Naqel.Plugins`, `Naqel.Contracts` and `Naqel.Client` keep public API lists (not packed yet), the others don't.
+The app's core. All projects are net10.0; `Naqel.Contracts` and `Naqel.Client` keep public API lists (not packed yet), the others don't. The plugin contracts are in `src/Libraries/Naqel.Abstractions` (`Plugins/`): nothing a plugin uses may depend on the app.
 
 - **The contracts are the boundary:** the UIs, the server's API and `Naqel.Client` use only `INaqel`. A new operation or event means: the contract and its XML docs, `NaqelApp`'s implementation, the server's endpoint (`src/Server`), `NaqelClient`'s call, the OpenAPI description and the web UI's generated types, the contract tests, and the SRS.
 - **Errors:** an operation that can't be done throws `NaqelException` with a `NaqelErrorCode` and its message's key and arguments: `Errors.Invalid("locations.notFound", ("name", name))` or `ErrorMessages.Create`, whose English is in `Naqel.Application/ErrorMessages.cs` and, word for word, in the web UI's catalog as `server.<key>` (`ErrorMessagesTests` checks). `Naqel.Application/Errors.cs` maps what the manager and plugins throw, which keep their own words and no key. Never let another exception type out of `NaqelApp`.

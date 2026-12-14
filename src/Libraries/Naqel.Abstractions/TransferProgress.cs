@@ -35,7 +35,21 @@ public enum TransferState
 /// </summary>
 public sealed class TransferProgress
 {
-    internal TransferProgress(TransferState state, long transferred, long? total, double currentRate, double averageRate,
+    /// <summary>
+    /// A snapshot, made by the engine that runs the transfer.
+    /// </summary>
+    /// <param name="state">What the transfer is doing</param>
+    /// <param name="transferred">The bytes transferred so far</param>
+    /// <param name="total">The bytes in all, if known</param>
+    /// <param name="currentRate">The bytes per second just now</param>
+    /// <param name="averageRate">The bytes per second since the transfer started</param>
+    /// <param name="elapsed">How long the transfer has been running</param>
+    /// <param name="activeParts">The parts being transferred</param>
+    /// <param name="completedParts">The parts done</param>
+    /// <param name="totalParts">The parts in all</param>
+    /// <param name="lastError">The last error, if any</param>
+    /// <param name="parts">Every part, in order</param>
+    public TransferProgress(TransferState state, long transferred, long? total, double currentRate, double averageRate,
         TimeSpan elapsed, int activeParts, int completedParts, int totalParts, Exception? lastError, IReadOnlyList<PartProgress> parts)
     {
         Parts = parts;
@@ -125,7 +139,13 @@ public sealed class TransferProgress
 /// </summary>
 public sealed class PartProgress
 {
-    internal PartProgress(ByteRange range, long transferred, PartState state)
+    /// <summary>
+    /// How far a part got, as the engine that runs the transfer reports it.
+    /// </summary>
+    /// <param name="range">The bytes the part covers</param>
+    /// <param name="transferred">The part's bytes transferred so far</param>
+    /// <param name="state">What the part is doing</param>
+    public PartProgress(ByteRange range, long transferred, PartState state)
     {
         Range = range;
         Transferred = transferred;

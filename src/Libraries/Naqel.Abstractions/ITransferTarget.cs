@@ -29,7 +29,7 @@ public interface ITransferTarget
 public sealed class TargetOpenRequest
 {
     /// <summary>
-    /// The buffer size targets copy with when no other is asked for, the same as <see cref="TransferOptions.BufferSize"/>'s default.
+    /// The buffer size targets copy with when no other is asked for, the same as <c>TransferOptions.BufferSize</c>'s default.
     /// </summary>
     public const int DefaultBufferSize = 81920;
 
@@ -58,7 +58,7 @@ public sealed class TargetOpenRequest
     public string? ResumeToken { get; }
 
     /// <summary>
-    /// The buffer size to copy the content with, from <see cref="TransferOptions.BufferSize"/>. The engine hands over
+    /// The buffer size to copy the content with, from <c>TransferOptions.BufferSize</c>. The engine hands over
     /// at most this many bytes per read, so a bigger buffer wouldn't fill.
     /// </summary>
     public int BufferSize { get; }
@@ -77,14 +77,14 @@ public interface ITargetSession : IAsyncDisposable
     /// <summary>
     /// Where the content is once the session completed: a file's full path, an upload's URL, or <c>null</c> when there
     /// is nothing to point at, such as a stream. The engine reads it after <see cref="CompleteAsync"/> and returns it as
-    /// <see cref="TransferResult.Location"/>.
+    /// <c>TransferResult.Location</c>.
     /// </summary>
     string? Location { get; }
 
     /// <summary>
     /// What the target created, once the session completed, such as a file id, a revision or a share link; empty when
     /// there is nothing to tell. The engine reads it after <see cref="CompleteAsync"/> and returns it as
-    /// <see cref="TransferResult.TargetMetadata"/>. Keys are up to the target; a package documents the ones it sets.
+    /// <c>TransferResult.TargetMetadata</c>. Keys are up to the target; a package documents the ones it sets.
     /// </summary>
     IReadOnlyDictionary<string, string> Metadata { get; }
 
