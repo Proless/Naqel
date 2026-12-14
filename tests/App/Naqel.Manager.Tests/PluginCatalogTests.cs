@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
 
@@ -230,6 +231,25 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.Equal("2.0.0", installed["Acme.Greeting"]);
         Assert.Equal("3.0.0", installed["Acme.Other"]);
         Assert.Equal(("2.0.0", "2.0.0"), (offered["Acme.Greeting"], offered["Acme.Other"]));
+    }
+
+    [Fact]
+    public async Task A_bundled_plugin_replaces_one_installed_for_other_contracts_even_in_the_same_version()
+    {
+        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
+        var catalog = Catalog();
+        var offered = await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
+        PluginCatalog.ApplyPending(Plugins);
+        // Installed by an older Naqel, whose plugins were built for other contracts
+        var manifestPath = Path.Combine(Plugins, "Acme.Greeting", PluginManifest.FileName);
+        var old = PluginHost.ReadManifest(Path.GetDirectoryName(manifestPath)!) with { Contract = PluginContract.Version - 1 };
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(old));
+
+        await catalog.InstallBundledAsync(Bundled, offered, Token);
+        PluginCatalog.ApplyPending(Plugins);
+
+        var installed = Assert.Single(catalog.Installed);
+        Assert.Equal(("1.0.0", PluginContract.Version), (installed.Version, installed.Contract));
     }
 
     [Fact]

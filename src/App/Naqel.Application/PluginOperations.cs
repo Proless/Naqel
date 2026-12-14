@@ -1,3 +1,4 @@
+using System.Globalization;
 using Naqel.Contracts;
 using Naqel.Manager;
 using Naqel.Plugins;
@@ -14,7 +15,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
         plugins.AddRange(set.Failures.Select(failure =>
             (failure.Manifest is { } manifest ? From(manifest) : new PluginInfo(Path.GetFileName(failure.Directory), Path.GetFileName(failure.Directory), ""))
-            with { Status = PluginStatus.Failed, Problem = failure.Reason }));
+            with { Status = PluginStatus.Failed, Problem = failure.Reason, ProblemKey = OtherContract(failure)?.Key, ProblemArguments = OtherContract(failure)?.Arguments }));
         foreach (var change in app.Catalog.Pending)
         {
             var index = plugins.FindIndex(plugin => plugin.Id.Equals(change.Id, StringComparison.OrdinalIgnoreCase));
@@ -231,6 +232,16 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             throw Errors.Invalid("plugins.builtIn", ("id", pluginId));
         }
     }
+
+    // A plugin built for other contracts, which the UIs word themselves; other problems are the plugin's own words
+    private static (string Key, IReadOnlyDictionary<string, string> Arguments)? OtherContract(PluginFailure failure) =>
+        failure.Manifest is { } manifest && manifest.Contract != PluginContract.Version
+            ? ("plugins.otherContract", new Dictionary<string, string>
+            {
+                ["built"] = manifest.Contract.ToString(CultureInfo.InvariantCulture),
+                ["current"] = PluginContract.Version.ToString(CultureInfo.InvariantCulture),
+            })
+            : null;
 
     private static PluginInfo From(PluginManifest manifest) => new(manifest.Id, manifest.Name, manifest.Version)
     {

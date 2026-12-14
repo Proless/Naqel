@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
-import { errorOf } from './client'
+import { errorOf, serverMessage } from './client'
 
 const problem = (body: object, status = 404) =>
   new Response(JSON.stringify(body), { status, statusText: 'Not Found', headers: { 'content-type': 'application/problem+json' } })
@@ -29,6 +29,19 @@ describe("the server's errors", () => {
 
       expect(error.message).toBe('\u2068HTTP\u2069 مستخدَمة في عمليتي نقل جاريتين (\u2068https://a.test/x\u2069). أوقفها مؤقتًا أو انتظر حتى تنتهي، ثم حاول مجددًا.')
       expect(error.args).toEqual({ name: 'HTTP', count: '2', links: 'https://a.test/x' })
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
+  })
+})
+
+describe('a message the server names', () => {
+  it("is worded in the UI's language, and in the server's English without a key or for one the catalog doesn't have", () => {
+    i18n.global.locale.value = 'de'
+    try {
+      expect(serverMessage('plugins.otherContract', { built: '1', current: '2' }, 'English')).toBe('Es ist für Version 1 der Plugin-Verträge gebaut, und dieses Naqel hat Version 2')
+      expect(serverMessage(null, null, 'Its own words')).toBe('Its own words')
+      expect(serverMessage('plugins.fromTheFuture', {}, 'Newer words')).toBe('Newer words')
     } finally {
       i18n.global.locale.value = 'en'
     }

@@ -52,6 +52,14 @@ export class NaqelError extends Error {
   }
 }
 
+/** A message the server names by its key, in the UI's language, or `fallback`, its English, for a key the UI doesn't know. */
+export function serverMessage(key: string | null | undefined, args: Record<string, string> | null | undefined, fallback: string): string {
+  if (!key || !hasMessage(`server.${key}`)) return fallback
+  // The server says every argument as text; a number goes to ICU as one, for its plurals and the language's digits
+  const values = Object.fromEntries(Object.entries(args ?? {}).map(([name, value]) => [name, /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value]))
+  return t(`server.${key}`, values)
+}
+
 /** Turns an answer that isn't a success into a NaqelError, from the server's problem details where it has them. */
 export async function errorOf(response: Response): Promise<NaqelError> {
   if (response.status === 429) {
@@ -72,9 +80,7 @@ export async function errorOf(response: Response): Promise<NaqelError> {
     if (typeof problem.key === 'string') {
       key = problem.key
       args = problem.arguments ?? {}
-      // The server says every argument as text; a number goes to ICU as one, for its plurals and the language's digits
-      const values = Object.fromEntries(Object.entries(args).map(([name, value]) => [name, /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value]))
-      if (hasMessage(`server.${key}`)) message = t(`server.${key}`, values)
+      message = serverMessage(key, args, message)
     }
   } catch {
     // Not problem details

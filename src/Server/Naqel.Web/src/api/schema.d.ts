@@ -1144,6 +1144,12 @@ export interface components {
             status?: components["schemas"]["PluginStatus"];
             /** @description Why it didn't load, or `null`. */
             problem?: null | string;
+            /** @description The key of string? PluginInfo.Problem's message, for the UIs to translate it, or `null` for one only in English. */
+            problemKey?: null | string;
+            /** @description The values in string? PluginInfo.Problem's message, by name. */
+            problemArguments?: null | {
+                [key: string]: string;
+            };
             /** @description The version it's updated to on the next start, as its files are in use, or `null`. */
             pendingVersion?: null | string;
             /** @description Whether it's removed on the next start, as its files are in use. */

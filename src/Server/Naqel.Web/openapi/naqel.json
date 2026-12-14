@@ -2145,6 +2145,23 @@
             ],
             "description": "Why it didn't load, or `null`."
           },
+          "problemKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of string? PluginInfo.Problem's message, for the UIs to translate it, or `null` for one only in English."
+          },
+          "problemArguments": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The values in string? PluginInfo.Problem's message, by name."
+          },
           "pendingVersion": {
             "type": [
               "null",

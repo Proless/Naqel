@@ -137,7 +137,8 @@ public sealed class ContractJsonTests
     {
         var add = RoundTrip(new AddJobRequest(new Uri("https://example.test/a.bin")) { Labels = ["x"], Limits = new JobLimits { MaxBytesPerSecond = 10 } });
         var declined = RoundTrip(InteractionAnswer.Declined);
-        var plugin = RoundTrip(new PluginInfo("p", "P", "1.0") { Status = PluginStatus.Failed, Problem = "broken", PendingRemoval = true });
+        var plugin = RoundTrip(new PluginInfo("p", "P", "1.0") { Status = PluginStatus.Failed, Problem = "broken", PendingRemoval = true,
+            ProblemKey = "plugins.otherContract", ProblemArguments = new Dictionary<string, string> { ["built"] = "1" } });
 
         Assert.Equal(["x"], add.Labels);
         Assert.Equal(10, add.Limits!.MaxBytesPerSecond);
@@ -145,6 +146,7 @@ public sealed class ContractJsonTests
         Assert.True(declined.IsDeclined);
         Assert.Equal(PluginStatus.Failed, plugin.Status);
         Assert.True(plugin.PendingRemoval);
+        Assert.Equal(("plugins.otherContract", "1"), (plugin.ProblemKey, plugin.ProblemArguments!["built"]));
     }
 
     [Fact]
