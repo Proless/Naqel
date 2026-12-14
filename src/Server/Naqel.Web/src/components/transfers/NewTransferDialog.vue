@@ -14,7 +14,7 @@ import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 import AddLocationDialog from '../locations/AddLocationDialog.vue'
 import LocationBrowser from '../locations/LocationBrowser.vue'
-import FindPluginDialog from '../plugins/FindPluginDialog.vue'
+import PluginCatalogDialog from '../plugins/PluginCatalogDialog.vue'
 
 // Starts transfers, one action for every way (9c): Links downloads links, pasted, typed or dropped, one per line, to a
 // storage location, or in the desktop app to a folder of the computer; Files sends files and folders picked in a
@@ -301,7 +301,7 @@ async function addFiles(): Promise<void> {
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
       </form>
       <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
-      <FindPluginDialog v-if="unhandled" v-model:open="finding" :query="unhandled.query" :reason="unhandled.reason" />
+      <PluginCatalogDialog v-if="unhandled" v-model:open="finding" :title="t('plugins.find')" :query="unhandled.query" :description="unhandled.reason" />
     </template>
     <template #footer>
       <div class="form__actions">

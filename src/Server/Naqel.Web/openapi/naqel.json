@@ -630,6 +630,30 @@
         }
       }
     },
+    "/api/v1/plugins/updates": {
+      "get": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "For each plugin installed, its newest version built for this Naqel, where that's newer than the one installed.",
+        "operationId": "GetPluginUpdates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginPackage"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plugins/translations/{language}": {
       "get": {
         "tags": [

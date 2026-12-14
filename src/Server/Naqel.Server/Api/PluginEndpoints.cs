@@ -17,6 +17,9 @@ internal static class PluginEndpoints
         plugins.MapGet("/catalog", (INaqel naqel, CancellationToken cancellationToken, string query = "") => naqel.Plugins.SearchAsync(query, cancellationToken))
             .WithName("SearchPlugins").WithSummary("Searches the catalog's sources for plugins.");
 
+        plugins.MapGet("/updates", (INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.GetUpdatesAsync(cancellationToken))
+            .WithName("GetPluginUpdates").WithSummary("For each plugin installed, its newest version built for this Naqel, where that's newer than the one installed.");
+
         plugins.MapGet("/translations/{language}", (string language, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.GetTranslationsAsync(language, cancellationToken))
             .WithName("GetPluginTranslations").WithSummary("The loaded plugins' translations into a language, by plugin id, each catalog's messages by key; a plugin without one isn't there.");
 

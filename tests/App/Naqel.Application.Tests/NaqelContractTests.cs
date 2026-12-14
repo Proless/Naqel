@@ -549,6 +549,25 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_installed_plugins_update_is_its_newest_version_built_for_this_naqel_until_it_is_installed()
+    {
+        InstallTestPlugin();
+        var feed = Path.Combine(_temp, "feed");
+        PluginPackages.Write(feed, "Naqel.TestPlugin", "1.0.0");
+        PluginPackages.Write(feed, "Naqel.TestPlugin", "2.0.0");
+        PluginPackages.Write(feed, "Naqel.TestPlugin", "3.0.0", contract: PluginContract.Version + 1);
+        PluginPackages.Write(feed, "Other.Plugin", "5.0.0");
+        var naqel = await StartAsync();
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+
+        var update = Assert.Single(await naqel.Plugins.GetUpdatesAsync(Token));
+
+        Assert.Equal(("Naqel.TestPlugin", "2.0.0", true, feed), (update.Id, update.Version, update.Compatible, update.Source));
+        await naqel.Plugins.InstallAsync("Naqel.TestPlugin", "2.0.0", Token);
+        Assert.Empty(await naqel.Plugins.GetUpdatesAsync(Token));
+    }
+
+    [Fact]
     public async Task The_engines_are_naqels_own_and_those_of_plugins_listed_again_as_plugins_come_and_go()
     {
         var feed = Path.Combine(_temp, "feed");

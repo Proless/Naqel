@@ -405,23 +405,27 @@
     "restartServer": "Server neu starten, um abzuschließen",
     "restartNaqelDescription": "Ein Plugin, dessen Dateien noch verwendet wurden, ändert sich beim nächsten Start von Naqel: Beenden Sie es über den Infobereich und starten Sie es erneut.",
     "restartServerDescription": "Ein Plugin, dessen Dateien noch verwendet wurden, ändert sich beim nächsten Start des Servers.",
-    "installed": "Installiert",
     "installedPlugins": "Installierte Plugins",
+    "add": "Plugin hinzufügen",
+    "addTitle": "Plugin hinzufügen",
+    "addDescription": "Durchsuchen Sie die Plugin-Quellen und installieren Sie, was Sie brauchen.",
+    "updateTo": "Auf {version} aktualisieren",
+    "updateLabel": "{name} auf {version} aktualisieren",
     "by": "von {authors}",
     "use": "{name} verwenden",
     "settings": "Einstellungen",
     "more": "Mehr zu {name}",
     "empty": {
       "title": "Keine Plugins installiert",
-      "description": "Plugins fügen Protokolle, Websites und Speicherarten hinzu. Sie finden sie unten im Katalog."
+      "description": "Plugins fügen Protokolle, Websites und Speicherarten hinzu. Fügen Sie eines mit „Plugin hinzufügen“ aus den Plugin-Quellen hinzu."
     },
     "catalog": "Katalog",
+    "catalogDone": "Fertig",
     "sources": {
       "title": "Plugin-Quellen",
       "description": "Wo der Katalog Plugins zum Installieren findet.",
       "label": "Quellen",
       "help": "Die Adresse eines NuGet-Feeds oder ein Ordner mit Paketen auf dem Server, einer pro Zeile, in dieser Reihenfolge durchsucht.",
-      "searchCatalog": "Katalog durchsuchen",
       "save": "Speichern",
       "saved": "Plugin-Quellen gespeichert"
     },
@@ -444,11 +448,10 @@
       "placeholder": "Plugin-Quellen durchsuchen",
       "submit": "Suchen",
       "failed": "Der Katalog konnte nicht durchsucht werden",
-      "startTitle": "Katalog durchsuchen",
-      "startDescription": "Suchen Sie ohne Eingabe, um jedes Plugin der Plugin-Quellen zu sehen.",
       "noneTitle": "Nichts gefunden",
       "noneMatches": "Kein Plugin in den Quellen passt zu „{query}“.",
-      "noneAtAll": "Die Quellen haben keine Plugins."
+      "noneAtAll": "Die Quellen haben keine Plugins.",
+      "searching": "Plugin-Quellen werden durchsucht"
     },
     "found": {
       "notForThisVersion": "Nicht für diese Version von Naqel",
@@ -473,10 +476,7 @@
       "save": "Einstellungen speichern",
       "saved": "Einstellungen für {name} gespeichert"
     },
-    "find": {
-      "title": "Plugin suchen",
-      "done": "Fertig"
-    }
+    "find": "Plugin suchen"
   },
   "settingField": {
     "kept": "Gespeichert; zum Ersetzen eingeben"

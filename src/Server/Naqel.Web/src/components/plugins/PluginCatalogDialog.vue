@@ -2,21 +2,21 @@
 import { useI18n } from 'vue-i18n'
 import PluginCatalog from './PluginCatalog.vue'
 
-// The catalog where a plugin is missing, such as for a link nothing handles: searched for what it's missing as it
-// opens, to install one and go on where the user was, without going to Settings first
+// The catalog in a dialog: to add a plugin from the plugins' page, or where one is missing, such as for a link nothing
+// handles, searched for what's missing as it opens, to install it and go on where the user was
 const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
-defineProps<{ query: string; reason: string }>()
+defineProps<{ title: string; description?: string; query?: string }>()
 </script>
 
 <template>
-  <AppDialog size="xl" v-model:open="open" :title="t('plugins.find.title')" :description="reason">
+  <AppDialog size="xl" v-model:open="open" :title="title" :description="description" data-testid="plugin-catalog">
     <template #body>
       <PluginCatalog v-if="open" :query="query" />
     </template>
     <template #footer>
       <div class="actions">
-        <AppButton @click="open = false">{{ t('plugins.find.done') }}</AppButton>
+        <AppButton @click="open = false">{{ t('plugins.catalogDone') }}</AppButton>
       </div>
     </template>
   </AppDialog>

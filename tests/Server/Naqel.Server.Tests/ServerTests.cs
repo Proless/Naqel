@@ -283,7 +283,7 @@ public sealed class ServerTests : IAsyncLifetime
         [
             "GetInfo", "ListJobs", "GetJob", "AddJob", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels",
             "ListStorageKinds", "ListLocations", "AddLocation", "RemoveLocation", "BrowseLocation", "ListInteractions", "AnswerInteraction",
-            "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "SearchPlugins", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
+            "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSetting", "GetPluginTranslations", "GetSettings", "SetSettings", "ListEngines",
             "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey",
             "CreateSignInLink"

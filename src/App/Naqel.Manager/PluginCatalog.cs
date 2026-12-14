@@ -133,6 +133,41 @@ public sealed class PluginCatalog
     }
 
     /// <summary>
+    /// An update for a plugin: its newest version built for this Naqel, from the first source that has one, if that's
+    /// newer than <paramref name="current"/>; otherwise <c>null</c>.
+    /// </summary>
+    /// <param name="id">The plugin's package id</param>
+    /// <param name="current">The version installed, or <c>null</c> when it isn't known</param>
+    /// <param name="cancellationToken">Stops looking</param>
+    public async Task<CatalogEntry?> FindUpdateAsync(string id, string? current, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        using var cache = new SourceCacheContext();
+        foreach (var source in Sources)
+        {
+            var metadata = await Repository.Factory.GetCoreV3(source).GetResourceAsync<PackageMetadataResource>(cancellationToken).ConfigureAwait(false);
+            if (metadata == null)
+            {
+                continue;
+            }
+            var packages = await metadata.GetMetadataAsync(id, includePrerelease: true, includeUnlisted: false, cache, NullLogger.Instance, cancellationToken).ConfigureAwait(false);
+            var newest = packages
+                .Where(package => (package.Tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries).Contains(ContractTag, StringComparer.OrdinalIgnoreCase))
+                .MaxBy(package => package.Identity.Version);
+            if (newest != null)
+            {
+                if (NuGetVersion.TryParse(current, out var installed) && newest.Identity.Version <= installed)
+                {
+                    return null;
+                }
+                return new CatalogEntry(newest.Identity.Id, newest.Identity.Version.ToNormalizedString(), newest.Title is { Length: > 0 } title ? title : newest.Identity.Id,
+                    newest.Description, newest.Authors, source, Compatible: true);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Installs a plugin, or updates it to another version: staged, and carried out by
     /// <see cref="ApplyPending(string, string)"/> once the plugin is unloaded, or when Naqel starts next.
     /// </summary>

@@ -81,6 +81,9 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<PluginPackage>>($"plugins/catalog?query={Segment(query)}", cancellationToken);
 
+    public Task<IReadOnlyList<PluginPackage>> GetUpdatesAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<PluginPackage>>("plugins/updates", cancellationToken);
+
     public Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Post, $"plugins/{Segment(pluginId)}/install{(version == null ? "" : "?version=" + Segment(version))}", cancellationToken);
 

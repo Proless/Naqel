@@ -8,9 +8,9 @@ import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
-import PluginCatalog from '../components/plugins/PluginCatalog.vue'
-import PluginSources from '../components/settings/PluginSources.vue'
-import PageSection from '../components/common/PageSection.vue'
+import PluginCatalogDialog from '../components/plugins/PluginCatalogDialog.vue'
+import PluginSources from '../components/plugins/PluginSources.vue'
+import { usePluginInstall } from '../composables/usePluginInstall'
 import PluginSettings from '../components/plugins/PluginSettings.vue'
 import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
@@ -34,7 +34,15 @@ async function load(): Promise<void> {
     error.value = messageOf(failure)
   }
 }
-onMounted(load)
+onMounted(() => {
+  void load()
+  void plugins.checkUpdates()
+})
+
+// Adding one from the catalog, where the plugin sources come from, and updating one the catalog has a newer version of
+const adding = ref(false)
+const sourcesOpen = ref(false)
+const { installing, install } = usePluginInstall()
 
 const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure.message : String(failure))
 const subtitle = computed(() =>
@@ -84,7 +92,12 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
 
 <template>
   <div class="page">
-    <PageHeader :title="t('nav.plugins')" :subtitle="subtitle" />
+    <PageHeader :title="t('nav.plugins')" :subtitle="subtitle">
+      <UTooltip :text="t('plugins.sources.title')">
+        <AppButton kind="quiet" icon="i-lucide-settings" :aria-label="t('plugins.sources.title')" data-testid="plugin-sources" @click="sourcesOpen = true" />
+      </UTooltip>
+      <AppButton kind="primary" icon="i-lucide-plus" data-testid="add-plugin" @click="adding = true">{{ t('plugins.add') }}</AppButton>
+    </PageHeader>
 
     <UAlert
       v-if="plugins.restartNeeded"
@@ -97,7 +110,6 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
       data-testid="restart-needed"
     />
 
-    <h2 class="heading">{{ t('plugins.installed') }}</h2>
     <ItemList :label="t('plugins.installedPlugins')" :loaded="plugins.loaded" :count="plugins.installed.length" :error="error" data-testid="plugins" @retry="load">
       <ItemRow
         v-for="plugin in plugins.installed"
@@ -127,6 +139,18 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
             data-testid="plugin-switch"
             @update:model-value="(on: boolean) => setEnabled(plugin, on)"
           />
+          <AppButton
+            v-if="plugins.updateFor(plugin.id)"
+            kind="primary"
+            icon="i-lucide-arrow-up-circle"
+            :loading="installing === plugin.id"
+            :disabled="installing !== null"
+            :aria-label="t('plugins.updateLabel', { name: plugin.name, version: plugins.updateFor(plugin.id)!.version })"
+            data-testid="plugin-update"
+            @click="install(plugins.updateFor(plugin.id)!)"
+          >
+            {{ t('plugins.updateTo', { version: plugins.updateFor(plugin.id)!.version }) }}
+          </AppButton>
           <AppButton kind="secondary" v-if="plugin.status === 'Loaded'" icon="i-lucide-sliders-horizontal" @click="openSettings(plugin)">{{ t('plugins.settings') }}</AppButton>
           <UDropdownMenu :items="menu(plugin)" :content="{ align: 'end' }">
             <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('plugins.more', { name: plugin.name })" />
@@ -144,12 +168,12 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
       </template>
     </ItemList>
 
-    <h2 class="heading heading--spaced">{{ t('plugins.catalog') }}</h2>
-    <PluginCatalog />
-
-    <PageSection id="sources" :title="t('plugins.sources.title')" :description="t('plugins.sources.description')">
-      <PluginSources />
-    </PageSection>
+    <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" :description="t('plugins.addDescription')" />
+    <AppDialog size="md" v-model:open="sourcesOpen" :title="t('plugins.sources.title')" :description="t('plugins.sources.description')" data-testid="sources-dialog">
+      <template #body>
+        <PluginSources v-if="sourcesOpen" @saved="sourcesOpen = false" />
+      </template>
+    </AppDialog>
 
     <PluginSettings v-model:open="settingsOpen" :plugin="settingsOf" />
     <ConfirmDialog
@@ -166,14 +190,6 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
 <style scoped>
 .page {
   max-width: var(--content-max-width);
-}
-.heading {
-  margin-bottom: var(--space-3);
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-}
-.heading--spaced {
-  margin-top: var(--space-8);
 }
 .version {
   color: var(--color-text-muted);
