@@ -10,7 +10,7 @@ Thanks for helping. This page says how a change gets into Naqel and what it need
 
 ## How a change gets in
 
-Every change reaches `main` through a pull request.
+A contributor's change reaches `main` through a pull request; the maintainer merges their own branches into `main` directly, once they pass the same checks.
 
 1. **Branch** from `main`, named after the change, such as `web-ui-downloads` or `fix-resume-etag`. A change that builds on another open pull request branches from that one, and its pull request targets that branch.
 2. **Commit** one topic per commit, each building and passing the tests on its own. A message has a short summary in the imperative (`Add the web UI's frame`, `Keep the server's assembly name Naqel.Server`), and a body saying why, when that isn't obvious.
