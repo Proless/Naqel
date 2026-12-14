@@ -23,7 +23,7 @@
 
 	<ItemGroup>
 		<None Include="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" />
-		<!-- Its words in other languages than English (ADR-0028), beside the manifest -->
+		<!-- Its words in other languages than English, beside the manifest -->
 		<None Update="locales/*.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 

@@ -11,8 +11,8 @@ using Naqel.Desktop.Localization;
 namespace Naqel.Desktop;
 
 /// <summary>
-/// The window, showing the web UI in the system's web view (ADR-0018): WebView2 on Windows, WebKitGTK on Linux. It
-/// shows this computer's Naqel from the app's own API, or a server's (ADR-0020), whichever the switcher in its title
+/// The window, showing the web UI in the system's web view: WebView2 on Windows, WebKitGTK on Linux. It
+/// shows this computer's Naqel from the app's own API, or a server's, whichever the switcher in its title
 /// bar picks, signed in with a link the app hands it. It stays on the pages of what it shows, opens every other link in
 /// the user's browser, and passes only this computer's page's messages to the bridge. Until Naqel has started, or when
 /// a server can't be shown, it says why.
@@ -236,7 +236,7 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
 
     /// <summary>
     /// Whether the page at <paramref name="source"/> may talk to the app through the bridge: only this computer's,
-    /// while it's what the window shows, never a server's (ADR-0020).
+    /// while it's what the window shows, never a server's.
     /// </summary>
     public static bool TalksToApp(Uri localAddress, bool localShown, Uri? source) => localShown && source != null && IsOwn(localAddress, source);
 

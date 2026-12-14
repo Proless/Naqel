@@ -7,7 +7,7 @@ import { useAppearance } from '../../composables/useAppearance'
 import { designs } from '../../designs'
 import type { Appearance, Scheme } from '../../lib/appearance'
 
-// The design the UI is drawn in, and light, dark or as the system is (ADR-0026): Naqel's settings, so the choice shows
+// The design the UI is drawn in, and light, dark or as the system is: Naqel's settings, so the choice shows
 // in every browser and the desktop app's window. Each takes effect as it's chosen.
 const { appearance, ready, choose } = useAppearance()
 const toast = useToast()

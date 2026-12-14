@@ -38,8 +38,7 @@ public sealed class NaqelException : Exception
     public NaqelErrorCode Code { get; } = NaqelErrorCode.Failed;
 
     /// <summary>
-    /// The message's key in the UI's catalogs, such as <c>locations.notFound</c>, so a UI can say it in its own language
-    /// (ADR-0027), or <c>null</c> when it has none, such as a plugin's own words; the message is the English.
+    /// The message's key in the UI's catalogs, such as <c>locations.notFound</c>, so a UI can say it in its own language, or <c>null</c> when it has none, such as a plugin's own words; the message is the English.
     /// </summary>
     public string? Key { get; init; }
 

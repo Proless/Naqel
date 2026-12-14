@@ -1,6 +1,6 @@
 # Glossary
 
-The words Naqel uses for what it shows, one for each thing, the same in every place ([ADR-0027](adr/0027-localization-and-a-glossary.md)): in the UIs, their messages and errors, and the docs for people using Naqel. Code and the API keep their own names, which the *In code* column gives where they differ.
+The words Naqel uses for what it shows, one for each thing, the same in every place: in the UIs, their messages and errors, and the docs for people using Naqel. Code and the API keep their own names, which the *In code* column gives where they differ.
 
 - **Use** is the word to write, in English; a word in *Avoid* is never written for that thing in what users read (the code may have it).
 - **Arabic** and **German** are the words their translations use. They're drafts until a native speaker has reviewed them, before the first public release.

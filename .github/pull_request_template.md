@@ -2,9 +2,9 @@
 
 <!-- What changes, and why. Link the issue it closes, if any: Closes #… -->
 
-## Requirements and decisions
+## Requirements
 
-<!-- The SRS requirements this adds or changes (FR-…, NFR-…), and ADRs it adds or follows. "None" is fine for a fix. -->
+<!-- The SRS requirements this adds or changes (FR-…, NFR-…). "None" is fine for a fix. -->
 
 ## How it was tested
 
@@ -19,5 +19,5 @@
 - [ ] Builds without warnings; CI is green
 - [ ] Tests added, each seen failing first
 - [ ] Public API lists, OpenAPI description and generated web types up to date, where touched
-- [ ] Docs up to date: area README and CLAUDE.md, guides, architecture, SRS status, ADR, CHANGELOG (libraries)
+- [ ] Docs up to date: area README and CLAUDE.md, guides, architecture, SRS status, CHANGELOG (libraries)
 - [ ] No secrets in code, logs or test output

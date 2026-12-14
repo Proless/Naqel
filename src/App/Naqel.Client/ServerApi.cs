@@ -84,7 +84,7 @@ internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
                     && Enum.TryParse<NaqelErrorCode>(code.GetString(), out var parsed))
                 {
                     var detail = problem.TryGetProperty("detail", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
-                    // The message's key and arguments, where the server's error has them, so a UI can word it (ADR-0027)
+                    // The message's key and arguments, where the server's error has them, so a UI can word it
                     if (problem.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String)
                     {
                         var arguments = problem.TryGetProperty("arguments", out var values) && values.ValueKind == JsonValueKind.Object

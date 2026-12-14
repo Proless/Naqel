@@ -95,7 +95,7 @@ public sealed record EnginesChanged : NaqelEvent;
 
 /// <summary>
 /// The facts of the engines whose facts changed since the last time, such as how fast they transfer; a few times a
-/// second at most, next to the jobs' progress (ADR-0024).
+/// second at most, next to the jobs' progress.
 /// </summary>
 public sealed record EnginesProgressed : NaqelEvent
 {

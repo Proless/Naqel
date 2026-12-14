@@ -28,7 +28,7 @@ public sealed class LoadedPlugin
     public string? Directory { get; }
 
     /// <summary>
-    /// Its translations into the languages it brings, read as it loaded (ADR-0028).
+    /// Its translations into the languages it brings, read as it loaded.
     /// </summary>
     public PluginTranslations Translations { get; }
 

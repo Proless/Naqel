@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<!-- The desktop app: Naqel running in-process, served on the loopback address to the web UI in an Avalonia window
-	     with the system's web view, on Windows and Linux (ADR-0018) -->
+	     with the system's web view, on Windows and Linux -->
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
 		<TargetFrameworks>net10.0</TargetFrameworks>
@@ -30,7 +30,7 @@
 		<ProjectReference Include="..\..\App\Naqel.Application\Naqel.Application.csproj" />
 		<!-- A server's Naqel, for the app's own use of a server it connects to (phase 8) -->
 		<ProjectReference Include="..\..\App\Naqel.Client\Naqel.Client.csproj" />
-		<!-- The server's API and events, served on the loopback address for the window (ADR-0018) -->
+		<!-- The server's API and events, served on the loopback address for the window -->
 		<ProjectReference Include="..\..\Server\Naqel.Server\Naqel.Server.csproj" />
 	</ItemGroup>
 

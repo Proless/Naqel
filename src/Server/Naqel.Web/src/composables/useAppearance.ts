@@ -15,7 +15,7 @@ function rememberedHere(): Appearance | null {
 const atStart = rememberedHere()
 
 /**
- * The design and scheme the UI is drawn in (ADR-0026): Naqel's settings, the same in every browser and the desktop
+ * The design and scheme the UI is drawn in: Naqel's settings, the same in every browser and the desktop
  * app's window, and what this browser showed last until they arrive. Choosing one saves the settings, and it shows
  * when their event comes.
  */

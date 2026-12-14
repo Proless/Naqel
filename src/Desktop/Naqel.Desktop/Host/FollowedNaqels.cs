@@ -4,7 +4,7 @@ using Naqel.Desktop.Connections;
 namespace Naqel.Desktop.Host;
 
 /// <summary>
-/// The Naqels the app follows itself (ADR-0020): this computer's always, as its downloads go on whatever the window
+/// The Naqels the app follows itself: this computer's always, as its downloads go on whatever the window
 /// shows, and the server the window shows, if any, through a client with its key. The tray acts on the one shown.
 /// </summary>
 /// <param name="local">This computer's</param>

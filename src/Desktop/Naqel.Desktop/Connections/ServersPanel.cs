@@ -8,7 +8,7 @@ namespace Naqel.Desktop.Connections;
 
 /// <summary>
 /// The servers, in the window in place of the page while it's open (a native page can't be drawn over): adding one,
-/// signing in to one again with its password, renaming and forgetting them (ADR-0020). Its own, not the web UI's, so
+/// signing in to one again with its password, renaming and forgetting them. Its own, not the web UI's, so
 /// no server's page has a say in it.
 /// </summary>
 internal sealed class ServersPanel : UserControl

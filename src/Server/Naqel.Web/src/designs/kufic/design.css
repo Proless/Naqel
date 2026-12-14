@@ -1,5 +1,5 @@
 /*
- * The Kufic ledger's own drawing (ADR-0025), on the parts components mark (part-…, ADR-0026): what's left once a part
+ * The Kufic ledger's own drawing, on the parts components mark (part-…): what's left once a part
  * has its structure. Every rule is under :root[data-design='kufic'], so another design shown draws none of it.
  */
 
@@ -146,7 +146,7 @@
 }
 
 /*
- * Right to left (ADR-0027): what's drawn at a measure from the start of a line, the side bar's rules and the ledger's
+ * Right to left: what's drawn at a measure from the start of a line, the side bar's rules and the ledger's
  * margin, measures from the right; and the girih fades from the page's far corner, its top left
  */
 :root[data-design='kufic'][dir='rtl'] .part-nav-item--grouped {

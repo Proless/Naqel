@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 
 /**
- * The desktop app the page runs in, when it does (ADR-0018): its window's web view gives the page invokeCSharpAction
+ * The desktop app the page runs in, when it does: its window's web view gives the page invokeCSharpAction
  * to send it messages, and the app answers, and hands over links from another start of Naqel, by calling
  * window.naqelHost. Each call has an id its answer comes back with. Elsewhere, such as in a browser on a server, there's
  * no host, and none of this is offered.

@@ -80,7 +80,7 @@ internal sealed partial class App : Avalonia.Application
                 return;
             }
             // Opening the database and loading the plugins happen off the UI thread, so the window stays responsive
-            // The plugins that come with the app, and the user's Downloads folder as the first location (ADR-0022)
+            // The plugins that come with the app, and the user's Downloads folder as the first location
             var options = new NaqelAppOptions
             {
                 DataDirectory = command.DataDirectory,
@@ -90,7 +90,7 @@ internal sealed partial class App : Avalonia.Application
             _naqel = await Task.Run(() => NaqelApp.StartAsync(options)).ConfigureAwait(true);
             // The app uses Naqel's language setting, as the page does; DesktopEvents follows it as it changes
             Localizer.SetLanguage((await _naqel.Settings.GetAsync().ConfigureAwait(true)).Language);
-            // Naqel's API, events and web UI on the loopback address, for the window to show (ADR-0018)
+            // Naqel's API, events and web UI on the loopback address, for the window to show
             _server = await DesktopServer.StartAsync(_naqel, options, Path.Combine(AppContext.BaseDirectory, "wwwroot")).ConfigureAwait(true);
             var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
             var integration = SystemIntegration.Create(Launch.Current(command.DataArguments));
@@ -108,7 +108,7 @@ internal sealed partial class App : Avalonia.Application
             var local = new DesktopEvents(_naqel, notify);
             local.Start();
             _window.Open(_server, _bridge, command.DataDirectory, services.OpenUrlAsync);
-            // This computer's Naqel or one of the servers, whichever was shown last (ADR-0020). The app follows this
+            // This computer's Naqel or one of the servers, whichever was shown last. The app follows this
             // computer's always, as its downloads go on, and the server shown; the tray acts on the one shown
             _keys = await KeyStores.OpenAsync(command.DataDirectory).ConfigureAwait(true);
             var connections = new ConnectionStore(command.DataDirectory);

@@ -759,7 +759,7 @@ Property-based tests (with CsCheck) check the engine's guarantees on generated c
 - **Protocol packages:** `Naqel.Tus` (resumable HTTP uploads), `Naqel.Sftp`, `Naqel.Ftp`, `Naqel.S3` and `Naqel.AzureBlob`, each built only on the public contracts, with resolvers for their references and, where they're drive-like, a storage.
 - **`Naqel.Extensions`** for dependency injection (`services.AddNaqel()`) and `Microsoft.Extensions.Logging`.
 
-A URL registry, where each protocol package registered its schemes, was planned here; resolvers ([4.5](#45-resolving-references)) took its place, as they also cover sites that resolve a page into other links ([ADR-0003](../adr/0003-resolvers-instead-of-a-url-registry.md)).
+A URL registry, where each protocol package registered its schemes, was planned here; resolvers ([4.5](#45-resolving-references)) took its place, as they also cover sites that resolve a page into other links.
 
 ## 10. Alternatives considered
 

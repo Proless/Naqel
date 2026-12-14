@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Naqel's wordmark (ADR-0025): a khatam, the eight-pointed star of two squares, carrying an arrow down; the name in
+// Naqel's wordmark: a khatam, the eight-pointed star of two squares, carrying an arrow down; the name in
 // Arabic, ناقل ("carrier"), in Kufi; and "Naqel" in small capitals. Compact, it's the mark and the Latin name in a row.
 // The link around it names it, so all of it is hidden from screen readers.
 defineProps<{ compact?: boolean }>()

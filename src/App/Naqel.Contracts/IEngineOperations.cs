@@ -26,7 +26,7 @@ public sealed record EngineInfo(string Name, string Title)
     /// <summary>The id of the plugin it comes from, or <c>null</c> for Naqel's own.</summary>
     public string? PluginId { get; init; }
 
-    /// <summary>What it has to say about itself now, such as its port (ADR-0024).</summary>
+    /// <summary>What it has to say about itself now, such as its port.</summary>
     public IReadOnlyList<EngineFact> Facts { get; init; } = [];
 }
 

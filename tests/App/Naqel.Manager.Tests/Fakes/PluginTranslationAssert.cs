@@ -1,7 +1,7 @@
 namespace Naqel.Manager.Tests.Fakes;
 
 /// <summary>
-/// Checks a plugin's translations against ADR-0028's conventions, from what it registered: the keys each of its languages
+/// Checks a plugin's translations against the conventions for plugin translations, from what it registered: the keys each of its languages
 /// needs, and those it may have besides (its name and its engines' titles, which are often names that stay as they are).
 /// </summary>
 public static class PluginTranslationAssert

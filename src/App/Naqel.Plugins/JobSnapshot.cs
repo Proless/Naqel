@@ -34,7 +34,7 @@ public sealed record JobSnapshot
     public JobError? Error { get; init; }
 
     /// <summary>
-    /// What the engine has to say about the job, such as a torrent's peers and ratio (ADR-0024); empty unless it says
+    /// What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says
     /// something.
     /// </summary>
     public IReadOnlyList<EngineFact> Facts { get; init; } = [];

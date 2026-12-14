@@ -3,7 +3,7 @@ import { appLibraries, desktopLibraries, webLibraries } from '../src/lib/about'
 import { galleryJobs } from './jobs'
 import { servers, setAppearance } from './servers'
 
-// NFR-USA-07 (ADR-0027): every word the UI shows comes from the catalog. Pseudo-localized, each message shows between
+// NFR-USA-07: every word the UI shows comes from the catalog. Pseudo-localized, each message shows between
 // ⟦ and ⟧, so any text outside them is either the server's data, which isn't translated, or a word the code wrote
 // itself, which this finds.
 test.use({ baseURL: servers.open })

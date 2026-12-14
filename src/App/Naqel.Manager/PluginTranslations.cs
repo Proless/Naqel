@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Naqel.Manager;
 
 /// <summary>
-/// A plugin's translations into the languages it brings (ADR-0028): its <c>locales/&lt;language&gt;.json</c> catalogs, ICU
+/// A plugin's translations into the languages it brings: its <c>locales/&lt;language&gt;.json</c> catalogs, ICU
 /// MessageFormat nested by name as the web UI's are, read flat (<c>settings.port.title</c>). English is the plugin's
 /// code, so it needs no catalog.
 /// </summary>

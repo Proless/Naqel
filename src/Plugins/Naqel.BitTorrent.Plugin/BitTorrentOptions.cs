@@ -5,7 +5,7 @@ namespace Naqel.BitTorrent.Plugin;
 
 /// <summary>
 /// How the engine runs: the port, its network features, and how long finished torrents seed. Read from the plugin's
-/// settings, whose defaults are those of ADR-0023.
+/// settings, with its defaults.
 /// </summary>
 public sealed record BitTorrentOptions
 {

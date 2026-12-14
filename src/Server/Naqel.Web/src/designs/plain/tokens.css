@@ -1,5 +1,5 @@
 /*
- * Plain (ADR-0026): neutral greys, one blue accent, the system's own fonts, no ornaments and round markers; a side bar
+ * Plain: neutral greys, one blue accent, the system's own fonts, no ornaments and round markers; a side bar
  * as light as the page in light, and as dark in dark. Status colours only for status. Its values for every token of
  * the design contract (src/designs/contract.ts), in light and in dark.
  */

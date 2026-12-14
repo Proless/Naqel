@@ -1,7 +1,7 @@
 namespace Naqel.Desktop.Connections;
 
 /// <summary>
-/// A Naqel Server the desktop app can show instead of this computer's Naqel (ADR-0020). Its API key, if it has a
+/// A Naqel Server the desktop app can show instead of this computer's Naqel. Its API key, if it has a
 /// password, is kept apart, in an <see cref="IKeyStore"/>.
 /// </summary>
 /// <param name="Id">The app's own id for it</param>

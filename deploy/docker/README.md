@@ -1,6 +1,6 @@
 # Docker
 
-The Naqel Server image: the server with its web UI built in, for linux/amd64 and linux/arm64 ([ADR-0013](../../docs/adr/0013-docker-image-for-linux.md)).
+The Naqel Server image: the server with its web UI built in, for linux/amd64 and linux/arm64.
 
 | File | What |
 |---|---|

@@ -1,6 +1,6 @@
 # App
 
-The core of the Naqel app, shared by the desktop app and the server, below their UIs ([ADR-0004](../../docs/adr/0004-one-app-two-implementations.md)).
+The core of the Naqel app, shared by the desktop app and the server, below their UIs.
 
 | Project | What |
 |---|---|

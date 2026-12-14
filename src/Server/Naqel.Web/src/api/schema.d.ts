@@ -695,9 +695,9 @@ export interface components {
         };
         /**
          * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
-         *     UIs show as they show everything else (ADR-0024): its kind says how its value reads, so sizes and rates read the
+         *     UIs show as they show everything else: its kind says how its value reads, so sizes and rates read the
          *     same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
-         *     `facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;` (ADR-0028).
+         *     `facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`.
          */
         EngineFact: {
             /** @description Its stable name, such as `peers` */
@@ -724,7 +724,7 @@ export interface components {
             capabilities?: components["schemas"]["EngineCapabilities"];
             /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
             pluginId?: null | string;
-            /** @description What it has to say about itself now, such as its port (ADR-0024). */
+            /** @description What it has to say about itself now, such as its port. */
             facts?: components["schemas"]["EngineFact"][];
         };
         /**
@@ -754,7 +754,7 @@ export interface components {
              */
             asked: string;
             /**
-             * @description The id of the plugin whose catalogs word it (ADR-0028): for a question about a job, the plugin of the job's
+             * @description The id of the plugin whose catalogs word it: for a question about a job, the plugin of the job's
              *     engine; for one while signing in, the plugin of the service. `null` where neither is known.
              */
             pluginId?: null | string;
@@ -786,7 +786,7 @@ export interface components {
             /** @description The job it's about, if any; that job needs attention until the user answers. */
             jobId?: null | string;
             /**
-             * @description Its message's key in the plugin's catalogs (ADR-0028), whose `&lt;key&gt;.title` and `&lt;key&gt;.message`
+             * @description Its message's key in the plugin's catalogs, whose `&lt;key&gt;.title` and `&lt;key&gt;.message`
              *     the UIs show in their language; string InteractionRequest.Title and string? InteractionRequest.Message are its English, shown where a
              *     language has none. `null` shows the English everywhere.
              */
@@ -806,7 +806,7 @@ export interface components {
             /** @description Whether trying again later can succeed */
             isTransient: boolean;
             /**
-             * @description Its message's key in the catalogs of the plugin whose engine ran the job (ADR-0028), which the UIs word in their
+             * @description Its message's key in the catalogs of the plugin whose engine ran the job, which the UIs word in their
              *     language; string JobError.Message is its English, shown where a language has none. `null` shows the English
              *     everywhere.
              */
@@ -949,7 +949,7 @@ export interface components {
             files?: components["schemas"]["JobFile"][];
             error?: null | components["schemas"]["JobError"];
             /**
-             * @description What the engine has to say about the job, such as a torrent's peers and ratio (ADR-0024); empty unless it says
+             * @description What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says
              *     something.
              */
             facts?: components["schemas"]["EngineFact"][];
@@ -1139,13 +1139,13 @@ export interface components {
             service: string;
             /** @description What the UIs call it */
             title: string;
-            /** @description The id of the plugin it comes from, whose catalogs word it (ADR-0028). */
+            /** @description The id of the plugin it comes from, whose catalogs word it. */
             pluginId?: null | string;
         };
         /**
          * @description One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description
          *     are English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind
-         *     of storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description` (ADR-0028).
+         *     of storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description`.
          */
         SettingDefinition: {
             /** @description The setting's stable key, such as `userAgent` */
@@ -1200,7 +1200,7 @@ export interface components {
             title: string;
             /** @description The settings a location of this kind needs */
             settings: components["schemas"]["SettingDefinition"][];
-            /** @description The id of the plugin it comes from, whose catalogs word it (ADR-0028), or `null` for Naqel's own. */
+            /** @description The id of the plugin it comes from, whose catalogs word it, or `null` for Naqel's own. */
             pluginId?: null | string;
         };
         /**

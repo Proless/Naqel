@@ -4,7 +4,7 @@ namespace Naqel.Server.Access;
 
 /// <summary>
 /// Links that sign a browser in once, within a minute: for the desktop app's own window, and for the desktop app's
-/// window on a server, which asks for one with its API key (ADR-0020). Each is a token of 256 random bits, kept in
+/// window on a server, which asks for one with its API key. Each is a token of 256 random bits, kept in
 /// memory until it's used or old.
 /// </summary>
 internal sealed class SignInLinks(TimeProvider time)

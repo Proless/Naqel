@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { flatten, type NavGroup } from '../../lib/nav'
 
 // A side bar's menu: sections in groups, under their labels, those that hang from another indented below it, each
-// with its count in one column. A design decorates it through its parts (ADR-0026): part-nav-group for a label,
+// with its count in one column. A design decorates it through its parts: part-nav-group for a label,
 // part-nav-item for a section (--grouped under a label, --parent with others below it, --child below another),
 // part-nav-link for every section's link, and part-nav-count for a count.
 const props = defineProps<{ groups: NavGroup[]; label: string }>()

@@ -17,8 +17,7 @@ public interface IAccountProvider
     string Service { get; }
 
     /// <summary>
-    /// The service's name, to show, in English: the plugin's catalogs word it as <c>services.&lt;service&gt;.title</c>
-    /// (ADR-0028).
+    /// The service's name, to show, in English: the plugin's catalogs word it as <c>services.&lt;service&gt;.title</c>.
     /// </summary>
     string Title { get; }
 

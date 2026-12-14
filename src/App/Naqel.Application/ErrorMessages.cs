@@ -5,7 +5,7 @@ using Naqel.Contracts;
 namespace Naqel.Application;
 
 /// <summary>
-/// The English message templates of the errors Naqel's operations throw, by key (ADR-0027). The web UI translates each
+/// The English message templates of the errors Naqel's operations throw, by key. The web UI translates each
 /// from its catalogs' <c>server.&lt;key&gt;</c>, which <c>ErrorMessagesTests</c> keeps identical to these in English.
 /// They're ICU MessageFormat, using plain arguments and English plurals only.
 /// </summary>

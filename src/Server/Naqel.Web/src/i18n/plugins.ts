@@ -3,7 +3,7 @@ import { shallowRef } from 'vue'
 import { bidiIsolate, currentLocale, hasMessage, t } from '.'
 
 /**
- * The plugins' translations into the UI's language (ADR-0028): each loaded plugin's catalog, by plugin id, its messages
+ * The plugins' translations into the UI's language: each loaded plugin's catalog, by plugin id, its messages
  * by key, as the server serves them for the language (`stores/pluginMessages.ts` loads them). Reactive, so what's
  * translated from them changes with the language.
  */

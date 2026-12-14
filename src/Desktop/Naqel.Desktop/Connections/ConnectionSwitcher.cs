@@ -14,7 +14,7 @@ internal interface IConnectionView
 }
 
 /// <summary>
-/// Which Naqel the window shows, one at a time: this computer's, or one of the servers (ADR-0020). It opens the one
+/// Which Naqel the window shows, one at a time: this computer's, or one of the servers. It opens the one
 /// shown last when the app starts, and says why a server can't be shown, such as a version too old or a key that no
 /// longer works, so the user can try again, sign in again, or go back to this computer.
 /// </summary>

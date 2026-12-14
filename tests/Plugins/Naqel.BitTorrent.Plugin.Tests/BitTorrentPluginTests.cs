@@ -8,14 +8,14 @@ using Naqel.Storage;
 namespace Naqel.BitTorrent.Plugin.Tests;
 
 /// <summary>
-/// The BitTorrent plugin (ADR-0023): loaded from its build output as the host loads it, and its engine under a real
+/// The BitTorrent plugin: loaded from its build output as the host loads it, and its engine under a real
 /// manager, downloading from a seed of the tests' own into a folder location, with nothing leaving the machine.
 /// </summary>
 public sealed class BitTorrentPluginTests : IAsyncLifetime
 {
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "bittorrent-plugin");
 
-    // Every fact the engine and its jobs give, with a text fact's values, which its catalogs word (ADR-0028)
+    // Every fact the engine and its jobs give, with a text fact's values, which its catalogs word
     private static readonly (string Key, string[] Values)[] Facts =
         [("download", []), ("upload", []), ("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", [])];
 
@@ -180,7 +180,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         await UntilAsync(manager, job.Id, JobState.Completed);
         Assert.NotNull(manager.Find(job.Id)!.Completed);
 
-        // Its facts say how much it shared (ADR-0024)
+        // Its facts say how much it shared
         var facts = manager.Find(job.Id)!.Progress.Facts.ToDictionary(fact => fact.Key);
         Assert.True(facts["uploaded"].Number >= Swarm.Content.Length, $"It uploaded {facts["uploaded"].Number}");
         Assert.True(facts["ratio"].Number >= 1, $"Its ratio is {facts["ratio"].Number}");

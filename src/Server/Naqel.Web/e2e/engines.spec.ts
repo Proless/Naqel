@@ -4,7 +4,7 @@ import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
 
-// A page per engine, with the facts each gives as data (ADR-0024); the jobs and the engines' facts are answered here,
+// A page per engine, with the facts each gives as data; the jobs and the engines' facts are answered here,
 // as a running torrent's would be
 const torrentFacts = [
   { key: 'seeds', title: 'Seeds', kind: 'Count', number: 4 },
@@ -75,7 +75,7 @@ test("Direct is Naqel's own engine, which says nothing of its own, and an engine
   await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toBeVisible()
 })
 
-// ADR-0028: what the plugins say comes in the UI's language from their catalogs, which the server serves; Naqel's own
+// What the plugins say comes in the UI's language from their catalogs, which the server serves; Naqel's own
 // engine and kind of storage from the UI's
 test.describe('in German', () => {
   test.use({ locale: 'de-DE' })

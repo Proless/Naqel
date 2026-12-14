@@ -1,5 +1,5 @@
 /**
- * The design contract (ADR-0026): the tokens every design gives values to, in its tokens.css. Components use these
+ * The design contract: the tokens every design gives values to, in its tokens.css. Components use these
  * and the shared tokens in styles/tokens.css only, so any design can draw them. contract.test.ts checks every design
  * against it.
  */

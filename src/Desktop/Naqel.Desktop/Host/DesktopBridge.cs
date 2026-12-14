@@ -21,7 +21,7 @@ internal interface IBridgeHost
 }
 
 /// <summary>
-/// The bridge between the web UI in the window and the app (ADR-0018). The page sends JSON messages through the web
+/// The bridge between the web UI in the window and the app. The page sends JSON messages through the web
 /// view's <c>invokeCSharpAction</c>, each a <c>call</c> with an <c>id</c> to answer; the app answers, and hands the
 /// page links from another start of Naqel, by running a script that calls <c>window.naqelHost</c>. Links wait until
 /// the page says it's <c>ready</c>, as it does whenever it's loaded.

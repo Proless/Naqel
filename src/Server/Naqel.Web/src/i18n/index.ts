@@ -12,7 +12,7 @@ export interface LanguageInfo {
   ui: typeof nuxtEn
 }
 
-// The languages Naqel speaks (ADR-0027): their catalogs, ICU MessageFormat in JSON, translatePluginMessage by name. English is the
+// The languages Naqel speaks: their catalogs, ICU MessageFormat in JSON, translatePluginMessage by name. English is the
 // source and the fallback; a message missing from another language shows in English.
 const table = {
   en: { name: 'English', dir: 'ltr', ui: nuxtEn },

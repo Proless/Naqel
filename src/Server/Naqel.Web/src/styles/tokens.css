@@ -1,7 +1,7 @@
 /*
  * The tokens every design shares: the type scale, spacing, layers, layout and sizes. A design's own values (colours,
  * fonts, radius, shadows, ornaments and motion) are in src/designs/<id>/tokens.css, for the tokens the design contract
- * names (ADR-0026); the class dark on <html> switches to dark (see composables/useTheme.ts). Nuxt UI's theme is set
+ * names; the class dark on <html> switches to dark (see composables/useTheme.ts). Nuxt UI's theme is set
  * from them at the end, so its components follow them too; our own styles use var(--…) only.
  */
 :root {

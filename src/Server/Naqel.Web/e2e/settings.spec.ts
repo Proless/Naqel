@@ -73,7 +73,7 @@ test.describe("Naqel's settings", () => {
   })
 })
 
-// FR-WEB-15 (ADR-0026): the design and light or dark, chosen once for every browser and the desktop app's window
+// FR-WEB-15: the design and light or dark, chosen once for every browser and the desktop app's window
 test.describe('the appearance', () => {
   test.use({ baseURL: servers.actions })
   test.afterEach(({ request }) => setAppearance(request, { design: 'kufic', scheme: 'System' }))
@@ -111,7 +111,7 @@ test.describe('the appearance', () => {
   })
 })
 
-// NFR-USA-07 (ADR-0027): the language, chosen once for every browser, or the browser's
+// NFR-USA-07: the language, chosen once for every browser, or the browser's
 test.describe('the language', () => {
   test.use({ baseURL: servers.actions, locale: 'de-DE' })
   test.afterEach(({ request }) => setAppearance(request, { language: null }))

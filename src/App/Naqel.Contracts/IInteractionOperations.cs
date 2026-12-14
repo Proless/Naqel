@@ -29,7 +29,7 @@ public interface IInteractionOperations
 public sealed record InteractionInfo(string Id, InteractionRequest Request, DateTimeOffset Asked)
 {
     /// <summary>
-    /// The id of the plugin whose catalogs word it (ADR-0028): for a question about a job, the plugin of the job's
+    /// The id of the plugin whose catalogs word it: for a question about a job, the plugin of the job's
     /// engine; for one while signing in, the plugin of the service. <c>null</c> where neither is known.
     /// </summary>
     public string? PluginId { get; init; }

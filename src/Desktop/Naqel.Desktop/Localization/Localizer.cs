@@ -5,11 +5,10 @@ using Jeffijoe.MessageFormat;
 namespace Naqel.Desktop.Localization;
 
 /// <summary>
-/// Localizes what the desktop app shows outside the web UI: its tray, notifications, servers and problems (ADR-0027,
-/// ADR-0028). Its catalogs are <c>Localization/Locales/&lt;language&gt;.json</c>, ICU MessageFormat nested by key as the
-/// web UI's are, embedded in the app and formatted with MessageFormat.NET for CLDR's plural rules. The language is
-/// Naqel's setting, as in the web UI, or the system's until one is chosen; a message missing from a language falls back
-/// to English.
+/// Localizes what the desktop app shows outside the web UI: its tray, notifications, servers and problems. Its
+/// catalogs are <c>Localization/Locales/&lt;language&gt;.json</c>, ICU MessageFormat nested by key as the web UI's are,
+/// embedded in the app and formatted with MessageFormat.NET for CLDR's plural rules. The language is Naqel's setting, as
+/// in the web UI, or the system's until one is chosen; a message missing from a language falls back to English.
 /// </summary>
 internal static class Localizer
 {

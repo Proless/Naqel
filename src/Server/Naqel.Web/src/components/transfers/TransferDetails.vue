@@ -135,7 +135,7 @@ async function copy(): Promise<void> {
           </template>
           <dt>{{ t('transfers.details.engine') }}</dt>
           <dd>{{ engines.titleOf(job.engine) }}</dd>
-          <!-- What its engine says about it, such as a torrent's peers and ratio (ADR-0024) -->
+          <!-- What its engine says about it, such as a torrent's peers and ratio -->
           <template v-for="fact in job.progress.facts" :key="fact.key">
             <dt>{{ factTitle(fact, engines.pluginOf(job.engine)) }}</dt>
             <dd class="tabular" :data-fact="fact.key">{{ factValue(fact, engines.pluginOf(job.engine)) }}</dd>

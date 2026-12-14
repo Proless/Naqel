@@ -98,7 +98,7 @@ internal static class AccessEndpoints
         }).WithName("RemoveApiKey").WithSummary("Removes an API key, so the app that used it can't any more.");
 
         // An app with an API key, such as the desktop app, asks for a link that signs its window in, so the key never
-        // reaches a page (ADR-0020)
+        // reaches a page
         auth.MapPost("/sign-in-links", (ServerAccess access, SignInLinks links, HttpContext context) =>
         {
             NotOnTheDesktop(context);

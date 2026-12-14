@@ -9,13 +9,13 @@ export type EngineFact = components['schemas']['EngineFact']
 const count = () => new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 0 })
 const ratio = () => new Intl.NumberFormat(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-/** What a fact is, in the UI's language from its plugin's translations (ADR-0028). */
+/** What a fact is, in the UI's language from its plugin's translations. */
 export function factTitle(fact: EngineFact, pluginId: string | null | undefined): string {
   return translatePlugin(pluginId, `facts.${fact.key}.title`, fact.title)
 }
 
 /**
- * A fact's value as everything of its kind reads (ADR-0024): sizes and speeds in decimal units, ratios to two places, a
+ * A fact's value as everything of its kind reads: sizes and speeds in decimal units, ratios to two places, a
  * text translated by its plugin where it has a translation.
  */
 export function factValue(fact: EngineFact, pluginId?: string | null): string {

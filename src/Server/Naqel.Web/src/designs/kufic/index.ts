@@ -1,4 +1,4 @@
-// The Kufic ledger (ADR-0025): Reem Kufi for titles, Readex Pro for text and Martian Mono for numbers and links, all
+// The Kufic ledger: Reem Kufi for titles, Readex Pro for text and Martian Mono for numbers and links, all
 // three with Arabic and bundled with the UI; its tokens, its stylesheet, and its wordmark
 import '@fontsource-variable/reem-kufi'
 import '@fontsource-variable/readex-pro'

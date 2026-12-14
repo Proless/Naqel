@@ -1,6 +1,6 @@
 namespace Naqel.Desktop.Connections;
 
-/// <summary>Where the app keeps servers' keys on the system it runs on (ADR-0020).</summary>
+/// <summary>Where the app keeps servers' keys on the system it runs on.</summary>
 internal static class KeyStores
 {
     /// <summary>

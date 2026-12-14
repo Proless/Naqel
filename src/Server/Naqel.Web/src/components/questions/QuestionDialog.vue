@@ -41,7 +41,7 @@ watch(question, (current) => {
 })
 
 const request = computed(() => question.value?.request)
-// In the words of the plugin asking, where it names them (ADR-0028)
+// In the words of the plugin asking, where it names them
 const title = computed(() => (question.value ? translatePluginMessage(question.value.pluginId, request.value?.key && `${request.value.key}.title`, request.value!.title, request.value!.arguments) : ''))
 const message = computed(() =>
   question.value && request.value?.message ? translatePluginMessage(question.value.pluginId, request.value.key && `${request.value.key}.message`, request.value.message, request.value.arguments) : undefined,

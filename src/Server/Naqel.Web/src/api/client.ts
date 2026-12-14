@@ -36,7 +36,7 @@ export type NaqelErrorCode =
 
 /**
  * An operation the server couldn't do, with its problem details' code and message: worded in the UI's language from
- * the catalogs' server.<key> where the server names its message (ADR-0027), else as the server said it.
+ * the catalogs' server.<key> where the server names its message, else as the server said it.
  */
 export class NaqelError extends Error {
   constructor(

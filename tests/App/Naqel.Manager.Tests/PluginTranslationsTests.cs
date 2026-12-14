@@ -1,7 +1,7 @@
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// A plugin's catalogs (ADR-0028): read flat from its locales/ folder, found for a language or its language alone, and
+/// A plugin's catalogs: read flat from its locales/ folder, found for a language or its language alone, and
 /// left out when they aren't catalogs, so the plugin shows in its English there.
 /// </summary>
 public sealed class PluginTranslationsTests : IDisposable

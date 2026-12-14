@@ -1,7 +1,7 @@
 /** Whether the UI is light, dark, or as the system is, as Naqel's settings keep it. */
 export type Scheme = 'System' | 'Light' | 'Dark'
 
-/** The design and scheme the UI is drawn in (ADR-0026). */
+/** The design and scheme the UI is drawn in. */
 export interface Appearance {
   design: string
   scheme: Scheme
