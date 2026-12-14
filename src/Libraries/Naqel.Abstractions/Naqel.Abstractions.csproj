@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		What Naqel's parts agree on, with no implementation: the transfer contracts (sources, targets, resolvers,
+		storage, progress, errors) that Naqel.Core and the protocol packages implement, and the plugin contracts the
+		Naqel app loads plugins by. It's the only assembly the app shares with its plugins, so its version is the one
+		a plugin is built for.
+	-->
+	<PropertyGroup>
+		<RootNamespace>Naqel</RootNamespace>
+		<!-- The plugin contracts were written for the app, with its implicit usings -->
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Description>The contracts of Naqel: sources, targets, resolvers and storage for transfers, which Naqel.Core and the protocol packages implement, and what plugins for the Naqel app implement.</Description>
+		<PackageTags>naqel;transfer;download;upload;plugin</PackageTags>
+	</PropertyGroup>
+
+	<!--
+		The plugin contracts are for the app, which runs on .NET 10, so only the net8.0 build has them; the transfer
+		contracts are in every build. The net8.0 build checks the plugin contracts' public API.
+	-->
+	<ItemGroup Condition="'$(IsNetStandard)' == 'true'">
+		<Compile Remove="Plugins/**" />
+	</ItemGroup>
+	<PropertyGroup Condition="'$(IsNetStandard)' == 'true'">
+		<NoWarn>$(NoWarn);RS0017</NoWarn>
+	</PropertyGroup>
+
+</Project>

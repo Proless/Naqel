@@ -11,8 +11,8 @@ namespace Naqel;
 /// What an unfinished transfer had already written, so a later run can continue it, even in another process.
 /// </summary>
 /// <remarks>
-/// Get one from <see cref="TransferOperation.GetCheckpoint"/>, save it with <see cref="Serialize"/>, and continue with
-/// <see cref="TransferBuilder.ResumeFrom"/>. The checkpoint only counts bytes the target is known to have kept, so it
+/// Get one from <c>TransferOperation.GetCheckpoint</c>, save it with <see cref="Serialize"/>, and continue with
+/// <c>TransferBuilder.ResumeFrom</c>. The checkpoint only counts bytes the target is known to have kept, so it
 /// may be a little behind; resuming re-sends those bytes. If the source is different content, the content changed since,
 /// or the target lost its partial data, the transfer starts over instead.
 /// </remarks>

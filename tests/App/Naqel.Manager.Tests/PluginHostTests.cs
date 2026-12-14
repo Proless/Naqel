@@ -2,6 +2,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using Naqel.Files;
 using Naqel.Plugins;
+using Naqel.Streams;
 
 namespace Naqel.Manager.Tests;
 
@@ -43,9 +44,9 @@ public sealed class PluginHostTests : IAsyncDisposable
         var directory = Path.Combine(Plugins, folder);
         Directory.CreateDirectory(directory);
         File.Copy(TestPlugin, Path.Combine(directory, "Naqel.TestPlugin.dll"));
-        // A careless package carries its own copies of the contracts; Naqel must use its own anyway
-        File.Copy(typeof(ISourceResolver).Assembly.Location, Path.Combine(directory, "Naqel.Core.dll"));
-        File.Copy(typeof(INaqelPlugin).Assembly.Location, Path.Combine(directory, "Naqel.Plugins.dll"));
+        // A plugin brings its own Naqel.Core, and a careless one its own copy of the contracts, which Naqel ignores
+        File.Copy(typeof(StreamSource).Assembly.Location, Path.Combine(directory, "Naqel.Core.dll"));
+        File.Copy(typeof(INaqelPlugin).Assembly.Location, Path.Combine(directory, "Naqel.Abstractions.dll"));
         var manifest = new PluginManifest { Id = id, Name = "Test plugin", Version = "1.0.0", Contract = contract, Assembly = assembly };
         File.WriteAllText(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.Serialize(manifest));
         return directory;
@@ -105,6 +106,8 @@ public sealed class PluginHostTests : IAsyncDisposable
         // Its own context, but the contracts are Naqel's: the resolver is the ISourceResolver Naqel knows
         Assert.NotSame(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(resolver.GetType().Assembly));
         Assert.Same(typeof(ISourceResolver).Assembly, resolver.GetType().GetInterface(nameof(ISourceResolver))!.Assembly);
+        // and Naqel.Core, which it used to read the greeting, is the plugin's own copy
+        Assert.Contains(AssemblyLoadContext.GetLoadContext(resolver.GetType().Assembly)!.Assemblies, assembly => assembly.GetName().Name == "Naqel.Core");
         Assert.Equal("hello", File.ReadAllText(Path.Combine(_temp, "out", "world.txt")));
         var events = Path.Combine(Data, "Naqel.TestPlugin", "events.txt");
         await EventuallyAsync(() => ReadShared(events).Contains("Completed", StringComparison.Ordinal));

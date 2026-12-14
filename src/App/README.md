@@ -1,10 +1,9 @@
 # App
 
-The core of the Naqel app, shared by the desktop app and the server, below their UIs.
+The core of the Naqel app, shared by the desktop app and the server, below their UIs. The plugin contracts aren't here: they're in [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions), the only assembly the app shares with its plugins.
 
 | Project | What |
 |---|---|
-| `Naqel.Plugins` | The plugin contracts: registering, the engine contract, hooks, accounts, asking the user, settings as data |
 | `Naqel.Manager` | The job manager and queue, Naqel's own engine over the libraries, storage locations, the plugin host and catalog |
 | `Naqel.Contracts` | `INaqel`: every operation and event the UIs use, with the data they carry, and `NaqelJson` |
 | `Naqel.Application` | `NaqelApp`: the contracts in-process, on the manager, the plugins and the database, in one data folder |
@@ -12,7 +11,7 @@ The core of the Naqel app, shared by the desktop app and the server, below their
 | `Naqel.Client` | `NaqelClient`: the contracts over a Naqel Server's REST API and events |
 
 ```
-Naqel.Contracts ◄── Naqel.Application ──► Naqel.Data ──► Naqel.Manager ──► Naqel.Plugins ──► Naqel.Core
+Naqel.Contracts ◄── Naqel.Application ──► Naqel.Data ──► Naqel.Manager ──► Naqel.Core ──► Naqel.Abstractions
        ▲
 Naqel.Client (over the API)
 ```

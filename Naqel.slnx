@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/" />
   <Folder Name="/src/Libraries/">
+    <Project Path="src/Libraries/Naqel.Abstractions/Naqel.Abstractions.csproj" />
     <Project Path="src/Libraries/Naqel.Core/Naqel.Core.csproj" />
     <Project Path="src/Libraries/Naqel.Http/Naqel.Http.csproj" />
   </Folder>
@@ -10,7 +11,6 @@
     <Project Path="src/App/Naqel.Contracts/Naqel.Contracts.csproj" />
     <Project Path="src/App/Naqel.Data/Naqel.Data.csproj" />
     <Project Path="src/App/Naqel.Manager/Naqel.Manager.csproj" />
-    <Project Path="src/App/Naqel.Plugins/Naqel.Plugins.csproj" />
   </Folder>
   <Folder Name="/src/Desktop/">
     <Project Path="src/Desktop/Naqel.Desktop/Naqel.Desktop.csproj" />

@@ -8,6 +8,10 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\Naqel.Abstractions\Naqel.Abstractions.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<InternalsVisibleTo Include="Naqel.Core.Tests" />
 	</ItemGroup>
 

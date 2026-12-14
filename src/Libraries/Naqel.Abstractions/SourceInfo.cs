@@ -37,7 +37,7 @@ public sealed record SourceInfo
 
     /// <summary>
     /// The most connections that may read the content at once, such as 1 for a file host's free account, or
-    /// <c>null</c> for no limit. The engine uses the smaller of this and <see cref="TransferOptions.MaxConnections"/>.
+    /// <c>null</c> for no limit. The engine uses the smaller of this and <c>TransferOptions.MaxConnections</c>.
     /// </summary>
     public int? MaxConnections
     {
@@ -86,7 +86,7 @@ public sealed record SourceInfo
 
     /// <summary>
     /// The hash the source reports for the content, such as HTTP's <c>Repr-Digest</c>. The engine verifies it when
-    /// that costs nothing extra; <see cref="TransferOptions.ExpectedChecksum"/> asks for a verification in any case.
+    /// that costs nothing extra; <c>TransferOptions.ExpectedChecksum</c> asks for a verification in any case.
     /// </summary>
     public Checksum? Checksum { get; init; }
 

@@ -1,6 +1,6 @@
 # Plugins
 
-The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, hooks or account providers to the app, through the contracts in [`Naqel.Plugins`](../App/Naqel.Plugins).
+The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds, engines, hooks or account providers to the app, through the contracts in [`Naqel.Abstractions`](../Libraries/Naqel.Abstractions) (namespace `Naqel.Plugins`), the only part of Naqel it shares with the app; any library it uses, `Naqel.Core` included, it carries in its package.
 
 | Plugin | What |
 |---|---|
@@ -25,7 +25,7 @@ A plugin is a .NET 10 class library with:
 
 - a class implementing `INaqelPlugin`, whose `Register` adds what it offers to the `IPluginRegistry`;
 - `naqel-plugin.json`: its id, name, version, main assembly, and the plugin contract version it's built for;
-- a package tagged `naqel-plugin` and `naqel-contract-1`, with the manifest at its root and every assembly it needs, except `Naqel.Core` and `Naqel.Plugins`, in `plugin/`;
+- a package tagged `naqel-plugin` and `naqel-contract-2`, with the manifest at its root and every assembly it needs, except `Naqel.Abstractions`, in `plugin/`;
 - optionally, its translations into other languages than English: `locales/<language>.json`, packed into `plugin/locales/`, ICU MessageFormat nested by name, with keys from its ids, such as `settings.<key>.title` and `.description`, `facts.<key>.title`, `engines.<name>.title` and `description`. Anything without a translation shows in its English.
 
-`Naqel.Http.Plugin`'s project shows how to pack that layout. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelplugins) describes loading, ordering, settings and trust.
+`Naqel.Http.Plugin`'s project shows how to pack that layout. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelabstractions) describes loading, ordering, settings and trust.

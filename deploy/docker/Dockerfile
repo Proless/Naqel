@@ -27,9 +27,9 @@ COPY src/Directory.Build.props src/
 COPY src/Libraries/Directory.Build.props src/Libraries/README.md src/Libraries/
 COPY src/Plugins/Directory.Build.props src/Plugins/
 COPY src/Libraries/Compat/ src/Libraries/Compat/
+COPY src/Libraries/Naqel.Abstractions/*.csproj src/Libraries/Naqel.Abstractions/
 COPY src/Libraries/Naqel.Core/*.csproj src/Libraries/Naqel.Core/
 COPY src/Libraries/Naqel.Http/*.csproj src/Libraries/Naqel.Http/
-COPY src/App/Naqel.Plugins/*.csproj src/App/Naqel.Plugins/
 COPY src/App/Naqel.Manager/*.csproj src/App/Naqel.Manager/
 COPY src/App/Naqel.Contracts/*.csproj src/App/Naqel.Contracts/
 COPY src/App/Naqel.Data/*.csproj src/App/Naqel.Data/

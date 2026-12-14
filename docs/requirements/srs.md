@@ -69,7 +69,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 |---|---|
 | **The user** | One person, with one setup, on a desktop or managing a server: adds links, follows and controls downloads, sets up where files go, plugins, accounts and settings. There are no other users or roles. |
 | **Integrator** | Scripts and apps using the server's REST API, with an API key. |
-| **Plugin author** | Writes plugins against `Naqel.Plugins`, packs them for the catalog. |
+| **Plugin author** | Writes plugins against `Naqel.Abstractions`, packs them for the catalog. |
 | **Library user** | A .NET developer using `Naqel.Core` and `Naqel.Http` without the app. |
 
 ### 2.3 Operating environment
@@ -253,8 +253,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | REST API | The contracts over HTTP, JSON as `NaqelJson` writes it | `/api/v1`, `/api/info`, described at `/api/openapi/v1.json`, checked in as `src/Server/Naqel.Web/openapi/naqel.json` |
 | Events | The contracts' events as a SignalR stream | `/api/v1/events`, method `Subscribe` |
 | Access | Signing in, the password and API keys | `/api/v1/auth` |
-| Plugin contract | `INaqelPlugin`, `IPluginRegistry` and the contracts a plugin implements; contract version `PluginContract.Version` | `src/App/Naqel.Plugins` |
-| Plugin packages | NuGet packages tagged `naqel-plugin` and `naqel-contract-N`, a manifest at the root, assemblies in `plugin/` | [libraries](../architecture/app.md#65-plugins-in-naqelplugins) |
+| Plugin contract | `INaqelPlugin`, `IPluginRegistry` and the contracts a plugin implements; contract version `PluginContract.Version` | `src/Libraries/Naqel.Abstractions` (`Plugins/`) |
+| Plugin packages | NuGet packages tagged `naqel-plugin` and `naqel-contract-N`, a manifest at the root, assemblies in `plugin/` | [libraries](../architecture/app.md#65-plugins-in-naqelabstractions) |
 | Libraries | `Naqel.Core` and `Naqel.Http` on NuGet, their public API listed in `PublicAPI.*.txt` | `src/Libraries` |
 | Data folder | `naqel.db`, `plugins`, `plugin-data`, `keys`; on the server also `server-access.json`, `server-keys` | [deployment](../guides/deployment.md) |
 | Operating system | Tray, notifications, autostart, link handlers, one instance per data folder | `src/Desktop/Naqel.Desktop/Integration` |

@@ -13,7 +13,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\Naqel.Plugins\Naqel.Plugins.csproj" />
+		<ProjectReference Include="..\..\Libraries\Naqel.Core\Naqel.Core.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

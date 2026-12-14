@@ -92,7 +92,7 @@ public enum TransferSide
 /// retrying can help; protocol packages derive from it to add their own details, such as an HTTP status code.
 /// </summary>
 /// <remarks>
-/// An exception is never changed after it's thrown. When a transfer fails, <see cref="TransferOperation.RunAsync"/>
+/// An exception is never changed after it's thrown. When a transfer fails, <c>TransferOperation.RunAsync</c>
 /// throws a <see cref="TransferFailedException"/> that wraps the failure.
 /// </remarks>
 public class TransferException : Exception
@@ -139,7 +139,7 @@ public class TransferException : Exception
 }
 
 /// <summary>
-/// A transfer failed. <see cref="TransferOperation.RunAsync"/> throws it for every failure, so it's the one type to
+/// A transfer failed. <c>TransferOperation.RunAsync</c> throws it for every failure, so it's the one type to
 /// catch; <see cref="Error"/> holds the failure itself, for example a protocol's own exception type.
 /// </summary>
 /// <remarks>
