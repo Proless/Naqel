@@ -9,7 +9,7 @@ namespace Naqel.Plugins;
 public sealed record JobError(TransferErrorKind Kind, string Message, bool IsTransient)
 {
     /// <summary>
-    /// Its message's key in the catalogs of the plugin whose engine ran the job (ADR-0028), which the UIs word in their
+    /// Its message's key in the catalogs of the plugin whose engine ran the job, which the UIs word in their
     /// language; <see cref="Message"/> is its English, shown where a language has none. <c>null</c> shows the English
     /// everywhere.
     /// </summary>

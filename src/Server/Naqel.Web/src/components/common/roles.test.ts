@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Buttons are AppButtons, by their role, and dialogs AppDialogs, by their size (ADR-0026), so the same role looks the
+// Buttons are AppButtons, by their role, and dialogs AppDialogs, by their size, so the same role looks the
 // same everywhere and a design can draw it once. Nuxt UI's own are drawn only inside those two, and for toggles in a
 // group, which a role doesn't describe.
 const src = join(__dirname, '../..')

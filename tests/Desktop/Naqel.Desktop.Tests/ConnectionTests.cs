@@ -8,7 +8,7 @@ using Naqel.Desktop.Connections;
 namespace Naqel.Desktop.Tests;
 
 /// <summary>
-/// The servers the app connects to (ADR-0020): kept in the data folder, their keys apart, added after checking they
+/// The servers the app connects to: kept in the data folder, their keys apart, added after checking they
 /// answer as a Naqel Server it can manage, opened with a link the key gets, and forgotten here and there.
 /// </summary>
 public sealed class ConnectionTests : IAsyncLifetime

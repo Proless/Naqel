@@ -9,7 +9,7 @@ namespace Naqel.Desktop;
 ///   Naqel [&lt;link&gt; ...] [--data &lt;folder&gt;] [--minimized]
 /// Links on the command line open in the window for adding links. The data folder defaults to Naqel's folder in the
 /// user's local application data. With --minimized, as when Naqel starts with the system, only the tray icon shows.
-/// The window shows the web UI, the same as the server's (ADR-0018).
+/// The window shows the web UI, the same as the server's.
 /// When Naqel already runs on the data folder, it gets the links and shows its window, and this start ends.
 /// </summary>
 internal static class Program

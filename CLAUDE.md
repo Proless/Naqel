@@ -2,7 +2,7 @@
 
 Naqel (ناقل, "carrier") is a download and upload manager with two implementations that share all their logic: a desktop app, complete on its own, that can also act as a Naqel Server's UI; and the server, the same app as a self-hosted service with a REST API and a web UI. Both are for one user with one setup, and build on .NET libraries (`Naqel.Core`, `Naqel.Http`) anyone can use on their own. The apps run on Windows and Linux; a later Android app will manage the server. Apple's platforms aren't supported, so don't add code for them.
 
-One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the desktop app's ([ADR-0018](docs/adr/0018-one-web-ui-for-desktop-and-server.md), [ADR-0019](docs/adr/0019-nuxt-ui-for-the-web-ui.md)); build UI features there only. What's built and what's next: the phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases) and the status column of [docs/requirements/srs.md](docs/requirements/srs.md). Why things are the way they are: [docs/adr](docs/adr/README.md).
+One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the desktop app's; build UI features there only. What's built and what's next: the phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases) and the status column of [docs/requirements/srs.md](docs/requirements/srs.md).
 
 ## Where things are
 
@@ -17,7 +17,7 @@ One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the de
 | `samples` | `Naqel.Samples` (the libraries), `Naqel.ConsoleHost` (the app from the console) |
 | `build` | `dotnet.sh` (the SDK in Docker), `sdk.Dockerfile`, `Sync-PublicApi.ps1`, `check-links.py` |
 | `deploy/docker` | The server's `Dockerfile`, `compose.yaml`, `smoke-test.sh`, `e2e-web.sh` |
-| `docs` | `requirements/srs.md`, `adr/`, `architecture/` (`app.md`, `libraries.md`), `guides/` (development, testing, deployment, releasing), `glossary.md` (the words the UIs use) |
+| `docs` | `requirements/srs.md`, `architecture/` (`app.md`, `libraries.md`), `guides/` (development, testing, deployment, releasing), `glossary.md` (the words the UIs use) |
 
 Each area has a `README.md` for people and a `CLAUDE.md` with its own rules, which applies when working there: read it before changing code in that area.
 
@@ -42,11 +42,11 @@ Every other command is in [development](docs/guides/development.md) and [testing
 ## How to work
 
 - **One phase, or one topic, at a time, with tests.** Explain the change and wait for review before moving on.
-- **Pull requests, always** ([ADR-0016](docs/adr/0016-pull-requests-by-convention.md)): branch from `main` (or from the open branch it builds on), commit, push the branch, and open a pull request with `gh api repos/Proless/Naqel/pulls -f title=… -f head=<branch> -f base=main -F body=@<file>`, its body following `.github/pull_request_template.md` and ending with the Claude Code footer. Never push to `main`. Only `gh api` works here, not `gh pr`. The user reviews and merges; don't merge.
+- **Pull requests, always:** branch from `main` (or from the open branch it builds on), commit, push the branch, and open a pull request with `gh api repos/Proless/Naqel/pulls -f title=… -f head=<branch> -f base=main -F body=@<file>`, its body following `.github/pull_request_template.md` and ending with the Claude Code footer. Never push to `main`. Only `gh api` works here, not `gh pr`. The user reviews and merges; don't merge.
 - **Commits:** the repository is public. Use the repo-local identity (`61435433+Proless@users.noreply.github.com`) and no AI attribution or co-author lines. One commit per topic, each building and passing on its own. Don't push, tag or publish unless asked.
-- **What a change needs** is the checklist in [CONTRIBUTING.md](CONTRIBUTING.md#what-every-change-needs): no warnings, tests proven able to fail, contracts and generated files current, docs current (area README and CLAUDE.md, guides, architecture, SRS status, an ADR for a decision, `CHANGELOG.md` for the libraries), no secrets.
+- **What a change needs** is the checklist in [CONTRIBUTING.md](CONTRIBUTING.md#what-every-change-needs): no warnings, tests proven able to fail, contracts and generated files current, docs current (area README and CLAUDE.md, guides, architecture, SRS status, `CHANGELOG.md` for the libraries), no secrets.
 - **No backward compatibility until the first public release:** Naqel is still in development, with no users to keep working. Don't keep old code, functions, addresses or settings alongside their replacements, and don't add redirects, fallbacks or migrations for older versions: change every caller, the tests and the docs together, and remove what's replaced. The releases so far, such as `0.1.0-preview`, are for testing only, not the first public release. This holds until the user says which release is the first public one; from then on, NFR-CMP-01 and NFR-CMP-03 apply.
-- **Decisions are the user's:** ask before choosing a framework, a dependency, a layout or anything an ADR would record, and record what's decided.
+- **Decisions are the user's:** ask before choosing a framework, a dependency, a layout or anything else costly to undo.
 - **CI** builds and tests on Linux and Windows and checks the Docker image (`.github/workflows/ci.yml`); after pushing, check the run with `gh api`. Races and platform behaviour often show only on Linux: reproduce them with `NAQEL_DOCKER_ARGS="--cpus=2" build/dotnet.sh test …` in a loop before fixing.
 - **Line endings:** the repository stores LF. On Windows, files are checked out as CRLF, and the Write tool and `sed -i` produce LF, so normalize new or edited files there: `perl -pi -e 's/(?<!\r)\n/\r\n/' <files>`. On Linux, files stay LF; a shell script with CRLF doesn't run.
 

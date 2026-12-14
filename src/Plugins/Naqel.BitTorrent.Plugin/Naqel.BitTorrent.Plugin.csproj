@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<!--
-		BitTorrent for the Naqel app, as a plugin: an engine on MonoTorrent (ADR-0014, ADR-0023). Its build output, with
+		BitTorrent for the Naqel app, as a plugin: an engine on MonoTorrent. Its build output, with
 		the manifest and MonoTorrent's assemblies, is a plugin folder the host loads; its package, made with
 		-p:PackPlugins=true, is what the plugin catalog installs: the manifest at the root and the assemblies in plugin/,
 		without Naqel.Core and Naqel.Plugins, which Naqel brings itself.
@@ -29,7 +29,7 @@
 
 	<ItemGroup>
 		<None Include="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" />
-		<!-- Its words in other languages than English (ADR-0028), beside the manifest -->
+		<!-- Its words in other languages than English, beside the manifest -->
 		<None Update="locales/*.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 

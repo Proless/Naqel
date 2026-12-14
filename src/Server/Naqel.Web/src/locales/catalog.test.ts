@@ -7,7 +7,7 @@ import { jobFilters } from '../lib/jobs'
 import { supportedLanguages } from '../i18n'
 import en from './en.json'
 
-// The catalogs (ADR-0027): every key the UI uses is in English, every English one is used, every message is ICU
+// The catalogs: every key the UI uses is in English, every English one is used, every message is ICU
 // MessageFormat with the same arguments in every language, and the English follows the glossary's words.
 const src = join(__dirname, '..')
 const repository = join(src, '../../../..')
@@ -112,7 +112,7 @@ describe('the catalogs', () => {
     }
   })
 
-  it("parse as ICU in the plugins that come with Naqel, whose catalogs the server serves (ADR-0028)", () => {
+  it("parse as ICU in the plugins that come with Naqel, whose catalogs the server serves", () => {
     const plugins = join(repository, 'src/Plugins')
     const catalogs = readdirSync(plugins, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())

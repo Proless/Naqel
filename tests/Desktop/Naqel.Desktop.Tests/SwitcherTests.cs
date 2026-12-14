@@ -6,7 +6,7 @@ using Naqel.Desktop.Connections;
 namespace Naqel.Desktop.Tests;
 
 /// <summary>
-/// Which Naqel the window shows (ADR-0020): this computer's or a server's, the one shown last when the app starts, and
+/// Which Naqel the window shows: this computer's or a server's, the one shown last when the app starts, and
 /// why a server can't be shown, with what the user can do; and the switcher, the servers' panel and the window saying
 /// so, headless.
 /// </summary>

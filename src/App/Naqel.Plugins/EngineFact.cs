@@ -2,9 +2,9 @@ namespace Naqel.Plugins;
 
 /// <summary>
 /// Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
-/// UIs show as they show everything else (ADR-0024): its kind says how its value reads, so sizes and rates read the
+/// UIs show as they show everything else: its kind says how its value reads, so sizes and rates read the
 /// same everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as
-/// <c>facts.&lt;key&gt;.title</c> and <c>facts.&lt;key&gt;.values.&lt;text&gt;</c> (ADR-0028).
+/// <c>facts.&lt;key&gt;.title</c> and <c>facts.&lt;key&gt;.values.&lt;text&gt;</c>.
 /// </summary>
 /// <param name="Key">Its stable name, such as <c>peers</c></param>
 /// <param name="Title">What it is, to show, such as <c>Peers</c></param>

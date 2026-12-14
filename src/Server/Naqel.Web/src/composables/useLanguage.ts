@@ -6,7 +6,7 @@ import { useSettings } from '../stores/settings'
 const browserLanguages = () => (typeof navigator === 'undefined' ? [] : [...navigator.languages])
 
 /**
- * The UI's language (ADR-0027): Naqel's `language` setting, the same in every browser and the desktop app's window, or
+ * The UI's language: Naqel's `language` setting, the same in every browser and the desktop app's window, or
  * the browser's when none is selected; until the settings arrive, the language stored in this browser. Setting it saves
  * the settings, and the UI switches when their event arrives.
  */

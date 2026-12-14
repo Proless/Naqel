@@ -6,7 +6,7 @@ import { i18n } from '../i18n'
 import { pluginMessages } from '../i18n/plugins'
 
 /**
- * The plugins' translations into the UI's language (ADR-0028), which `translatePlugin` reads: loaded once connected,
+ * The plugins' translations into the UI's language, which `translatePlugin` reads: loaded once connected,
  * again when the plugins change, and whenever the language does. English needs none, as the plugins send it.
  */
 export const usePluginMessages = defineStore('pluginMessages', () => {

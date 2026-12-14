@@ -26,7 +26,7 @@ public sealed record InteractionRequest(InteractionKind Kind, string Title)
     public string? JobId { get; init; }
 
     /// <summary>
-    /// Its message's key in the plugin's catalogs (ADR-0028), whose <c>&lt;key&gt;.title</c> and <c>&lt;key&gt;.message</c>
+    /// Its message's key in the plugin's catalogs, whose <c>&lt;key&gt;.title</c> and <c>&lt;key&gt;.message</c>
     /// the UIs show in their language; <see cref="Title"/> and <see cref="Message"/> are its English, shown where a
     /// language has none. <c>null</c> shows the English everywhere.
     /// </summary>

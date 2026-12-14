@@ -6,7 +6,7 @@ using Naqel.Server.Access;
 namespace Naqel.Server.Tests;
 
 /// <summary>
-/// The server's errors carry their message's key (ADR-0027), which the web UI words from its catalogs'
+/// The server's errors carry their message's key, which the web UI words from its catalogs'
 /// <c>server.&lt;key&gt;</c>: every key is there, with the same English the server says.
 /// </summary>
 public sealed class ErrorMessagesTests

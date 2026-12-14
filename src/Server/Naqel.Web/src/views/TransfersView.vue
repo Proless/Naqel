@@ -32,7 +32,7 @@ const server = useServer()
 const toast = useToast()
 const { t } = useI18n()
 
-// One engine's transfers, on its page (ADR-0024), with what it says about itself; an engine that isn't there leads to
+// One engine's transfers, on its page, with what it says about itself; an engine that isn't there leads to
 // every transfer
 const engines = useEngines()
 const engineName = computed(() => (typeof route.params.engine === 'string' ? route.params.engine : null))

@@ -8,7 +8,7 @@ import { useServer } from '../stores/server'
 import { useTransfers } from '../stores/transfers'
 
 /**
- * The side bar's sections, in groups (9d): the transfers, with a page for each engine below them (ADR-0024), and
+ * The side bar's sections, in groups (9d): the transfers, with a page for each engine below them, and
  * managing the places they use, the plugins, the accounts and, on a server, who may use it; and at its foot the
  * settings and what Naqel is. Counts are the transfers under way.
  */

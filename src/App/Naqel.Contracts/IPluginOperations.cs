@@ -61,7 +61,7 @@ public interface IPluginOperations
     Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The loaded plugins' translations into a language, for the UIs to translate what the plugins say (ADR-0028):
+    /// The loaded plugins' translations into a language, for the UIs to translate what the plugins say:
     /// each plugin's catalog for it, by plugin id, its messages by key, such as <c>settings.port.title</c>. A plugin
     /// without one isn't there, and shows in its English.
     /// </summary>

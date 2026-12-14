@@ -7,7 +7,7 @@ namespace Naqel.Desktop.Connections;
 /// <summary>
 /// The keys in the desktop's keyring on Linux, through the Secret Service over D-Bus (GNOME Keyring, KWallet): each an
 /// item of the default collection, found by Naqel's attributes, its data folder and the connection's id, and labelled
-/// for the user. A locked keyring asks the user to unlock it, as the system does (ADR-0020).
+/// for the user. A locked keyring asks the user to unlock it, as the system does.
 /// </summary>
 internal sealed class SecretServiceKeyStore : IKeyStore, IDisposable
 {

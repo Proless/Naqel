@@ -1,7 +1,7 @@
 /*
- * The Kufic ledger (ADR-0025): parchment and lapis ink, one copper accent, a lapis side bar with a girih pattern, and
+ * The Kufic ledger: parchment and lapis ink, one copper accent, a lapis side bar with a girih pattern, and
  * status colours only for status. Its values for every token of the design contract (src/designs/contract.ts), in
- * light and in dark (ADR-0026).
+ * light and in dark.
  */
 :root[data-design='kufic'] {
   /* Paper: the page is parchment, what's raised on it (sheets, dialogs) a lighter leaf */

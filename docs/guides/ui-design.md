@@ -6,9 +6,9 @@ Modern UI guidelines for the Naqel web app (Vue 3). The goal is an interface tha
 
 ## How Naqel applies these guidelines
 
-The guidelines and the mockup above are where the web UI's design started; the web UI follows their rules as closely as the app allows ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)), with a look of its own, the *Kufic ledger* ([ADR-0025](../adr/0025-kufic-ledger-look-for-the-web-ui.md)), in place of their sample values. Where it differs, and why:
+The guidelines and the mockup above are where the web UI's design started; the web UI follows their rules as closely as the app allows, with a look of its own, the *Kufic ledger*, in place of their sample values. Where it differs, and why:
 
-- **Tokens** follow the design contract ([ADR-0026](../adr/0026-designs-for-the-web-ui.md)), named by role rather than the guidelines' names below. In `src/Server/Naqel.Web/src`:
+- **Tokens** follow the design contract, named by role rather than the guidelines' names below. In `src/Server/Naqel.Web/src`:
   - `designs/contract.ts` names the tokens every design gives values to: colours for light and for dark (surfaces, text, the accent, a list's rule and gutter, the side bar's `--color-nav-…`, the ornaments' colours, status), shadows, fonts by use (`--font-heading`, `--font-body`, `--font-numeric`) and their letter spacing, radius, the ornament's tile and the markers' shape, and motion.
   - `designs/<id>/tokens.css` has a design's values, under `:root[data-design='<id>']` and its `.dark`; `designs/contract.test.ts` fails when one is missing, misspelt, or not set again for dark.
   - `styles/tokens.css` has what every design shares: the type scale, spacing, layers, layout, lines and the sizes of small things.
@@ -16,7 +16,7 @@ The guidelines and the mockup above are where the web UI's design started; the w
   - The Kufic ledger's values (`designs/kufic`): parchment pages and lighter sheets, lapis ink, one copper accent, and status colours apart from it (malachite, ochre, carmine, lapis blue), every pair at AA contrast or better. In dark, raised surfaces are lighter than the page.
   - Plain's values (`designs/plain`): neutral greys, one blue accent, the system's own fonts, a side bar as light as the page in light, no ornaments and round markers, every pair at AA contrast or better; it has no stylesheet or parts of its own, so it shows every part as it is by default.
   - The design is `data-design` on `<html>`, and dark the class `dark` on it, both set by `composables/useAppearance.ts` from Naqel's settings (`design` and `scheme`), and before they arrive from what the browser showed last (`naqel-appearance`), which `index.html` reads before anything draws. *Settings* has the choice; the header's switch sets light or dark.
-- **Components** are Nuxt UI's ([ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)) rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled. Buttons are chosen by role (`AppButton`: primary, secondary, quiet, danger, danger-quiet, link) and dialogs by size (`AppDialog`: small for a question or a confirmation, large for a form, wide for a catalog), as §4.1's variants are, so the same role looks the same everywhere.
+- **Components** are Nuxt UI's rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled. Buttons are chosen by role (`AppButton`: primary, secondary, quiet, danger, danger-quiet, link) and dialogs by size (`AppDialog`: small for a question or a confirmation, large for a form, wide for a catalog), as §4.1's variants are, so the same role looks the same everywhere.
 - **The layout** is Nuxt UI's dashboard, as a ledger:
   - **The side bar** (the Kufic ledger's spine): lapis, in both themes, with the wordmark at its top and a girih pattern at its foot. The version is in About.
   - **The header** (its running head): a thin bar above the page with what's running and the connection.
@@ -270,7 +270,7 @@ Make touch targets at least 40×40px (44px on mobile).
 
 ### Right to left
 
-In a language written right to left, such as Arabic, the whole layout mirrors (`<html dir="rtl">`, set with the language, ADR-0027): the side bar on the right, a row's number at its right, progress filling from the right, a side panel opening on the left.
+In a language written right to left, such as Arabic, the whole layout mirrors (`<html dir="rtl">`, set with the language): the side bar on the right, a row's number at its right, progress filling from the right, a side panel opening on the left.
 
 - **Sides are the start and the end of a line,** never left and right: `margin-inline-start`, `padding-inline`, `inset-inline-end`, `border-inline-start`, `text-align: start`. Stylelint fails on `margin-left`, `left`, `text-align: right` and the like in a component. A design's own drawing that CSS can't turn (a gradient's direction, a background's position) gets a rule under `:root[data-design='<id>'][dir='rtl']`.
 - **A Nuxt UI component that takes a side** takes it from the language's direction: a slideover opens at the end (`side` by `useLanguage().dir`), the toasts at the bottom end.

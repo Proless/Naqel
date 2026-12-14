@@ -406,7 +406,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
                 return new FileStorage(settings["root"]);
             }));
         var naqel = await StartAsync(builtIns: vault);
-        // Each kind says whose catalogs word it (ADR-0028): Naqel's own folder none
+        // Each kind says whose catalogs word it: Naqel's own folder none
         Assert.Equal([(NaqelApp.FolderKind, null), ("vault", "test.vault")], (await naqel.Locations.ListKindsAsync(Token)).Select(kind => (kind.Kind, kind.PluginId)).Order());
         var added = await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault")
         {
@@ -490,7 +490,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         var signingIn = naqel.Accounts.SignInAsync("cloud", Token);
         var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.Kind == InteractionKind.OpenUrl, "the sign-in page was offered");
-        // Worded from the catalogs of the plugin whose service it signs in to (ADR-0028)
+        // Worded from the catalogs of the plugin whose service it signs in to
         Assert.Equal("test.cloud", asked.Interaction.PluginId);
         Assert.Equal("test.cloud", Assert.Single(await naqel.Interactions.ListAsync(Token)).PluginId);
         await naqel.Interactions.AnswerAsync(asked.Interaction.Id, new InteractionAnswer("code-alice"), Token);

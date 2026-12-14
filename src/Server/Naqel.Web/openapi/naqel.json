@@ -1330,7 +1330,7 @@
             "description": "Its value, for FactKind.Text."
           }
         },
-        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else (ADR-0024): its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;` (ADR-0028)."
+        "description": "Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the\nUIs show as they show everything else: its kind says how its value reads, so sizes and rates read the\nsame everywhere. Its title, and a text's value, are English: the plugin's catalogs word them as\n`facts.&lt;key&gt;.title` and `facts.&lt;key&gt;.values.&lt;text&gt;`."
       },
       "EngineInfo": {
         "required": [
@@ -1363,7 +1363,7 @@
             "items": {
               "$ref": "#/components/schemas/EngineFact"
             },
-            "description": "What it has to say about itself now, such as its port (ADR-0024)."
+            "description": "What it has to say about itself now, such as its port."
           }
         },
         "description": "An engine, as a UI shows it."
@@ -1424,7 +1424,7 @@
               "null",
               "string"
             ],
-            "description": "The id of the plugin whose catalogs word it (ADR-0028): for a question about a job, the plugin of the job's\nengine; for one while signing in, the plugin of the service. `null` where neither is known."
+            "description": "The id of the plugin whose catalogs word it: for a question about a job, the plugin of the job's\nengine; for one while signing in, the plugin of the service. `null` where neither is known."
           }
         },
         "description": "A question waiting for the user's answer."
@@ -1500,7 +1500,7 @@
               "null",
               "string"
             ],
-            "description": "Its message's key in the plugin's catalogs (ADR-0028), whose `&lt;key&gt;.title` and `&lt;key&gt;.message`\nthe UIs show in their language; string InteractionRequest.Title and string? InteractionRequest.Message are its English, shown where a\nlanguage has none. `null` shows the English everywhere."
+            "description": "Its message's key in the plugin's catalogs, whose `&lt;key&gt;.title` and `&lt;key&gt;.message`\nthe UIs show in their language; string InteractionRequest.Title and string? InteractionRequest.Message are its English, shown where a\nlanguage has none. `null` shows the English everywhere."
           },
           "arguments": {
             "type": "object",
@@ -1543,7 +1543,7 @@
               "null",
               "string"
             ],
-            "description": "Its message's key in the catalogs of the plugin whose engine ran the job (ADR-0028), which the UIs word in their\nlanguage; string JobError.Message is its English, shown where a language has none. `null` shows the English\neverywhere."
+            "description": "Its message's key in the catalogs of the plugin whose engine ran the job, which the UIs word in their\nlanguage; string JobError.Message is its English, shown where a language has none. `null` shows the English\neverywhere."
           },
           "arguments": {
             "type": "object",
@@ -1789,7 +1789,7 @@
             "items": {
               "$ref": "#/components/schemas/EngineFact"
             },
-            "description": "What the engine has to say about the job, such as a torrent's peers and ratio (ADR-0024); empty unless it says\nsomething."
+            "description": "What the engine has to say about the job, such as a torrent's peers and ratio; empty unless it says\nsomething."
           }
         },
         "description": "What an engine says about one of its jobs at a moment."
@@ -2183,7 +2183,7 @@
               "null",
               "string"
             ],
-            "description": "The id of the plugin it comes from, whose catalogs word it (ADR-0028)."
+            "description": "The id of the plugin it comes from, whose catalogs word it."
           }
         },
         "description": "A service accounts can be signed in to."
@@ -2234,7 +2234,7 @@
             "description": "Whether it needs a value before it's used, such as a location's folder."
           }
         },
-        "description": "One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description\nare English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind\nof storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description` (ADR-0028)."
+        "description": "One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description\nare English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind\nof storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description`."
       },
       "SettingKind": {
         "enum": [
@@ -2340,7 +2340,7 @@
               "null",
               "string"
             ],
-            "description": "The id of the plugin it comes from, whose catalogs word it (ADR-0028), or `null` for Naqel's own."
+            "description": "The id of the plugin it comes from, whose catalogs word it, or `null` for Naqel's own."
           }
         },
         "description": "A kind of storage a location can be."

@@ -6,7 +6,7 @@ namespace Naqel.Desktop.Host;
 
 /// <summary>
 /// What the app does with a Naqel itself while the web UI shows it: this computer's, or a server's through
-/// <c>Naqel.Client</c> (ADR-0020). It tells the user through the system when a download finishes or fails, or a plugin
+/// <c>Naqel.Client</c>. It tells the user through the system when a download finishes or fails, or a plugin
 /// asks something, and pauses or resumes everything from the tray. The web UI tells the user itself while they look at
 /// it, so <paramref name="notify"/> decides whether the system is needed. A lost connection to a server is tried again,
 /// waiting longer each time.

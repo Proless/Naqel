@@ -190,7 +190,7 @@ public sealed class PluginCatalog
     }
 
     /// <summary>
-    /// Installs the plugins that come with Naqel, from a folder of their packages, as it starts (ADR-0022): each the
+    /// Installs the plugins that come with Naqel, from a folder of their packages, as it starts: each the
     /// catalog hasn't offered before, and a newer version of one installed in an older version. One the user removed
     /// isn't installed again. The changes are staged, to be carried out before the plugins load.
     /// </summary>

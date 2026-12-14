@@ -5,7 +5,7 @@ import { screenshots, servers, settled, showIn } from './servers'
 test.use({ baseURL: servers.open })
 
 // The list is the server's own route, answered here with a row in every state, so they can be seen side by side, in
-// every design and both schemes (ADR-0026)
+// every design and both schemes
 const looks = (['kufic', 'plain'] as const).flatMap((design) => (['light', 'dark'] as const).map((theme) => [design, theme] as const))
 for (const [design, theme] of looks) {
   test(`a row in every state, in ${design}, ${theme}`, async ({ page }) => {

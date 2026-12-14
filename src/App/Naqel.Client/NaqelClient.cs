@@ -140,7 +140,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
 
     /// <summary>
     /// A link that signs a browser in to the server once, within a minute, and goes on to its web UI: for an app with an
-    /// API key to open its window with, so the key never reaches the page (ADR-0020). On a server without a password,
+    /// API key to open its window with, so the key never reaches the page. On a server without a password,
     /// it goes straight on.
     /// </summary>
     /// <exception cref="NaqelException">The client has no valid API key for a server with a password

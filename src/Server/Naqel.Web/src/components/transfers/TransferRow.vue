@@ -46,11 +46,11 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { dir } = useLanguage()
 const name = computed(() => jobName(props.job))
-// What its engine says about it, such as a torrent's peers, after what it's doing (ADR-0024)
+// What its engine says about it, such as a torrent's peers, after what it's doing
 const engines = useEngines()
 const pluginId = computed(() => engines.pluginOf(props.job.engine))
 const facts = computed(() => factsLine(props.job.progress.facts, pluginId.value))
-// Why it failed, in the words of the plugin whose engine ran it, where they name it (ADR-0028)
+// Why it failed, in the words of the plugin whose engine ran it, where they name it
 const failure = computed(() =>
   props.job.error ? translatePluginMessage(pluginId.value, props.job.error.key, props.job.error.message, props.job.error.arguments) : t('transfers.row.failedWithoutWhy'),
 )

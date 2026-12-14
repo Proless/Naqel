@@ -6,7 +6,7 @@ import { NaqelError } from '../../api/client'
 import { useLanguage } from '../../composables/useLanguage'
 import { languages, supportedLanguages } from '../../i18n'
 
-// The language Naqel speaks (ADR-0027): one of Naqel's settings, so the choice shows in every browser and the desktop
+// The language Naqel speaks: one of Naqel's settings, so the choice shows in every browser and the desktop
 // app's window; or the browser's. Each language is named in its own words, so it can be found whatever is supportedLanguages now.
 const { t } = useI18n()
 const toast = useToast()

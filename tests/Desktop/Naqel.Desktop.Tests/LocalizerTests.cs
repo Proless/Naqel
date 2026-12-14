@@ -24,7 +24,7 @@ internal static class TestCulture
 public sealed class LocalizerCollection;
 
 /// <summary>
-/// The desktop app's localization (ADR-0027, ADR-0028): every message in English, Arabic and German with the same
+/// The desktop app's localization: every message in English, Arabic and German with the same
 /// arguments, every key the code uses present in the catalogs and every catalog key used, and language selection.
 /// </summary>
 [Collection(nameof(LocalizerTests))]

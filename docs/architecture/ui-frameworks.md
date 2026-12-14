@@ -1,9 +1,9 @@
 # Evaluating the UI frameworks
 
 - **Date:** 2026-12-01
-- **Status:** decided on 2026-12-01: option A and Nuxt UI, accepted as [ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md) and [ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md)
+- **Status:** decided on 2026-12-01: option A and Nuxt UI
 
-Naqel has two UIs today: the desktop app's, native with Avalonia 12, Semi.Avalonia and Ursa over the view models in `Naqel.Presentation` ([ADR-0008](../adr/0008-avalonia-desktop-with-framework-free-view-models.md)), and the server's web UI, Vue with components of its own on Reka UI ([ADR-0017](../adr/0017-own-components-on-reka-ui-with-design-tokens.md)). [ADR-0004](../adr/0004-one-app-two-implementations.md) shares all logic below the UIs but writes the UIs twice, and an Android app (phase 15) would be a third.
+Naqel has two UIs today: the desktop app's, native with Avalonia 12, Semi.Avalonia and Ursa over the view models in `Naqel.Presentation`, and the server's web UI, Vue with components of its own on Reka UI. The plan shares all logic below the UIs but writes the UIs twice, and an Android app (phase 15) would be a third.
 
 This re-evaluates both, weighed as decided: **one UI for both apps** first, then **less code to maintain**, then **ecosystem and longevity**. How closely each can follow [the design guidelines](../guides/ui-design.md) and how native the desktop feels weren't asked to weigh, and are noted only where they decide something.
 
@@ -53,7 +53,7 @@ The same as A, with the desktop's shell in Rust (Tauri) or Node (Electron) and N
 
 ### F. Keep two UIs
 
-What ADR-0004 and ADR-0008 chose: native on the desktop, web on the server. Every feature is built twice from here, three times with an Android app. It's the only option that keeps a native desktop UI; it does nothing for the criteria weighed most.
+What the plan chose: native on the desktop, web on the server. Every feature is built twice from here, three times with an Android app. It's the only option that keeps a native desktop UI; it does nothing for the criteria weighed most.
 
 ## Weighed
 
@@ -66,15 +66,15 @@ What ADR-0004 and ADR-0008 chose: native on the desktop, web on the server. Ever
 | E. Tauri or Electron | desktop, server, Android | as A, plus a second language | high | two processes, two languages |
 | F. Two UIs | no | the most | high | everything twice |
 
-**Recommendation: A**, recorded as [ADR-0018](../adr/0018-one-web-ui-for-desktop-and-server.md) (Proposed). It's the only option that gives one UI on every target without a heavy browser download, deletes the most code, and builds on the most widely used parts. Its main risk, WebKitGTK on Linux, is known, has workarounds, and affects only the desktop app on Linux.
+**Recommendation: A.** It's the only option that gives one UI on every target without a heavy browser download, deletes the most code, and builds on the most widely used parts. Its main risk, WebKitGTK on Linux, is known, has workarounds, and affects only the desktop app on Linux.
 
 ## The web UI's components, if A is chosen
 
-With one UI carrying everything, its component library weighs more. ADR-0017 builds our own on Reka UI. For **less code**, **Nuxt UI v4** fits: MIT-licensed, free since v4 (its former Pro components included), over 110 accessible components on the same Reka UI, with Tailwind CSS v4, and usable in a plain Vue and Vite app without Nuxt. It has what 7b, 7c and the guidelines need and we'd otherwise build: tables, forms and selects, a command palette, toasts, dashboard layouts with a side bar, slide-overs for details. Its theme is CSS variables, which our tokens map onto. Recorded as [ADR-0019](../adr/0019-nuxt-ui-for-the-web-ui.md) (Proposed), superseding ADR-0017's own library. The alternatives: shadcn-vue (components copied into the repo, on Reka UI and Tailwind: less dependency, but the code is ours again), and PrimeVue in unstyled mode (larger, its own primitives).
+With one UI carrying everything, its component library weighs more. Today we build our own on Reka UI. For **less code**, **Nuxt UI v4** fits: MIT-licensed, free since v4 (its former Pro components included), over 110 accessible components on the same Reka UI, with Tailwind CSS v4, and usable in a plain Vue and Vite app without Nuxt. It has what 7b, 7c and the guidelines need and we'd otherwise build: tables, forms and selects, a command palette, toasts, dashboard layouts with a side bar, slide-overs for details. Its theme is CSS variables, which our tokens map onto. It would replace our own library. The alternatives: shadcn-vue (components copied into the repo, on Reka UI and Tailwind: less dependency, but the code is ours again), and PrimeVue in unstyled mode (larger, its own primitives).
 
 ## If A is chosen: the way there
 
-1. **Web UI first:** build 7b and 7c in the web UI (on Nuxt UI, if ADR-0019 is accepted), reaching the desktop's features: adding links, actions, details with files and parts, questions, locations, plugins, accounts, settings.
+1. **Web UI first:** build 7b and 7c in the web UI (on Nuxt UI, if chosen), reaching the desktop's features: adding links, actions, details with files and parts, questions, locations, plugins, accounts, settings.
 2. **The desktop host:** the desktop app serves `Naqel.Server`'s API and events on the loopback address, with local files allowed, a random port and a key only its window gets, and only `127.0.0.1` accepted as the host.
 3. **The window:** an Avalonia window with `Avalonia.Controls.WebView` showing the web UI; the bridge for picking folders and for links from a second start; the tray, notifications (from the host's own subscription to the events), autostart and link handling as they are.
 4. **Remove** `Naqel.Presentation`, the Avalonia views and their tests; the desktop's tests become the host's and the bridge's, while the UI's are the browser tests.

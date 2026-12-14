@@ -15,7 +15,7 @@ internal sealed class ErrorHandler(IProblemDetailsService problems) : IException
     /// <summary>The problem details' extension that holds the <see cref="NaqelErrorCode"/>.</summary>
     public const string CodeKey = "code";
 
-    /// <summary>The message's key in the UI's catalogs, and its arguments, where it has them (ADR-0027).</summary>
+    /// <summary>The message's key in the UI's catalogs, and its arguments, where it has them.</summary>
     public const string MessageKey = "key";
 
     /// <summary>The values the message names, by their names in it.</summary>

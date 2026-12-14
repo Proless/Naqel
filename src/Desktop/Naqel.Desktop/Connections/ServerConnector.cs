@@ -27,7 +27,7 @@ internal sealed class ConnectionException(ConnectionProblem problem, string mess
 }
 
 /// <summary>
-/// Adds, opens and forgets the servers the app connects to (ADR-0020): adding one checks it answers as a Naqel Server
+/// Adds, opens and forgets the servers the app connects to: adding one checks it answers as a Naqel Server
 /// this app can manage, and for one with a password makes an API key with it, keeping only the key; opening one asks
 /// it, with the key, for a link that signs the window in once; forgetting one removes its key there too.
 /// </summary>

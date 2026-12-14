@@ -4,8 +4,7 @@ using Naqel.Contracts;
 namespace Naqel.Server.Access;
 
 /// <summary>
-/// The English message templates of the server's own errors, about its password, keys and sign-in links, by key
-/// (ADR-0027), like the app's: the web UI translates each from its catalogs' <c>server.&lt;key&gt;</c>, which
+/// The English message templates of the server's own errors, about its password, keys and sign-in links, by key, like the app's: the web UI translates each from its catalogs' <c>server.&lt;key&gt;</c>, which
 /// <c>ErrorMessagesTests</c> keeps identical to these in English. Plain arguments only.
 /// </summary>
 internal static class AccessErrors

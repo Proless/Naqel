@@ -7,7 +7,7 @@ using Naqel.Server.Access;
 namespace Naqel.Server;
 
 /// <summary>
-/// The server's API and events, and the web UI, as the desktop app serves them to its window (ADR-0018): on the
+/// The server's API and events, and the web UI, as the desktop app serves them to its window: on the
 /// loopback address, at a port the system picks, with only <c>127.0.0.1</c> taken as the host, and only for whoever
 /// opens a sign-in link the app hands out. Local files are the app's to allow, as its Naqel does.
 /// </summary>

@@ -21,12 +21,12 @@ public interface ITransferEngine : IAsyncDisposable
 
     /// <summary>
     /// The engine's name, to show, such as <c>BitTorrent</c>; its <see cref="Name"/> unless it says another. Its English:
-    /// the plugin's catalogs word it as <c>engines.&lt;name&gt;.title</c> (ADR-0028).
+    /// the plugin's catalogs word it as <c>engines.&lt;name&gt;.title</c>.
     /// </summary>
     string Title => Name;
 
     /// <summary>
-    /// What the engine has to say about itself now, such as its port or how fast it uploads (ADR-0024); asked a few
+    /// What the engine has to say about itself now, such as its port or how fast it uploads; asked a few
     /// times a second, so it's quick and short. Empty unless it says something.
     /// </summary>
     IReadOnlyList<EngineFact> Facts => [];

@@ -9,7 +9,7 @@ using Naqel.Plugins;
 namespace Naqel.Desktop.Tests;
 
 /// <summary>
-/// The Naqels the app follows itself (ADR-0020): this computer's always and the server shown, whose notifications
+/// The Naqels the app follows itself: this computer's always and the server shown, whose notifications
 /// carry its name, the tray acting on the one shown, links handed to a server's own page, and a lost connection to a
 /// server tried again.
 /// </summary>

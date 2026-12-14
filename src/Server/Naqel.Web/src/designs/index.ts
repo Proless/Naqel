@@ -3,7 +3,7 @@ import { kufic } from './kufic'
 import { plain } from './plain'
 
 /**
- * The parts a design may draw itself, where its stylesheet can't (ADR-0026); every part has a default, which a design
+ * The parts a design may draw itself, where its stylesheet can't; every part has a default, which a design
  * without its own uses. Each takes the props of its default.
  */
 export interface DesignParts {
@@ -11,7 +11,7 @@ export interface DesignParts {
   wordmark: Component
 }
 
-/** A design the web UI can be drawn in (ADR-0026), in light and dark. */
+/** A design the web UI can be drawn in, in light and dark. */
 export interface Design {
   /** Its folder's name, and data-design on <html> while it's shown; its name and a few words on it are the catalogs'
    * designs.<id>.name and .description */

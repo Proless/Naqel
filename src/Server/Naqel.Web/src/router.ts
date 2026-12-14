@@ -14,7 +14,7 @@ import { useServer } from './stores/server'
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/transfers' },
   { path: '/sign-in', name: 'sign-in', component: SignInView, meta: { bare: true, title: 'nav.signIn' } },
-  // Every engine's transfers, or one engine's (ADR-0024); what's shown is in the query: ?state=, ?direction=, ?location=,
+  // Every engine's transfers, or one engine's; what's shown is in the query: ?state=, ?direction=, ?location=,
   // and links to add as ?add=
   { path: '/transfers/:engine?', name: 'transfers', component: TransfersView, meta: { title: 'nav.transfers', group: 'nav.main' } },
   { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'nav.locations', group: 'nav.management' } },

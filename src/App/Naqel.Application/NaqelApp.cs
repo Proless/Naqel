@@ -365,7 +365,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             PluginId = PluginIdOf(registrations => registrations.Engines.Contains(engine))
         })];
 
-    // The plugin that registered something, whose catalogs word what it says (ADR-0028); null for Naqel's own
+    // The plugin that registered something, whose catalogs word what it says; null for Naqel's own
     internal string? PluginIdOf(Func<PluginRegistrations, bool> registered) =>
         PluginSet.Plugins.FirstOrDefault(plugin => registered(plugin.Registrations))?.Manifest.Id is { } id && id != BuiltInId ? id : null;
 

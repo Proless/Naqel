@@ -5,7 +5,7 @@ import { pluginMessages, translatePlugin, translatePluginMessage, translateSetti
 const fsi = '⁨'
 const pdi = '⁩'
 
-// ADR-0028: what a plugin says, from its catalog in the UI's language, else Naqel's own messages for what's built in,
+// What a plugin says, from its catalog in the UI's language, else Naqel's own messages for what's built in,
 // else the English it sent
 describe("the plugins' translations", () => {
   afterEach(() => {

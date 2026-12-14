@@ -6,7 +6,7 @@ using Naqel.Desktop.Localization;
 namespace Naqel.Desktop.Connections;
 
 /// <summary>
-/// The switcher in the window's title bar (ADR-0020): it names the Naqel shown, and its menu switches to this computer
+/// The switcher in the window's title bar: it names the Naqel shown, and its menu switches to this computer
 /// or one of the servers, adds a server, or opens the servers to change them.
 /// </summary>
 internal sealed class SwitcherButton : Button

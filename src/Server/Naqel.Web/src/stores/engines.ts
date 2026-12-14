@@ -9,7 +9,7 @@ export type EngineInfo = Complete<components['schemas']['EngineInfo']>
 
 /**
  * The engines that run jobs (10d): listed once connected, as the side bar shows a page for each, again when the events
- * say they changed, and their facts kept up to date from the events next to the jobs' progress (ADR-0024).
+ * say they changed, and their facts kept up to date from the events next to the jobs' progress.
  */
 export const useEngines = defineStore('engines', () => {
   const all = ref<EngineInfo[]>([])

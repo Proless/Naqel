@@ -3,7 +3,7 @@ namespace Naqel.Plugins;
 /// <summary>
 /// One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description
 /// are English: the plugin's catalogs word them as <c>settings.&lt;key&gt;.title</c> and <c>.description</c>, or for a kind
-/// of storage's, <c>storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title</c> and <c>.description</c> (ADR-0028).
+/// of storage's, <c>storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title</c> and <c>.description</c>.
 /// </summary>
 /// <param name="Key">The setting's stable key, such as <c>userAgent</c></param>
 /// <param name="Title">Its name, to show</param>

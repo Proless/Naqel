@@ -7,7 +7,7 @@ using Naqel.Plugins;
 namespace Naqel.BitTorrent.Plugin;
 
 /// <summary>
-/// BitTorrent on MonoTorrent (ADR-0023): <c>magnet:</c> links, and <c>.torrent</c> files on this computer or in a folder
+/// BitTorrent on MonoTorrent: <c>magnet:</c> links, and <c>.torrent</c> files on this computer or in a folder
 /// location, saved into folder locations only, as BitTorrent reads and writes its files at random. A job is one torrent,
 /// whose id is its info hash; it seeds after its content is complete, until it has uploaded its share, then completes.
 /// </summary>

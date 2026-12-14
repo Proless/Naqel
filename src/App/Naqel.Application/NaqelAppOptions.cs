@@ -32,14 +32,14 @@ public sealed class NaqelAppOptions
 
     /// <summary>
     /// A folder of plugin packages that comes with the host, such as <c>plugins</c> next to the app: installed as Naqel
-    /// starts, each once, and a newer version of one still installed, and the catalog's first source (ADR-0022).
+    /// starts, each once, and a newer version of one still installed, and the catalog's first source.
     /// <c>null</c> for none.
     /// </summary>
     public string? BundledPlugins { get; init; }
 
     /// <summary>
     /// A folder made a storage location named <c>downloads</c> on the first start, and where downloads go unless told
-    /// otherwise, such as the system's Downloads folder (ADR-0022). Made once: removed, it stays removed. <c>null</c>
+    /// otherwise, such as the system's Downloads folder. Made once: removed, it stays removed. <c>null</c>
     /// for none.
     /// </summary>
     public string? DefaultLocation { get; init; }

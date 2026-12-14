@@ -1,7 +1,7 @@
 namespace Naqel.Desktop.Connections;
 
 /// <summary>
-/// Where the app keeps the API keys of the servers it connects to, by their connection's id (ADR-0020).
+/// Where the app keeps the API keys of the servers it connects to, by their connection's id.
 /// </summary>
 internal interface IKeyStore
 {

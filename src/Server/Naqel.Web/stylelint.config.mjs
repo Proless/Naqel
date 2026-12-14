@@ -1,13 +1,12 @@
-// Components draw only with tokens (ADR-0026): a colour, a length or a duration written in one is an error. The values
+// Components draw only with tokens: a colour, a length or a duration written in one is an error. The values
 // live in src/styles/tokens.css, shared by every design, and in each design's folder, which this doesn't check. And
-// they draw with the sides of a line, its start and its end, which turn with its direction, not left and right
-// (ADR-0027).
+// they draw with the sides of a line, its start and its end, which turn with its direction, not left and right.
 /** @type {import('stylelint').Config} */
 export default {
   ignoreFiles: ['src/styles/tokens.css', 'src/designs/**'],
   overrides: [{ files: ['**/*.vue'], customSyntax: 'postcss-html' }],
   rules: {
-    // Right to left as well as left to right (ADR-0027): sides are the start and the end of a line, never left or right
+    // Right to left as well as left to right: sides are the start and the end of a line, never left or right
     'property-disallowed-list': ['/^(margin|padding|border)-(left|right)/', 'left', 'right', '/^border-(top|bottom)-(left|right)-radius$/'],
     // Vue's :global() makes the whole selector global and drops what follows it: `:global(.a) .b` is `.a`. A scoped
     // style needs no :global() for an ancestor, as `.a .b` puts the scope on .b only

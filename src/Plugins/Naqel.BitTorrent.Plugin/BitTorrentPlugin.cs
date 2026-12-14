@@ -4,7 +4,7 @@ using Naqel.Plugins;
 namespace Naqel.BitTorrent.Plugin;
 
 /// <summary>
-/// BitTorrent for the Naqel app (ADR-0023): an engine on MonoTorrent for <c>magnet:</c> links and <c>.torrent</c> files,
+/// BitTorrent for the Naqel app: an engine on MonoTorrent for <c>magnet:</c> links and <c>.torrent</c> files,
 /// saving into folder locations, seeding until a ratio, with DHT, port forwarding and local peer discovery, each a
 /// setting.
 /// </summary>

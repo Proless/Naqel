@@ -27,7 +27,7 @@ describe("an engine's facts", () => {
     expect(factsLine(undefined, null)).toBe('')
   })
 
-  it("are in their plugin's translation where it has one, and in its English where not (ADR-0028)", () => {
+  it("are in their plugin's translation where it has one, and in its English where not", () => {
     pluginMessages.value = { torrents: { 'facts.Seeds.title': 'Seeds!', 'facts.State.values.Off': 'Not on' } }
     try {
       const facts = [fact('Count', 4, 'Seeds'), fact('Count', 12, 'Peers')]

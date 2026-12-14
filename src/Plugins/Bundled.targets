@@ -1,7 +1,7 @@
 <Project>
 
 	<!--
-		The plugins that come with Naqel (ADR-0022), for the hosts that bring them: the desktop app and the server import
+		The plugins that come with Naqel, for the hosts that bring them: the desktop app and the server import
 		this. Each plugin is built first, then packed into plugins/ next to the host, which installs them as it starts;
 		publishing copies them along.
 	-->
