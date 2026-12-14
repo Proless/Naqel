@@ -47,8 +47,8 @@ public sealed class HttpPluginTests : IDisposable
         // The contract from Naqel.Abstractions' build targets, the rest from the project's own properties
         Assert.Equal(Fakes.PluginPackages.Current, manifest.AbstractionsVersion);
         Assert.Equal(("Naqel.Plugin.Http", "HTTP", "Proless"), (manifest.Id, manifest.Name, manifest.Authors));
-        // Its version is the one every project under src has, as Naqel.Manager has it
-        Assert.StartsWith(typeof(PluginHost).Assembly.GetName().Version!.ToString(3), manifest.Version, StringComparison.Ordinal);
+        // Its version is its own, as its assembly has it
+        Assert.StartsWith(System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(Output, manifest.Assembly)).Version!.ToString(3), manifest.Version, StringComparison.Ordinal);
         Assert.Equal("Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.", manifest.Description);
         Assert.True(File.Exists(Path.Combine(Output, manifest.Assembly)));
     }

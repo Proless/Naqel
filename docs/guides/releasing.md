@@ -1,6 +1,17 @@
 # Releasing
 
-Each part has its own version: the app's (the server and the desktop app) in `src/Directory.Build.props`, which also holds the shared suffix (`VersionSuffix`), the libraries' (`Naqel.Core`, `Naqel.Http`) in `src/Libraries/Directory.Build.props`, and `Naqel.Abstractions`' and each plugin's in its project. Until CI releases each on its own, a release is the app's: pushing a tag `v<version>`, the app's version, which the libraries' must match for now, makes CI build, test and publish the packages, `Naqel.Abstractions` at its own version, to nuget.org, and the server's Docker image to GitHub's container registry as `ghcr.io/proless/naqel`, for linux/amd64 and linux/arm64.
+Each part of Naqel has its own version and is released on its own, by its own tag, only when it changed:
+
+| Part | Version in | Tag | Publishes |
+|---|---|---|---|
+| The app | `src/Directory.Build.props` | `v<version>` | the server's Docker image to `ghcr.io/proless/naqel`, for linux/amd64 and linux/arm64 |
+| The libraries | `src/Libraries/Directory.Build.props` | `libraries/v<version>` | `Naqel.Core` and `Naqel.Http` to nuget.org |
+| The plugin contracts | `src/Libraries/Naqel.Abstractions/Naqel.Abstractions.csproj` | `abstractions/v<version>` | `Naqel.Abstractions` to nuget.org |
+| A plugin | its project, such as `src/Plugins/Naqel.Plugin.Http/Naqel.Plugin.Http.csproj` | `plugins/<name>/v<version>`, such as `plugins/http/v0.2.0-preview` | the plugin to nuget.org, where the app's catalog finds it |
+
+The suffix, such as `preview`, is everyone's: `VersionSuffix` in `src/Directory.Build.props`. `build/release.py` knows the parts: `check` fails, in CI too, when a part changed since its last release but its version wasn't raised above it, so a release never publishes a version that's out already; `pending` lists the parts with changes since their release; `packages <tag>` says what a tag publishes, after checking it against the part's version. A part's changes are its projects' folders and those of the projects they reference, as their packages carry them: the HTTP plugin changes with `Naqel.Http`. The app changes with anything in `src` or `deploy/docker`, as it brings everything.
+
+`Naqel.Abstractions` follows semantic versioning, which plugins depend on: a change that breaks a plugin, or a library built on the contracts, raises the major version, and plugins have to be rebuilt and released for it; an addition raises the minor one, and plugins built before go on working. Release `Naqel.Abstractions` before the libraries or plugins that need its new version, and the app with them.
 
 ## Once
 
@@ -9,21 +20,22 @@ Each part has its own version: the app's (the server and the desktop app) in `sr
 ## Each release
 
 1. Check that `main` is green in CI, on Linux and Windows.
-2. Run the soak test on both runtimes (.NET Framework only on Windows) and check that it reports no wrong results:
+2. For the libraries, run the soak test on both runtimes (.NET Framework only on Windows) and check that it reports no wrong results:
 
    ```bash
    dotnet run --project tests/Libraries/Naqel.Soak -c Release -f net10.0 -- --minutes 10
    dotnet run --project tests/Libraries/Naqel.Soak -c Release -f net48 -- --minutes 10
    ```
 
-3. Raise the version of each part that changed (`Naqel.Abstractions` by semantic versioning: the major version for a change that breaks plugins), and give its section in `CHANGELOG.md` the release date. While releases are previews, which aren't tagged `latest`, put the version in the image's name in `deploy/docker/compose.yaml`, `README.md` and `docs/guides/deployment.md`.
-4. Move every line of each project's `PublicAPI.Unshipped.txt` into its `PublicAPI.Shipped.txt`, below the `#nullable enable` line, so later changes to that API show up as changes.
-5. Commit, push `main`, then tag and push the tag:
+3. See what's to release with `python3 build/release.py pending`; each part's version was raised with its first change after its release. Give the libraries' and `Naqel.Abstractions`' sections in `CHANGELOG.md` the release date. While releases are previews, which aren't tagged `latest`, put the app's version in the image's name in `deploy/docker/compose.yaml`, `README.md` and `docs/guides/deployment.md`.
+4. For each part released with a public API list (the libraries and `Naqel.Abstractions`), move every line of its project's `PublicAPI.Unshipped.txt` into its `PublicAPI.Shipped.txt`, below the `#nullable enable` line, so later changes to that API show up as changes.
+5. Commit, push `main`, then tag each part to release and push its tag, the contracts first:
 
    ```bash
-   git tag v0.1.0-preview
-   git push origin v0.1.0-preview
+   git tag abstractions/v1.0.0-preview && git push origin abstractions/v1.0.0-preview
+   git tag plugins/http/v0.1.3-preview && git push origin plugins/http/v0.1.3-preview
+   git tag v0.1.4-preview && git push origin v0.1.4-preview
    ```
 
-6. CI checks that the tag matches the package version, then publishes. Packages on nuget.org can be unlisted but never deleted, so a broken release is fixed with a new version.
-7. The image is tagged with the version, such as `0.1.0-preview`, and also `latest` unless the version is a prerelease. After the first release, check on the repository's Packages page that `naqel` is public and linked to the repository; the image's source label links it, so it takes the repository's visibility.
+6. For each tag, CI builds and tests everything, checks that the tag matches its part's version, and publishes that part only. Packages on nuget.org can be unlisted but never deleted, and publishing a version nuget.org has already fails, so a broken release is fixed with a new version.
+7. The app's image is tagged with the version, such as `0.1.0-preview`, and also `latest` unless the version is a prerelease. After the first release, check on the repository's Packages page that `naqel` is public and linked to the repository; the image's source label links it, so it takes the repository's visibility.

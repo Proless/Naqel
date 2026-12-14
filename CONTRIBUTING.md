@@ -28,6 +28,7 @@ A pull request is ready when:
 - [ ] **It's in the right place:** behaviour below the UIs, never in a UI alone; local I/O without dependencies in `Naqel.Core`, every remote protocol or service in its own package or plugin; no code for Apple's platforms.
 - [ ] **Its contracts are up to date:** the public API lists (`pwsh build/Sync-PublicApi.ps1`), and for the server's API the OpenAPI description and the web UI's generated types (`npm run generate`).
 - [ ] **Its docs are up to date:** the area's `README.md` and `CLAUDE.md`, the guides for changed commands, the architecture docs for a changed design, the [SRS](docs/requirements/srs.md) for new requirements or a changed status, and [CHANGELOG.md](CHANGELOG.md) for changes to the libraries' packages.
+- [ ] **Its versions are raised:** a part that changed since its release has a newer version than that release (`python3 build/release.py check`, which CI runs).
 - [ ] **It's safe:** no secrets in code, logs or tests' output; secrets kept encrypted or hashed; nothing sent anywhere without the user asking.
 - [ ] **UI changes are shown:** screenshots from the headless window tests or the browser tests; what can't be tested headless, such as the title bar's dragging, tried by hand on Windows and Linux.
 
