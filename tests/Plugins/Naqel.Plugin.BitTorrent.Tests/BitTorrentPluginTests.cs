@@ -5,7 +5,7 @@ using Naqel.Manager;
 using Naqel.Plugins;
 using Naqel.Storage;
 
-namespace Naqel.BitTorrent.Plugin.Tests;
+namespace Naqel.Plugin.BitTorrent.Tests;
 
 /// <summary>
 /// The BitTorrent plugin: loaded from its build output as the host loads it, and its engine under a real
@@ -59,7 +59,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
         Assert.Equal(PluginContract.Version, manifest.Contract);
-        Assert.Equal("Naqel.BitTorrent.Plugin", manifest.Id);
+        Assert.Equal("Naqel.Plugin.BitTorrent", manifest.Id);
         Assert.True(File.Exists(Path.Combine(Output, manifest.Assembly)));
         Assert.True(File.Exists(Path.Combine(Output, "MonoTorrent.Client.dll")));
     }
@@ -79,7 +79,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
 
         Assert.Empty(set.Failures);
-        var plugin = Assert.Single(set.Plugins, plugin => plugin.Manifest.Id == "Naqel.BitTorrent.Plugin");
+        var plugin = Assert.Single(set.Plugins, plugin => plugin.Manifest.Id == "Naqel.Plugin.BitTorrent");
         Assert.Equal(
             [BitTorrentPlugin.SeedRatioSetting, BitTorrentPlugin.PortSetting, BitTorrentPlugin.DhtSetting, BitTorrentPlugin.PortForwardingSetting, BitTorrentPlugin.LocalPeerDiscoverySetting],
             plugin.SettingDefinitions.Select(setting => setting.Key));

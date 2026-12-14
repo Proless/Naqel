@@ -6,7 +6,7 @@
 //   Naqel.ConsoleHost plugins remove <id> [--data <folder>]
 // The data folder (default ./naqel-data) keeps the database, the plugins and the keys for secrets, so jobs, storage
 // locations, settings and accounts survive from one run to the next. Files and folders work without plugins; HTTP
-// links need the HTTP plugin (Naqel.Http.Plugin), which the catalog installs from a feed, such as a folder holding
+// links need the HTTP plugin (Naqel.Plugin.Http), which the catalog installs from a feed, such as a folder holding
 // its package; --source makes the feed the catalog's source from then on. Installs and removals take effect on the
 // next run. Every link becomes a job; at most --jobs run at once (default 2), each over at most --connections
 // connections (default 4). The folder (default ./downloads) is the storage location "downloads", so the jobs save to

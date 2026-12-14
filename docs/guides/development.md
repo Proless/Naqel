@@ -74,7 +74,7 @@ npm run dev        # http://localhost:5173, with /api sent to the server; NAQEL_
 
 ```bash
 dotnet run --project samples/Naqel.ConsoleHost -- <links> --to ./downloads
-dotnet run --project samples/Naqel.ConsoleHost -- plugins install Naqel.Http.Plugin --source feed
+dotnet run --project samples/Naqel.ConsoleHost -- plugins install Naqel.Plugin.Http --source feed
 dotnet run --project samples/Naqel.Samples -- all
 ```
 
@@ -85,7 +85,7 @@ dotnet run --project samples/Naqel.Samples -- all
 The desktop app and the server bring the plugins in `src/Plugins`: building them packs each into `plugins` next to the app (`src/Plugins/Bundled.targets`), and their first start installs them. The desktop app also makes your Downloads folder its `downloads` location. To try another build of a plugin, pack it into a folder, add the folder as a plugin source in the settings, and install it from there; it loads at once. The console host brings none:
 
 ```bash
-dotnet pack src/Plugins/Naqel.Http.Plugin -c Release -p:PackPlugins=true -o feed
+dotnet pack src/Plugins/Naqel.Plugin.Http -c Release -p:PackPlugins=true -o feed
 ```
 
 ## Changing things

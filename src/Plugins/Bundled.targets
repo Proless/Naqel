@@ -6,8 +6,8 @@
 		publishing copies them along.
 	-->
 	<ItemGroup>
-		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Http.Plugin/Naqel.Http.Plugin.csproj" />
-		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.BitTorrent.Plugin/Naqel.BitTorrent.Plugin.csproj" />
+		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Http/Naqel.Plugin.Http.csproj" />
+		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.BitTorrent/Naqel.Plugin.BitTorrent.csproj" />
 		<!-- Built before the host, but not part of it: its assemblies reach the host only in its package -->
 		<ProjectReference Include="@(BundledPlugin)" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
 	</ItemGroup>

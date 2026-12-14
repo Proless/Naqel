@@ -18,7 +18,7 @@ const engines = [
   {
     name: 'bittorrent',
     title: 'BitTorrent',
-    pluginId: 'Naqel.BitTorrent.Plugin',
+    pluginId: 'Naqel.Plugin.BitTorrent',
     capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: true },
     facts: [
       { key: 'download', title: 'Downloading', kind: 'Rate', number: 3e6 },
@@ -89,7 +89,7 @@ test.describe('in German', () => {
     await expect(page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: /^Direkt/ })).toBeVisible()
 
     await page.goto('/plugins')
-    const bittorrent = page.getByTestId('plugins').locator('[data-plugin="Naqel.BitTorrent.Plugin"]')
+    const bittorrent = page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]')
     await expect(bittorrent).toContainText('Lädt Magnet-Links und Torrent-Dateien über BitTorrent herunter')
     await bittorrent.getByRole('button', { name: 'Einstellungen' }).click()
     const panel = page.getByTestId('plugin-settings')

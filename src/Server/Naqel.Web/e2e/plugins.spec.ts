@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { feedOnly, screenshots, servers, settled } from './servers'
 
-const http = 'Naqel.Http.Plugin'
+const http = 'Naqel.Plugin.Http'
 // A toast's title, not the copy its live region reads out
 const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', { hasText: text })
 
@@ -83,7 +83,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect(row).toHaveCount(0)
     // BitTorrent, which comes with Naqel too, stays
     await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(1)
-    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.BitTorrent.Plugin"]')).toBeVisible()
+    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]')).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
 
     await page.getByTestId('add-plugin').click()
@@ -106,7 +106,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
     const update = row.getByRole('button', { name: 'Update HTTP to 9.0.0' })
     await expect(update).toHaveText('Update to 9.0.0')
-    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.BitTorrent.Plugin"]').getByTestId('plugin-update')).toHaveCount(0)
+    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]').getByTestId('plugin-update')).toHaveCount(0)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugin-update.png` })
 

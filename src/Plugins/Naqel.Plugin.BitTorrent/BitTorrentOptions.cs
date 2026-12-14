@@ -1,7 +1,7 @@
 using System.Globalization;
 using Naqel.Plugins;
 
-namespace Naqel.BitTorrent.Plugin;
+namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// How the engine runs: the port, its network features, and how long finished torrents seed. Read from the plugin's

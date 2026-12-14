@@ -45,7 +45,7 @@ public sealed class HttpPluginTests : IDisposable
         var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
         Assert.Equal(PluginContract.Version, manifest.Contract);
-        Assert.Equal("Naqel.Http.Plugin", manifest.Id);
+        Assert.Equal("Naqel.Plugin.Http", manifest.Id);
         Assert.True(File.Exists(Path.Combine(Output, manifest.Assembly)));
     }
 
@@ -60,7 +60,7 @@ public sealed class HttpPluginTests : IDisposable
         var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
 
         Assert.Empty(set.Failures);
-        var http = set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Http.Plugin");
+        var http = set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Plugin.Http");
         Assert.StartsWith("Naqel.Http/", http.Settings.GetValue("userAgent"), StringComparison.Ordinal);
         Assert.Equal(["GreetingResolver", "HttpSourceResolver"], set.SourceResolvers.Select(resolver => resolver.GetType().Name));
         Assert.True(set.SourceResolvers[1].CanResolve(new Uri("https://example.com/file.zip")));
@@ -74,6 +74,6 @@ public sealed class HttpPluginTests : IDisposable
 
         var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
 
-        Fakes.PluginTranslationAssert.Complete(set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Http.Plugin"), ["ar", "de"]);
+        Fakes.PluginTranslationAssert.Complete(set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Plugin.Http"), ["ar", "de"]);
     }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { canSwitch, catalogQueryFor, packageAction, pluginBadge, restartNeeded, type PluginInfo, type PluginPackage } from './plugins'
 
 const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
-  id: 'Naqel.Http.Plugin',
+  id: 'Naqel.Plugin.Http',
   name: 'HTTP',
   version: '1.0.0',
   description: null,
@@ -17,7 +17,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   ...more,
 })
 const found = (version: string, compatible = true): PluginPackage => ({
-  id: 'naqel.http.plugin',
+  id: 'naqel.plugin.http',
   version,
   title: 'HTTP',
   description: null,
