@@ -6,7 +6,7 @@ import DesktopOptions from '../components/settings/DesktopOptions.vue'
 import TransferSettings from '../components/settings/TransferSettings.vue'
 import AppearanceSettings from '../components/settings/AppearanceSettings.vue'
 import LanguageSettings from '../components/settings/LanguageSettings.vue'
-import SettingsSection from '../components/settings/SettingsSection.vue'
+import PageSection from '../components/common/PageSection.vue'
 
 const { t } = useI18n()
 
@@ -18,18 +18,18 @@ const desktop = useDesktop()
 <template>
   <div class="page">
     <PageHeader :title="t('nav.settings')" />
-    <SettingsSection id="transfers" :title="t('settings.transfers.title')" :description="t('settings.transfers.description')">
+    <PageSection id="transfers" :title="t('settings.transfers.title')" :description="t('settings.transfers.description')">
       <TransferSettings />
-    </SettingsSection>
-    <SettingsSection id="appearance" :title="t('settings.appearance.title')" :description="t('settings.appearance.description')">
+    </PageSection>
+    <PageSection id="appearance" :title="t('settings.appearance.title')" :description="t('settings.appearance.description')">
       <AppearanceSettings />
-    </SettingsSection>
-    <SettingsSection id="language" :title="t('settings.language.title')" :description="t('settings.language.description')">
+    </PageSection>
+    <PageSection id="language" :title="t('settings.language.title')" :description="t('settings.language.description')">
       <LanguageSettings />
-    </SettingsSection>
-    <SettingsSection v-if="desktop.available" id="computer" :title="t('settings.computer.title')" :description="t('settings.computer.description')">
+    </PageSection>
+    <PageSection v-if="desktop.available" id="computer" :title="t('settings.computer.title')" :description="t('settings.computer.description')">
       <DesktopOptions />
-    </SettingsSection>
+    </PageSection>
   </div>
 </template>
 

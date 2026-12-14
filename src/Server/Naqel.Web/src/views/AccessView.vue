@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import ApiKeys from '../components/access/ApiKeys.vue'
 import PasswordSettings from '../components/access/PasswordSettings.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
-import SettingsSection from '../components/settings/SettingsSection.vue'
+import PageSection from '../components/common/PageSection.vue'
 
 const { t } = useI18n()
 
@@ -13,12 +13,12 @@ const { t } = useI18n()
 <template>
   <div class="page">
     <PageHeader :title="t('nav.access')" />
-    <SettingsSection id="password" :title="t('access.password.title')" :description="t('access.password.description')">
+    <PageSection id="password" :title="t('access.password.title')" :description="t('access.password.description')">
       <PasswordSettings />
-    </SettingsSection>
-    <SettingsSection id="keys" :title="t('access.keys.title')" :description="t('access.keys.description')">
+    </PageSection>
+    <PageSection id="keys" :title="t('access.keys.title')" :description="t('access.keys.description')">
       <ApiKeys />
-    </SettingsSection>
+    </PageSection>
   </div>
 </template>
 

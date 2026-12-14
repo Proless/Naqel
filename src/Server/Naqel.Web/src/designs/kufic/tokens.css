@@ -56,6 +56,8 @@
   --font-numeric: 'Martian Mono Variable', ui-monospace, Consolas, monospace;
   --font-numeric-stretch: 87.5%; /* Martian Mono a little narrower than its default */
   --font-heading-word-spacing: 0.2em; /* Reem Kufi's Latin space is narrow */
+  --font-section: var(--font-heading);
+  --font-section-word-spacing: var(--font-heading-word-spacing);
   --font-numeric-size: 0.92em; /* Martian Mono is large beside Readex Pro */
   --tracking-caps: 0.14em; /* small capitals: group labels, overlines */
   --tracking-heading: 0.005em;

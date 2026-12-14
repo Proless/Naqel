@@ -10,7 +10,7 @@ import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import PluginCatalog from '../components/plugins/PluginCatalog.vue'
 import PluginSources from '../components/settings/PluginSources.vue'
-import SettingsSection from '../components/settings/SettingsSection.vue'
+import PageSection from '../components/common/PageSection.vue'
 import PluginSettings from '../components/plugins/PluginSettings.vue'
 import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
@@ -147,9 +147,9 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
     <h2 class="heading heading--spaced">{{ t('plugins.catalog') }}</h2>
     <PluginCatalog />
 
-    <SettingsSection id="sources" :title="t('plugins.sources.title')" :description="t('plugins.sources.description')">
+    <PageSection id="sources" :title="t('plugins.sources.title')" :description="t('plugins.sources.description')">
       <PluginSources />
-    </SettingsSection>
+    </PageSection>
 
     <PluginSettings v-model:open="settingsOpen" :plugin="settingsOf" />
     <ConfirmDialog

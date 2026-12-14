@@ -65,7 +65,6 @@ watch(
   inset: 0;
 }
 .content {
-  counter-reset: chapter;
   width: 100%;
   max-width: var(--content-max-width);
   margin-inline: auto;
