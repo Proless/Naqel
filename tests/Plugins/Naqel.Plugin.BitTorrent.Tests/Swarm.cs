@@ -5,7 +5,7 @@ using System.Text;
 using MonoTorrent;
 using MonoTorrent.Client;
 
-namespace Naqel.BitTorrent.Plugin.Tests;
+namespace Naqel.Plugin.BitTorrent.Tests;
 
 /// <summary>
 /// A swarm of the tests' own on the loopback address: a file, a torrent of it announcing to a tracker of the tests'

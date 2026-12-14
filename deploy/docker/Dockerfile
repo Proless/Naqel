@@ -35,8 +35,8 @@ COPY src/App/Naqel.Contracts/*.csproj src/App/Naqel.Contracts/
 COPY src/App/Naqel.Data/*.csproj src/App/Naqel.Data/
 COPY src/App/Naqel.Application/*.csproj src/App/Naqel.Application/
 COPY src/Server/Naqel.Server/*.csproj src/Server/Naqel.Server/
-COPY src/Plugins/Naqel.Http.Plugin/*.csproj src/Plugins/Naqel.Http.Plugin/
-COPY src/Plugins/Naqel.BitTorrent.Plugin/*.csproj src/Plugins/Naqel.BitTorrent.Plugin/
+COPY src/Plugins/Naqel.Plugin.Http/*.csproj src/Plugins/Naqel.Plugin.Http/
+COPY src/Plugins/Naqel.Plugin.BitTorrent/*.csproj src/Plugins/Naqel.Plugin.BitTorrent/
 COPY src/Plugins/Bundled.targets src/Plugins/
 RUN case "$TARGETARCH" in arm64) echo linux-arm64 ;; *) echo linux-x64 ;; esac > /rid \
     && dotnet restore src/Server/Naqel.Server/Naqel.Server.csproj -r "$(cat /rid)"

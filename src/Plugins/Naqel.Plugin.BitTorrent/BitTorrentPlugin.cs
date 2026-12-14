@@ -1,7 +1,7 @@
 using System.Globalization;
 using Naqel.Plugins;
 
-namespace Naqel.BitTorrent.Plugin;
+namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// BitTorrent for the Naqel app: an engine on MonoTorrent for <c>magnet:</c> links and <c>.torrent</c> files,

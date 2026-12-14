@@ -4,7 +4,7 @@ using MonoTorrent;
 using MonoTorrent.Client;
 using Naqel.Plugins;
 
-namespace Naqel.BitTorrent.Plugin;
+namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// BitTorrent on MonoTorrent: <c>magnet:</c> links, and <c>.torrent</c> files on this computer or in a folder

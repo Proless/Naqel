@@ -52,8 +52,8 @@ api=(-sf -H "authorization: Bearer $key" -H 'content-type: application/json')
 echo "keeps others out, and made an API key"
 
 # The plugins that come with the image, as their ids and states
-plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if p["id"] in ("Naqel.Http.Plugin", "Naqel.BitTorrent.Plugin"))'; }
-loaded="[('Naqel.BitTorrent.Plugin', 'Loaded'), ('Naqel.Http.Plugin', 'Loaded')]"
+plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if p["id"] in ("Naqel.Plugin.Http", "Naqel.Plugin.BitTorrent"))'; }
+loaded="[('Naqel.Plugin.BitTorrent', 'Loaded'), ('Naqel.Plugin.Http', 'Loaded')]"
 status="$(plugins)"
 [ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded on the first start: $status"
 location="$(curl "${api[@]}" "$base/api/v1/locations" | json '[(l["name"], l["settings"]["path"]) for l in v]')"

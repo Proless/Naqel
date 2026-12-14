@@ -3,7 +3,7 @@ using MonoTorrent;
 using MonoTorrent.Client;
 using Naqel.Plugins;
 
-namespace Naqel.BitTorrent.Plugin;
+namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// One torrent as a job: what MonoTorrent's manager does becomes the job's snapshot, and once the content is complete

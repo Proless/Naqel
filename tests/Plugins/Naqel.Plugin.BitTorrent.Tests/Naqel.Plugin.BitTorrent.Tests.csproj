@@ -28,13 +28,13 @@
 		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
 		<!-- Naqel's own engine downloads a torrent file over HTTP, which BitTorrent takes over -->
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
-		<ProjectReference Include="..\..\..\src\Plugins\Naqel.BitTorrent.Plugin\Naqel.BitTorrent.Plugin.csproj" />
+		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.BitTorrent\Naqel.Plugin.BitTorrent.csproj" />
 	</ItemGroup>
 
 	<!-- The plugin's build output, as a folder the plugin host loads -->
 	<Target Name="CopyPlugin" AfterTargets="Build">
 		<ItemGroup>
-			<BitTorrentPluginFiles Include="..\..\..\src\Plugins\Naqel.BitTorrent.Plugin\bin\$(Configuration)\net10.0\**\*.*" />
+			<BitTorrentPluginFiles Include="..\..\..\src\Plugins\Naqel.Plugin.BitTorrent\bin\$(Configuration)\net10.0\**\*.*" />
 		</ItemGroup>
 		<Copy SourceFiles="@(BitTorrentPluginFiles)" DestinationFolder="$(OutDir)bittorrent-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
 	</Target>

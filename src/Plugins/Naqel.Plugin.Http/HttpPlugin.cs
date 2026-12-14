@@ -1,6 +1,7 @@
+using Naqel.Http;
 using Naqel.Plugins;
 
-namespace Naqel.Http.Plugin;
+namespace Naqel.Plugin.Http;
 
 /// <summary>
 /// HTTP and HTTPS for the Naqel app: <c>http:</c> and <c>https:</c> links resolve into downloads, and folder URLs into
