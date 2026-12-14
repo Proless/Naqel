@@ -65,7 +65,7 @@ var settings = await naqel.Settings.GetAsync();
 if (source != null)
 {
     var feed = Uri.TryCreate(source, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" ? source : Path.GetFullPath(source);
-    settings = await naqel.Settings.SetAsync(settings with { PluginSources = [feed] });
+    settings = await naqel.Settings.SetAsync(settings with { PluginSources = [new PluginSource("Feed", feed)] });
 }
 if (positional is ["plugins", .. var command])
 {

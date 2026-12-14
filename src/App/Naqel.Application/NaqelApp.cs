@@ -214,13 +214,13 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await store.SetAsync(SettingsScope, "maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "handOverToEngines", settings.HandOverToEngines ? "true" : "false", secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources), secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "design", settings.Design, secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "scheme", settings.Scheme.ToString(), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "language", settings.Language, secret: false, cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
-            if (!_settings.PluginSources.SequenceEqual(settings.PluginSources, StringComparer.Ordinal))
+            if (!SearchedAddresses(_settings.PluginSources).SequenceEqual(SearchedAddresses(settings.PluginSources), StringComparer.Ordinal))
             {
                 _catalog = new PluginCatalog(PluginsDirectory, CatalogSources(settings.PluginSources));
             }
@@ -337,7 +337,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             settings = settings with { DefaultDestination = uri };
         }
-        if (values.TryGetValue("pluginSources", out var sources) && JsonSerializer.Deserialize<List<string>>(sources) is { } list)
+        if (values.TryGetValue("pluginSources", out var sources) && ReadSources(sources) is { } list)
         {
             settings = settings with { PluginSources = list };
         }
@@ -440,8 +440,29 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     }
 
     // The folder of plugins that comes with Naqel goes first, so a removed one can be installed again without the network
-    private IReadOnlyList<string> CatalogSources(IReadOnlyList<string> sources) =>
-        _options.BundledPlugins is { } bundled && Directory.Exists(bundled) ? [Path.GetFullPath(bundled), .. sources] : sources;
+    // The addresses the catalog searches: the folder of plugins that come with Naqel, then the sources turned on
+    private List<string> CatalogSources(IReadOnlyList<PluginSource> sources) =>
+        BundledSource is { } bundled ? [bundled.Address, .. SearchedAddresses(sources)] : SearchedAddresses(sources);
+
+    private static List<string> SearchedAddresses(IReadOnlyList<PluginSource> sources) =>
+        [.. sources.Where(source => source.Enabled).Select(source => source.Address)];
+
+    /// <summary>The folder of plugins that come with Naqel, as a source, or <c>null</c> without one.</summary>
+    internal PluginSource? BundledSource =>
+        _options.BundledPlugins is { } bundled && Directory.Exists(bundled) ? new PluginSource("Naqel", Path.GetFullPath(bundled)) { BuiltIn = true } : null;
+
+    // Sources as they were kept; null for what can't be read, such as a list kept before sources had names
+    private static List<PluginSource>? ReadSources(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<PluginSource>>(json, NaqelJson.Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     // Each plugin that comes with Naqel, once, and newer versions of them; staged, so they load with the others
     private async Task InstallBundledAsync(CancellationToken cancellationToken)

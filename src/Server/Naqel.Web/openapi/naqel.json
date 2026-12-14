@@ -596,6 +596,30 @@
         }
       }
     },
+    "/api/v1/plugins/sources": {
+      "get": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "The sources the catalog searches, in order: the plugins that come with Naqel first, then the settings' own, those turned off included.",
+        "operationId": "ListPluginSources",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginSource"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plugins/catalog": {
       "get": {
         "tags": [
@@ -1987,9 +2011,9 @@
           "pluginSources": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PluginSource"
             },
-            "description": "The catalog's sources, such as NuGet feeds or folders of packages."
+            "description": "Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or\nfolders of packages, each with a name and turned on or off."
           },
           "design": {
             "type": "string",
@@ -2179,6 +2203,32 @@
           }
         },
         "description": "A plugin package in the catalog."
+      },
+      "PluginSource": {
+        "required": [
+          "name",
+          "address"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the UIs call it, such as `nuget.org`"
+          },
+          "address": {
+            "type": "string",
+            "description": "A NuGet feed's address, such as `https://api.nuget.org/v3/index.json`, or a folder of\n            packages where Naqel runs"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the catalog searches it, and looks for updates in it."
+          },
+          "builtIn": {
+            "type": "boolean",
+            "description": "Whether it's the folder of plugins that come with Naqel, which the catalog always searches first; it isn't one of\nthe settings' sources, and can't be changed."
+          }
+        },
+        "description": "A place the catalog finds plugins: a NuGet feed or a folder of packages."
       },
       "PluginStatus": {
         "enum": [

@@ -30,7 +30,10 @@ async function search(): Promise<void> {
     searching.value = false
   }
 }
-onMounted(search)
+onMounted(() => {
+  void search()
+  void plugins.loadSources().catch(() => undefined)
+})
 
 async function install(found: PluginPackage): Promise<void> {
   if (await installPackage(found)) emit('installed', found)
@@ -64,7 +67,7 @@ async function install(found: PluginPackage): Promise<void> {
         <span v-if="found.description">{{ found.description }}</span>
         <span
           >{{ found.authors ? t('plugins.found.idBy', { id: found.id, authors: found.authors }) : found.id }} · {{ t('plugins.found.from') }}
-          <span class="numeric">{{ found.source }}</span></span
+          <span>{{ plugins.sourceName(found.source) }}</span></span
         >
         <template #actions>
           <AppButton

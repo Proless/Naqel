@@ -3,6 +3,7 @@ import { t } from '../i18n'
 import type { components } from '../api/schema'
 
 export type NaqelSettings = Complete<components['schemas']['NaqelSettings']>
+export type PluginSource = Complete<components['schemas']['PluginSource']>
 
 /** Naqel's settings for transfers as the form edits them: the speed limit in KB/s, none when empty or 0. */
 export interface TransferFields {
@@ -45,12 +46,48 @@ export function withTransfers(settings: NaqelSettings, fields: TransferFields): 
   }
 }
 
-/** The plugin sources typed, one per line, without blank lines. */
-export function sourcesOf(text: string): string[] {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
+/** A plugin source as the form edits it. */
+export interface SourceRow {
+  name: string
+  address: string
+  enabled: boolean
+}
+
+export function sourceRows(sources: readonly PluginSource[]): SourceRow[] {
+  return sources.filter((source) => !source.builtIn).map((source) => ({ name: source.name, address: source.address, enabled: source.enabled }))
+}
+
+/**
+ * A name for a source at an address, as the server names those it's configured with: a feed after its host, without
+ * an api. in front (nuget.org), a folder after its own name; empty for nothing typed.
+ */
+export function sourceNameFor(address: string): string {
+  const typed = address.trim()
+  if (!typed) return ''
+  try {
+    const url = new URL(typed)
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.hostname.replace(/^api\./i, '')
+  } catch {
+    // Not a link: a folder
+  }
+  return typed.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || typed
+}
+
+/** What's wrong with each row, as the server checks them: a name and an address each, and no address twice. */
+export function sourceErrors(rows: readonly SourceRow[]): { name?: string; address?: string }[] {
+  return rows.map((row, index) => {
+    const errors: { name?: string; address?: string } = {}
+    if (!row.name.trim()) errors.name = t('plugins.sources.needsName')
+    const address = row.address.trim().toLowerCase()
+    if (!address) errors.address = t('plugins.sources.needsAddress')
+    else if (rows.some((other, at) => at < index && other.address.trim().toLowerCase() === address)) errors.address = t('plugins.sources.twice')
+    return errors
+  })
+}
+
+/** The rows as the settings keep them. */
+export function sourcesFrom(rows: readonly SourceRow[]): PluginSource[] {
+  return rows.map((row) => ({ name: row.name.trim(), address: row.address.trim(), enabled: row.enabled, builtIn: false }))
 }
 
 /** Whether two lists of fields or sources say the same. */

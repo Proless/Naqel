@@ -194,7 +194,6 @@ Naqel.Contracts.NaqelSettings.MaxActiveJobs.init -> void
 Naqel.Contracts.NaqelSettings.MaxBytesPerSecond.get -> long
 Naqel.Contracts.NaqelSettings.MaxBytesPerSecond.init -> void
 Naqel.Contracts.NaqelSettings.NaqelSettings() -> void
-Naqel.Contracts.NaqelSettings.PluginSources.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Contracts.NaqelSettings.PluginSources.init -> void
 Naqel.Contracts.PluginInfo
 Naqel.Contracts.PluginInfo.<Clone>$() -> Naqel.Contracts.PluginInfo!

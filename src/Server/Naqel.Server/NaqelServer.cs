@@ -34,7 +34,7 @@ internal static class NaqelServer
         var bundled = configuration["BundledPlugins"] is { Length: > 0 } plugins ? Path.GetFullPath(plugins) : Path.Combine(AppContext.BaseDirectory, "plugins");
         var location = configuration["DefaultLocation"] is { Length: > 0 } downloads ? downloads : null;
         return configuration.GetSection("PluginSources").Get<string[]>() is { Length: > 0 } sources
-            ? new NaqelAppOptions { DataDirectory = data, LocalFiles = false, DefaultPluginSources = sources, BundledPlugins = bundled, DefaultLocation = location }
+            ? new NaqelAppOptions { DataDirectory = data, LocalFiles = false, DefaultPluginSources = [.. sources.Select(NaqelAppOptions.SourceAt)], BundledPlugins = bundled, DefaultLocation = location }
             : new NaqelAppOptions { DataDirectory = data, LocalFiles = false, BundledPlugins = bundled, DefaultLocation = location };
     }
 

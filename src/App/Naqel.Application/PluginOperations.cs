@@ -30,6 +30,9 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         return Task.FromResult<IReadOnlyList<PluginInfo>>(plugins);
     }
 
+    public Task<IReadOnlyList<PluginSource>> ListSourcesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PluginSource>>(app.BundledSource is { } bundled ? [bundled, .. app.CurrentSettings.PluginSources] : app.CurrentSettings.PluginSources);
+
     public Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         var entries = await app.Catalog.SearchAsync(query, cancellationToken).ConfigureAwait(false);

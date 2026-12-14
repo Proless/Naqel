@@ -271,7 +271,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
             MaxActiveJobs = 5,
             MaxBytesPerSecond = 1_000_000,
             DefaultDestination = ToDownloads,
-            PluginSources = ["https://feed.test/v3/index.json"],
+            PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
             HandOverToEngines = false,
             Design = "plain",
             Scheme = ColorScheme.Dark,
@@ -521,7 +521,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         PluginPackages.Write(feed, "Other.Plugin", "2.0.0");
         var naqel = await StartAsync();
         await using var events = new EventRecorder(naqel);
-        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
 
         var plugins = await naqel.Plugins.ListAsync(Token);
         var builtIn = Assert.Single(plugins, plugin => plugin.Id == NaqelApp.BuiltInId);
@@ -558,7 +558,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         PluginPackages.Write(feed, "Naqel.TestPlugin", "3.0.0", contract: PluginContract.Version + 1);
         PluginPackages.Write(feed, "Other.Plugin", "5.0.0");
         var naqel = await StartAsync();
-        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
 
         var update = Assert.Single(await naqel.Plugins.GetUpdatesAsync(Token));
 
@@ -568,12 +568,28 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_plugin_source_turned_off_is_listed_but_not_searched()
+    {
+        var feed = Path.Combine(_temp, "feed");
+        PluginPackages.Write(feed, "Other.Plugin", "2.0.0");
+        var naqel = await StartAsync();
+        var off = new PluginSource("Feed", feed) { Enabled = false };
+
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [off] }, Token);
+
+        Assert.Equal([off], await naqel.Plugins.ListSourcesAsync(Token));
+        Assert.Empty(await naqel.Plugins.SearchAsync("", Token));
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [off with { Enabled = true }] }, Token);
+        Assert.Equal("Other.Plugin", Assert.Single(await naqel.Plugins.SearchAsync("", Token)).Id);
+    }
+
+    [Fact]
     public async Task The_engines_are_naqels_own_and_those_of_plugins_listed_again_as_plugins_come_and_go()
     {
         var feed = Path.Combine(_temp, "feed");
         PluginPackages.Write(feed, "Naqel.TestPlugin", "1.0.0");
         var naqel = await StartAsync();
-        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
         await using var events = new EventRecorder(naqel);
 
         var own = Assert.Single(await naqel.Engines.ListAsync(Token));
@@ -606,7 +622,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var feed = Path.Combine(_temp, "feed");
         PluginPackages.Write(feed, "Naqel.TestPlugin", "1.0.0");
         var naqel = await StartAsync();
-        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
         await FolderAsync(naqel, "downloads", Downloads);
         var greeting = new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads };
 
@@ -635,7 +651,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var feed = Path.Combine(_temp, "feed");
         PluginPackages.Write(feed, "Naqel.TestPlugin", "2.0.0");
         var naqel = await StartAsync();
-        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [feed] }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
         await FolderAsync(naqel, "downloads", Downloads);
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:forever")) { Destination = ToDownloads }, Token);
         await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.State == JobState.Transferring, "the job transfers");
@@ -676,7 +692,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal((PluginStatus.Loaded, "1.0.0"), (first.Status, first.Version));
         Assert.Equal((bundled, true), (offered.Source, offered.Compatible));
         Assert.DoesNotContain(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
-        Assert.DoesNotContain(bundled, (await naqel.Settings.GetAsync(Token)).PluginSources);
+        Assert.DoesNotContain((await naqel.Settings.GetAsync(Token)).PluginSources, source => source.Address == bundled);
+        var listed = Assert.Single(await naqel.Plugins.ListSourcesAsync(Token));
+        Assert.Equal((bundled, true, true), (listed.Address, listed.BuiltIn, listed.Enabled));
     }
 
     [Fact]
@@ -731,7 +749,10 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 0 }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxBytesPerSecond = -1 }, Token)));
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [" "] }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Empty", " ")] }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource(" ", "/srv/feed")] }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Naqel", "/srv/feed") { BuiltIn = true }] }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("One", "/srv/feed"), new PluginSource("Two", "/srv/feed ")] }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = new Uri("location://nowhere/") }, Token)));
 
         var set = await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1 }, Token);

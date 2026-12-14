@@ -229,7 +229,7 @@ public sealed class ServerTests : IAsyncLifetime
         var settings = await api.GetAsync<NaqelSettings>("api/v1/settings");
         var info = await api.GetAsync<NaqelInfo>("api/info");
 
-        Assert.Equal(["/app/feed", "https://api.nuget.org/v3/index.json"], settings.PluginSources);
+        Assert.Equal([new PluginSource("feed", "/app/feed"), new PluginSource("nuget.org", "https://api.nuget.org/v3/index.json")], settings.PluginSources);
         Assert.False(info.LocalFiles);
         Assert.True(File.Exists(Path.Combine(data, "naqel.db")));
     }
@@ -283,7 +283,7 @@ public sealed class ServerTests : IAsyncLifetime
         [
             "GetInfo", "ListJobs", "GetJob", "AddJob", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels",
             "ListStorageKinds", "ListLocations", "AddLocation", "RemoveLocation", "BrowseLocation", "ListInteractions", "AnswerInteraction",
-            "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
+            "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSetting", "GetPluginTranslations", "GetSettings", "SetSettings", "ListEngines",
             "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey",
             "CreateSignInLink"
