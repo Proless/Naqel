@@ -14,6 +14,11 @@
 		<PackageTags>naqel;transfer;download;upload;plugin</PackageTags>
 	</PropertyGroup>
 
+	<!-- What builds and packs a plugin, for a project that references the package and sets NaqelPlugin to true -->
+	<ItemGroup>
+		<None Include="build/Naqel.Abstractions.targets" Pack="true" PackagePath="build/" />
+	</ItemGroup>
+
 	<!--
 		The plugin contracts are for the app, which runs on .NET 10, so only the net8.0 build has them; the transfer
 		contracts are in every build. The net8.0 build checks the plugin contracts' public API.

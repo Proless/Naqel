@@ -1,9 +1,0 @@
-{
-  "id": "Naqel.Plugin.Http",
-  "name": "HTTP",
-  "version": "0.1.3-preview",
-  "contract": 2,
-  "assembly": "Naqel.Plugin.Http.dll",
-  "description": "Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.",
-  "authors": "Proless"
-}

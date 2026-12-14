@@ -24,8 +24,7 @@ Add the `feed` folder as a plugin source in the app's settings, and install the 
 A plugin is a .NET 10 class library with:
 
 - a class implementing `INaqelPlugin`, whose `Register` adds what it offers to the `IPluginRegistry`;
-- `naqel-plugin.json`: its id, name, version, main assembly, and the plugin contract version it's built for;
-- a package tagged `naqel-plugin` and `naqel-contract-2`, with the manifest at its root and every assembly it needs, except `Naqel.Abstractions`, in `plugin/`;
+- a reference to `Naqel.Abstractions`, and `<NaqelPlugin>true</NaqelPlugin>` in its project: the package's build targets then write the manifest, `naqel-plugin.json` (its id from `PackageId`, its name from `Title`, its version, description and authors, and the plugin contract version it's built for), and make `dotnet pack` pack the plugin as the catalog installs it: tagged `naqel-plugin` and `naqel-contract-2`, with the manifest at its root and every assembly it needs, except `Naqel.Abstractions`, in `plugin/`;
 - optionally, its translations into other languages than English: `locales/<language>.json`, packed into `plugin/locales/`, ICU MessageFormat nested by name, with keys from its ids, such as `settings.<key>.title` and `.description`, `facts.<key>.title`, `engines.<name>.title` and `description`. Anything without a translation shows in its English.
 
-`Naqel.Plugin.Http`'s project shows how to pack that layout. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelabstractions) describes loading, ordering, settings and trust.
+`Naqel.Plugin.Http`'s project shows how little that takes. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelabstractions) describes loading, ordering, settings and trust.

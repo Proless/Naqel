@@ -6,7 +6,7 @@ All notable changes to the Naqel packages. The packages are released together an
 
 ### Naqel.Abstractions
 
-- A new package with the contracts and nothing else: `ITransferSource`, `ITransferTarget`, the resolvers, `IStorage` and its capabilities, `ResolveContext`, `SourceInfo`, `Checksum`, `TransferProgress`, `TransferCheckpoint`, `TransferException` and the types they use, moved from `Naqel.Core`, whose namespaces they keep. Implement a source, a target or a resolver against it without the engine. Its .NET 8 build also has the contracts for plugins of the Naqel app.
+- A new package with the contracts and nothing else: `ITransferSource`, `ITransferTarget`, the resolvers, `IStorage` and its capabilities, `ResolveContext`, `SourceInfo`, `Checksum`, `TransferProgress`, `TransferCheckpoint`, `TransferException` and the types they use, moved from `Naqel.Core`, whose namespaces they keep. Implement a source, a target or a resolver against it without the engine. Its .NET 8 build also has the contracts for plugins of the Naqel app, and its package the build targets for one: with `<NaqelPlugin>true</NaqelPlugin>`, a project gets its manifest written and is packed as a plugin.
 - `TransferProgress` and `PartProgress` have public constructors, for an engine of another package to report progress.
 
 ### Naqel.Core

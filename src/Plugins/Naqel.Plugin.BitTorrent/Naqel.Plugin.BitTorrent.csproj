@@ -8,15 +8,8 @@
 	-->
 	<PropertyGroup>
 		<Title>BitTorrent</Title>
-		<Description>BitTorrent for the Naqel app, as a plugin: magnet links and torrent files, with seeding.</Description>
-		<PackageTags>naqel-plugin naqel-contract-2 bittorrent torrent magnet</PackageTags>
-		<!-- MonoTorrent's assemblies go into the build output, as a plugin brings what it uses -->
-		<EnableDynamicLoading>true</EnableDynamicLoading>
-		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
-		<IncludeBuildOutput>false</IncludeBuildOutput>
-		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
-		<NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
-		<TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddPluginFiles</TargetsForTfmSpecificContentInPackage>
+		<Description>Downloads magnet links and torrent files over BitTorrent, and seeds them, with MonoTorrent.</Description>
+		<PackageTags>bittorrent torrent magnet</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -26,21 +19,5 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
 	</ItemGroup>
-
-	<ItemGroup>
-		<None Include="naqel-plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="" />
-		<!-- Its words in other languages than English, beside the manifest -->
-		<None Update="locales/*.json" CopyToOutputDirectory="PreserveNewest" />
-	</ItemGroup>
-
-	<Target Name="AddPluginFiles">
-		<ItemGroup>
-			<_PluginFile Include="$(OutDir)*.dll" Exclude="$(OutDir)Naqel.Abstractions.dll" />
-			<TfmSpecificPackageFile Include="@(_PluginFile)" PackagePath="plugin/" />
-			<TfmSpecificPackageFile Include="$(OutDir)locales/*.json" PackagePath="plugin/locales/" />
-		</ItemGroup>
-		<!-- A package without its assemblies would install as nothing -->
-		<Error Condition="'@(_PluginFile)' == ''" Text="There's no build of the plugin in $(OutDir) to pack" />
-	</Target>
 
 </Project>

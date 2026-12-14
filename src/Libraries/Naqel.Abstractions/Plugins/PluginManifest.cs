@@ -1,7 +1,8 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// What a plugin is, from the <c>naqel-plugin.json</c> file in its package: read before the plugin loads, so Naqel can
+/// What a plugin is, from the <c>naqel-plugin.json</c> file in its package, which the package's build targets write
+/// for a project with <c>NaqelPlugin</c> set: read before the plugin loads, so Naqel can
 /// refuse one built for other contracts without running its code.
 /// </summary>
 public sealed record PluginManifest
@@ -11,7 +12,7 @@ public sealed record PluginManifest
     /// </summary>
     public const string FileName = "naqel-plugin.json";
 
-    /// <summary>The plugin's stable id, such as <c>Naqel.Plugins.Http</c>, usually its package id.</summary>
+    /// <summary>The plugin's stable id, such as <c>Naqel.Plugin.Http</c>, its package id.</summary>
     public string Id { get; init; } = "";
 
     /// <summary>The plugin's name, to show.</summary>
@@ -23,7 +24,7 @@ public sealed record PluginManifest
     /// <summary>The version of the plugin contracts the plugin was built for (<see cref="PluginContract.Version"/>).</summary>
     public int Contract { get; init; }
 
-    /// <summary>The file name of the plugin's main assembly, such as <c>Naqel.Plugins.Http.dll</c>.</summary>
+    /// <summary>The file name of the plugin's main assembly, such as <c>Naqel.Plugin.Http.dll</c>.</summary>
     public string Assembly { get; init; } = "";
 
     /// <summary>What the plugin does, to show.</summary>

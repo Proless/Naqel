@@ -1,0 +1,9 @@
+<Project>
+
+	<!--
+		The plugins reference Naqel.Abstractions as a project, not a package, so what its package brings plugins, the
+		manifest and the plugin package, is imported here instead.
+	-->
+	<Import Project="$(MSBuildThisFileDirectory)../Libraries/Naqel.Abstractions/build/Naqel.Abstractions.targets" />
+
+</Project>
