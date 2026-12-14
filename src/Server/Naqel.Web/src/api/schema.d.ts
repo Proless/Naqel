@@ -875,7 +875,7 @@ export interface components {
             done: boolean;
             /**
              * @description Where it ended up once done, such as a file path or a URL, as
-             *                 string? TransferResult.Location says
+             *                 `TransferResult.Location` says
              */
             location?: null | string;
             /**
