@@ -31,11 +31,15 @@ internal static class AccessEndpoints
     {
         var auth = api.MapGroup("/auth").WithTags("Access");
 
-        auth.MapGet("/", (ServerAccess access, HttpContext context) => context.RequestServices.GetService<DesktopAccess>() != null
-                ? new AccessInfo(false, false, context.User.Identity?.IsAuthenticated == true) { Desktop = true }
-                : new AccessInfo(access.PasswordSet, access.PasswordFromConfiguration, !access.PasswordSet || context.User.Identity?.IsAuthenticated == true))
+        auth.MapGet("/", async (ServerAccess access, INaqel naqel, HttpContext context) =>
+            {
+                var ui = UiSettings.Of(await naqel.Settings.GetAsync(context.RequestAborted).ConfigureAwait(false));
+                return context.RequestServices.GetService<DesktopAccess>() != null
+                    ? new AccessInfo(false, false, context.User.Identity?.IsAuthenticated == true, ui) { Desktop = true }
+                    : new AccessInfo(access.PasswordSet, access.PasswordFromConfiguration, !access.PasswordSet || context.User.Identity?.IsAuthenticated == true, ui);
+            })
             .AllowAnonymous().WithName("GetAccess")
-            .WithSummary("Whether the server has a password, and whether this caller may use it.");
+            .WithSummary("Whether the server has a password, whether this caller may use it, and how the UI shows itself before signing in.");
 
         auth.MapPost("/sign-in", async Task<NoContent> (SignInRequest request, ServerAccess access, HttpContext context) =>
         {
@@ -146,10 +150,23 @@ internal static class AccessEndpoints
 /// <param name="PasswordSet">Whether the server has a password; without one, anyone who reaches it can use it</param>
 /// <param name="PasswordFromConfiguration">Whether the password is set in the server's configuration, not through the API</param>
 /// <param name="Allowed">Whether this caller may use the server: it has no password, or the caller signed in or sent an API key</param>
-internal sealed record AccessInfo(bool PasswordSet, bool PasswordFromConfiguration, bool Allowed)
+/// <param name="Ui">The settings the UI shows itself in, which it needs before signing in</param>
+internal sealed record AccessInfo(bool PasswordSet, bool PasswordFromConfiguration, bool Allowed, UiSettings Ui)
 {
     /// <summary>Whether this is the desktop app's own API, for its window only: it has no password or API keys.</summary>
     public bool Desktop { get; init; }
+}
+
+/// <summary>
+/// The settings the UI shows itself in, from Naqel's settings: anyone who reaches the server sees them, so its sign-in
+/// page looks and speaks as the UI does.
+/// </summary>
+/// <param name="Design">The design the UI is drawn in, by its id</param>
+/// <param name="Scheme">Whether the UI is light, dark, or as the system it's shown on is</param>
+/// <param name="Language">The language the UI speaks, or <c>null</c> for the browser's</param>
+internal sealed record UiSettings(string Design, ColorScheme Scheme, string? Language)
+{
+    public static UiSettings Of(NaqelSettings settings) => new(settings.Design, settings.Scheme, settings.Language);
 }
 
 /// <summary>Signing in with the server's password.</summary>

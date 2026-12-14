@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { screenshots, servers, settled } from './servers'
+import { screenshots, servers, setAppearance, settled } from './servers'
 
 test.use({ baseURL: servers.protected })
 
@@ -32,4 +32,25 @@ test('a server with a password asks for it, keeps where the user was going, and 
   await expect(page).toHaveURL(/\/sign-in/)
   await page.goto('/transfers')
   await expect(page).toHaveURL(/\/sign-in/)
+})
+
+// FR-WEB-15: the sign-in page shows the design, light or dark, and language Naqel's settings name, as the server
+// tells anyone, not what a new browser starts in
+test('the sign-in page is drawn and worded as the settings say', async ({ request, browser }) => {
+  expect((await request.post('/api/v1/auth/sign-in', { data: { password: servers.password } })).status()).toBe(204)
+  await setAppearance(request, { design: 'plain', scheme: 'Dark', language: 'de' })
+  try {
+    const fresh = await browser.newContext({ baseURL: servers.protected })
+    const newcomer = await fresh.newPage()
+    await newcomer.goto('/transfers')
+    await expect(newcomer).toHaveURL(/\/sign-in/)
+    const html = newcomer.locator('html')
+    await expect(html).toHaveAttribute('data-design', 'plain')
+    await expect(html).toHaveClass(/\bdark\b/)
+    await expect(html).toHaveAttribute('lang', 'de')
+    await expect(newcomer.getByRole('button', { name: 'Anmelden' })).toBeVisible()
+    await fresh.close()
+  } finally {
+    await setAppearance(request, { design: 'kufic', scheme: 'System', language: null })
+  }
 })

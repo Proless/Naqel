@@ -491,7 +491,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the server has a password, and whether this caller may use it. */
+        /** Whether the server has a password, whether this caller may use it, and how the UI shows itself before signing in. */
         get: operations["GetAccess"];
         put?: never;
         post?: never;
@@ -616,6 +616,8 @@ export interface components {
             passwordFromConfiguration: boolean;
             /** @description Whether this caller may use the server: it has no password, or the caller signed in or sent an API key */
             allowed: boolean;
+            /** @description The settings the UI shows itself in, which it needs before signing in */
+            ui: components["schemas"]["UiSettings"];
             /** @description Whether this is the desktop app's own API, for its window only: it has no password or API keys. */
             desktop?: boolean;
         };
@@ -1208,6 +1210,18 @@ export interface components {
          * @enum {unknown}
          */
         TransferErrorKind: "Unknown" | "NotFound" | "AccessDenied" | "Network" | "Timeout" | "Protocol" | "SourceChanged" | "Integrity" | "InsufficientStorage" | "AlreadyExists" | "Unsupported" | "Unauthorized" | "RateLimited" | "QuotaExceeded" | "Expired";
+        /**
+         * @description The settings the UI shows itself in, from Naqel's settings: anyone who reaches the server sees them, so its sign-in
+         *     page looks and speaks as the UI does.
+         */
+        UiSettings: {
+            /** @description The design the UI is drawn in, by its id */
+            design: string;
+            /** @description Whether the UI is light, dark, or as the system it's shown on is */
+            scheme: components["schemas"]["ColorScheme"];
+            /** @description The language the UI speaks, or `null` for the browser's */
+            language: null | string;
+        };
         /**
          * @description What a write does when a file is there already.
          * @enum {unknown}

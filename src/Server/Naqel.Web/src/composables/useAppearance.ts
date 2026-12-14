@@ -23,8 +23,8 @@ export function useAppearance() {
   const settings = useSettings()
   const systemDark = usePreferredDark()
   const appearance = computed<Appearance>(() =>
-    settings.current
-      ? { design: settings.current.design, scheme: settings.current.scheme }
+    settings.ui
+      ? { design: settings.ui.design, scheme: settings.ui.scheme }
       : (atStart ?? { design: designs[0]!.id, scheme: 'System' }),
   )
   const isDark = computed(() => showsDark(appearance.value.scheme, systemDark.value))
