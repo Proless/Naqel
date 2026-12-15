@@ -119,7 +119,7 @@ test("this computer's options are switched in Settings, and what the system refu
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/settings/computer')
-  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Appearance', 'Language', 'This computer'])
+  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugin sources', 'Appearance', 'Language', 'This computer'])
   const computer = page.getByTestId('computer')
   const start = computer.getByRole('switch', { name: 'Start with the system' })
   await expect(start).not.toBeChecked()
@@ -147,7 +147,7 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await page.goto('/settings/computer')
   await expect(page).toHaveURL(/\/settings\/transfers$/)
   await expect(page.getByTestId('transfers')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Appearance', 'Language'])
+  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugin sources', 'Appearance', 'Language'])
   await page.goto('/transfers')
   await page.getByRole('button', { name: /^New\b/ }).click()
   // The server's own default location is chosen, and there's no folder of this computer to pick

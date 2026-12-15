@@ -16,7 +16,7 @@ test.describe('the settings pages', () => {
   test('are chosen in their menu, each at its address, and /settings and a page there isn\'t show the first', async ({ page }) => {
     await page.goto('/settings')
     await expect(page).toHaveURL(/\/settings\/transfers$/)
-    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Appearance', 'Language'])
+    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Plugin sources', 'Appearance', 'Language'])
     await expect(menu(page).getByRole('link', { name: 'Transfers' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByTestId('transfers')).toBeVisible()
     // The side bar's Settings stays chosen on every page of them
@@ -107,17 +107,19 @@ test.describe("Naqel's settings", () => {
   })
 
   test('the plugin sources are listed after the one that comes with Naqel, and added, named, turned off and checked', async ({ page, request }) => {
+    // Plugins' cog leads to their page in Settings
     await page.goto('/plugins')
-    await page.getByRole('button', { name: 'Plugin sources' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Plugin sources' })
-    await expect(dialog.getByTestId('bundled-source')).toContainText('Comes with Naqel')
-    await expect(dialog.getByTestId('bundled-source')).toContainText('/app/plugins')
-    await expect(dialog.locator('[data-source]')).toHaveCount(before.pluginSources.length)
+    await page.getByRole('link', { name: 'Plugin sources' }).click()
+    await expect(page).toHaveURL(/\/settings\/plugins$/)
+    const section = page.getByRole('region', { name: 'Plugin sources' })
+    await expect(section.getByTestId('bundled-source')).toContainText('Comes with Naqel')
+    await expect(section.getByTestId('bundled-source')).toContainText('/app/plugins')
+    await expect(section.locator('[data-source]')).toHaveCount(before.pluginSources.length)
 
     // A source without a name or an address isn't saved
-    await dialog.getByTestId('add-source').click()
-    const added = dialog.locator('[data-source]').last()
-    await dialog.getByRole('button', { name: 'Save' }).click()
+    await section.getByTestId('add-source').click()
+    const added = section.locator('[data-source]').last()
+    await section.getByRole('button', { name: 'Save' }).click()
     await expect(added).toContainText('Give it a name')
     await expect(added).toContainText("A NuGet feed's address or a folder on the server")
     // Typed without a name, it's named after its address
@@ -127,15 +129,13 @@ test.describe("Naqel's settings", () => {
     await added.getByRole('switch').click()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugin-sources.png` })
-    await dialog.getByRole('button', { name: 'Save' }).click()
+    await section.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Plugin sources saved')).toBeVisible()
-    await expect(dialog).toHaveCount(0)
     expect((await settingsOf(request)).pluginSources).toEqual([...before.pluginSources, { name: 'packages', address: '/e2e/packages/', enabled: false, builtIn: false }])
 
     // Moved to the top, it's searched first after the one that comes with Naqel
-    await page.getByRole('button', { name: 'Plugin sources' }).click()
-    await page.getByRole('dialog', { name: 'Plugin sources' }).getByRole('button', { name: 'Move packages up' }).click()
-    await page.getByRole('dialog', { name: 'Plugin sources' }).getByRole('button', { name: 'Save' }).click()
+    await section.getByRole('button', { name: 'Move packages up' }).click()
+    await section.getByRole('button', { name: 'Save' }).click()
     await expect.poll(async () => (await settingsOf(request)).pluginSources[0]?.name).toBe('packages')
   })
 
@@ -232,13 +232,13 @@ test.describe("a password from the server's configuration", () => {
 test.describe('on a phone, in dark', () => {
   test.use({ baseURL: servers.open, viewport: { width: 375, height: 812 }, colorScheme: 'dark' })
 
-  for (const section of ['locations', 'plugins', 'accounts', 'access', 'settings', 'about']) {
+  for (const section of ['locations', 'plugins', 'accounts', 'access', 'settings', 'settings/plugins', 'about']) {
     test(`${section} fits without scrolling sideways`, async ({ page }) => {
       await page.goto(`/${section}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
       await settled(page)
-      await page.screenshot({ path: `${screenshots}/phone-${section}-dark.png`, fullPage: true })
+      await page.screenshot({ path: `${screenshots}/phone-${section.replace('/', '-')}-dark.png`, fullPage: true })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
     })
   }
@@ -267,7 +267,7 @@ for (const [language, locale, dir] of [['arabic', 'ar-EG', 'rtl'], ['german', 'd
     test.describe(`on a phone, in ${language}, in ${design}`, () => {
       test.use({ baseURL: servers.open, locale, viewport: { width: 375, height: 812 } })
 
-      for (const section of ['transfers', 'locations', 'plugins', 'accounts', 'access', 'settings', 'about']) {
+      for (const section of ['transfers', 'locations', 'plugins', 'accounts', 'access', 'settings', 'settings/plugins', 'about']) {
         test(`${section} fits without scrolling sideways`, async ({ page }) => {
           await showIn(page, design)
           await page.goto(`/${section}`)
@@ -275,7 +275,7 @@ for (const [language, locale, dir] of [['arabic', 'ar-EG', 'rtl'], ['german', 'd
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
           await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
           await settled(page)
-          await page.screenshot({ path: `${screenshots}/${language}-${design}-phone-${section}.png`, fullPage: true })
+          await page.screenshot({ path: `${screenshots}/${language}-${design}-phone-${section.replace('/', '-')}.png`, fullPage: true })
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
         })
       }

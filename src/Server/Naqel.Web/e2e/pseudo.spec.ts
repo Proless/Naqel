@@ -13,7 +13,7 @@ async function untranslated(request: APIRequestContext): Promise<string[]> {
   const get = async (path: string) => (await (await request.get(path)).json()) as unknown
   const strings = (value: unknown): string[] =>
     typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []
-  const data = await Promise.all(['/api/v1/locations', '/api/v1/storage-kinds', '/api/v1/plugins', '/api/v1/engines', '/api/v1/accounts', '/api/v1/accounts/services', '/api/info'].map(get))
+  const data = await Promise.all(['/api/v1/locations', '/api/v1/storage-kinds', '/api/v1/plugins', '/api/v1/plugins/sources', '/api/v1/engines', '/api/v1/accounts', '/api/v1/accounts/services', '/api/info'].map(get))
   const libraries = [...webLibraries, ...appLibraries, ...desktopLibraries].flatMap((library) => [library.name, library.licence])
   return [...data.flatMap(strings), ...galleryJobs().flatMap(strings), ...libraries]
 }
@@ -35,7 +35,7 @@ test('every word on every page comes from the catalog', async ({ page, request }
   await page.addInitScript(() => localStorage.setItem('naqel-pseudo', 'on'))
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
   const found: string[] = []
-  for (const path of ['/transfers', '/transfers/bittorrent', '/locations', '/plugins', '/accounts', '/access', '/settings', '/about']) {
+  for (const path of ['/transfers', '/transfers/bittorrent', '/locations', '/plugins', '/accounts', '/access', '/settings', '/settings/plugins', '/settings/appearance', '/settings/language', '/about']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.locator('body')).toContainText('⟦')

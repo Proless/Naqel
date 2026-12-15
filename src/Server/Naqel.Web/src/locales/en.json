@@ -423,7 +423,6 @@
     "catalogDone": "Done",
     "sources": {
       "title": "Plugin sources",
-      "description": "Where the catalog finds plugins to install.",
       "help": "The catalog searches them from the top, those turned on only, and finds updates in them.",
       "save": "Save",
       "saved": "Plugin sources saved",
@@ -614,6 +613,10 @@
       "saved": "Settings saved",
       "atLeastOne": "At least 1.",
       "wholeKBs": "A whole number of KB/s, or empty for none."
+    },
+    "plugins": {
+      "title": "Plugin sources",
+      "description": "Where the catalog finds plugins to install."
     },
     "appearance": {
       "title": "Appearance",
