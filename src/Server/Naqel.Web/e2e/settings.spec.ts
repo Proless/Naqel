@@ -16,7 +16,7 @@ test.describe('the settings pages', () => {
   test('are chosen in their menu, each at its address, and /settings and a page there isn\'t show the first', async ({ page }) => {
     await page.goto('/settings')
     await expect(page).toHaveURL(/\/settings\/transfers$/)
-    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Plugin sources', 'Appearance', 'Language'])
+    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language'])
     await expect(menu(page).getByRole('link', { name: 'Transfers' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByTestId('transfers')).toBeVisible()
     // The side bar's Settings stays chosen on every page of them
@@ -107,10 +107,11 @@ test.describe("Naqel's settings", () => {
   })
 
   test('the plugin sources are listed after the one that comes with Naqel, and added, named, turned off and checked', async ({ page, request }) => {
-    // Plugins' cog leads to their page in Settings
+    // Plugins' cog leads to their page in Settings, where the sources are one section
     await page.goto('/plugins')
-    await page.getByRole('link', { name: 'Plugin sources' }).click()
+    await page.getByRole('link', { name: 'Settings for plugins' }).click()
     await expect(page).toHaveURL(/\/settings\/plugins$/)
+    await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
     const section = page.getByRole('region', { name: 'Plugin sources' })
     await expect(section.getByTestId('bundled-source')).toContainText('Comes with Naqel')
     await expect(section.getByTestId('bundled-source')).toContainText('/app/plugins')
