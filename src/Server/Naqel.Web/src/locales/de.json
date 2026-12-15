@@ -423,7 +423,6 @@
     "catalogDone": "Fertig",
     "sources": {
       "title": "Plugin-Quellen",
-      "description": "Wo der Katalog Plugins zum Installieren findet.",
       "help": "Der Katalog durchsucht sie von oben nach unten, nur die eingeschalteten, und findet darin Updates.",
       "save": "Speichern",
       "saved": "Plugin-Quellen gespeichert",
@@ -614,6 +613,10 @@
       "saved": "Einstellungen gespeichert",
       "atLeastOne": "Mindestens 1.",
       "wholeKBs": "Eine ganze Zahl kB/s, oder leer für keine."
+    },
+    "plugins": {
+      "title": "Plugin-Quellen",
+      "description": "Wo der Katalog Plugins zum Installieren findet."
     },
     "appearance": {
       "title": "Darstellung",

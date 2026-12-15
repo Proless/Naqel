@@ -7,15 +7,17 @@ import { useRoute, useRouter } from 'vue-router'
 import { useDesktop } from '../stores/desktop'
 import { useServer } from '../stores/server'
 import PageHeader from '../components/layout/PageHeader.vue'
+import PluginSources from '../components/plugins/PluginSources.vue'
 import DesktopOptions from '../components/settings/DesktopOptions.vue'
 import TransferSettings from '../components/settings/TransferSettings.vue'
 import AppearanceSettings from '../components/settings/AppearanceSettings.vue'
 import LanguageSettings from '../components/settings/LanguageSettings.vue'
 import PageSection from '../components/common/PageSection.vue'
 
-// Naqel's own settings, how the UI looks among them, and in the desktop app this computer's options, a page for each
+// Naqel's own settings: the transfers', where the catalog finds plugins, how the UI looks and the language it speaks,
+// and in the desktop app this computer's options, a page for each
 // at its own address (/settings/appearance), chosen in a menu of their own beside it, and above it as tabs below
-// 1024px. The plugins' sources are with the plugins, and the server's password and keys in Access. Parts a design
+// 1024px. The server's password and keys are in Access. Parts a design
 // draws: part-settings-menu for the menu, and the menu's links are part-settings-link.
 const { t } = useI18n()
 const route = useRoute()
@@ -26,6 +28,7 @@ const wide = useMediaQuery('(min-width: 1024px)')
 
 const pages = computed(() => [
   { id: 'transfers', icon: 'i-lucide-arrow-down-up', component: TransferSettings },
+  { id: 'plugins', icon: 'i-lucide-puzzle', component: PluginSources },
   { id: 'appearance', icon: 'i-lucide-palette', component: AppearanceSettings },
   { id: 'language', icon: 'i-lucide-languages', component: LanguageSettings },
   ...(desktop.available ? [{ id: 'computer', icon: 'i-lucide-monitor', component: DesktopOptions }] : []),

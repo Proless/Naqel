@@ -9,8 +9,7 @@ import { useSettings } from '../../stores/settings'
 
 // Where the catalog finds plugins, searched in order: the plugins that come with Naqel first, which can't be changed,
 // then NuGet feeds or folders of packages on the server, each named, turned on or off, moved up or down and removed.
-// Says when they're saved.
-const emit = defineEmits<{ saved: [] }>()
+// Says when they're saved. A page of Settings.
 // What a feed's address looks like
 const feedExample = 'https://api.nuget.org/v3/index.json'
 const settings = useSettings()
@@ -70,7 +69,6 @@ async function save(): Promise<void> {
     rows.value = kept.value.map((row) => ({ ...row }))
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.sources.saved') })
     void plugins.loadSources().catch(() => undefined)
-    emit('saved')
   } catch (error) {
     problem.value = error instanceof NaqelError ? error.message : String(error)
   } finally {

@@ -9,7 +9,6 @@ import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import PluginCatalogDialog from '../components/plugins/PluginCatalogDialog.vue'
-import PluginSources from '../components/plugins/PluginSources.vue'
 import { usePluginInstall } from '../composables/usePluginInstall'
 import PluginSettings from '../components/plugins/PluginSettings.vue'
 import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
@@ -17,8 +16,8 @@ import { usePlugins } from '../stores/plugins'
 import { useServer } from '../stores/server'
 import { translatePlugin } from '../i18n/plugins'
 
-// The plugins: those installed, with their settings, turned off and on, the catalog that installs more, and the
-// plugin sources it searches. Everything takes effect at once; a plugin a running transfer uses can't be taken away
+// The plugins: those installed, with their settings, turned off and on, and the catalog that installs more; the cog
+// leads to the plugin sources it searches, in Settings. Everything takes effect at once; a plugin a running transfer uses can't be taken away
 // until the transfer stops, which the server says when it refuses.
 const plugins = usePlugins()
 const server = useServer()
@@ -39,9 +38,8 @@ onMounted(() => {
   void plugins.checkUpdates()
 })
 
-// Adding one from the catalog, where the plugin sources come from, and updating one the catalog has a newer version of
+// Adding one from the catalog, and updating one the catalog has a newer version of
 const adding = ref(false)
-const sourcesOpen = ref(false)
 const { installing, install } = usePluginInstall()
 
 const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure.message : String(failure))
@@ -94,7 +92,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
   <div class="page">
     <PageHeader :title="t('nav.plugins')" :subtitle="subtitle">
       <UTooltip :text="t('plugins.sources.title')">
-        <AppButton kind="quiet" icon="i-lucide-settings" :aria-label="t('plugins.sources.title')" data-testid="plugin-sources" @click="sourcesOpen = true" />
+        <AppButton kind="quiet" icon="i-lucide-settings" :aria-label="t('plugins.sources.title')" to="/settings/plugins" data-testid="plugin-sources" />
       </UTooltip>
       <AppButton kind="primary" icon="i-lucide-plus" data-testid="add-plugin" @click="adding = true">{{ t('plugins.add') }}</AppButton>
     </PageHeader>
@@ -169,11 +167,6 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
     </ItemList>
 
     <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" :description="t('plugins.addDescription')" />
-    <AppDialog size="lg" v-model:open="sourcesOpen" :title="t('plugins.sources.title')" :description="t('plugins.sources.description')" data-testid="sources-dialog">
-      <template #body>
-        <PluginSources v-if="sourcesOpen" @saved="sourcesOpen = false" />
-      </template>
-    </AppDialog>
 
     <PluginSettings v-model:open="settingsOpen" :plugin="settingsOf" />
     <ConfirmDialog
