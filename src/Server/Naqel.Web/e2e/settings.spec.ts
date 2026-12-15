@@ -7,6 +7,60 @@ type Source = { name: string; address: string; enabled: boolean; builtIn: boolea
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as Settings
 const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', { hasText: text })
 
+// The settings are a page each, at its own address, chosen in a menu of their own beside the page, and above it as tabs
+// on a narrow screen
+test.describe('the settings pages', () => {
+  test.use({ baseURL: servers.open })
+  const menu = (page: Page) => page.getByRole('navigation', { name: 'Settings pages' })
+
+  test('are chosen in their menu, each at its address, and /settings and a page there isn\'t show the first', async ({ page }) => {
+    await page.goto('/settings')
+    await expect(page).toHaveURL(/\/settings\/transfers$/)
+    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Appearance', 'Language'])
+    await expect(menu(page).getByRole('link', { name: 'Transfers' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('transfers')).toBeVisible()
+    // The side bar's Settings stays chosen on every page of them
+    await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+
+    // The menu stands beside the page
+    const side = (await menu(page).boundingBox())!
+    const section = (await page.getByTestId('transfers').boundingBox())!
+    expect(side.x + side.width).toBeLessThanOrEqual(section.x)
+    expect(Math.abs(side.y - section.y)).toBeLessThan(side.height)
+
+    await menu(page).getByRole('link', { name: 'Appearance' }).click()
+    await expect(page).toHaveURL(/\/settings\/appearance$/)
+    await expect(page.getByRole('region', { name: 'Appearance' })).toBeVisible()
+    await expect(page.getByTestId('transfers')).toHaveCount(0)
+    await expect(menu(page).getByRole('link', { name: 'Appearance' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+    await expect(page).toHaveTitle('Settings – Naqel')
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings-appearance.png` })
+
+    await page.goBack()
+    await expect(page.getByTestId('transfers')).toBeVisible()
+    await page.goto('/settings/nothing')
+    await expect(page).toHaveURL(/\/settings\/transfers$/)
+    // And Settings in the side bar from another page leads back to them
+    await page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'About' }).click()
+    await page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Settings' }).click()
+    await expect(page.getByTestId('transfers')).toBeVisible()
+  })
+
+  test('are tabs above the page on a narrow screen', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 900 })
+    await page.goto('/settings/language')
+    const tabs = (await menu(page).boundingBox())!
+    const section = (await page.getByRole('region', { name: 'Language' }).boundingBox())!
+    expect(tabs.y + tabs.height).toBeLessThanOrEqual(section.y)
+    const [first, last] = [(await menu(page).getByRole('link').first().boundingBox())!, (await menu(page).getByRole('link').last().boundingBox())!]
+    expect(Math.abs(first.y - last.y)).toBeLessThan(2)
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings-tabs.png` })
+  })
+})
+
 test.describe("Naqel's settings", () => {
   test.use({ baseURL: servers.actions })
   let before: Settings
@@ -103,7 +157,7 @@ test.describe('the appearance', () => {
 
   test('is chosen in Settings, takes effect at once, and shows in every browser', async ({ page, browser }) => {
     await page.emulateMedia({ colorScheme: 'light' })
-    await page.goto('/settings')
+    await page.goto('/settings/appearance')
     const html = page.locator('html')
     const appearance = page.getByTestId('appearance')
     await expect(html).toHaveAttribute('data-design', 'kufic')
@@ -140,7 +194,7 @@ test.describe('the language', () => {
   test.afterEach(({ request }) => setAppearance(request, { language: null }))
 
   test("is the browser's until one is chosen, which every browser then speaks", async ({ page, browser, request }) => {
-    await page.goto('/settings')
+    await page.goto('/settings/language')
     const field = page.getByTestId('language')
     // A German browser gets German
     await expect(field.getByRole('combobox')).toHaveText('Wie der Browser (Deutsch)')
@@ -152,7 +206,7 @@ test.describe('the language', () => {
 
     await expect.poll(async () => ((await (await request.get('/api/v1/settings')).json()) as { language: string | null }).language).toBe('en')
     const other = await browser.newPage({ locale: 'ar-EG', baseURL: servers.actions })
-    await other.goto('/settings')
+    await other.goto('/settings/language')
     await expect(other.getByTestId('language').getByRole('combobox')).toHaveText('English')
     await expect(other.locator('html')).toHaveAttribute('lang', 'en')
     await expect(other.locator('html')).toHaveAttribute('dir', 'ltr')
@@ -201,7 +255,7 @@ test.describe('in Arabic', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('عمليات النقل')
     const side = await page.locator('.part-nav').first().boundingBox()
     expect(side!.x).toBeGreaterThan((page.viewportSize()!.width - side!.width) / 2)
-    await page.goto('/settings')
+    await page.goto('/settings/language')
     await expect(page.getByTestId('language').getByRole('combobox')).toHaveText('حسب المتصفح (\u2068العربية\u2069)')
   })
 })

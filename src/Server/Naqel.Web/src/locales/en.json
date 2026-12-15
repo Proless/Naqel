@@ -591,6 +591,7 @@
     }
   },
   "settings": {
+    "menu": "Settings pages",
     "transfers": {
       "title": "Transfers",
       "description": "How many run at once, how fast, and where downloads go when nothing says.",

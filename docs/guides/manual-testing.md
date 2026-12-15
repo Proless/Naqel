@@ -87,7 +87,7 @@ Links to try with:
 | Add a magnet link with *New* | It's a BitTorrent transfer: on the *BitTorrent* page, with the engine's facts above the list (speeds, port, DHT nodes) and the torrent's in its row (seeds, peers, ratio) |
 | Wait for it to finish | It seeds until it has uploaded as much as it downloaded, then completes; for a quicker test set *Seed until ratio* to 0 in *Plugins* › BitTorrent › Settings |
 | Add the distribution's `.torrent` link (over HTTP) | The `.torrent` file downloads on *Direct*, then a torrent starts on *BitTorrent*; the download's details say *Continued as* the torrent, and the torrent's *Continues* the download; the `.torrent` file stays |
-| Turn off *Continue files another engine takes* in *Settings*, and add another `.torrent` link | Only the file downloads |
+| Turn off *Continue files another engine takes* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
 | Pause a torrent, quit Naqel (or restart the container), start it again, resume | It continues where it was, not from the start |
 | On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
 
@@ -105,13 +105,14 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
+| Open *Settings*, choose each page in its menu, and make the window narrow | Each page has its own address, such as `/settings/appearance`, and the back button returns to the one before; below 1024px the menu is a row of tabs above the page |
 | Change *Transfers at once* to 1 and add three downloads | One runs, two wait in the queue |
 | Set a speed limit | The total speed stays under it |
 | On the server, before anything else: *Set password* in the banner | The banner goes; another browser has to sign in |
 | On the server, in *Access*: change the password, make an API key, remove it | Each works at once; changing needs the current password, and signing in elsewhere needs the new one; a key is shown once, and a removed one stops working |
 | Switch the theme in the bar above, and make the window narrow (or open the server on a phone) | Light and dark both read well; below 1024px the side bar is a drawer behind ☰, and nothing scrolls sideways |
-| In Settings, choose Deutsch as the language, and make the window narrow | Everything is in German, and the long words wrap rather than scroll sideways |
-| In Settings, choose العربية as the language, then open a transfer's details | Everything is in Arabic and mirrored: the side bar on the right, the details opening on the left, progress filling from the right; links and paths read as they're written, such as `location://downloads/` |
+| In *Settings* › *Language*, choose Deutsch, and make the window narrow | Everything is in German, and the long words wrap rather than scroll sideways |
+| In *Settings* › *Language*, choose العربية, then open a transfer's details | Everything is in Arabic and mirrored: the side bar on the right, the details opening on the left, progress filling from the right; links and paths read as they're written, such as `location://downloads/` |
 
 ### The desktop app's own (desktop)
 

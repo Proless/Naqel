@@ -591,6 +591,7 @@
     }
   },
   "settings": {
+    "menu": "Einstellungsseiten",
     "transfers": {
       "title": "Übertragungen",
       "description": "Wie viele gleichzeitig laufen, wie schnell, und wohin Downloads gehen, wenn nichts angegeben ist.",
