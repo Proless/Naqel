@@ -98,7 +98,7 @@ const removeOpen = ref(false)
   <AppDialog
     v-model:open="creating"
     :title="made ? t('access.keys.copyNow') : t('access.keys.new')"
-    :description="made ? t('access.keys.copyNowDescription') : t('access.keys.newDescription')"
+    :description="made ? t('access.keys.copyNowDescription') : undefined"
   >
     <template #body>
       <div v-if="made" class="made">

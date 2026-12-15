@@ -55,7 +55,7 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s ques
   await page.reload()
   const dialog = page.getByRole('dialog', { name: 'Sign in to Example Video' })
   await expect(dialog).toBeVisible()
-  await dialog.getByLabel(/paste what the page gave you/).fill('ABCD-1234')
+  await dialog.getByLabel('Paste the code from the page').fill('ABCD-1234')
   await dialog.getByRole('button', { name: 'Answer' }).click()
   await expect(dialog).toHaveCount(0)
   expect(answers).toEqual([{ value: 'ABCD-1234' }])

@@ -35,29 +35,29 @@ public sealed class BitTorrentPlugin : INaqelPlugin
         ArgumentNullException.ThrowIfNull(context);
         registry.AddSettings(
         [
-            new SettingDefinition(SeedRatioSetting, "Seed until ratio", SettingKind.Number)
+            new SettingDefinition(SeedRatioSetting, "Seeding ratio", SettingKind.Number)
             {
-                Description = "A finished torrent uploads this many times what it downloaded, then completes; 0 completes it at once",
+                Description = "Stop seeding at this upload ratio. 0 stops at once.",
                 Default = "1"
             },
             new SettingDefinition(PortSetting, "Port", SettingKind.Number)
             {
-                Description = "The port other peers connect to",
+                Description = "Port for incoming peer connections",
                 Default = DefaultPort.ToString(CultureInfo.InvariantCulture)
             },
             new SettingDefinition(DhtSetting, "DHT", SettingKind.Boolean)
             {
-                Description = "Find peers without a tracker, as most magnet links need",
+                Description = "Find peers without a tracker. Most magnet links need it.",
                 Default = "true"
             },
             new SettingDefinition(PortForwardingSetting, "Port forwarding", SettingKind.Boolean)
             {
-                Description = "Ask the router, through UPnP or NAT-PMP, to open the port, so other peers can reach this one",
+                Description = "Open the port on the router through UPnP or NAT-PMP.",
                 Default = "true"
             },
             new SettingDefinition(LocalPeerDiscoverySetting, "Local peer discovery", SettingKind.Boolean)
             {
-                Description = "Find peers for the same torrent on the local network",
+                Description = "Find peers on the local network.",
                 Default = "true"
             }
         ]);

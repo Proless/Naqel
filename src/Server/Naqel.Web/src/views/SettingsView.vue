@@ -15,11 +15,11 @@ import LanguageSettings from '../components/settings/LanguageSettings.vue'
 import PageSection from '../components/common/PageSection.vue'
 
 // Naqel's own settings: the transfers', where the catalog finds plugins, how the UI looks and the language it speaks,
-// and in the desktop app this computer's options, a page for each
+// and in the desktop app its own options, a page for each
 // at its own address (/settings/appearance), chosen in a menu of their own beside it, and above it as tabs below
 // 1024px. The server's password and keys are in Access. Parts a design
 // draws: part-settings-menu for the menu, and the menu's links are part-settings-link.
-const { t } = useI18n()
+const { t, te } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const desktop = useDesktop()
@@ -35,13 +35,13 @@ const pages = computed(() => [
   page('plugins', 'i-lucide-puzzle', [{ id: 'pluginSources', component: PluginSources }]),
   page('appearance', 'i-lucide-palette', [{ id: 'appearance', component: AppearanceSettings }]),
   page('language', 'i-lucide-languages', [{ id: 'language', component: LanguageSettings }]),
-  ...(desktop.available ? [page('computer', 'i-lucide-monitor', [{ id: 'computer', component: DesktopOptions }])] : []),
+  ...(desktop.available ? [page('desktop', 'i-lucide-monitor', [{ id: 'desktop', component: DesktopOptions }])] : []),
 ])
 const requested = computed(() => (typeof route.params.section === 'string' ? route.params.section : ''))
 const shown = computed(() => pages.value.find((page) => page.id === requested.value) ?? null)
 
-// /settings, and a page there isn't, show the first; This computer's waits while the desktop app may still answer
-const waitingForApp = computed(() => requested.value === 'computer' && server.access?.desktop === true && !desktop.known)
+// /settings, and a page there isn't, show the first; Desktop's waits while the desktop app may still answer
+const waitingForApp = computed(() => requested.value === 'desktop' && server.access?.desktop === true && !desktop.known)
 watchEffect(() => {
   if (route.name === 'settings' && !shown.value && !waitingForApp.value) {
     void router.replace({ name: 'settings', params: { section: pages.value[0]!.id } })
@@ -63,7 +63,7 @@ const ui = computed(() => (wide.value ? { link: 'part-settings-link' } : { link:
         <UNavigationMenu :items="items" :orientation="wide ? 'vertical' : 'horizontal'" highlight highlight-color="primary" :ui="ui" />
       </nav>
       <div v-if="shown" :key="shown.id">
-        <PageSection v-for="section in shown.sections" :id="section.id" :key="section.id" :title="t(`settings.${section.id}.title`)" :description="t(`settings.${section.id}.description`)">
+        <PageSection v-for="section in shown.sections" :id="section.id" :key="section.id" :title="t(`settings.${section.id}.title`)" :description="te(`settings.${section.id}.description`) ? t(`settings.${section.id}.description`) : undefined">
           <component :is="section.component" />
         </PageSection>
       </div>

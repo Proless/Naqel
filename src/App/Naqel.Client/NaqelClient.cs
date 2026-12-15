@@ -244,7 +244,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
                     }
                     if (reader.CanCount && reader.Count > MaxWaitingEvents)
                     {
-                        throw new NaqelException(NaqelErrorCode.FellBehind, "The events weren't read fast enough; list what's shown again and subscribe anew");
+                        throw new NaqelException(NaqelErrorCode.FellBehind, "The connection fell behind. Reload the page.");
                     }
                     if (!reader.TryRead(out item) || item == null)
                     {

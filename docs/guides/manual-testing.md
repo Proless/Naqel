@@ -85,9 +85,9 @@ Links to try with:
 | Do | Expect |
 |---|---|
 | Add a magnet link with *New* | It's a BitTorrent transfer: on the *BitTorrent* page, with the engine's facts above the list (speeds, port, DHT nodes) and the torrent's in its row (seeds, peers, ratio) |
-| Wait for it to finish | It seeds until it has uploaded as much as it downloaded, then completes; for a quicker test set *Seed until ratio* to 0 in *Plugins* › BitTorrent › Settings |
+| Wait for it to finish | It seeds until it has uploaded as much as it downloaded, then completes; for a quicker test set *Seeding ratio* to 0 in *Plugins* › BitTorrent › Settings |
 | Add the distribution's `.torrent` link (over HTTP) | The `.torrent` file downloads on *Direct*, then a torrent starts on *BitTorrent*; the download's details say *Continued as* the torrent, and the torrent's *Continues* the download; the `.torrent` file stays |
-| Turn off *Continue files another engine takes* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
+| Turn off *Open downloaded torrent files* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
 | Pause a torrent, quit Naqel (or restart the container), start it again, resume | It continues where it was, not from the start |
 | On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
 
@@ -106,7 +106,7 @@ Links to try with:
 | Do | Expect |
 |---|---|
 | Open *Settings*, choose each page in its menu, and make the window narrow | Each page has its own address, such as `/settings/appearance`, and the back button returns to the one before; below 1024px the menu is a row of tabs above the page |
-| Change *Transfers at once* to 1 and add three downloads | One runs, two wait in the queue |
+| Change *Simultaneous transfers* to 1 and add three downloads | One runs, two wait in the queue |
 | Set a speed limit | The total speed stays under it |
 | On the server, before anything else: *Set password* in the banner | The banner goes; another browser has to sign in |
 | On the server, in *Access*: change the password, make an API key, remove it | Each works at once; changing needs the current password, and signing in elsewhere needs the new one; a key is shown once, and a removed one stops working |
@@ -122,7 +122,7 @@ Links to try with:
 | Close the window | Naqel stays in the tray; its menu has *Show Naqel*, *Pause all*, *Resume all* and *Quit* |
 | Let a download finish while the window is hidden or behind another | A notification from the system says so |
 | Start a second Naqel with a link: `dotnet run --project src/Desktop/Naqel.Desktop -- --data ~/naqel-test/desktop https://proof.ovh.net/files/10Mb.dat` | No second window: the first comes forward with the link in *New* |
-| In *Settings* › *This computer*, turn on *Open magnet links and torrent files with Naqel*, then click a magnet link in a browser, or open a `.torrent` file | Naqel opens with it in *New* |
+| In *Settings* › *Desktop*, turn on *Open magnet links and torrent files with Naqel*, then click a magnet link in a browser, or open a `.torrent` file | Naqel opens with it in *New* |
 | Turn on *Start with the system*, then sign out and in | Naqel starts in the tray |
 
 ### The desktop app managing the server (desktop and server)

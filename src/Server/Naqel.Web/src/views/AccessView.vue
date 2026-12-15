@@ -13,7 +13,7 @@ const { t } = useI18n()
 <template>
   <div class="page">
     <PageHeader :title="t('nav.access')" />
-    <PageSection id="password" :title="t('access.password.title')" :description="t('access.password.description')">
+    <PageSection id="password" :title="t('access.password.title')">
       <PasswordSettings />
     </PageSection>
     <PageSection id="keys" :title="t('access.keys.title')" :description="t('access.keys.description')">

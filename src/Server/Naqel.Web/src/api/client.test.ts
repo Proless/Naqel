@@ -10,7 +10,7 @@ describe("the server's errors", () => {
     const error = await errorOf(problem({ code: 'NotFound', detail: 'There is no location nowhere', key: 'locations.notFound', arguments: { name: 'nowhere' } }))
 
     expect(error.code).toBe('NotFound')
-    expect(error.message).toBe("There's no location nowhere")
+    expect(error.message).toBe("Location nowhere doesn't exist")
     expect(error.key).toBe('locations.notFound')
     expect(error.args).toEqual({ name: 'nowhere' })
   })
@@ -39,7 +39,7 @@ describe('a message the server names', () => {
   it("is worded in the UI's language, and in the server's English without a key or for one the catalog doesn't have", () => {
     i18n.global.locale.value = 'de'
     try {
-      expect(serverMessage('plugins.otherContract', { built: '2.0.0', current: '1.0.0' }, 'English')).toBe('Es ist für Version 2.0.0 der Plugin-Verträge gebaut, die dieses Naqel mit Version 1.0.0 nicht unterstützt')
+      expect(serverMessage('plugins.otherContract', { built: '2.0.0', current: '1.0.0' }, 'English')).toBe('Nicht kompatibel mit dieser Version von Naqel (benötigt Plugin-API 2.0.0, unterstützt 1.0.0)')
       expect(serverMessage(null, null, 'Its own words')).toBe('Its own words')
       expect(serverMessage('plugins.fromTheFuture', {}, 'Newer words')).toBe('Newer words')
     } finally {

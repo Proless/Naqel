@@ -110,7 +110,7 @@ public sealed class FollowTests : IAsyncLifetime
         await using var events = new DesktopEvents(naqel, Tell, "NAS") { FirstRetry = TimeSpan.FromMilliseconds(20) };
         events.Start();
         await UntilAsync(() => Task.FromResult(Told().Count == 1), "the event after trying again");
-        Assert.Equal(("NAS: Naqel needs an answer", "Which quality?"), Told()[0]);
+        Assert.Equal(("NAS: Naqel needs your answer", "Which quality?"), Told()[0]);
         Assert.True(naqel.Subscriptions >= 2);
     }
 

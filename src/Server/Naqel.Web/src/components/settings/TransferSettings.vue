@@ -85,17 +85,17 @@ async function save(): Promise<void> {
   </div>
   <form v-else class="form" novalidate @submit.prevent="save">
     <div class="form__row">
-      <UFormField :label="t('settings.transfers.atOnce')" :help="t('settings.transfers.atOnceHelp')" :error="errors.maxActiveJobs">
+      <UFormField :label="t('settings.transfers.atOnce')" :error="errors.maxActiveJobs">
         <UInputNumber v-model="fields.maxActiveJobs" :min="1" class="w-full" @blur="check()" />
       </UFormField>
-      <UFormField :label="t('settings.transfers.connections')" :help="t('settings.transfers.connectionsHelp')" :error="errors.connectionsPerJob">
+      <UFormField :label="t('settings.transfers.connections')" :error="errors.connectionsPerJob">
         <UInputNumber v-model="fields.connectionsPerJob" :min="1" class="w-full" @blur="check()" />
       </UFormField>
     </div>
-    <UFormField :label="t('settings.transfers.speedLimit')" :help="t('settings.transfers.speedLimitHelp')" :error="errors.speedLimit">
+    <UFormField :label="t('settings.transfers.speedLimit')" :error="errors.speedLimit">
       <UInputNumber v-model="fields.speedLimit" :min="0" :placeholder="t('settings.transfers.none')" class="w-full sm:max-w-60" @blur="check()" />
     </UFormField>
-    <UFormField :label="t('settings.transfers.defaultLocation')" :help="t('settings.transfers.defaultLocationHelp')">
+    <UFormField :label="t('settings.transfers.defaultLocation')">
       <USelect v-model="destination" :items="destinations" class="w-full" />
     </UFormField>
     <USwitch

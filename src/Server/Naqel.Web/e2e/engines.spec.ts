@@ -93,7 +93,7 @@ test.describe('in German', () => {
     await expect(bittorrent).toContainText('Lädt Magnet-Links und Torrent-Dateien über BitTorrent herunter')
     await bittorrent.getByRole('button', { name: 'Einstellungen' }).click()
     const panel = page.getByTestId('plugin-settings')
-    await expect(panel.getByText('Teilen bis zum Verhältnis')).toBeVisible()
+    await expect(panel.getByText('Seeding-Verhältnis')).toBeVisible()
     await expect(page.getByRole('dialog')).toContainText('Lädt Magnet-Links und Torrent-Dateien')
     await expect(panel.getByText('Lokale Peer-Erkennung')).toBeVisible()
     await settled(page)

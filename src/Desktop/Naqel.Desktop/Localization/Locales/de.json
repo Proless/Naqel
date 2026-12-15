@@ -1,6 +1,6 @@
 {
   "app": {
-    "alreadyRunning": "Naqel läuft schon auf {folder}, hat aber nicht geantwortet.",
+    "alreadyRunning": "Naqel läuft bereits ({folder}), reagiert aber nicht.",
     "couldntStart": "Naqel konnte nicht starten: {problem}"
   },
   "tray": {
@@ -20,8 +20,8 @@
     "cantShow": "Naqel kann {server} nicht anzeigen. {problem}.",
     "pageDidntLoad": "Die Seite von Naqel wurde nicht geladen.",
     "serverPageDidntLoad": "Die Seite von {server} wurde nicht geladen.",
-    "noWebView": "Naqel kann seine Seite hier nicht anzeigen: {reason}. {install} und starten Sie Naqel erneut.",
-    "noWebViewReason": "dieses System hat keine Web-Ansicht",
+    "noWebView": "Naqel kann seine Seite nicht anzeigen: {reason}. {install} und starten Sie Naqel neu.",
+    "noWebViewReason": "es ist keine Web-Ansicht installiert",
     "installWebView2": "Installieren Sie die WebView2-Laufzeit von Microsoft",
     "installWebKit": "Installieren Sie WebKitGTK (webkit2gtk 4.1)",
     "minimize": "Minimieren",
@@ -31,50 +31,50 @@
   },
   "switcher": {
     "thisComputer": "Dieser Computer",
-    "which": "Welches Naqel dieses Fenster zeigt",
+    "which": "Server wechseln",
     "addServer": "Server hinzufügen…",
     "servers": "Server…"
   },
   "servers": {
     "back": "Zurück",
     "name": "Name",
-    "namePlaceholder": "Etwa NAS; leer für den Namen des Servers",
+    "namePlaceholder": "Optional, etwa NAS",
     "address": "Adresse",
     "password": "Passwort",
-    "passwordPlaceholder": "Nur, wenn der Server eines hat",
+    "passwordPlaceholder": "Falls der Server eines hat",
     "yours": "Ihre Server",
     "signInAgainTitle": "Erneut bei {server} anmelden",
-    "signInAgainAbout": "Der Schlüssel von Naqel für {address} funktioniert nicht mehr. Geben Sie das Passwort des Servers ein, und Naqel erstellt dort einen neuen Schlüssel; das Passwort wird nicht gespeichert.",
-    "theServersPassword": "Das Passwort des Servers",
+    "signInAgainAbout": "Der gespeicherte API-Schlüssel für {address} funktioniert nicht mehr. Geben Sie das Passwort des Servers ein, um einen neuen zu erstellen. Das Passwort wird nicht gespeichert.",
+    "theServersPassword": "Server-Passwort",
     "signIn": "Anmelden",
     "addTitle": "Server hinzufügen",
-    "addAbout": "Naqel auf einem anderen Computer, etwa einem NAS, um es aus diesem Fenster zu verwalten. Bei einem Server mit Passwort erstellt Naqel dort einen eigenen Schlüssel und speichert nur den Schlüssel, in {where}.",
+    "addAbout": "Verwalten Sie Naqel auf einem anderen Computer, etwa einem NAS. Bei einem Server mit Passwort erstellt Naqel dort einen API-Schlüssel und speichert nur diesen, in {where}.",
     "addAndOpen": "Hinzufügen und öffnen",
-    "none": "Noch keine.",
+    "none": "Noch keine Server.",
     "shown": "Angezeigt",
     "open": "Öffnen",
     "forget": "Vergessen",
-    "forgetAsk": "Vergessen? Sein Schlüssel wird dort auch entfernt.",
+    "forgetAsk": "Diesen Server vergessen? Sein API-Schlüssel wird auch auf dem Server entfernt.",
     "cancel": "Abbrechen",
-    "withKey": "{address} · mit Schlüssel",
-    "keysInKeyring": "dem Schlüsselbund des Desktops",
-    "keysInFileWindows": "einer Datei im Datenordner von Naqel, verschlüsselt für Ihr Windows-Konto",
-    "keysInFile": "einer Datei im Datenordner von Naqel, verschlüsselt mit Schlüsseln, die der Ordner aufbewahrt, da dieses System keinen Schlüsselbund hat"
+    "withKey": "{address} · API-Schlüssel",
+    "keysInKeyring": "dem Schlüsselbund des Systems",
+    "keysInFileWindows": "einer verschlüsselten Datei im Datenordner von Naqel",
+    "keysInFile": "einer verschlüsselten Datei im Datenordner von Naqel"
   },
   "connections": {
-    "hasPassword": "{server} hat ein Passwort: Geben Sie es ein, damit Naqel dort einen eigenen Schlüssel erstellen kann",
-    "typePassword": "Geben Sie das Passwort von {server} ein, damit Naqel dort einen neuen Schlüssel erstellen kann",
-    "notAnAddress": "„{address}“ ist keine Serveradresse, etwa http://nas:8080",
-    "tooOld": "Auf dem Server läuft Naqel {version}, das für diese App zu alt ist: Aktualisieren Sie den Server",
-    "tooNew": "Auf dem Server läuft Naqel {version}, das für diese App zu neu ist: Aktualisieren Sie Naqel auf diesem Computer",
-    "refused": "{server} hat das Passwort oder den Schlüssel, den Naqel dafür gespeichert hat, nicht angenommen: {problem}",
-    "keyringLocked": "Der Schlüsselbund blieb gesperrt, daher konnte der Schlüssel des Servers nicht gespeichert oder gelesen werden"
+    "hasPassword": "{server} hat ein Passwort. Geben Sie es ein, um sich zu verbinden.",
+    "typePassword": "Geben Sie das Passwort von {server} ein.",
+    "notAnAddress": "„{address}“ ist keine gültige Adresse, etwa http://nas:8080",
+    "tooOld": "Auf dem Server läuft Naqel {version}, das für diese App zu alt ist. Aktualisieren Sie den Server.",
+    "tooNew": "Auf dem Server läuft Naqel {version}, das für diese App zu neu ist. Aktualisieren Sie Naqel auf diesem Computer.",
+    "refused": "{server} hat das Passwort oder den API-Schlüssel abgelehnt: {problem}",
+    "keyringLocked": "Der Schlüsselbund ist gesperrt, daher konnte der API-Schlüssel des Servers nicht gespeichert oder gelesen werden"
   },
   "notifications": {
     "completed": "Übertragung abgeschlossen",
     "failed": "Übertragung fehlgeschlagen",
     "failedWhy": "{name}: {problem}",
-    "question": "Naqel braucht eine Antwort",
+    "question": "Naqel benötigt Ihre Antwort",
     "from": "{server}: {title}"
   },
   "pickers": {

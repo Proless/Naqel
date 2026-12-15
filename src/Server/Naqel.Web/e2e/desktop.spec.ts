@@ -24,7 +24,7 @@ test("the desktop's window shows no password banner, password or API keys", asyn
 
   // About says it's the desktop app, and lists the desktop app's libraries too
   await page.goto('/about')
-  await expect(page.getByTestId('naqel')).toContainText('The desktop app, on this computer')
+  await expect(page.getByTestId('naqel')).toContainText('Desktop app')
   await expect(page.getByTestId('libraries')).toContainText('Avalonia')
 })
 
@@ -32,7 +32,7 @@ test("outside the desktop's window, its page says to open Naqel from the window,
   await desktop(page, false)
   await page.goto('/transfers')
   await expect(page).toHaveURL(/\/sign-in/)
-  await expect(page.getByRole('heading', { name: 'Open Naqel from its window', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Open Naqel from the desktop app', level: 1 })).toBeVisible()
   await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0)
 })
 
@@ -97,7 +97,7 @@ test('New saves links to a folder picked on the computer', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByLabel('Links').fill('https://example.test/a.iso')
   await dialog.getByRole('combobox').click()
-  await page.getByRole('option', { name: 'A folder on this computer…' }).click()
+  await page.getByRole('option', { name: 'Folder on this computer…' }).click()
   await expect(dialog.getByRole('combobox')).toContainText('/home/sam/Downloads')
   await dialog.getByRole('button', { name: 'Add download' }).click()
   await expect(dialog).toHaveCount(0)
@@ -118,9 +118,9 @@ test("a folder location's path is picked on the computer", async ({ page }) => {
 test("this computer's options are switched in Settings, and what the system refuses says why", async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
-  await page.goto('/settings/computer')
-  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language', 'This computer'])
-  const computer = page.getByTestId('computer')
+  await page.goto('/settings/desktop')
+  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language', 'Desktop'])
+  const computer = page.getByTestId('desktop')
   const start = computer.getByRole('switch', { name: 'Start with the system' })
   await expect(start).not.toBeChecked()
   await start.click()
@@ -135,8 +135,8 @@ test("this computer's options are switched in Settings, and what the system refu
 test('what the system refuses says why, and the switch stays as the system has it', async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page, true)
-  await page.goto('/settings/computer')
-  const start = page.getByTestId('computer').getByRole('switch', { name: 'Start with the system' })
+  await page.goto('/settings/desktop')
+  const start = page.getByTestId('desktop').getByRole('switch', { name: 'Start with the system' })
   await start.click()
   await expect(page.getByText('Access to the registry key is denied.')).toBeVisible()
   await expect(start).not.toBeChecked()
@@ -144,7 +144,7 @@ test('what the system refuses says why, and the switch stays as the system has i
 
 test('a browser on a server has no app to ask', async ({ page }) => {
   // Nor a page for this computer's options, even by its address
-  await page.goto('/settings/computer')
+  await page.goto('/settings/desktop')
   await expect(page).toHaveURL(/\/settings\/transfers$/)
   await expect(page.getByTestId('transfers')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language'])

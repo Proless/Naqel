@@ -48,7 +48,7 @@ const libraries = computed(() => [
         </template>
       </dl>
     </PageSection>
-    <PageSection id="links" :title="t('about.links.title')" :description="t('about.links.description')">
+    <PageSection id="links" :title="t('about.links.title')">
       <ul class="links">
         <li v-for="link in links" :key="link.label">
           <a :href="link.to" target="_blank" rel="noopener noreferrer" class="link">

@@ -44,10 +44,10 @@ test.describe.serial('on a server with the HTTP plugin', () => {
   test('a plugin is turned off and on again at once', async ({ page, request }) => {
     await page.goto('/plugins')
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
-    const use = row.getByRole('switch', { name: 'Use HTTP' })
+    const use = row.getByRole('switch', { name: 'Enable HTTP' })
 
     await use.click()
-    await expect(row).toContainText('Turned off')
+    await expect(row).toContainText('Disabled')
     await expect(use).not.toBeChecked()
     await expect(row.getByRole('button', { name: 'Settings' })).toHaveCount(0)
     const off = (await (await request.get('/api/v1/plugins')).json()) as { id: string; status: string }[]
@@ -57,7 +57,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
 
     await use.click()
     await expect(use).toBeChecked()
-    await expect(row).not.toContainText('Turned off')
+    await expect(row).not.toContainText('Disabled')
     await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
   })
 
@@ -69,7 +69,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await page.getByTestId('add-plugin').click()
     const adding = page.getByRole('dialog', { name: 'Add a plugin' })
     const found = adding.getByTestId('catalog').locator(`[data-package="${http}"]`)
-    await expect(found).toContainText('Comes with Naqel')
+    await expect(found).toContainText('Built-in')
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/add-a-plugin.png` })
@@ -88,10 +88,10 @@ test.describe.serial('on a server with the HTTP plugin', () => {
 
     await page.getByTestId('add-plugin').click()
     await found.getByRole('button', { name: /^Install / }).click()
-    await expect(toast(page, 'is installed')).toBeVisible()
+    await expect(toast(page, 'installed')).toBeVisible()
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
     await adding.getByRole('button', { name: 'Done' }).click()
-    await expect(row.getByRole('switch', { name: 'Use HTTP' })).toBeChecked()
+    await expect(row.getByRole('switch', { name: 'Enable HTTP' })).toBeChecked()
     await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugins.png`, fullPage: true })
@@ -126,12 +126,12 @@ test.describe.serial('on a server with the HTTP plugin', () => {
 
     await dialog.getByRole('button', { name: 'Find a plugin for http links' }).click()
     const finding = page.getByRole('dialog', { name: 'Find a plugin' })
-    await expect(finding.getByLabel('Search the catalog')).toHaveValue('http')
+    await expect(finding.getByLabel('Search plugins')).toHaveValue('http')
     const found = finding.getByTestId('catalog').locator(`[data-package="${http}"]`)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/find-a-plugin.png` })
     await found.getByRole('button', { name: /^Install / }).click()
-    await expect(toast(page, 'is installed')).toBeVisible()
+    await expect(toast(page, 'installed')).toBeVisible()
     await finding.getByRole('button', { name: 'Done' }).click()
     await expect(finding).toHaveCount(0)
 

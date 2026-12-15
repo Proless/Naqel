@@ -162,10 +162,10 @@ async function copy(): Promise<void> {
         <section class="details__section">
           <h3 class="details__heading">{{ t('transfers.details.limits') }}</h3>
           <form class="details__limits" @submit.prevent="save('limits')">
-            <UFormField :label="t('transfers.details.speedLimit')" :help="t('transfers.details.speedHelp')">
+            <UFormField :label="t('transfers.details.speedLimit')">
               <UInputNumber v-model="speed" :min="0" :placeholder="t('transfers.details.none')" class="w-full" />
             </UFormField>
-            <UFormField :label="t('transfers.details.connections')" :help="t('transfers.details.connectionsHelp')">
+            <UFormField :label="t('transfers.details.connections')">
               <UInputNumber v-model="connections" :min="1" :max="32" :placeholder="t('transfers.details.default')" class="w-full" />
             </UFormField>
             <AppButton kind="secondary" type="submit" :loading="saving === 'limits'" class="details__apply">{{ t('transfers.details.applyLimits') }}</AppButton>

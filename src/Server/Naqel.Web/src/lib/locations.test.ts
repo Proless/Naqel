@@ -7,12 +7,12 @@ describe('storage locations', () => {
     expect(locationNameError('movies', existing)).toBeNull()
     expect(locationNameError('nas-2', existing)).toBeNull()
     expect(locationNameError('a', existing)).toBeNull()
-    expect(locationNameError('', existing)).toBe('Give it a name.')
+    expect(locationNameError('', existing)).toBe('Enter a name.')
     expect(locationNameError('Movies', existing)).toBe('Use lowercase letters.')
     for (const name of ['my_files', 'my.files', '-start', 'end-', 'a b', 'x'.repeat(64)]) {
       expect(locationNameError(name, existing)).toBe('Use lowercase letters, digits and hyphens, starting and ending with a letter or digit.')
     }
-    expect(locationNameError('downloads', existing)).toBe('A location has this name already.')
+    expect(locationNameError('downloads', existing)).toBe('This name is already in use.')
   })
 
   it("shows a location's settings by their titles, and by their keys where its kind isn't known", () => {

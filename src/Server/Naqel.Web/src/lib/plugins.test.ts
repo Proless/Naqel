@@ -40,8 +40,8 @@ describe('plugins', () => {
     expect(pluginBadge(plugin({ status: 'Pending', pendingVersion: '1.0.0' }))?.label).toBe('Installs on restart')
     expect(pluginBadge(plugin({ pendingVersion: '2.0.0' }))?.label).toBe('Updates to 2.0.0 on restart')
     expect(pluginBadge(plugin({ pendingRemoval: true, pendingVersion: '2.0.0' }))?.label).toBe('Removed on restart')
-    expect(pluginBadge(plugin({ status: 'Failed' }))).toEqual({ label: "Didn't load", color: 'error' })
-    expect(pluginBadge(plugin({ status: 'Disabled' }))).toEqual({ label: 'Turned off', color: 'neutral' })
+    expect(pluginBadge(plugin({ status: 'Failed' }))).toEqual({ label: 'Failed to load', color: 'error' })
+    expect(pluginBadge(plugin({ status: 'Disabled' }))).toEqual({ label: 'Disabled', color: 'neutral' })
   })
 
   it('can be turned off and on when installed, unless they wait for a restart', () => {

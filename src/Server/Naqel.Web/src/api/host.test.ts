@@ -24,7 +24,7 @@ describe('the desktop app the page runs in', () => {
   it('is there only when the web view gives the page a way to reach it', async () => {
     expect(hostAvailable()).toBe(false)
     expect(await connectHost(100)).toBe(false)
-    await expect(host.pickFolder('Save to')).rejects.toThrow('Only the desktop app can do this')
+    await expect(host.pickFolder('Save to')).rejects.toThrow('Only available in the desktop app')
   })
 
   it('is told the page is ready, once the web view lets the page reach it', async () => {

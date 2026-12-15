@@ -19,6 +19,10 @@ Words that mean nothing to someone using Naqel, or always mean one of the terms 
 - add-on, add-ons
 - marketplace
 - directory, directories
+- absolute
+- contract, contracts
+- subscribe
+- catalog
 <!-- /never -->
 
 The *Avoid* column of each term is the same for that thing alone: *delete* is avoided for *remove* but is a term of its own, so it's checked by review, not the test.
@@ -31,7 +35,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | download | A transfer from a link to a location, or to a folder on the desktop. | fetch, grab | `'download'` (`Direction`) | تنزيل | Download | |
 | upload | A transfer from a location or a file to a link. | publish, send | `'upload'` | رفع | Upload | |
 | copy | A transfer from one location to another. | move, duplicate | `'copy'` | نسخ | Kopie | |
-| direction | Whether a transfer is a download, an upload or a copy. | way | `direction()` | الاتجاه | Richtung | |
+| type | Whether a transfer is a download, an upload or a copy; the transfers are filtered by it as *All*, *Downloads*, *Uploads* and *Copies*. | direction, way | `direction()` | النوع | Typ | |
 | link | What a transfer starts from, or goes to in an upload: a web address, a magnet link, a torrent file, a location's path. | URL, reference, address | `reference` | رابط | Link | *URL* only where only a web address will do. |
 | destination | Where a transfer saves: a location, and a folder in it. | target, output | `destination` | الوجهة | Ziel | |
 | part | A piece of a transfer moved over a connection of its own. | chunk, segment | `JobPart`, `PartState` | جزء | Teil | |
@@ -43,7 +47,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
-| queued | Waiting for its turn, as only so many run at once; the row says *Waiting in the queue*. | pending, scheduled | `Queued` | في قائمة الانتظار | In der Warteschlange | |
+| queued | Waiting for its turn, as only so many run at once. | pending, scheduled | `Queued` | في قائمة الانتظار | In der Warteschlange | |
 | preparing | Finding out what the link holds. | starting, resolving | `Preparing` | قيد التحضير | Wird vorbereitet | |
 | checking | Checking what's saved against what was expected. | verifying, validating | `Checking` | قيد التحقق | Wird geprüft | |
 | transferring | Moving bytes. | downloading, running | `Transferring` | قيد النقل | Wird übertragen | *Downloading* is wrong for uploads and copies. |
@@ -51,7 +55,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | paused | Stopped by the user, to go on where it stopped. | stopped, suspended | `Paused` | متوقف مؤقتًا | Pausiert | |
 | finishing | Putting the saved file in its place. | saving, moving | `Finishing` | قيد الإنهاء | Wird abgeschlossen | |
 | seeding | Done, and sharing what it got with others over BitTorrent. | sharing, uploading | `Seeding` | قيد المشاركة | Wird geteilt | |
-| completed | Done: all of it is saved. A transfer *completes*. | finished, done, succeeded | `Completed` | مكتمل | Abgeschlossen | *Done* only as the row's short value. |
+| completed | All of it is saved. A transfer *completes*. | finished, done, succeeded | `Completed` | مكتمل | Abgeschlossen | *Done* only closes a dialog. |
 | failed | Ended without all of it, with the reason why. | error, broken | `Failed` | فشل | Fehlgeschlagen | |
 | active | Not yet completed or failed: the count in the side bar and the filter *Active*. | running, current | `matches('active')` | نشط | Aktiv | |
 
@@ -80,10 +84,10 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
 | engine | What moves a transfer's bytes: Naqel's own, or one a plugin brings, such as BitTorrent. Each has a page below *Transfers*. | backend, protocol, downloader | `ITransferEngine` | محرّك | Engine | |
-| Direct | Naqel's own engine: links, files and copies it moves itself. | Naqel, built-in, HTTP | `naqel` | مباشر | Direkt | A name: keep it short. |
+| Direct | Naqel's own engine: links, files and copies it moves itself. | Naqel, HTTP | `naqel` | مباشر | Direkt | A name: keep it short. |
 | plugin | Something installed into Naqel that adds protocols, sites, kinds of storage, services or engines. | extension, add-on, module | `PluginInfo` | إضافة | Plugin | |
-| catalog | The plugins that can be installed, from the plugin sources. | store, marketplace, gallery | `PluginCatalog` | الفهرس | Katalog | |
-| plugin source | A feed or folder the catalog finds plugins in. | repository, registry | `PluginSources` | مصدر الإضافات | Plugin-Quelle | |
+| plugin source | A NuGet feed or folder plugins are installed from. What it offers is *Available plugins*, found with *Search plugins*. | repository, registry, catalog | `PluginSources`, `PluginCatalog` | مصدر الإضافات | Plugin-Quelle | |
+| built-in | What comes with Naqel: the plugins it ships with and their folder. | comes with Naqel, bundled | `BuiltIn` | مدمج | Integriert | |
 | torrent | What BitTorrent downloads, from a magnet link or a torrent file. | | | تورنت | Torrent | |
 | magnet link | A link to a torrent, starting `magnet:`. | magnet URI | | رابط مغناطيسي | Magnet-Link | |
 | torrent file | A `.torrent` file that says what a torrent holds. | | | ملف تورنت | Torrent-Datei | |
@@ -112,4 +116,15 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | settings | Naqel's own choices, in *Settings*. | options, preferences | `NaqelSettings` | الإعدادات | Einstellungen | |
 | appearance | The design, and light or dark. | theme, look | | المظهر | Darstellung | |
 | design | How Naqel is drawn: the Kufic ledger, or Plain. | theme, skin, style | `Design` | التصميم | Design | |
-| light, dark, as the system | Whether the UI is light or dark, or follows the system's choice. | light mode, dark theme | `ColorScheme` | فاتح، داكن، حسب النظام | Hell, Dunkel, Wie das System | |
+| color mode | Whether the UI is *Light*, *Dark* or follows the *System*. | scheme, light or dark, theme | `ColorScheme` | وضع الألوان (فاتح، داكن، النظام) | Farbmodus (Hell, Dunkel, System) | |
+| browser default | The language the browser asks for, until one is chosen. | as the browser | `language: null` | افتراضي المتصفح | Browser-Standard | |
+
+## Words for actions and values
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| enable, disable | Turn a plugin or a plugin source on or off; one that's off is *Disabled*. | turn on, turn off, use, search {name}, turned off | `Enabled` | تفعيل، تعطيل، معطّل | Aktivieren, Deaktivieren, Deaktiviert | |
+| create | Make something new, such as an API key; it was *Created* then. | make, made, generate | | إنشاء | Erstellen | *New* and *Add* stay for a transfer, a location and a plugin. |
+| choose | Select files, folders, a location or a value. | pick, picked | | اختيار | Auswählen | What's chosen is *Selected*. |
+| default | What's used when nothing else is set: *Set as default*, *Default* as a field's placeholder. | | | افتراضي | Standard | |
+| unlimited | No limit, as an empty limit's placeholder. | none, empty for none | | غير محدود | Unbegrenzt | |

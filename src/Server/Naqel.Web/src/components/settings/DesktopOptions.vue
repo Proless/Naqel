@@ -36,16 +36,16 @@ async function set(option: DesktopOption, value: boolean): Promise<void> {
       :model-value="desktop.options.startsWithSystem"
       :disabled="!desktop.options.canStartWithSystem || busy !== null"
       :loading="busy === 'startsWithSystem'"
-      :label="t('settings.computer.startWithSystem')"
-      :description="desktop.options.canStartWithSystem ? t('settings.computer.startsInTray') : t('settings.computer.cantStart')"
+      :label="t('settings.desktop.startWithSystem')"
+      :description="desktop.options.canStartWithSystem ? t('settings.desktop.startsInTray') : t('settings.desktop.cantStart')"
       @update:model-value="(value) => set('startsWithSystem', value)"
     />
     <USwitch
       :model-value="desktop.options.opensTorrents"
       :disabled="!desktop.options.canOpenTorrents || busy !== null"
       :loading="busy === 'opensTorrents'"
-      :label="t('settings.computer.openTorrents')"
-      :description="desktop.options.canOpenTorrents ? t('settings.computer.comeToNew') : t('settings.computer.cantOpen')"
+      :label="t('settings.desktop.openTorrents')"
+      :description="desktop.options.canOpenTorrents ? undefined : t('settings.desktop.cantOpen')"
       @update:model-value="(value) => set('opensTorrents', value)"
     />
   </template>

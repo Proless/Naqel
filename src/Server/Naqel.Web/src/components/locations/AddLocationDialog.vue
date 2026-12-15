@@ -89,7 +89,7 @@ async function add(): Promise<void> {
   adding.value = true
   try {
     const added = await locations.add(name.value.trim(), kind.value, mode.value, valuesOf(drafts.value))
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.name }), description: t('locations.adding.addedDescription') })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.name }) })
     open.value = false
     emit('added', added)
   } catch (error) {
@@ -105,7 +105,7 @@ async function add(): Promise<void> {
 </script>
 
 <template>
-  <AppDialog size="lg" v-model:open="open" :title="t('locations.adding.title')" :description="t('locations.adding.description')">
+  <AppDialog size="lg" v-model:open="open" :title="t('locations.adding.title')">
     <template #body>
       <form id="add-location" class="form" novalidate @submit.prevent="add">
         <UFormField :label="t('locations.adding.name')" required :help="t('locations.adding.nameHelp')" :error="errors.name ?? undefined">
