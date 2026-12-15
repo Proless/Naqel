@@ -13,13 +13,22 @@ import { usePluginInstall } from '../composables/usePluginInstall'
 import PluginSettings from '../components/plugins/PluginSettings.vue'
 import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
+import { useEngines } from '../stores/engines'
+import { factsLine } from '../lib/facts'
 import { useServer } from '../stores/server'
 import { translatePlugin } from '../i18n/plugins'
 
-// The plugins: those installed, with their settings, turned off and on, and the catalog that installs more; the cog
-// leads to Settings' page for the plugins, with the sources it searches. Everything takes effect at once; a plugin a running transfer uses can't be taken away
-// until the transfer stops, which the server says when it refuses.
+// The plugins: those installed, with their settings, turned off and on, how their engines run, and the catalog that
+// installs more; the cog leads to Settings' page for the plugins, with the sources it searches. Everything takes effect
+// at once; a plugin a running transfer uses can't be taken away until the transfer stops, which the server says when
+// it refuses.
 const plugins = usePlugins()
+const engines = useEngines()
+// What its engines say about themselves, such as "Port 6881 · DHT nodes 312"
+const status = (plugin: PluginInfo) => {
+  const facts = engines.factsOf(plugin.id)
+  return factsLine(facts, plugin.id, facts.length)
+}
 const server = useServer()
 const toast = useToast()
 const { t } = useI18n()
@@ -126,6 +135,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
         <span v-if="plugin.id !== plugin.name || plugin.authors">
           <bdi v-if="plugin.id !== plugin.name">{{ plugin.id }}</bdi><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">{{ t('plugins.by', { authors: plugin.authors }) }}</template>
         </span>
+        <span v-if="status(plugin)" class="tabular" data-testid="plugin-status">{{ status(plugin) }}</span>
         <span v-if="plugin.problem" class="problem">{{ serverMessage(plugin.problemKey, plugin.problemArguments, plugin.problem) }}</span>
         <template #actions>
           <USwitch

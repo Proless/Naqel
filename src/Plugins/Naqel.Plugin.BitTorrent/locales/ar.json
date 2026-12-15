@@ -23,8 +23,6 @@
     }
   },
   "facts": {
-    "download": { "title": "التنزيل" },
-    "upload": { "title": "الرفع" },
     "port": { "title": "المنفذ" },
     "dht": { "title": "عُقد DHT", "values": { "Off": "متوقف" } },
     "seeds": { "title": "البذور" },

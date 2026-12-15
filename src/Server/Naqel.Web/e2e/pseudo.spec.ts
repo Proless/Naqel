@@ -35,7 +35,7 @@ test('every word on every page comes from the catalog', async ({ page, request }
   await page.addInitScript(() => localStorage.setItem('naqel-pseudo', 'on'))
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
   const found: string[] = []
-  for (const path of ['/transfers', '/transfers/bittorrent', '/locations', '/plugins', '/accounts', '/access', '/settings', '/settings/plugins', '/settings/appearance', '/settings/language', '/about']) {
+  for (const path of ['/transfers', '/locations', '/plugins', '/accounts', '/access', '/settings', '/settings/plugins', '/settings/appearance', '/settings/language', '/about']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.locator('body')).toContainText('⟦')

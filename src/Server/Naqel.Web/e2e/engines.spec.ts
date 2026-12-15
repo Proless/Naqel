@@ -4,8 +4,8 @@ import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
 
-// A page per engine, with the facts each gives as data; the jobs and the engines' facts are answered here,
-// as a running torrent's would be
+// What the engines say as data: about each transfer, in its row and details, and about themselves, on their plugin's
+// row; the jobs and the engines' facts are answered here, as a running torrent's would be
 const torrentFacts = [
   { key: 'seeds', title: 'Seeds', kind: 'Count', number: 4 },
   { key: 'peers', title: 'Peers', kind: 'Count', number: 12 },
@@ -21,7 +21,6 @@ const engines = [
     pluginId: 'Naqel.Plugin.BitTorrent',
     capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: true },
     facts: [
-      { key: 'download', title: 'Downloading', kind: 'Rate', number: 3e6 },
       { key: 'port', title: 'Port', kind: 'Text', text: '6881' },
       { key: 'dht', title: 'DHT nodes', kind: 'Count', number: 212 },
     ],
@@ -34,45 +33,34 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/engines', (route) => route.fulfill({ json: engines }))
 })
 
-test("an engine's page shows its transfers and what it says about itself and each of them", async ({ page }) => {
+test("every engine's transfers are in one list, each with what its engine says about it", async ({ page }) => {
   await page.goto('/transfers')
   await expect(page.locator('[data-job]')).toHaveCount(2)
-  // Each engine's entry has its icon, bundled with the UI, as nothing is fetched; one that isn't bundled is drawn empty
-  const entry = page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^BitTorrent/ })
-  await expect(entry.locator('svg > *').first()).toBeAttached()
-  await entry.click()
-
-  await expect(page).toHaveURL(/\/transfers\/bittorrent$/)
-  await expect(page.getByRole('heading', { name: 'BitTorrent', level: 1 })).toBeVisible()
-  await expect(page).toHaveTitle(/BitTorrent – Naqel|^\(\d+\) Naqel/)
-  const facts = page.getByTestId('engine-facts')
-  await expect(facts).toContainText('Port6881')
-  await expect(facts).toContainText('DHT nodes212')
-  // Only its own transfers, each with what it says about it
-  await expect(page.locator('[data-job]')).toHaveCount(1)
+  // No page of an engine's own: the side bar lists none, and its old address leads to every transfer
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^BitTorrent/ })).toHaveCount(0)
   const row = page.locator('[data-job="t1"]')
   await expect(row).toContainText('Seeds 4 · Peers 12 · Ratio')
-  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^BitTorrent/ })).toHaveAttribute('aria-current', 'page')
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/engine-bittorrent.png` })
 
   await row.getByRole('button', { name: 'film.mkv', exact: true }).click()
   const details = page.getByTestId('details')
   await expect(details.locator('[data-fact="peers"]')).toHaveText('12')
   await expect(details.locator('[data-fact="uploaded"]')).toHaveText(/588 MB/)
   await expect(details).toContainText('BitTorrent')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/transfer-facts.png` })
+
+  await page.goto('/transfers/bittorrent')
+  await expect(page).toHaveURL(/\/transfers$/)
+  await expect(page.locator('[data-job]')).toHaveCount(2)
 })
 
-test("Direct is Naqel's own engine, which says nothing of its own, and an engine that isn't there leads to every transfer", async ({ page }) => {
-  await page.goto('/transfers/naqel')
-  await expect(page.getByRole('heading', { name: 'Direct', level: 1 })).toBeVisible()
-  await expect(page.locator('[data-job]')).toHaveCount(1)
-  await expect(page.locator('[data-job="h1"]')).toBeVisible()
-  await expect(page.getByTestId('engine-facts')).toHaveCount(0)
-
-  await page.goto('/transfers/nothing-like-it?state=active')
-  await expect(page).toHaveURL(/\/transfers\?state=active$/)
-  await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toBeVisible()
+test("what an engine says about itself is on its plugin's row, and Direct, Naqel's own, says nothing", async ({ page }) => {
+  await page.goto('/plugins')
+  const bittorrent = page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]')
+  await expect(bittorrent.getByTestId('plugin-status')).toHaveText('Port 6881 · DHT nodes 212')
+  await expect(page.getByTestId('plugin-status')).toHaveCount(1)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/plugin-status.png` })
 })
 
 // What the plugins say comes in the UI's language from their catalogs, which the server serves; Naqel's own
@@ -81,15 +69,15 @@ test.describe('in German', () => {
   test.use({ locale: 'de-DE' })
 
   test("an engine's facts and its plugin's settings are in German, and Direct is Direkt", async ({ page }) => {
-    await page.goto('/transfers/bittorrent')
-    const facts = page.getByTestId('engine-facts')
-    await expect(facts).toContainText('DHT-Knoten212')
-    await expect(facts).toContainText('Herunterladen')
+    await page.goto('/transfers')
     await expect(page.locator('[data-job="t1"]')).toContainText('Seeds 4 · Peers 12 · Verhältnis 0,42')
-    await expect(page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: /^Direkt/ })).toBeVisible()
+    await page.locator('[data-job="h1"]').getByRole('button', { name: 'file.iso', exact: true }).click()
+    await expect(page.getByTestId('details')).toContainText('Direkt')
+    await page.keyboard.press('Escape')
 
     await page.goto('/plugins')
     const bittorrent = page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]')
+    await expect(bittorrent.getByTestId('plugin-status')).toHaveText('Port 6881 · DHT-Knoten 212')
     await expect(bittorrent).toContainText('Lädt Magnet-Links und Torrent-Dateien über BitTorrent herunter')
     await bittorrent.getByRole('button', { name: 'Einstellungen' }).click()
     const panel = page.getByTestId('plugin-settings')

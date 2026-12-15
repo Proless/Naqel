@@ -23,8 +23,6 @@
     }
   },
   "facts": {
-    "download": { "title": "Herunterladen" },
-    "upload": { "title": "Hochladen" },
     "port": { "title": "Port" },
     "dht": { "title": "DHT-Knoten", "values": { "Off": "Aus" } },
     "seeds": { "title": "Seeds" },

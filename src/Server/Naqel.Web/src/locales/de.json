@@ -100,7 +100,6 @@
   "transfers": {
     "new": "Neu",
     "count": "{count, plural, one {# Übertragung} other {# Übertragungen}} · {size} insgesamt",
-    "aboutEngine": "Über die Engine",
     "show": "Anzeigen",
     "byState": "Nach Status",
     "direction": "Typ",

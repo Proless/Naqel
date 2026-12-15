@@ -17,7 +17,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
 
     // Every fact the engine and its jobs give, with a text fact's values, which its catalogs word
     private static readonly (string Key, string[] Values)[] Facts =
-        [("download", []), ("upload", []), ("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", [])];
+        [("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", [])];
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelBitTorrentPluginTests", Guid.NewGuid().ToString("N"));
     private readonly MemoryJobStore _store = new();
@@ -151,7 +151,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         var done = manager.Find(job.Id)!;
         // The engine says how it runs: its port, and that the DHT is off here
         var engine = manager.Engines.Single().Facts.ToDictionary(fact => fact.Key);
-        Assert.Equal(FactKind.Rate, engine["download"].Kind);
+        Assert.Equal(["port", "dht"], engine.Keys);
         Assert.Equal(((BitTorrentEngine)manager.Engines.Single()).Options.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), engine["port"].Text);
         Assert.Equal("Off", engine["dht"].Text);
         // Every fact it gave is one its catalogs word, and a text one's value too, but for a number

@@ -83,7 +83,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
-| engine | What moves a transfer's bytes: Naqel's own, or one a plugin brings, such as BitTorrent. Each has a page below *Transfers*. | backend, protocol, downloader | `ITransferEngine` | محرّك | Engine | |
+| engine | What moves a transfer's bytes: Naqel's own, or one a plugin brings, such as BitTorrent. Its transfers are in *Transfers* with all others; its name is in a transfer's details. | backend, protocol, downloader | `ITransferEngine` | محرّك | Engine | |
 | Direct | Naqel's own engine: links, files and copies it moves itself. | Naqel, HTTP | `naqel` | مباشر | Direkt | A name: keep it short. |
 | plugin | Something installed into Naqel that adds protocols, sites, kinds of storage, services or engines. | extension, add-on, module | `PluginInfo` | إضافة | Plugin | |
 | plugin source | A NuGet feed or folder plugins are installed from. What it offers is *Available plugins*, found with *Search plugins*. | repository, registry, catalog | `PluginSources`, `PluginCatalog` | مصدر الإضافات | Plugin-Quelle | |

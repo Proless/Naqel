@@ -100,7 +100,6 @@
   "transfers": {
     "new": "جديد",
     "count": "{count, plural, zero {لا عمليات نقل} one {عملية نقل واحدة} two {عمليتا نقل} few {# عمليات نقل} many {# عملية نقل} other {# عملية نقل}} · {size} إجمالًا",
-    "aboutEngine": "حول المحرّك",
     "show": "عرض",
     "byState": "حسب الحالة",
     "direction": "النوع",
