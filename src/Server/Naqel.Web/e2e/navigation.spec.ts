@@ -27,7 +27,7 @@ test('the side bar groups the sections, with the settings and About at its foot,
     ['Plugins', '/plugins', 'Plugins', 'plugins'],
     ['Accounts', '/accounts', 'Accounts', 'services'],
     ['Access', '/access', 'Access', 'keys'],
-    ['Settings', '/settings', 'Settings', 'transfers'],
+    ['Settings', '/settings/transfers', 'Settings', 'transfers'],
     ['About', '/about', 'About', 'naqel'],
   ] as const) {
     await page.getByRole('link', { name, exact: true }).click()

@@ -118,7 +118,8 @@ test("a folder location's path is picked on the computer", async ({ page }) => {
 test("this computer's options are switched in Settings, and what the system refuses says why", async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
-  await page.goto('/settings')
+  await page.goto('/settings/computer')
+  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Appearance', 'Language', 'This computer'])
   const computer = page.getByTestId('computer')
   const start = computer.getByRole('switch', { name: 'Start with the system' })
   await expect(start).not.toBeChecked()
@@ -134,7 +135,7 @@ test("this computer's options are switched in Settings, and what the system refu
 test('what the system refuses says why, and the switch stays as the system has it', async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page, true)
-  await page.goto('/settings')
+  await page.goto('/settings/computer')
   const start = page.getByTestId('computer').getByRole('switch', { name: 'Start with the system' })
   await start.click()
   await expect(page.getByText('Access to the registry key is denied.')).toBeVisible()
@@ -142,9 +143,11 @@ test('what the system refuses says why, and the switch stays as the system has i
 })
 
 test('a browser on a server has no app to ask', async ({ page }) => {
-  await page.goto('/settings')
+  // Nor a page for this computer's options, even by its address
+  await page.goto('/settings/computer')
+  await expect(page).toHaveURL(/\/settings\/transfers$/)
   await expect(page.getByTestId('transfers')).toBeVisible()
-  await expect(page.getByTestId('computer')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Appearance', 'Language'])
   await page.goto('/transfers')
   await page.getByRole('button', { name: /^New\b/ }).click()
   // The server's own default location is chosen, and there's no folder of this computer to pick

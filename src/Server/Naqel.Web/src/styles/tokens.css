@@ -42,6 +42,7 @@
   /* Layout */
   --header-height: 52px;
   --sidebar-width: 224px;
+  --settings-menu-width: 192px;
   --content-max-width: 1120px;
   --list-gutter-width: 56px; /* the ledger's numbered margin */
   --control-sm: 32px;
