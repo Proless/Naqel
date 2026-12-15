@@ -62,7 +62,9 @@ const made = new Set([
   ...['download', 'upload', 'copy'].map((direction) => `directions.${direction}`),
   ...['B', 'KB', 'MB', 'GB', 'TB'].map((unit) => `units.${unit}`),
   ...designs.flatMap((design) => [`designs.${design.id}.name`, `designs.${design.id}.description`]),
-  ...jobFilters.flatMap((filter) => [`transfers.filters.${filter}`, `transfers.empty.${filter}.title`, `transfers.empty.${filter}.description`]),
+  // Each filter's empty list has a title; only All's has a description, what to do
+  ...jobFilters.flatMap((filter) => [`transfers.filters.${filter}`, `transfers.empty.${filter}.title`]),
+  'transfers.empty.all.description',
   ...['pause', 'resume', 'remove', 'copy'].map((what) => `transfers.failed.${what}`),
   ...['Waiting', 'Running', 'Retrying', 'Done', 'Failed'].map((state) => `partStates.${state}`),
   ...['Unknown', 'NotFound', 'AccessDenied', 'Network', 'Timeout', 'Protocol', 'SourceChanged', 'Integrity', 'InsufficientStorage', 'AlreadyExists']

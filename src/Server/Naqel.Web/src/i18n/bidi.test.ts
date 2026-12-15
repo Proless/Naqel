@@ -12,7 +12,7 @@ describe('data in a line of words', () => {
     it('stays as it is', () => {
       expect(bidiIsolate('location://downloads/')).toBe('location://downloads/')
       expect(joinParts('archive.example.org', '', null, '3 GB')).toBe('archive.example.org · 3 GB')
-      expect(t('server.locations.notFound', { name: 'media/' })).toBe("There's no location media/")
+      expect(t('server.locations.notFound', { name: 'media/' })).toBe("Location media/ doesn't exist")
     })
   })
 
@@ -36,7 +36,7 @@ describe('data in a line of words', () => {
     })
 
     it('keeps a message’s text arguments whole, but not its numbers, which ICU formats', () => {
-      expect(t('server.locations.notFound', { name: 'media/' })).toBe(`There's no location ${fsi}media/${pdi}`)
+      expect(t('server.locations.notFound', { name: 'media/' })).toBe(`Location ${fsi}media/${pdi} doesn't exist`)
       expect(t('server.plugins.inUse', { name: 'HTTP', count: 2, links: 'https://a.test/x' })).toContain(`${fsi}HTTP${pdi} is used by 2 running transfers`)
     })
   })

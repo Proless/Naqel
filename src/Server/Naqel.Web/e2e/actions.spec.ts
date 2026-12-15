@@ -108,15 +108,15 @@ test('New sends files picked in a location to another, and the list shows them b
   await page.getByRole('option', { name: 'e2e-in' }).click()
   const browser = dialog.getByTestId('location-browser')
   await expect(browser.locator('[data-item="hello.bin"]')).toContainText('2.1 MB')
-  await browser.getByRole('checkbox', { name: 'Pick hello.bin' }).check()
-  await expect(dialog.getByLabel('Picked')).toContainText('hello.bin')
+  await browser.getByRole('checkbox', { name: 'Choose hello.bin' }).check()
+  await expect(dialog.getByLabel('Selected')).toContainText('hello.bin')
 
   // A link to upload to is checked before anything is sent
   await dialog.getByRole('combobox', { name: 'To' }).click()
-  await page.getByRole('option', { name: /link to upload to/ }).click()
+  await page.getByRole('option', { name: 'Upload link…' }).click()
   await dialog.getByLabel('Link').fill('dav.example.test')
   await dialog.getByRole('button', { name: 'Add transfer' }).click()
-  await expect(dialog.getByText('"dav.example.test" isn\'t a link.')).toBeVisible()
+  await expect(dialog.getByText('“dav.example.test” isn\'t a valid link.')).toBeVisible()
   await dialog.getByRole('combobox', { name: 'To' }).click()
   await page.getByRole('option', { name: /e2e-out/ }).click()
   await settled(page)
@@ -129,12 +129,13 @@ test('New sends files picked in a location to another, and the list shows them b
   await expect(copy.getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(copy.getByRole('img', { name: 'Copy' })).toBeVisible()
 
-  // Filtered by way and location, in the address too
-  await page.getByTestId('direction').click()
-  await page.getByRole('option', { name: 'Downloads' }).click()
-  await expect(page.getByText('Nothing here')).toBeVisible()
-  await page.getByTestId('direction').click()
-  await page.getByRole('option', { name: 'Copies' }).click()
+  // Filtered by type, in segments, and location, in the address too
+  const types = page.getByTestId('direction')
+  await expect(types.getByRole('tab')).toHaveText(['All', 'Downloads', 'Uploads', 'Copies'])
+  await expect(types.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true')
+  await types.getByRole('tab', { name: 'Downloads' }).click()
+  await expect(page.getByText('No matching transfers')).toBeVisible()
+  await types.getByRole('tab', { name: 'Copies' }).click()
   await expect(copy).toBeVisible()
   await page.getByTestId('location').click()
   await page.getByRole('option', { name: 'e2e-out' }).click()
@@ -144,8 +145,8 @@ test('New sends files picked in a location to another, and the list shows them b
   await page.screenshot({ path: `${screenshots}/transfers-filtered.png` })
   await page.getByTestId('location').click()
   await page.getByRole('option', { name: 'downloads', exact: true }).click()
-  await expect(page.getByText('Nothing here')).toBeVisible()
-  await page.getByRole('button', { name: 'Show every transfer' }).click()
+  await expect(page.getByText('No matching transfers')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(copy).toBeVisible()
 })
 
@@ -181,7 +182,7 @@ test('the toolbar searches, sorts and changes the density', async ({ page, reque
   await expect(page.locator('[data-job]').first()).toHaveAttribute('data-job', first)
 
   await page.getByLabel('Filter by name').fill('nothing like it')
-  await expect(page.getByText('Nothing matches')).toBeVisible()
+  await expect(page.getByText('No matches')).toBeVisible()
   await page.getByLabel('Filter by name').fill('hello')
   await expect(page.locator('[data-job]')).toHaveCount(2)
 

@@ -30,7 +30,7 @@ const transfers = useTransfers()
 const questions = useQuestions()
 const server = useServer()
 const toast = useToast()
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 // One engine's transfers, on its page, with what it says about itself; an engine that isn't there leads to
 // every transfer
@@ -76,7 +76,7 @@ const stateTabs = computed(() => {
   return jobFilters.map((state) => ({ label: t(`transfers.filters.${state}`), value: state, badge: String(going.filter((job) => matches(state, job.state)).length) }))
 })
 const directionItems = computed(() => [
-  { label: t('transfers.directions.any'), value: 'any', icon: 'i-lucide-arrow-down-up' },
+  { label: t('transfers.directions.any'), value: 'any', icon: 'i-lucide-layers' },
   { label: t('transfers.directions.download'), value: 'download', icon: 'i-lucide-arrow-down' },
   { label: t('transfers.directions.upload'), value: 'upload', icon: 'i-lucide-arrow-up' },
   { label: t('transfers.directions.copy'), value: 'copy', icon: 'i-lucide-copy' },
@@ -105,7 +105,7 @@ const chosen = computed(() => jobs.value.filter((job) => selected.has(job.id)))
 const icons = { all: 'i-lucide-inbox', active: 'i-lucide-activity', completed: 'i-lucide-circle-check', failed: 'i-lucide-circle-x' } as const
 const empty = computed(() => {
   const state = filter.value.state
-  return { icon: icons[state], title: t(`transfers.empty.${state}.title`), description: t(`transfers.empty.${state}.description`) }
+  return { icon: icons[state], title: t(`transfers.empty.${state}.title`), description: te(`transfers.empty.${state}.description`) ? t(`transfers.empty.${state}.description`) : undefined }
 })
 const subtitle = computed(() => {
   const shown = listed.value
@@ -222,13 +222,17 @@ function answer(job: JobInfo): void {
       @update:model-value="(state: string | number) => setFilter({ state: state as JobFilter })"
     />
     <div class="filters__more">
-      <USelect
+      <UTabs
         :model-value="filter.direction ?? 'any'"
         :items="directionItems"
+        :content="false"
+        size="sm"
+        variant="pill"
+        :ui="{ trigger: 'px-2.5', label: narrow ? 'sr-only' : undefined }"
         :aria-label="t('transfers.direction')"
-        class="w-40"
+        class="filters__types"
         data-testid="direction"
-        @update:model-value="(way) => setFilter({ direction: way === 'any' ? null : (way as Direction) })"
+        @update:model-value="(way: string | number) => setFilter({ direction: way === 'any' ? null : (way as Direction) })"
       />
       <USelect
         :model-value="filter.location ?? 'any'"
@@ -278,7 +282,6 @@ function answer(job: JobInfo): void {
       v-else-if="jobs.length === 0 && narrowed"
       icon="i-lucide-filter-x"
       :title="t('transfers.empty.narrowed.title')"
-      :description="t('transfers.empty.narrowed.description')"
       :actions="[{ label: t('transfers.empty.narrowed.action'), color: 'neutral', variant: 'outline', onClick: () => setFilter({ direction: null, location: null }) }]"
       variant="naked"
       class="py-12"
@@ -338,6 +341,7 @@ function answer(job: JobInfo): void {
 .filters__more {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 </style>

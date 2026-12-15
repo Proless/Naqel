@@ -312,7 +312,7 @@ public sealed class PluginHost
         }
         if (!PluginContract.Supports(manifest.AbstractionsVersion))
         {
-            Fail(new PluginFailure(directory, manifest, $"It's built for version {manifest.AbstractionsVersion} of the plugin contracts, which this Naqel, with version {PluginContract.Version.ToString(3)}, doesn't support"));
+            Fail(new PluginFailure(directory, manifest, $"Incompatible with this version of Naqel (needs plugin API {manifest.AbstractionsVersion}, supported {PluginContract.Version.ToString(3)})"));
             return null;
         }
         var assemblyPath = Path.GetFullPath(Path.Combine(directory, manifest.Assembly));

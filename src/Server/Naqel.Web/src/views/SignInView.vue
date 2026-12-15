@@ -56,7 +56,6 @@ async function signIn(): Promise<void> {
       <form v-else class="sign-in__form" novalidate @submit.prevent="signIn">
         <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">{{ t('app.name') }}</span></div>
         <h1 class="sign-in__title headline">{{ t('signIn.title') }}</h1>
-        <p class="sign-in__text">{{ t('signIn.text') }}</p>
         <UFormField :label="t('signIn.password')" :error="problem ?? undefined">
           <PasswordInput v-model="password" autocomplete="current-password" autofocus />
         </UFormField>

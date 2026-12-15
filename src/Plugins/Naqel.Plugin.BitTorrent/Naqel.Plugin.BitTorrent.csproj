@@ -8,7 +8,7 @@
 	-->
 	<PropertyGroup>
 		<!-- Its own version, raised when it changes; released on its own -->
-		<VersionPrefix>0.1.3</VersionPrefix>
+		<VersionPrefix>0.1.4</VersionPrefix>
 		<Title>BitTorrent</Title>
 		<Description>Downloads magnet links and torrent files over BitTorrent, and seeds them, with MonoTorrent.</Description>
 		<PackageTags>bittorrent torrent magnet</PackageTags>

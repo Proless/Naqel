@@ -26,11 +26,11 @@ describe("Naqel's settings", () => {
     const fields = transferFields(settings)
     expect(transferErrors(fields)).toEqual({})
     expect(transferErrors({ ...fields, maxActiveJobs: 0, connectionsPerJob: null, speedLimit: -1 })).toEqual({
-      maxActiveJobs: 'At least 1.',
-      connectionsPerJob: 'At least 1.',
-      speedLimit: 'A whole number of KB/s, or empty for none.',
+      maxActiveJobs: 'Enter at least 1.',
+      connectionsPerJob: 'Enter at least 1.',
+      speedLimit: 'Enter a whole number, or leave empty for unlimited.',
     })
-    expect(transferErrors({ ...fields, maxActiveJobs: 1.5 }).maxActiveJobs).toBe('At least 1.')
+    expect(transferErrors({ ...fields, maxActiveJobs: 1.5 }).maxActiveJobs).toBe('Enter at least 1.')
   })
 
   it('send the fields with the rest kept as it was', () => {

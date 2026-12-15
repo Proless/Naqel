@@ -39,7 +39,6 @@ async function remove(): Promise<void> {
       </template>
       <template v-else-if="server.access?.passwordSet">
         <p class="password__state">{{ t('access.password.set') }}</p>
-        <p class="password__more">{{ t('access.password.setMore') }}</p>
       </template>
       <template v-else>
         <p class="password__state">{{ t('access.password.none') }}</p>

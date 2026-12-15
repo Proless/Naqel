@@ -7,7 +7,7 @@
 	-->
 	<PropertyGroup>
 		<!-- Its own version, raised when it changes; released on its own -->
-		<VersionPrefix>0.1.3</VersionPrefix>
+		<VersionPrefix>0.1.4</VersionPrefix>
 		<Title>HTTP</Title>
 		<Description>Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.</Description>
 	</PropertyGroup>

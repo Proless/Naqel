@@ -23,15 +23,15 @@ test('a location is added, checked before it is sent, and removed after asking',
 
   // Nothing is sent until the name and the folder are right
   await dialog.getByRole('button', { name: 'Add location' }).click()
-  await expect(dialog.getByText('Give it a name.')).toBeVisible()
-  await expect(dialog.getByText('This is needed.')).toBeVisible()
+  await expect(dialog.getByText('Enter a name.')).toBeVisible()
+  await expect(dialog.getByText('Enter a value.')).toBeVisible()
   await dialog.getByLabel('Name').fill('Films')
   await dialog.getByLabel('Folder').fill(servers.output)
   await dialog.getByRole('button', { name: 'Add location' }).click()
   await expect(dialog.getByText('Use lowercase letters.')).toBeVisible()
   await dialog.getByLabel('Name').fill('e2e-in')
   await dialog.getByRole('button', { name: 'Add location' }).click()
-  await expect(dialog.getByText('A location has this name already.')).toBeVisible()
+  await expect(dialog.getByText('This name is already in use.')).toBeVisible()
 
   await dialog.getByLabel('Name').fill('films')
   await dialog.getByRole('radio', { name: 'Keep both' }).check()

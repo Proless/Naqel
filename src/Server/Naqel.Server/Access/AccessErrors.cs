@@ -11,17 +11,17 @@ internal static class AccessErrors
 {
     public static readonly IReadOnlyDictionary<string, string> Templates = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["access.noPassword"] = "This Naqel Server has no password, so there's nothing to sign in with",
-        ["access.wrongPassword"] = "That isn't the server's password",
-        ["access.keysOnly"] = "Only an app with one of the server's API keys gets sign-in links",
-        ["access.linkUsedDesktop"] = "This sign-in link was used already, or is too old: open Naqel from its window",
-        ["access.linkUsed"] = "This sign-in link was used already, or is too old: open the server again from the app",
-        ["access.desktopHasNone"] = "The desktop app's API is for its window only, so it has no password or API keys",
-        ["access.passwordFromConfiguration"] = "The password is set in the server's configuration, so it's changed there",
-        ["access.currentWrong"] = "The current password isn't right",
-        ["access.passwordTooShort"] = "A password needs at least {count} characters",
-        ["access.keyName"] = "An API key needs a name of up to 100 characters, such as the app that uses it",
-        ["access.keyNotFound"] = "There's no API key {id}",
+        ["access.noPassword"] = "This server has no password",
+        ["access.wrongPassword"] = "Incorrect password",
+        ["access.keysOnly"] = "Only apps with an API key can request sign-in links",
+        ["access.linkUsedDesktop"] = "This sign-in link has expired. Open Naqel from the desktop app.",
+        ["access.linkUsed"] = "This sign-in link has expired. Open the server again from the app.",
+        ["access.desktopHasNone"] = "The desktop app has no password or API keys",
+        ["access.passwordFromConfiguration"] = "The password is set in the server's configuration and can only be changed there",
+        ["access.currentWrong"] = "Incorrect current password",
+        ["access.passwordTooShort"] = "The password must have at least {count} characters",
+        ["access.keyName"] = "Enter a name of up to 100 characters",
+        ["access.keyNotFound"] = "API key {id} doesn't exist",
     };
 
     /// <summary>Creates an error with its message key, its arguments and its English message.</summary>

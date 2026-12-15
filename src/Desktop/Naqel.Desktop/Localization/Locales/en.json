@@ -1,6 +1,6 @@
 {
   "app": {
-    "alreadyRunning": "Naqel is already running on {folder}, but didn't answer.",
+    "alreadyRunning": "Naqel is already running ({folder}), but isn't responding.",
     "couldntStart": "Naqel couldn't start: {problem}"
   },
   "tray": {
@@ -20,8 +20,8 @@
     "cantShow": "Naqel can't show {server}. {problem}.",
     "pageDidntLoad": "Naqel's page didn't load.",
     "serverPageDidntLoad": "{server}'s page didn't load.",
-    "noWebView": "Naqel can't show its page here: {reason}. {install}, and start Naqel again.",
-    "noWebViewReason": "this system has no web view",
+    "noWebView": "Naqel can't show its page: {reason}. {install}, then restart Naqel.",
+    "noWebViewReason": "no web view is installed",
     "installWebView2": "Install Microsoft's WebView2 runtime",
     "installWebKit": "Install WebKitGTK (webkit2gtk 4.1)",
     "minimize": "Minimize",
@@ -31,50 +31,50 @@
   },
   "switcher": {
     "thisComputer": "This computer",
-    "which": "Which Naqel this window shows",
+    "which": "Switch server",
     "addServer": "Add a server…",
     "servers": "Servers…"
   },
   "servers": {
     "back": "Back",
     "name": "Name",
-    "namePlaceholder": "Such as NAS; the server's name if empty",
+    "namePlaceholder": "Optional, such as NAS",
     "address": "Address",
     "password": "Password",
-    "passwordPlaceholder": "Only if the server has one",
+    "passwordPlaceholder": "If the server has one",
     "yours": "Your servers",
     "signInAgainTitle": "Sign in to {server} again",
-    "signInAgainAbout": "Naqel's key for {address} doesn't work any more. Type the server's password, and Naqel makes a new key there; the password isn't kept.",
-    "theServersPassword": "The server's password",
+    "signInAgainAbout": "The saved API key for {address} no longer works. Enter the server's password to create a new one. The password isn't saved.",
+    "theServersPassword": "Server password",
     "signIn": "Sign in",
     "addTitle": "Add a server",
-    "addAbout": "Naqel on another computer, such as a NAS, to manage from this window. For a server with a password, Naqel makes a key of its own there and keeps only the key, in {where}.",
+    "addAbout": "Manage Naqel on another computer, such as a NAS. For a server with a password, Naqel creates an API key there and saves only the key, in {where}.",
     "addAndOpen": "Add and open",
-    "none": "None yet.",
+    "none": "No servers yet.",
     "shown": "Shown",
     "open": "Open",
     "forget": "Forget",
-    "forgetAsk": "Forget it? Its key is removed there too.",
+    "forgetAsk": "Forget this server? Its API key is removed from the server too.",
     "cancel": "Cancel",
-    "withKey": "{address} · with a key",
-    "keysInKeyring": "the desktop's keyring",
-    "keysInFileWindows": "a file in Naqel's data folder, encrypted for your Windows account",
-    "keysInFile": "a file in Naqel's data folder, encrypted with keys the folder keeps, as this system has no keyring"
+    "withKey": "{address} · API key",
+    "keysInKeyring": "the system keyring",
+    "keysInFileWindows": "an encrypted file in Naqel's data folder",
+    "keysInFile": "an encrypted file in Naqel's data folder"
   },
   "connections": {
-    "hasPassword": "{server} has a password: type it, so Naqel can make a key of its own there",
-    "typePassword": "Type {server}'s password, so Naqel can make a new key there",
-    "notAnAddress": "\"{address}\" isn't a server's address, such as http://nas:8080",
-    "tooOld": "The server runs Naqel {version}, which is too old for this app: update the server",
-    "tooNew": "The server runs Naqel {version}, which is too new for this app: update Naqel on this computer",
-    "refused": "{server} didn't take the password, or the key Naqel kept for it: {problem}",
-    "keyringLocked": "The keyring stayed locked, so the server's key couldn't be kept or read"
+    "hasPassword": "{server} has a password. Enter it to connect.",
+    "typePassword": "Enter {server}'s password.",
+    "notAnAddress": "“{address}” isn't a valid address, such as http://nas:8080",
+    "tooOld": "The server runs Naqel {version}, which is too old for this app. Update the server.",
+    "tooNew": "The server runs Naqel {version}, which is too new for this app. Update Naqel on this computer.",
+    "refused": "{server} rejected the password or API key: {problem}",
+    "keyringLocked": "The keyring is locked, so the server's API key couldn't be saved or read"
   },
   "notifications": {
     "completed": "Transfer completed",
     "failed": "Transfer failed",
     "failedWhy": "{name}: {problem}",
-    "question": "Naqel needs an answer",
+    "question": "Naqel needs your answer",
     "from": "{server}: {title}"
   },
   "pickers": {

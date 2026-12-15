@@ -23,7 +23,7 @@ public sealed class HttpPlugin : INaqelPlugin
         [
             new SettingDefinition(UserAgentSetting, "User-Agent", SettingKind.Text)
             {
-                Description = "What Naqel calls itself in every request; some servers treat browsers and other programs differently",
+                Description = "Sent with every request.",
                 Default = HttpTransport.DefaultUserAgent
             }
         ]);

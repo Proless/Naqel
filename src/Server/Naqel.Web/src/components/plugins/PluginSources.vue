@@ -87,7 +87,6 @@ async function save(): Promise<void> {
           <span class="source__name">{{ t('plugins.sources.bundled') }}</span>
           <bdi class="source__address numeric">{{ bundled.address }}</bdi>
         </div>
-        <span class="source__note">{{ t('plugins.sources.alwaysFirst') }}</span>
       </li>
       <li v-for="(row, index) in rows" :key="index" class="source" :data-source="row.address">
         <USwitch v-model="row.enabled" :aria-label="t('plugins.sources.use', { name: row.name || row.address })" class="source__switch" />
@@ -113,7 +112,6 @@ async function save(): Promise<void> {
         </div>
       </li>
     </ol>
-    <p class="form__help">{{ t('plugins.sources.help') }}</p>
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">
       <AppButton kind="secondary" icon="i-lucide-plus" class="me-auto" data-testid="add-source" @click="add">{{ t('plugins.sources.add') }}</AppButton>
@@ -174,11 +172,6 @@ async function save(): Promise<void> {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.source__note {
-  flex: none;
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-}
 .source__fields {
   display: grid;
   flex: 1;
@@ -191,10 +184,6 @@ async function save(): Promise<void> {
   flex: none;
   gap: var(--space-1);
   margin-top: var(--space-6);
-}
-.form__help {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
 }
 .form__error {
   color: var(--color-danger);

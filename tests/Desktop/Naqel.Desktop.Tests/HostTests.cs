@@ -175,7 +175,7 @@ public sealed class HostTests
         var failed = job with { Error = new JobError(TransferErrorKind.Network, "The connection was reset", true) };
         Assert.Equal(("Transfer failed", "movie night.mkv: The connection was reset"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Failed, Job = failed }));
         var question = new InteractionInfo("q1", new InteractionRequest(InteractionKind.Secret, "This link needs a password"), DateTimeOffset.UnixEpoch);
-        Assert.Equal(("Naqel needs an answer", "This link needs a password"), DesktopEvents.NotificationOf(new InteractionAsked { Interaction = question }));
+        Assert.Equal(("Naqel needs your answer", "This link needs a password"), DesktopEvents.NotificationOf(new InteractionAsked { Interaction = question }));
         Assert.Null(DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Started, Job = job }));
         Assert.Null(DesktopEvents.NotificationOf(new LocationsChanged()));
 

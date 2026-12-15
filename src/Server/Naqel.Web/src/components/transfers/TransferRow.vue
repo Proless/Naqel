@@ -201,8 +201,7 @@ function onClick(event: MouseEvent): void {
       </template>
     </div>
     <span class="row__value tabular">
-      <template v-if="done">{{ t('transfers.row.done') }}</template>
-      <template v-else-if="share !== null && state !== 'Queued'"
+      <template v-if="share !== null && state !== 'Queued'"
         ><template v-for="(part, index) in percentParts(share)" :key="index"
           ><span v-if="part.sign" class="row__percent">{{ part.text }}</span><template v-else>{{ part.text }}</template></template
         ></template

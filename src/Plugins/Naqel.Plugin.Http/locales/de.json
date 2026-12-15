@@ -3,7 +3,7 @@
   "settings": {
     "userAgent": {
       "title": "User-Agent",
-      "description": "Wie sich Naqel in jeder Anfrage nennt; manche Server behandeln Browser und andere Programme unterschiedlich"
+      "description": "Wird mit jeder Anfrage gesendet."
     }
   }
 }

@@ -33,14 +33,13 @@
   },
   "signIn": {
     "title": "Sign in",
-    "text": "This server has a password.",
     "password": "Password",
     "submit": "Sign in",
-    "wrong": "That isn't the server's password.",
-    "tooMany": "Too many tries. Wait a minute, then try again.",
-    "desktopTitle": "Open Naqel from its window",
-    "desktopText": "This is the Naqel desktop app's own page, for its window only. Open Naqel from its icon in the tray, or start it again.",
-    "empty": "Enter the server's password."
+    "wrong": "Incorrect password.",
+    "tooMany": "Too many attempts. Try again in a minute.",
+    "desktopTitle": "Open Naqel from the desktop app",
+    "desktopText": "This page opens only in the desktop app's window. Open Naqel from its tray icon.",
+    "empty": "Enter the password."
   },
   "common": {
     "cancel": "Cancel",
@@ -78,7 +77,7 @@
     },
     "plain": {
       "name": "Plain",
-      "description": "Neutral greys and one blue, in your system's own fonts, without ornaments."
+      "description": "Neutral colors and system fonts."
     }
   },
   "units": {
@@ -91,12 +90,12 @@
   },
   "appearance": {
     "design": "Design",
-    "scheme": "Light or dark",
-    "system": "As the system",
+    "scheme": "Color mode",
+    "system": "System",
     "light": "Light",
     "dark": "Dark",
     "loading": "Loading the appearance",
-    "failed": "Couldn't change it"
+    "failed": "Couldn't change the appearance"
   },
   "transfers": {
     "new": "New",
@@ -104,7 +103,7 @@
     "aboutEngine": "About the engine",
     "show": "Show",
     "byState": "By state",
-    "direction": "Direction",
+    "direction": "Type",
     "location": "Location",
     "filters": {
       "all": "All",
@@ -113,7 +112,7 @@
       "failed": "Failed"
     },
     "directions": {
-      "any": "Every direction",
+      "any": "All",
       "download": "Downloads",
       "upload": "Uploads",
       "copy": "Copies"
@@ -122,28 +121,24 @@
     "empty": {
       "all": {
         "title": "No transfers yet",
-        "description": "Paste a link above to download it, or start any transfer with New."
+        "description": "Paste a link above, or use New."
       },
       "active": {
-        "title": "Nothing is moving",
-        "description": "Transfers that wait, run or are paused show here."
+        "title": "No active transfers"
       },
       "completed": {
-        "title": "Nothing has completed yet",
-        "description": "Completed transfers show here."
+        "title": "No completed transfers"
       },
       "failed": {
-        "title": "Nothing has failed",
-        "description": "Transfers that fail show here, with why."
+        "title": "No failed transfers"
       },
       "search": {
-        "title": "Nothing matches",
-        "description": "No transfer here has “{search}” in its name or link."
+        "title": "No matches",
+        "description": "No transfer matches “{search}”."
       },
       "narrowed": {
-        "title": "Nothing here",
-        "description": "No transfer in this direction touches this location.",
-        "action": "Show every transfer"
+        "title": "No matching transfers",
+        "action": "Clear filters"
       }
     },
     "failed": {
@@ -154,20 +149,19 @@
     },
     "linkCopied": "Link copied",
     "row": {
-      "queued": "Waiting in the queue",
+      "queued": "Queued",
       "working": "{state}…",
       "sizeOf": "{transferred} of {total}",
-      "asking": "Waiting for an answer to a question",
+      "asking": "Needs your answer",
       "pausedAt": "Paused at {size}",
       "pausedAtShare": "Paused at {share, number, ::percent}",
       "finishing": "Finishing…",
       "seeding": "Seeding",
-      "failedWithoutWhy": "It failed without saying why",
+      "failedWithoutWhy": "Unknown error",
       "completed": "completed",
-      "done": "Done",
       "select": "Select {name}",
       "more": "More for {name}",
-      "answer": "Answer the question",
+      "answer": "Answer",
       "pause": "Pause",
       "retry": "Retry",
       "resume": "Resume",
@@ -179,11 +173,11 @@
     "details": {
       "limitsChanged": "Limits changed",
       "labelsSaved": "Labels saved",
-      "failed": "That didn't work",
+      "failed": "Couldn't apply the changes",
       "errorKind": "{kind}",
-      "errorKindTransient": "{kind}, may pass if tried again",
-      "handOverProblem": "It couldn't continue",
-      "direction": "Direction",
+      "errorKindTransient": "{kind} (temporary)",
+      "handOverProblem": "Couldn't continue with another engine",
+      "direction": "Type",
       "from": "From",
       "to": "To",
       "added": "Added",
@@ -192,13 +186,11 @@
       "copyLink": "Copy link",
       "continuedAs": "Continued as",
       "continues": "Continues",
-      "removed": "A transfer that's been removed",
+      "removed": "Removed transfer",
       "limits": "Limits",
-      "speedLimit": "Speed limit",
-      "speedHelp": "KB/s; empty for none",
-      "none": "None",
+      "speedLimit": "Speed limit (KB/s)",
+      "none": "Unlimited",
       "connections": "Connections",
-      "connectionsHelp": "Empty for the setting's",
       "default": "Default",
       "applyLimits": "Apply limits",
       "labels": "Labels",
@@ -214,10 +206,10 @@
       "remove": "Remove"
     },
     "uploadLink": {
-      "empty": "Type the link to upload to.",
-      "notALink": "\"{text}\" isn't a link.",
-      "notHere": "Choose the location or the folder above instead.",
-      "noServer": "\"{text}\" has no server in it."
+      "empty": "Enter a link.",
+      "notALink": "“{text}” isn't a valid link.",
+      "notHere": "Choose a location instead.",
+      "noServer": "“{text}” has no server name."
     },
     "sorts": {
       "newest": "Newest first",
@@ -229,7 +221,7 @@
     "adding": {
       "title": "New transfer",
       "linksDescription": "Paste or drop links, one per line.",
-      "filesDescription": "Pick files and folders, and where they go.",
+      "filesDescription": "Choose files and folders, and where they go.",
       "what": "What to transfer",
       "links": "Links",
       "files": "Files",
@@ -238,29 +230,29 @@
       "chooseFolderOrLocation": "Choose a folder or a location",
       "chooseLocation": "Choose a location",
       "from": "From",
-      "chooseFrom": "Choose where they are",
-      "picked": "Picked",
+      "chooseFrom": "Choose a location",
+      "picked": "Selected",
       "leaveOut": "Leave out {name}",
       "to": "To",
-      "chooseTo": "Choose a location, or a link to upload to",
+      "chooseTo": "Choose a location or a link",
       "link": "Link",
-      "linkHelp": "A folder on a server something uploads to, such as WebDAV.",
+      "linkHelp": "For example, a WebDAV folder.",
       "newLocation": "New location…",
-      "computerFolder": "A folder on this computer…",
+      "computerFolder": "Folder on this computer…",
       "thisComputer": "This computer",
-      "uploadLink": "A link to upload to…",
+      "uploadLink": "Upload link…",
       "pickFolder": "Save to",
       "pickFiles": "Choose files",
-      "unhandledLinks": "Nothing handles {scheme} links yet. Install a plugin that does, then add them again.",
-      "unhandledUpload": "Nothing uploads to {scheme} links yet. Install a plugin that does, then add them again.",
+      "unhandledLinks": "{scheme} links aren't supported. Install a plugin for them, then add them again.",
+      "unhandledUpload": "Uploading to {scheme} links isn't supported. Install a plugin for it, then try again.",
       "findPlugin": "Find a plugin for {scheme} links",
       "addDownloads": "{count, plural, one {Add download} other {Add # downloads}}",
       "addTransfers": "{count, plural, one {Add transfer} other {Add # transfers}}",
-      "notALink": "\"{text}\" isn't a link.",
-      "noLinks": "Paste or type at least one link.",
-      "chooseWhere": "Choose where they go.",
-      "chooseWhereServer": "Choose where they go. The server saves only to its locations.",
-      "pickSome": "Pick at least one file or folder.",
+      "notALink": "“{text}” isn't a valid link.",
+      "noLinks": "Enter at least one link.",
+      "chooseWhere": "Choose a destination.",
+      "chooseWhereServer": "Choose a location.",
+      "pickSome": "Choose at least one file or folder.",
       "addedDownloads": "{count, plural, one {Added a download} other {Added # downloads}}",
       "addedTransfers": "{count, plural, one {Added a transfer} other {Added # transfers}}",
       "chooseFiles": "Choose files…"
@@ -286,22 +278,22 @@
       "loading": "Loading transfers",
       "number": "No.",
       "transfer": "Transfer",
-      "done": "Done",
+      "done": "Progress",
       "shown": "Showing {shown, number} of {of, number}",
       "savesTo": "Downloads save to"
     },
     "remove": {
       "one": "Remove {name}?",
       "many": "Remove {count, number} transfers?",
-      "description": "They're removed from the list. What they saved stays, unless you choose otherwise.",
-      "alsoDelete": "Also delete what they saved",
+      "description": "Files are kept unless you delete them.",
+      "alsoDelete": "Also delete files",
       "cantUndo": "This can't be undone.",
       "remove": "Remove",
       "removeAndDelete": "Remove and delete"
     },
     "addBar": {
       "label": "Paste a link to download",
-      "placeholder": "Paste a link or drop links here to start downloading",
+      "placeholder": "Paste or drop links to download",
       "add": "Add"
     },
     "toast": {
@@ -318,17 +310,17 @@
     "Failed": "Failed"
   },
   "errorKinds": {
-    "Unknown": "Unknown",
+    "Unknown": "Unknown error",
     "NotFound": "Not found",
     "AccessDenied": "Access denied",
-    "Network": "Network",
-    "Timeout": "Timeout",
-    "Protocol": "Protocol",
-    "SourceChanged": "The source changed",
-    "Integrity": "Integrity",
+    "Network": "Network error",
+    "Timeout": "Timed out",
+    "Protocol": "Protocol error",
+    "SourceChanged": "Source changed",
+    "Integrity": "Checksum mismatch",
     "InsufficientStorage": "Not enough space",
     "AlreadyExists": "Already exists",
-    "Unsupported": "Unsupported",
+    "Unsupported": "Not supported",
     "Unauthorized": "Unauthorized",
     "RateLimited": "Too many requests",
     "QuotaExceeded": "Quota exceeded",
@@ -340,114 +332,109 @@
     "default": "Default",
     "unavailable": "Unavailable",
     "setting": "{kind} · {setting}",
-    "whenThere": "When a file is already there: {mode}",
+    "whenThere": "If the file exists: {mode}",
     "more": "More for {name}",
-    "makeDefault": "Make default",
+    "makeDefault": "Set as default",
     "copyLink": "Copy link",
     "remove": "Remove",
-    "madeDefault": "Downloads go to {name} by default",
-    "defaultFailed": "Couldn't make it the default",
+    "madeDefault": "{name} is now the default location",
+    "defaultFailed": "Couldn't set the default location",
     "empty": {
       "title": "No locations yet",
-      "description": "Transfers read from and save to a location: a folder on the server, set up once by name."
+      "description": "Folders and storage that transfers save to and read from."
     },
     "removeTitle": "Remove {name}?",
-    "removeDescription": "Transfers that use it fail when they next need it. What's in it stays.",
+    "removeDescription": "Transfers that use it will fail. Its files are kept.",
     "modes": {
       "Overwrite": {
-        "label": "Replace it",
-        "phrase": "replace it",
-        "description": "The new file takes the place of the one there."
+        "label": "Replace",
+        "phrase": "replace",
+        "description": "The existing file is replaced."
       },
       "KeepBoth": {
         "label": "Keep both",
         "phrase": "keep both",
-        "description": "The new file gets a number added to its name."
+        "description": "The new file is renamed with a number."
       },
       "Fail": {
         "label": "Fail the transfer",
         "phrase": "fail the transfer",
-        "description": "The file there stays, and the transfer fails."
+        "description": "The existing file is kept, and the transfer fails."
       }
     },
     "name": {
-      "empty": "Give it a name.",
+      "empty": "Enter a name.",
       "lowercase": "Use lowercase letters.",
       "form": "Use lowercase letters, digits and hyphens, starting and ending with a letter or digit.",
-      "taken": "A location has this name already."
+      "taken": "This name is already in use."
     },
     "adding": {
       "title": "New location",
-      "description": "A place transfers read from and save to, set up once by name.",
       "name": "Name",
-      "nameHelp": "Lowercase letters, digits and hyphens. Transfers refer to it as location://name/.",
+      "nameHelp": "Lowercase letters, digits and hyphens.",
       "kind": "Kind",
       "chooseFolder": "Choose a folder…",
-      "whenThere": "When a file is already there",
+      "whenThere": "If the file exists",
       "add": "Add location",
       "added": "Added {name}",
-      "addedDescription": "Transfers can use it now.",
-      "folderOnServer": "The folder's full path on the server, such as one mounted into its container"
+      "folderOnServer": "Full path on the server"
     },
     "browser": {
       "folder": "Folder",
       "empty": "This folder is empty.",
       "in": "In {path}",
-      "pick": "Pick {name}"
+      "pick": "Choose {name}"
     }
   },
   "plugins": {
     "settingsPage": "Settings for plugins",
     "installedCount": "{count, number} installed",
-    "turnOnFailed": "Couldn't turn {name} on",
-    "turnOffFailed": "Couldn't turn {name} off",
+    "turnOnFailed": "Couldn't enable {name}",
+    "turnOffFailed": "Couldn't disable {name}",
     "remove": "Remove",
     "restartNaqel": "Restart Naqel to finish",
     "restartServer": "Restart the server to finish",
-    "restartNaqelDescription": "A plugin whose files were still in use changes when Naqel starts next: quit it from the tray, and start it again.",
-    "restartServerDescription": "A plugin whose files were still in use changes when the server starts next.",
+    "restartNaqelDescription": "Some changes take effect after Naqel restarts.",
+    "restartServerDescription": "Some changes take effect after the server restarts.",
     "installedPlugins": "Installed plugins",
     "add": "Add plugin",
     "addTitle": "Add a plugin",
-    "addDescription": "Search the plugin sources, and install what you need.",
     "updateTo": "Update to {version}",
     "updateLabel": "Update {name} to {version}",
     "by": "by {authors}",
-    "use": "Use {name}",
+    "use": "Enable {name}",
     "settings": "Settings",
     "more": "More for {name}",
     "empty": {
       "title": "No plugins installed",
-      "description": "Plugins add protocols, sites and kinds of storage. Add one from the plugin sources with Add plugin."
+      "description": "Plugins add support for more sites, protocols and storage."
     },
-    "catalog": "Catalog",
+    "catalog": "Available plugins",
     "catalogDone": "Done",
     "sources": {
       "title": "Plugin sources",
-      "help": "The catalog searches them from the top, those turned on only, and finds updates in them.",
       "save": "Save",
       "saved": "Plugin sources saved",
-      "bundled": "Comes with Naqel",
-      "alwaysFirst": "Always searched first",
-      "use": "Search {name}",
+      "bundled": "Built-in",
+      "use": "Enable {name}",
       "name": "Name",
       "address": "Address",
       "up": "Move {name} up",
       "down": "Move {name} down",
       "remove": "Remove {name}",
       "add": "Add source",
-      "needsName": "Give it a name",
-      "needsAddress": "A NuGet feed's address or a folder on the server",
-      "twice": "This source is in the list already"
+      "needsName": "Enter a name",
+      "needsAddress": "Enter a NuGet feed or a folder on the server",
+      "twice": "Already in the list"
     },
     "removeTitle": "Remove {name}?",
-    "removeDescription": "It's unloaded and removed at once. Locations and accounts that need it stop working until it's installed again.",
+    "removeDescription": "Locations and accounts that use it will stop working.",
     "badges": {
       "removedOnRestart": "Removed on restart",
       "updatesOnRestart": "Updates to {version} on restart",
       "installsOnRestart": "Installs on restart",
-      "turnedOff": "Turned off",
-      "didntLoad": "Didn't load"
+      "turnedOff": "Disabled",
+      "didntLoad": "Failed to load"
     },
     "actions": {
       "install": "Install",
@@ -455,26 +442,26 @@
       "installed": "Installed"
     },
     "search": {
-      "label": "Search the catalog",
-      "placeholder": "Search the plugin sources",
+      "label": "Search plugins",
+      "placeholder": "Search plugins",
       "submit": "Search",
-      "failed": "Couldn't search the catalog",
+      "failed": "Couldn't search for plugins",
       "noneTitle": "Nothing found",
-      "noneMatches": "No plugin in the sources matches “{query}”.",
-      "noneAtAll": "The sources have no plugins.",
-      "searching": "Searching the plugin sources"
+      "noneMatches": "No plugins match “{query}”.",
+      "noneAtAll": "No plugins available.",
+      "searching": "Searching for plugins"
     },
     "found": {
-      "notForThisVersion": "Not for this version of Naqel",
+      "notForThisVersion": "Incompatible",
       "action": "{action} {title}",
       "idBy": "{id} · by {authors}",
       "from": "from"
     },
     "install": {
-      "didntLoad": "{title} {version} is installed, but didn't load",
-      "nextNaqel": "{title} {version} installs when Naqel starts next",
-      "nextServer": "{title} {version} installs when the server starts next",
-      "done": "{title} {version} is installed",
+      "didntLoad": "{title} {version} is installed, but failed to load",
+      "nextNaqel": "{title} {version} will be installed after Naqel restarts",
+      "nextServer": "{title} {version} will be installed after the server restarts",
+      "done": "{title} {version} installed",
       "failed": "Couldn't install {title}"
     },
     "settingsPanel": {
@@ -482,7 +469,7 @@
       "loading": "Loading settings",
       "noneTitle": "Nothing to set",
       "noneDescription": "This plugin has no settings.",
-      "hint": "Clear a value to return it to its default.",
+      "hint": "Leave a field empty to use its default.",
       "close": "Close",
       "save": "Save settings",
       "saved": "{name}'s settings saved"
@@ -490,7 +477,7 @@
     "find": "Find a plugin"
   },
   "settingField": {
-    "kept": "Kept; type to replace"
+    "kept": "Saved. Type to replace."
   },
   "accounts": {
     "count": "{count, plural, one {# account} other {# accounts}}",
@@ -503,46 +490,44 @@
     "signOut": "Sign out",
     "empty": {
       "title": "No accounts yet",
-      "description": "Sign in to a service below, so its plugin can download what needs an account."
+      "description": "Sign in to services that need an account."
     },
     "signInToService": "Sign in to a service",
     "signInTo": "Sign in to {service}",
     "signIn": "Sign in",
     "noServices": {
-      "title": "No service to sign in to",
-      "description": "Plugins bring services that need an account, such as a cloud storage. Install them in Plugins.",
+      "title": "No services available",
+      "description": "Install a plugin that adds a service.",
       "plugins": "Plugins"
     },
     "signOutTitle": "Sign out of {name}?",
-    "signOutDescription": "Naqel forgets this account and its credentials. Its plugin can't use it until you sign in again."
+    "signOutDescription": "Its saved credentials will be deleted."
   },
   "access": {
     "password": {
       "title": "Password",
-      "description": "Who may use the server: anyone who reaches it, or only who signs in.",
-      "fromConfiguration": "The server has a password from its configuration.",
-      "fromConfigurationMore": "It's changed where it's set, such as {variable}, and the server started again.",
+      "fromConfiguration": "The password is set in the server's configuration.",
+      "fromConfigurationMore": "Set by {variable}. Change it there and restart the server.",
       "set": "The server has a password.",
-      "setMore": "The web UI and apps sign in with it, or with an API key.",
       "none": "The server has no password.",
-      "noneMore": "Anyone who can reach it can use it.",
+      "noneMore": "Anyone with network access can use it.",
       "remove": "Remove password",
       "change": "Change password",
       "setPassword": "Set password",
       "removeTitle": "Remove the password?",
-      "removeDescription": "Anyone who can reach the server can use it then, without signing in or an API key.",
+      "removeDescription": "Anyone with network access will be able to use the server.",
       "current": "Current password",
-      "typeCurrent": "Type the password the server has now.",
+      "typeCurrent": "Enter the current password.",
       "removed": "The server has no password now",
-      "removedDescription": "Anyone who can reach it can use it.",
+      "removedDescription": "Anyone with network access can use it.",
       "show": "Show password",
       "hide": "Hide password"
     },
     "setPassword": {
       "changeTitle": "Change the password",
       "setTitle": "Set a password",
-      "changeDescription": "Browsers signed in with the current one sign in again; this one stays signed in. API keys keep working.",
-      "setDescription": "From now on, the web UI, the desktop app and other apps need it, or one of the server's API keys.",
+      "changeDescription": "Other sessions will be signed out. API keys stay valid.",
+      "setDescription": "Apps will need the password or an API key.",
       "current": "Current password",
       "newPassword": "New password",
       "password": "Password",
@@ -551,42 +536,41 @@
       "atLeast": "At least {count, plural, one {# character} other {# characters}}.",
       "useAtLeast": "Use at least {count, plural, one {# character} other {# characters}}.",
       "notSame": "The two passwords aren't the same.",
-      "wrongCurrent": "That isn't the password the server has now.",
+      "wrongCurrent": "Incorrect password.",
       "changed": "Password changed",
-      "changedDescription": "Other browsers sign in again with the new one; API keys keep working.",
+      "changedDescription": "Other sessions will be signed out. API keys stay valid.",
       "nowSet": "The server has a password now",
-      "nowSetDescription": "Apps sign in with it, or with an API key.",
+      "nowSetDescription": "Apps need the password or an API key.",
       "change": "Change password",
       "set": "Set password"
     },
     "banner": {
       "title": "This server has no password.",
-      "description": "Anyone who can reach it can use it. Set one before it can be reached from outside a network you trust.",
+      "description": "Anyone with network access can use it. Set a password before making it reachable outside a trusted network.",
       "set": "Set password"
     },
     "keys": {
       "title": "API keys",
-      "description": "For apps and scripts, such as the desktop app connected to this server.",
-      "nameMissing": "Say what uses it, such as an app or a script.",
+      "description": "For apps and scripts.",
+      "nameMissing": "Enter a name.",
       "copied": "Key copied",
       "listFailed": "Couldn't list the API keys",
       "loading": "Loading API keys",
       "none": "No API keys yet.",
-      "noneWithoutPassword": "Apps need one only once the server has a password.",
-      "made": "Made {date}",
+      "noneWithoutPassword": "API keys are needed only once the server has a password.",
+      "made": "Created {date}",
       "remove": "Remove {name}",
       "new": "New API key",
       "copyNow": "Copy the key now",
-      "copyNowDescription": "It isn't shown again. Give it to the app, which sends it as Authorization: Bearer.",
-      "newDescription": "For an app or a script, so it can use the server without the password.",
+      "copyNowDescription": "You won't be able to see it again.",
       "theKey": "The new key",
       "copy": "Copy",
       "name": "Name",
-      "nameHelp": "What uses it, such as the desktop app on a laptop.",
+      "nameHelp": "For example, the app or device that uses it.",
       "done": "Done",
-      "make": "Make key",
+      "make": "Create key",
       "removeTitle": "Remove {name}?",
-      "removeDescription": "What uses it can't use the server any more, at once.",
+      "removeDescription": "Apps using this key lose access immediately.",
       "removeKey": "Remove key"
     }
   },
@@ -594,178 +578,168 @@
     "menu": "Settings pages",
     "transfers": {
       "title": "Transfers",
-      "description": "How many run at once, how fast, and where downloads go when nothing says.",
       "loading": "Loading settings",
-      "atOnce": "Transfers at once",
-      "atOnceHelp": "How many transfer at the same time; the others wait.",
+      "atOnce": "Simultaneous transfers",
       "connections": "Connections per transfer",
-      "connectionsHelp": "Unless a transfer says otherwise.",
-      "speedLimit": "Speed limit",
-      "speedLimitHelp": "KB/s for all transfers together; empty for none.",
-      "none": "None",
+      "speedLimit": "Speed limit (KB/s)",
+      "none": "Unlimited",
       "defaultLocation": "Default location",
-      "defaultLocationHelp": "Where a download goes when it's added without one, such as through the API.",
-      "noDefault": "None: each download says where it goes",
+      "noDefault": "None",
       "newLocation": "New location…",
-      "handOver": "Continue files another engine takes",
-      "handOverDescription": "A torrent file that finishes downloading continues as a torrent, into the same location. The file stays.",
+      "handOver": "Open downloaded torrent files",
+      "handOverDescription": "Start them as torrents in the same location.",
       "undo": "Undo changes",
       "save": "Save",
       "saved": "Settings saved",
-      "atLeastOne": "At least 1.",
-      "wholeKBs": "A whole number of KB/s, or empty for none."
+      "atLeastOne": "Enter at least 1.",
+      "wholeKBs": "Enter a whole number, or leave empty for unlimited."
     },
     "plugins": {
       "title": "Plugins"
     },
     "pluginSources": {
       "title": "Plugin sources",
-      "description": "Where the catalog finds plugins to install."
+      "description": "NuGet feeds and folders to install plugins from."
     },
     "appearance": {
-      "title": "Appearance",
-      "description": "The design Naqel is drawn in, and whether it's light or dark, the same wherever it's shown."
+      "title": "Appearance"
     },
-    "computer": {
-      "title": "This computer",
-      "description": "The desktop app's own options, which belong to this computer.",
+    "desktop": {
+      "title": "Desktop",
       "startWithSystem": "Start with the system",
-      "startsInTray": "Naqel starts in the tray when you sign in.",
-      "cantStart": "This system can't start Naqel when you sign in.",
+      "startsInTray": "Starts minimized in the tray.",
+      "cantStart": "Not supported on this system.",
       "openTorrents": "Open magnet links and torrent files with Naqel",
-      "comeToNew": "They come to New.",
-      "cantOpen": "This system can't open them with Naqel."
+      "cantOpen": "Not supported on this system."
     },
     "field": {
-      "needed": "This is needed.",
+      "needed": "Enter a value.",
       "wholeNumber": "Type a whole number.",
-      "chooseOne": "Choose one of the values."
+      "chooseOne": "Choose a value."
     },
     "language": {
       "title": "Language",
-      "description": "The language Naqel speaks, the same wherever it's shown.",
       "label": "Language",
-      "browser": "As the browser ({language})",
-      "failed": "Couldn't change it"
+      "browser": "Browser default ({language})",
+      "failed": "Couldn't change the language"
     }
   },
   "about": {
     "naqel": {
       "title": "Naqel",
-      "description": "A download and upload manager, as a desktop app and as a server."
+      "description": "A download and upload manager."
     },
     "version": "Version",
     "runsAs": "Runs as",
-    "asDesktop": "The desktop app, on this computer",
-    "asServer": "A Naqel Server",
-    "files": "Files",
-    "filesAnywhere": "Reads and saves them anywhere on this computer",
-    "filesLocations": "Only through its locations",
-    "contracts": "API contracts",
+    "asDesktop": "Desktop app",
+    "asServer": "Server",
+    "files": "File access",
+    "filesAnywhere": "Full access",
+    "filesLocations": "Locations only",
+    "contracts": "API versions",
     "contract": "v{version, number}",
     "links": {
       "title": "Links",
-      "description": "Open in your browser.",
       "source": "Source code",
-      "sourceDescription": "On GitHub",
+      "sourceDescription": "GitHub",
       "problem": "Report a problem",
-      "problemDescription": "Issues on GitHub",
+      "problemDescription": "GitHub issues",
       "docs": "Documentation",
-      "docsDescription": "Guides, architecture and decisions",
+      "docsDescription": "Guides and reference",
       "licence": "Licence",
       "licenceDescription": "MIT"
     },
     "libraries": {
       "title": "Libraries",
-      "description": "The open-source libraries Naqel is built on, with their licences. Thank you.",
-      "web": "The web UI",
-      "app": "The app",
-      "server": "The server",
-      "desktop": "The desktop app"
+      "description": "The open-source libraries Naqel is built on.",
+      "web": "Web UI",
+      "app": "App",
+      "server": "Server",
+      "desktop": "Desktop app"
     }
   },
   "questions": {
     "for": "For {name}",
-    "image": "The image to read, such as a captcha",
-    "fromPage": "When you're done, paste what the page gave you",
+    "image": "Image",
+    "fromPage": "Paste the code from the page",
+    "typeOrChoose": "Enter or choose an answer.",
     "answer": "Answer",
     "chooseOne": "Choose one",
-    "typeOrChoose": "Type or choose an answer, or decline.",
     "later": "Later",
     "no": "No",
     "decline": "Decline",
     "yes": "Yes",
     "send": "Answer",
-    "alreadyAnswered": "That question was already answered"
+    "alreadyAnswered": "This question was already answered"
   },
   "errors": {
-    "tooMany": "Too many tries; wait a minute and try again",
-    "serverAnswered": "The server answered {status, number} {text}",
-    "desktopOnly": "Only the desktop app can do this",
-    "connectionClosed": "The connection closed"
+    "tooMany": "Too many attempts. Try again in a minute.",
+    "serverAnswered": "Server error {status, number} {text}",
+    "desktopOnly": "Only available in the desktop app",
+    "connectionClosed": "Connection lost"
   },
   "server": {
     "events": {
-      "fellBehind": "The events weren't read fast enough; list what's shown again and subscribe anew"
+      "fellBehind": "The connection fell behind. Reload the page."
     },
     "questions": {
-      "notWaiting": "The question {id} isn't waiting"
+      "notWaiting": "Question {id} no longer needs an answer"
     },
     "jobs": {
-      "notFound": "There's no transfer {id}",
-      "destinationNotAbsolute": "{destination} isn't an absolute destination",
-      "noSuchLocation": "There's no location {name}",
-      "locationsOnly": "This Naqel saves only to its locations, not to {destination}",
-      "linkNotAbsolute": "A transfer needs an absolute link",
-      "noDestination": "The transfer has no destination, and there's no default location",
-      "nothingUploads": "Nothing can save to {destination}: no plugin uploads to {scheme} links"
+      "notFound": "Transfer {id} doesn't exist",
+      "destinationNotAbsolute": "{destination} isn't a valid destination",
+      "noSuchLocation": "Location {name} doesn't exist",
+      "locationsOnly": "This server saves only to its locations, not to {destination}",
+      "linkNotAbsolute": "Enter a full link, such as https://…",
+      "noDestination": "Choose a destination, or set a default location",
+      "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported"
     },
     "locations": {
-      "noKind": "No plugin offers storage of the kind {kind}",
-      "notAPath": "{path} isn't a path in a location",
-      "storageFailed": "The storage couldn't be made: {reason}",
-      "notFound": "There's no location {name}",
-      "exists": "There's a location {name} already",
-      "unavailable": "The location {name} isn't available: {problem}"
+      "noKind": "{kind} storage isn't available. Install a plugin that provides it",
+      "notAPath": "{path} isn't a valid path",
+      "storageFailed": "Couldn't set up the storage: {reason}",
+      "notFound": "Location {name} doesn't exist",
+      "exists": "A location named {name} already exists",
+      "unavailable": "Location {name} is unavailable: {problem}"
     },
     "plugins": {
-      "notLoaded": "The plugin {id} isn't loaded",
-      "notInstalled": "The plugin {id} isn't installed",
-      "notTurnedOff": "The plugin {id} isn't turned off",
-      "otherContract": "It's built for version {built} of the plugin contracts, which this Naqel, with version {current}, doesn't support",
-      "builtIn": "{id} is built into Naqel",
-      "noSetting": "The plugin {id} has no setting {key}",
+      "notLoaded": "Plugin {id} isn't loaded",
+      "notInstalled": "Plugin {id} isn't installed",
+      "notTurnedOff": "Plugin {id} isn't disabled",
+      "otherContract": "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
+      "builtIn": "{id} is built in",
+      "noSetting": "Plugin {id} has no setting {key}",
       "inUse": "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again."
     },
     "settings": {
-      "needed": "{title} is needed",
-      "unknown": "There's no setting {key}",
-      "number": "{title} needs a number",
-      "boolean": "{title} is true or false",
-      "choice": "{title} is one of {choices}",
-      "maxActiveJobs": "At least one transfer needs to be able to run",
-      "connections": "A transfer needs at least one connection",
+      "needed": "{title} is required",
+      "unknown": "Unknown setting {key}",
+      "number": "{title} must be a number",
+      "boolean": "{title} must be on or off",
+      "choice": "{title} must be one of {choices}",
+      "maxActiveJobs": "At least one transfer must be allowed to run",
+      "connections": "Each transfer needs at least one connection",
       "negativeLimit": "A limit can't be negative",
-      "emptySource": "A plugin source needs an address",
-      "unnamedSource": "A plugin source needs a name",
-      "builtInSource": "The plugins that come with Naqel aren't one of the plugin sources to set",
-      "sameSource": "{address} is a plugin source already",
-      "design": "A design is named by lowercase letters, digits and hyphens, starting with a letter",
-      "scheme": "The scheme is System, Light or Dark",
-      "language": "A language is a language tag, such as en or ar, or none for the browser's"
+      "emptySource": "Enter an address for each plugin source",
+      "unnamedSource": "Enter a name for each plugin source",
+      "builtInSource": "The built-in plugin source can't be changed",
+      "sameSource": "{address} is already a plugin source",
+      "design": "Unknown design",
+      "scheme": "The color mode must be System, Light or Dark",
+      "language": "Unknown language"
     },
     "access": {
-      "noPassword": "This Naqel Server has no password, so there's nothing to sign in with",
-      "wrongPassword": "That isn't the server's password",
-      "keysOnly": "Only an app with one of the server's API keys gets sign-in links",
-      "linkUsedDesktop": "This sign-in link was used already, or is too old: open Naqel from its window",
-      "linkUsed": "This sign-in link was used already, or is too old: open the server again from the app",
-      "desktopHasNone": "The desktop app's API is for its window only, so it has no password or API keys",
-      "passwordFromConfiguration": "The password is set in the server's configuration, so it's changed there",
-      "currentWrong": "The current password isn't right",
-      "passwordTooShort": "A password needs at least {count} characters",
-      "keyName": "An API key needs a name of up to 100 characters, such as the app that uses it",
-      "keyNotFound": "There's no API key {id}"
+      "noPassword": "This server has no password",
+      "wrongPassword": "Incorrect password",
+      "keysOnly": "Only apps with an API key can request sign-in links",
+      "linkUsedDesktop": "This sign-in link has expired. Open Naqel from the desktop app.",
+      "linkUsed": "This sign-in link has expired. Open the server again from the app.",
+      "desktopHasNone": "The desktop app has no password or API keys",
+      "passwordFromConfiguration": "The password is set in the server's configuration and can only be changed there",
+      "currentWrong": "Incorrect current password",
+      "passwordTooShort": "The password must have at least {count} characters",
+      "keyName": "Enter a name of up to 100 characters",
+      "keyNotFound": "API key {id} doesn't exist"
     }
   },
   "builtIn": {

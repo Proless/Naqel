@@ -236,7 +236,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         // The same in-process and through the server's API, with the English for anyone without the catalog
         Assert.Equal((NaqelErrorCode.NotFound, "locations.notFound", "nowhere"), (missing.Code, missing.Key, missing.Arguments["name"]));
-        Assert.Equal("There's no location nowhere", missing.Message);
+        Assert.Equal("Location nowhere doesn't exist", missing.Message);
         Assert.Equal(("settings.maxActiveJobs", 0), (invalid.Key, invalid.Arguments.Count));
     }
 
@@ -537,7 +537,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var old = Assert.Single(plugins, plugin => plugin.Id == "Old.Plugin");
         Assert.Equal((PluginStatus.Failed, "plugins.otherContract"), (old.Status, old.ProblemKey));
         Assert.Equal((PluginPackages.NextMajor, PluginPackages.Current), (old.ProblemArguments!["built"], old.ProblemArguments["current"]));
-        Assert.Equal($"It's built for version {PluginPackages.NextMajor} of the plugin contracts, which this Naqel, with version {PluginPackages.Current}, doesn't support", old.Problem);
+        Assert.Equal($"Incompatible with this version of Naqel (needs plugin API {PluginPackages.NextMajor}, supported {PluginPackages.Current})", old.Problem);
 
         var found = Assert.Single(await naqel.Plugins.SearchAsync("", Token));
         Assert.Equal(("Other.Plugin", "2.0.0", true), (found.Id, found.Version, found.Compatible));

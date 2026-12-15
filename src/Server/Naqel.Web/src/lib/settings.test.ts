@@ -20,8 +20,8 @@ describe('a setting being edited', () => {
   })
 
   it('needs a value when it is required, unless it is a secret already set', () => {
-    expect(settingError(draftOf(definition('Text', { required: true })))).toBe('This is needed.')
-    expect(settingError({ ...draftOf(definition('Text', { required: true })), value: '  ' })).toBe('This is needed.')
+    expect(settingError(draftOf(definition('Text', { required: true })))).toBe('Enter a value.')
+    expect(settingError({ ...draftOf(definition('Text', { required: true })), value: '  ' })).toBe('Enter a value.')
     expect(settingError(draftOf(definition('Secret', { required: true }), null, true))).toBeNull()
     expect(settingError(draftOf(definition('Text')))).toBeNull()
   })
@@ -34,7 +34,7 @@ describe('a setting being edited', () => {
     expect(settingError({ ...number, value: 'ten' })).toBe('Type a whole number.')
     const choice = draftOf(definition('Choice', { choices: ['low', 'high'] }))
     expect(settingError({ ...choice, value: 'high' })).toBeNull()
-    expect(settingError({ ...choice, value: 'medium' })).toBe('Choose one of the values.')
+    expect(settingError({ ...choice, value: 'medium' })).toBe('Choose a value.')
   })
 
   it('is changed when it differs from what is kept, and a secret when something is typed', () => {

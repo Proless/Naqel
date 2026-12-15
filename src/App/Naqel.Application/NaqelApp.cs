@@ -420,7 +420,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             StorageLocations.Remove(stored.Name);
             if (kind == null)
             {
-                entries.Add(new LocationEntry(stored, $"No plugin offers storage of the kind {stored.Kind}"));
+                entries.Add(new LocationEntry(stored, $"{stored.Kind} storage isn't available. Install a plugin that provides it"));
                 continue;
             }
             try
@@ -432,7 +432,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             catch (Exception ex)
 #pragma warning restore CA1031
             {
-                entries.Add(new LocationEntry(stored, $"Its storage couldn't be made: {ex.Message}"));
+                entries.Add(new LocationEntry(stored, $"Couldn't set up the storage: {ex.Message}"));
             }
         }
         SetLocationEntries(entries);

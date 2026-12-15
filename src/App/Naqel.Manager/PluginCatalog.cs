@@ -506,7 +506,7 @@ public sealed class PluginCatalog
         }
         if (!PluginContract.Supports(manifest.AbstractionsVersion))
         {
-            throw new InvalidDataException($"The plugin {id} is built for version {manifest.AbstractionsVersion} of the plugin contracts, which this Naqel, with version {PluginContract.Version.ToString(3)}, doesn't support");
+            throw new InvalidDataException($"{id} is incompatible with this version of Naqel (needs plugin API {manifest.AbstractionsVersion}, supported {PluginContract.Version.ToString(3)})");
         }
         // The package's version is the one installed
         return manifest with { Version = reader.NuspecReader.GetVersion().ToNormalizedString() };

@@ -624,10 +624,16 @@ export function useShortcuts(actions: {
 
 ## 8. Writing (microcopy)
 
-- Use plain, short words. Sentence case for everything ("New download", not "New Download").
-- Buttons say what they do: "Retry download", "Set password", "Remove from list".
-- Errors say **what happened** and **what to do**: "The server refused the request (403). Check the account for this site, then retry."
-- Avoid technical jargon on the surface; put it in "Details".
+The UI names things and actions; it doesn't explain how Naqel works. Write as a professional app does: short, standard, the same word for the same thing ([glossary](../glossary.md)).
+
+- **Labels are names or actions,** not sentences: *Simultaneous transfers*, *Color mode*, *Create key*. Sentence case for everything ("New download", not "New Download").
+- **A description only where the label can't stand alone,** in one short sentence, and never one that repeats the label or the title. A section, a field or a dialog has none by default.
+- **Never how it works inside:** no API, contracts, engines' internals, addresses such as `location://`, headers, ids, "absolute", "subscribe" or "the catalog searches…". A user needs what to choose and what happens to them, not the mechanism; the docs explain the rest.
+- **Standard terms:** *Built-in* for what comes with Naqel, *Enable* and *Disable* (and *Disabled*), *Default*, *System* and *Browser default*, *Create*, *Choose*, *Unlimited*. A field's empty value is its placeholder (*Unlimited*, *Default*), not a help line.
+- **Empty states:** a title (*No failed transfers*), and a description only when it offers something to do.
+- **Buttons say what they do:** *Set password*, *Remove from list*, *Clear filters*. *Done* only closes a dialog.
+- **Errors say what happened and what to do,** in a few words: *Incorrect password*, *Enter a name*, *Enter a full link, such as https://…*. Field errors start with a verb (*Enter*, *Choose*, *Use*); technical details, such as versions, go behind *Details*.
+- **Confirmations say the consequence,** once: "Files are kept unless you delete them.", "Apps using this key lose access immediately."
 - Keep numbers consistent: "2 MB of 5.8 GB", "12.4 MB/s", "6 min left".
 
 ---

@@ -1,6 +1,6 @@
 {
   "app": {
-    "alreadyRunning": "ناقل يعمل مسبقًا على {folder}، لكنه لم يُجب.",
+    "alreadyRunning": "ناقل يعمل بالفعل ({folder})، لكنه لا يستجيب.",
     "couldntStart": "تعذّر بدء ناقل: {problem}"
   },
   "tray": {
@@ -20,8 +20,8 @@
     "cantShow": "لا يستطيع ناقل عرض {server}. {problem}.",
     "pageDidntLoad": "لم تُحمَّل صفحة ناقل.",
     "serverPageDidntLoad": "لم تُحمَّل صفحة {server}.",
-    "noWebView": "لا يستطيع ناقل عرض صفحته هنا: {reason}. {install}، ثم شغّل ناقل مجددًا.",
-    "noWebViewReason": "لا عارض ويب في هذا النظام",
+    "noWebView": "لا يستطيع ناقل عرض صفحته: {reason}. {install}، ثم أعد تشغيل ناقل.",
+    "noWebViewReason": "لا يوجد عارض ويب مثبّت",
     "installWebView2": "ثبّت WebView2 من Microsoft",
     "installWebKit": "ثبّت WebKitGTK (webkit2gtk 4.1)",
     "minimize": "تصغير",
@@ -31,50 +31,50 @@
   },
   "switcher": {
     "thisComputer": "هذا الحاسوب",
-    "which": "أي ناقل تعرضه هذه النافذة",
+    "which": "تبديل الخادم",
     "addServer": "إضافة خادم…",
     "servers": "الخوادم…"
   },
   "servers": {
     "back": "رجوع",
     "name": "الاسم",
-    "namePlaceholder": "مثل NAS؛ اسم الخادم إن تُرك فارغًا",
+    "namePlaceholder": "اختياري، مثل NAS",
     "address": "العنوان",
     "password": "كلمة المرور",
-    "passwordPlaceholder": "فقط إن كانت للخادم كلمة مرور",
+    "passwordPlaceholder": "إن كانت للخادم كلمة مرور",
     "yours": "خوادمك",
     "signInAgainTitle": "سجّل الدخول إلى {server} مجددًا",
-    "signInAgainAbout": "مفتاح ناقل لـ {address} لم يعد يعمل. اكتب كلمة مرور الخادم، وينشئ ناقل مفتاحًا جديدًا هناك؛ ولا تُحفظ كلمة المرور.",
+    "signInAgainAbout": "لم يعد مفتاح API المحفوظ لـ {address} يعمل. أدخل كلمة مرور الخادم لإنشاء مفتاح جديد. لا تُحفظ كلمة المرور.",
     "theServersPassword": "كلمة مرور الخادم",
     "signIn": "تسجيل الدخول",
     "addTitle": "إضافة خادم",
-    "addAbout": "ناقل على حاسوب آخر، مثل NAS، لإدارته من هذه النافذة. لخادم له كلمة مرور، ينشئ ناقل مفتاحًا خاصًا به هناك ولا يحفظ إلا المفتاح، في {where}.",
+    "addAbout": "أدِر ناقل على حاسوب آخر، مثل NAS. لخادم له كلمة مرور، ينشئ ناقل مفتاح API هناك ولا يحفظ إلا المفتاح، في {where}.",
     "addAndOpen": "إضافة وفتح",
-    "none": "لا شيء بعد.",
+    "none": "لا توجد خوادم بعد.",
     "shown": "معروض",
     "open": "فتح",
     "forget": "نسيان",
-    "forgetAsk": "نسيانه؟ يُزال مفتاحه هناك أيضًا.",
+    "forgetAsk": "نسيان هذا الخادم؟ يُزال مفتاح API الخاص به من الخادم أيضًا.",
     "cancel": "إلغاء",
-    "withKey": "{address} · بمفتاح",
-    "keysInKeyring": "حلقة مفاتيح سطح المكتب",
-    "keysInFileWindows": "ملف في مجلد بيانات ناقل، مشفّر لحساب Windows الخاص بك",
-    "keysInFile": "ملف في مجلد بيانات ناقل، مشفّر بمفاتيح يحفظها المجلد، إذ لا حلقة مفاتيح في هذا النظام"
+    "withKey": "{address} · مفتاح API",
+    "keysInKeyring": "حلقة مفاتيح النظام",
+    "keysInFileWindows": "ملف مشفّر في مجلد بيانات ناقل",
+    "keysInFile": "ملف مشفّر في مجلد بيانات ناقل"
   },
   "connections": {
-    "hasPassword": "لـ {server} كلمة مرور: اكتبها، ليتمكن ناقل من إنشاء مفتاح خاص به هناك",
-    "typePassword": "اكتب كلمة مرور {server}، ليتمكن ناقل من إنشاء مفتاح جديد هناك",
-    "notAnAddress": "«{address}» ليس عنوان خادم، مثل http://nas:8080",
-    "tooOld": "يعمل على الخادم ناقل {version}، وهو أقدم من أن يعمل مع هذا التطبيق: حدّث الخادم",
-    "tooNew": "يعمل على الخادم ناقل {version}، وهو أحدث من أن يعمل مع هذا التطبيق: حدّث ناقل على هذا الحاسوب",
-    "refused": "لم يقبل {server} كلمة المرور، أو المفتاح الذي حفظه ناقل له: {problem}",
-    "keyringLocked": "بقيت حلقة المفاتيح مقفلة، فتعذّر حفظ مفتاح الخادم أو قراءته"
+    "hasPassword": "لـ {server} كلمة مرور. أدخلها للاتصال.",
+    "typePassword": "أدخل كلمة مرور {server}.",
+    "notAnAddress": "«{address}» ليس عنوانًا صالحًا، مثل http://nas:8080",
+    "tooOld": "يعمل على الخادم ناقل {version}، وهو قديم جدًا لهذا التطبيق. حدّث الخادم.",
+    "tooNew": "يعمل على الخادم ناقل {version}، وهو أحدث من هذا التطبيق. حدّث ناقل على هذا الحاسوب.",
+    "refused": "رفض {server} كلمة المرور أو مفتاح API: {problem}",
+    "keyringLocked": "حلقة المفاتيح مقفلة، فتعذّر حفظ مفتاح API للخادم أو قراءته"
   },
   "notifications": {
     "completed": "اكتملت عملية النقل",
     "failed": "فشلت عملية النقل",
     "failedWhy": "{name}: {problem}",
-    "question": "ناقل يحتاج إلى إجابة",
+    "question": "يحتاج ناقل إلى إجابتك",
     "from": "{server}: {title}"
   },
   "pickers": {

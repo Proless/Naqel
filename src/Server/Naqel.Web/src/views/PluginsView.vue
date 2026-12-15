@@ -166,7 +166,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
       </template>
     </ItemList>
 
-    <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" :description="t('plugins.addDescription')" />
+    <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" />
 
     <PluginSettings v-model:open="settingsOpen" :plugin="settingsOf" />
     <ConfirmDialog

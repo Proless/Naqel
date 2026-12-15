@@ -30,7 +30,7 @@ test('downloads show, change and go as they happen, with a toast when one finish
   await expect(row.getByText('hello.bin')).toBeVisible()
   await expect(row.getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(row).toContainText('2.1 MB')
-  await expect(row).toContainText('Done')
+  await expect(row).toContainText('100%')
   // A completed download has no progress bar
   await expect(row.getByRole('progressbar')).toHaveCount(0)
   await expect(page.getByText('hello.bin completed', { exact: true })).toBeVisible()
@@ -46,7 +46,7 @@ test('downloads show, change and go as they happen, with a toast when one finish
   await expect(states.getByRole('tab', { name: /Completed/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator(`[data-job="${job.id}"]`)).toBeVisible()
   await states.getByRole('tab', { name: /Active/ }).click()
-  await expect(page.getByText('Nothing is moving')).toBeVisible()
+  await expect(page.getByText('No active transfers')).toBeVisible()
 
   // Removed elsewhere, it goes here too
   await states.getByRole('tab', { name: /All/ }).click()
@@ -97,7 +97,7 @@ test('on a phone the side bar is a drawer', async ({ page }) => {
   await page.getByTestId('states').getByRole('tab', { name: /Failed/ }).click()
 
   await expect(page).toHaveURL(/\/transfers\?state=failed$/)
-  await expect(page.getByText('Nothing has failed')).toBeVisible()
+  await expect(page.getByText('No failed transfers')).toBeVisible()
   // Nothing scrolls sideways
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })

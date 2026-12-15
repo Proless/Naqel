@@ -14,7 +14,7 @@ test('a server with a password asks for it, keeps where the user was going, and 
   const password = page.getByLabel('Password', { exact: true })
   await password.fill('not the password')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByText("That isn't the server's password.")).toBeVisible()
+  await expect(page.getByText('Incorrect password.')).toBeVisible()
   await expect(password).toHaveAttribute('aria-invalid', 'true')
 
   await password.fill(servers.password)

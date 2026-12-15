@@ -15,8 +15,8 @@ describe('picked files and folders', () => {
   it('upload to a link that names a server, as a folder', () => {
     expect(uploadLink(' https://dav.example.test/files ')).toEqual({ link: 'https://dav.example.test/files/' })
     expect(uploadLink('sftp://nas/backup/')).toEqual({ link: 'sftp://nas/backup/' })
-    expect(uploadLink('')).toEqual({ error: 'Type the link to upload to.' })
-    expect(uploadLink('dav.example.test')).toEqual({ error: '"dav.example.test" isn\'t a link.' })
+    expect(uploadLink('')).toEqual({ error: 'Enter a link.' })
+    expect(uploadLink('dav.example.test')).toEqual({ error: '“dav.example.test” isn\'t a valid link.' })
     expect('error' in uploadLink('location://backup/')).toBe(true)
     expect('error' in uploadLink('file:///tmp/')).toBe(true)
   })
