@@ -17,7 +17,7 @@ import { useServer } from '../stores/server'
 import { translatePlugin } from '../i18n/plugins'
 
 // The plugins: those installed, with their settings, turned off and on, and the catalog that installs more; the cog
-// leads to the plugin sources it searches, in Settings. Everything takes effect at once; a plugin a running transfer uses can't be taken away
+// leads to Settings' page for the plugins, with the sources it searches. Everything takes effect at once; a plugin a running transfer uses can't be taken away
 // until the transfer stops, which the server says when it refuses.
 const plugins = usePlugins()
 const server = useServer()
@@ -91,8 +91,8 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
 <template>
   <div class="page">
     <PageHeader :title="t('nav.plugins')" :subtitle="subtitle">
-      <UTooltip :text="t('plugins.sources.title')">
-        <AppButton kind="quiet" icon="i-lucide-settings" :aria-label="t('plugins.sources.title')" to="/settings/plugins" data-testid="plugin-sources" />
+      <UTooltip :text="t('plugins.settingsPage')">
+        <AppButton kind="quiet" icon="i-lucide-settings" :aria-label="t('plugins.settingsPage')" to="/settings/plugins" data-testid="plugin-sources" />
       </UTooltip>
       <AppButton kind="primary" icon="i-lucide-plus" data-testid="add-plugin" @click="adding = true">{{ t('plugins.add') }}</AppButton>
     </PageHeader>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { useMediaQuery } from '@vueuse/core'
-import { computed, watchEffect } from 'vue'
+import { computed, watchEffect, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useDesktop } from '../stores/desktop'
@@ -26,12 +26,16 @@ const desktop = useDesktop()
 const server = useServer()
 const wide = useMediaQuery('(min-width: 1024px)')
 
+// Each page is named settings.<page>.title and holds sections, each titled and described by settings.<section>; a
+// page of one section is that section
+type Section = { id: string; component: Component }
+const page = (id: string, icon: string, sections: Section[]) => ({ id, icon, sections })
 const pages = computed(() => [
-  { id: 'transfers', icon: 'i-lucide-arrow-down-up', component: TransferSettings },
-  { id: 'plugins', icon: 'i-lucide-puzzle', component: PluginSources },
-  { id: 'appearance', icon: 'i-lucide-palette', component: AppearanceSettings },
-  { id: 'language', icon: 'i-lucide-languages', component: LanguageSettings },
-  ...(desktop.available ? [{ id: 'computer', icon: 'i-lucide-monitor', component: DesktopOptions }] : []),
+  page('transfers', 'i-lucide-arrow-down-up', [{ id: 'transfers', component: TransferSettings }]),
+  page('plugins', 'i-lucide-puzzle', [{ id: 'pluginSources', component: PluginSources }]),
+  page('appearance', 'i-lucide-palette', [{ id: 'appearance', component: AppearanceSettings }]),
+  page('language', 'i-lucide-languages', [{ id: 'language', component: LanguageSettings }]),
+  ...(desktop.available ? [page('computer', 'i-lucide-monitor', [{ id: 'computer', component: DesktopOptions }])] : []),
 ])
 const requested = computed(() => (typeof route.params.section === 'string' ? route.params.section : ''))
 const shown = computed(() => pages.value.find((page) => page.id === requested.value) ?? null)
@@ -58,9 +62,11 @@ const ui = computed(() => (wide.value ? { link: 'part-settings-link' } : { link:
       <nav class="settings__menu part-settings-menu" :aria-label="t('settings.menu')">
         <UNavigationMenu :items="items" :orientation="wide ? 'vertical' : 'horizontal'" highlight highlight-color="primary" :ui="ui" />
       </nav>
-      <PageSection v-if="shown" :id="shown.id" :key="shown.id" :title="t(`settings.${shown.id}.title`)" :description="t(`settings.${shown.id}.description`)">
-        <component :is="shown.component" />
-      </PageSection>
+      <div v-if="shown" :key="shown.id">
+        <PageSection v-for="section in shown.sections" :id="section.id" :key="section.id" :title="t(`settings.${section.id}.title`)" :description="t(`settings.${section.id}.description`)">
+          <component :is="section.component" />
+        </PageSection>
+      </div>
     </div>
   </div>
 </template>

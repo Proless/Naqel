@@ -397,6 +397,7 @@
     }
   },
   "plugins": {
+    "settingsPage": "Einstellungen für Plugins",
     "installedCount": "{count, number} installiert",
     "turnOnFailed": "{name} konnte nicht eingeschaltet werden",
     "turnOffFailed": "{name} konnte nicht ausgeschaltet werden",
@@ -615,6 +616,9 @@
       "wholeKBs": "Eine ganze Zahl kB/s, oder leer für keine."
     },
     "plugins": {
+      "title": "Plugins"
+    },
+    "pluginSources": {
       "title": "Plugin-Quellen",
       "description": "Wo der Katalog Plugins zum Installieren findet."
     },

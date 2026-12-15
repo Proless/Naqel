@@ -397,6 +397,7 @@
     }
   },
   "plugins": {
+    "settingsPage": "إعدادات الإضافات",
     "installedCount": "{count, number} مثبّتة",
     "turnOnFailed": "تعذّر تشغيل {name}",
     "turnOffFailed": "تعذّر إيقاف {name}",
@@ -615,6 +616,9 @@
       "wholeKBs": "عدد صحيح من ك.ب/ث، أو فارغ لعدم التحديد."
     },
     "plugins": {
+      "title": "الإضافات"
+    },
+    "pluginSources": {
       "title": "مصادر الإضافات",
       "description": "حيث يجد الفهرس الإضافات لتثبيتها."
     },
