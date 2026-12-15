@@ -504,3 +504,28 @@ Naqel.Contracts.NaqelSettings.Design.get -> string!
 Naqel.Contracts.NaqelSettings.Design.init -> void
 Naqel.Contracts.NaqelSettings.Scheme.get -> Naqel.Contracts.ColorScheme
 Naqel.Contracts.NaqelSettings.Scheme.init -> void
+Naqel.Contracts.IPluginOperations.GetUpdatesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginPackage!>!>!
+Naqel.Contracts.IPluginOperations.ListSourcesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginSource!>!>!
+Naqel.Contracts.NaqelSettings.PluginSources.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginSource!>!
+Naqel.Contracts.PluginInfo.ProblemArguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Naqel.Contracts.PluginInfo.ProblemArguments.init -> void
+Naqel.Contracts.PluginInfo.ProblemKey.get -> string?
+Naqel.Contracts.PluginInfo.ProblemKey.init -> void
+Naqel.Contracts.PluginSource
+Naqel.Contracts.PluginSource.<Clone>$() -> Naqel.Contracts.PluginSource!
+Naqel.Contracts.PluginSource.Address.get -> string!
+Naqel.Contracts.PluginSource.Address.init -> void
+Naqel.Contracts.PluginSource.BuiltIn.get -> bool
+Naqel.Contracts.PluginSource.BuiltIn.init -> void
+Naqel.Contracts.PluginSource.Deconstruct(out string! Name, out string! Address) -> void
+Naqel.Contracts.PluginSource.Enabled.get -> bool
+Naqel.Contracts.PluginSource.Enabled.init -> void
+Naqel.Contracts.PluginSource.Equals(Naqel.Contracts.PluginSource? other) -> bool
+Naqel.Contracts.PluginSource.Name.get -> string!
+Naqel.Contracts.PluginSource.Name.init -> void
+Naqel.Contracts.PluginSource.PluginSource(string! Name, string! Address) -> void
+override Naqel.Contracts.PluginSource.Equals(object? obj) -> bool
+override Naqel.Contracts.PluginSource.GetHashCode() -> int
+override Naqel.Contracts.PluginSource.ToString() -> string!
+static Naqel.Contracts.PluginSource.operator !=(Naqel.Contracts.PluginSource? left, Naqel.Contracts.PluginSource? right) -> bool
+static Naqel.Contracts.PluginSource.operator ==(Naqel.Contracts.PluginSource? left, Naqel.Contracts.PluginSource? right) -> bool

@@ -2,12 +2,12 @@
 
 All notable changes to the Naqel packages. `Naqel.Core` and `Naqel.Http` are released together and share one version; `Naqel.Abstractions` has its own, the plugin contracts' version.
 
-## Unreleased
+## Naqel.Abstractions 1.0.0-preview, Naqel.Core and Naqel.Http 0.1.4-preview - 2026-12-15
 
 ### Naqel.Abstractions
 
 - A new package with the contracts and nothing else: `ITransferSource`, `ITransferTarget`, the resolvers, `IStorage` and its capabilities, `ResolveContext`, `SourceInfo`, `Checksum`, `TransferProgress`, `TransferCheckpoint`, `TransferException` and the types they use, moved from `Naqel.Core`, whose namespaces they keep. Implement a source, a target or a resolver against it without the engine. Its .NET 8 build also has the contracts for plugins of the Naqel app, and its package the build targets for one: with `<NaqelPlugin>true</NaqelPlugin>`, a project gets its manifest written and is packed as a plugin.
-- Starts at 1.0.0, its own version, by semantic versioning: a plugin built against it runs with the same major version and no older (`PluginContract.Supports`), and records the version in its manifest (`PluginManifest.AbstractionsVersion`) and its package's tags (`naqel-abstractions-<version>`).
+- Starts at 1.0.0, its own version, by semantic versioning: a plugin built against it runs on a `Naqel.Abstractions` of the same major version and no older (`PluginContract.Supports`), and records the version in its manifest (`PluginManifest.AbstractionsVersion`) and its package's tags (`naqel-abstractions-<version>`).
 - `TransferProgress` and `PartProgress` have public constructors, for an engine of another package to report progress.
 
 ### Naqel.Core

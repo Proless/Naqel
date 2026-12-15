@@ -754,3 +754,11 @@ static Naqel.TargetCapabilities.operator !=(Naqel.TargetCapabilities? left, Naqe
 static Naqel.TargetCapabilities.operator ==(Naqel.TargetCapabilities? left, Naqel.TargetCapabilities? right) -> bool
 static Naqel.TransferCheckpoint.Deserialize(string! text) -> Naqel.TransferCheckpoint!
 static Naqel.TransferCheckpoint.Fingerprint(string? identity) -> string?
+Naqel.PartProgress.PartProgress(Naqel.ByteRange range, long transferred, Naqel.PartState state) -> void
+Naqel.Plugins.PluginManifest.AbstractionsVersion.get -> string!
+Naqel.Plugins.PluginManifest.AbstractionsVersion.init -> void
+Naqel.TransferProgress.TransferProgress(Naqel.TransferState state, long transferred, long? total, double currentRate, double averageRate, System.TimeSpan elapsed, int activeParts, int completedParts, int totalParts, System.Exception? lastError, System.Collections.Generic.IReadOnlyList<Naqel.PartProgress!>! parts) -> void
+static Naqel.Plugins.PluginContract.Supports(string? builtAgainst) -> bool
+static Naqel.Plugins.PluginContract.Supports(string? builtAgainst, System.Version! contracts) -> bool
+static Naqel.Plugins.PluginContract.TryParse(string? text, out System.Version? version) -> bool
+static Naqel.Plugins.PluginContract.Version.get -> System.Version!
