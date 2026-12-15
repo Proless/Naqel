@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pluginMessages } from '../i18n/plugins'
-import { engineIcon, factsLine, factTitle, factValue, type EngineFact } from './facts'
+import { factsLine, factTitle, factValue, type EngineFact } from './facts'
 
 // Numbers as the machine's language writes them, as the UI's are
 const decimal = (value: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value)
@@ -39,11 +39,5 @@ describe("an engine's facts", () => {
     } finally {
       pluginMessages.value = {}
     }
-  })
-
-  it("give each engine Naqel knows its icon, and one to the others", () => {
-    expect(engineIcon('bittorrent')).toBe('i-lucide-share-2')
-    expect(engineIcon('naqel')).toBe('i-lucide-link')
-    expect(engineIcon('someone-elses')).toBe('i-lucide-cpu')
   })
 })

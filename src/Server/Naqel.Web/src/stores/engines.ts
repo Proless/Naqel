@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { api, dataOf, type Complete } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
@@ -8,23 +8,19 @@ import { translatePlugin } from '../i18n/plugins'
 export type EngineInfo = Complete<components['schemas']['EngineInfo']>
 
 /**
- * The engines that run jobs (10d): listed once connected, as the side bar shows a page for each, again when the events
- * say they changed, and their facts kept up to date from the events next to the jobs' progress.
+ * The engines that run jobs (10d): listed once connected, for their titles and plugins, again when the events say
+ * they changed, and what they say about themselves kept up to date from the events next to the jobs' progress.
  */
 export const useEngines = defineStore('engines', () => {
   const all = ref<EngineInfo[]>([])
-  const loaded = ref(false)
 
   async function load(): Promise<void> {
     all.value = dataOf(await api.GET('/api/v1/engines'))
-    loaded.value = true
   }
 
   return {
     all,
-    loaded,
     load,
-    byName: computed(() => new Map(all.value.map((engine) => [engine.name, engine]))),
     /** An engine's title, in the UI's language from its plugin's words, or its name for one that's gone */
     titleOf: (name: string) => {
       const engine = all.value.find((each) => each.name === name)
@@ -32,6 +28,8 @@ export const useEngines = defineStore('engines', () => {
     },
     /** The plugin an engine comes from, whose words its jobs' facts and errors are in */
     pluginOf: (name: string) => all.value.find((engine) => engine.name === name)?.pluginId ?? null,
+    /** What a plugin's engines say about themselves, such as BitTorrent's port */
+    factsOf: (pluginId: string) => all.value.filter((engine) => engine.pluginId === pluginId).flatMap((engine) => engine.facts),
     take(event: NaqelEvent | null): void {
       if (event === null || event.type === 'engines') {
         void load().catch(() => undefined)

@@ -31,33 +31,19 @@
 }
 
 /*
- * A group's sections hang from that rule, and an engine's pages from their own, down from the middle of the overview's
- * icon, beside the group's: drawn in the links' indent, which NavMenu leaves for it. The section shown marks its
- * stretch of its rule in copper.
+ * A group's sections hang from that rule, drawn in the links' indent, which NavMenu leaves for it. The section shown
+ * marks its stretch of the rule in copper.
  */
 :root[data-design='kufic'] .part-nav-item--grouped {
   --nav-line: linear-gradient(var(--color-nav-border), var(--color-nav-border));
   --nav-group-rule: calc(var(--nav-pad) + var(--mark-lg) / 2);
-  --nav-child-rule: calc(var(--nav-group-rule) + var(--nav-step) - var(--mark-lg) / 2 + var(--nav-icon) / 2);
-  --nav-rule: var(--nav-group-rule);
   background: var(--nav-line) no-repeat var(--nav-group-rule) 0 / var(--line-thin) 100%;
-}
-:root[data-design='kufic'] .part-nav-item--parent {
-  background:
-    var(--nav-line) no-repeat var(--nav-group-rule) 0 / var(--line-thin) 100%,
-    var(--nav-line) no-repeat var(--nav-child-rule) 100% / var(--line-thin) calc(50% - var(--nav-icon) / 2 - var(--space-1));
-}
-:root[data-design='kufic'] .part-nav-item--child {
-  --nav-rule: var(--nav-child-rule);
-  background:
-    var(--nav-line) no-repeat var(--nav-group-rule) 0 / var(--line-thin) 100%,
-    var(--nav-line) no-repeat var(--nav-child-rule) 0 / var(--line-thin) 100%;
 }
 :root[data-design='kufic'] .part-nav-item--grouped[aria-current='page']::after {
   content: '';
   position: absolute;
   inset-block: var(--space-1);
-  inset-inline-start: calc(var(--nav-rule) - var(--line-medium) / 4);
+  inset-inline-start: calc(var(--nav-group-rule) - var(--line-medium) / 4);
   width: var(--line-medium);
   border-radius: var(--radius-full);
   background: var(--color-nav-accent);
@@ -164,16 +150,6 @@
  */
 :root[data-design='kufic'][dir='rtl'] .part-nav-item--grouped {
   background-position: right var(--nav-group-rule) top 0;
-}
-:root[data-design='kufic'][dir='rtl'] .part-nav-item--parent {
-  background-position:
-    right var(--nav-group-rule) top 0,
-    right var(--nav-child-rule) bottom 0;
-}
-:root[data-design='kufic'][dir='rtl'] .part-nav-item--child {
-  background-position:
-    right var(--nav-group-rule) top 0,
-    right var(--nav-child-rule) top 0;
 }
 :root[data-design='kufic'][dir='rtl'] .part-page-ornament {
   -webkit-mask-image: radial-gradient(circle at top left, black 0%, transparent 70%);

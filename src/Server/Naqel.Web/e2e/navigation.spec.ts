@@ -11,16 +11,11 @@ test('the side bar groups the sections, with the settings and About at its foot,
   const sections = sidebar(page)
   await expect(sections.getByText('Main', { exact: true })).toBeVisible()
   await expect(sections.getByText('Management', { exact: true })).toBeVisible()
-  // The overview, then a page for each engine, in the order they're offered transfers
-  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, /^BitTorrent/, /^Direct/, 'Locations', 'Plugins', 'Accounts', 'Access'])
+  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Locations', 'Plugins', 'Accounts', 'Access'])
   await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link')).toHaveText(['Settings', 'About'])
   // It doesn't fold to its icons
   await expect(page.getByRole('button', { name: /Collapse|Expand/ })).toHaveCount(0)
   expect(Math.round((await page.locator('[id$="-sidebar-sections"]').boundingBox())!.width)).toBe(224)
-  // The engines' pages hang indented from the overview, but every count stands in one column
-  const counts = await sections.locator('.part-nav-count').evaluateAll((badges) => badges.map((badge) => Math.round(badge.getBoundingClientRect().right)))
-  expect(counts).toHaveLength(3)
-  expect(new Set(counts).size).toBe(1)
 
   for (const [name, path, title, shows] of [
     ['Locations', '/locations', 'Locations', 'locations'],

@@ -1,32 +1,23 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { computed } from 'vue'
-import { flatten, type NavGroup } from '../../lib/nav'
+import type { NavGroup } from '../../lib/nav'
 
-// A side bar's menu: sections in groups, under their labels, those that hang from another indented below it, each
-// with its count in one column. A design decorates it through its parts: part-nav-group for a label,
-// part-nav-item for a section (--grouped under a label, --parent with others below it, --child below another),
+// A side bar's menu: sections in groups, under their labels, each with its count in one column. A design decorates
+// it through its parts: part-nav-group for a label, part-nav-item for a section (--grouped under a label),
 // part-nav-link for every section's link, and part-nav-count for a count.
 const props = defineProps<{ groups: NavGroup[]; label: string }>()
 
 const items = computed<NavigationMenuItem[][]>(() =>
   props.groups.map((group) => [
     ...(group.label ? [{ label: group.label, type: 'label' as const }] : []),
-    ...flatten(group).map(({ item, depth, parent }) => ({
+    ...group.items.map((item) => ({
       label: item.label,
       icon: item.icon,
       to: item.to,
-      exact: item.exact,
       badge: item.count === undefined ? undefined : { label: String(item.count), color: 'neutral' as const, variant: 'ghost' as const, class: 'part-nav-count' },
       chip: item.busy ? { color: 'primary' as const, class: 'animate-pulse' } : undefined,
-      class: [
-        'part-nav-item',
-        group.label && 'part-nav-item--grouped',
-        parent && 'part-nav-item--parent',
-        depth === 1 && 'part-nav-item--child',
-      ]
-        .filter(Boolean)
-        .join(' '),
+      class: group.label ? 'part-nav-item part-nav-item--grouped' : 'part-nav-item',
     })),
   ]),
 )
@@ -42,9 +33,8 @@ const ui = { label: 'part-nav-group caps', link: 'part-nav-link', linkLeadingIco
 
 <style>
 /*
- * Not scoped: Nuxt UI draws the links. The indents: a group's sections start a step in from its label, and those that
- * hang from another start below the middle of its icon, a step in from there. Hover starts at the indent, so what's
- * left of it is the design's to draw on.
+ * Not scoped: Nuxt UI draws the links. A group's sections start a step in from its label; hover starts at the indent,
+ * so what's left of it is the design's to draw on.
  */
 .part-nav-group {
   padding-top: var(--space-2);
@@ -71,9 +61,6 @@ const ui = { label: 'part-nav-group caps', link: 'part-nav-link', linkLeadingIco
 }
 .part-nav-item--grouped {
   --nav-indent: var(--nav-step);
-}
-.part-nav-item--child {
-  --nav-indent: calc(2 * var(--nav-step) + var(--nav-icon) / 2 - var(--mark-lg) / 2);
 }
 .part-nav-count {
   font-family: var(--font-numeric);

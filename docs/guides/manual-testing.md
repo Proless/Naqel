@@ -84,7 +84,7 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
-| Add a magnet link with *New* | It's a BitTorrent transfer: on the *BitTorrent* page, with the engine's facts above the list (speeds, port, DHT nodes) and the torrent's in its row (seeds, peers, ratio) |
+| Add a magnet link with *New* | It's a BitTorrent transfer, in *Transfers* with the others: the torrent's facts in its row (seeds, peers, ratio) and all of them in its details, with engine *BitTorrent*; BitTorrent's row in *Plugins* shows its port and DHT nodes |
 | Wait for it to finish | It seeds until it has uploaded as much as it downloaded, then completes; for a quicker test set *Seeding ratio* to 0 in *Plugins* › BitTorrent › Settings |
 | Add the distribution's `.torrent` link (over HTTP) | The `.torrent` file downloads on *Direct*, then a torrent starts on *BitTorrent*; the download's details say *Continued as* the torrent, and the torrent's *Continues* the download; the `.torrent` file stays |
 | Turn off *Open downloaded torrent files* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |

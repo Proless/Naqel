@@ -100,7 +100,6 @@
   "transfers": {
     "new": "New",
     "count": "{count, plural, one {# transfer} other {# transfers}} · {size} total",
-    "aboutEngine": "About the engine",
     "show": "Show",
     "byState": "By state",
     "direction": "Type",

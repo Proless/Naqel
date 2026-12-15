@@ -1,23 +1,17 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NavGroup } from '../lib/nav'
-import { engineIcon } from '../lib/facts'
-import { matches } from '../lib/jobs'
-import { useEngines } from '../stores/engines'
 import { useServer } from '../stores/server'
 import { useTransfers } from '../stores/transfers'
 
 /**
- * The side bar's sections, in groups (9d): the transfers, with a page for each engine below them, and
- * managing the places they use, the plugins, the accounts and, on a server, who may use it; and at its foot the
+ * The side bar's sections, in groups (9d): the transfers, and managing the places they use, the plugins, the accounts and, on a server, who may use it; and at its foot the
  * settings and what Naqel is. Counts are the transfers under way.
  */
 export function useSections() {
   const server = useServer()
   const transfers = useTransfers()
-  const engines = useEngines()
   const { t } = useI18n()
-  void engines.load().catch(() => undefined)
 
   const sections = computed<NavGroup[]>(() => [
     {
@@ -27,15 +21,8 @@ export function useSections() {
           label: t('nav.transfers'),
           icon: 'i-lucide-arrow-down-up',
           to: '/transfers',
-          exact: true,
           count: transfers.counts.active,
           busy: transfers.activity.transferring,
-          children: engines.all.map((engine) => ({
-            label: engines.titleOf(engine.name),
-            icon: engineIcon(engine.name),
-            to: `/transfers/${engine.name}`,
-            count: transfers.all.filter((job) => job.engine === engine.name && matches('active', job.state)).length,
-          })),
         },
       ],
     },

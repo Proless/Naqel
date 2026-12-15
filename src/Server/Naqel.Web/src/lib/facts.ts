@@ -34,19 +34,10 @@ export function factValue(fact: EngineFact, pluginId?: string | null): string {
   }
 }
 
-/** The first few facts in a line, as a row shows them: "Seeds 4 · Peers 12 · Ratio 0.42". */
+/**
+ * Facts in a line: a transfer's row shows its first three, "Seeds 4 · Peers 12 · Ratio 0.42", and a plugin's row every
+ * one its engines give about themselves, "Port 6881 · DHT nodes 312".
+ */
 export function factsLine(facts: readonly EngineFact[] | undefined, pluginId: string | null | undefined, most = 3): string {
   return joinParts(...(facts ?? []).slice(0, most).map((fact) => `${factTitle(fact, pluginId)} ${factValue(fact, pluginId)}`))
-}
-
-/** An engine's icon: those of the engines Naqel knows, and one for the others, as icons are bundled with the UI. */
-export function engineIcon(name: string): string {
-  switch (name) {
-    case 'naqel':
-      return 'i-lucide-link'
-    case 'bittorrent':
-      return 'i-lucide-share-2'
-    default:
-      return 'i-lucide-cpu'
-  }
 }

@@ -18,8 +18,6 @@ import { bytes } from '../lib/format'
 import { directions, goes, jobFilters, matches, totalSize, type Direction, type JobFilter, type TransferFilter } from '../lib/jobs'
 import { useDesktop } from '../stores/desktop'
 import { useTransfers } from '../stores/transfers'
-import { useEngines } from '../stores/engines'
-import { factTitle, factValue } from '../lib/facts'
 import { useLocations } from '../stores/locations'
 import { useQuestions } from '../stores/questions'
 import { useServer } from '../stores/server'
@@ -31,20 +29,6 @@ const questions = useQuestions()
 const server = useServer()
 const toast = useToast()
 const { t, te } = useI18n()
-
-// One engine's transfers, on its page, with what it says about itself; an engine that isn't there leads to
-// every transfer
-const engines = useEngines()
-const engineName = computed(() => (typeof route.params.engine === 'string' ? route.params.engine : null))
-const engine = computed(() => (engineName.value ? (engines.byName.get(engineName.value) ?? null) : null))
-watch(
-  () => [engines.loaded, engineName.value, engine.value] as const,
-  ([loaded, name, known]) => {
-    if (loaded && name && !known) void router.replace({ path: '/transfers', query: route.query })
-  },
-  { immediate: true },
-)
-const ofEngine = (job: JobInfo) => engineName.value === null || job.engine === engineName.value
 
 // Every transfer, whichever way it goes, filtered on the page; the filter is in the address, so it can be linked to
 const locations = useLocations()
@@ -72,7 +56,7 @@ function setFilter(change: Partial<TransferFilter>): void {
   })
 }
 const stateTabs = computed(() => {
-  const going = transfers.all.filter((job) => ofEngine(job) && goes(filter.value, job))
+  const going = transfers.all.filter((job) => goes(filter.value, job))
   return jobFilters.map((state) => ({ label: t(`transfers.filters.${state}`), value: state, badge: String(going.filter((job) => matches(state, job.state)).length) }))
 })
 const directionItems = computed(() => [
@@ -90,7 +74,7 @@ const narrow = useMediaQuery('(max-width: 639px)')
 const search = ref('')
 const sort = useLocalStorage<JobSort>('naqel-sort', 'newest')
 const density = useLocalStorage<'comfortable' | 'compact'>('naqel-density', 'comfortable')
-const listed = computed(() => transfers.all.filter((job) => ofEngine(job) && matches(filter.value.state, job.state) && goes(filter.value, job)))
+const listed = computed(() => transfers.all.filter((job) => matches(filter.value.state, job.state) && goes(filter.value, job)))
 const jobs = computed(() => arrange(listed.value, search.value, sort.value))
 
 // The selection: only of what's shown, and cleared on another filter
@@ -198,15 +182,9 @@ function answer(job: JobInfo): void {
 </script>
 
 <template>
-  <PageHeader :title="engine ? engines.titleOf(engine.name) : t('nav.transfers')" :subtitle="subtitle" :overline="engine ? t('nav.transfers') : undefined">
+  <PageHeader :title="t('nav.transfers')" :subtitle="subtitle">
     <AppButton icon="i-lucide-plus" size="lg" @click="add()">{{ t('transfers.new') }} <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></AppButton>
   </PageHeader>
-  <dl v-if="engine && engine.facts.length > 0" class="facts" :aria-label="t('transfers.aboutEngine')" data-testid="engine-facts">
-    <div v-for="fact in engine.facts" :key="fact.key" class="facts__fact">
-      <dt>{{ factTitle(fact, engine.pluginId) }}</dt>
-      <dd class="tabular">{{ factValue(fact, engine.pluginId) }}</dd>
-    </div>
-  </dl>
   <AddBar @add="add" />
   <div class="filters" role="group" :aria-label="t('transfers.show')">
     <UTabs
@@ -295,41 +273,6 @@ function answer(job: JobInfo): void {
 </template>
 
 <style scoped>
-/* What an engine says about itself, as a colophon between fine rules: small capitals, and figures in the numeric font */
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-4);
-  margin: calc(-1 * var(--space-2)) 0 var(--space-5);
-  padding: var(--space-2) 0;
-  border-bottom: var(--line-thin) solid var(--color-border);
-}
-.facts__fact {
-  display: flex;
-  gap: var(--space-2);
-  align-items: baseline;
-}
-.facts__fact + .facts__fact::before {
-  content: '✦';
-  margin-inline-end: var(--space-2);
-  color: var(--color-accent);
-  font-size: var(--text-2xs);
-}
-.facts__fact dt {
-  color: var(--color-text-muted);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-.facts__fact dd {
-  margin: 0;
-  font-family: var(--font-numeric);
-  font-stretch: var(--font-numeric-stretch);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-}
 .filters {
   display: flex;
   flex-wrap: wrap;
