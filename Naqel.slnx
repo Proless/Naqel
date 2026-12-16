@@ -4,6 +4,7 @@
     <Project Path="src/Libraries/Naqel.Abstractions/Naqel.Abstractions.csproj" />
     <Project Path="src/Libraries/Naqel.Core/Naqel.Core.csproj" />
     <Project Path="src/Libraries/Naqel.Http/Naqel.Http.csproj" />
+    <Project Path="src/Libraries/Naqel.WebDav/Naqel.WebDav.csproj" />
   </Folder>
   <Folder Name="/src/App/">
     <Project Path="src/App/Naqel.Application/Naqel.Application.csproj" />
@@ -21,6 +22,7 @@
   <Folder Name="/src/Plugins/">
     <Project Path="src/Plugins/Naqel.Plugin.BitTorrent/Naqel.Plugin.BitTorrent.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Http/Naqel.Plugin.Http.csproj" />
+    <Project Path="src/Plugins/Naqel.Plugin.WebDav/Naqel.Plugin.WebDav.csproj" />
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/Libraries/">

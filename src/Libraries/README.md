@@ -17,6 +17,7 @@ The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a download 
 | `Naqel.Abstractions` | The contracts: sources, targets, resolvers, storage, progress and errors, without an implementation, for writing a source, a target or a resolver; and, on .NET 8 and later, the contracts for plugins of the Naqel app |
 | `Naqel.Core` | The engine, file sources and targets (`Naqel.Files`), and stream sources and targets (`Naqel.Streams`) |
 | `Naqel.Http` | HTTP and HTTPS downloads (with ranges and `If-Range`) and uploads (PUT, POST, multipart forms) |
+| `Naqel.WebDav` | A folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a storage (`WebDavStorage`) to list, read, write, delete, move and copy |
 
 The packages run on .NET 8 and later, .NET 5 to 7, .NET Core 3.x, Mono, Unity and .NET Framework 4.6.2 and later. The .NET 8 build has no dependencies; the netstandard builds bring a few Microsoft packages such as `System.Diagnostics.DiagnosticSource`. The API uses records and `init` setters, so it needs C# 9 or later: in a .NET Framework project, set `<LangVersion>9.0</LangVersion>` or later.
 
@@ -26,7 +27,7 @@ The first release is a preview, so install it with `--prerelease`:
 dotnet add package Naqel.Http --prerelease
 ```
 
-`Naqel.Http` brings in `Naqel.Core`, which brings in `Naqel.Abstractions`; install only `Naqel.Core` for file and stream transfers, and only `Naqel.Abstractions` to implement the contracts without the engine. The packages' namespaces start with `Naqel`: `Naqel`, `Naqel.Files`, `Naqel.Streams` and `Naqel.Http`.
+`Naqel.WebDav` brings in `Naqel.Http`, which brings in `Naqel.Core`, which brings in `Naqel.Abstractions`; install only `Naqel.Core` for file and stream transfers, and only `Naqel.Abstractions` to implement the contracts without the engine. The packages' namespaces start with `Naqel`: `Naqel`, `Naqel.Files`, `Naqel.Streams`, `Naqel.Http` and `Naqel.WebDav`.
 
 ## Usage
 
@@ -107,4 +108,4 @@ Settings live in an immutable `TransferOptions` record: `MaxConnections`, `MaxBy
 
 ## Extending
 
-A new protocol implements `ITransferSource` (describe the content, open a range of it) or `ITransferTarget` (write parts, then complete), and gets everything above without more code. A package for a service on HTTP, such as a cloud drive or a file host, builds on `Naqel.Http`, with its resolvers, `BearerTokenHandler` for tokens and `ChunkedUploadTarget` for resumable uploads. A place where files live, such as a cloud drive or a server, implements `IStorage` (list, describe, read, write) and gets its resolving from `StorageSourceResolver` and `StorageTargetResolver`; `FileStorage` is a local folder as one. [The design](https://github.com/Proless/Naqel/blob/main/docs/architecture/libraries.md) explains the contracts and the engine.
+A new protocol implements `ITransferSource` (describe the content, open a range of it) or `ITransferTarget` (write parts, then complete), and gets everything above without more code. A package for a service on HTTP, such as a cloud drive or a file host, builds on `Naqel.Http`, with its resolvers, `BearerTokenHandler` for tokens and `ChunkedUploadTarget` for resumable uploads. A place where files live, such as a cloud drive or a server, implements `IStorage` (list, describe, read, write) and gets its resolving from `StorageSourceResolver` and `StorageTargetResolver`; `FileStorage` is a local folder as one, and `WebDavStorage` a folder on a WebDAV server. [The design](https://github.com/Proless/Naqel/blob/main/docs/architecture/libraries.md) explains the contracts and the engine.

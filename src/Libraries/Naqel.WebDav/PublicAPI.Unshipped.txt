@@ -1,0 +1,14 @@
+#nullable enable
+Naqel.WebDav.WebDavStorage
+Naqel.WebDav.WebDavStorage.UriOf(string! path, bool folder = false) -> System.Uri!
+Naqel.WebDav.WebDavStorage.GetAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!
+Naqel.WebDav.WebDavStorage.ListAsync(string! folder, bool recursive, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Storage.StorageItem!>!
+Naqel.WebDav.WebDavStorage.OpenRead(Naqel.Storage.StorageItem! file) -> Naqel.ITransferSource!
+Naqel.WebDav.WebDavStorage.OpenWrite(string! path, Naqel.Storage.WriteMode mode, Naqel.SourceInfo? info) -> Naqel.ITransferTarget!
+Naqel.WebDav.WebDavStorage.DeleteAsync(Naqel.Storage.StorageItem! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.WebDav.WebDavStorage.MoveAsync(Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
+Naqel.WebDav.WebDavStorage.CopyAsync(Naqel.Storage.StorageItem! file, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
+Naqel.WebDav.WebDavStorage.WebDavStorage(System.Uri! root, Naqel.Http.HttpTransport? transport = null) -> void
+Naqel.WebDav.WebDavStorage.Root.get -> System.Uri!
+Naqel.WebDav.WebDavStorage.Transport.get -> Naqel.Http.HttpTransport!
+Naqel.WebDav.WebDavStorage.Capabilities.get -> Naqel.Storage.StorageCapabilities!
