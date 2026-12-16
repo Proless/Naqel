@@ -646,8 +646,6 @@ export interface components {
         AccessInfo: {
             /** @description Whether the server has a password; without one, anyone who reaches it can use it */
             passwordSet: boolean;
-            /** @description Whether the password is set in the server's configuration, not through the API */
-            passwordFromConfiguration: boolean;
             /** @description Whether this caller may use the server: it has no password, or the caller signed in or sent an API key */
             allowed: boolean;
             /** @description The settings the UI shows itself in, which it needs before signing in */

@@ -6,7 +6,7 @@ import { servers } from './servers'
 test.use({ baseURL: servers.open })
 
 const desktop = (page: Page, allowed: boolean) =>
-  page.route('**/api/v1/auth', (route) => route.fulfill({ json: { passwordSet: false, passwordFromConfiguration: false, allowed, desktop: true } }))
+  page.route('**/api/v1/auth', (route) => route.fulfill({ json: { passwordSet: false, allowed, desktop: true } }))
 
 test("the desktop's window shows no password banner, password or API keys", async ({ page }) => {
   await desktop(page, true)

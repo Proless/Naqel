@@ -505,8 +505,6 @@
   "access": {
     "password": {
       "title": "Password",
-      "fromConfiguration": "The password is set in the server's configuration.",
-      "fromConfigurationMore": "Set by {variable}. Change it there and restart the server.",
       "set": "The server has a password.",
       "none": "The server has no password.",
       "noneMore": "Anyone with network access can use it.",
@@ -734,7 +732,6 @@
       "linkUsedDesktop": "This sign-in link has expired. Open Naqel from the desktop app.",
       "linkUsed": "This sign-in link has expired. Open the server again from the app.",
       "desktopHasNone": "The desktop app has no password or API keys",
-      "passwordFromConfiguration": "The password is set in the server's configuration and can only be changed there",
       "currentWrong": "Incorrect current password",
       "passwordTooShort": "The password must have at least {count} characters",
       "keyName": "Enter a name of up to 100 characters",

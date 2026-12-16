@@ -35,8 +35,8 @@ internal static class AccessEndpoints
             {
                 var ui = UiSettings.Of(await naqel.Settings.GetAsync(context.RequestAborted).ConfigureAwait(false));
                 return context.RequestServices.GetService<DesktopAccess>() != null
-                    ? new AccessInfo(false, false, context.User.Identity?.IsAuthenticated == true, ui) { Desktop = true }
-                    : new AccessInfo(access.PasswordSet, access.PasswordFromConfiguration, !access.PasswordSet || context.User.Identity?.IsAuthenticated == true, ui);
+                    ? new AccessInfo(false, context.User.Identity?.IsAuthenticated == true, ui) { Desktop = true }
+                    : new AccessInfo(access.PasswordSet, !access.PasswordSet || context.User.Identity?.IsAuthenticated == true, ui);
             })
             .AllowAnonymous().WithName("GetAccess")
             .WithSummary("Whether the server has a password, whether this caller may use it, and how the UI shows itself before signing in.");
@@ -148,10 +148,9 @@ internal static class AccessEndpoints
 /// The server's access, as the caller sees it.
 /// </summary>
 /// <param name="PasswordSet">Whether the server has a password; without one, anyone who reaches it can use it</param>
-/// <param name="PasswordFromConfiguration">Whether the password is set in the server's configuration, not through the API</param>
 /// <param name="Allowed">Whether this caller may use the server: it has no password, or the caller signed in or sent an API key</param>
 /// <param name="Ui">The settings the UI shows itself in, which it needs before signing in</param>
-internal sealed record AccessInfo(bool PasswordSet, bool PasswordFromConfiguration, bool Allowed, UiSettings Ui)
+internal sealed record AccessInfo(bool PasswordSet, bool Allowed, UiSettings Ui)
 {
     /// <summary>Whether this is the desktop app's own API, for its window only: it has no password or API keys.</summary>
     public bool Desktop { get; init; }

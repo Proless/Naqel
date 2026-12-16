@@ -9,12 +9,13 @@ namespace Naqel.Server.Access;
 /// <summary>
 /// Who may use the server: its optional password and its API keys, kept in <c>server-access.json</c> in the data
 /// folder as hashes only. Without a password the server is open; with one, every request needs it (through a
-/// sign-in cookie) or a valid API key. A password set in the configuration (<c>--password</c>, <c>NAQEL_PASSWORD</c>)
-/// takes the place of the stored one and can't be changed through the API.
+/// sign-in cookie) or a valid API key. A password in the configuration (<c>--password</c>, <c>NAQEL_PASSWORD</c>) is
+/// the one the server starts with: it becomes the stored password when the server first starts with it, and again
+/// whenever it differs from the one last taken from there, so the API changes it as any other until then.
 /// </summary>
 /// <remarks>
-/// A forgotten password is reset by stopping the server and deleting <c>server-access.json</c>, which also forgets
-/// the API keys.
+/// A forgotten password is reset by starting the server with another in the configuration, or by stopping it and
+/// deleting <c>server-access.json</c>, which also forgets the API keys.
 /// </remarks>
 internal sealed class ServerAccess
 {
@@ -30,30 +31,23 @@ internal sealed class ServerAccess
     private readonly Lock _lock = new();
     private readonly string _path;
     private readonly TimeProvider _time;
-    private readonly PasswordHash? _configured;
     private State _state;
 
     public ServerAccess(NaqelAppOptions options, IConfiguration configuration)
     {
         _path = Path.Combine(options.DataDirectory, FileName);
         _time = options.TimeProvider;
-        if (configuration["Password"] is { Length: > 0 } password)
-        {
-            _configured = PasswordHash.Create(password);
-        }
         _state = File.Exists(_path) ? JsonSerializer.Deserialize<State>(File.ReadAllText(_path), Json) ?? new State() : new State();
+        TakeConfiguredPassword(configuration["Password"] is { Length: > 0 } password ? password : null);
     }
 
     /// <summary>Whether the server needs a password or an API key.</summary>
-    public bool PasswordSet => _configured != null || Current.Password != null;
-
-    /// <summary>Whether the password comes from the configuration, so the API can't change it.</summary>
-    public bool PasswordFromConfiguration => _configured != null;
+    public bool PasswordSet => Current.Password != null;
 
     /// <summary>
     /// Changes with every new password, so sign-ins made with an earlier one end.
     /// </summary>
-    public string PasswordStamp => _configured != null ? "configured" : Current.PasswordStamp ?? "";
+    public string PasswordStamp => Current.PasswordStamp ?? "";
 
     private State Current
     {
@@ -66,18 +60,13 @@ internal sealed class ServerAccess
         }
     }
 
-    public bool CheckPassword(string password) =>
-        (_configured ?? (Current.Password is { } stored ? PasswordHash.Parse(stored) : null))?.Matches(password) == true;
+    public bool CheckPassword(string password) => Current.Password is { } stored && PasswordHash.Parse(stored).Matches(password);
 
     /// <summary>
     /// Sets, changes or, with <c>null</c>, removes the password. Once there's one, changing it needs it.
     /// </summary>
     public void SetPassword(string? currentPassword, string? password)
     {
-        if (_configured != null)
-        {
-            throw AccessErrors.Create(NaqelErrorCode.InvalidState, "access.passwordFromConfiguration");
-        }
         if (PasswordSet && (currentPassword == null || !CheckPassword(currentPassword)))
         {
             throw AccessErrors.Create(NaqelErrorCode.InvalidArgument, "access.currentWrong");
@@ -87,8 +76,29 @@ internal sealed class ServerAccess
             throw AccessErrors.Create(NaqelErrorCode.InvalidArgument, "access.passwordTooShort", ("count", MinPasswordLength));
         }
         var hash = password == null ? null : PasswordHash.Create(password).ToString();
-        Update(state => state with { Password = hash, PasswordStamp = hash == null ? null : Convert.ToHexString(RandomNumberGenerator.GetBytes(16)) });
+        Update(state => state with { Password = hash, PasswordStamp = hash == null ? null : NewStamp() });
     }
+
+    // The configuration's password replaces the stored one when it's new: on the first start with it, or when it
+    // differs from the one taken last, so changing it there resets a password the API set since. Without one, the
+    // server forgets which it took, so the same one given again is taken again.
+    private void TakeConfiguredPassword(string? password)
+    {
+        if (password == null)
+        {
+            if (_state.ConfiguredPassword != null)
+            {
+                Update(state => state with { ConfiguredPassword = null });
+            }
+        }
+        else if (_state.ConfiguredPassword is not { } taken || !PasswordHash.Parse(taken).Matches(password))
+        {
+            var hash = PasswordHash.Create(password).ToString();
+            Update(state => state with { Password = hash, PasswordStamp = NewStamp(), ConfiguredPassword = hash });
+        }
+    }
+
+    private static string NewStamp() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
     public IReadOnlyList<ApiKeyInfo> ListKeys() => [.. Current.Keys.Select(key => key.Info)];
 
@@ -155,6 +165,9 @@ internal sealed class ServerAccess
         public string? Password { get; init; }
 
         public string? PasswordStamp { get; init; }
+
+        /// <summary>The configuration's password the server took last, hashed, or <c>null</c>.</summary>
+        public string? ConfiguredPassword { get; init; }
 
         public IReadOnlyList<StoredKey> Keys { get; init; } = [];
     }

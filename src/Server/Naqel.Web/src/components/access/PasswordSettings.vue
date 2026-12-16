@@ -9,8 +9,8 @@ import { useServer } from '../../stores/server'
 
 const { t } = useI18n()
 
-// Whether the server has a password, and setting, changing or removing it; one from the server's configuration is
-// changed there, not here
+// Whether the server has a password, and setting, changing or removing it, also one the server started with from its
+// configuration
 const server = useServer()
 const toast = useToast()
 const setting = ref(false)
@@ -33,11 +33,7 @@ async function remove(): Promise<void> {
       :class="{ 'password__icon--open': !server.access?.passwordSet }"
     />
     <div class="password__about">
-      <template v-if="server.access?.passwordFromConfiguration">
-        <p class="password__state">{{ t('access.password.fromConfiguration') }}</p>
-        <p class="password__more">{{ t('access.password.fromConfigurationMore', { variable: 'NAQEL_PASSWORD' }) }}</p>
-      </template>
-      <template v-else-if="server.access?.passwordSet">
+      <template v-if="server.access?.passwordSet">
         <p class="password__state">{{ t('access.password.set') }}</p>
       </template>
       <template v-else>
@@ -46,7 +42,7 @@ async function remove(): Promise<void> {
       </template>
     </div>
   </div>
-  <div v-if="!server.access?.passwordFromConfiguration" class="password__actions">
+  <div class="password__actions">
     <template v-if="server.access?.passwordSet">
       <AppButton kind="danger-quiet" @click="removing = true">{{ t('access.password.remove') }}</AppButton>
       <AppButton kind="secondary" icon="i-lucide-key-round" @click="setting = true">{{ t('access.password.change') }}</AppButton>

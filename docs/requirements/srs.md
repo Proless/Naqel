@@ -197,7 +197,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-SRV-03 | Errors must be problem details carrying the contract's error code, with a fitting HTTP status, in production too. | Must | Done | `ServerTests` |
 | FR-SRV-04 | The API must be described by OpenAPI, served and written at build time, with an operation id per operation. | Must | Done | `ServerTests`; CI's check that it's current |
 | FR-SRV-05 | Without a password the server must be open and say so; with one, every endpoint but those needed to sign in must need a sign-in or an API key. | Must | Done | `AccessTests` |
-| FR-SRV-06 | The password must be settable, changeable (with the current one) and removable through the API, or fixed in the configuration. | Must | Done | `AccessTests` |
+| FR-SRV-06 | The password must be settable, changeable (with the current one) and removable through the API; the configuration may give the one the server starts with, taken again only when it changes. | Must | Done | `AccessTests` |
 | FR-SRV-07 | Signing in with the password must give the browser a cookie; a new password must end earlier sign-ins. | Must | Done | `AccessTests`, e2e `sign-in.spec.ts` |
 | FR-SRV-08 | The user must be able to make, list and remove API keys, shown only when made. | Must | Done | `AccessTests` |
 | FR-SRV-09 | The events must accept an API key as `access_token` for browsers. | Should | Done | `AccessTests` |

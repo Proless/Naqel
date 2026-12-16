@@ -23,7 +23,7 @@ docker run -d --name naqel-test -p 8080:8080 -p 6881:6881 -p 6881:6881/udp \
   -v naqel-test-data:/data -v ~/naqel-test/downloads:/downloads naqel:dev
 ```
 
-Open `http://<host>:8080`. The server runs as user 1654, so the downloads folder must be writable by it; without `sudo`, `chmod 777 ~/naqel-test/downloads` does too. It starts without a password, which every page warns about, so setting one from the banner is the first thing to try. A password given as `-e NAQEL_PASSWORD='…'` instead can't be changed in the web UI, which *Access* says.
+Open `http://<host>:8080`. The server runs as user 1654, so the downloads folder must be writable by it; without `sudo`, `chmod 777 ~/naqel-test/downloads` does too. It starts without a password, which every page warns about, so setting one from the banner is the first thing to try. A password given as `-e NAQEL_PASSWORD='…'` instead is the one it starts with: *Access* changes and removes it as any other, a restart with the same value keeps the change, and a restart with another value replaces it.
 
 - **What it says:** `docker logs naqel-test`.
 - **Starting again from nothing:** `docker rm -f naqel-test && docker volume rm naqel-test-data`, and empty `~/naqel-test/downloads`.
