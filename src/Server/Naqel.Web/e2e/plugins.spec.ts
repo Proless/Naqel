@@ -81,11 +81,10 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove' }).click()
     await expect(row).toHaveCount(0)
-    // BitTorrent, WebDAV and Notifications, which come with Naqel too, stay
-    await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(3)
-    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]')).toBeVisible()
-    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.WebDav"]')).toBeVisible()
-    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.Notifications"]')).toBeVisible()
+    // The others that come with Naqel stay
+    const others = ['Naqel.Plugin.BitTorrent', 'Naqel.Plugin.WebDav', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook']
+    await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(others.length)
+    for (const other of others) await expect(page.getByTestId('plugins').locator(`[data-plugin="${other}"]`)).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
 
     await page.getByTestId('add-plugin').click()

@@ -45,7 +45,7 @@ def full(prefix):
 
 
 def referenced(project, seen=None):
-    """The folders of a project and of the projects it references, but for those it doesn't carry."""
+    """The folders of a project, of the source it compiles in from elsewhere, and of the projects it references, but for those it doesn't carry."""
     seen = seen if seen is not None else set()
     folder = project.parent
     if folder in seen:
@@ -56,6 +56,9 @@ def referenced(project, seen=None):
         if 'Private="false"' in match.group(2):
             continue
         referenced((folder / match.group(1).replace("\\", "/")).resolve(), seen)
+    # Source compiled in from outside its folder, such as what the notification plugins share
+    for match in re.finditer(r'<Compile\s+Include="(\.\.[^"]+)"', text):
+        seen.add((folder / match.group(1).replace("\\", "/")).resolve().parent)
     return seen
 
 

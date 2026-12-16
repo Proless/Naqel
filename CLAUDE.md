@@ -12,7 +12,7 @@ One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the de
 | `src/App` | The app's core: `Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client` |
 | `src/Desktop` | `Naqel.Desktop` (assembly `Naqel`): the web UI in an Avalonia window, tray, system integration |
 | `src/Server` | `Naqel.Server` (ASP.NET Core), `Naqel.Web` (Vue web UI) |
-| `src/Plugins` | `Naqel.Plugin.Http`, `Naqel.Plugin.BitTorrent`, `Naqel.Plugin.WebDav`, `Naqel.Plugin.Notifications` |
+| `src/Plugins` | `Naqel.Plugin.Http`, `Naqel.Plugin.BitTorrent`, `Naqel.Plugin.WebDav`, `Naqel.Plugin.Ntfy`, `Naqel.Plugin.Gotify`, `Naqel.Plugin.Webhook` (sharing `Notifications/`) |
 | `tests` | The same groups as `src`; the web UI's tests live with it |
 | `samples` | `Naqel.Samples` (the libraries), `Naqel.ConsoleHost` (the app from the console) |
 | `build` | `dotnet.sh` (the SDK in Docker), `sdk.Dockerfile`, `Sync-PublicApi.ps1`, `check-links.py`, `release.py` (the parts, their versions and release tags) |

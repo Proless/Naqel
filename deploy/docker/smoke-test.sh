@@ -52,8 +52,8 @@ api=(-sf -H "authorization: Bearer $key" -H 'content-type: application/json')
 echo "keeps others out, and made an API key"
 
 # The plugins that come with the image, as their ids and states
-plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if p["id"] in ("Naqel.Plugin.Http", "Naqel.Plugin.BitTorrent", "Naqel.Plugin.WebDav", "Naqel.Plugin.Notifications"))'; }
-loaded="[('Naqel.Plugin.BitTorrent', 'Loaded'), ('Naqel.Plugin.Http', 'Loaded'), ('Naqel.Plugin.Notifications', 'Loaded'), ('Naqel.Plugin.WebDav', 'Loaded')]"
+plugins() { curl "${api[@]}" "$base/api/v1/plugins" | json 'sorted((p["id"], p["status"]) for p in v if p["id"] in ("Naqel.Plugin.Http", "Naqel.Plugin.BitTorrent", "Naqel.Plugin.WebDav", "Naqel.Plugin.Ntfy", "Naqel.Plugin.Gotify", "Naqel.Plugin.Webhook"))'; }
+loaded="[('Naqel.Plugin.BitTorrent', 'Loaded'), ('Naqel.Plugin.Gotify', 'Loaded'), ('Naqel.Plugin.Http', 'Loaded'), ('Naqel.Plugin.Ntfy', 'Loaded'), ('Naqel.Plugin.WebDav', 'Loaded'), ('Naqel.Plugin.Webhook', 'Loaded')]"
 status="$(plugins)"
 [ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded on the first start: $status"
 location="$(curl "${api[@]}" "$base/api/v1/locations" | json '[(l["name"], l["settings"]["path"]) for l in v]')"
@@ -66,7 +66,7 @@ status="$(plugins)"
 [ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded after a restart: $status"
 kinds="$(curl "${api[@]}" "$base/api/v1/storage-kinds" | json 'sorted(k["kind"] for k in v)')"
 [ "$kinds" = "['folder', 'webdav']" ] || fail "the kinds of storage aren't a folder and WebDAV: $kinds"
-echo "HTTP, BitTorrent, WebDAV and Notifications were loaded and /downloads the default location from the first start, and after a restart"
+echo "HTTP, BitTorrent, WebDAV, ntfy, Gotify and Webhook were loaded and /downloads the default location from the first start, and after a restart"
 
 # A magnet link goes to BitTorrent, into the default location; it's removed before it finds any peers
 magnet='magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=smoke'

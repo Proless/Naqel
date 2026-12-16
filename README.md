@@ -20,7 +20,7 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 - **Many sites and services:** plugins for cloud drives, file hosters, and video, audio and podcast sites, which know each site's links, sign-in and content.
 - **Other engines:** BitTorrent through MonoTorrent, managed like any other job.
 - **Storage locations:** save to local folders, network shares, FTP, SFTP, WebDAV or cloud drives, set up once.
-- **Notifications:** ntfy, Gotify or a webhook told when a transfer completes or fails.
+- **Notifications:** ntfy, Gotify or a webhook told when a transfer completes or fails, each a plugin of its own.
 - **Desktop and server alike:** both for one user with one setup, sharing all their logic. One UI for both: the web UI, in the desktop app's window and in a browser for the server, which also has a REST API for other apps and automation.
 
 ```
@@ -51,7 +51,7 @@ There's no installer yet; it runs from source with the .NET 10 SDK and Node.js, 
 dotnet run --project src/Desktop/Naqel.Desktop
 ```
 
-It installs the plugins that come with it, HTTP, BitTorrent, WebDAV and Notifications, on its first start, and saves to your Downloads folder unless told otherwise ([plugins](docs/guides/development.md#plugins)).
+It installs the plugins that come with it, HTTP, BitTorrent, WebDAV, ntfy, Gotify and Webhook, on its first start, and saves to your Downloads folder unless told otherwise ([plugins](docs/guides/development.md#plugins)).
 
 ### The libraries
 

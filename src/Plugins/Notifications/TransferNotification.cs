@@ -1,0 +1,121 @@
+using Naqel.Plugins;
+
+namespace Naqel.Plugin.Notifications;
+
+/// <summary>
+/// What the notification plugins share, compiled into each, as a plugin shares nothing but the contracts: whether a
+/// transfer's event is one to tell of, as the plugin's own settings say, and what to say, in Naqel's language, and
+/// sending it over HTTP.
+/// </summary>
+/// <param name="Event">The event</param>
+/// <param name="Completed">Whether the transfer completed, rather than failed</param>
+/// <param name="Name">The transfer's name, as the web UI shows it</param>
+/// <param name="Title">What happened: the transfer completed or failed</param>
+/// <param name="Message">Its name, and why it failed</param>
+internal sealed record TransferNotification(JobEvent Event, bool Completed, string Name, string Title, string Message)
+{
+    /// <summary>The setting for the service's URL.</summary>
+    public const string UrlSetting = "url";
+
+    /// <summary>The setting for telling of a transfer that completes.</summary>
+    public const string CompletedSetting = "completed";
+
+    /// <summary>The setting for telling of a transfer that fails.</summary>
+    public const string FailedSetting = "failed";
+
+    /// <summary>The settings for which transfers to tell of: both, until one is turned off.</summary>
+    public static SettingDefinition[] WhenSettings() =>
+    [
+        new(CompletedSetting, "When a transfer completes", SettingKind.Boolean) { Default = "true" },
+        new(FailedSetting, "When a transfer fails", SettingKind.Boolean) { Default = "true" }
+    ];
+
+    /// <summary>A client for one plugin's notifications, its connections renewed now and then.</summary>
+    public static HttpClient NewClient() => new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+    {
+        Timeout = TimeSpan.FromSeconds(30)
+    };
+
+    /// <summary>
+    /// The notification for <paramref name="jobEvent"/>, or <c>null</c> when it isn't a transfer that completed or
+    /// failed, or the settings don't want it told.
+    /// </summary>
+    public static TransferNotification? Of(JobEvent jobEvent, IPluginSettings settings, IPluginLocalizer localizer)
+    {
+        var completed = jobEvent.Kind == JobEventKind.Completed;
+        if (!(completed && IsOn(settings, CompletedSetting)) && !(jobEvent.Kind == JobEventKind.Failed && IsOn(settings, FailedSetting)))
+        {
+            return null;
+        }
+        var job = jobEvent.Job;
+        var name = NameOf(job);
+        var title = completed ? localizer.Format("completed.title", "Transfer completed") : localizer.Format("failed.title", "Transfer failed");
+        var message = completed || job.Error == null
+            ? name
+            : localizer.Format("failed.message", "{name}: {reason}", new Dictionary<string, object?> { ["name"] = name, ["reason"] = job.Error.Message });
+        return new TransferNotification(jobEvent, completed, name, title, message);
+    }
+
+    /// <summary>
+    /// The service's URL from the settings, or <c>null</c> while there's none, when nothing is sent.
+    /// </summary>
+    /// <exception cref="ArgumentException">It isn't an http or https URL</exception>
+    public static Uri? UrlOf(IPluginSettings settings)
+    {
+        if (settings.GetValue(UrlSetting)?.Trim() is not { Length: > 0 } value)
+        {
+            return null;
+        }
+        return Uri.TryCreate(value, UriKind.Absolute, out var url) && url.Scheme is "http" or "https"
+            ? url
+            : throw new ArgumentException($"{value} isn't an http or https URL");
+    }
+
+    /// <summary>A setting's value, or <c>null</c> when it's empty.</summary>
+    public static string? ValueOf(IPluginSettings settings, string key) => settings.GetValue(key)?.Trim() is { Length: > 0 } value ? value : null;
+
+    /// <summary>
+    /// Sends <paramref name="request"/> to <paramref name="service"/>.
+    /// </summary>
+    /// <exception cref="HttpRequestException">It couldn't be reached, or didn't take it</exception>
+    public static async Task SendAsync(HttpClient client, string service, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            throw new HttpRequestException($"{service} couldn't be reached: {ex.Message}", ex);
+        }
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException($"{service} answered {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A transfer's name, as the web UI shows it: its one file's, or the last part of what it transfers.
+    /// </summary>
+    public static string NameOf(JobInfo job)
+    {
+        if (job.Progress.Files is [var file])
+        {
+            return file.Name;
+        }
+        var reference = job.Reference;
+        if (!reference.IsAbsoluteUri)
+        {
+            return reference.OriginalString;
+        }
+        var path = Uri.UnescapeDataString(reference.AbsolutePath).TrimEnd('/');
+        var name = path[(path.LastIndexOf('/') + 1)..];
+        return name.Length > 0 ? name : reference.Host.Length > 0 ? reference.Host : reference.OriginalString;
+    }
+
+    private static bool IsOn(IPluginSettings settings, string key) => string.Equals(settings.GetValue(key), "true", StringComparison.OrdinalIgnoreCase);
+}

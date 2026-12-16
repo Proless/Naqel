@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		ntfy for the Naqel app: a notification to an ntfy topic when a transfer completes or fails. Its build output, with the manifest, is a plugin folder the host
+		loads; its package, made with -p:PackPlugins=true, is what the plugin catalog installs.
+	-->
+	<PropertyGroup>
+		<!-- Its own version, raised when it changes; released on its own -->
+		<VersionPrefix>0.1.0</VersionPrefix>
+		<Title>ntfy</Title>
+		<Description>Sends a notification to an ntfy topic when a transfer completes or fails.</Description>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- What the notification plugins share, compiled into each -->
+		<Compile Include="..\Notifications\TransferNotification.cs" Link="TransferNotification.cs" />
+	</ItemGroup>
+
+</Project>

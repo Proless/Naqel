@@ -6,7 +6,9 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 |---|---|
 | `Naqel.Plugin.Http` | HTTP and HTTPS downloads and uploads, from `Naqel.Http`, with a User-Agent setting |
 | `Naqel.Plugin.WebDav` | WebDAV, from `Naqel.WebDav`: a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a kind of location, with its URL, user name and password |
-| `Naqel.Plugin.Notifications` | Notifications: when a transfer completes or fails, a message to an ntfy topic, a Gotify server or a webhook (JSON in a POST request), each set in its settings, with switches for completed and failed transfers |
+| `Naqel.Plugin.Ntfy` | A notification to an ntfy topic when a transfer completes or fails, with the topic's URL, an access token, and a switch for each |
+| `Naqel.Plugin.Gotify` | A notification to a Gotify server when a transfer completes or fails, with the server's URL, an app token, and a switch for each |
+| `Naqel.Plugin.Webhook` | Each transfer that completes or fails as JSON in a POST request to a URL, with a switch for each |
 | `Naqel.Plugin.BitTorrent` | BitTorrent, as an engine on MonoTorrent 3.0.2: `magnet:` links and `.torrent` files saved into folder locations, seeding until a ratio, with settings for the ratio, the port, DHT, port forwarding and local peer discovery |
 
 ## Packing and installing
