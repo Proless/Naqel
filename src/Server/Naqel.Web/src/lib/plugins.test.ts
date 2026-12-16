@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canSwitch, catalogQueryFor, entrySummary, packageAction, pluginBadge, restartNeeded, type EntryKind, type PluginInfo, type PluginPackage } from './plugins'
+import { canSwitch, catalogQueryFor, entrySummary, packageAction, pluginBadge, restartNeeded, withSettingsPages, type EntryKind, type PluginInfo, type PluginPackage } from './plugins'
 
 const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   id: 'Naqel.Plugin.Http',
@@ -15,6 +15,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   pendingVersion: null,
   pendingRemoval: false,
   entryKinds: [],
+  hasSettings: false,
   ...more,
 })
 const found = (version: string, compatible = true): PluginPackage => ({
@@ -51,6 +52,17 @@ describe('plugins', () => {
     expect(canSwitch(plugin({ status: 'Failed' }))).toBe(true)
     expect(canSwitch(plugin({ status: 'Pending' }))).toBe(false)
     expect(canSwitch(plugin({ builtIn: true }))).toBe(false)
+  })
+
+  it('have a settings page when loaded with settings of their own, by name', () => {
+    const plugins = [
+      plugin({ id: 'webhook', name: 'Webhook', hasSettings: true }),
+      plugin({ id: 'webdav', name: 'WebDAV' }),
+      plugin({ id: 'off', name: 'Gotify', hasSettings: true, status: 'Disabled' }),
+      plugin({ id: 'torrent', name: 'BitTorrent', hasSettings: true }),
+      plugin({ id: 'ntfy', name: 'ntfy', hasSettings: true }),
+    ]
+    expect(withSettingsPages(plugins, 'en').map((each) => each.id)).toEqual(['torrent', 'ntfy', 'webhook'])
   })
 
   it('offer what the catalog found to install, to update, or not again', () => {

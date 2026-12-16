@@ -611,6 +611,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.True(builtIn.BuiltIn);
         var test = Assert.Single(plugins, plugin => plugin.Id == "Naqel.TestPlugin");
         Assert.Equal((PluginStatus.Loaded, "1.0.0", false), (test.Status, test.Version, test.BuiltIn));
+        // Its settings and lists have a page of their own in the UIs; the built-in registrations have none
+        Assert.True(test.HasSettings);
+        Assert.False(builtIn.HasSettings);
         var broken = Assert.Single(plugins, plugin => plugin.Id == "Broken");
         Assert.Equal(PluginStatus.Failed, broken.Status);
         Assert.NotNull(broken.Problem);

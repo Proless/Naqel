@@ -245,7 +245,7 @@ public sealed class ServerTests : IAsyncLifetime
         _servers.Add(server);
         var browser = server.CreateClient();
 
-        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings" })
+        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings", "/settings/plugins/Naqel.Plugin.Http" })
         {
             using var response = await browser.GetAsync(new Uri(page, UriKind.Relative), Token);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);

@@ -1235,6 +1235,8 @@ export interface components {
              *     Task&lt;IReadOnlyList&lt;PluginEntryInfo&gt;&gt; IPluginOperations.ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default(CancellationToken)) lists.
              */
             entryKinds?: components["schemas"]["EntryKind"][];
+            /** @description Whether a loaded plugin has settings or lists of its own, for the UIs to give it a page in the settings. */
+            hasSettings?: boolean;
         };
         /** @description A plugin package in the catalog. */
         PluginPackage: {

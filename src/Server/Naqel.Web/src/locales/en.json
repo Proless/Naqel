@@ -463,13 +463,12 @@
       "done": "{title} {version} installed",
       "failed": "Couldn't install {title}"
     },
-    "settingsPanel": {
-      "title": "{name} settings",
+    "pluginSettings": {
       "loading": "Loading settings",
       "noneTitle": "Nothing to set",
       "noneDescription": "This plugin has no settings.",
       "hint": "Leave a field empty to use its default.",
-      "close": "Close",
+      "undo": "Undo changes",
       "save": "Save settings",
       "saved": "{name}'s settings saved"
     },
@@ -617,6 +616,11 @@
     },
     "plugins": {
       "title": "Plugins"
+    },
+    "pluginSettings": {
+      "title": "Plugin settings",
+      "description": "Each plugin's own settings, on a page of its own.",
+      "none": "No plugin has settings of its own."
     },
     "pluginSources": {
       "title": "Plugin sources",

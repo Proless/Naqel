@@ -10,9 +10,12 @@ async function setting(request: APIRequestContext, plugin: string, key: string):
   return settings.find((found) => found.definition.key === key)!
 }
 
+// Its page in Settings, through the settings' menu
 async function openSettings(page: Page, plugin: string) {
-  await page.goto('/plugins')
-  await page.getByTestId('plugins').locator(`[data-plugin="${plugin}"]`).getByRole('button', { name: 'Settings' }).click()
+  await page.goto('/settings/plugins')
+  const name = { 'Naqel.Plugin.Ntfy': 'ntfy', 'Naqel.Plugin.Gotify': 'Gotify', 'Naqel.Plugin.Webhook': 'Webhook' }[plugin]!
+  await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name, exact: true }).click()
+  await expect(page).toHaveURL(`/settings/plugins/${plugin}`)
   return page.getByTestId('plugin-settings')
 }
 
@@ -39,7 +42,8 @@ test('ntfy, Gotify and webhooks come with Naqel as plugins of their own, each wi
   // Webhooks are a list, each with settings of its own, and none of the plugin's
   await openSettings(page, 'Naqel.Plugin.Webhook')
   const webhooks = page.getByTestId('entries-webhook')
-  await expect(webhooks.getByRole('heading', { name: 'Webhook' })).toBeVisible()
+  // The plugin's section, and its list's
+  await expect(page.getByRole('heading', { name: 'Webhook', level: 2 })).toHaveCount(2)
   await expect(webhooks.getByRole('button', { name: 'Add Webhook' })).toBeVisible()
   await expect(page.getByLabel('When a transfer completes')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save settings' })).toHaveCount(0)
@@ -104,7 +108,7 @@ test("a plugin's notifications are set in its own settings", async ({ page, requ
   await panel.getByLabel('When a transfer completes').click()
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect.poll(async () => (await setting(request, ntfy, 'url')).value).toBe('https://ntfy.example.com/naqel-e2e')
-  // The panel saves what changed one after the other
+  // The page saves what changed one after the other
   await expect.poll(async () => await setting(request, ntfy, 'completed')).toMatchObject({ value: 'false', isSet: true })
   // The others' stay as they were
   expect((await setting(request, 'Naqel.Plugin.Gotify', 'completed')).isSet).toBe(false)

@@ -31,6 +31,14 @@ export function canSwitch(plugin: PluginInfo): boolean {
 }
 
 /**
+ * The plugins with a page of their own in Settings: those loaded with settings or lists of their own, by name in the
+ * UI's language.
+ */
+export function withSettingsPages(plugins: readonly PluginInfo[], locale: string): PluginInfo[] {
+  return plugins.filter((plugin) => plugin.status === 'Loaded' && plugin.hasSettings).sort((one, other) => one.name.localeCompare(other.name, locale))
+}
+
+/**
  * What can be done with a package the catalog found, against what's installed, as the desktop offers it: the version
  * installed or coming isn't offered again, another version of one installed is an update, and a package not built
  * for this Naqel can't be installed.

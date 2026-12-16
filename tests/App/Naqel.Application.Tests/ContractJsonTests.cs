@@ -59,6 +59,7 @@ public sealed class ContractJsonTests
     {
         var plugin = new PluginInfo("Naqel.Plugin.Webhook", "Webhook", "0.1.0")
         {
+            HasSettings = true,
             EntryKinds =
             [
                 new EntryKind("webhook", "Webhook",
@@ -79,10 +80,12 @@ public sealed class ContractJsonTests
             Secrets = ["token"]
         };
 
-        var kind = Assert.Single(RoundTrip(plugin).EntryKinds);
+        var info = RoundTrip(plugin);
+        var kind = Assert.Single(info.EntryKinds);
         var back = RoundTrip(entry);
         var request = RoundTrip(new AddPluginEntryRequest("webhook", "Home") { Settings = new Dictionary<string, string> { ["token"] = "t" } });
 
+        Assert.True(info.HasSettings);
         Assert.Equal(("webhook", "Webhook", "Gets the transfers"), (kind.Kind, kind.Title, kind.Description));
         Assert.Equal("Bearer token", kind.Settings[0].ChoiceTitles["bearer"]);
         Assert.Equal(("authentication", "bearer"), (kind.Settings[1].ShownWhen!.Key, Assert.Single(kind.Settings[1].ShownWhen!.Values)));

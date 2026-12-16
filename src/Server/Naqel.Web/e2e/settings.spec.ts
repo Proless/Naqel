@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { ensureLocations, screenshots, servers, setAppearance, settled, showIn } from './servers'
+import { ensureLocations, pluginPages, screenshots, servers, setAppearance, settled, showIn } from './servers'
 
 type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; handOverToEngines: boolean; pluginSources: Source[] }
 type Source = { name: string; address: string; enabled: boolean; builtIn: boolean }
@@ -16,7 +16,8 @@ test.describe('the settings pages', () => {
   test('are chosen in their menu, each at its address, and /settings and a page there isn\'t show the first', async ({ page }) => {
     await page.goto('/settings')
     await expect(page).toHaveURL(/\/settings\/transfers$/)
-    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language'])
+    // The plugins with settings of their own each have a page, below Plugins
+    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Plugins', ...pluginPages, 'Appearance', 'Language'])
     await expect(menu(page).getByRole('link', { name: 'Transfers' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByTestId('transfers')).toBeVisible()
     // The side bar's Settings stays chosen on every page of them
@@ -58,6 +59,38 @@ test.describe('the settings pages', () => {
     expect(Math.abs(first.y - last.y)).toBeLessThan(2)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/settings-tabs.png` })
+  })
+
+  test("list the plugins' pages on Plugins' page on a narrow screen, where the tabs don't", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 900 })
+    await page.goto('/settings/plugins')
+    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language'])
+    const list = page.getByRole('region', { name: 'Plugin settings' })
+    await expect(list.getByRole('link')).toHaveCount(pluginPages.length)
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings-plugins-narrow.png`, fullPage: true })
+    await list.getByRole('link', { name: /^ntfy/ }).click()
+    await expect(page).toHaveURL('/settings/plugins/Naqel.Plugin.Ntfy')
+    await expect(page.getByTestId('plugin-settings').getByRole('heading', { name: 'ntfy' })).toBeVisible()
+    await expect(menu(page).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  test("have a page for each plugin with settings, beside the others", async ({ page }) => {
+    await page.goto('/settings/plugins/Naqel.Plugin.BitTorrent')
+    await expect(menu(page).getByRole('link', { name: 'BitTorrent' })).toHaveAttribute('aria-current', 'page')
+    const settings = page.getByTestId('plugin-settings')
+    await expect(settings.getByRole('heading', { name: 'BitTorrent' })).toBeVisible()
+    await expect(settings.getByLabel('Seeding ratio')).toBeVisible()
+    // On a wide screen the menu has them, so Plugins' page doesn't list them again
+    await menu(page).getByRole('link', { name: 'Plugins' }).click()
+    await expect(page.getByRole('region', { name: 'Plugin sources' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Plugin settings' })).toHaveCount(0)
+    // A plugin without a page, such as WebDAV, which has nothing to set, is sent to Plugins'
+    await page.goto('/settings/plugins/Naqel.Plugin.WebDav')
+    await expect(page).toHaveURL(/\/settings\/plugins$/)
+    await page.goto('/settings/plugins/Naqel.Plugin.BitTorrent')
+    await settled(page)
+    await page.screenshot({ path: `${screenshots}/settings-plugin.png`, fullPage: true })
   })
 })
 

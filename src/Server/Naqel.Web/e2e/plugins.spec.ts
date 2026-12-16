@@ -18,14 +18,21 @@ async function userAgent(request: APIRequestContext): Promise<{ value: string | 
 test.describe.serial('on a server with the HTTP plugin', () => {
   test.use({ baseURL: servers.plugins })
 
-  test("a plugin's settings are changed, and cleared back to their default", async ({ page, request }) => {
+  test("a plugin's settings are changed on its page in Settings, and cleared back to their default", async ({ page, request }) => {
     await page.goto('/plugins')
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
     await expect(row).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
+    // WebDAV has nothing to set but its locations', so no page
+    await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.WebDav"]').getByRole('link', { name: 'Settings' })).toHaveCount(0)
 
-    await row.getByRole('button', { name: 'Settings' }).click()
+    await row.getByRole('link', { name: 'Settings' }).click()
+    await expect(page).toHaveURL(`/settings/plugins/${http}`)
+    const menu = page.getByRole('navigation', { name: 'Settings pages' })
+    await expect(menu.getByRole('link', { name: 'HTTP' })).toHaveAttribute('aria-current', 'page')
+    await expect(menu.getByRole('link', { name: 'Plugins' })).not.toHaveAttribute('aria-current', 'page')
     const panel = page.getByTestId('plugin-settings')
+    await expect(panel.getByRole('heading', { name: 'HTTP' })).toBeVisible()
     const field = panel.getByLabel('User-Agent')
     await expect(field).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled()
@@ -49,16 +56,21 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await use.click()
     await expect(row).toContainText('Disabled')
     await expect(use).not.toBeChecked()
-    await expect(row.getByRole('button', { name: 'Settings' })).toHaveCount(0)
+    await expect(row.getByRole('link', { name: 'Settings' })).toHaveCount(0)
     const off = (await (await request.get('/api/v1/plugins')).json()) as { id: string; status: string }[]
     expect(off.find((plugin) => plugin.id === http)?.status).toBe('Disabled')
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugins-turned-off.png`, fullPage: true })
+    // Its page is gone from Settings while it's off
+    await page.goto(`/settings/plugins/${http}`)
+    await expect(page).toHaveURL('/settings/plugins')
+    await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name: 'HTTP' })).toHaveCount(0)
+    await page.goto('/plugins')
 
     await use.click()
     await expect(use).toBeChecked()
     await expect(row).not.toContainText('Disabled')
-    await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
+    await expect(row.getByRole('link', { name: 'Settings' })).toBeVisible()
   })
 
   test('the catalog says what is installed, a plugin is removed at once after asking, and added again', async ({ page, request }) => {
@@ -93,7 +105,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
     await adding.getByRole('button', { name: 'Done' }).click()
     await expect(row.getByRole('switch', { name: 'Enable HTTP' })).toBeChecked()
-    await expect(row.getByRole('button', { name: 'Settings' })).toBeVisible()
+    await expect(row.getByRole('link', { name: 'Settings' })).toBeVisible()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugins.png`, fullPage: true })
   })
