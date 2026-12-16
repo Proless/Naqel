@@ -72,7 +72,7 @@ public sealed class AccessTests : IAsyncLifetime
         var access = await api.GetAsync<JsonElement>("auth");
 
         Assert.False(access.GetProperty("passwordSet").GetBoolean());
-        Assert.False(access.GetProperty("passwordFromConfiguration").GetBoolean());
+        Assert.False(access.TryGetProperty("passwordFromConfiguration", out _));
         Assert.True(access.GetProperty("allowed").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, await JobsAsync(api));
     }
@@ -240,17 +240,43 @@ public sealed class AccessTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_password_in_the_configuration_cant_be_changed_through_the_api()
+    public async Task A_password_in_the_configuration_is_the_one_the_server_starts_with_and_changes_through_the_api()
     {
-        var owner = Start(ConfiguredPassword).Api();
+        var first = Start(ConfiguredPassword);
+        var owner = first.Api();
         Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(owner, ConfiguredPassword));
+        Assert.True((await owner.GetAsync<JsonElement>("auth")).GetProperty("passwordSet").GetBoolean());
 
-        var access = await owner.GetAsync<JsonElement>("auth");
+        // Changed through the API, as any other
+        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, ConfiguredPassword, "changed password"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(first.Api(), ConfiguredPassword));
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(first.Api(), "changed password"));
+        Assert.DoesNotContain(ConfiguredPassword, await File.ReadAllTextAsync(Path.Combine(Data, ServerAccess.FileName), Token), StringComparison.Ordinal);
 
-        Assert.True(access.GetProperty("passwordSet").GetBoolean());
-        Assert.True(access.GetProperty("passwordFromConfiguration").GetBoolean());
-        Assert.Equal(HttpStatusCode.Conflict, await SetPasswordAsync(owner, ConfiguredPassword, "another password"));
-        Assert.Equal(HttpStatusCode.OK, await JobsAsync(owner));
+        // The same in the configuration after a restart keeps the change
+        var again = await RestartAsync(first, ConfiguredPassword);
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(again.Api(), "changed password"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(again.Api(), ConfiguredPassword));
+
+        // Another in the configuration replaces it, as for a forgotten password
+        var reset = await RestartAsync(again, "another configured");
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(reset.Api(), "another configured"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(reset.Api(), "changed password"));
+
+        // Without one the stored password stays; given again after that, it's taken again
+        var stored = await RestartAsync(reset, null);
+        var signedIn = stored.Api();
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(signedIn, "another configured"));
+        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(signedIn, "another configured", "set in the ui"));
+        var taken = await RestartAsync(stored, "another configured");
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(taken.Api(), "another configured"));
+    }
+
+    private async Task<ServerFactory> RestartAsync(ServerFactory server, string? password)
+    {
+        await server.DisposeAsync();
+        _servers.Remove(server);
+        return Start(password);
     }
 
     [Fact]

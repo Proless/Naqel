@@ -1155,7 +1155,6 @@
       "AccessInfo": {
         "required": [
           "passwordSet",
-          "passwordFromConfiguration",
           "allowed",
           "ui"
         ],
@@ -1164,10 +1163,6 @@
           "passwordSet": {
             "type": "boolean",
             "description": "Whether the server has a password; without one, anyone who reaches it can use it"
-          },
-          "passwordFromConfiguration": {
-            "type": "boolean",
-            "description": "Whether the password is set in the server's configuration, not through the API"
           },
           "allowed": {
             "type": "boolean",

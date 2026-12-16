@@ -505,8 +505,6 @@
   "access": {
     "password": {
       "title": "Passwort",
-      "fromConfiguration": "Das Passwort ist in der Konfiguration des Servers festgelegt.",
-      "fromConfigurationMore": "Festgelegt durch {variable}. Ändern Sie es dort und starten Sie den Server neu.",
       "set": "Der Server hat ein Passwort.",
       "none": "Der Server hat kein Passwort.",
       "noneMore": "Jeder mit Netzwerkzugang kann ihn verwenden.",
@@ -734,7 +732,6 @@
       "linkUsedDesktop": "Dieser Anmeldelink ist abgelaufen. Öffnen Sie Naqel in der Desktop-App.",
       "linkUsed": "Dieser Anmeldelink ist abgelaufen. Öffnen Sie den Server erneut aus der App.",
       "desktopHasNone": "Die Desktop-App hat kein Passwort und keine API-Schlüssel",
-      "passwordFromConfiguration": "Das Passwort ist in der Konfiguration des Servers festgelegt und kann nur dort geändert werden",
       "currentWrong": "Falsches aktuelles Passwort",
       "passwordTooShort": "Das Passwort muss mindestens {count} Zeichen haben",
       "keyName": "Geben Sie einen Namen mit höchstens 100 Zeichen ein",

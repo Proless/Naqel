@@ -17,7 +17,6 @@ internal static class AccessErrors
         ["access.linkUsedDesktop"] = "This sign-in link has expired. Open Naqel from the desktop app.",
         ["access.linkUsed"] = "This sign-in link has expired. Open the server again from the app.",
         ["access.desktopHasNone"] = "The desktop app has no password or API keys",
-        ["access.passwordFromConfiguration"] = "The password is set in the server's configuration and can only be changed there",
         ["access.currentWrong"] = "Incorrect current password",
         ["access.passwordTooShort"] = "The password must have at least {count} characters",
         ["access.keyName"] = "Enter a name of up to 100 characters",

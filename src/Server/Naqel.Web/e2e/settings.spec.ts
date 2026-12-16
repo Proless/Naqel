@@ -218,15 +218,18 @@ test.describe('the language', () => {
 test.describe("a password from the server's configuration", () => {
   test.use({ baseURL: servers.protected })
 
-  test('is said to be changed there', async ({ page }) => {
+  // It's the one the server starts with, changed here as any other; not changed in this test, as the other tests
+  // sign in with it
+  test('can be changed and removed here', async ({ page }) => {
     await page.goto('/sign-in')
     await page.getByLabel('Password', { exact: true }).fill(servers.password)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/sign-in/)
     await page.goto('/access')
     const section = page.getByTestId('password-state')
-    await expect(section).toContainText("The password is set in the server's configuration.")
-    await expect(section.getByRole('button')).toHaveCount(0)
+    await expect(section).toContainText('The server has a password.')
+    await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Remove password' })).toBeVisible()
   })
 })
 
