@@ -1,7 +1,8 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// What a plugin gets while it registers: what it is, its settings, the user's accounts, and a folder of its own.
+/// What a plugin gets while it registers: what it is, its settings, the user's accounts, a folder of its own, Naqel's
+/// version and language, and its own messages in that language.
 /// </summary>
 public interface IPluginContext
 {
@@ -24,4 +25,14 @@ public interface IPluginContext
     /// A folder of the plugin's own for data it keeps, such as a cache, which stays when the plugin is updated.
     /// </summary>
     string DataDirectory { get; }
+
+    /// <summary>
+    /// Naqel as the plugin runs in it: its version and its language.
+    /// </summary>
+    IAppEnvironment Environment { get; }
+
+    /// <summary>
+    /// The plugin's own messages, from its catalogs, in Naqel's language.
+    /// </summary>
+    IPluginLocalizer Localizer { get; }
 }

@@ -1,3 +1,6 @@
+using System.Reflection;
+using Naqel.Plugins;
+
 namespace Naqel.Manager;
 
 /// <summary>
@@ -19,4 +22,10 @@ public sealed class PluginHostOptions
     /// Where the plugins' settings are kept; in memory by default.
     /// </summary>
     public ISettingsStore Settings { get; init; } = new MemorySettingsStore();
+
+    /// <summary>
+    /// Naqel as the plugins see it, its version and language; the app sets the language from its settings.
+    /// </summary>
+    public IAppEnvironment Environment { get; init; } = new AppEnvironment(
+        typeof(PluginHostOptions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0");
 }

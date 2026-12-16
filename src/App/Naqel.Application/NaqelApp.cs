@@ -32,6 +32,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private PluginRuntime? _runtime;
     private PluginCatalog? _catalog;
     private NaqelSettings _settings = new();
+    private AppEnvironment? _environment;
     private List<LocationEntry> _locationEntries = [];
     private Task? _progress;
     private bool _disposed;
@@ -226,6 +227,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             }
             _settings = settings;
         }
+        // The plugins speak the language the settings choose, from their next word on
+        _environment?.SetLanguage(settings.Language);
     }
 
     internal void SetLocationEntries(List<LocationEntry> entries)
@@ -242,11 +245,13 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _catalog = new PluginCatalog(PluginsDirectory, CatalogSources(_settings.PluginSources));
         await InstallBundledAsync(cancellationToken).ConfigureAwait(false);
 
+        _environment = new AppEnvironment(_options.Version, _settings.Language);
         _host = new PluginHost(new PluginHostOptions
         {
             PluginsDirectory = PluginsDirectory,
             DataDirectory = Path.Combine(_data, "plugin-data"),
-            Settings = Database.Settings
+            Settings = Database.Settings,
+            Environment = _environment
         });
         _host.AddBuiltIn(BuiltInId, RegisterBuiltIn);
         foreach (var builtIn in _options.BuiltIns)

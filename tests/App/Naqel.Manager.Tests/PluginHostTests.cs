@@ -89,6 +89,40 @@ public sealed class PluginHostTests : IAsyncDisposable
     private Uri Output => new(Path.Combine(_temp, "out") + Path.DirectorySeparatorChar);
 
     [Fact]
+    public async Task A_plugin_learns_naqels_version_and_language_and_speaks_it_from_its_catalogs_as_it_changes()
+    {
+        var directory = Install("test-plugin");
+        Directory.CreateDirectory(Path.Combine(directory, "locales"));
+        File.WriteAllText(Path.Combine(directory, "locales", "de.json"),
+            """{ "messages": { "greeting": "Hallo von Naqel {version}, {count, plural, one {# Datei} other {# Dateien}}" } }""");
+        File.WriteAllText(Path.Combine(directory, "locales", "ar.json"),
+            """{ "messages": { "greeting": "مرحبًا من Naqel {version}، {count, plural, zero {لا ملفات} one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}}" } }""");
+        var environment = new AppEnvironment("9.8.7-test", "de-AT");
+        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Data, Environment = environment });
+        var manager = await StartAsync(await host.LoadAsync(Token), host);
+        var changes = 0;
+        environment.LanguageChanged += () => changes++;
+
+        async Task<string> GreetingAsync(string name)
+        {
+            var job = await manager.AddAsync(new Uri("greeting:localized"), new Uri(Output, $"{name}/"), cancellationToken: Token);
+            await CompletedAsync(manager, job.Id);
+            return File.ReadAllText(Path.Combine(_temp, "out", name, "localized.txt"));
+        }
+
+        // A regional tag gets its language's catalog, with its plurals
+        Assert.Equal("de-AT: Hallo von Naqel 9.8.7-test, 2 Dateien", await GreetingAsync("german"));
+        // A language it has no catalog for gets its English
+        environment.SetLanguage("fr");
+        Assert.Equal("fr: Hello from Naqel 9.8.7-test, 2 files", await GreetingAsync("french"));
+        // Right to left, a text argument keeps its own direction
+        environment.SetLanguage("ar");
+        Assert.Equal("ar: مرحبًا من Naqel \u20689.8.7-test\u2069، ملفان", await GreetingAsync("arabic"));
+        environment.SetLanguage("ar");
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
     public async Task A_plugin_loads_in_a_context_of_its_own_and_its_resolver_and_observer_work_in_jobs()
     {
         Install("test-plugin");

@@ -10,12 +10,14 @@ namespace Naqel.Plugin.Notifications;
 /// </summary>
 /// <remarks>
 /// A service that fails doesn't keep the others from being told; its failure is thrown afterwards, for Naqel to report.
-/// The messages are in English.
+/// The title and message are in Naqel's language, from the plugin's catalogs; the reason a transfer failed is Naqel's
+/// own words, in English.
 /// </remarks>
-public sealed class Notifier(HttpClient client, IPluginSettings settings) : IJobObserver
+public sealed class Notifier(HttpClient client, IPluginSettings settings, IPluginLocalizer localizer) : IJobObserver
 {
     private readonly HttpClient _client = client ?? throw new ArgumentNullException(nameof(client));
     private readonly IPluginSettings _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+    private readonly IPluginLocalizer _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
 
     /// <inheritdoc />
     public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
@@ -28,8 +30,10 @@ public sealed class Notifier(HttpClient client, IPluginSettings settings) : IJob
         }
         var job = jobEvent.Job;
         var name = NameOf(job);
-        var title = completed ? "Transfer completed" : "Transfer failed";
-        var message = completed || job.Error == null ? name : $"{name}: {job.Error.Message}";
+        var title = completed ? _localizer.Format("completed.title", "Transfer completed") : _localizer.Format("failed.title", "Transfer failed");
+        var message = completed || job.Error == null
+            ? name
+            : _localizer.Format("failed.message", "{name}: {reason}", new Dictionary<string, object?> { ["name"] = name, ["reason"] = job.Error.Message });
 
         var failures = new List<Exception>();
         foreach (var (service, request) in Requests(jobEvent, name, title, message, failures))

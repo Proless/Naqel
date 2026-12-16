@@ -7,11 +7,11 @@ namespace Naqel.Manager;
 /// </summary>
 public sealed class LoadedPlugin
 {
-    internal LoadedPlugin(PluginManifest manifest, string? directory, PluginSettings settings, PluginRegistrations registrations, PluginLoadContext? context)
+    internal LoadedPlugin(PluginManifest manifest, string? directory, PluginTranslations translations, PluginSettings settings, PluginRegistrations registrations, PluginLoadContext? context)
     {
         Manifest = manifest;
         Directory = directory;
-        Translations = directory == null ? PluginTranslations.None : PluginTranslations.Read(directory);
+        Translations = translations;
         Settings = settings;
         Registrations = registrations;
         Context = context;
