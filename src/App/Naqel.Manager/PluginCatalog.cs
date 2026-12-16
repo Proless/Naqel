@@ -249,8 +249,10 @@ public sealed class PluginCatalog
 
     /// <summary>
     /// Installs the plugins that come with Naqel, from a folder of their packages, as it starts: each the
-    /// catalog hasn't offered before, and a newer version of one installed in an older version. One the user removed
-    /// isn't installed again. The changes are staged, to be carried out before the plugins load.
+    /// catalog hasn't offered before, a newer version of one installed in an older version, and the version installed
+    /// again where its files differ from those Naqel brings now, as a plugin built anew before its version was raised,
+    /// such as on a server that follows the code as it changes. One the user removed isn't installed again. The changes
+    /// are staged, to be carried out before the plugins load.
     /// </summary>
     /// <param name="folder">The folder of plugin packages that comes with Naqel</param>
     /// <param name="offered">The version of each bundled plugin offered before, by id</param>
@@ -271,6 +273,7 @@ public sealed class PluginCatalog
         // One built for other contracts can't load, whatever its version: the one that comes with Naqel replaces it
         var unloadable = Installed.Where(manifest => !PluginContract.Supports(manifest.AbstractionsVersion))
             .Select(manifest => manifest.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var pending = Pending.Select(change => change.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var change in Pending)
         {
             if (change.IsRemoval)
@@ -297,6 +300,10 @@ public sealed class PluginCatalog
                 ? NuGetVersion.TryParse(before, out var beforeVersion) && version > beforeVersion && isInstalled && newer
                 // Never offered: unless the user installed it, in this version or a newer one
                 : newer);
+            // The version offered before and installed, built anew: what Naqel brings now is what runs
+            install = install || (isInstalled && !pending.Contains(entry.Id) && NuGetVersion.TryParse(current, out var same) && same == version
+                && now.TryGetValue(entry.Id, out var offeredBefore) && NuGetVersion.TryParse(offeredBefore, out var offeredVersion) && offeredVersion == version
+                && await bundled.DiffersFromInstalledAsync(entry.Id, entry.Version, Path.Combine(_plugins, entry.Id), cancellationToken).ConfigureAwait(false));
             if (install)
             {
                 try
@@ -460,6 +467,54 @@ public sealed class PluginCatalog
                 // Still in use; deleted on a later start
             }
         }
+    }
+
+    // Whether a package's plugin files differ from those installed in a folder: a file more or fewer, or other bytes;
+    // the manifest, which installing writes anew, doesn't count. A package that can't be read doesn't differ
+    private async Task<bool> DiffersFromInstalledAsync(string id, string version, string folder, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return false;
+        }
+        using var cache = new SourceCacheContext { NoCache = true };
+        using var package = new MemoryStream();
+        try
+        {
+            await DownloadAsync(id, version, package, cache, cancellationToken).ConfigureAwait(false);
+        }
+        catch (KeyNotFoundException)
+        {
+            return false;
+        }
+        package.Position = 0;
+        using var reader = new PackageArchiveReader(package);
+        var packed = reader.GetFiles()
+            .Where(file => file.StartsWith(PluginFolder, StringComparison.OrdinalIgnoreCase) && !file.EndsWith('/'))
+            .ToDictionary(file => file[PluginFolder.Length..], StringComparer.Ordinal);
+        packed.Remove(PluginManifest.FileName);
+        var installed = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/'))
+            .Where(file => file != PluginManifest.FileName)
+            .ToList();
+        if (installed.Count != packed.Count || installed.Any(file => !packed.ContainsKey(file)))
+        {
+            return true;
+        }
+        foreach (var file in installed)
+        {
+            using var expected = new MemoryStream();
+            using (var stream = reader.GetStream(packed[file]))
+            {
+                await stream.CopyToAsync(expected, cancellationToken).ConfigureAwait(false);
+            }
+            var actual = await File.ReadAllBytesAsync(Path.Combine(folder, file), cancellationToken).ConfigureAwait(false);
+            if (!expected.GetBuffer().AsSpan(0, (int)expected.Length).SequenceEqual(actual))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private async Task DownloadAsync(string id, string? version, Stream destination, SourceCacheContext cache, CancellationToken cancellationToken)

@@ -31,6 +31,8 @@ public static class PluginPackages
     {
         Directory.CreateDirectory(feed);
         var path = Path.Combine(feed, $"{id}.{version}.nupkg");
+        // A package built anew in the same version replaces the one before
+        File.Delete(path);
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
 
         abstractions ??= Current;

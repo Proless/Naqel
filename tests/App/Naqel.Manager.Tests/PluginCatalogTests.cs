@@ -251,6 +251,45 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task A_bundled_plugin_built_anew_in_the_same_version_is_installed_again_but_never_over_the_users_choice()
+    {
+        static Dictionary<string, byte[]> Readme(string text) => new() { ["plugin/readme.txt"] = System.Text.Encoding.UTF8.GetBytes(text) };
+        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("first"));
+        PluginPackages.Write(Bundled, "Acme.Other", "1.0.0");
+        PluginPackages.Write(Feed, "Acme.Other", "2.0.0");
+        var catalog = Catalog();
+        var offered = await catalog.InstallBundledAsync(Bundled, new Dictionary<string, string>(), Token);
+        PluginCatalog.ApplyPending(Plugins);
+        var readme = Path.Combine(Plugins, "Acme.Greeting", "readme.txt");
+
+        // The same package again changes nothing
+        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("first"));
+        offered = await catalog.InstallBundledAsync(Bundled, offered, Token);
+        Assert.Empty(catalog.Pending);
+
+        // Built anew in the same version, such as on a server that follows the code: a file changed, then one went
+        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("second"));
+        offered = await catalog.InstallBundledAsync(Bundled, offered, Token);
+        Assert.Equal([new PendingPluginChange("Acme.Greeting", "1.0.0")], catalog.Pending);
+        PluginCatalog.ApplyPending(Plugins);
+        Assert.Equal("second", File.ReadAllText(readme));
+        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
+        offered = await catalog.InstallBundledAsync(Bundled, offered, Token);
+        PluginCatalog.ApplyPending(Plugins);
+        Assert.False(File.Exists(readme));
+
+        // Never over the user's newer version, nor one the user removed
+        await catalog.InstallAsync("Acme.Other", "2.0.0", Token);
+        catalog.Remove("Acme.Greeting");
+        PluginCatalog.ApplyPending(Plugins);
+        PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0", extraFiles: Readme("third"));
+        PluginPackages.Write(Bundled, "Acme.Other", "1.0.0", extraFiles: Readme("other"));
+        await catalog.InstallBundledAsync(Bundled, offered, Token);
+        Assert.Empty(catalog.Pending);
+        Assert.Equal([("Acme.Other", "2.0.0")], catalog.Installed.Select(manifest => (manifest.Id, manifest.Version)));
+    }
+
+    [Fact]
     public async Task A_bundled_plugin_replaces_one_installed_for_other_contracts_even_in_the_same_version()
     {
         PluginPackages.Write(Bundled, "Acme.Greeting", "1.0.0");
