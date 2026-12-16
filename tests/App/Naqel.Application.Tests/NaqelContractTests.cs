@@ -814,13 +814,17 @@ public abstract class NaqelContractTests : IAsyncLifetime
         InstallTestPlugin();
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
+        await using var events = new EventRecorder(naqel);
 
         var settings = await naqel.Plugins.GetSettingsAsync("Naqel.TestPlugin", Token);
         var greeting = Assert.Single(settings, setting => setting.Definition.Key == "greeting");
-        Assert.Equal(("hello", false), (greeting.Value, greeting.IsSet));
+        Assert.Equal(("hello", false, "words"), (greeting.Value, greeting.IsSet, greeting.Definition.Group));
+        var plugin = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == "Naqel.TestPlugin");
+        var group = Assert.Single(plugin.SettingGroups);
+        Assert.Equal(("words", "Words", "What it says"), (group.Key, group.Title, group.Description));
 
-        await naqel.Plugins.SetSettingAsync("Naqel.TestPlugin", "greeting", "hi", Token);
-        await naqel.Plugins.SetSettingAsync("Naqel.TestPlugin", "token", "t0ken-value", Token);
+        await naqel.Plugins.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = "hi", ["token"] = "t0ken-value" }, Token);
+        await events.WaitForAsync<PluginsChanged>(_ => true, "the plugins changed");
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
         await CompletedAsync(naqel, job.Id);
 
@@ -828,9 +832,61 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var token = Assert.Single(await naqel.Plugins.GetSettingsAsync("Naqel.TestPlugin", Token), setting => setting.Definition.Key == "token");
         Assert.Equal((null, true), (token.Value, token.IsSet));
         Assert.DoesNotContain(await DatabaseColumnAsync("SELECT Value FROM Settings"), value => value.Contains("t0ken", StringComparison.Ordinal));
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.SetSettingAsync("Naqel.TestPlugin", "fail", "maybe", Token)));
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.SetSettingAsync("Naqel.TestPlugin", "colour", "blue", Token)));
+        // Nothing is kept when one value isn't valid, or the plugin refuses them together
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = "hey", ["fail"] = "maybe" }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = "hey", ["colour"] = "blue" }, Token)));
+        var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = "hey!", ["token"] = null }, Token));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "plugins.settingsRefused", "Not saved: A greeting doesn't shout"), (refused.Code, refused.Key, refused.Message));
+        var kept = await naqel.Plugins.GetSettingsAsync("Naqel.TestPlugin", Token);
+        Assert.Equal(("hi", true), (kept.Single(setting => setting.Definition.Key == "greeting").Value, kept.Single(setting => setting.Definition.Key == "token").IsSet));
+        // A null returns one to its default, and leaves the others as they are
+        await naqel.Plugins.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = null }, Token);
+        kept = await naqel.Plugins.GetSettingsAsync("Naqel.TestPlugin", Token);
+        Assert.Equal(("hello", false, true), (kept.Single(setting => setting.Definition.Key == "greeting").Value, kept.Single(setting => setting.Definition.Key == "greeting").IsSet, kept.Single(setting => setting.Definition.Key == "token").IsSet));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.GetSettingsAsync("Not.Loaded", Token)));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.SetSettingsAsync("Not.Loaded", new Dictionary<string, string?>(), Token)));
+    }
+
+    [Fact]
+    public async Task A_plugins_actions_run_with_the_values_typed_and_the_secrets_kept_and_say_what_happened()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        const string Plugin = "Naqel.TestPlugin";
+        var plugin = Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == Plugin);
+        Assert.Equal([("say", null, "words"), ("try", "greeter", null)], plugin.Actions.Select(action => (action.Key, action.EntryKind, action.Group)));
+        await naqel.Plugins.SetSettingsAsync(Plugin, new Dictionary<string, string?> { ["token"] = "t0ken-value" }, Token);
+
+        // What's typed, saved or not, with the secret kept
+        var said = await naqel.Plugins.RunActionAsync(Plugin, "say", new RunPluginActionRequest { Settings = new Dictionary<string, string> { ["greeting"] = "hey" } }, Token);
+        Assert.Equal("Said hey with a token", said.Message);
+        Assert.Equal("hello", (await naqel.Plugins.GetSettingsAsync(Plugin, Token)).Single(setting => setting.Definition.Key == "greeting").Value);
+        // A secret typed as empty has none, and a setting not typed is as it's kept
+        said = await naqel.Plugins.RunActionAsync(Plugin, "say", new RunPluginActionRequest { Settings = new Dictionary<string, string> { ["token"] = "" } }, Token);
+        Assert.Equal("Said hello", said.Message);
+
+        // Checked as saving them would be, and what fails says why
+        var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.RunActionAsync(Plugin, "say", new RunPluginActionRequest { Settings = new Dictionary<string, string> { ["greeting"] = "hey!" } }, Token));
+        // Refused as the action failing, as nothing's being saved
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "plugins.actionFailed", "Failed: A greeting doesn't shout"), (refused.Code, refused.Key, refused.Message));
+        var failed = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.RunActionAsync(Plugin, "say", new RunPluginActionRequest { Settings = new Dictionary<string, string> { ["greeting"] = "silence" } }, Token));
+        Assert.Equal((NaqelErrorCode.Failed, "plugins.actionFailed", "Failed: Nothing to say"), (failed.Code, failed.Key, failed.Message));
+        Assert.Equal("plugins.noAction", await KeyOfAsync(() => naqel.Plugins.RunActionAsync(Plugin, "dance", new RunPluginActionRequest(), Token)));
+        // An entry's action needs its kind
+        Assert.Equal("plugins.noAction", await KeyOfAsync(() => naqel.Plugins.RunActionAsync(Plugin, "try", new RunPluginActionRequest(), Token)));
+
+        // An entry's, with an entry not added yet, and with one kept, whose secret counts where it isn't typed again
+        var tried = await naqel.Plugins.RunActionAsync(Plugin, "try", new RunPluginActionRequest { EntryKind = "greeter", Settings = new Dictionary<string, string> { ["words"] = "hi" } }, Token);
+        Assert.Equal("hi", tried.Message);
+        Assert.Equal("settings.needed", await KeyOfAsync(() => naqel.Plugins.RunActionAsync(Plugin, "try", new RunPluginActionRequest { EntryKind = "greeter", Settings = new Dictionary<string, string> { ["words"] = "hi", ["style"] = "signed" } }, Token)));
+        Assert.Equal("plugins.actionFailed", await KeyOfAsync(() => naqel.Plugins.RunActionAsync(Plugin, "try", new RunPluginActionRequest { EntryKind = "greeter", Settings = new Dictionary<string, string> { ["words"] = "hi!" } }, Token)));
+        var signed = await naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("greeter", "Signed")
+        {
+            Settings = new Dictionary<string, string> { ["words"] = "hi", ["style"] = "signed", ["signature"] = "s3cret" }
+        }, Token);
+        tried = await naqel.Plugins.RunActionAsync(Plugin, "try", new RunPluginActionRequest { EntryKind = "greeter", EntryId = signed.Id, Settings = new Dictionary<string, string> { ["words"] = "hey", ["style"] = "signed" } }, Token);
+        Assert.Equal("hey (6 signed)", tried.Message);
+        Assert.Equal("plugins.noEntry", await KeyOfAsync(() => naqel.Plugins.RunActionAsync(Plugin, "try", new RunPluginActionRequest { EntryKind = "greeter", EntryId = "gone", Settings = new Dictionary<string, string> { ["words"] = "hi" } }, Token)));
     }
 
     [Fact]

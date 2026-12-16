@@ -23,6 +23,18 @@
     "failed": {
       "title": "Übertragung fehlgeschlagen",
       "message": "{name}: {reason}"
+    },
+    "test": {
+      "title": "Test von Naqel",
+      "message": "Benachrichtigungen zu Ihren Übertragungen kommen hier an.",
+      "sent": "Testbenachrichtigung gesendet",
+      "noUrl": "Geben Sie zuerst an, wohin Benachrichtigungen gesendet werden."
+    },
+    "notAUrl": "{url} ist keine http- oder https-URL"
+  },
+  "actions": {
+    "test": {
+      "title": "Testbenachrichtigung senden"
     }
   }
 }

@@ -15,7 +15,28 @@ internal static class NotificationFakes
 
     // The messages every notification plugin formats, with their English
     public static readonly (string Key, string English)[] Messages =
-        [("completed.title", "Transfer completed"), ("failed.title", "Transfer failed"), ("failed.message", "{name}: {reason}")];
+    [
+        ("completed.title", "Transfer completed"), ("failed.title", "Transfer failed"), ("failed.message", "{name}: {reason}"),
+        ("test.title", "Test from Naqel"), ("test.message", "Notifications of your transfers arrive here."), ("test.sent", "Test notification sent"),
+        ("notAUrl", "{url} isn't an http or https URL")
+    ];
+
+    // Those of a plugin whose URL is one of its settings, which may be missing
+    public static readonly (string Key, string English)[] UrlMessages = [.. Messages, ("test.noUrl", "Enter where to send notifications first.")];
+
+    /// <summary>
+    /// That a plugin's settings, checked together, refuse a URL that isn't http or https, and that it has a test
+    /// action on them that needs one.
+    /// </summary>
+    public static void HasATestAndChecksItsUrl(LoadedPlugin plugin)
+    {
+        var test = Assert.Single(plugin.Actions);
+        Assert.Equal(("test", "Send a test notification", null), (test.Key, test.Title, test.EntryKind));
+        plugin.CheckSettings(new Dictionary<string, string> { ["completed"] = "true" });
+        plugin.CheckSettings(new Dictionary<string, string> { ["url"] = "https://example.com/naqel" });
+        Assert.Equal("ftp://example.com/naqel isn't an http or https URL",
+            Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { ["url"] = "ftp://example.com/naqel" })).Message);
+    }
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;
 

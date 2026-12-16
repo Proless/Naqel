@@ -6,6 +6,38 @@ export type PluginInfo = Complete<components['schemas']['PluginInfo']>
 export type EntryKind = Complete<components['schemas']['EntryKind']>
 export type PluginEntry = Complete<components['schemas']['PluginEntryInfo']>
 export type PluginPackage = Complete<components['schemas']['PluginPackage']>
+export type SettingGroup = Complete<components['schemas']['SettingGroup']>
+export type PluginAction = Complete<components['schemas']['PluginAction']>
+
+/** A section of a plugin's settings page: a group's settings and the actions shown with them, or null's, those in none. */
+export interface SettingsSection<T> {
+  group: SettingGroup | null
+  drafts: T[]
+  actions: PluginAction[]
+}
+
+/**
+ * A plugin's settings page, in sections: first the settings in no group, or in one it didn't add, with the actions on
+ * its settings in none, then each group's, in the order it added them, those with nothing in them left out.
+ */
+export function settingsSections<T extends { definition: { group?: string | null } }>(plugin: PluginInfo, drafts: readonly T[]): SettingsSection<T>[] {
+  const known = (group: string | null | undefined) => plugin.settingGroups.some((each) => each.key === group)
+  const own = plugin.actions.filter((action) => !action.entryKind)
+  const groups = plugin.settingGroups.map((group) => ({
+    group,
+    drafts: drafts.filter((draft) => draft.definition.group === group.key),
+    actions: own.filter((action) => action.group === group.key),
+  }))
+  return [
+    { group: null, drafts: drafts.filter((draft) => !known(draft.definition.group)), actions: own.filter((action) => !known(action.group)) },
+    ...groups.filter((section) => section.drafts.length > 0 || section.actions.length > 0),
+  ]
+}
+
+/** The actions on a kind of entry's entries, such as a webhook's test. */
+export function entryActions(plugin: PluginInfo | undefined, kind: string): PluginAction[] {
+  return plugin?.actions.filter((action) => action.entryKind === kind) ?? []
+}
 
 /**
  * Whether something waits for the server to start again: a plugin to install, update or remove whose files were still

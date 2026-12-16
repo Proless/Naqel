@@ -40,7 +40,26 @@ public sealed class GotifyPluginTests : IDisposable
         Assert.Equal(["url", "token", "completed", "failed"], plugin.SettingDefinitions.Select(setting => setting.Key));
         Assert.Equal(SettingKind.Secret, plugin.SettingDefinitions[1].Kind);
         Assert.Single(plugin.Registrations.Observers);
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages);
+        HasATestAndChecksItsUrl(plugin);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], UrlMessages);
+    }
+
+    [Fact]
+    public async Task A_test_notification_goes_with_the_settings_typed_and_needs_a_server()
+    {
+        _settings["url"] = "https://kept.example.com";
+
+        var sent = await Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://gotify.example.com", ["token"] = "typed-token" }, Token);
+
+        var request = Assert.Single(_services.Requests);
+        Assert.Equal(("https://gotify.example.com/message", "typed-token"), (request.Uri.AbsoluteUri, request.GotifyKey));
+        Assert.Equal(("Test from Naqel", "Notifications of your transfers arrive here."), (request.Body.GetProperty("title").GetString(), request.Body.GetProperty("message").GetString()));
+        Assert.Equal("Test notification sent", sent);
+        Assert.Equal("Enter where to send notifications first.",
+            (await Assert.ThrowsAsync<ArgumentException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["token"] = "typed-token" }, Token))).Message);
+        _services.Answer = HttpStatusCode.Unauthorized;
+        Assert.Equal("Gotify answered 401 Unauthorized",
+            (await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://gotify.example.com" }, Token))).Message);
     }
 
     [Fact]

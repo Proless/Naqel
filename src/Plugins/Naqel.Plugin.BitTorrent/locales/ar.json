@@ -22,6 +22,16 @@
       "description": "إيجاد الأقران على الشبكة المحلية."
     }
   },
+  "settingGroups": {
+    "seeding": {
+      "title": "المشاركة",
+      "description": "ما يفعله التورنت بعد تنزيله."
+    },
+    "network": {
+      "title": "الشبكة",
+      "description": "كيف يُعثر على الأقران وكيف يصلون إلى ناقل."
+    }
+  },
   "facts": {
     "port": { "title": "المنفذ" },
     "dht": { "title": "عُقد DHT", "values": { "Off": "متوقف" } },

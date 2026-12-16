@@ -32,6 +32,18 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
         new(FailedSetting, "When a transfer fails", SettingKind.Boolean) { Default = "true" }
     ];
 
+    /// <summary>The action that sends a test notification with the settings as they're typed, saved or not.</summary>
+    public const string TestAction = "test";
+
+    /// <summary>
+    /// The test notification's title and message, in Naqel's language, to show where notifications arrive.
+    /// </summary>
+    public static (string Title, string Message) Test(IPluginLocalizer localizer) =>
+        (localizer.Format("test.title", "Test from Naqel"), localizer.Format("test.message", "Notifications of your transfers arrive here."));
+
+    /// <summary>What the user is told once a test notification is sent, in Naqel's language.</summary>
+    public static string Sent(IPluginLocalizer localizer) => localizer.Format("test.sent", "Test notification sent");
+
     /// <summary>A client for one plugin's notifications, its connections renewed now and then.</summary>
     public static HttpClient NewClient() => new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
     {
@@ -62,15 +74,28 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     /// The service's URL from the settings, read through <paramref name="setting"/>, or <c>null</c> while there's none,
     /// when nothing is sent.
     /// </summary>
-    /// <exception cref="ArgumentException">It isn't an http or https URL</exception>
-    public static Uri? UrlOf(Func<string, string?> setting)
+    /// <exception cref="ArgumentException">It isn't an http or https URL, which it says in Naqel's language</exception>
+    public static Uri? UrlOf(Func<string, string?> setting, IPluginLocalizer localizer)
     {
         if (ValueOf(setting, UrlSetting) is not { } value)
         {
             return null;
         }
-        return HttpUrlOf(value) ?? throw new ArgumentException($"{value} isn't an http or https URL");
+        return HttpUrlOf(value) ?? throw new ArgumentException(NotAUrl(value, localizer));
     }
+
+    /// <summary>That <paramref name="url"/> isn't an http or https URL, in Naqel's language.</summary>
+    public static string NotAUrl(string url, IPluginLocalizer localizer) =>
+        localizer.Format("notAUrl", "{url} isn't an http or https URL", new Dictionary<string, object?> { ["url"] = url });
+
+    /// <summary>
+    /// The service's URL from <paramref name="values"/>, to send a test notification to.
+    /// </summary>
+    /// <exception cref="ArgumentException">There's none, or it isn't an http or https URL, which it says in Naqel's
+    /// language</exception>
+    public static Uri TestUrlOf(IReadOnlyDictionary<string, string> values, IPluginLocalizer localizer) =>
+        UrlOf(key => values.GetValueOrDefault(key), localizer)
+        ?? throw new ArgumentException(localizer.Format("test.noUrl", "Enter where to send notifications first."));
 
     /// <summary><paramref name="value"/> as an http or https URL, or <c>null</c> when it isn't one.</summary>
     public static Uri? HttpUrlOf(string value) =>

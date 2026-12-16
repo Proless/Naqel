@@ -102,8 +102,11 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task<IReadOnlyList<SettingValue>> GetSettingsAsync(string pluginId, CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<SettingValue>>($"plugins/{Segment(pluginId)}/settings", cancellationToken);
 
-    public Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Put, $"plugins/{Segment(pluginId)}/settings/{Segment(key)}", cancellationToken, new SettingRequest(value));
+    public Task SetSettingsAsync(string pluginId, IReadOnlyDictionary<string, string?> values, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Put, $"plugins/{Segment(pluginId)}/settings", cancellationToken, values);
+
+    public Task<PluginActionResult> RunActionAsync(string pluginId, string action, RunPluginActionRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<PluginActionResult>(HttpMethod.Post, $"plugins/{Segment(pluginId)}/actions/{Segment(action)}", request, cancellationToken);
 
     public Task<IReadOnlyList<PluginEntryInfo>> ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<PluginEntryInfo>>($"plugins/{Segment(pluginId)}/entries", cancellationToken);
@@ -119,9 +122,6 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
 
     public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> GetTranslationsAsync(string language, CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>($"plugins/translations/{Segment(language)}", cancellationToken);
-
-    // The body of setting a plugin's setting, as the server reads it
-    private sealed record SettingRequest(string? Value);
 }
 
 internal sealed class EngineOperations(ServerApi api) : IEngineOperations

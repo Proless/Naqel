@@ -850,26 +850,16 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/plugins/{pluginId}/settings/{key}": {
+      },
       "put": {
         "tags": [
           "Plugins"
         ],
-        "summary": "Sets one of a plugin's settings; a null value returns it to its default.",
-        "operationId": "SetPluginSetting",
+        "summary": "Changes some of a plugin's settings together, by key; a null value returns one to its default, and those not given stay as they are. The plugin checks them all before any is kept.",
+        "operationId": "SetPluginSettings",
         "parameters": [
           {
             "name": "pluginId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "key",
             "in": "path",
             "required": true,
             "schema": {
@@ -881,7 +871,13 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SettingRequest"
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
               }
             }
           },
@@ -890,6 +886,55 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/{pluginId}/actions/{action}": {
+      "post": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Runs one of a plugin's actions, such as sending a test notification, with the values typed, saved or not, and says what happened.",
+        "operationId": "RunPluginAction",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunPluginActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginActionResult"
+                }
+              }
+            }
           }
         }
       }
@@ -2301,6 +2346,58 @@
         },
         "description": "A new password, or `null` for none; changing one needs the current one."
       },
+      "PluginAction": {
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The action's stable key, such as `test`"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it does, to show on its button, such as `Send a test notification`"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it does, at more length, or `null`."
+          },
+          "entryKind": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The kind of entry whose entries it acts on (string EntryKind.Kind), with an entry's values, or `null`\nfor one on the plugin's own settings."
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the group of settings it's shown with (string SettingGroup.Key), or `null` for those in\nnone. Only for an action on the plugin's own settings."
+          }
+        },
+        "description": "Something the user can have a plugin do from its settings, such as sending a test notification: a button the UIs show\nwith its settings, or with an entry's, which runs with the values typed, saved or not, so a setting can be tried\nbefore it's kept. Its title and description are English: the plugin's catalogs word them as\n`actions.&lt;key&gt;.title` and `.description`, or for a kind of entry's,\n`entryKinds.&lt;kind&gt;.actions.&lt;key&gt;.title` and `.description`."
+      },
+      "PluginActionResult": {
+        "required": [
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "What happened, in Naqel's language, such as `Sent`"
+          }
+        },
+        "description": "What one of a plugin's actions did."
+      },
       "PluginEntryInfo": {
         "required": [
           "id",
@@ -2422,9 +2519,23 @@
             },
             "description": "The kinds of entry a loaded plugin keeps lists of, such as webhooks, whose entries\nTask&lt;IReadOnlyList&lt;PluginEntryInfo&gt;&gt; IPluginOperations.ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default(CancellationToken)) lists."
           },
+          "settingGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingGroup"
+            },
+            "description": "The groups a loaded plugin's settings are shown in, each a section of its own, in order."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginAction"
+            },
+            "description": "What the user can have a loaded plugin do from its settings and its entries', such as sending a test\nnotification, which `RunActionAsync` runs."
+          },
           "hasSettings": {
             "type": "boolean",
-            "description": "Whether a loaded plugin has settings or lists of its own, for the UIs to give it a page in the settings."
+            "description": "Whether a loaded plugin has settings, lists or actions of its own, for the UIs to give it a page in the settings."
           }
         },
         "description": "A plugin."
@@ -2511,6 +2622,33 @@
       },
       "ReadOnlyMemoryOfbyte": {
         "type": "string"
+      },
+      "RunPluginActionRequest": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The values typed, by key, saved or not: the plugin's settings for an action on them, or an entry's for one on\nits kind of entry. A setting not given is as it's kept, a secret too, and one given as empty has none."
+          },
+          "entryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For an action on a kind of entry, the entry whose kept secrets count where they aren't typed again, or `null`\nfor one not added yet."
+          },
+          "entryKind": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For an action on a kind of entry, the kind (string? PluginAction.EntryKind), or `null` for one on the\nplugin's own settings."
+          }
+        },
+        "description": "What to run one of a plugin's actions with."
       },
       "ServiceInfo": {
         "required": [
@@ -2620,9 +2758,41 @@
           "required": {
             "type": "boolean",
             "description": "Whether it needs a value before it's used, such as a location's folder."
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the group it's shown in (string SettingGroup.Key, added with\nvoid IPluginRegistry.AddSettingGroup(SettingGroup group)), or `null` for none. Only for a plugin's own settings."
           }
         },
         "description": "One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description\nare English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind\nof storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description`."
+      },
+      "SettingGroup": {
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The group's stable key, such as `network`"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its name, to show"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What its settings are about, to show below its title."
+          }
+        },
+        "description": "A group of a plugin's settings, such as its network's, which the UIs show as a section of its own, in the order the\ngroups were added, after the settings in none. A setting is in a group through string? SettingDefinition.Group.\nIts title and description are English: the plugin's catalogs word them as `settingGroups.&lt;key&gt;.title` and\n`.description`."
       },
       "SettingKind": {
         "enum": [
@@ -2633,22 +2803,6 @@
           "Choice"
         ],
         "description": "What kind of value a setting holds, which decides how the UIs ask for it."
-      },
-      "SettingRequest": {
-        "required": [
-          "value"
-        ],
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The value, or `null` for the setting's default"
-          }
-        },
-        "description": "A setting's new value."
       },
       "SettingValue": {
         "required": [

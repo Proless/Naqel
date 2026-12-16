@@ -60,6 +60,8 @@ public sealed class ContractJsonTests
         var plugin = new PluginInfo("Naqel.Plugin.Webhook", "Webhook", "0.1.0")
         {
             HasSettings = true,
+            SettingGroups = [new SettingGroup("network", "Network") { Description = "How peers are found" }],
+            Actions = [new PluginAction("test", "Send a test notification") { Description = "Now", EntryKind = "webhook", Group = "network" }],
             EntryKinds =
             [
                 new EntryKind("webhook", "Webhook",
@@ -86,6 +88,14 @@ public sealed class ContractJsonTests
         var request = RoundTrip(new AddPluginEntryRequest("webhook", "Home") { Settings = new Dictionary<string, string> { ["token"] = "t" } });
 
         Assert.True(info.HasSettings);
+        var group = Assert.Single(info.SettingGroups);
+        Assert.Equal(("network", "Network", "How peers are found"), (group.Key, group.Title, group.Description));
+        var action = Assert.Single(info.Actions);
+        Assert.Equal(("test", "Send a test notification", "Now", "webhook", "network"), (action.Key, action.Title, action.Description, action.EntryKind, action.Group));
+        var run = RoundTrip(new RunPluginActionRequest { EntryKind = "webhook", EntryId = "e1", Settings = new Dictionary<string, string> { ["url"] = "https://example.com" } });
+        Assert.Equal(("webhook", "e1", "https://example.com"), (run.EntryKind, run.EntryId, run.Settings["url"]));
+        Assert.Equal("Sent", RoundTrip(new PluginActionResult("Sent")).Message);
+        Assert.Equal("seeding", RoundTrip(new SettingDefinition("ratio", "Ratio", SettingKind.Number) { Group = "seeding" }).Group);
         Assert.Equal(("webhook", "Webhook", "Gets the transfers"), (kind.Kind, kind.Title, kind.Description));
         Assert.Equal("Bearer token", kind.Settings[0].ChoiceTitles["bearer"]);
         Assert.Equal(("authentication", "bearer"), (kind.Settings[1].ShownWhen!.Key, Assert.Single(kind.Settings[1].ShownWhen!.Values)));

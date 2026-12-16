@@ -166,6 +166,37 @@ public sealed class PluginSet
             pluginSettings.Define(settings);
         }
 
+        public void AddSettings(IReadOnlyList<SettingDefinition> settings, Action<IReadOnlyDictionary<string, string>> check)
+        {
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(check);
+            pluginSettings.Define(settings);
+            pluginSettings.DefineCheck(check);
+        }
+
+        public void AddSettingGroup(SettingGroup group)
+        {
+            ArgumentNullException.ThrowIfNull(group);
+            ArgumentException.ThrowIfNullOrEmpty(group.Key);
+            pluginSettings.DefineGroup(group);
+        }
+
+        public void AddAction(PluginAction action, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> run)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+            ArgumentException.ThrowIfNullOrEmpty(action.Key);
+            ArgumentNullException.ThrowIfNull(run);
+            if (action.EntryKind != null && !pluginEntries.Kinds.Any(kind => kind.Kind == action.EntryKind))
+            {
+                throw new ArgumentException($"The action {action.Key} is for the kind of entry {action.EntryKind}, which isn't added", nameof(action));
+            }
+            if (Registrations.ActionList.Exists(known => known.Action.Key == action.Key && known.Action.EntryKind == action.EntryKind))
+            {
+                throw new ArgumentException($"The action {action.Key} is added already", nameof(action));
+            }
+            Registrations.ActionList.Add((action, run));
+        }
+
         public void AddEntryKind(EntryKind kind, Action<IReadOnlyDictionary<string, string>>? check = null)
         {
             ArgumentNullException.ThrowIfNull(kind);
@@ -195,6 +226,8 @@ public sealed class PluginRegistrations
 
     internal List<IAccountProvider> ProviderList { get; } = [];
 
+    internal List<(PluginAction Action, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Run)> ActionList { get; } = [];
+
     /// <summary>Its source resolvers, in the order it registered them.</summary>
     public IReadOnlyList<ISourceResolver> SourceResolvers => [.. Sources.Select(entry => entry.Resolver)];
 
@@ -215,4 +248,7 @@ public sealed class PluginRegistrations
 
     /// <summary>Its account providers.</summary>
     public IReadOnlyList<IAccountProvider> AccountProviders => ProviderList;
+
+    /// <summary>What the user can have it do from its settings and its entries', in the order it added them.</summary>
+    public IReadOnlyList<PluginAction> Actions => [.. ActionList.Select(entry => entry.Action)];
 }

@@ -10,6 +10,10 @@ async function setting(request: APIRequestContext, plugin: string, key: string):
   return settings.find((found) => found.definition.key === key)!
 }
 
+// A toast's title and description, not the copy their live region reads out
+const toast = (page: Page, title: string) => page.locator('[data-slot="title"]', { hasText: title })
+const toastDescription = (page: Page, text: string) => page.locator('[data-slot="description"]', { hasText: text })
+
 // Its page in Settings, through the settings' menu
 async function openSettings(page: Page, plugin: string) {
   await page.goto('/settings/plugins')
@@ -108,8 +112,8 @@ test("a plugin's notifications are set in its own settings", async ({ page, requ
   await panel.getByLabel('When a transfer completes').click()
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect.poll(async () => (await setting(request, ntfy, 'url')).value).toBe('https://ntfy.example.com/naqel-e2e')
-  // The page saves what changed one after the other
-  await expect.poll(async () => await setting(request, ntfy, 'completed')).toMatchObject({ value: 'false', isSet: true })
+  // The page saves what changed all at once
+  expect(await setting(request, ntfy, 'completed')).toMatchObject({ value: 'false', isSet: true })
   // The others' stay as they were
   expect((await setting(request, 'Naqel.Plugin.Gotify', 'completed')).isSet).toBe(false)
 
@@ -119,4 +123,52 @@ test("a plugin's notifications are set in its own settings", async ({ page, requ
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect.poll(async () => (await setting(request, ntfy, 'url')).isSet).toBe(false)
   await expect.poll(async () => (await setting(request, ntfy, 'completed')).isSet).toBe(true)
+})
+
+test('a plugin checks its settings together before any is saved, and sends a test notification with what is typed', async ({ page, request }) => {
+  const ntfy = 'Naqel.Plugin.Ntfy'
+  const panel = await openSettings(page, ntfy)
+  const send = panel.getByRole('button', { name: 'Send a test notification' })
+
+  // Nothing typed: nowhere to send it
+  await send.click()
+  await expect(toast(page, 'Send a test notification')).toBeVisible()
+  await expect(toastDescription(page, 'Failed: Enter where to send notifications first.')).toBeVisible()
+
+  // A URL with no topic: the plugin refuses it, and with it the change saved beside it
+  await panel.getByLabel('Topic', { exact: true }).fill('https://ntfy.example.com/')
+  await panel.getByLabel('When a transfer fails').click()
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(panel.getByRole('alert')).toHaveText('Not saved: https://ntfy.example.com/ names no topic')
+  expect((await setting(request, ntfy, 'url')).isSet).toBe(false)
+  expect((await setting(request, ntfy, 'failed')).isSet).toBe(false)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/ntfy-refused.png`, fullPage: true })
+
+  // A test goes with what's typed, unsaved, to where nothing answers here
+  await panel.getByLabel('Topic', { exact: true }).fill('http://127.0.0.1:9/naqel-e2e')
+  await send.click()
+  await expect(toastDescription(page, "Failed: ntfy couldn't be reached")).toBeVisible()
+  expect((await setting(request, ntfy, 'url')).isSet).toBe(false)
+})
+
+test("a webhook's test is sent from its dialog with what is typed and its saved secrets", async ({ page }) => {
+  await openSettings(page, 'Naqel.Plugin.Webhook')
+  await page.getByTestId('entries-webhook').getByRole('button', { name: 'Add Webhook' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add Webhook' })
+  const send = dialog.getByRole('button', { name: 'Send a test notification' })
+  // Checked as when it's added
+  await send.click()
+  await expect(dialog.getByText('Enter a value.')).toBeVisible()
+  await dialog.getByLabel('URL').fill('ftp://hooks.example.com/naqel')
+  await send.click()
+  await expect(toastDescription(page, "Failed: ftp://hooks.example.com/naqel isn't an http or https URL")).toBeVisible()
+  await dialog.getByLabel('URL').fill('http://127.0.0.1:9/naqel-e2e')
+  await send.click()
+  await expect(toastDescription(page, "Failed: The webhook couldn't be reached")).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/webhook-test.png`, fullPage: true })
+  // Nothing was added
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByTestId('entries-webhook').getByText('None added yet.')).toBeVisible()
 })

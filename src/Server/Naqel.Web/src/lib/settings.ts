@@ -76,3 +76,31 @@ export function shownDrafts<T extends SettingDraft>(drafts: readonly T[]): T[] {
 export function valuesOf(drafts: SettingDraft[]): Record<string, string> {
   return Object.fromEntries(shownDrafts(drafts).flatMap((draft) => (resultOf(draft) === null ? [] : [[draft.definition.key, resultOf(draft)!]])))
 }
+
+/**
+ * The settings typed, by key, as an action on a plugin's own settings takes them, saved or not: each with what's typed,
+ * empty for its default, and a secret only when something's typed, so one not typed again is as it's kept.
+ */
+export function typedValues(drafts: SettingDraft[]): Record<string, string> {
+  return Object.fromEntries(
+    drafts.flatMap((draft) => (draft.definition.kind === 'Secret' && draft.value === '' ? [] : [[draft.definition.key, resultOf(draft) ?? '']])),
+  )
+}
+
+/**
+ * The setting as it is once a value was saved, the value it was sent or null for its default, so it counts as changed
+ * again only when what's typed differs from that: a secret is set, and empty again, once one was sent.
+ */
+export function savedDraft(draft: SettingDraft, sent: string | null): SettingDraft {
+  // Typed again since it was sent, it stays as it's typed, and changed
+  const untouched = draft.definition.kind === 'Secret' ? draft.value === (sent ?? '') : resultOf(draft) === sent
+  if (draft.definition.kind === 'Secret') {
+    return { ...draft, value: untouched ? '' : draft.value, isSet: draft.isSet || sent !== null }
+  }
+  return { ...draft, value: untouched ? (sent ?? draft.definition.default ?? '') : draft.value, original: sent, isSet: sent !== null }
+}
+
+/** The changes to save, by key: each setting that changed, with its value, or null for its default. */
+export function changesOf(drafts: SettingDraft[]): Record<string, string | null> {
+  return Object.fromEntries(drafts.filter(isChanged).map((draft) => [draft.definition.key, resultOf(draft)]))
+}

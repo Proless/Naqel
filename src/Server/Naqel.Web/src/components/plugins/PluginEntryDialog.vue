@@ -4,16 +4,18 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
-import type { EntryKind, PluginEntry } from '../../lib/plugins'
+import { entryActions, type EntryKind, type PluginAction, type PluginEntry, type PluginInfo } from '../../lib/plugins'
 import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { usePlugins } from '../../stores/plugins'
+import { usePluginAction } from '../../composables/usePluginAction'
 import { translatePlugin, translateSetting } from '../../i18n/plugins'
 
 // Adds an entry to a plugin's list, such as a webhook, or changes one: a name and the kind's settings, those that apply
 // with what's chosen, such as a token only for a bearer token. A secret is never shown; left empty, it's kept.
-// Checked on leaving a field and on saving, then by the server and the plugin.
+// Checked on leaving a field and on saving, then by the server and the plugin. The kind's actions, such as a webhook's
+// test, run with what's typed, the entry's secrets where none is typed.
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ pluginId: string; kind: EntryKind; entry: PluginEntry | null }>()
+const props = defineProps<{ plugin: PluginInfo; kind: EntryKind; entry: PluginEntry | null }>()
 const emit = defineEmits<{ saved: [entry: PluginEntry] }>()
 const plugins = usePlugins()
 const toast = useToast()
@@ -24,7 +26,10 @@ const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
 const saving = ref(false)
 const shown = computed(() => shownDrafts(drafts.value))
-const kindTitle = computed(() => translatePlugin(props.pluginId, `entryKinds.${props.kind.kind}.title`, props.kind.title))
+const pluginId = computed(() => props.plugin.id)
+const kindActions = computed(() => entryActions(props.plugin, props.kind.kind))
+const actions = usePluginAction()
+const kindTitle = computed(() => translatePlugin(pluginId.value, `entryKinds.${props.kind.kind}.title`, props.kind.title))
 
 watch(open, (isOpen) => {
   if (!isOpen) return
@@ -32,7 +37,7 @@ watch(open, (isOpen) => {
   name.value = entry?.name ?? ''
   errors.value = { settings: {} }
   drafts.value = props.kind.settings.map((definition) => {
-    const translated = translateSetting(definition, props.pluginId, `entryKinds.${props.kind.kind}.settings`)
+    const translated = translateSetting(definition, pluginId.value, `entryKinds.${props.kind.kind}.settings`)
     if (!entry) return draftOf(translated)
     return definition.kind === 'Secret'
       ? draftOf(translated, null, entry.secrets.includes(definition.key))
@@ -64,8 +69,8 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     const saved = props.entry
-      ? await plugins.updateEntry(props.pluginId, props.entry.id, name.value.trim(), valuesOf(drafts.value))
-      : await plugins.addEntry(props.pluginId, props.kind.kind, name.value.trim(), valuesOf(drafts.value))
+      ? await plugins.updateEntry(pluginId.value, props.entry.id, name.value.trim(), valuesOf(drafts.value))
+      : await plugins.addEntry(pluginId.value, props.kind.kind, name.value.trim(), valuesOf(drafts.value))
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t(props.entry ? 'plugins.entries.saved' : 'plugins.entries.added', { name: saved.name }) })
     open.value = false
     emit('saved', saved)
@@ -74,6 +79,12 @@ async function save(): Promise<void> {
   } finally {
     saving.value = false
   }
+}
+
+async function run(action: PluginAction): Promise<void> {
+  errors.value.form = null
+  if (!shown.value.map(checkSetting).every(Boolean)) return
+  await actions.run(pluginId.value, action, valuesOf(drafts.value), props.entry?.id ?? null)
 }
 </script>
 
@@ -101,6 +112,17 @@ async function save(): Promise<void> {
     </template>
     <template #footer>
       <div class="form__actions">
+        <AppButton
+          v-for="action in kindActions"
+          :key="action.key"
+          kind="quiet"
+          icon="i-lucide-play"
+          class="form__run"
+          :loading="actions.running.value === action.key"
+          @click="run(action)"
+        >
+          {{ actions.titleOf(pluginId, action) }}
+        </AppButton>
         <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
         <AppButton type="submit" form="plugin-entry" :icon="entry ? undefined : 'i-lucide-plus'" :loading="saving">
           {{ entry ? t('plugins.entries.save') : t('plugins.entries.add') }}
@@ -124,5 +146,8 @@ async function save(): Promise<void> {
   justify-content: flex-end;
   gap: var(--space-2);
   width: 100%;
+}
+.form__run {
+  margin-inline-end: auto;
 }
 </style>

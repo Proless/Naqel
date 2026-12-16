@@ -737,6 +737,9 @@
       "inUse": "{name} wird von {count, plural, one {einer laufenden Übertragung} other {# laufenden Übertragungen}} verwendet ({links}). Pausieren Sie sie oder warten Sie, bis sie fertig sind, und versuchen Sie es dann erneut.",
       "noEntryKind": "Das Plugin {id} führt keine Liste von {kind}",
       "noEntry": "{entry} ist in keiner Liste des Plugins {id}",
+      "settingsRefused": "Nicht gespeichert: {reason}",
+      "noAction": "Das Plugin {id} hat keine Aktion {action}",
+      "actionFailed": "Fehlgeschlagen: {reason}",
       "entryName": "Geben Sie einen Namen ein",
       "entryRefused": "Nicht gespeichert: {reason}"
     },

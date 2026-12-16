@@ -44,6 +44,40 @@ public sealed class LoadedPlugin
     public IReadOnlyList<SettingDefinition> SettingDefinitions => ((PluginSettings)Settings).Definitions;
 
     /// <summary>
+    /// The groups its settings are shown in, in the order it added them.
+    /// </summary>
+    public IReadOnlyList<SettingGroup> SettingGroups => ((PluginSettings)Settings).Groups;
+
+    /// <summary>
+    /// Every setting's value as it would be with <paramref name="changes"/>, by key: a value, or <c>null</c> for the
+    /// default; those not changed as they're set, or their defaults.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> SettingValuesWith(IReadOnlyDictionary<string, string?> changes) => ((PluginSettings)Settings).With(changes);
+
+    /// <summary>
+    /// Has the plugin check its settings' values together, as they'd be kept, before they are.
+    /// </summary>
+    /// <exception cref="ArgumentException">The plugin refuses them, and says why</exception>
+    public void CheckSettings(IReadOnlyDictionary<string, string> values) => ((PluginSettings)Settings).Check(values);
+
+    /// <summary>
+    /// What the user can have it do from its settings and its entries'.
+    /// </summary>
+    public IReadOnlyList<PluginAction> Actions => Registrations.Actions;
+
+    /// <summary>
+    /// Runs one of its <see cref="Actions"/> with these values, and answers what happened, in Naqel's language.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">It has no such action</exception>
+    /// <exception cref="Exception">The action failed, and says why</exception>
+    public Task<string> RunActionAsync(PluginAction action, IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        var run = Registrations.ActionList.FirstOrDefault(known => known.Action == action).Run ?? throw new KeyNotFoundException($"No action {action.Key}");
+        return run(values, cancellationToken);
+    }
+
+    /// <summary>
     /// The entries the user added to its lists, as it reads them.
     /// </summary>
     public IPluginEntries Entries { get; }

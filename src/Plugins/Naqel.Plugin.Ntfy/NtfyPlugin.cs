@@ -4,7 +4,8 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.Ntfy;
 
 /// <summary>
-/// ntfy for the Naqel app: a notification to an ntfy topic when a transfer completes or fails, in Naqel's language.
+/// ntfy for the Naqel app: a notification to an ntfy topic when a transfer completes or fails, in Naqel's language, and
+/// a test notification from its settings. A topic that isn't one is refused before it's kept.
 /// </summary>
 public sealed class NtfyPlugin : INaqelPlugin
 {
@@ -29,7 +30,18 @@ public sealed class NtfyPlugin : INaqelPlugin
             },
             new SettingDefinition(TokenSetting, "Access token", SettingKind.Secret) { Description = "Only for a topic that needs one." },
             .. TransferNotification.WhenSettings()
-        ]);
-        registry.AddObserver(new NtfyNotifier(Client, context.Settings, context.Localizer));
+        ], values => Check(values, context.Localizer));
+        var notifier = new NtfyNotifier(Client, context.Settings, context.Localizer);
+        registry.AddObserver(notifier);
+        registry.AddAction(new PluginAction(TransferNotification.TestAction, "Send a test notification"), notifier.SendTestAsync);
+    }
+
+    // The topic's URL, where there's one, before it's kept, so it isn't one nothing can ever be sent to
+    private static void Check(IReadOnlyDictionary<string, string> values, IPluginLocalizer localizer)
+    {
+        if (TransferNotification.UrlOf(key => values.GetValueOrDefault(key), localizer) is { } url)
+        {
+            NtfyNotifier.TopicOf(url, localizer);
+        }
     }
 }

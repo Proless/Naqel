@@ -22,6 +22,16 @@
       "description": "Peers im lokalen Netzwerk finden."
     }
   },
+  "settingGroups": {
+    "seeding": {
+      "title": "Teilen",
+      "description": "Was ein Torrent tut, nachdem er heruntergeladen ist."
+    },
+    "network": {
+      "title": "Netzwerk",
+      "description": "Wie Peers gefunden werden und Naqel erreichen."
+    }
+  },
   "facts": {
     "port": { "title": "Port" },
     "dht": { "title": "DHT-Knoten", "values": { "Off": "Aus" } },

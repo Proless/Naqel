@@ -3,19 +3,20 @@ import { useI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
 import PluginEntryDialog from './PluginEntryDialog.vue'
-import { entrySummary, type EntryKind, type PluginEntry } from '../../lib/plugins'
+import { entrySummary, type EntryKind, type PluginEntry, type PluginInfo } from '../../lib/plugins'
 import { usePlugins } from '../../stores/plugins'
 import { translatePlugin } from '../../i18n/plugins'
 
 // A plugin's list of one kind of entry, such as its webhooks, in a section of its settings page, which titles it: each
 // by its name and its first setting, such as the URL, to edit or remove, and a button to add one. The page lists them
 // again after each change. Parts: part-entries, part-entry.
-const props = defineProps<{ pluginId: string; kind: EntryKind; entries: PluginEntry[] }>()
+const props = defineProps<{ plugin: PluginInfo; kind: EntryKind; entries: PluginEntry[] }>()
+const pluginId = computed(() => props.plugin.id)
 const emit = defineEmits<{ changed: [] }>()
 const plugins = usePlugins()
 const { t } = useI18n()
 
-const title = computed(() => translatePlugin(props.pluginId, `entryKinds.${props.kind.kind}.title`, props.kind.title))
+const title = computed(() => translatePlugin(pluginId.value, `entryKinds.${props.kind.kind}.title`, props.kind.title))
 
 const editing = ref<PluginEntry | null>(null)
 const dialogOpen = ref(false)
@@ -31,7 +32,7 @@ function askRemove(entry: PluginEntry): void {
   removeOpen.value = true
 }
 async function remove(): Promise<void> {
-  await plugins.removeEntry(props.pluginId, removing.value!.id)
+  await plugins.removeEntry(pluginId.value, removing.value!.id)
   emit('changed')
 }
 </script>
@@ -51,7 +52,7 @@ async function remove(): Promise<void> {
     <p v-else class="entries__none">{{ t('plugins.entries.none') }}</p>
     <AppButton kind="secondary" icon="i-lucide-plus" class="self-start" @click="edit(null)">{{ t('plugins.entries.addTitle', { kind: title }) }}</AppButton>
 
-    <PluginEntryDialog v-model:open="dialogOpen" :plugin-id="pluginId" :kind="kind" :entry="editing" @saved="emit('changed')" />
+    <PluginEntryDialog v-model:open="dialogOpen" :plugin="plugin" :kind="kind" :entry="editing" @saved="emit('changed')" />
     <ConfirmDialog
       v-model:open="removeOpen"
       :title="t('plugins.entries.removeTitle', { name: removing?.name })"

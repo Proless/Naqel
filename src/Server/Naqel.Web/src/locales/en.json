@@ -737,6 +737,9 @@
       "inUse": "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again.",
       "noEntryKind": "Plugin {id} keeps no list of {kind}",
       "noEntry": "{entry} isn't in the lists of plugin {id}",
+      "settingsRefused": "Not saved: {reason}",
+      "noAction": "Plugin {id} has no action {action}",
+      "actionFailed": "Failed: {reason}",
       "entryName": "Enter a name",
       "entryRefused": "Not saved: {reason}"
     },

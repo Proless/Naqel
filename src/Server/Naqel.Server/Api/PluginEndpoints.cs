@@ -46,9 +46,13 @@ internal static class PluginEndpoints
         plugins.MapGet("/{pluginId}/settings", (string pluginId, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.GetSettingsAsync(pluginId, cancellationToken))
             .WithName("GetPluginSettings").WithSummary("A plugin's settings with their values; secret values aren't returned.");
 
-        plugins.MapPut("/{pluginId}/settings/{key}", (string pluginId, string key, SettingRequest setting, INaqel naqel, CancellationToken cancellationToken) =>
-            Endpoints.Done(naqel.Plugins.SetSettingAsync(pluginId, key, setting.Value, cancellationToken)))
-            .WithName("SetPluginSetting").WithSummary("Sets one of a plugin's settings; a null value returns it to its default.");
+        plugins.MapPut("/{pluginId}/settings", (string pluginId, Dictionary<string, string?> values, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Plugins.SetSettingsAsync(pluginId, values, cancellationToken)))
+            .WithName("SetPluginSettings").WithSummary("Changes some of a plugin's settings together, by key; a null value returns one to its default, and those not given stay as they are. The plugin checks them all before any is kept.");
+
+        plugins.MapPost("/{pluginId}/actions/{action}", (string pluginId, string action, RunPluginActionRequest request, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Plugins.RunActionAsync(pluginId, action, request, cancellationToken))
+            .WithName("RunPluginAction").WithSummary("Runs one of a plugin's actions, such as sending a test notification, with the values typed, saved or not, and says what happened.");
 
         plugins.MapGet("/{pluginId}/entries", (string pluginId, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.ListEntriesAsync(pluginId, cancellationToken))
             .WithName("ListPluginEntries").WithSummary("A plugin's entries, of each kind it keeps a list of, such as webhooks, in the order they were added; secret values aren't returned, only which are set.");
@@ -69,9 +73,3 @@ internal static class PluginEndpoints
             .WithName("RemovePluginEntry").WithSummary("Removes an entry from a plugin's list.");
     }
 }
-
-/// <summary>
-/// A setting's new value.
-/// </summary>
-/// <param name="Value">The value, or <c>null</c> for the setting's default</param>
-internal sealed record SettingRequest(string? Value);
