@@ -737,6 +737,9 @@
       "inUse": "{name} مستخدَمة في {count, plural, one {عملية نقل جارية} two {عمليتي نقل جاريتين} few {# عمليات نقل جارية} many {# عملية نقل جارية} other {# عملية نقل جارية}} ({links}). أوقفها مؤقتًا أو انتظر حتى تنتهي، ثم حاول مجددًا.",
       "noEntryKind": "لا تحتفظ الإضافة {id} بقائمة من {kind}",
       "noEntry": "{entry} ليس في قوائم الإضافة {id}",
+      "settingsRefused": "لم تُحفظ: {reason}",
+      "noAction": "ليس للإضافة {id} إجراء {action}",
+      "actionFailed": "تعذّر: {reason}",
       "entryName": "أدخل اسمًا",
       "entryRefused": "لم يُحفظ: {reason}"
     },

@@ -41,7 +41,25 @@ public sealed class NtfyPluginTests : IDisposable
         Assert.Equal(SettingKind.Secret, plugin.SettingDefinitions[1].Kind);
         Assert.Equal(["true", "true"], plugin.SettingDefinitions.Skip(2).Select(setting => setting.Default));
         Assert.Single(plugin.Registrations.Observers);
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages);
+        HasATestAndChecksItsUrl(plugin);
+        Assert.Equal("https://ntfy.sh/ names no topic",
+            Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { ["url"] = "https://ntfy.sh/" })).Message);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. UrlMessages, ("noTopic", "{url} names no topic")]);
+    }
+
+    [Fact]
+    public async Task A_test_notification_is_published_with_the_settings_typed_and_needs_a_topic()
+    {
+        _settings["url"] = "https://kept.example.com/kept";
+
+        var sent = await Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://ntfy.sh/downloads", ["token"] = "tk_typed" }, Token);
+
+        var request = Assert.Single(_services.Requests);
+        Assert.Equal(("https://ntfy.sh/", "Bearer tk_typed", "downloads"), (request.Uri.AbsoluteUri, request.Authorization, request.Body.GetProperty("topic").GetString()));
+        Assert.Equal(("Test from Naqel", "Notifications of your transfers arrive here."), (request.Body.GetProperty("title").GetString(), request.Body.GetProperty("message").GetString()));
+        Assert.Equal("Test notification sent", sent);
+        Assert.Equal("Enter where to send notifications first.",
+            (await Assert.ThrowsAsync<ArgumentException>(() => Notifier().SendTestAsync(new Dictionary<string, string>(), Token))).Message);
     }
 
     [Fact]

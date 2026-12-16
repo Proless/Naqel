@@ -242,21 +242,25 @@ public sealed class PluginHost
         Current.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Changes a plugin's setting, keeping it in the settings store; the plugin hears of it through
-    /// <see cref="IPluginSettings.Changed"/>.
+    /// Changes some of a plugin's settings, each to a value or to its default with <c>null</c>, keeping them in the
+    /// settings store; the plugin hears of each through <see cref="IPluginSettings.Changed"/> once all are kept.
     /// </summary>
-    public async Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default)
+    public async Task SetSettingsAsync(string pluginId, IReadOnlyDictionary<string, string?> changes, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(pluginId);
-        ArgumentException.ThrowIfNullOrEmpty(key);
+        ArgumentNullException.ThrowIfNull(changes);
         PluginSettings? settings;
         lock (_lock)
         {
             _settings.TryGetValue(pluginId, out settings);
         }
-        var secret = settings?.Definitions.FirstOrDefault(definition => definition.Key == key)?.Kind == SettingKind.Secret;
-        await _options.Settings.SetAsync(pluginId, key, value, secret, cancellationToken).ConfigureAwait(false);
-        settings?.Set(key, value);
+        var definitions = settings?.Definitions ?? [];
+        foreach (var (key, value) in changes)
+        {
+            var secret = definitions.FirstOrDefault(definition => definition.Key == key)?.Kind == SettingKind.Secret;
+            await _options.Settings.SetAsync(pluginId, key, value, secret, cancellationToken).ConfigureAwait(false);
+        }
+        settings?.Set(changes);
     }
 
     /// <summary>

@@ -80,7 +80,11 @@ test.describe('the settings pages', () => {
     await expect(menu(page).getByRole('link', { name: 'BitTorrent' })).toHaveAttribute('aria-current', 'page')
     const settings = page.getByTestId('plugin-settings')
     await expect(settings.getByRole('heading', { name: 'BitTorrent' })).toBeVisible()
-    await expect(settings.getByLabel('Seeding ratio')).toBeVisible()
+    // Its settings in its groups' sections, saved together at the end of the last
+    await expect(settings.getByRole('region', { name: 'Seeding' }).getByLabel('Seeding ratio')).toBeVisible()
+    await expect(settings.getByRole('region', { name: 'Network' }).getByLabel('Port', { exact: true })).toBeVisible()
+    await expect(settings.getByRole('region', { name: 'Network' }).getByRole('button', { name: 'Save settings' })).toBeVisible()
+    await expect(settings.getByRole('region', { name: 'BitTorrent' }).getByRole('button', { name: 'Save settings' })).toHaveCount(0)
     // On a wide screen the menu has them, so Plugins' page doesn't list them again
     await menu(page).getByRole('link', { name: 'Plugins' }).click()
     await expect(page.getByRole('region', { name: 'Plugin sources' })).toBeVisible()

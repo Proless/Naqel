@@ -54,6 +54,32 @@ public interface IPluginRegistry
     void AddSettings(IReadOnlyList<SettingDefinition> settings);
 
     /// <summary>
+    /// Describes the plugin's settings, as <see cref="AddSettings(IReadOnlyList{SettingDefinition})"/> does, with a
+    /// check of their values together: whenever the user saves some, Naqel has the plugin check every setting's value
+    /// as it would be, with the defaults, before keeping any.
+    /// </summary>
+    /// <param name="settings">The settings</param>
+    /// <param name="check">Checks the values, by key, and throws an <see cref="ArgumentException"/> that says, in
+    /// Naqel's language, what's wrong, such as a URL that isn't one</param>
+    void AddSettings(IReadOnlyList<SettingDefinition> settings, Action<IReadOnlyDictionary<string, string>> check);
+
+    /// <summary>
+    /// Adds a group of the plugin's settings, which the UIs show as a section of its own, such as its network's.
+    /// </summary>
+    void AddSettingGroup(SettingGroup group);
+
+    /// <summary>
+    /// Adds something the user can have the plugin do from its settings, or from an entry's of one of its kinds of
+    /// entry, added before it (<see cref="PluginAction.EntryKind"/>), such as sending a test notification.
+    /// </summary>
+    /// <param name="action">The action</param>
+    /// <param name="run">Runs it with the values typed, saved or not, by key, with the defaults, a secret not typed again
+    /// as it's kept, and, for an entry's, only those that apply; it answers what happened, in Naqel's language, such as
+    /// <c>Sent</c>, or throws an exception that says what went wrong, an <see cref="ArgumentException"/> for values it
+    /// refuses</param>
+    void AddAction(PluginAction action, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> run);
+
+    /// <summary>
     /// Adds a kind of entry the user keeps a list of, such as webhooks, each with its own values for the kind's
     /// settings; both UIs list them with the plugin's settings, and the plugin reads them through
     /// <see cref="IPluginContext.Entries"/>.

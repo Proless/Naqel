@@ -66,11 +66,28 @@ public interface IPluginOperations
     Task<IReadOnlyList<SettingValue>> GetSettingsAsync(string pluginId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Changes a loaded plugin's setting, or resets it to its default with <c>null</c>.
+    /// Changes some of a loaded plugin's settings together, each to a value or to its default with <c>null</c>; those
+    /// not given stay as they are. The plugin checks every setting's value as it would be before any is kept.
     /// </summary>
-    /// <exception cref="NaqelException">The plugin has no such setting, or the value isn't valid for it
-    /// (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
-    Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default);
+    /// <param name="pluginId">The plugin's id</param>
+    /// <param name="values">The settings to change, by key</param>
+    /// <param name="cancellationToken">Stops the change</param>
+    /// <exception cref="NaqelException">The plugin isn't loaded (<see cref="NaqelErrorCode.NotFound"/>); it has no such
+    /// setting, a value isn't valid for it, or the plugin refuses the values (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task SetSettingsAsync(string pluginId, IReadOnlyDictionary<string, string?> values, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs one of a loaded plugin's actions (<see cref="PluginInfo.Actions"/>), such as sending a test notification,
+    /// with the values typed, saved or not, and answers what happened.
+    /// </summary>
+    /// <param name="pluginId">The plugin's id</param>
+    /// <param name="action">The action's key</param>
+    /// <param name="request">The values to run it with, and for an action on an entry, its kind and which entry</param>
+    /// <param name="cancellationToken">Stops it</param>
+    /// <exception cref="NaqelException">The plugin isn't loaded, or has no such action or entry
+    /// (<see cref="NaqelErrorCode.NotFound"/>); a value isn't valid, or the plugin refuses them
+    /// (<see cref="NaqelErrorCode.InvalidArgument"/>); it failed, which the message says (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<PluginActionResult> RunActionAsync(string pluginId, string action, RunPluginActionRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// A loaded plugin's entries, of each kind it keeps a list of (<see cref="PluginInfo.EntryKinds"/>), in the order
@@ -154,7 +171,18 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     public IReadOnlyList<EntryKind> EntryKinds { get; init; } = [];
 
     /// <summary>
-    /// Whether a loaded plugin has settings or lists of its own, for the UIs to give it a page in the settings.
+    /// The groups a loaded plugin's settings are shown in, each a section of its own, in order.
+    /// </summary>
+    public IReadOnlyList<SettingGroup> SettingGroups { get; init; } = [];
+
+    /// <summary>
+    /// What the user can have a loaded plugin do from its settings and its entries', such as sending a test
+    /// notification, which <c>RunActionAsync</c> runs.
+    /// </summary>
+    public IReadOnlyList<PluginAction> Actions { get; init; } = [];
+
+    /// <summary>
+    /// Whether a loaded plugin has settings, lists or actions of its own, for the UIs to give it a page in the settings.
     /// </summary>
     public bool HasSettings { get; init; }
 }
@@ -247,3 +275,33 @@ public sealed record UpdatePluginEntryRequest(string Name)
     /// empty has none.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }
+
+/// <summary>
+/// What to run one of a plugin's actions with.
+/// </summary>
+public sealed record RunPluginActionRequest
+{
+    /// <summary>
+    /// The values typed, by key, saved or not: the plugin's settings for an action on them, or an entry's for one on
+    /// its kind of entry. A setting not given is as it's kept, a secret too, and one given as empty has none.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// For an action on a kind of entry, the entry whose kept secrets count where they aren't typed again, or <c>null</c>
+    /// for one not added yet.
+    /// </summary>
+    public string? EntryId { get; init; }
+
+    /// <summary>
+    /// For an action on a kind of entry, the kind (<see cref="PluginAction.EntryKind"/>), or <c>null</c> for one on the
+    /// plugin's own settings.
+    /// </summary>
+    public string? EntryKind { get; init; }
+}
+
+/// <summary>
+/// What one of a plugin's actions did.
+/// </summary>
+/// <param name="Message">What happened, in Naqel's language, such as <c>Sent</c></param>
+public sealed record PluginActionResult(string Message);

@@ -41,6 +41,11 @@
         "failed": {
           "title": "Wenn eine Übertragung fehlschlägt"
         }
+      },
+      "actions": {
+        "test": {
+          "title": "Testbenachrichtigung senden"
+        }
       }
     }
   },
@@ -53,6 +58,11 @@
       "message": "{name}: {reason}"
     },
     "notAUrl": "{url} ist keine http- oder https-URL",
-    "notAHeader": "{header} kann kein Header der Anfrage sein"
+    "notAHeader": "{header} kann kein Header der Anfrage sein",
+    "test": {
+      "title": "Test von Naqel",
+      "message": "Benachrichtigungen zu Ihren Übertragungen kommen hier an.",
+      "sent": "Testbenachrichtigung gesendet"
+    }
   }
 }

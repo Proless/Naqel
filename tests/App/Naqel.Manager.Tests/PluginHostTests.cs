@@ -178,19 +178,58 @@ public sealed class PluginHostTests : IAsyncDisposable
         var manager = await StartAsync(set, host);
         var first = await manager.AddAsync(new Uri("greeting:first"), Output, cancellationToken: Token);
         await CompletedAsync(manager, first.Id);
-        await host.SetSettingAsync("Naqel.TestPlugin", "greeting", "hey", Token);
+        await host.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = "hey" }, Token);
         var second = await manager.AddAsync(new Uri("greeting:second"), Output, cancellationToken: Token);
         await CompletedAsync(manager, second.Id);
 
-        await host.SetSettingAsync("Naqel.TestPlugin", "token", "t0ken", Token);
+        // Changed together, it hears of each once all are kept
+        var seen = new List<string?>();
+        plugin.Settings.Changed += _ => seen.Add(plugin.Settings.GetValue("fail"));
+        await host.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["token"] = "t0ken", ["fail"] = "true" }, Token);
 
         Assert.Equal(["greeting", "fail", "token"], plugin.SettingDefinitions.Select(definition => definition.Key));
         Assert.Equal("hi", File.ReadAllText(Path.Combine(_temp, "out", "first.txt")));
         Assert.Equal("hey", File.ReadAllText(Path.Combine(_temp, "out", "second.txt")));
-        Assert.Equal(["greeting", "token"], changed);
+        Assert.Equal(["greeting", "token", "fail"], changed);
+        Assert.Equal(["true", "true"], seen);
         Assert.Equal("hey", (await settings.GetAllAsync("Naqel.TestPlugin", Token))["greeting"]);
         // The store hears which values are secret, so it can keep them encrypted
-        Assert.Equal([("greeting", false), ("greeting", false), ("token", true)], settings.Kept);
+        Assert.Equal([("greeting", false), ("greeting", false), ("token", true), ("fail", false)], settings.Kept);
+    }
+
+    [Fact]
+    public async Task A_plugins_groups_and_actions_are_its_own_and_an_entrys_action_needs_its_kind()
+    {
+        var host = Host();
+        host.AddBuiltIn("naqel.grouped", registry =>
+        {
+            registry.AddSettingGroup(new SettingGroup("network", "Network"));
+            registry.AddAction(new PluginAction("test", "Test"), (_, _) => Task.FromResult("Tested"));
+        });
+        var set = await host.LoadAsync(Token);
+        var plugin = Assert.Single(set.Plugins);
+        Assert.Equal(["network"], plugin.SettingGroups.Select(group => group.Key));
+        Assert.Equal("Tested", await plugin.RunActionAsync(Assert.Single(plugin.Actions), new Dictionary<string, string>(), Token));
+
+        foreach (var register in new Action<IPluginRegistry>[]
+        {
+            registry => registry.AddAction(new PluginAction("test", "Test") { EntryKind = "webhook" }, (_, _) => Task.FromResult("")),
+            registry =>
+            {
+                registry.AddSettingGroup(new SettingGroup("network", "Network"));
+                registry.AddSettingGroup(new SettingGroup("network", "Again"));
+            },
+            registry =>
+            {
+                registry.AddAction(new PluginAction("test", "Test"), (_, _) => Task.FromResult(""));
+                registry.AddAction(new PluginAction("test", "Again"), (_, _) => Task.FromResult(""));
+            },
+        })
+        {
+            var refusing = Host();
+            refusing.AddBuiltIn("naqel.refused", register);
+            await Assert.ThrowsAsync<ArgumentException>(() => refusing.LoadAsync(Token));
+        }
     }
 
     private sealed class RecordingSettingsStore : ISettingsStore

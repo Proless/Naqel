@@ -24,6 +24,13 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
         return header.Length > 0 && request.Headers.TryAddWithoutValidation(header, "");
     }
 
+    /// <summary>That <paramref name="header"/> can't be sent, in Naqel's language.</summary>
+    public static string NotAHeader(string header, IPluginLocalizer localizer)
+    {
+        ArgumentNullException.ThrowIfNull(localizer);
+        return localizer.Format("notAHeader", "{header} can't be a header of the request", new Dictionary<string, object?> { ["header"] = header });
+    }
+
     /// <inheritdoc />
     /// <exception cref="HttpRequestException">One or more webhooks couldn't be reached or didn't take it; the others
     /// got it</exception>
@@ -42,18 +49,37 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
         }
     }
 
+    /// <summary>
+    /// Sends a test notification to a webhook with <paramref name="values"/>, its settings as they're typed, saved or
+    /// not, and says so, in Naqel's language. Its JSON's <c>event</c> is <c>test</c>, and <c>webhook</c> and
+    /// <c>transfer</c> are <c>null</c>.
+    /// </summary>
+    /// <exception cref="ArgumentException">Its URL or header isn't one</exception>
+    /// <exception cref="HttpRequestException">It couldn't be reached, or didn't take it</exception>
+    public async Task<string> SendTestAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        var (title, message) = TransferNotification.Test(localizer);
+        var payload = new JsonObject
+        {
+            ["event"] = TransferNotification.TestAction,
+            ["title"] = title,
+            ["message"] = message,
+            ["time"] = DateTimeOffset.UtcNow,
+            ["webhook"] = null,
+            ["transfer"] = null
+        };
+        await PostAsync(key => values.GetValueOrDefault(key), "The webhook", payload, TransferNotification.TestAction, cancellationToken).ConfigureAwait(false);
+        return TransferNotification.Sent(localizer);
+    }
+
     // Why it failed, or null when it was sent
     private async Task<string?> SendAsync(PluginEntry webhook, TransferNotification notification, CancellationToken cancellationToken)
     {
         var service = $"The webhook {webhook.Name}";
         try
         {
-            var url = TransferNotification.UrlOf(webhook.GetValue) ?? throw new ArgumentException("It has no URL");
-            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = TransferNotification.JsonOf(Payload(webhook, notification)) };
-            request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Naqel", environment.Version));
-            request.Headers.Add("X-Naqel-Event", notification.Completed ? "completed" : "failed");
-            SignIn(request, webhook);
-            await TransferNotification.SendAsync(client, service, request, cancellationToken).ConfigureAwait(false);
+            await PostAsync(webhook.GetValue, service, Payload(webhook, notification), notification.Completed ? "completed" : "failed", cancellationToken).ConfigureAwait(false);
             return null;
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
@@ -64,6 +90,16 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
         {
             return ex.Message;
         }
+    }
+
+    private async Task PostAsync(Func<string, string?> setting, string service, JsonObject payload, string kind, CancellationToken cancellationToken)
+    {
+        var url = TransferNotification.UrlOf(setting, localizer) ?? throw new ArgumentException("It has no URL");
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = TransferNotification.JsonOf(payload) };
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Naqel", environment.Version));
+        request.Headers.Add("X-Naqel-Event", kind);
+        SignIn(request, setting, localizer);
+        await TransferNotification.SendAsync(client, service, request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -92,24 +128,24 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
         };
     }
 
-    private static void SignIn(HttpRequestMessage request, PluginEntry webhook)
+    private static void SignIn(HttpRequestMessage request, Func<string, string?> webhook, IPluginLocalizer localizer)
     {
-        switch (webhook.GetValue(WebhookPlugin.AuthenticationSetting))
+        switch (webhook(WebhookPlugin.AuthenticationSetting))
         {
             case "bearer":
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", webhook.GetValue(WebhookPlugin.TokenSetting) ?? "");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", webhook(WebhookPlugin.TokenSetting) ?? "");
                 break;
             case "basic":
-                var credentials = $"{webhook.GetValue(WebhookPlugin.UserSetting)}:{webhook.GetValue(WebhookPlugin.PasswordSetting)}";
+                var credentials = $"{webhook(WebhookPlugin.UserSetting)}:{webhook(WebhookPlugin.PasswordSetting)}";
                 request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials)));
                 break;
             case "header":
-                var header = webhook.GetValue(WebhookPlugin.HeaderSetting) ?? "";
+                var header = webhook(WebhookPlugin.HeaderSetting)?.Trim() ?? "";
                 if (!CanSend(header))
                 {
-                    throw new ArgumentException($"{header} can't be a header of the request");
+                    throw new ArgumentException(NotAHeader(header, localizer));
                 }
-                request.Headers.Add(header, webhook.GetValue(WebhookPlugin.HeaderValueSetting) ?? "");
+                request.Headers.Add(header, webhook(WebhookPlugin.HeaderValueSetting) ?? "");
                 break;
         }
     }

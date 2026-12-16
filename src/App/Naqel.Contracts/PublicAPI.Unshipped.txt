@@ -57,3 +57,36 @@ Naqel.Contracts.PluginEntryInfo.Secrets.init -> void
 Naqel.Contracts.UpdatePluginEntryRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Contracts.PluginEntryInfo.Settings.init -> void
 Naqel.Contracts.UpdatePluginEntryRequest.Settings.init -> void
+Naqel.Contracts.RunPluginActionRequest
+override Naqel.Contracts.RunPluginActionRequest.ToString() -> string!
+static Naqel.Contracts.RunPluginActionRequest.operator !=(Naqel.Contracts.RunPluginActionRequest? left, Naqel.Contracts.RunPluginActionRequest? right) -> bool
+static Naqel.Contracts.RunPluginActionRequest.operator ==(Naqel.Contracts.RunPluginActionRequest? left, Naqel.Contracts.RunPluginActionRequest? right) -> bool
+override Naqel.Contracts.RunPluginActionRequest.GetHashCode() -> int
+override Naqel.Contracts.RunPluginActionRequest.Equals(object? obj) -> bool
+Naqel.Contracts.RunPluginActionRequest.Equals(Naqel.Contracts.RunPluginActionRequest? other) -> bool
+Naqel.Contracts.RunPluginActionRequest.<Clone>$() -> Naqel.Contracts.RunPluginActionRequest!
+Naqel.Contracts.RunPluginActionRequest.RunPluginActionRequest() -> void
+Naqel.Contracts.PluginActionResult.Message.get -> string!
+Naqel.Contracts.PluginActionResult.Message.init -> void
+Naqel.Contracts.PluginActionResult
+override Naqel.Contracts.PluginActionResult.ToString() -> string!
+static Naqel.Contracts.PluginActionResult.operator !=(Naqel.Contracts.PluginActionResult? left, Naqel.Contracts.PluginActionResult? right) -> bool
+static Naqel.Contracts.PluginActionResult.operator ==(Naqel.Contracts.PluginActionResult? left, Naqel.Contracts.PluginActionResult? right) -> bool
+override Naqel.Contracts.PluginActionResult.GetHashCode() -> int
+override Naqel.Contracts.PluginActionResult.Equals(object? obj) -> bool
+Naqel.Contracts.PluginActionResult.Equals(Naqel.Contracts.PluginActionResult? other) -> bool
+Naqel.Contracts.PluginActionResult.<Clone>$() -> Naqel.Contracts.PluginActionResult!
+Naqel.Contracts.PluginActionResult.Deconstruct(out string! Message) -> void
+Naqel.Contracts.IPluginOperations.SetSettingsAsync(string! pluginId, System.Collections.Generic.IReadOnlyDictionary<string!, string?>! values, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.PluginActionResult.PluginActionResult(string! Message) -> void
+Naqel.Contracts.IPluginOperations.RunActionAsync(string! pluginId, string! action, Naqel.Contracts.RunPluginActionRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.PluginActionResult!>!
+Naqel.Contracts.RunPluginActionRequest.Settings.init -> void
+Naqel.Contracts.RunPluginActionRequest.EntryId.get -> string?
+Naqel.Contracts.RunPluginActionRequest.EntryKind.get -> string?
+Naqel.Contracts.RunPluginActionRequest.EntryKind.init -> void
+Naqel.Contracts.RunPluginActionRequest.EntryId.init -> void
+Naqel.Contracts.RunPluginActionRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Contracts.PluginInfo.SettingGroups.init -> void
+Naqel.Contracts.PluginInfo.SettingGroups.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingGroup!>!
+Naqel.Contracts.PluginInfo.Actions.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginAction!>!
+Naqel.Contracts.PluginInfo.Actions.init -> void

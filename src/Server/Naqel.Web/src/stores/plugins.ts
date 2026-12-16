@@ -90,8 +90,17 @@ export const usePlugins = defineStore('plugins', () => {
     async settings(pluginId: string): Promise<SettingValue[]> {
       return dataOf(await api.GET('/api/v1/plugins/{pluginId}/settings', path(pluginId)))
     },
-    async setSetting(pluginId: string, key: string, value: string | null): Promise<void> {
-      await api.PUT('/api/v1/plugins/{pluginId}/settings/{key}', { params: { path: { pluginId, key } }, body: { value } })
+    /** Changes some of a plugin's settings together, each to a value or to its default with null; the plugin checks them all first. */
+    async setSettings(pluginId: string, values: Record<string, string | null>): Promise<void> {
+      await api.PUT('/api/v1/plugins/{pluginId}/settings', { ...path(pluginId), body: values })
+    },
+    /**
+     * Runs one of a plugin's actions, such as a test notification, with the values typed, and for an entry's, its kind
+     * and the entry, whose kept secrets count; it answers what happened, in Naqel's language.
+     */
+    async runAction(pluginId: string, action: string, settings: Record<string, string>, entry?: { kind: string; id: string | null }): Promise<string> {
+      const body = { settings, entryKind: entry?.kind ?? null, entryId: entry?.id ?? null }
+      return dataOf(await api.POST('/api/v1/plugins/{pluginId}/actions/{action}', { params: { path: { pluginId, action } }, body })).message
     },
     /** A plugin's entries, such as its webhooks, of every kind, in the order they were added; secrets only as set. */
     async entries(pluginId: string): Promise<PluginEntry[]> {

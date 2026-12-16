@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canSwitch, catalogQueryFor, entrySummary, packageAction, pluginBadge, restartNeeded, withSettingsPages, type EntryKind, type PluginInfo, type PluginPackage } from './plugins'
+import { canSwitch, catalogQueryFor, entryActions, entrySummary, packageAction, pluginBadge, restartNeeded, settingsSections, withSettingsPages, type EntryKind, type PluginAction, type PluginInfo, type PluginPackage } from './plugins'
 
 const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   id: 'Naqel.Plugin.Http',
@@ -16,6 +16,8 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   pendingRemoval: false,
   entryKinds: [],
   hasSettings: false,
+  settingGroups: [],
+  actions: [],
   ...more,
 })
 const found = (version: string, compatible = true): PluginPackage => ({
@@ -92,7 +94,7 @@ describe('what the catalog is searched for, for a link nothing handles', () => {
 })
 
 describe('what an entry of a plugin shows under its name', () => {
-  const setting = (key: string, kind: 'Text' | 'Secret') => ({ key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, shownWhen: null, required: false })
+  const setting = (key: string, kind: 'Text' | 'Secret') => ({ key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, shownWhen: null, required: false, group: null })
   const webhook: EntryKind = { kind: 'webhook', title: 'Webhook', description: null, settings: [setting('url', 'Text'), setting('token', 'Secret')] }
   const entry = (settings: Record<string, string>) => ({ id: 'e1', kind: 'webhook', name: 'Home', settings, secrets: [] })
 
@@ -100,5 +102,49 @@ describe('what an entry of a plugin shows under its name', () => {
     expect(entrySummary(webhook, entry({ url: 'https://hooks.example.com/' }))).toBe('https://hooks.example.com/')
     expect(entrySummary(webhook, entry({}))).toBeNull()
     expect(entrySummary({ ...webhook, settings: [setting('token', 'Secret')] }, entry({ token: 'never sent' }))).toBeNull()
+  })
+})
+
+describe('the sections of a plugin\'s settings page', () => {
+  const draft = (key: string, group: string | null = null) => ({ definition: { key, group } })
+  const action = (key: string, more: Partial<PluginAction> = {}): PluginAction => ({ key, title: key, description: null, entryKind: null, group: null, ...more })
+  const seeding = { key: 'seeding', title: 'Seeding', description: null }
+  const network = { key: 'network', title: 'Network', description: null }
+  const keys = (sections: ReturnType<typeof settingsSections<ReturnType<typeof draft>>>) =>
+    sections.map((section) => [section.group?.key ?? null, section.drafts.map((each) => each.definition.key), section.actions.map((each) => each.key)])
+
+  it('are first the settings in no group, then each group\'s in the order the plugin added them, each with its actions', () => {
+    const plugin_ = plugin({ settingGroups: [network, seeding], actions: [action('test'), action('probe', { group: 'network' })] })
+    expect(keys(settingsSections(plugin_, [draft('ratio', 'seeding'), draft('url'), draft('port', 'network')]))).toEqual([
+      [null, ['url'], ['test']],
+      ['network', ['port'], ['probe']],
+      ['seeding', ['ratio'], []],
+    ])
+  })
+
+  it('leave out a group with nothing in it, and put what names a group the plugin never added with those in none', () => {
+    const plugin_ = plugin({ settingGroups: [network, seeding], actions: [action('lost', { group: 'nowhere' })] })
+    expect(keys(settingsSections(plugin_, [draft('ratio', 'seeding'), draft('odd', 'nowhere')]))).toEqual([
+      [null, ['odd'], ['lost']],
+      ['seeding', ['ratio'], []],
+    ])
+  })
+
+  it('always start with the plugin\'s own, even empty, and never show an entry\'s action', () => {
+    const plugin_ = plugin({ settingGroups: [seeding], actions: [action('test', { entryKind: 'webhook' })] })
+    expect(keys(settingsSections(plugin_, [draft('ratio', 'seeding')]))).toEqual([
+      [null, [], []],
+      ['seeding', ['ratio'], []],
+    ])
+  })
+})
+
+describe('the actions on a kind of entry', () => {
+  it('are those the plugin has for that kind', () => {
+    const test: PluginAction = { key: 'test', title: 'Send a test', description: null, entryKind: 'webhook', group: null }
+    const own: PluginAction = { ...test, key: 'own', entryKind: null }
+    expect(entryActions(plugin({ actions: [own, test] }), 'webhook')).toEqual([test])
+    expect(entryActions(plugin({ actions: [own, test] }), 'other')).toEqual([])
+    expect(entryActions(undefined, 'webhook')).toEqual([])
   })
 })

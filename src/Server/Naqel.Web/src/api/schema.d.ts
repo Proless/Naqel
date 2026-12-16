@@ -458,7 +458,8 @@ export interface paths {
         };
         /** A plugin's settings with their values; secret values aren't returned. */
         get: operations["GetPluginSettings"];
-        put?: never;
+        /** Changes some of a plugin's settings together, by key; a null value returns one to its default, and those not given stay as they are. The plugin checks them all before any is kept. */
+        put: operations["SetPluginSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -466,7 +467,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/{pluginId}/settings/{key}": {
+    "/api/v1/plugins/{pluginId}/actions/{action}": {
         parameters: {
             query?: never;
             header?: never;
@@ -474,9 +475,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Sets one of a plugin's settings; a null value returns it to its default. */
-        put: operations["SetPluginSetting"];
-        post?: never;
+        put?: never;
+        /** Runs one of a plugin's actions, such as sending a test notification, with the values typed, saved or not, and says what happened. */
+        post: operations["RunPluginAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1187,6 +1188,36 @@ export interface components {
             /** @description The new password, any but an empty one, or `null` to remove it */
             password: null | string;
         };
+        /**
+         * @description Something the user can have a plugin do from its settings, such as sending a test notification: a button the UIs show
+         *     with its settings, or with an entry's, which runs with the values typed, saved or not, so a setting can be tried
+         *     before it's kept. Its title and description are English: the plugin's catalogs word them as
+         *     `actions.&lt;key&gt;.title` and `.description`, or for a kind of entry's,
+         *     `entryKinds.&lt;kind&gt;.actions.&lt;key&gt;.title` and `.description`.
+         */
+        PluginAction: {
+            /** @description The action's stable key, such as `test` */
+            key: string;
+            /** @description What it does, to show on its button, such as `Send a test notification` */
+            title: string;
+            /** @description What it does, at more length, or `null`. */
+            description?: null | string;
+            /**
+             * @description The kind of entry whose entries it acts on (string EntryKind.Kind), with an entry's values, or `null`
+             *     for one on the plugin's own settings.
+             */
+            entryKind?: null | string;
+            /**
+             * @description The key of the group of settings it's shown with (string SettingGroup.Key), or `null` for
+             *                 those in none. Only for an action on the plugin's own settings.
+             */
+            group?: null | string;
+        };
+        /** @description What one of a plugin's actions did. */
+        PluginActionResult: {
+            /** @description What happened, in Naqel's language, such as `Sent` */
+            message: string;
+        };
         /** @description An entry of one of a plugin's lists, such as a webhook. */
         PluginEntryInfo: {
             /** @description Its stable id */
@@ -1235,7 +1266,14 @@ export interface components {
              *     Task&lt;IReadOnlyList&lt;PluginEntryInfo&gt;&gt; IPluginOperations.ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default(CancellationToken)) lists.
              */
             entryKinds?: components["schemas"]["EntryKind"][];
-            /** @description Whether a loaded plugin has settings or lists of its own, for the UIs to give it a page in the settings. */
+            /** @description The groups a loaded plugin's settings are shown in, each a section of its own, in order. */
+            settingGroups?: components["schemas"]["SettingGroup"][];
+            /**
+             * @description What the user can have a loaded plugin do from its settings and its entries', such as sending a test
+             *     notification, which `RunActionAsync` runs.
+             */
+            actions?: components["schemas"]["PluginAction"][];
+            /** @description Whether a loaded plugin has settings, lists or actions of its own, for the UIs to give it a page in the settings. */
             hasSettings?: boolean;
         };
         /** @description A plugin package in the catalog. */
@@ -1278,6 +1316,26 @@ export interface components {
          */
         PluginStatus: "Loaded" | "Failed" | "Pending" | "Disabled";
         ReadOnlyMemoryOfbyte: string;
+        /** @description What to run one of a plugin's actions with. */
+        RunPluginActionRequest: {
+            /**
+             * @description The values typed, by key, saved or not: the plugin's settings for an action on them, or an entry's for one on
+             *     its kind of entry. A setting not given is as it's kept, a secret too, and one given as empty has none.
+             */
+            settings?: {
+                [key: string]: string;
+            };
+            /**
+             * @description For an action on a kind of entry, the entry whose kept secrets count where they aren't typed again, or `null`
+             *     for one not added yet.
+             */
+            entryId?: null | string;
+            /**
+             * @description For an action on a kind of entry, the kind (string? PluginAction.EntryKind), or `null` for one on the
+             *     plugin's own settings.
+             */
+            entryKind?: null | string;
+        };
         /** @description A service accounts can be signed in to. */
         ServiceInfo: {
             /** @description Its name, such as `dropbox` */
@@ -1325,17 +1383,31 @@ export interface components {
             shownWhen?: null | components["schemas"]["SettingCondition"];
             /** @description Whether it needs a value before it's used, such as a location's folder. */
             required?: boolean;
+            /**
+             * @description The key of the group it's shown in (string SettingGroup.Key, added with
+             *     void IPluginRegistry.AddSettingGroup(SettingGroup group)), or `null` for none. Only for a plugin's own settings.
+             */
+            group?: null | string;
+        };
+        /**
+         * @description A group of a plugin's settings, such as its network's, which the UIs show as a section of its own, in the order the
+         *     groups were added, after the settings in none. A setting is in a group through string? SettingDefinition.Group.
+         *     Its title and description are English: the plugin's catalogs word them as `settingGroups.&lt;key&gt;.title` and
+         *     `.description`.
+         */
+        SettingGroup: {
+            /** @description The group's stable key, such as `network` */
+            key: string;
+            /** @description Its name, to show */
+            title: string;
+            /** @description What its settings are about, to show below its title. */
+            description?: null | string;
         };
         /**
          * @description What kind of value a setting holds, which decides how the UIs ask for it.
          * @enum {unknown}
          */
         SettingKind: "Text" | "Secret" | "Number" | "Boolean" | "Choice";
-        /** @description A setting's new value. */
-        SettingRequest: {
-            /** @description The value, or `null` for the setting's default */
-            value: null | string;
-        };
         /** @description A setting and its value. */
         SettingValue: {
             /** @description What the setting is */
@@ -2052,19 +2124,20 @@ export interface operations {
             };
         };
     };
-    SetPluginSetting: {
+    SetPluginSettings: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 pluginId: string;
-                key: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SettingRequest"];
+                "application/json": {
+                    [key: string]: null | string;
+                };
             };
         };
         responses: {
@@ -2074,6 +2147,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    RunPluginAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginActionResult"];
+                };
             };
         };
     };

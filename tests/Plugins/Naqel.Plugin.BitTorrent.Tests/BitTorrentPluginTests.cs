@@ -83,6 +83,9 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal(
             [BitTorrentPlugin.SeedRatioSetting, BitTorrentPlugin.PortSetting, BitTorrentPlugin.DhtSetting, BitTorrentPlugin.PortForwardingSetting, BitTorrentPlugin.LocalPeerDiscoverySetting],
             plugin.SettingDefinitions.Select(setting => setting.Key));
+        // Seeding's settings, and the network's
+        Assert.Equal([BitTorrentPlugin.SeedingGroup, BitTorrentPlugin.NetworkGroup], plugin.SettingGroups.Select(group => group.Key));
+        Assert.Equal([BitTorrentPlugin.SeedingGroup, .. Enumerable.Repeat(BitTorrentPlugin.NetworkGroup, 4)], plugin.SettingDefinitions.Select(setting => setting.Group));
         var engine = Assert.Single(set.Engines);
         Assert.Equal(BitTorrentEngine.EngineName, engine.Name);
         Assert.True(engine.Capabilities.Seeding);

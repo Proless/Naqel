@@ -38,6 +38,9 @@ internal static partial class ErrorMessages
         ["plugins.noEntry"] = "{entry} isn't in the lists of plugin {id}",
         ["plugins.entryName"] = "Enter a name",
         ["plugins.entryRefused"] = "Not saved: {reason}",
+        ["plugins.settingsRefused"] = "Not saved: {reason}",
+        ["plugins.noAction"] = "Plugin {id} has no action {action}",
+        ["plugins.actionFailed"] = "Failed: {reason}",
         ["plugins.inUse"] =
             "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again.",
         ["settings.needed"] = "{title} is required",

@@ -38,6 +38,18 @@ public sealed class WebhookPluginTests : IDisposable
         }
         """;
 
+    // A test from a webhook's settings, as the plugins' README shows it, at any time
+    private const string TestPayload = """
+        {
+          "event": "test",
+          "title": "Test from Naqel",
+          "message": "Notifications of your transfers arrive here.",
+          "time": "2026-12-16T12:00:00+00:00",
+          "webhook": null,
+          "transfer": null
+        }
+        """;
+
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelWebhookPluginTests", Guid.NewGuid().ToString("N"));
     private readonly Entries _webhooks = new();
     private readonly Localizer _localizer = new();
@@ -77,8 +89,37 @@ public sealed class WebhookPluginTests : IDisposable
         Assert.Equal("webhook", kind.Kind);
         Assert.Equal(["url", "authentication", "token", "user", "password", "header", "headerValue", "completed", "failed"], kind.Settings.Select(setting => setting.Key));
         Assert.Single(plugin.Registrations.Observers);
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"],
-            [.. Messages, ("notAUrl", "{url} isn't an http or https URL"), ("notAHeader", "{header} can't be a header of the request")]);
+        // Each webhook can be tried from its settings
+        var test = Assert.Single(plugin.Actions);
+        Assert.Equal(("test", "webhook"), (test.Key, test.EntryKind));
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Messages, ("notAHeader", "{header} can't be a header of the request")]);
+    }
+
+    [Fact]
+    public async Task A_test_is_posted_with_the_webhooks_settings_typed_as_the_docs_show_it()
+    {
+        var before = DateTimeOffset.UtcNow;
+
+        var sent = await Notifier().SendTestAsync(new Dictionary<string, string>
+        {
+            ["url"] = "https://hooks.example.com/naqel",
+            ["authentication"] = "header",
+            ["header"] = "X-Api-Key",
+            ["headerValue"] = "k3y"
+        }, Token);
+
+        var request = Assert.Single(_services.Requests);
+        Assert.Equal("Test notification sent", sent);
+        Assert.Equal(("https://hooks.example.com/naqel", "k3y", "test"), (request.Uri.AbsoluteUri, request.Headers["X-Api-Key"], request.Headers["X-Naqel-Event"]));
+        var time = request.Body.GetProperty("time").GetDateTimeOffset();
+        Assert.InRange(time, before, DateTimeOffset.UtcNow);
+        var expected = JsonNode.Parse(TestPayload)!;
+        expected["time"] = request.Body.GetProperty("time").GetString();
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(request.Text)), request.Text);
+
+        _services.Answer = System.Net.HttpStatusCode.NotFound;
+        Assert.Equal("The webhook answered 404 Not Found",
+            (await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://hooks.example.com/naqel", ["authentication"] = "none" }, Token))).Message);
     }
 
     [Fact]

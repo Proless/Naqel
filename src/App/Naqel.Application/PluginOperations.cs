@@ -15,7 +15,9 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             BuiltIn = plugin.Directory == null,
             Status = PluginStatus.Loaded,
             EntryKinds = plugin.EntryKinds,
-            HasSettings = plugin.SettingDefinitions.Count > 0 || plugin.EntryKinds.Count > 0
+            SettingGroups = plugin.SettingGroups,
+            Actions = plugin.Actions,
+            HasSettings = plugin.SettingDefinitions.Count > 0 || plugin.EntryKinds.Count > 0 || plugin.Actions.Count > 0
         }));
         plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
         plugins.AddRange(set.Failures.Select(failure =>
@@ -175,15 +177,80 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         })];
     });
 
-    public Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    public Task SetSettingsAsync(string pluginId, IReadOnlyDictionary<string, string?> values, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
+        ArgumentNullException.ThrowIfNull(values);
         var plugin = Loaded(pluginId);
-        var definition = plugin.SettingDefinitions.FirstOrDefault(definition => definition.Key == key)
-            ?? throw Errors.Invalid("plugins.noSetting", ("id", pluginId), ("key", key));
-        SettingRules.Check(definition, value);
-        await app.Host.SetSettingAsync(pluginId, key, value, cancellationToken).ConfigureAwait(false);
+        foreach (var (key, value) in values)
+        {
+            var definition = plugin.SettingDefinitions.FirstOrDefault(definition => definition.Key == key)
+                ?? throw Errors.Invalid("plugins.noSetting", ("id", pluginId), ("key", key));
+            SettingRules.Check(definition, value);
+        }
+        try
+        {
+            plugin.CheckSettings(plugin.SettingValuesWith(values));
+        }
+        catch (ArgumentException ex)
+        {
+            throw Errors.Invalid("plugins.settingsRefused", ("reason", ex.Message));
+        }
+        await app.Host.SetSettingsAsync(plugin.Manifest.Id, values, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new PluginsChanged { Time = app.Now });
     }, cancellationToken);
+
+    public Task<PluginActionResult> RunActionAsync(string pluginId, string action, RunPluginActionRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Settings);
+        var plugin = Loaded(pluginId);
+        var found = plugin.Actions.FirstOrDefault(known => known.Key == action && known.EntryKind == request.EntryKind)
+            ?? throw Errors.NotFound("plugins.noAction", ("id", pluginId), ("action", action));
+        IReadOnlyDictionary<string, string> values;
+        if (found.EntryKind is { } kindName)
+        {
+            var kind = plugin.EntryKinds.First(kind => kind.Kind == kindName);
+            var kept = request.EntryId is { } entryId ? FindEntry(plugin, entryId).Secrets : null;
+            // What's typed is checked as saving would check it, but refused as the action failing, as nothing's saved
+            values = EntryValues(plugin, kind, request.Settings, kept, "plugins.actionFailed");
+        }
+        else
+        {
+            // What's typed, over what's kept: a secret not typed again stays as it is
+            var changes = new Dictionary<string, string?>(StringComparer.Ordinal);
+            foreach (var (key, value) in request.Settings)
+            {
+                var definition = plugin.SettingDefinitions.FirstOrDefault(definition => definition.Key == key)
+                    ?? throw Errors.Invalid("plugins.noSetting", ("id", pluginId), ("key", key));
+                var given = value.Length == 0 ? null : value;
+                SettingRules.Check(definition, given);
+                changes[key] = given;
+            }
+            values = plugin.SettingValuesWith(changes);
+            try
+            {
+                plugin.CheckSettings(values);
+            }
+            catch (ArgumentException ex)
+            {
+                throw Errors.Invalid("plugins.actionFailed", ("reason", ex.Message));
+            }
+        }
+        try
+        {
+            return new PluginActionResult(await plugin.RunActionAsync(found, values, cancellationToken).ConfigureAwait(false));
+        }
+        catch (ArgumentException ex)
+        {
+            throw Errors.Invalid("plugins.actionFailed", ("reason", ex.Message));
+        }
+#pragma warning disable CA1031 // Whatever a plugin's action throws, the user is told why it failed
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "plugins.actionFailed", ("reason", ex.Message));
+        }
+    });
 
     public Task<IReadOnlyList<PluginEntryInfo>> ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default) => Errors.Guard(() =>
         Task.FromResult<IReadOnlyList<PluginEntryInfo>>([.. Loaded(pluginId).StoredEntries.Select(ToInfo)]));
@@ -235,6 +302,22 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             throw Errors.Invalid("plugins.entryName");
         }
         var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
+        var resolved = EntryValues(plugin, kind, given, kept, "plugins.entryRefused");
+        return new StoredPluginEntry(id, kind.Kind, name)
+        {
+            Settings = resolved.Where(value => !secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal),
+            Secrets = resolved.Where(value => secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal)
+        };
+    }
+
+    // An entry's values as given, checked, by the plugin too, with the defaults and without what doesn't apply; a secret
+    // not given keeps its value, and one given as empty, as any other value, is none; the plugin's refusal is worded by
+    // the message refused names
+    private static Dictionary<string, string> EntryValues(LoadedPlugin plugin, EntryKind kind, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept,
+        string refused)
+    {
+        ArgumentNullException.ThrowIfNull(given);
+        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
         var values = given.Where(value => value.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
         foreach (var (key, value) in kept ?? new Dictionary<string, string>())
         {
@@ -251,13 +334,9 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         }
         catch (ArgumentException ex)
         {
-            throw Errors.Invalid("plugins.entryRefused", ("reason", ex.Message));
+            throw Errors.Invalid(refused, ("reason", ex.Message));
         }
-        return new StoredPluginEntry(id, kind.Kind, name)
-        {
-            Settings = resolved.Where(value => !secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal),
-            Secrets = resolved.Where(value => secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal)
-        };
+        return resolved;
     }
 
     private static PluginEntryInfo ToInfo(StoredPluginEntry entry) => new(entry.Id, entry.Kind, entry.Name)

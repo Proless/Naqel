@@ -25,6 +25,12 @@ public sealed class BitTorrentPlugin : INaqelPlugin
     /// <summary>The setting for finding peers on the local network.</summary>
     public const string LocalPeerDiscoverySetting = "localPeerDiscovery";
 
+    /// <summary>The group of the settings for seeding.</summary>
+    public const string SeedingGroup = "seeding";
+
+    /// <summary>The group of the settings for the network.</summary>
+    public const string NetworkGroup = "network";
+
     /// <summary>The port other peers connect to, unless the settings say another.</summary>
     public const int DefaultPort = 6881;
 
@@ -33,32 +39,39 @@ public sealed class BitTorrentPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
+        registry.AddSettingGroup(new SettingGroup(SeedingGroup, "Seeding") { Description = "What a torrent does once it's downloaded." });
+        registry.AddSettingGroup(new SettingGroup(NetworkGroup, "Network") { Description = "How peers are found and reach Naqel." });
         registry.AddSettings(
         [
             new SettingDefinition(SeedRatioSetting, "Seeding ratio", SettingKind.Number)
             {
                 Description = "Stop seeding at this upload ratio. 0 stops at once.",
-                Default = "1"
+                Default = "1",
+                Group = SeedingGroup
             },
             new SettingDefinition(PortSetting, "Port", SettingKind.Number)
             {
                 Description = "Port for incoming peer connections",
-                Default = DefaultPort.ToString(CultureInfo.InvariantCulture)
+                Default = DefaultPort.ToString(CultureInfo.InvariantCulture),
+                Group = NetworkGroup
             },
             new SettingDefinition(DhtSetting, "DHT", SettingKind.Boolean)
             {
                 Description = "Find peers without a tracker. Most magnet links need it.",
-                Default = "true"
+                Default = "true",
+                Group = NetworkGroup
             },
             new SettingDefinition(PortForwardingSetting, "Port forwarding", SettingKind.Boolean)
             {
                 Description = "Open the port on the router through UPnP or NAT-PMP.",
-                Default = "true"
+                Default = "true",
+                Group = NetworkGroup
             },
             new SettingDefinition(LocalPeerDiscoverySetting, "Local peer discovery", SettingKind.Boolean)
             {
                 Description = "Find peers on the local network.",
-                Default = "true"
+                Default = "true",
+                Group = NetworkGroup
             }
         ]);
         registry.AddEngine(new BitTorrentEngine(BitTorrentOptions.From(context.Settings), Path.Combine(context.DataDirectory, "engine")));

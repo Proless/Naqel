@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { draftOf, isChanged, isShown, resultOf, settingError, shownDrafts, valuesOf, type SettingDefinition } from './settings'
+import { changesOf, draftOf, savedDraft, isChanged, isShown, resultOf, settingError, shownDrafts, typedValues, valuesOf, type SettingDefinition } from './settings'
 
 const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
   key: 'key',
@@ -11,6 +11,7 @@ const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefini
   choiceTitles: {},
   shownWhen: null,
   required: false,
+  group: null,
   ...more,
 })
 
@@ -80,5 +81,49 @@ describe('a setting that applies only while another has some values', () => {
   it('is sent only then, so what was typed for another choice is left out', () => {
     const drafts = [{ ...authentication, value: 'basic' }, { ...token, value: 't0ken' }, { ...user, value: 'naqel' }]
     expect(valuesOf(drafts)).toEqual({ authentication: 'basic', user: 'naqel' })
+  })
+})
+
+describe('a plugin\'s settings being saved or tried', () => {
+  const drafts = () => [
+    draftOf(definition('Text', { key: 'url' }), 'https://ntfy.sh/a', true),
+    draftOf(definition('Number', { key: 'ratio', default: '2' })),
+    draftOf(definition('Secret', { key: 'token' }), null, true),
+    draftOf(definition('Text', { key: 'title', default: 'Naqel' }), 'Mine', true),
+  ]
+
+  it('saves only what changed, all at once, a cleared one as null for its default and a secret only when typed', () => {
+    const typed = drafts()
+    expect(changesOf(typed)).toEqual({})
+    typed[0]!.value = 'https://ntfy.sh/b'
+    typed[1]!.value = ' 3 '
+    typed[3]!.value = ''
+    expect(changesOf(typed)).toEqual({ url: 'https://ntfy.sh/b', ratio: '3', title: null })
+    typed[2]!.value = 'new'
+    expect(changesOf(typed)).toEqual({ url: 'https://ntfy.sh/b', ratio: '3', title: null, token: 'new' })
+  })
+
+  it('are kept as they were sent once saved, so only what is typed after that is changed', () => {
+    const [url, ratio, token, title] = drafts()
+    url!.value = 'https://ntfy.sh/b'
+    ratio!.value = ' 3 '
+    token!.value = 'new'
+    title!.value = ''
+    const sent = changesOf([url!, ratio!, token!, title!])
+    const saved = [url!, ratio!, token!, title!].map((draft) => savedDraft(draft, sent[draft.definition.key] ?? null))
+    expect(saved.filter(isChanged)).toEqual([])
+    expect(saved.map((draft) => [draft.value, draft.isSet])).toEqual([['https://ntfy.sh/b', true], ['3', true], ['', true], ['Naqel', false]])
+    // Typed again while it was being saved
+    url!.value = 'https://ntfy.sh/c'
+    expect(savedDraft(url!, 'https://ntfy.sh/b')).toMatchObject({ value: 'https://ntfy.sh/c', original: 'https://ntfy.sh/b' })
+    expect(isChanged(savedDraft(url!, 'https://ntfy.sh/b'))).toBe(true)
+  })
+
+  it('tries what is typed, saved or not, empty for a default, and a secret only when typed, so the kept one counts', () => {
+    const typed = drafts()
+    expect(typedValues(typed)).toEqual({ url: 'https://ntfy.sh/a', ratio: '2', title: 'Mine' })
+    typed[3]!.value = ''
+    typed[2]!.value = 'new'
+    expect(typedValues(typed)).toEqual({ url: 'https://ntfy.sh/a', ratio: '2', title: '', token: 'new' })
   })
 })

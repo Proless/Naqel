@@ -4,7 +4,8 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.Gotify;
 
 /// <summary>
-/// Gotify for the Naqel app: a notification to a Gotify server when a transfer completes or fails, in Naqel's language.
+/// Gotify for the Naqel app: a notification to a Gotify server when a transfer completes or fails, in Naqel's language,
+/// and a test notification from its settings. A server's URL that isn't one is refused before it's kept.
 /// </summary>
 public sealed class GotifyPlugin : INaqelPlugin
 {
@@ -29,7 +30,9 @@ public sealed class GotifyPlugin : INaqelPlugin
             },
             new SettingDefinition(TokenSetting, "App token", SettingKind.Secret) { Description = "The token of an app made for Naqel in Gotify." },
             .. TransferNotification.WhenSettings()
-        ]);
-        registry.AddObserver(new GotifyNotifier(Client, context.Settings, context.Localizer));
+        ], values => _ = TransferNotification.UrlOf(key => values.GetValueOrDefault(key), context.Localizer));
+        var notifier = new GotifyNotifier(Client, context.Settings, context.Localizer);
+        registry.AddObserver(notifier);
+        registry.AddAction(new PluginAction(TransferNotification.TestAction, "Send a test notification"), notifier.SendTestAsync);
     }
 }

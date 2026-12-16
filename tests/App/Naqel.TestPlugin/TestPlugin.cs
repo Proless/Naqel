@@ -9,18 +9,31 @@ namespace Naqel.TestPlugin;
 /// Registers a site resolver for <c>greeting:name</c> links, whose content is the <c>greeting</c> setting, an
 /// observer that writes the events it sees into the plugin's data folder, an engine that takes no jobs, and a list of
 /// greeters, each a greeting of its own, signed with a secret when its style is <c>signed</c>, which refuses one that
-/// shouts. With the setting <c>fail</c> set to <c>true</c>, it fails while registering.
+/// shouts. With the setting <c>fail</c> set to <c>true</c>, it fails while registering. Its greeting is in a group of
+/// its own, <c>words</c>, and it refuses one that shouts too; it can say it (the action <c>say</c>, which fails for
+/// <c>silence</c>), and a greeter can try its words (<c>try</c>).
 /// </summary>
 public sealed class TestPlugin : INaqelPlugin
 {
     public void Register(IPluginRegistry registry, IPluginContext context)
     {
+        registry.AddSettingGroup(new SettingGroup("words", "Words") { Description = "What it says" });
         registry.AddSettings(
         [
-            new SettingDefinition("greeting", "Greeting", SettingKind.Text) { Default = "hello" },
+            new SettingDefinition("greeting", "Greeting", SettingKind.Text) { Default = "hello", Group = "words" },
             new SettingDefinition("fail", "Fail while registering", SettingKind.Boolean) { Default = "false" },
             new SettingDefinition("token", "Token", SettingKind.Secret)
-        ]);
+        ], values =>
+        {
+            if (values.TryGetValue("greeting", out var greeting) && greeting.Contains('!', StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A greeting doesn't shout");
+            }
+        });
+        registry.AddAction(new PluginAction("say", "Say it") { Group = "words" }, (values, _) =>
+            values["greeting"] == "silence"
+                ? throw new InvalidOperationException("Nothing to say")
+                : Task.FromResult($"Said {values["greeting"]}{(values.ContainsKey("token") ? " with a token" : "")}"));
         if (context.Settings.GetValue("fail") == "true")
         {
             throw new InvalidOperationException("Told to fail");
@@ -42,6 +55,8 @@ public sealed class TestPlugin : INaqelPlugin
                 throw new ArgumentException("A greeter doesn't shout");
             }
         });
+        registry.AddAction(new PluginAction("try", "Try it") { EntryKind = "greeter" }, (values, _) =>
+            Task.FromResult($"{values["words"]}{(values.TryGetValue("signature", out var signature) ? $" ({signature.Length} signed)" : "")}"));
         registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer), ResolverRole.Site);
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id));
