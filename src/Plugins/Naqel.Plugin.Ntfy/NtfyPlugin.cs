@@ -4,11 +4,15 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.Ntfy;
 
 /// <summary>
-/// ntfy for the Naqel app: a notification to an ntfy topic when a transfer completes or fails, in Naqel's language, and
-/// a test notification from its settings. A topic that isn't one is refused before it's kept.
+/// ntfy for the Naqel app: as many topics as the user adds, each getting a notification when a transfer completes or
+/// fails, as its settings say, in Naqel's language, and a test notification from a topic's settings. A URL that names
+/// no topic is refused before it's kept.
 /// </summary>
 public sealed class NtfyPlugin : INaqelPlugin
 {
+    /// <summary>The kind of entry of a topic.</summary>
+    public const string Kind = "topic";
+
     /// <summary>The setting for the topic's URL.</summary>
     public const string UrlSetting = TransferNotification.UrlSetting;
 
@@ -22,26 +26,21 @@ public sealed class NtfyPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
-        registry.AddSettings(
+        registry.AddEntryKind(new EntryKind(Kind, "ntfy topic",
         [
-            new SettingDefinition(UrlSetting, "Topic", SettingKind.Text)
+            new SettingDefinition(UrlSetting, "URL", SettingKind.Text)
             {
-                Description = "The topic's URL, such as https://ntfy.sh/my-downloads. Nothing is sent without one."
+                Description = "The topic's URL, such as https://ntfy.sh/my-downloads.",
+                Required = true
             },
             new SettingDefinition(TokenSetting, "Access token", SettingKind.Secret) { Description = "Only for a topic that needs one." },
             .. TransferNotification.WhenSettings()
-        ], values => Check(values, context.Localizer));
-        var notifier = new NtfyNotifier(Client, context.Settings, context.Localizer);
-        registry.AddObserver(notifier);
-        registry.AddAction(new PluginAction(TransferNotification.TestAction, "Send a test notification"), notifier.SendTestAsync);
-    }
-
-    // The topic's URL, where there's one, before it's kept, so it isn't one nothing can ever be sent to
-    private static void Check(IReadOnlyDictionary<string, string> values, IPluginLocalizer localizer)
-    {
-        if (TransferNotification.UrlOf(key => values.GetValueOrDefault(key), localizer) is { } url)
+        ])
         {
-            NtfyNotifier.TopicOf(url, localizer);
-        }
+            Description = "Each topic gets a notification when a transfer completes or fails, as its settings say."
+        }, values => NtfyNotifier.TopicOf(TransferNotification.UrlOf(key => values.GetValueOrDefault(key), context.Localizer), context.Localizer));
+        var notifier = new NtfyNotifier(Client, context.Entries, context.Localizer);
+        registry.AddObserver(notifier);
+        registry.AddAction(new PluginAction(TransferNotification.TestAction, "Send a test notification") { EntryKind = Kind }, notifier.SendTestAsync);
     }
 }

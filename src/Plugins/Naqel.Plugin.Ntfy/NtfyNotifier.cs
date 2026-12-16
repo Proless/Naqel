@@ -5,34 +5,30 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.Ntfy;
 
 /// <summary>
-/// Publishes a notification to the ntfy topic the settings name, as JSON to the topic's server, so its title and
-/// message may be in any language, which ntfy's headers can't carry: the topic is the URL's last part.
+/// Publishes a notification to each topic that wants it, as JSON to the topic's server, so its title and message may
+/// be in any language, which ntfy's headers can't carry: the topic is the URL's last part.
 /// </summary>
-public sealed class NtfyNotifier(HttpClient client, IPluginSettings settings, IPluginLocalizer localizer) : IJobObserver
+public sealed class NtfyNotifier(HttpClient client, IPluginEntries topics, IPluginLocalizer localizer) : IJobObserver
 {
     /// <inheritdoc />
-    public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(jobEvent);
-        if (TransferNotification.Of(jobEvent, settings.GetValue, localizer) is not { } notification || TransferNotification.UrlOf(settings.GetValue, localizer) is not { } url)
-        {
-            return;
-        }
-        await PublishAsync(url, settings.GetValue, notification.Title, notification.Message, notification.Completed, cancellationToken).ConfigureAwait(false);
-    }
+    /// <exception cref="HttpRequestException">One or more topics couldn't be reached or didn't take it; the others got
+    /// it</exception>
+    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
+        TransferNotification.SendToEachAsync(jobEvent, topics.OfKind(NtfyPlugin.Kind), localizer, Service,
+            (topic, notification, cancellation) => PublishAsync(topic.GetValue, Service(topic), notification.Title, notification.Message, notification.Completed, cancellation),
+            cancellationToken);
 
     /// <summary>
-    /// Publishes a test notification with <paramref name="values"/>, the settings as they're typed, saved or not, and
-    /// says so, in Naqel's language.
+    /// Publishes a test notification to a topic with <paramref name="values"/>, its settings as they're typed, saved or
+    /// not, and says so, in Naqel's language.
     /// </summary>
-    /// <exception cref="ArgumentException">There's no topic, or it isn't one</exception>
+    /// <exception cref="ArgumentException">Its URL isn't one, or names no topic</exception>
     /// <exception cref="HttpRequestException">ntfy couldn't be reached, or didn't take it</exception>
     public async Task<string> SendTestAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(values);
-        var url = TransferNotification.TestUrlOf(values, localizer);
         var (title, message) = TransferNotification.Test(localizer);
-        await PublishAsync(url, key => values.GetValueOrDefault(key), title, message, completed: true, cancellationToken).ConfigureAwait(false);
+        await PublishAsync(key => values.GetValueOrDefault(key), "ntfy", title, message, completed: true, cancellationToken).ConfigureAwait(false);
         return TransferNotification.Sent(localizer);
     }
 
@@ -54,9 +50,11 @@ public sealed class NtfyNotifier(HttpClient client, IPluginSettings settings, IP
         return (topic, new Uri(url, path[..(slash + 1)]));
     }
 
-    private async Task PublishAsync(Uri url, Func<string, string?> setting, string title, string message, bool completed, CancellationToken cancellationToken)
+    private static string Service(PluginEntry topic) => $"The ntfy topic {topic.Name}";
+
+    private async Task PublishAsync(Func<string, string?> setting, string service, string title, string message, bool completed, CancellationToken cancellationToken)
     {
-        var (topic, server) = TopicOf(url, localizer);
+        var (topic, server) = TopicOf(TransferNotification.UrlOf(setting, localizer), localizer);
         using var request = new HttpRequestMessage(HttpMethod.Post, server)
         {
             Content = TransferNotification.JsonOf(new JsonObject
@@ -72,6 +70,6 @@ public sealed class NtfyNotifier(HttpClient client, IPluginSettings settings, IP
         {
             request.Headers.Authorization = new("Bearer", token);
         }
-        await TransferNotification.SendAsync(client, "ntfy", request, cancellationToken).ConfigureAwait(false);
+        await TransferNotification.SendAsync(client, service, request, cancellationToken).ConfigureAwait(false);
     }
 }

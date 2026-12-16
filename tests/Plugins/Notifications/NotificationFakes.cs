@@ -7,7 +7,7 @@ namespace Naqel.Plugin.Notifications.Tests;
 
 /// <summary>
 /// What the notification plugins' tests share, linked into each: a plugin loaded from its build output as the host
-/// loads it, transfers that complete and fail, settings, a localizer, and the services as a fake handler.
+/// loads it, transfers that complete and fail, the entries of its list, a localizer, and the services as a fake handler.
 /// </summary>
 internal static class NotificationFakes
 {
@@ -21,21 +21,36 @@ internal static class NotificationFakes
         ("notAUrl", "{url} isn't an http or https URL")
     ];
 
-    // Those of a plugin whose URL is one of its settings, which may be missing
-    public static readonly (string Key, string English)[] UrlMessages = [.. Messages, ("test.noUrl", "Enter where to send notifications first.")];
-
     /// <summary>
-    /// That a plugin's settings, checked together, refuse a URL that isn't http or https, and that it has a test
-    /// action on them that needs one.
+    /// That a plugin is a list of <paramref name="kind"/>, with no settings of its own: each entry with a required URL,
+    /// a secret token and which transfers to tell of, both until one is turned off, checked so that a URL that isn't
+    /// http or https is refused, and with a test action.
     /// </summary>
-    public static void HasATestAndChecksItsUrl(LoadedPlugin plugin)
+    public static void IsAListWithATest(LoadedPlugin plugin, string kind)
     {
+        Assert.Empty(plugin.SettingDefinitions);
+        var entries = Assert.Single(plugin.EntryKinds);
+        Assert.Equal(kind, entries.Kind);
+        Assert.Equal(["url", "token", "completed", "failed"], entries.Settings.Select(setting => setting.Key));
+        Assert.True(entries.Settings[0].Required);
+        Assert.Equal(SettingKind.Secret, entries.Settings[1].Kind);
+        Assert.Equal(["true", "true"], entries.Settings.Skip(2).Select(setting => setting.Default));
+        Assert.Single(plugin.Registrations.Observers);
         var test = Assert.Single(plugin.Actions);
-        Assert.Equal(("test", "Send a test notification", null), (test.Key, test.Title, test.EntryKind));
-        plugin.CheckSettings(new Dictionary<string, string> { ["completed"] = "true" });
-        plugin.CheckSettings(new Dictionary<string, string> { ["url"] = "https://example.com/naqel" });
+        Assert.Equal(("test", "Send a test notification", kind), (test.Key, test.Title, test.EntryKind));
         Assert.Equal("ftp://example.com/naqel isn't an http or https URL",
-            Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { ["url"] = "ftp://example.com/naqel" })).Message);
+            Assert.Throws<ArgumentException>(() => plugin.CheckEntry(kind, new Dictionary<string, string> { ["url"] = "ftp://example.com/naqel" })).Message);
+    }
+
+    /// <summary>An entry of a list, telling of both kinds of transfer unless its values say otherwise.</summary>
+    public static PluginEntry Entry(string name, params (string Key, string Value)[] values)
+    {
+        var all = new Dictionary<string, string> { ["completed"] = "true", ["failed"] = "true" };
+        foreach (var (key, value) in values)
+        {
+            all[key] = value;
+        }
+        return new PluginEntry(name.ToLowerInvariant(), name, all);
     }
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -71,49 +86,61 @@ internal static class NotificationFakes
         new(JobEventKind.Failed, Job(new JobError(TransferErrorKind.NotFound, "The server has no such file", IsTransient: false)), Time);
 
     /// <summary>
-    /// That an observer tells only of what its settings want: completed and failed transfers until each is turned off,
-    /// nothing while there's no URL, read anew for each transfer.
+    /// That an observer tells each entry only of what it wants: nothing without entries or for another event, and
+    /// completed and failed transfers until each is turned off, as the entries are now. <paramref name="url"/> makes an
+    /// entry's URL from its name, the first part of its host.
     /// </summary>
-    public static async Task TellsOnlyWhatItsSettingsWantAsync(IJobObserver observer, Settings settings, Services services, string url)
+    public static async Task TellsEachOnlyWhatItWantsAsync(IJobObserver observer, Entries entries, Services services, Func<string, string> url)
     {
-        settings.Clear("url");
         await observer.OnEventAsync(Completed(), Token);
         Assert.Empty(services.Requests);
 
-        settings["url"] = url;
+        entries.Add(Entry("All", ("url", url("all"))));
+        entries.Add(Entry("Failures", ("url", url("failures")), ("completed", "false")));
+        entries.Add(Entry("None", ("url", url("none")), ("completed", "false"), ("failed", "false")));
         await observer.OnEventAsync(new JobEvent(JobEventKind.Started, Job(), Time), Token);
         await observer.OnEventAsync(new JobEvent(JobEventKind.StateChanged, Job(), Time), Token);
         Assert.Empty(services.Requests);
 
-        settings["completed"] = "false";
         await observer.OnEventAsync(Completed(), Token);
+        Assert.Equal(["all"], services.Requests.Select(request => request.Entry));
+        services.Requests.Clear();
         await observer.OnEventAsync(Failed(), Token);
-        Assert.Single(services.Requests);
+        Assert.Equal(["all", "failures"], services.Requests.Select(request => request.Entry).Order(StringComparer.Ordinal));
+    }
 
-        settings["failed"] = "false";
-        await observer.OnEventAsync(Failed(), Token);
-        Assert.Single(services.Requests);
+    /// <summary>
+    /// That an entry that refuses or isn't one fails the event, named, while the others still get it.
+    /// </summary>
+    public static async Task AFailureNamesItsEntryAndTheOthersStillGetItAsync(IJobObserver observer, Entries entries, Services services, Func<string, string> url,
+        string refusedFailure)
+    {
+        entries.Add(Entry("Refusing", ("url", url("refusing"))));
+        entries.Add(Entry("Broken", ("url", "ftp://example.com/broken")));
+        entries.Add(Entry("Taking", ("url", url("taking"))));
+        services.AnswerFor = request => request.RequestUri!.Host.StartsWith("refusing.", StringComparison.Ordinal) ? HttpStatusCode.Forbidden : HttpStatusCode.OK;
+
+        var failed = await Assert.ThrowsAsync<HttpRequestException>(() => observer.OnEventAsync(Failed(), Token));
+
+        Assert.Equal(refusedFailure, failed.Message);
+        Assert.Equal(2, services.Requests.Count);
     }
 }
 
-internal sealed class Settings : IPluginSettings
+// The entries of a plugin's list as the host would give them, of one kind
+internal sealed class Entries(string kind) : IPluginEntries
 {
-    private readonly Dictionary<string, string> _values = new() { ["completed"] = "true", ["failed"] = "true" };
+    private readonly List<PluginEntry> _entries = [];
 
     public event Action<string>? Changed;
 
-    public string this[string key]
+    public void Add(PluginEntry entry)
     {
-        set
-        {
-            _values[key] = value;
-            Changed?.Invoke(key);
-        }
+        _entries.Add(entry);
+        Changed?.Invoke(kind);
     }
 
-    public void Clear(string key) => _values.Remove(key);
-
-    public string? GetValue(string key) => _values.GetValueOrDefault(key);
+    public IReadOnlyList<PluginEntry> OfKind(string asked) => asked == kind ? [.. _entries] : [];
 }
 
 // Its messages by key, or the English, with each {argument} put in
@@ -133,6 +160,9 @@ internal sealed record Request(HttpMethod Method, Uri Uri, string? Authorization
 
     /// <summary>Its body, as sent.</summary>
     public string Text { get; init; } = "";
+
+    /// <summary>The entry it went to, by the first part of its host, which the tests name after it.</summary>
+    public string Entry => Uri.Host.Split('.')[0];
 }
 
 // The services, answering OK unless told otherwise

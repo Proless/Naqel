@@ -1,19 +1,30 @@
 {
-  "description": "Sendet eine Benachrichtigung an einen Gotify-Server, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
-  "settings": {
-    "url": {
-      "title": "Server",
-      "description": "Die URL des Servers, etwa https://gotify.example.com. Ohne sie wird nichts gesendet."
-    },
-    "token": {
-      "title": "App-Token",
-      "description": "Das Token einer App, die in Gotify für Naqel angelegt wurde."
-    },
-    "completed": {
-      "title": "Wenn eine Übertragung abgeschlossen ist"
-    },
-    "failed": {
-      "title": "Wenn eine Übertragung fehlschlägt"
+  "description": "Sendet eine Benachrichtigung an Gotify-Server Ihrer Wahl, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
+  "entryKinds": {
+    "server": {
+      "title": "Gotify-Server",
+      "description": "Jeder Server erhält eine Benachrichtigung, wenn eine Übertragung abgeschlossen ist oder fehlschlägt, wie seine Einstellungen es sagen.",
+      "settings": {
+        "url": {
+          "title": "URL",
+          "description": "Die URL des Servers, etwa https://gotify.example.com."
+        },
+        "token": {
+          "title": "App-Token",
+          "description": "Das Token einer App, die in Gotify für Naqel angelegt wurde."
+        },
+        "completed": {
+          "title": "Wenn eine Übertragung abgeschlossen ist"
+        },
+        "failed": {
+          "title": "Wenn eine Übertragung fehlschlägt"
+        }
+      },
+      "actions": {
+        "test": {
+          "title": "Testbenachrichtigung senden"
+        }
+      }
     }
   },
   "messages": {
@@ -27,14 +38,8 @@
     "test": {
       "title": "Test von Naqel",
       "message": "Benachrichtigungen zu Ihren Übertragungen kommen hier an.",
-      "sent": "Testbenachrichtigung gesendet",
-      "noUrl": "Geben Sie zuerst an, wohin Benachrichtigungen gesendet werden."
+      "sent": "Testbenachrichtigung gesendet"
     },
     "notAUrl": "{url} ist keine http- oder https-URL"
-  },
-  "actions": {
-    "test": {
-      "title": "Testbenachrichtigung senden"
-    }
   }
 }

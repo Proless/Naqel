@@ -483,7 +483,7 @@
       "removeDescription": "تُحذف إعداداته، ولن يتلقى شيئًا بعد الآن.",
       "removeAction": "إزالة",
       "name": "الاسم",
-      "nameHelp": "للتمييز بينه وبين غيره، مثل Home Assistant.",
+      "nameHelp": "للتمييز بينه وبين غيره.",
       "nameNeeded": "أدخل اسمًا.",
       "save": "حفظ",
       "added": "تمت إضافة {name}",
