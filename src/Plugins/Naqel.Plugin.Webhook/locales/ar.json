@@ -1,0 +1,24 @@
+{
+  "description": "يرسل كل عملية نقل تكتمل أو تفشل بصيغة JSON إلى عنوان URL تختاره.",
+  "settings": {
+    "url": {
+      "title": "عنوان URL",
+      "description": "يتلقى كل عملية نقل تكتمل أو تفشل بصيغة JSON في طلب POST. لا يُرسل شيء بدونه."
+    },
+    "completed": {
+      "title": "عند اكتمال عملية نقل"
+    },
+    "failed": {
+      "title": "عند فشل عملية نقل"
+    }
+  },
+  "messages": {
+    "completed": {
+      "title": "اكتملت عملية النقل"
+    },
+    "failed": {
+      "title": "فشلت عملية النقل",
+      "message": "{name}: {reason}"
+    }
+  }
+}

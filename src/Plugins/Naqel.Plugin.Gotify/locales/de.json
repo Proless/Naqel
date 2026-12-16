@@ -1,0 +1,28 @@
+{
+  "description": "Sendet eine Benachrichtigung an einen Gotify-Server, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
+  "settings": {
+    "url": {
+      "title": "Server",
+      "description": "Die URL des Servers, etwa https://gotify.example.com. Ohne sie wird nichts gesendet."
+    },
+    "token": {
+      "title": "App-Token",
+      "description": "Das Token einer App, die in Gotify für Naqel angelegt wurde."
+    },
+    "completed": {
+      "title": "Wenn eine Übertragung abgeschlossen ist"
+    },
+    "failed": {
+      "title": "Wenn eine Übertragung fehlschlägt"
+    }
+  },
+  "messages": {
+    "completed": {
+      "title": "Übertragung abgeschlossen"
+    },
+    "failed": {
+      "title": "Übertragung fehlgeschlagen",
+      "message": "{name}: {reason}"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "description": "Sendet eine Benachrichtigung an ein ntfy-Thema, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
+  "settings": {
+    "url": {
+      "title": "Thema",
+      "description": "Die URL des Themas, etwa https://ntfy.sh/meine-downloads. Ohne sie wird nichts gesendet."
+    },
+    "token": {
+      "title": "Zugriffstoken",
+      "description": "Nur für ein Thema, das eines verlangt."
+    },
+    "completed": {
+      "title": "Wenn eine Übertragung abgeschlossen ist"
+    },
+    "failed": {
+      "title": "Wenn eine Übertragung fehlschlägt"
+    }
+  },
+  "messages": {
+    "completed": {
+      "title": "Übertragung abgeschlossen"
+    },
+    "failed": {
+      "title": "Übertragung fehlgeschlagen",
+      "message": "{name}: {reason}"
+    }
+  }
+}

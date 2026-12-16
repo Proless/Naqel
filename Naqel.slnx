@@ -23,7 +23,9 @@
     <Project Path="src/Plugins/Naqel.Plugin.BitTorrent/Naqel.Plugin.BitTorrent.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Http/Naqel.Plugin.Http.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.WebDav/Naqel.Plugin.WebDav.csproj" />
-    <Project Path="src/Plugins/Naqel.Plugin.Notifications/Naqel.Plugin.Notifications.csproj" />
+    <Project Path="src/Plugins/Naqel.Plugin.Ntfy/Naqel.Plugin.Ntfy.csproj" />
+    <Project Path="src/Plugins/Naqel.Plugin.Gotify/Naqel.Plugin.Gotify.csproj" />
+    <Project Path="src/Plugins/Naqel.Plugin.Webhook/Naqel.Plugin.Webhook.csproj" />
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/Libraries/">
@@ -37,7 +39,9 @@
   </Folder>
   <Folder Name="/tests/Plugins/">
     <Project Path="tests/Plugins/Naqel.Plugin.BitTorrent.Tests/Naqel.Plugin.BitTorrent.Tests.csproj" />
-    <Project Path="tests/Plugins/Naqel.Plugin.Notifications.Tests/Naqel.Plugin.Notifications.Tests.csproj" />
+    <Project Path="tests/Plugins/Naqel.Plugin.Ntfy.Tests/Naqel.Plugin.Ntfy.Tests.csproj" />
+    <Project Path="tests/Plugins/Naqel.Plugin.Gotify.Tests/Naqel.Plugin.Gotify.Tests.csproj" />
+    <Project Path="tests/Plugins/Naqel.Plugin.Webhook.Tests/Naqel.Plugin.Webhook.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Desktop/">
     <Project Path="tests/Desktop/Naqel.Desktop.Tests/Naqel.Desktop.Tests.csproj" />

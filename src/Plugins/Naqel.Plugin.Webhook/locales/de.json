@@ -1,0 +1,24 @@
+{
+  "description": "Sendet jede Übertragung, die abgeschlossen ist oder fehlschlägt, als JSON an eine URL Ihrer Wahl.",
+  "settings": {
+    "url": {
+      "title": "URL",
+      "description": "Erhält jede Übertragung, die abgeschlossen ist oder fehlschlägt, als JSON in einer POST-Anfrage. Ohne sie wird nichts gesendet."
+    },
+    "completed": {
+      "title": "Wenn eine Übertragung abgeschlossen ist"
+    },
+    "failed": {
+      "title": "Wenn eine Übertragung fehlschlägt"
+    }
+  },
+  "messages": {
+    "completed": {
+      "title": "Übertragung abgeschlossen"
+    },
+    "failed": {
+      "title": "Übertragung fehlgeschlagen",
+      "message": "{name}: {reason}"
+    }
+  }
+}

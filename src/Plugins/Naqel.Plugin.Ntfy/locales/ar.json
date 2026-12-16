@@ -1,0 +1,28 @@
+{
+  "description": "يرسل إشعارًا إلى موضوع ntfy عند اكتمال عملية نقل أو فشلها.",
+  "settings": {
+    "url": {
+      "title": "الموضوع",
+      "description": "عنوان URL للموضوع، مثل https://ntfy.sh/my-downloads. لا يُرسل شيء بدونه."
+    },
+    "token": {
+      "title": "رمز الوصول",
+      "description": "فقط لموضوع يتطلب رمزًا."
+    },
+    "completed": {
+      "title": "عند اكتمال عملية نقل"
+    },
+    "failed": {
+      "title": "عند فشل عملية نقل"
+    }
+  },
+  "messages": {
+    "completed": {
+      "title": "اكتملت عملية النقل"
+    },
+    "failed": {
+      "title": "فشلت عملية النقل",
+      "message": "{name}: {reason}"
+    }
+  }
+}

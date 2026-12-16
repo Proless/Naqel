@@ -1,0 +1,28 @@
+{
+  "description": "يرسل إشعارًا إلى خادم Gotify عند اكتمال عملية نقل أو فشلها.",
+  "settings": {
+    "url": {
+      "title": "الخادم",
+      "description": "عنوان URL للخادم، مثل https://gotify.example.com. لا يُرسل شيء بدونه."
+    },
+    "token": {
+      "title": "رمز التطبيق",
+      "description": "رمز تطبيق أُنشئ لـ Naqel في Gotify."
+    },
+    "completed": {
+      "title": "عند اكتمال عملية نقل"
+    },
+    "failed": {
+      "title": "عند فشل عملية نقل"
+    }
+  },
+  "messages": {
+    "completed": {
+      "title": "اكتملت عملية النقل"
+    },
+    "failed": {
+      "title": "فشلت عملية النقل",
+      "message": "{name}: {reason}"
+    }
+  }
+}
