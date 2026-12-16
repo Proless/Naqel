@@ -93,7 +93,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 ## 3. Functional requirements
 
-### 3.1 Libraries (`Naqel.Core`, `Naqel.Http`)
+### 3.1 Libraries (`Naqel.Core`, `Naqel.Http`, `Naqel.WebDav`)
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
@@ -107,7 +107,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LIB-08 | Drive-like storages should be one contract (`IStorage`) with ids and paths, and generic resolvers. | Should | Done | `Naqel.Core.Tests` (Storage) |
 | FR-LIB-09 | The speed limit and the number of connections should change while a transfer runs. | Should | Done | `Naqel.Core.Tests` (Transfers) |
 | FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 13) | — |
-| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | Planned (phase 14) | — |
+| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | WebDAV done (14a); the others planned (phase 14) | `WebDavStorageTests`, `WebDavPluginTests` |
 
 ### 3.2 Jobs and the queue
 

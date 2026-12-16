@@ -5,6 +5,7 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 | Plugin | What |
 |---|---|
 | `Naqel.Plugin.Http` | HTTP and HTTPS downloads and uploads, from `Naqel.Http`, with a User-Agent setting |
+| `Naqel.Plugin.WebDav` | WebDAV, from `Naqel.WebDav`: a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a kind of location, with its URL, user name and password |
 | `Naqel.Plugin.BitTorrent` | BitTorrent, as an engine on MonoTorrent 3.0.2: `magnet:` links and `.torrent` files saved into folder locations, seeding until a ratio, with settings for the ratio, the port, DHT, port forwarding and local peer discovery |
 
 ## Packing and installing

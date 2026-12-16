@@ -1,6 +1,16 @@
 # Changelog
 
-All notable changes to the Naqel packages. `Naqel.Core` and `Naqel.Http` are released together and share one version; `Naqel.Abstractions` has its own, the plugin contracts' version.
+All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http` and `Naqel.WebDav` are released together and share one version; `Naqel.Abstractions` has its own, the plugin contracts' version.
+
+## Naqel.Core, Naqel.Http and Naqel.WebDav 0.1.5-preview - unreleased
+
+### Naqel.WebDav
+
+- A new package: `WebDavStorage`, a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as an `IStorage` on `Naqel.Http`'s `HttpTransport`: listed and described with `PROPFIND` (one folder at a time, depth first in name order), read with `GET` in resumable ranges, written with `PUT` after making the folders on the way with `MKCOL`, and deleted, moved and copied on the server (`IStorageDelete`, `IStorageMove`, `IStorageCopy`). Signed in to through the transport, such as with `HttpTransport.BasicAuthentication`; a refused sign-in is a `TransferErrorKind.Unauthorized` error that says so.
+
+### Naqel.Core and Naqel.Http
+
+- No changes: released with `Naqel.WebDav`.
 
 ## Naqel.Abstractions 1.0.0-preview, Naqel.Core and Naqel.Http 0.1.4-preview - 2026-12-15
 

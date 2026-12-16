@@ -366,6 +366,18 @@ public sealed class PluginHost
             Fail(new PluginFailure(directory, manifest, $"It failed while registering: {ex.Message}"));
             return null;
         }
+        // A kind of storage is one plugin's: locations name it, so a second would decide nothing
+        var kinds = Current.StorageKinds.Select(kind => kind.Kind).ToHashSet(StringComparer.Ordinal);
+        if (registry.Registrations.StorageKinds.FirstOrDefault(kind => !kinds.Add(kind.Kind)) is { } taken)
+        {
+            lock (_lock)
+            {
+                _settings.Remove(manifest.Id);
+            }
+            context.Unload();
+            Fail(new PluginFailure(directory, manifest, $"It brings the kind of storage {taken.Kind}, which Naqel has already"));
+            return null;
+        }
         var loaded = new LoadedPlugin(manifest, directory, settings, registry.Registrations, context);
         Add(loaded);
         return loaded;

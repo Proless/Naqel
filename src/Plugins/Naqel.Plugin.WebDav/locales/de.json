@@ -1,0 +1,20 @@
+{
+  "description": "Ordner auf WebDAV-Servern wie Nextcloud, ownCloud und vielen NAS als Speicherorte.",
+  "storageKinds": {
+    "webdav": {
+      "title": "WebDAV",
+      "settings": {
+        "url": {
+          "title": "URL",
+          "description": "Die URL des Ordners, etwa https://cloud.example.com/remote.php/dav/files/benutzer/ für Nextcloud."
+        },
+        "user": {
+          "title": "Benutzername"
+        },
+        "password": {
+          "title": "Passwort"
+        }
+      }
+    }
+  }
+}

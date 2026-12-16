@@ -55,11 +55,13 @@
 	<ItemGroup Condition="'$(NaqelTarget)' == ''">
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.WebDav\Naqel.WebDav.csproj" />
 	</ItemGroup>
 	<ItemGroup Condition="'$(NaqelTarget)' != ''">
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.WebDav\Naqel.WebDav.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
 	</ItemGroup>
 
 </Project>

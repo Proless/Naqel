@@ -64,9 +64,9 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
-| Open *Plugins* | HTTP and BitTorrent, both loaded and switched on |
+| Open *Plugins* | HTTP, BitTorrent and WebDAV, all loaded and switched on |
 | Open *Locations* | `downloads`, marked *Default*: your Downloads folder on the desktop, `/downloads` on the server |
-| Look at the side bar | *Main*: Transfers, BitTorrent and Direct, each with a count; *Management*: Locations, Plugins, Accounts, and Access on the server only; *Settings* and *About* at the foot |
+| Look at the side bar | *Main*: Transfers, with a count; *Management*: Locations, Plugins, Accounts, and Access on the server only; *Settings* and *About* at the foot |
 | Open *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
 
 ### Downloading over HTTP (both)
@@ -95,6 +95,7 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
+| In *Locations*, add one of kind *WebDAV* with a Nextcloud folder's URL (*Settings* › *WebDAV* in Nextcloud's Files), your user name and an app password, then browse it in *New* › *Files* and copy a file there | The folder's files and folders show; the copy lands in Nextcloud. A wrong password says the server refused the user name or password |
 | In *New*, choose *New location…* under *Save to* | The new location's dialog opens over *New*; once added, *Save to* has it |
 | In *New* › *Files*, pick a file in a location and send it to another | A copy, which shows as such in the list and can be filtered by way and location |
 | On the desktop, pick files of the computer in *New* › *Files*, or save links to *A folder on this computer…* | The system's file and folder pickers open, and the transfer uses what was picked |

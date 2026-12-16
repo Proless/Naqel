@@ -1,0 +1,20 @@
+{
+  "description": "مجلدات على خوادم WebDAV مثل Nextcloud وownCloud وكثير من أجهزة NAS كمواقع.",
+  "storageKinds": {
+    "webdav": {
+      "title": "WebDAV",
+      "settings": {
+        "url": {
+          "title": "عنوان URL",
+          "description": "عنوان URL للمجلد، مثل https://cloud.example.com/remote.php/dav/files/user/ في Nextcloud."
+        },
+        "user": {
+          "title": "اسم المستخدم"
+        },
+        "password": {
+          "title": "كلمة المرور"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,380 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Xml;
+using System.Xml.Linq;
+using Naqel.Http;
+using Naqel.Storage;
+
+namespace Naqel.WebDav;
+
+/// <summary>
+/// A folder on a WebDAV server as a storage, such as Nextcloud, ownCloud, a NAS or a hosting provider: listed and
+/// described with <c>PROPFIND</c>, read with <c>GET</c> in resumable byte ranges, written with <c>PUT</c>, its folders made
+/// with <c>MKCOL</c>, and deleted, moved and copied on the server.
+/// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>Paths keep their case, as most servers do; an item's <see cref="StorageItem.Version"/> is its ETag.</item>
+/// <item>A folder is asked for with its <c>/</c>, and a path the server says is a folder by redirecting to it with its
+/// <c>/</c> is asked again that way, as a redirect drops the credentials.</item>
+/// <item><see cref="WriteMode.Fail"/> and <see cref="WriteMode.KeepBoth"/> look before they write, so a file written by
+/// someone else meanwhile can still be replaced.</item>
+/// </list>
+/// </remarks>
+public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy
+{
+    private static readonly XNamespace Dav = "DAV:";
+    private static readonly HttpMethod PropFind = new("PROPFIND");
+    private static readonly HttpMethod MakeCollection = new("MKCOL");
+    private static readonly HttpMethod Move = new("MOVE");
+    private static readonly HttpMethod Copy = new("COPY");
+
+    // Only what an item needs, so servers don't compute properties no one reads, such as quotas
+    private const string Properties =
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getcontentlength/>" +
+        "<d:getlastmodified/><d:getetag/></d:prop></d:propfind>";
+
+    /// <summary>
+    /// The folder at <paramref name="root"/> on a WebDAV server as a storage, asked with <paramref name="transport"/>,
+    /// which signs in, such as with <see cref="HttpTransport.BasicAuthentication"/>, or with the shared transport.
+    /// </summary>
+    /// <param name="root">The folder's http or https URL, such as <c>https://cloud.example.com/remote.php/dav/files/me/</c></param>
+    /// <param name="transport">What sends the requests</param>
+    /// <exception cref="ArgumentException"><paramref name="root"/> isn't an absolute http or https URL</exception>
+    public WebDavStorage(Uri root, HttpTransport? transport = null)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        if (!root.IsAbsoluteUri || !(root.Scheme == Uri.UriSchemeHttp || root.Scheme == Uri.UriSchemeHttps))
+        {
+            throw new ArgumentException($"'{root}' isn't an absolute http or https URL", nameof(root));
+        }
+        Root = EndsWithSlash(root.AbsolutePath) ? root : new Uri(root.GetLeftPart(UriPartial.Path) + "/" + root.Query);
+        Transport = transport ?? HttpTransport.Default;
+    }
+
+    /// <summary>
+    /// The folder's URL, ending with <c>/</c>.
+    /// </summary>
+    public Uri Root { get; }
+
+    /// <summary>
+    /// What sends the requests.
+    /// </summary>
+    public HttpTransport Transport { get; }
+
+    /// <inheritdoc />
+    public StorageCapabilities Capabilities { get; } = new();
+
+    /// <summary>
+    /// The URL of the item at <paramref name="path"/>, with a <c>/</c> at its end for a folder.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="path"/> isn't a relative path</exception>
+    public Uri UriOf(string path, bool folder = false)
+    {
+        var segments = RelativePath.Split(path);
+        if (segments.Count == 0)
+        {
+            return Root;
+        }
+        return new Uri(Root, string.Join("/", segments.Select(Uri.EscapeDataString)) + (folder ? "/" : ""));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken)
+    {
+        var items = await FindAsync(path, depth: 0, TransferSide.Source, cancellationToken).ConfigureAwait(false);
+        return items?.FirstOrDefault(item => item.Path == path);
+    }
+
+    /// <inheritdoc />
+    public async IAsyncEnumerable<StorageItem> ListAsync(string folder, bool recursive, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var found = await GetAsync(folder, cancellationToken).ConfigureAwait(false);
+        if (found is not { IsFolder: true })
+        {
+            throw new TransferException($"There's no folder '{folder}' in {Root}", TransferErrorKind.NotFound, side: TransferSide.Source);
+        }
+
+        // Depth first, in name order, as a folder storage lists: a folder comes right before what's in it. Each folder
+        // is asked for its own items, as many servers refuse to list a whole tree at once.
+        var pending = new Stack<StorageItem>();
+        await PushChildrenAsync(pending, found.Path, cancellationToken).ConfigureAwait(false);
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var item = pending.Pop();
+            yield return item;
+            if (item.IsFolder && recursive)
+            {
+                await PushChildrenAsync(pending, item.Path, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task PushChildrenAsync(Stack<StorageItem> pending, string folder, CancellationToken cancellationToken)
+    {
+        var items = await FindAsync(folder, depth: 1, TransferSide.Source, cancellationToken).ConfigureAwait(false)
+            ?? throw new TransferException($"There's no folder '{folder}' in {Root}", TransferErrorKind.NotFound, side: TransferSide.Source);
+        var children = items.Where(item => item.Path != folder).OrderBy(item => item.Name, StringComparer.Ordinal).ToList();
+        for (var i = children.Count - 1; i >= 0; i--)
+        {
+            pending.Push(children[i]);
+        }
+    }
+
+    /// <inheritdoc />
+    public ITransferSource OpenRead(StorageItem file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return Transport.Get(UriOf(file.Path), new HttpSourceOptions { Name = file.Name });
+    }
+
+    /// <inheritdoc />
+    public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info)
+    {
+        var safe = SafePath(path);
+        if (safe.Length == 0)
+        {
+            throw new ArgumentException("A file needs a path", nameof(path));
+        }
+        return new WebDavTarget(this, safe, mode);
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteAsync(StorageItem item, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.Path.Length == 0)
+        {
+            throw new TransferException("The storage's own folder can't be deleted", TransferErrorKind.Unsupported, side: TransferSide.Target);
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Delete, UriOf(item.Path, item.IsFolder));
+        using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+        // One that's gone already is deleted too
+        if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
+        {
+            throw Failure(response, TransferSide.Target);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken) =>
+        MoveOrCopyAsync(Move, item, path, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<StorageItem> CopyAsync(StorageItem file, string path, CancellationToken cancellationToken) =>
+        MoveOrCopyAsync(Copy, file, path, cancellationToken);
+
+    private async Task<StorageItem> MoveOrCopyAsync(HttpMethod method, StorageItem item, string path, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var to = SafePath(path);
+        if (item.Path.Length == 0 || to.Length == 0)
+        {
+            throw new TransferException("The storage's own folder can't be moved or copied", TransferErrorKind.Unsupported, side: TransferSide.Target);
+        }
+        await MakeFoldersAsync(Parent(to), cancellationToken).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(method, UriOf(item.Path, item.IsFolder));
+        request.Headers.Add("Destination", UriOf(to, item.IsFolder).AbsoluteUri);
+        // Never over what's there, as a folder storage doesn't either
+        request.Headers.Add("Overwrite", "F");
+        using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.PreconditionFailed)
+        {
+            throw new TransferException($"There's something at '{to}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
+        }
+        if (!response.IsSuccessStatusCode)
+        {
+            throw Failure(response, TransferSide.Target);
+        }
+        return await GetAsync(to, cancellationToken).ConfigureAwait(false)
+            ?? throw new TransferException($"The server said it wrote '{to}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target);
+    }
+
+    // The folders on the way to a file, made from the first missing one; a folder that's there is answered 405
+    internal async Task MakeFoldersAsync(string folder, CancellationToken cancellationToken)
+    {
+        if (folder.Length == 0 || await GetAsync(folder, cancellationToken).ConfigureAwait(false) is { IsFolder: true })
+        {
+            return;
+        }
+        var path = "";
+        foreach (var segment in RelativePath.Split(folder))
+        {
+            path = RelativePath.Combine(path, segment);
+            using var request = new HttpRequestMessage(MakeCollection, UriOf(path, folder: true));
+            using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.MethodNotAllowed)
+            {
+                throw Failure(response, TransferSide.Target);
+            }
+        }
+    }
+
+    internal static string Parent(string path)
+    {
+        var slash = path.LastIndexOf('/');
+        return slash < 0 ? "" : path.Substring(0, slash);
+    }
+
+    // Checked as a relative path; a name the server can't keep is its to refuse
+    private static string SafePath(string path) => string.Join("/", RelativePath.Split(path));
+
+    // An unsuccessful answer as an error; one that refuses the credentials says so, as that's what it is for a storage
+    private static HttpTransferException Failure(HttpResponseMessage response, TransferSide side) =>
+        response.StatusCode == HttpStatusCode.Unauthorized
+            ? HttpTransferException.FromResponse(response, "The server refused the user name or password", TransferErrorKind.Unauthorized, isTransient: false, side)
+            : HttpTransferException.FromResponse(response, side);
+
+    private static bool EndsWithSlash(string text) => text.Length > 0 && text[text.Length - 1] == '/';
+
+    // The item at a path and, at depth 1, what's in it; null when there's nothing there
+    private async Task<List<StorageItem>?> FindAsync(string path, int depth, TransferSide side, CancellationToken cancellationToken)
+    {
+        // A folder's children are asked with its /; otherwise the path is asked as it is, and again with a / when the
+        // server redirects there, as it does for a folder
+        var asked = UriOf(path, folder: depth > 0 && path.Length > 0);
+        var (status, body, redirected) = await PropFindAsync(asked, depth, side, cancellationToken).ConfigureAwait(false);
+        if (redirected && path.Length > 0 && !EndsWithSlash(asked.AbsolutePath))
+        {
+            (status, body, _) = await PropFindAsync(UriOf(path, folder: true), depth, side, cancellationToken).ConfigureAwait(false);
+        }
+        return status == HttpStatusCode.NotFound ? null : Parse(body);
+    }
+
+    private async Task<(HttpStatusCode Status, string Body, bool Redirected)> PropFindAsync(Uri uri, int depth, TransferSide side, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(PropFind, uri) { Content = new StringContent(Properties, Encoding.UTF8, "application/xml") };
+        request.Headers.Add("Depth", depth.ToString(CultureInfo.InvariantCulture));
+        using var response = await Transport.SendAsync(request, side, cancellationToken).ConfigureAwait(false);
+        var redirected = response.RequestMessage?.RequestUri is { } final && final != uri;
+        if (response.StatusCode == HttpStatusCode.NotFound && !redirected)
+        {
+            return (response.StatusCode, "", false);
+        }
+        if (redirected && !response.IsSuccessStatusCode)
+        {
+            return (response.StatusCode, "", true);
+        }
+        if ((int)response.StatusCode != 207)
+        {
+            throw response.IsSuccessStatusCode
+                ? HttpTransferException.FromResponse(response, $"The server answered {(int)response.StatusCode} instead of listing; is {Root} a WebDAV folder?", TransferErrorKind.Protocol, isTransient: false, side)
+                : Failure(response, side);
+        }
+#if NET8_0_OR_GREATER
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+#else
+        var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+#endif
+        return (response.StatusCode, body, redirected);
+    }
+
+    // Each response of a multistatus as an item, with the properties the server found for it
+    private List<StorageItem> Parse(string body)
+    {
+        XDocument document;
+        try
+        {
+            document = XDocument.Parse(body);
+        }
+        catch (XmlException ex)
+        {
+            throw new TransferException($"The server's listing isn't XML: {ex.Message}", TransferErrorKind.Protocol, side: TransferSide.Source, innerException: ex);
+        }
+        var items = new List<StorageItem>();
+        foreach (var response in document.Descendants(Dav + "response"))
+        {
+            if (response.Element(Dav + "href")?.Value is not { Length: > 0 } href || PathOf(href) is not { } path)
+            {
+                continue;
+            }
+            var properties = response.Elements(Dav + "propstat")
+                .Where(propstat => propstat.Element(Dav + "status")?.Value.Contains(" 200 ") != false)
+                .SelectMany(propstat => propstat.Elements(Dav + "prop").Elements())
+                .ToList();
+            var isFolder = properties.Any(property => property.Name == Dav + "resourcetype" && property.Element(Dav + "collection") != null)
+                || EndsWithSlash(href);
+            string? Value(string name) => properties.FirstOrDefault(property => property.Name == Dav + name)?.Value is { Length: > 0 } value ? value : null;
+            items.Add(new StorageItem(path, path.Length == 0 ? "" : path.Substring(path.LastIndexOf('/') + 1), isFolder)
+            {
+                Size = !isFolder && long.TryParse(Value("getcontentlength"), NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? size : null,
+                Modified = DateTimeOffset.TryParse(Value("getlastmodified"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var modified) ? modified : null,
+                Version = isFolder ? null : Value("getetag")
+            });
+        }
+        return items;
+    }
+
+    // A response's href, a path or a whole URL, as a path in the storage; null for one outside it
+    private string? PathOf(string href)
+    {
+        if (!Uri.TryCreate(Root, href, out var uri))
+        {
+            return null;
+        }
+        var full = Uri.UnescapeDataString(uri.AbsolutePath).TrimEnd('/');
+        var root = Uri.UnescapeDataString(Root.AbsolutePath).TrimEnd('/');
+        if (full.Length == root.Length)
+        {
+            return string.Equals(full, root, StringComparison.OrdinalIgnoreCase) ? "" : null;
+        }
+        if (full.Length < root.Length + 1 || full[root.Length] != '/' || !full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        var path = full.Substring(root.Length + 1);
+        return RelativePath.IsValid(path) ? path : null;
+    }
+
+    /// <summary>
+    /// Writes a file with <c>PUT</c>, once the folders on its way are there and its name is settled by the mode.
+    /// </summary>
+    private sealed class WebDavTarget(WebDavStorage storage, string path, WriteMode mode) : ITransferTarget
+    {
+        private readonly HttpTarget _put = storage.Transport.Put(storage.UriOf(path));
+
+        public TargetCapabilities Capabilities => _put.Capabilities;
+
+        public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
+        {
+            await storage.MakeFoldersAsync(Parent(path), cancellationToken).ConfigureAwait(false);
+            var written = path;
+            if (mode != WriteMode.Overwrite && await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) != null)
+            {
+                if (mode == WriteMode.Fail)
+                {
+                    throw new TransferException($"There's a file '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
+                }
+                written = await FreePathAsync(cancellationToken).ConfigureAwait(false);
+            }
+            var target = written == path ? _put : storage.Transport.Put(storage.UriOf(written));
+            return await target.OpenAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
+        // "a (1).txt", "a (2).txt", …: the first that isn't there
+        private async Task<string> FreePathAsync(CancellationToken cancellationToken)
+        {
+            var parent = Parent(path);
+            var name = path.Substring(parent.Length == 0 ? 0 : parent.Length + 1);
+            var dot = name.LastIndexOf('.');
+            var (stem, extension) = dot > 0 ? (name.Substring(0, dot), name.Substring(dot)) : (name, "");
+            for (var number = 1; ; number++)
+            {
+                var candidate = RelativePath.Combine(parent, $"{stem} ({number.ToString(CultureInfo.InvariantCulture)}){extension}");
+                if (await storage.GetAsync(candidate, cancellationToken).ConfigureAwait(false) == null)
+                {
+                    return candidate;
+                }
+            }
+        }
+    }
+}

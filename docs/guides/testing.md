@@ -8,7 +8,7 @@ Every change comes with tests, and each new test is proven able to fail: plant t
 
 | Where | What | Runs on |
 |---|---|---|
-| `tests/Libraries/Naqel.Core.Tests` | Both libraries: examples and property-based tests (CsCheck) of the engine, files, streams, HTTP and storages | .NET 10 (the net8.0 build), and .NET Framework 4.8 on Windows (the netstandard2.0 build) |
+| `tests/Libraries/Naqel.Core.Tests` | The libraries: examples and property-based tests (CsCheck) of the engine, files, streams, HTTP, storages and WebDAV (against a fake server) | .NET 10 (the net8.0 build), and .NET Framework 4.8 on Windows (the netstandard2.0 build) |
 | `tests/Libraries/Naqel.Soak` | Long runs against real servers, checking every result | .NET 10 and .NET Framework 4.8 |
 | `tests/App/Naqel.Manager.Tests` | The manager with fake engines, Naqel's engine with real files, the plugin host and catalog | .NET 10 |
 | `tests/App/Naqel.Application.Tests` | The app through its contracts on a real database (`NaqelContractTests`), the database's stores, the contracts' JSON | .NET 10 |
