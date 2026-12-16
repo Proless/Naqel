@@ -193,6 +193,59 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_observer_that_fails_is_a_warning_and_fails_nothing_else()
+    {
+        using var warnings = new TraceWarnings();
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.failing", registry => registry.AddObserver(new FailingObserver())));
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = ToDownloads }, Token);
+
+        await CompletedAsync(naqel, job.Id);
+        await Eventually.Async(
+            () => warnings.Messages.Contains($"{typeof(FailingObserver).FullName} failed on transfer {job.Id} (Completed): The service couldn't be reached"),
+            "the observer's failure was a warning");
+    }
+
+    private sealed class FailingObserver : IJobObserver
+    {
+        public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
+            jobEvent.Kind == JobEventKind.Completed ? throw new HttpRequestException("The service couldn't be reached") : Task.CompletedTask;
+    }
+
+    // The warnings traced while it lives, from anywhere in the process
+    private sealed class TraceWarnings : System.Diagnostics.TraceListener
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _messages = new();
+
+        public TraceWarnings() => System.Diagnostics.Trace.Listeners.Add(this);
+
+        public IReadOnlyCollection<string> Messages => _messages;
+
+        public override void TraceEvent(System.Diagnostics.TraceEventCache? eventCache, string source, System.Diagnostics.TraceEventType eventType, int id, string? message)
+        {
+            if (eventType == System.Diagnostics.TraceEventType.Warning && message != null)
+            {
+                _messages.Enqueue(message);
+            }
+        }
+
+        public override void Write(string? message)
+        {
+        }
+
+        public override void WriteLine(string? message)
+        {
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            System.Diagnostics.Trace.Listeners.Remove(this);
+            base.Dispose(disposing);
+        }
+    }
+
+    [Fact]
     public async Task What_cant_be_done_fails_with_a_code_that_says_why()
     {
         var naqel = await StartAsync();

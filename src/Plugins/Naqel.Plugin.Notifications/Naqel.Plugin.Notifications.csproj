@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Notifications for the Naqel app: when a transfer completes or fails, a message to an ntfy topic, a Gotify server or
+		a webhook, as its settings say. Its build output, with the manifest, is a plugin folder the host loads; its
+		package, made with -p:PackPlugins=true, is what the plugin catalog installs.
+	-->
+	<PropertyGroup>
+		<!-- Its own version, raised when it changes; released on its own -->
+		<VersionPrefix>0.1.0</VersionPrefix>
+		<Title>Notifications</Title>
+		<Description>Tells ntfy, Gotify or a webhook when a transfer completes or fails.</Description>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
+	</ItemGroup>
+
+</Project>

@@ -1,0 +1,31 @@
+{
+  "description": "يُبلغ ntfy أو Gotify أو webhook عند اكتمال عملية نقل أو فشلها.",
+  "settings": {
+    "completed": {
+      "title": "عند اكتمال عملية نقل"
+    },
+    "failed": {
+      "title": "عند فشل عملية نقل"
+    },
+    "ntfyUrl": {
+      "title": "موضوع ntfy",
+      "description": "عنوان URL للموضوع، مثل https://ntfy.sh/my-downloads. اتركه فارغًا لعدم استخدام ntfy."
+    },
+    "ntfyToken": {
+      "title": "رمز وصول ntfy",
+      "description": "فقط لموضوع يتطلب رمزًا."
+    },
+    "gotifyUrl": {
+      "title": "خادم Gotify",
+      "description": "عنوان URL للخادم، مثل https://gotify.example.com. اتركه فارغًا لعدم استخدام Gotify."
+    },
+    "gotifyToken": {
+      "title": "رمز تطبيق Gotify",
+      "description": "رمز تطبيق أُنشئ لـ Naqel في Gotify."
+    },
+    "webhookUrl": {
+      "title": "Webhook",
+      "description": "عنوان URL يتلقى كل إشعار بصيغة JSON في طلب POST. اتركه فارغًا لعدم استخدامه."
+    }
+  }
+}

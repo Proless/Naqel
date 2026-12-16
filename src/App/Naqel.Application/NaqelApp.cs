@@ -277,6 +277,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _manager = new JobManager(managerOptions);
         _manager.Interactions.Asked += question => Events.Publish(new InteractionAsked { Time = Now, Interaction = InteractionInfoOf(question) });
         _manager.Interactions.Ended += question => Events.Publish(new InteractionEnded { Time = Now, InteractionId = question.Id });
+        // An observer that fails, such as a plugin's notifications, fails nothing else, but says why where warnings go
+        _manager.ObserverFailed += (observer, jobEvent, exception) => System.Diagnostics.Trace.TraceWarning(
+            $"{observer.GetType().FullName} failed on transfer {jobEvent.Job.Id} ({jobEvent.Kind}): {exception.Message}");
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         RefreshEngines();
         _host.Bind(_manager.Accounts);

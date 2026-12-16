@@ -23,6 +23,7 @@
     <Project Path="src/Plugins/Naqel.Plugin.BitTorrent/Naqel.Plugin.BitTorrent.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Http/Naqel.Plugin.Http.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.WebDav/Naqel.Plugin.WebDav.csproj" />
+    <Project Path="src/Plugins/Naqel.Plugin.Notifications/Naqel.Plugin.Notifications.csproj" />
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/Libraries/">
@@ -36,6 +37,7 @@
   </Folder>
   <Folder Name="/tests/Plugins/">
     <Project Path="tests/Plugins/Naqel.Plugin.BitTorrent.Tests/Naqel.Plugin.BitTorrent.Tests.csproj" />
+    <Project Path="tests/Plugins/Naqel.Plugin.Notifications.Tests/Naqel.Plugin.Notifications.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Desktop/">
     <Project Path="tests/Desktop/Naqel.Desktop.Tests/Naqel.Desktop.Tests.csproj" />

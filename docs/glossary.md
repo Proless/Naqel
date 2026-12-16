@@ -120,6 +120,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | design | How Naqel is drawn: the Kufic ledger, or Plain. | theme, skin, style | `Design` | التصميم | Design | |
 | color mode | Whether the UI is *Light*, *Dark* or follows the *System*. | scheme, light or dark, theme | `ColorScheme` | وضع الألوان (فاتح، داكن، النظام) | Farbmodus (Hell, Dunkel, System) | |
 | browser default | The language the browser asks for, until one is chosen. | as the browser | `language: null` | افتراضي المتصفح | Browser-Standard | |
+| notification | A message Naqel sends to a service, such as ntfy or Gotify, when a transfer completes or fails. | alert, push, message | `Naqel.Plugin.Notifications` | إشعار | Benachrichtigung | |
 
 ## Words for actions and values
 
