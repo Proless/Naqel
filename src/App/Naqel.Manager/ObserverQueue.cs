@@ -43,7 +43,13 @@ internal sealed class ObserverQueue
                 {
                     await _observer.OnEventAsync(jobEvent, shutdown).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (!shutdown.IsCancellationRequested)
+                catch (Exception ex) when (shutdown.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException)
+                {
+                    // Shutting down: what it was doing ends with the manager, which an observer such as the hand-over
+                    // may have been calling
+                    return;
+                }
+                catch (Exception ex)
                 {
                     // An observer's failure is its own; the next event still comes
                     _failed(_observer, jobEvent, ex);
