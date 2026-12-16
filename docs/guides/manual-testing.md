@@ -109,7 +109,7 @@ Links to try with:
 | Open *Settings*, choose each page in its menu, and make the window narrow | Each page has its own address, such as `/settings/appearance`, and the back button returns to the one before; below 1024px the menu is a row of tabs above the page |
 | Change *Simultaneous transfers* to 1 and add three downloads | One runs, two wait in the queue |
 | Set a speed limit | The total speed stays under it |
-| On the server, before anything else: *Set password* in the banner | The banner goes; another browser has to sign in |
+| On the server, before anything else: *Set password* in the banner, typing a few passwords first | Under the field, how strong each looks, from weak to strong; any is taken. The banner goes; another browser has to sign in |
 | On the server, in *Access*: change the password, make an API key, remove it | Each works at once; changing needs the current password, and signing in elsewhere needs the new one; a key is shown once, and a removed one stops working |
 | Switch the theme in the bar above, and make the window narrow (or open the server on a phone) | Light and dark both read well; below 1024px the side bar is a drawer behind ☰, and nothing scrolls sideways |
 | In *Settings* › *Language*, choose Deutsch, and make the window narrow | Everything is in German, and the long words wrap rather than scroll sideways |

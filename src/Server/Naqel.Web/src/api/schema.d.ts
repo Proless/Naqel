@@ -1121,7 +1121,7 @@ export interface components {
         PasswordRequest: {
             /** @description The current password, while there's one */
             currentPassword: null | string;
-            /** @description The new password, at least eight characters, or `null` to remove it */
+            /** @description The new password, any but an empty one, or `null` to remove it */
             password: null | string;
         };
         /** @description A plugin. */

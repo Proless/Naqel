@@ -102,6 +102,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | account | The user's sign-in at a service, kept by Naqel. | login, credentials, profile | `AccountInfo` | حساب | Konto | |
 | sign in, sign out | Start and end using a service, or Naqel's server with its password. | log in, log out, login | `SignInAsync` | تسجيل الدخول، تسجيل الخروج | Anmelden, Abmelden | The verb is two words; *sign-in* is the noun. |
 | password | The server's own password, or an account's on a service, such as a WebDAV location's. | passcode, PIN | | كلمة المرور | Passwort | |
+| strength | How hard a password looks to guess: weak, fair, good or strong. Only shown; any password is taken. | score, security | `passwordStrength` | القوة | Stärke | |
 | user name | Who signs in to a service, such as a WebDAV location's account. | username, login | | اسم المستخدم | Benutzername | |
 | API key | A key an app uses to reach the server instead of the password. | token, secret | `ApiKeyInfo` | مفتاح API | API-Schlüssel | |
 | question | Something a plugin asks, such as a code to sign in. | prompt, interaction, request | `InteractionRequest` | سؤال | Frage | |

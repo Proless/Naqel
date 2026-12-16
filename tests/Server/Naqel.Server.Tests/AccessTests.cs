@@ -84,7 +84,8 @@ public sealed class AccessTests : IAsyncLifetime
         var owner = server.Api();
         var other = server.Api();
 
-        Assert.Equal(HttpStatusCode.BadRequest, await SetPasswordAsync(owner, null, "short"));
+        // Any password but an empty one, however weak
+        Assert.Equal(HttpStatusCode.BadRequest, await SetPasswordAsync(owner, null, ""));
         Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, null, "first password"));
 
         // The one who set it stays signed in; anyone else is turned away, but can still learn how to sign in
@@ -104,9 +105,9 @@ public sealed class AccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(other, "first password"));
         Assert.Equal(HttpStatusCode.OK, await JobsAsync(other));
 
-        // Changing it needs the current one, and ends every other sign-in
-        Assert.Equal(HttpStatusCode.BadRequest, await SetPasswordAsync(owner, "not it", "second password"));
-        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, "first password", "second password"));
+        // Changing it needs the current one, and ends every other sign-in; a weak one is taken as any other
+        Assert.Equal(HttpStatusCode.BadRequest, await SetPasswordAsync(owner, "not it", "2"));
+        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, "first password", "2"));
         Assert.Equal(HttpStatusCode.OK, await JobsAsync(owner));
         Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(other));
         Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(other, "first password"));
@@ -115,8 +116,8 @@ public sealed class AccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, await JobsAsync(owner));
 
         // Removing it opens the server again
-        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(owner, "second password"));
-        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, "second password", null));
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(owner, "2"));
+        Assert.Equal(HttpStatusCode.NoContent, await SetPasswordAsync(owner, "2", null));
         Assert.Equal(HttpStatusCode.OK, await JobsAsync(other));
     }
 

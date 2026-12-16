@@ -174,7 +174,7 @@ internal sealed record SignInRequest(string Password);
 
 /// <summary>A new password, or <c>null</c> for none; changing one needs the current one.</summary>
 /// <param name="CurrentPassword">The current password, while there's one</param>
-/// <param name="Password">The new password, at least eight characters, or <c>null</c> to remove it</param>
+/// <param name="Password">The new password, any but an empty one, or <c>null</c> to remove it</param>
 internal sealed record PasswordRequest(string? CurrentPassword, string? Password);
 
 /// <summary>A link that signs a browser in once.</summary>
