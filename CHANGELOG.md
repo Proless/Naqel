@@ -2,6 +2,14 @@
 
 All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http` and `Naqel.WebDav` are released together and share one version; `Naqel.Abstractions` has its own, the plugin contracts' version.
 
+## Naqel.Abstractions 1.1.0-preview - unreleased
+
+### Naqel.Abstractions
+
+- `IPluginContext.Environment`, an `IAppEnvironment`: Naqel's version, its language (`Language`, a tag, and `Culture`), and `LanguageChanged` when the user chooses another.
+- `IPluginContext.Localizer`, an `IPluginLocalizer`: a plugin's own messages, `messages.<key>` in its `locales/<language>.json` catalogs, formatted as ICU MessageFormat in Naqel's language, or the English in its code. For what a plugin says outside the web UI, such as a notification.
+- Additions only: a plugin built against 1.0 runs as before.
+
 ## Naqel.Core, Naqel.Http and Naqel.WebDav 0.1.5-preview - unreleased
 
 ### Naqel.WebDav

@@ -27,5 +27,14 @@
       "title": "Webhook",
       "description": "عنوان URL يتلقى كل إشعار بصيغة JSON في طلب POST. اتركه فارغًا لعدم استخدامه."
     }
+  },
+  "messages": {
+    "completed": {
+      "title": "اكتملت عملية النقل"
+    },
+    "failed": {
+      "title": "فشلت عملية النقل",
+      "message": "{name}: {reason}"
+    }
   }
 }

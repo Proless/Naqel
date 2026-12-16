@@ -4,7 +4,7 @@ namespace Naqel.Plugin.Notifications;
 
 /// <summary>
 /// Notifications for the Naqel app: when a transfer completes or fails, a message to an ntfy topic, a Gotify server or a
-/// webhook, whichever its settings name. Changed settings count from the next transfer on.
+/// webhook, whichever its settings name, in Naqel's language. Changed settings count from the next transfer on.
 /// </summary>
 public sealed class NotificationsPlugin : INaqelPlugin
 {
@@ -65,6 +65,6 @@ public sealed class NotificationsPlugin : INaqelPlugin
                 Description = "A URL that gets each notification as JSON in a POST request. Leave it empty for none."
             }
         ]);
-        registry.AddObserver(new Notifier(Client, context.Settings));
+        registry.AddObserver(new Notifier(Client, context.Settings, context.Localizer));
     }
 }

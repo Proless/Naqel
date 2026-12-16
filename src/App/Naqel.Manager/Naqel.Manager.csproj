@@ -18,6 +18,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="NuGet.Protocol" />
+		<!-- ICU MessageFormat with CLDR's plurals, for the plugins' messages, as the desktop app has for its own -->
+		<PackageReference Include="MessageFormat" />
 		<!-- Replaces the vulnerable version NuGet.Packaging would bring -->
 		<PackageReference Include="System.Security.Cryptography.Pkcs" />
 	</ItemGroup>

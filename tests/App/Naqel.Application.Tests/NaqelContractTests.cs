@@ -193,6 +193,33 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Plugins_speak_the_language_naqels_settings_choose_from_when_it_starts_and_as_it_changes()
+    {
+        InstallTestPlugin();
+        var locales = Path.Combine(Data, "plugins", "Naqel.TestPlugin", "locales");
+        Directory.CreateDirectory(locales);
+        File.WriteAllText(Path.Combine(locales, "de.json"), """{ "messages": { "greeting": "Hallo von Naqel {version}" } }""");
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        async Task<string> GreetingAsync(INaqel running, string folder)
+        {
+            var job = await running.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:localized")) { Destination = new Uri($"location://downloads/{folder}/") }, Token);
+            await CompletedAsync(running, job.Id);
+            return File.ReadAllText(Path.Combine(Downloads, folder, "localized.txt"));
+        }
+
+        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { Language = "de" }, Token);
+        Assert.Equal("de: Hallo von Naqel 1.2.3-test", await GreetingAsync(naqel, "changed"));
+        await StopAsync(naqel);
+
+        var again = await StartAsync();
+        Assert.Equal("de: Hallo von Naqel 1.2.3-test", await GreetingAsync(again, "started"));
+        await again.Settings.SetAsync((await again.Settings.GetAsync(Token)) with { Language = "en-GB" }, Token);
+        Assert.Equal("en-GB: Hello from Naqel 1.2.3-test, 2 files", await GreetingAsync(again, "english"));
+    }
+
+    [Fact]
     public async Task An_observer_that_fails_is_a_warning_and_fails_nothing_else()
     {
         using var warnings = new TraceWarnings();

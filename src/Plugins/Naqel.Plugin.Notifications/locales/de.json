@@ -27,5 +27,14 @@
       "title": "Webhook",
       "description": "Eine URL, die jede Benachrichtigung als JSON in einer POST-Anfrage erhält. Leer lassen für keinen."
     }
+  },
+  "messages": {
+    "completed": {
+      "title": "Übertragung abgeschlossen"
+    },
+    "failed": {
+      "title": "Übertragung fehlgeschlagen",
+      "message": "{name}: {reason}"
+    }
   }
 }

@@ -8,9 +8,11 @@ public static class PluginTranslationAssert
 {
     /// <summary>
     /// Fails unless the plugin brings every one of <paramref name="languages"/>, each with every key it needs and no
-    /// other than it may have. Facts come and go as the engine runs, so the test names them, with a text fact's values.
+    /// other than it may have. Facts come and go as the engine runs, so the test names them, with a text fact's values;
+    /// so are the messages it formats with its localizer, each with its English, whose arguments each translation must
+    /// have too.
     /// </summary>
-    public static void Complete(LoadedPlugin plugin, string[] languages, params (string Key, string[] Values)[] facts)
+    public static void Complete(LoadedPlugin plugin, string[] languages, (string Key, string English)[]? messages = null, params (string Key, string[] Values)[] facts)
     {
         ArgumentNullException.ThrowIfNull(plugin);
         var needed = new HashSet<string>(StringComparer.Ordinal);
@@ -47,6 +49,10 @@ public static class PluginTranslationAssert
             needed.Add($"facts.{key}.title");
             needed.UnionWith(values.Select(value => $"facts.{key}.values.{value}"));
         }
+        foreach (var (key, _) in messages ?? [])
+        {
+            needed.Add($"messages.{key}");
+        }
         var allowed = new HashSet<string>(needed, StringComparer.Ordinal) { "name" };
         allowed.UnionWith(plugin.Registrations.Engines.Select(engine => $"engines.{engine.Name}.title"));
 
@@ -56,6 +62,17 @@ public static class PluginTranslationAssert
             var keys = plugin.Translations.ForLanguage(language).Keys.ToHashSet(StringComparer.Ordinal);
             Assert.Empty(needed.Except(keys).Select(key => $"{language}: {key} is missing"));
             Assert.Empty(keys.Except(allowed).Select(key => $"{language}: {key} isn't one the plugin translates"));
+            foreach (var (key, english) in messages ?? [])
+            {
+                var translated = plugin.Translations.ForLanguage(language)[$"messages.{key}"];
+                Assert.True(ArgumentsOf(english).SetEquals(ArgumentsOf(translated)), $"{language}: messages.{key} has other arguments than its English");
+            }
         }
     }
+
+    // A message's arguments, by the names in its braces that start an argument
+    private static HashSet<string> ArgumentsOf(string message) =>
+        System.Text.RegularExpressions.Regex.Matches(message, @"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,}]")
+            .Select(match => match.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
 }

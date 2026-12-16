@@ -24,7 +24,7 @@ public sealed class TestPlugin : INaqelPlugin
         {
             throw new InvalidOperationException("Told to fail");
         }
-        registry.AddSourceResolver(new GreetingResolver(context.Settings), ResolverRole.Site);
+        registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Environment, context.Localizer), ResolverRole.Site);
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id));
     }
@@ -59,10 +59,11 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
 }
 
 /// <summary>
-/// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting, and
-/// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused.
+/// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
+/// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, and
+/// <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it.
 /// </summary>
-public sealed class GreetingResolver(IPluginSettings settings) : ISourceResolver
+public sealed class GreetingResolver(IPluginSettings settings, IAppEnvironment environment, IPluginLocalizer localizer) : ISourceResolver
 {
     public bool CanResolve(Uri reference) => reference.Scheme == "greeting";
 
@@ -74,7 +75,11 @@ public sealed class GreetingResolver(IPluginSettings settings) : ISourceResolver
             yield return new ResolvedSource(StreamSource.From(new EndlessStream(), "forever.txt"), "", new SourceInfo { Name = "forever.txt" });
             yield break;
         }
-        var content = Encoding.UTF8.GetBytes(settings.GetValue("greeting") ?? "");
+        var text = reference.AbsolutePath == "localized"
+            ? $"{environment.Language}: " + localizer.Format("greeting", "Hello from Naqel {version}, {count, plural, one {# file} other {# files}}",
+                new Dictionary<string, object?> { ["version"] = environment.Version, ["count"] = 2 })
+            : settings.GetValue("greeting") ?? "";
+        var content = Encoding.UTF8.GetBytes(text);
         var name = reference.AbsolutePath + ".txt";
         yield return new ResolvedSource(StreamSource.From(new MemoryStream(content), name, content.Length), "", new SourceInfo { Name = name, Length = content.Length });
     }

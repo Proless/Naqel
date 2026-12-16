@@ -1,1 +1,10 @@
 #nullable enable
+Naqel.Plugins.IAppEnvironment.LanguageChanged -> System.Action?
+Naqel.Plugins.IPluginLocalizer
+Naqel.Plugins.IAppEnvironment
+Naqel.Plugins.IAppEnvironment.Language.get -> string!
+Naqel.Plugins.IAppEnvironment.Version.get -> string!
+Naqel.Plugins.IAppEnvironment.Culture.get -> System.Globalization.CultureInfo!
+Naqel.Plugins.IPluginContext.Environment.get -> Naqel.Plugins.IAppEnvironment!
+Naqel.Plugins.IPluginContext.Localizer.get -> Naqel.Plugins.IPluginLocalizer!
+Naqel.Plugins.IPluginLocalizer.Format(string! key, string! english, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? arguments = null) -> string!

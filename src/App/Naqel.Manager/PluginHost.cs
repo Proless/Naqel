@@ -106,7 +106,7 @@ public sealed class PluginHost
             var settings = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
             var registry = new PluginSet.Registry(settings);
             register(registry);
-            Add(new LoadedPlugin(manifest, directory: null, settings, registry.Registrations, context: null));
+            Add(new LoadedPlugin(manifest, directory: null, PluginTranslations.None, settings, registry.Registrations, context: null));
         }
 
         if (Directory.Exists(_options.PluginsDirectory))
@@ -350,9 +350,10 @@ public sealed class PluginHost
         var registry = new PluginSet.Registry(settings);
         var data = Path.Combine(_options.DataDirectory, manifest.Id);
         Directory.CreateDirectory(data);
+        var translations = PluginTranslations.Read(directory);
         try
         {
-            plugin.Register(registry, new Context(manifest, settings, _accounts, data));
+            plugin.Register(registry, new Context(manifest, settings, _accounts, data, _options.Environment, new PluginLocalizer(translations, _options.Environment)));
         }
 #pragma warning disable CA1031 // A plugin's failure is reported, whatever it is, and the others still load
         catch (Exception ex)
@@ -378,7 +379,7 @@ public sealed class PluginHost
             Fail(new PluginFailure(directory, manifest, $"It brings the kind of storage {taken.Kind}, which Naqel has already"));
             return null;
         }
-        var loaded = new LoadedPlugin(manifest, directory, settings, registry.Registrations, context);
+        var loaded = new LoadedPlugin(manifest, directory, translations, settings, registry.Registrations, context);
         Add(loaded);
         return loaded;
     }
@@ -422,7 +423,8 @@ public sealed class PluginHost
         return settings;
     }
 
-    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IAccounts Accounts, string DataDirectory) : IPluginContext;
+    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IAccounts Accounts, string DataDirectory,
+        IAppEnvironment Environment, IPluginLocalizer Localizer) : IPluginContext;
 
     // The accounts exist once the manager does, which needs the plugins first
     private sealed class AccountsProxy : IAccounts

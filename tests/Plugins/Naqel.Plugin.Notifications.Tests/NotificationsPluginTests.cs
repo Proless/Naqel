@@ -19,6 +19,7 @@ public sealed class NotificationsPluginTests : IDisposable
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelNotificationsPluginTests", Guid.NewGuid().ToString("N"));
     private readonly Settings _settings = new();
+    private readonly Localizer _localizer = new();
     private readonly Services _services = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -50,7 +51,7 @@ public sealed class NotificationsPluginTests : IDisposable
         return Assert.Single(set.Plugins);
     }
 
-    private Notifier Notifier() => new(_services.Client, _settings);
+    private Notifier Notifier() => new(_services.Client, _settings, _localizer);
 
     private static JobInfo Job(JobError? error = null) => new()
     {
@@ -79,7 +80,8 @@ public sealed class NotificationsPluginTests : IDisposable
         Assert.Equal(SettingKind.Secret, plugin.SettingDefinitions.Single(setting => setting.Key == "ntfyToken").Kind);
         Assert.Equal(SettingKind.Secret, plugin.SettingDefinitions.Single(setting => setting.Key == "gotifyToken").Kind);
         Assert.Single(plugin.Registrations.Observers);
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"]);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"],
+            [("completed.title", "Transfer completed"), ("failed.title", "Transfer failed"), ("failed.message", "{name}: {reason}")]);
     }
 
     [Fact]
@@ -113,6 +115,20 @@ public sealed class NotificationsPluginTests : IDisposable
         Assert.Equal("Transfer failed", request.Body.GetProperty("title").GetString());
         Assert.Equal("Große Datei.iso: The server has no such file", request.Body.GetProperty("message").GetString());
         Assert.Equal(8, request.Body.GetProperty("priority").GetInt32());
+    }
+
+    [Fact]
+    public async Task It_speaks_naqels_language_through_its_localizer()
+    {
+        _settings["gotifyUrl"] = "https://gotify.example.com/";
+        _localizer.Messages["failed.title"] = "Übertragung fehlgeschlagen";
+        _localizer.Messages["failed.message"] = "{name} – {reason}";
+
+        await Notifier().OnEventAsync(Failed(), Token);
+
+        var request = Assert.Single(_services.Requests);
+        Assert.Equal("Übertragung fehlgeschlagen", request.Body.GetProperty("title").GetString());
+        Assert.Equal("Große Datei.iso – The server has no such file", request.Body.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -206,6 +222,16 @@ public sealed class NotificationsPluginTests : IDisposable
         }
 
         public string? GetValue(string key) => _values.GetValueOrDefault(key);
+    }
+
+    // Its messages by key, or the English, with each {argument} put in
+    private sealed class Localizer : IPluginLocalizer
+    {
+        public Dictionary<string, string> Messages { get; } = [];
+
+        public string Format(string key, string english, IReadOnlyDictionary<string, object?>? arguments = null) =>
+            (arguments ?? new Dictionary<string, object?>()).Aggregate(Messages.GetValueOrDefault(key, english),
+                (text, argument) => text.Replace($"{{{argument.Key}}}", argument.Value?.ToString(), StringComparison.Ordinal));
     }
 
     private sealed record Request(HttpMethod Method, Uri Uri, string? Authorization, string? GotifyKey, JsonElement Body);
