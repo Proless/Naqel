@@ -530,8 +530,15 @@
       "password": "Password",
       "newAgain": "New password again",
       "again": "Password again",
-      "atLeast": "At least {count, plural, one {# character} other {# characters}}.",
-      "useAtLeast": "Use at least {count, plural, one {# character} other {# characters}}.",
+      "enter": "Enter a password.",
+      "hint": "Longer is stronger: several words, or letters with digits and symbols.",
+      "strength": {
+        "label": "Strength: {level}",
+        "weak": "Weak",
+        "fair": "Fair",
+        "good": "Good",
+        "strong": "Strong"
+      },
       "notSame": "The two passwords aren't the same.",
       "wrongCurrent": "Incorrect password.",
       "changed": "Password changed",
@@ -733,7 +740,7 @@
       "linkUsed": "This sign-in link has expired. Open the server again from the app.",
       "desktopHasNone": "The desktop app has no password or API keys",
       "currentWrong": "Incorrect current password",
-      "passwordTooShort": "The password must have at least {count} characters",
+      "passwordEmpty": "The password can't be empty",
       "keyName": "Enter a name of up to 100 characters",
       "keyNotFound": "API key {id} doesn't exist"
     }

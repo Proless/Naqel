@@ -14,15 +14,26 @@ test("the banner's Set password gives the server one, and the banner goes", asyn
   await settled(page)
   await page.screenshot({ path: `${screenshots}/set-password.png` })
 
-  // It checks before it asks the server
+  // It asks for one, and the same one twice, before it asks the server
+  await dialog.getByRole('button', { name: 'Set password' }).click()
+  await expect(dialog.getByText('Enter a password.')).toBeVisible()
+  // It shows how strong one is, but takes any
+  const strength = dialog.getByTestId('password-strength')
+  await expect(strength).toHaveCount(0)
+  await dialog.getByLabel('Password', { exact: true }).fill('admin')
+  await expect(strength).toHaveText('Strength: Weak')
+  await expect(dialog.getByText('Enter a password.')).toHaveCount(0)
+  await dialog.getByLabel('Password', { exact: true }).fill('mvkQ-tr7z%Lw!')
+  await expect(strength).toHaveText('Strength: Strong')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/password-strength.png` })
   await dialog.getByLabel('Password', { exact: true }).fill('short')
+  await expect(strength).toHaveText('Strength: Weak')
   await dialog.getByLabel('Password again', { exact: true }).fill('other')
   await dialog.getByRole('button', { name: 'Set password' }).click()
-  await expect(dialog.getByText('Use at least 8 characters.')).toBeVisible()
   await expect(dialog.getByText("The two passwords aren't the same.")).toBeVisible()
 
-  await dialog.getByLabel('Password', { exact: true }).fill('a long password')
-  await dialog.getByLabel('Password again', { exact: true }).fill('a long password')
+  await dialog.getByLabel('Password again', { exact: true }).fill('short')
   await dialog.getByRole('button', { name: 'Set password' }).click()
 
   await expect(dialog).toHaveCount(0)
@@ -41,7 +52,7 @@ test("the banner's Set password gives the server one, and the banner goes", asyn
 // After the test above, on the same server: it has the password that test gave it
 test('the password is changed and removed in Access, and API keys are made and removed', async ({ page, browser }) => {
   await page.goto('/sign-in')
-  await page.getByLabel('Password', { exact: true }).fill('a long password')
+  await page.getByLabel('Password', { exact: true }).fill('short')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).not.toHaveURL(/sign-in/)
   await page.goto('/access')
@@ -55,7 +66,7 @@ test('the password is changed and removed in Access, and API keys are made and r
   await change.getByLabel('New password again', { exact: true }).fill('another long password')
   await change.getByRole('button', { name: 'Change password' }).click()
   await expect(change.getByText('Incorrect password.')).toBeVisible()
-  await change.getByLabel('Current password', { exact: true }).fill('a long password')
+  await change.getByLabel('Current password', { exact: true }).fill('short')
   await change.getByRole('button', { name: 'Change password' }).click()
   await expect(change).toHaveCount(0)
   await expect(page.locator('[data-slot="title"]', { hasText: 'Password changed' })).toBeVisible()
@@ -63,7 +74,7 @@ test('the password is changed and removed in Access, and API keys are made and r
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Access', level: 1 })).toBeVisible()
   const other = await browser.newPage({ baseURL: servers.fresh })
-  expect((await other.request.post('/api/v1/auth/sign-in', { data: { password: 'a long password' } })).status()).toBe(401)
+  expect((await other.request.post('/api/v1/auth/sign-in', { data: { password: 'short' } })).status()).toBe(401)
   expect((await other.request.post('/api/v1/auth/sign-in', { data: { password: 'another long password' } })).status()).toBe(204)
   await other.close()
 

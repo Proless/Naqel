@@ -24,8 +24,6 @@ internal sealed class ServerAccess
     /// <summary>What an API key starts with, so it's recognised as Naqel's, such as by secret scanners.</summary>
     public const string KeyPrefix = "naqel_";
 
-    public const int MinPasswordLength = 8;
-
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private readonly Lock _lock = new();
@@ -71,9 +69,10 @@ internal sealed class ServerAccess
         {
             throw AccessErrors.Create(NaqelErrorCode.InvalidArgument, "access.currentWrong");
         }
-        if (password != null && password.Length < MinPasswordLength)
+        // Any password is taken, however weak: the web UI only shows how strong it is
+        if (password is { Length: 0 })
         {
-            throw AccessErrors.Create(NaqelErrorCode.InvalidArgument, "access.passwordTooShort", ("count", MinPasswordLength));
+            throw AccessErrors.Create(NaqelErrorCode.InvalidArgument, "access.passwordEmpty");
         }
         var hash = password == null ? null : PasswordHash.Create(password).ToString();
         Update(state => state with { Password = hash, PasswordStamp = hash == null ? null : NewStamp() });

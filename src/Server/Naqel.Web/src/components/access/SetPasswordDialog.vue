@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { ref, watch } from 'vue'
 import PasswordInput from './PasswordInput.vue'
+import PasswordStrength from './PasswordStrength.vue'
 import { NaqelError } from '../../api/client'
 import { useServer } from '../../stores/server'
 
@@ -16,7 +17,6 @@ const toast = useToast()
 // Whether it changes a password, decided when it opens, so it doesn't turn into the other while it closes
 const changing = ref(false)
 
-const minLength = 8
 const current = ref('')
 const password = ref('')
 const repeated = ref('')
@@ -33,15 +33,22 @@ watch(open, (isOpen) => {
   }
 })
 
-function check(field?: 'current' | 'password' | 'repeated'): boolean {
+// Asking for a password ends once there's one
+watch(password, (typed) => {
+  if (typed && errors.value.password) errors.value = { ...errors.value, password: undefined }
+})
+
+// Everything when saving, or only the repeated password as its field is left
+function check(field?: 'repeated'): boolean {
   const found: typeof errors.value = {}
   if (changing.value && !current.value && !field) {
     found.current = t('access.password.typeCurrent')
   }
-  if (password.value.length < minLength && (field !== 'repeated' || password.value)) {
-    found.password = t('access.setPassword.useAtLeast', { count: minLength })
+  // Any password is taken, however weak; the field only shows how strong it is
+  if (!password.value && !field) {
+    found.password = t('access.setPassword.enter')
   }
-  if (field !== 'password' && repeated.value !== password.value) {
+  if (repeated.value !== password.value) {
     found.repeated = t('access.setPassword.notSame')
   }
   errors.value = found
@@ -84,8 +91,9 @@ async function save(): Promise<void> {
         <UFormField v-if="changing" :label="t('access.setPassword.current')" :error="errors.current">
           <PasswordInput v-model="current" autocomplete="current-password" autofocus />
         </UFormField>
-        <UFormField :label="changing ? t('access.setPassword.newPassword') : t('access.setPassword.password')" :help="t('access.setPassword.atLeast', { count: minLength })" :error="errors.password">
-          <PasswordInput v-model="password" autocomplete="new-password" :autofocus="!changing" @blur="check('password')" />
+        <UFormField :label="changing ? t('access.setPassword.newPassword') : t('access.setPassword.password')" :help="t('access.setPassword.hint')" :error="errors.password">
+          <PasswordInput v-model="password" autocomplete="new-password" :autofocus="!changing" />
+          <PasswordStrength :password="password" />
         </UFormField>
         <UFormField :label="changing ? t('access.setPassword.newAgain') : t('access.setPassword.again')" :error="errors.repeated">
           <PasswordInput v-model="repeated" autocomplete="new-password" @blur="repeated && check('repeated')" />
