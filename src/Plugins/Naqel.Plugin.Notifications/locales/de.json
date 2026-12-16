@@ -1,0 +1,31 @@
+{
+  "description": "Benachrichtigt ntfy, Gotify oder einen Webhook, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
+  "settings": {
+    "completed": {
+      "title": "Wenn eine Übertragung abgeschlossen ist"
+    },
+    "failed": {
+      "title": "Wenn eine Übertragung fehlschlägt"
+    },
+    "ntfyUrl": {
+      "title": "ntfy-Thema",
+      "description": "Die URL des Themas, etwa https://ntfy.sh/meine-downloads. Leer lassen für kein ntfy."
+    },
+    "ntfyToken": {
+      "title": "ntfy-Zugriffstoken",
+      "description": "Nur für ein Thema, das eines verlangt."
+    },
+    "gotifyUrl": {
+      "title": "Gotify-Server",
+      "description": "Die URL des Servers, etwa https://gotify.example.com. Leer lassen für kein Gotify."
+    },
+    "gotifyToken": {
+      "title": "Gotify-App-Token",
+      "description": "Das Token einer App, die in Gotify für Naqel angelegt wurde."
+    },
+    "webhookUrl": {
+      "title": "Webhook",
+      "description": "Eine URL, die jede Benachrichtigung als JSON in einer POST-Anfrage erhält. Leer lassen für keinen."
+    }
+  }
+}
