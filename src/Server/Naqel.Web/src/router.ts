@@ -27,8 +27,9 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'nav.access', group: 'nav.management' },
     beforeEnter: () => (useServer().access?.desktop ? { name: 'transfers' } : true),
   },
-  // A page for each part of the settings: /settings/transfers, /settings/appearance; the view sends /settings to the first
-  { path: '/settings/:section?', name: 'settings', component: SettingsView, meta: { title: 'nav.settings', group: 'nav.naqel' } },
+  // A page for each part of the settings: /settings/transfers, /settings/appearance, and each plugin's,
+  // /settings/plugins/<id>; the view sends /settings to the first
+  { path: '/settings/:section?/:item?', name: 'settings', component: SettingsView, meta: { title: 'nav.settings', group: 'nav.naqel' } },
   { path: '/about', name: 'about', component: AboutView, meta: { title: 'nav.about', group: 'nav.naqel' } },
   { path: '/:rest(.*)*', redirect: '/transfers' },
 ]

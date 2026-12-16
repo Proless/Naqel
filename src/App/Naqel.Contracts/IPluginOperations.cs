@@ -152,6 +152,11 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// <see cref="IPluginOperations.ListEntriesAsync"/> lists.
     /// </summary>
     public IReadOnlyList<EntryKind> EntryKinds { get; init; } = [];
+
+    /// <summary>
+    /// Whether a loaded plugin has settings or lists of its own, for the UIs to give it a page in the settings.
+    /// </summary>
+    public bool HasSettings { get; init; }
 }
 
 /// <summary>

@@ -10,7 +10,6 @@ import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import PluginCatalogDialog from '../components/plugins/PluginCatalogDialog.vue'
 import { usePluginInstall } from '../composables/usePluginInstall'
-import PluginSettings from '../components/plugins/PluginSettings.vue'
 import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
 import { useEngines } from '../stores/engines'
@@ -18,8 +17,9 @@ import { factsLine } from '../lib/facts'
 import { useServer } from '../stores/server'
 import { translatePlugin } from '../i18n/plugins'
 
-// The plugins: those installed, with their settings, turned off and on, how their engines run, and the catalog that
-// installs more; the cog leads to Settings' page for the plugins, with the sources it searches. Everything takes effect
+// The plugins: those installed, turned off and on, how their engines run, and the catalog that installs more; a loaded
+// plugin's Settings leads to its page in Settings, and the cog to Settings' page for the plugins, with the sources the
+// catalog searches. Everything takes effect
 // at once; a plugin a running transfer uses can't be taken away until the transfer stops, which the server says when
 // it refuses.
 const plugins = usePlugins()
@@ -55,14 +55,6 @@ const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure
 const subtitle = computed(() =>
   plugins.loaded && plugins.installed.length > 0 ? t('plugins.installedCount', { count: plugins.installed.length }) : undefined,
 )
-
-// Settings, of a loaded plugin
-const settingsOf = ref<PluginInfo | null>(null)
-const settingsOpen = ref(false)
-function openSettings(plugin: PluginInfo): void {
-  settingsOf.value = plugin
-  settingsOpen.value = true
-}
 
 // Turning a plugin off and on
 const switching = ref<string | null>(null)
@@ -159,7 +151,7 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
           >
             {{ t('plugins.updateTo', { version: plugins.updateFor(plugin.id)!.version }) }}
           </AppButton>
-          <AppButton kind="secondary" v-if="plugin.status === 'Loaded'" icon="i-lucide-sliders-horizontal" @click="openSettings(plugin)">{{ t('plugins.settings') }}</AppButton>
+          <AppButton kind="secondary" v-if="plugin.status === 'Loaded' && plugin.hasSettings" icon="i-lucide-sliders-horizontal" :to="`/settings/plugins/${encodeURIComponent(plugin.id)}`">{{ t('plugins.settings') }}</AppButton>
           <UDropdownMenu :items="menu(plugin)" :content="{ align: 'end' }">
             <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('plugins.more', { name: plugin.name })" />
           </UDropdownMenu>
@@ -178,7 +170,6 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
 
     <PluginCatalogDialog v-model:open="adding" :title="t('plugins.addTitle')" />
 
-    <PluginSettings v-model:open="settingsOpen" :plugin="settingsOf" />
     <ConfirmDialog
       v-model:open="removeOpen"
       :title="t('plugins.removeTitle', { name: removing?.name })"

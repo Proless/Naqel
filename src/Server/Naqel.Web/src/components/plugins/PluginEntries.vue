@@ -7,18 +7,15 @@ import { entrySummary, type EntryKind, type PluginEntry } from '../../lib/plugin
 import { usePlugins } from '../../stores/plugins'
 import { translatePlugin } from '../../i18n/plugins'
 
-// A plugin's list of one kind of entry, such as its webhooks, in its settings: each by its name and its first setting,
-// such as the URL, to edit or remove, and a button to add one. The settings panel lists them again after each change.
-// Parts: part-entries, part-entry.
+// A plugin's list of one kind of entry, such as its webhooks, in a section of its settings page, which titles it: each
+// by its name and its first setting, such as the URL, to edit or remove, and a button to add one. The page lists them
+// again after each change. Parts: part-entries, part-entry.
 const props = defineProps<{ pluginId: string; kind: EntryKind; entries: PluginEntry[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const plugins = usePlugins()
 const { t } = useI18n()
 
 const title = computed(() => translatePlugin(props.pluginId, `entryKinds.${props.kind.kind}.title`, props.kind.title))
-const description = computed(() =>
-  props.kind.description ? translatePlugin(props.pluginId, `entryKinds.${props.kind.kind}.description`, props.kind.description) : null,
-)
 
 const editing = ref<PluginEntry | null>(null)
 const dialogOpen = ref(false)
@@ -40,11 +37,7 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <section class="entries part-entries" :aria-label="title" :data-testid="`entries-${kind.kind}`">
-    <header class="entries__header">
-      <h3 class="entries__title">{{ title }}</h3>
-      <p v-if="description" class="entries__description">{{ description }}</p>
-    </header>
+  <div class="entries part-entries" :data-testid="`entries-${kind.kind}`">
     <ul v-if="entries.length > 0" class="entries__list">
       <li v-for="entry in entries" :key="entry.id" class="entry part-entry">
         <div class="entry__text">
@@ -67,7 +60,7 @@ async function remove(): Promise<void> {
       danger
       :run="remove"
     />
-  </section>
+  </div>
 </template>
 
 <style scoped>
@@ -76,11 +69,6 @@ async function remove(): Promise<void> {
   flex-direction: column;
   gap: var(--space-3);
 }
-.entries__title {
-  font-family: var(--font-heading);
-  font-size: var(--text-base);
-}
-.entries__description,
 .entries__none {
   color: var(--color-text-muted);
   font-size: var(--text-sm);

@@ -13,7 +13,7 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 
 ## Webhooks
 
-Add webhooks in the Webhook plugin's settings (*Plugins*, *Settings*), each with a name, a URL, its authentication and a switch for transfers that complete and for those that fail:
+Add webhooks on the Webhook plugin's page in the settings (*Settings* › *Plugins* › *Webhook*), each with a name, a URL, its authentication and a switch for transfers that complete and for those that fail:
 
 | Authentication | Sent as |
 |---|---|

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { servers } from './servers'
+import { pluginPages, servers } from './servers'
 
 // The desktop app serves the same UI to its window, on an API with no password or API keys; its answer about access
 // says so, served here by intercepting it
@@ -119,7 +119,7 @@ test("this computer's options are switched in Settings, and what the system refu
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/settings/desktop')
-  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language', 'Desktop'])
+  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', ...pluginPages, 'Appearance', 'Language', 'Desktop'])
   const computer = page.getByTestId('desktop')
   const start = computer.getByRole('switch', { name: 'Start with the system' })
   await expect(start).not.toBeChecked()
@@ -147,7 +147,7 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await page.goto('/settings/desktop')
   await expect(page).toHaveURL(/\/settings\/transfers$/)
   await expect(page.getByTestId('transfers')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language'])
+  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', ...pluginPages, 'Appearance', 'Language'])
   await page.goto('/transfers')
   await page.getByRole('button', { name: /^New\b/ }).click()
   // The server's own default location is chosen, and there's no folder of this computer to pick

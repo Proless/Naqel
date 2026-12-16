@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, dataOf } from '../api/client'
-import { t } from '../i18n'
+import { currentLocale, t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
-import { restartNeeded, type PluginEntry, type PluginInfo, type PluginPackage } from '../lib/plugins'
+import { restartNeeded, withSettingsPages, type PluginEntry, type PluginInfo, type PluginPackage } from '../lib/plugins'
 import type { SettingValue } from '../lib/settings'
 import type { PluginSource } from '../lib/server-settings'
 
@@ -44,6 +44,8 @@ export const usePlugins = defineStore('plugins', () => {
     /** Those installed, not those built into Naqel, as the desktop shows them. */
     installed: computed(() => all.value.filter((plugin) => !plugin.builtIn)),
     restartNeeded: computed(() => restartNeeded(all.value)),
+    /** Those with a page of their own in Settings, by name. */
+    withSettings: computed(() => withSettingsPages(all.value, currentLocale())),
     loaded,
     found,
     updates,

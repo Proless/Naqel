@@ -44,6 +44,8 @@ Naqel.Contracts.IPluginOperations.UpdateEntryAsync(string! pluginId, string! ent
 Naqel.Contracts.IPluginOperations.RemoveEntryAsync(string! pluginId, string! entryId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Naqel.Contracts.PluginInfo.EntryKinds.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EntryKind!>!
 Naqel.Contracts.PluginInfo.EntryKinds.init -> void
+Naqel.Contracts.PluginInfo.HasSettings.get -> bool
+Naqel.Contracts.PluginInfo.HasSettings.init -> void
 Naqel.Contracts.AddPluginEntryRequest.AddPluginEntryRequest(string! Kind, string! Name) -> void
 Naqel.Contracts.AddPluginEntryRequest.Settings.init -> void
 Naqel.Contracts.AddPluginEntryRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!

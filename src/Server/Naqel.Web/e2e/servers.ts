@@ -15,6 +15,9 @@ export const servers = {
 }
 
 /** Where screenshots for people to look at go, as well as the failures'. */
+/** The plugins that come with Naqel with a page of their own in Settings, by name: all but WebDAV, which has nothing to set. */
+export const pluginPages = ['BitTorrent', 'Gotify', 'HTTP', 'ntfy', 'Webhook']
+
 export const screenshots = `${process.env.NAQEL_RESULTS ?? 'test-results'}/screenshots`
 
 /** Waits until what animates once (a dialog opening, a drawer sliding in) has finished, before a screenshot. */

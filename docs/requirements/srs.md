@@ -235,6 +235,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-13 | It should say what Naqel is: its version, whether it's the desktop app or a server, links to the project, and the open-source libraries it's built on with their licences. | Should | Done | e2e `navigation.spec.ts`, `desktop.spec.ts`; `about.test.ts` |
 | FR-WEB-14 | It should show every engine's transfers in one list, with what's particular to a transfer in its row and details, and what's particular to an engine with its plugin. | Should | Done | e2e `engines.spec.ts`, `navigation.spec.ts`; `facts.test.ts` |
 | FR-WEB-15 | It should offer designs to choose from, each in light and dark, chosen once for every browser and the desktop app's window, and shown on the sign-in page too. | Should | Done | `AccessTests` (before signing in); e2e `settings.spec.ts` (the appearance), `sign-in.spec.ts` (before signing in), `gallery.spec.ts`, `transfers.spec.ts`; `contract.test.ts`, `parts.test.ts`, `appearance.test.ts`, `roles.test.ts`; `NaqelContractTests` |
+| FR-WEB-16 | It should give each loaded plugin with settings or lists of its own a page in the settings, below the plugins', reached from its row among the plugins too. | Should | Done | e2e `settings.spec.ts`, `plugins.spec.ts`, `notification-plugins.spec.ts`; `plugins.test.ts`; `NaqelContractTests` |
 
 ### 3.11 Engines and later apps
 

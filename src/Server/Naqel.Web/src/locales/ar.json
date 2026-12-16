@@ -463,13 +463,12 @@
       "done": "ثُبّتت {title} {version}",
       "failed": "تعذّر تثبيت {title}"
     },
-    "settingsPanel": {
-      "title": "إعدادات {name}",
+    "pluginSettings": {
       "loading": "جارٍ تحميل الإعدادات",
       "noneTitle": "لا شيء لضبطه",
       "noneDescription": "لا إعدادات لهذه الإضافة.",
       "hint": "اترك الحقل فارغًا لاستخدام قيمته الافتراضية.",
-      "close": "إغلاق",
+      "undo": "التراجع عن التغييرات",
       "save": "حفظ الإعدادات",
       "saved": "حُفظت إعدادات {name}"
     },
@@ -617,6 +616,11 @@
     },
     "plugins": {
       "title": "الإضافات"
+    },
+    "pluginSettings": {
+      "title": "إعدادات الإضافات",
+      "description": "إعدادات كل إضافة، في صفحة خاصة بها.",
+      "none": "لا إعدادات خاصة لأي إضافة."
     },
     "pluginSources": {
       "title": "مصادر الإضافات",

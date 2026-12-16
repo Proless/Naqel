@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useLanguage } from '../../composables/useLanguage'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
+import PageSection from '../common/PageSection.vue'
 import SettingField from '../settings/SettingField.vue'
 import PluginEntries from './PluginEntries.vue'
 import { NaqelError } from '../../api/client'
@@ -11,53 +11,50 @@ import { draftOf, isChanged, resultOf, settingError, type SettingDraft } from '.
 import { usePlugins } from '../../stores/plugins'
 import { translatePlugin, translateSetting } from '../../i18n/plugins'
 
-// A loaded plugin's settings, with their values, to change; a value cleared returns to the setting's default, and a
-// secret is never shown, only whether it's set. Saving sends only what changed. Below them, its lists, such as its
-// webhooks, each changed at once.
-const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ plugin: PluginInfo | null }>()
+// A loaded plugin's page in Settings (/settings/plugins/<id>): its settings, with their values, to change, in a
+// section named after it; a value cleared returns to the setting's default, and a secret is never shown, only whether
+// it's set. Saving sends only what changed. Below them, a section for each of its lists, such as its webhooks, each
+// changed at once. The fields follow a change made elsewhere while nothing is typed in them.
+const props = defineProps<{ plugin: PluginInfo }>()
 const plugins = usePlugins()
 const toast = useToast()
 const { t } = useI18n()
-const { dir } = useLanguage()
 
 const drafts = ref<SettingDraft[]>([])
 const entries = ref<PluginEntry[]>([])
-const entryKinds = computed(() => props.plugin?.entryKinds ?? [])
+const entryKinds = computed(() => props.plugin.entryKinds)
 const errors = ref<Record<string, string | null>>({})
-const loading = ref(false)
+const loaded = ref(false)
 const saving = ref(false)
 const problem = ref<string | null>(null)
 const changed = computed(() => drafts.value.filter(isChanged))
+const description = computed(() => (props.plugin.description ? translatePlugin(props.plugin.id, 'description', props.plugin.description) : undefined))
 
 async function load(): Promise<void> {
-  if (!props.plugin) return
-  loading.value = true
-  problem.value = null
-  errors.value = {}
+  const pluginId = props.plugin.id
   try {
-    const pluginId = props.plugin.id
     const [values, listed] = await Promise.all([plugins.settings(pluginId), entryKinds.value.length > 0 ? plugins.entries(pluginId) : []])
     entries.value = listed
     drafts.value = values.map((setting) => draftOf(translateSetting(setting.definition, pluginId, 'settings'), setting.value, setting.isSet))
+    errors.value = {}
+    problem.value = null
   } catch (error) {
-    drafts.value = []
-    entries.value = []
     problem.value = error instanceof NaqelError ? error.message : String(error)
   } finally {
-    loading.value = false
+    loaded.value = true
   }
 }
-watch([open, () => props.plugin?.id], () => open.value && void load(), { immediate: true })
+// The plugins' event says its settings or entries changed, here or elsewhere
+watch(
+  () => plugins.all,
+  () => {
+    if (changed.value.length === 0 && !saving.value) void load()
+  },
+  { immediate: true },
+)
 
-function check(draft: SettingDraft): boolean {
-  errors.value[draft.definition.key] = settingError(draft)
-  return !errors.value[draft.definition.key]
-}
-
-// After an entry changed, its list as the server has it
+// After an entry changed, its list as the server has it, while what's typed above stays
 async function listEntries(): Promise<void> {
-  if (!props.plugin) return
   try {
     entries.value = await plugins.entries(props.plugin.id)
   } catch (error) {
@@ -65,15 +62,20 @@ async function listEntries(): Promise<void> {
   }
 }
 
+function check(draft: SettingDraft): boolean {
+  errors.value[draft.definition.key] = settingError(draft)
+  return !errors.value[draft.definition.key]
+}
+
 async function save(): Promise<void> {
-  if (!props.plugin || !drafts.value.map(check).every(Boolean)) return
+  if (!drafts.value.map(check).every(Boolean)) return
   saving.value = true
   problem.value = null
   try {
     for (const draft of changed.value) {
       await plugins.setSetting(props.plugin.id, draft.definition.key, resultOf(draft))
     }
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.settingsPanel.saved', { name: props.plugin.name }) })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.pluginSettings.saved', { name: props.plugin.name }) })
     await load()
   } catch (error) {
     problem.value = error instanceof NaqelError ? error.message : String(error)
@@ -84,13 +86,16 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="plugin ? t('plugins.settingsPanel.title', { name: plugin.name }) : ''" :description="plugin?.description ? translatePlugin(plugin.id, 'description', plugin.description) : undefined" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-lg' }">
-    <template #body>
-      <div v-if="loading" class="settings" aria-busy="true" :aria-label="t('plugins.settingsPanel.loading')">
+  <div data-testid="plugin-settings" :data-plugin="plugin.id">
+    <PageSection id="plugin-section" :title="plugin.name" :description="description">
+      <div v-if="!loaded" class="settings" aria-busy="true" :aria-label="t('plugins.pluginSettings.loading')">
         <USkeleton v-for="row in 2" :key="row" class="h-14 w-full" />
       </div>
-      <form v-else id="plugin-settings" class="settings" novalidate data-testid="plugin-settings" @submit.prevent="save">
-        <UEmpty v-if="drafts.length === 0 && entryKinds.length === 0 && !problem" icon="i-lucide-sliders-horizontal" :title="t('plugins.settingsPanel.noneTitle')" :description="t('plugins.settingsPanel.noneDescription')" variant="naked" />
+      <form v-else class="settings" novalidate @submit.prevent="save">
+        <p class="settings__about">
+          <span class="tabular">{{ plugin.version }}</span><template v-if="plugin.authors"> · {{ t('plugins.by', { authors: plugin.authors }) }}</template>
+        </p>
+        <UEmpty v-if="drafts.length === 0 && entryKinds.length === 0 && !problem" icon="i-lucide-sliders-horizontal" :title="t('plugins.pluginSettings.noneTitle')" :description="t('plugins.pluginSettings.noneDescription')" variant="naked" />
         <SettingField
           v-for="draft in drafts"
           :key="draft.definition.key"
@@ -99,27 +104,26 @@ async function save(): Promise<void> {
           :error="errors[draft.definition.key]"
           @blur="check(draft)"
         />
-        <p v-if="drafts.length > 0" class="settings__hint">{{ t('plugins.settingsPanel.hint') }}</p>
+        <p v-if="drafts.length > 0" class="settings__hint">{{ t('plugins.pluginSettings.hint') }}</p>
         <p v-if="problem" class="settings__error" role="alert">{{ problem }}</p>
+        <div v-if="drafts.length > 0" class="settings__actions">
+          <AppButton v-if="changed.length > 0" kind="quiet" @click="load">{{ t('plugins.pluginSettings.undo') }}</AppButton>
+          <AppButton type="submit" :loading="saving" :disabled="changed.length === 0">{{ t('plugins.pluginSettings.save') }}</AppButton>
+        </div>
       </form>
-      <div v-if="!loading && plugin && entryKinds.length > 0" class="settings__lists">
-        <PluginEntries
-          v-for="kind in entryKinds"
-          :key="kind.kind"
-          :plugin-id="plugin.id"
-          :kind="kind"
-          :entries="entries.filter((entry) => entry.kind === kind.kind)"
-          @changed="listEntries"
-        />
-      </div>
+    </PageSection>
+    <template v-if="loaded">
+      <PageSection
+        v-for="kind in entryKinds"
+        :id="`list-${kind.kind}`"
+        :key="kind.kind"
+        :title="translatePlugin(plugin.id, `entryKinds.${kind.kind}.title`, kind.title)"
+        :description="kind.description ? translatePlugin(plugin.id, `entryKinds.${kind.kind}.description`, kind.description) : undefined"
+      >
+        <PluginEntries :plugin-id="plugin.id" :kind="kind" :entries="entries.filter((entry) => entry.kind === kind.kind)" @changed="listEntries" />
+      </PageSection>
     </template>
-    <template #footer>
-      <div class="settings__actions">
-        <AppButton kind="secondary" @click="open = false">{{ t('plugins.settingsPanel.close') }}</AppButton>
-        <AppButton v-if="drafts.length > 0" type="submit" form="plugin-settings" :loading="saving" :disabled="changed.length === 0">{{ t('plugins.settingsPanel.save') }}</AppButton>
-      </div>
-    </template>
-  </USlideover>
+  </div>
 </template>
 
 <style scoped>
@@ -128,12 +132,7 @@ async function save(): Promise<void> {
   flex-direction: column;
   gap: var(--space-4);
 }
-.settings__lists {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  margin-block-start: var(--space-6);
-}
+.settings__about,
 .settings__hint {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
@@ -145,6 +144,5 @@ async function save(): Promise<void> {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
-  width: 100%;
 }
 </style>

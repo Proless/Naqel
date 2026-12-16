@@ -169,11 +169,11 @@ internal static class NaqelServer
         app.MapFallback("/api/{**rest}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: "There's no such operation in Naqel's API"))
             .AllowAnonymous().ExcludeFromDescription();
         // Every other address is one of the web UI's own, which it shows itself; its page is never kept, so a new
-        // version shows at once
-        app.MapFallbackToFile("index.html", new StaticFileOptions
-        {
-            OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache"
-        }).AllowAnonymous().WithMetadata(new HttpMethodMetadata(["GET", "HEAD"]));
+        // version shows at once. An address whose last part looks like a file's is the UI's only under /settings, where
+        // a plugin's page is named after its id, such as /settings/plugins/Naqel.Plugin.Http
+        var page = new StaticFileOptions { OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache" };
+        app.MapFallbackToFile("index.html", page).AllowAnonymous().WithMetadata(new HttpMethodMetadata(["GET", "HEAD"]));
+        app.MapFallbackToFile("/settings/{**rest}", "index.html", page).AllowAnonymous().WithMetadata(new HttpMethodMetadata(["GET", "HEAD"]));
         return app;
     }
 }

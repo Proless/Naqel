@@ -2421,6 +2421,10 @@
               "$ref": "#/components/schemas/EntryKind"
             },
             "description": "The kinds of entry a loaded plugin keeps lists of, such as webhooks, whose entries\nTask&lt;IReadOnlyList&lt;PluginEntryInfo&gt;&gt; IPluginOperations.ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default(CancellationToken)) lists."
+          },
+          "hasSettings": {
+            "type": "boolean",
+            "description": "Whether a loaded plugin has settings or lists of its own, for the UIs to give it a page in the settings."
           }
         },
         "description": "A plugin."

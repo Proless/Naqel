@@ -14,7 +14,8 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             BuiltIn = plugin.Directory == null,
             Status = PluginStatus.Loaded,
-            EntryKinds = plugin.EntryKinds
+            EntryKinds = plugin.EntryKinds,
+            HasSettings = plugin.SettingDefinitions.Count > 0 || plugin.EntryKinds.Count > 0
         }));
         plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
         plugins.AddRange(set.Failures.Select(failure =>
