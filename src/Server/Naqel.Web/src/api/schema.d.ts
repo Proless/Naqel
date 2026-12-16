@@ -1208,8 +1208,8 @@ export interface components {
              */
             entryKind?: null | string;
             /**
-             * @description The key of the group of settings it's shown with (string SettingGroup.Key), or `null` for
-             *                 those in none. Only for an action on the plugin's own settings.
+             * @description The key of the group of settings it's shown with (string SettingGroup.Key), or `null` for those in
+             *     none. Only for an action on the plugin's own settings.
              */
             group?: null | string;
         };
