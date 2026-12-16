@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Naqel.Contracts;
 
 namespace Naqel.Server.Api;
@@ -48,6 +49,24 @@ internal static class PluginEndpoints
         plugins.MapPut("/{pluginId}/settings/{key}", (string pluginId, string key, SettingRequest setting, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Plugins.SetSettingAsync(pluginId, key, setting.Value, cancellationToken)))
             .WithName("SetPluginSetting").WithSummary("Sets one of a plugin's settings; a null value returns it to its default.");
+
+        plugins.MapGet("/{pluginId}/entries", (string pluginId, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.ListEntriesAsync(pluginId, cancellationToken))
+            .WithName("ListPluginEntries").WithSummary("A plugin's entries, of each kind it keeps a list of, such as webhooks, in the order they were added; secret values aren't returned, only which are set.");
+
+        plugins.MapPost("/{pluginId}/entries", async Task<Created<PluginEntryInfo>> (string pluginId, AddPluginEntryRequest request, INaqel naqel, HttpContext context, CancellationToken cancellationToken) =>
+        {
+            var entry = await naqel.Plugins.AddEntryAsync(pluginId, request, cancellationToken).ConfigureAwait(false);
+            return TypedResults.Created($"{context.Request.PathBase}/api/{NaqelServer.ApiVersion}/plugins/{Uri.EscapeDataString(pluginId)}/entries/{entry.Id}", entry);
+        })
+            .WithName("AddPluginEntry").WithSummary("Adds an entry to one of a plugin's lists, such as a webhook; a setting not given has its default.");
+
+        plugins.MapPut("/{pluginId}/entries/{entryId}", (string pluginId, string entryId, UpdatePluginEntryRequest request, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Plugins.UpdateEntryAsync(pluginId, entryId, request, cancellationToken))
+            .WithName("UpdatePluginEntry").WithSummary("Changes an entry's name and settings, which replace those it had; a secret setting not given keeps its value, and one given as empty has none.");
+
+        plugins.MapDelete("/{pluginId}/entries/{entryId}", (string pluginId, string entryId, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Plugins.RemoveEntryAsync(pluginId, entryId, cancellationToken)))
+            .WithName("RemovePluginEntry").WithSummary("Removes an entry from a plugin's list.");
     }
 }
 

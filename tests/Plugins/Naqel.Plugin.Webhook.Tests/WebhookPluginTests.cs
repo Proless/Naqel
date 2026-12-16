@@ -1,19 +1,45 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Naqel.Manager;
 using Naqel.Plugins;
 using static Naqel.Plugin.Notifications.Tests.NotificationFakes;
 
 namespace Naqel.Plugin.Webhook.Tests;
 
 /// <summary>
-/// A webhook as a plugin: loaded from its build output, with its own settings, and the JSON it posts.
+/// Webhooks as a plugin: loaded from its build output, a list of webhooks each with its own settings, how each signs
+/// in, and the JSON it posts.
 /// </summary>
 public sealed class WebhookPluginTests : IDisposable
 {
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "webhook-plugin");
 
+    // What a webhook gets for a transfer that failed, word for word as src/Plugins/README.md shows it
+    private const string FailedPayload = """
+        {
+          "event": "failed",
+          "title": "Transfer failed",
+          "message": "Große Datei.iso: The server has no such file",
+          "time": "2026-12-16T12:00:00+00:00",
+          "webhook": "Home Assistant",
+          "transfer": {
+            "id": "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c",
+            "name": "Große Datei.iso",
+            "reference": "https://example.com/files/Gro%C3%9Fe%20Datei.iso",
+            "destination": "location://downloads/",
+            "engine": "naqel",
+            "state": "Failed",
+            "error": {
+              "kind": "NotFound",
+              "message": "The server has no such file"
+            }
+          }
+        }
+        """;
+
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelWebhookPluginTests", Guid.NewGuid().ToString("N"));
-    private readonly Settings _settings = new();
+    private readonly Entries _webhooks = new();
     private readonly Localizer _localizer = new();
     private readonly Services _services = new();
 
@@ -30,43 +56,107 @@ public sealed class WebhookPluginTests : IDisposable
         }
     }
 
-    private WebhookNotifier Notifier() => new(_services.Client, _settings, _localizer);
+    private WebhookNotifier Notifier() => new(_services.Client, _webhooks, _localizer, new AppEnvironment("1.2.3"));
+
+    private static PluginEntry Webhook(string name, params (string Key, string Value)[] values) =>
+        new(name.ToLowerInvariant(), name, new Dictionary<string, string>(values.Select(value => KeyValuePair.Create(value.Key, value.Value)))
+        {
+            ["authentication"] = values.FirstOrDefault(value => value.Key == "authentication").Value ?? "none",
+            ["completed"] = values.FirstOrDefault(value => value.Key == "completed").Value ?? "true",
+            ["failed"] = values.FirstOrDefault(value => value.Key == "failed").Value ?? "true"
+        });
 
     [Fact]
-    public async Task It_loads_with_its_own_settings_and_an_observer_and_is_translated()
+    public async Task It_loads_with_a_list_of_webhooks_and_an_observer_and_is_translated()
     {
         var plugin = await LoadAsync(Output, _temp);
 
         Assert.Equal(("Naqel.Plugin.Webhook", "Webhook"), (plugin.Manifest.Id, plugin.Manifest.Name));
-        Assert.Equal(["url", "completed", "failed"], plugin.SettingDefinitions.Select(setting => setting.Key));
+        Assert.Empty(plugin.SettingDefinitions);
+        var kind = Assert.Single(plugin.EntryKinds);
+        Assert.Equal("webhook", kind.Kind);
+        Assert.Equal(["url", "authentication", "token", "user", "password", "header", "headerValue", "completed", "failed"], kind.Settings.Select(setting => setting.Key));
         Assert.Single(plugin.Registrations.Observers);
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"],
+            [.. Messages, ("notAUrl", "{url} isn't an http or https URL"), ("notAHeader", "{header} can't be a header of the request")]);
     }
 
     [Fact]
-    public async Task A_failed_transfer_is_posted_with_the_event_and_the_transfer()
+    public async Task A_webhook_is_kept_with_only_what_applies_and_a_url_or_header_that_cant_be_sent_is_refused()
     {
-        _settings["url"] = "http://hooks.example.com/naqel?secret=1";
+        var plugin = await LoadAsync(Output, _temp);
+        var settings = plugin.EntryKinds[0].Settings;
 
-        await Notifier().OnEventAsync(Failed(), Token);
+        var values = SettingValues.Resolve(settings, new Dictionary<string, string>
+        {
+            ["url"] = "https://hooks.example.com/naqel",
+            ["authentication"] = "bearer",
+            ["token"] = "t0ken",
+            ["user"] = "left over from basic",
+        });
+
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["url"] = "https://hooks.example.com/naqel",
+            ["authentication"] = "bearer",
+            ["token"] = "t0ken",
+            ["completed"] = "true",
+            ["failed"] = "true"
+        }, values);
+        plugin.CheckEntry("webhook", values);
+        Assert.Equal("ftp://example.com/ isn't an http or https URL",
+            Assert.Throws<ArgumentException>(() => plugin.CheckEntry("webhook", new Dictionary<string, string> { ["url"] = "ftp://example.com/" })).Message);
+        Assert.Equal("Content-Type can't be a header of the request",
+            Assert.Throws<ArgumentException>(() => plugin.CheckEntry("webhook", new Dictionary<string, string> { ["url"] = "https://example.com/", ["header"] = "Content-Type" })).Message);
+        Assert.Throws<ArgumentException>(() => plugin.CheckEntry("webhook", new Dictionary<string, string> { ["url"] = "https://example.com/", ["header"] = "Not a name" }));
+    }
+
+    [Fact]
+    public async Task A_failed_transfer_is_posted_as_the_docs_show_it()
+    {
+        _webhooks.Add(Webhook("Home Assistant", ("url", "http://hooks.example.com/naqel?secret=1")));
+
+        await Notifier().OnEventAsync(Failed() with { Job = Failed().Job with { Id = "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c", Engine = "naqel" } }, Token);
 
         var request = Assert.Single(_services.Requests);
         Assert.Equal((HttpMethod.Post, "http://hooks.example.com/naqel?secret=1"), (request.Method, request.Uri.AbsoluteUri));
-        Assert.Equal("failed", request.Body.GetProperty("event").GetString());
-        Assert.Equal("Transfer failed", request.Body.GetProperty("title").GetString());
-        Assert.Equal(Time, request.Body.GetProperty("time").GetDateTimeOffset());
-        var transfer = request.Body.GetProperty("transfer");
-        Assert.Equal(("job-1", "Große Datei.iso", "https://example.com/files/Gro%C3%9Fe%20Datei.iso", "http", "Failed"),
-            (transfer.GetProperty("id").GetString(), transfer.GetProperty("name").GetString(), transfer.GetProperty("reference").GetString(),
-             transfer.GetProperty("engine").GetString(), transfer.GetProperty("state").GetString()));
-        Assert.Equal(("NotFound", "The server has no such file"),
-            (transfer.GetProperty("error").GetProperty("kind").GetString(), transfer.GetProperty("error").GetProperty("message").GetString()));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(FailedPayload), JsonNode.Parse(request.Text)), request.Text);
+        // As the docs say, letters beyond ASCII come escaped
+        Assert.Contains("\"Gro\\u00DFe Datei.iso\"", request.Text, StringComparison.Ordinal);
+        Assert.Equal(("Naqel/1.2.3", "failed"), (request.Headers["User-Agent"], request.Headers["X-Naqel-Event"]));
+        Assert.Null(request.Authorization);
+    }
+
+    [Fact]
+    public async Task Each_webhook_signs_in_its_own_way_and_gets_only_what_it_wants()
+    {
+        _webhooks.Add(Webhook("Bearer", ("url", "https://one.example.com/"), ("authentication", "bearer"), ("token", "t0ken")));
+        _webhooks.Add(Webhook("Basic", ("url", "https://two.example.com/"), ("authentication", "basic"), ("user", "naqel"), ("password", "pässwort")));
+        _webhooks.Add(Webhook("Header", ("url", "https://three.example.com/"), ("authentication", "header"), ("header", "X-Api-Key"), ("headerValue", "k3y"),
+            ("completed", "false")));
+
+        await Notifier().OnEventAsync(Completed(), Token);
+        await Notifier().OnEventAsync(Failed(), Token);
+
+        // Each webhook's requests go at once, so by event, then by webhook
+        var requests = _services.Requests.OrderBy(request => request.Body.GetProperty("event").GetString() == "failed").ThenBy(request => request.Uri.Host).ToList();
+        var basic = "Basic " + Convert.ToBase64String("naqel:pässwort"u8);
+        Assert.Equal(
+            [
+                ("one.example.com", "completed", "Bearer", "Bearer t0ken", null),
+                ("two.example.com", "completed", "Basic", basic, null),
+                ("one.example.com", "failed", "Bearer", "Bearer t0ken", null),
+                ("three.example.com", "failed", "Header", null, "k3y"),
+                ("two.example.com", "failed", "Basic", basic, null)
+            ],
+            requests.Select(request => (request.Uri.Host, request.Body.GetProperty("event").GetString(), request.Body.GetProperty("webhook").GetString(),
+                request.Authorization, request.Headers.GetValueOrDefault("X-Api-Key"))));
     }
 
     [Fact]
     public async Task A_completed_transfer_is_named_as_the_web_ui_names_it()
     {
-        _settings["url"] = "https://hooks.example.com/";
+        _webhooks.Add(Webhook("Hook", ("url", "https://hooks.example.com/")));
         var notifier = Notifier();
 
         await notifier.OnEventAsync(Completed(), Token);
@@ -79,17 +169,39 @@ public sealed class WebhookPluginTests : IDisposable
     }
 
     [Fact]
-    public Task It_tells_only_of_what_its_settings_want() =>
-        TellsOnlyWhatItsSettingsWantAsync(Notifier(), _settings, _services, "https://hooks.example.com/");
+    public async Task Without_webhooks_nothing_is_sent()
+    {
+        await Notifier().OnEventAsync(Completed(), Token);
+
+        Assert.Empty(_services.Requests);
+    }
 
     [Fact]
-    public async Task A_url_that_refuses_is_a_failure_that_says_so()
+    public async Task A_webhook_that_refuses_is_a_failure_that_names_it_and_the_others_still_get_it()
     {
-        _settings["url"] = "https://hooks.example.com/";
-        _services.Answer = HttpStatusCode.InternalServerError;
+        _webhooks.Add(Webhook("Refusing", ("url", "https://refusing.example.com/")));
+        _webhooks.Add(Webhook("Taking", ("url", "https://taking.example.com/")));
+        _services.AnswerFor = request => request.RequestUri!.Host == "refusing.example.com" ? HttpStatusCode.InternalServerError : HttpStatusCode.OK;
 
         var refused = await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().OnEventAsync(Failed(), Token));
 
-        Assert.Equal("The webhook answered 500 Internal Server Error", refused.Message);
+        Assert.Equal("The webhook Refusing answered 500 Internal Server Error", refused.Message);
+        Assert.Equal(2, _services.Requests.Count);
+    }
+
+    // The webhooks as the host would give them
+    private sealed class Entries : IPluginEntries
+    {
+        private readonly List<PluginEntry> _webhooks = [];
+
+        public event Action<string>? Changed;
+
+        public void Add(PluginEntry webhook)
+        {
+            _webhooks.Add(webhook);
+            Changed?.Invoke("webhook");
+        }
+
+        public IReadOnlyList<PluginEntry> OfKind(string kind) => kind == "webhook" ? [.. _webhooks] : [];
     }
 }

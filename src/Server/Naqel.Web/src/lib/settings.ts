@@ -53,7 +53,26 @@ export function resultOf(draft: SettingDraft): string | null {
   return value === '' ? null : value
 }
 
-/** The settings typed, by key, as a location's kind takes them: only those with a value. */
+/**
+ * Whether a setting applies, and so is shown, with what's typed in its set: always, unless it's shown only while another
+ * has some values (`shownWhen`), such as a token while the authentication is a bearer token.
+ */
+export function isShown(draft: SettingDraft, drafts: readonly SettingDraft[]): boolean {
+  const condition = draft.definition.shownWhen
+  if (!condition) return true
+  const other = drafts.find((each) => each.definition.key === condition.key)
+  return other !== undefined && condition.values.includes(other.value)
+}
+
+/** The settings of a set that apply with what's typed, in order. */
+export function shownDrafts<T extends SettingDraft>(drafts: readonly T[]): T[] {
+  return drafts.filter((draft) => isShown(draft, drafts))
+}
+
+/**
+ * The settings typed, by key, as a location's kind or a plugin's entry takes them: only those that apply and have a
+ * value; a secret not typed again is left out, so it's kept.
+ */
 export function valuesOf(drafts: SettingDraft[]): Record<string, string> {
-  return Object.fromEntries(drafts.flatMap((draft) => (resultOf(draft) === null ? [] : [[draft.definition.key, resultOf(draft)!]])))
+  return Object.fromEntries(shownDrafts(drafts).flatMap((draft) => (resultOf(draft) === null ? [] : [[draft.definition.key, resultOf(draft)!]])))
 }

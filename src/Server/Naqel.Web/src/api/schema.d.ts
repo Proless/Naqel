@@ -483,6 +483,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{pluginId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A plugin's entries, of each kind it keeps a list of, such as webhooks, in the order they were added; secret values aren't returned, only which are set. */
+        get: operations["ListPluginEntries"];
+        put?: never;
+        /** Adds an entry to one of a plugin's lists, such as a webhook; a setting not given has its default. */
+        post: operations["AddPluginEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginId}/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes an entry's name and settings, which replace those it had; a secret setting not given keeps its value, and one given as empty has none. */
+        put: operations["UpdatePluginEntry"];
+        post?: never;
+        /** Removes an entry from a plugin's list. */
+        delete: operations["RemovePluginEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -692,6 +728,17 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description An entry to add to one of a plugin's lists. */
+        AddPluginEntryRequest: {
+            /** @description Its kind, one of the plugin's IReadOnlyList&lt;EntryKind&gt; PluginInfo.EntryKinds */
+            kind: string;
+            /** @description Its name, to show */
+            name: string;
+            /** @description Its values for the kind's settings, by key, secret ones too. */
+            settings?: {
+                [key: string]: string;
+            };
+        };
         /** @description One of the server's API keys, without the key itself. */
         ApiKeyInfo: {
             /** @description Its id, for removing it */
@@ -760,6 +807,22 @@ export interface components {
             pluginId?: null | string;
             /** @description What it has to say about itself now, such as its port. */
             facts?: components["schemas"]["EngineFact"][];
+        };
+        /**
+         * @description A kind of entry a plugin keeps a list of, such as webhooks: the user adds as many as they like, each with a name and
+         *     its own values for IReadOnlyList&lt;SettingDefinition&gt; EntryKind.Settings, and the plugin reads them through IPluginEntries IPluginContext.Entries.
+         *     Its title and description are English: the plugin's catalogs word them as `entryKinds.&lt;kind&gt;.title` and
+         *     `.description`, and its settings as `entryKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and so on.
+         */
+        EntryKind: {
+            /** @description The kind's stable name, such as `webhook` */
+            kind: string;
+            /** @description The kind's name, to show, such as `Webhook` */
+            title: string;
+            /** @description What each entry of this kind is set up with */
+            settings: components["schemas"]["SettingDefinition"][];
+            /** @description What the entries are for, to show above their list. */
+            description?: null | string;
         };
         /**
          * @description What a fact's value is, so it reads as values of its kind do everywhere.
@@ -1124,6 +1187,21 @@ export interface components {
             /** @description The new password, any but an empty one, or `null` to remove it */
             password: null | string;
         };
+        /** @description An entry of one of a plugin's lists, such as a webhook. */
+        PluginEntryInfo: {
+            /** @description Its stable id */
+            id: string;
+            /** @description Its kind, one of the plugin's IReadOnlyList&lt;EntryKind&gt; PluginInfo.EntryKinds */
+            kind: string;
+            /** @description The name the user gave it */
+            name: string;
+            /** @description Its values for the settings that aren't secret, by key, those that apply. */
+            settings?: {
+                [key: string]: string;
+            };
+            /** @description The keys of its secret settings that have a value, which isn't shown. */
+            secrets?: string[];
+        };
         /** @description A plugin. */
         PluginInfo: {
             /** @description Its id */
@@ -1152,6 +1230,11 @@ export interface components {
             pendingVersion?: null | string;
             /** @description Whether it's removed on the next start, as its files are in use. */
             pendingRemoval?: boolean;
+            /**
+             * @description The kinds of entry a loaded plugin keeps lists of, such as webhooks, whose entries
+             *     Task&lt;IReadOnlyList&lt;PluginEntryInfo&gt;&gt; IPluginOperations.ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default(CancellationToken)) lists.
+             */
+            entryKinds?: components["schemas"]["EntryKind"][];
         };
         /** @description A plugin package in the catalog. */
         PluginPackage: {
@@ -1203,6 +1286,16 @@ export interface components {
             pluginId?: null | string;
         };
         /**
+         * @description When a setting applies: while another setting of the same set has one of some values, such as a token while the
+         *     authentication is `bearer`.
+         */
+        SettingCondition: {
+            /** @description The other setting's key */
+            key: string;
+            /** @description The values it applies for */
+            values: string[];
+        };
+        /**
          * @description One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description
          *     are English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind
          *     of storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description`.
@@ -1220,6 +1313,14 @@ export interface components {
             default?: null | string;
             /** @description The values a SettingKind.Choice setting can have. */
             choices?: string[];
+            /**
+             * @description Names to show for some of a SettingKind.Choice setting's values, by value, such as `Bearer
+             *     token` for `bearer`; a value without one is shown as it is.
+             */
+            choiceTitles?: {
+                [key: string]: string;
+            };
+            shownWhen?: null | components["schemas"]["SettingCondition"];
             /** @description Whether it needs a value before it's used, such as a location's folder. */
             required?: boolean;
         };
@@ -1279,6 +1380,18 @@ export interface components {
             scheme: components["schemas"]["ColorScheme"];
             /** @description The language the UI speaks, or `null` for the browser's */
             language: null | string;
+        };
+        /** @description What an entry of a plugin's list becomes. */
+        UpdatePluginEntryRequest: {
+            /** @description Its name, to show */
+            name: string;
+            /**
+             * @description Its values for its kind's settings, by key; a secret one not given keeps its value, and one given as
+             *                 empty has none.
+             */
+            settings?: {
+                [key: string]: string;
+            };
         };
         /**
          * @description What a write does when a file is there already.
@@ -1952,6 +2065,102 @@ export interface operations {
                 "application/json": components["schemas"]["SettingRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListPluginEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginEntryInfo"][];
+                };
+            };
+        };
+    };
+    AddPluginEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPluginEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginEntryInfo"];
+                };
+            };
+        };
+    };
+    UpdatePluginEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePluginEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginEntryInfo"];
+                };
+            };
+        };
+    };
+    RemovePluginEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {

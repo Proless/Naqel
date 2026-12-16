@@ -73,6 +73,36 @@ public interface IPluginOperations
     Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// A loaded plugin's entries, of each kind it keeps a list of (<see cref="PluginInfo.EntryKinds"/>), in the order
+    /// they were added. Secret values aren't shown, only which are set.
+    /// </summary>
+    /// <exception cref="NaqelException">The plugin isn't loaded (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    Task<IReadOnlyList<PluginEntryInfo>> ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds an entry to one of a loaded plugin's lists, such as a webhook. A setting not given has its default; one
+    /// that doesn't apply (<see cref="SettingDefinition.ShownWhen"/>) isn't kept.
+    /// </summary>
+    /// <exception cref="NaqelException">The plugin isn't loaded (<see cref="NaqelErrorCode.NotFound"/>); it has no
+    /// such kind of entry, the name is empty, a setting is unknown, missing or not valid for it
+    /// (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task<PluginEntryInfo> AddEntryAsync(string pluginId, AddPluginEntryRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Changes an entry: its name and settings, which replace those it had. A secret setting that applies and isn't
+    /// given keeps its value; one given as empty has none.
+    /// </summary>
+    /// <exception cref="NaqelException">The plugin isn't loaded or has no such entry (<see cref="NaqelErrorCode.NotFound"/>);
+    /// the name is empty, a setting is unknown, missing or not valid for it (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task<PluginEntryInfo> UpdateEntryAsync(string pluginId, string entryId, UpdatePluginEntryRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes an entry from a loaded plugin's list.
+    /// </summary>
+    /// <exception cref="NaqelException">The plugin isn't loaded or has no such entry (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    Task RemoveEntryAsync(string pluginId, string entryId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The loaded plugins' translations into a language, for the UIs to translate what the plugins say:
     /// each plugin's catalog for it, by plugin id, its messages by key, such as <c>settings.port.title</c>. A plugin
     /// without one isn't there, and shows in its English.
@@ -116,6 +146,12 @@ public sealed record PluginInfo(string Id, string Name, string Version)
 
     /// <summary>Whether it's removed on the next start, as its files are in use.</summary>
     public bool PendingRemoval { get; init; }
+
+    /// <summary>
+    /// The kinds of entry a loaded plugin keeps lists of, such as webhooks, whose entries
+    /// <see cref="IPluginOperations.ListEntriesAsync"/> lists.
+    /// </summary>
+    public IReadOnlyList<EntryKind> EntryKinds { get; init; } = [];
 }
 
 /// <summary>
@@ -168,4 +204,41 @@ public sealed record SettingValue(SettingDefinition Definition)
 
     /// <summary>Whether it's set, rather than at its default.</summary>
     public bool IsSet { get; init; }
+}
+
+/// <summary>
+/// An entry of one of a plugin's lists, such as a webhook.
+/// </summary>
+/// <param name="Id">Its stable id</param>
+/// <param name="Kind">Its kind, one of the plugin's <see cref="PluginInfo.EntryKinds"/></param>
+/// <param name="Name">The name the user gave it</param>
+public sealed record PluginEntryInfo(string Id, string Kind, string Name)
+{
+    /// <summary>Its values for the settings that aren't secret, by key, those that apply.</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The keys of its secret settings that have a value, which isn't shown.</summary>
+    public IReadOnlyList<string> Secrets { get; init; } = [];
+}
+
+/// <summary>
+/// An entry to add to one of a plugin's lists.
+/// </summary>
+/// <param name="Kind">Its kind, one of the plugin's <see cref="PluginInfo.EntryKinds"/></param>
+/// <param name="Name">Its name, to show</param>
+public sealed record AddPluginEntryRequest(string Kind, string Name)
+{
+    /// <summary>Its values for the kind's settings, by key, secret ones too.</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+/// What an entry of a plugin's list becomes.
+/// </summary>
+/// <param name="Name">Its name, to show</param>
+public sealed record UpdatePluginEntryRequest(string Name)
+{
+    /// <summary>Its values for its kind's settings, by key; a secret one not given keeps its value, and one given as
+    /// empty has none.</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }

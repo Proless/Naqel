@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<!--
-		A webhook for the Naqel app: each transfer that completes or fails, as JSON in a POST request to a URL. Its build output, with the manifest, is a plugin folder the host
+		Webhooks for the Naqel app: each transfer that completes or fails, as JSON in a POST request to each webhook the user adds. Its build output, with the manifest, is a plugin folder the host
 		loads; its package, made with -p:PackPlugins=true, is what the plugin catalog installs.
 	-->
 	<PropertyGroup>
 		<!-- Its own version, raised when it changes; released on its own -->
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>Webhook</Title>
-		<Description>Sends each transfer that completes or fails as JSON to a URL of your choice.</Description>
+		<Description>Sends each transfer that completes or fails as JSON to webhooks of your choice, each with its own URL and authentication.</Description>
 	</PropertyGroup>
 
 	<ItemGroup>

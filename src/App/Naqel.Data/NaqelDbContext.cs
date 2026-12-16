@@ -15,6 +15,8 @@ internal sealed class NaqelDbContext(DbContextOptions<NaqelDbContext> options) :
 
     public DbSet<LocationRow> Locations => Set<LocationRow>();
 
+    public DbSet<PluginEntryRow> PluginEntries => Set<PluginEntryRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<JobRow>(job =>
@@ -45,6 +47,12 @@ internal sealed class NaqelDbContext(DbContextOptions<NaqelDbContext> options) :
             location.HasKey(row => row.Position);
             location.HasIndex(row => row.Name).IsUnique();
             location.Property(row => row.Mode).HasConversion<string>();
+        });
+        modelBuilder.Entity<PluginEntryRow>(entry =>
+        {
+            entry.ToTable("PluginEntries");
+            entry.HasKey(row => row.Position);
+            entry.HasIndex(row => new { row.PluginId, row.Id }).IsUnique();
         });
     }
 }

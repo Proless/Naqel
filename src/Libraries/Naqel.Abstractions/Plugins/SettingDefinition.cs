@@ -19,6 +19,19 @@ public sealed record SettingDefinition(string Key, string Title, SettingKind Kin
     /// <summary>The values a <see cref="SettingKind.Choice"/> setting can have.</summary>
     public IReadOnlyList<string> Choices { get; init; } = [];
 
+    /// <summary>
+    /// Names to show for some of a <see cref="SettingKind.Choice"/> setting's values, by value, such as <c>Bearer
+    /// token</c> for <c>bearer</c>; a value without one is shown as it is.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ChoiceTitles { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// When it applies, or <c>null</c> for always: the UIs show it only then, and Naqel keeps its value, and asks for
+    /// one where it's <see cref="Required"/>, only then. Only for the settings of a kind of entry or of storage, which
+    /// are set at once.
+    /// </summary>
+    public SettingCondition? ShownWhen { get; init; }
+
     /// <summary>Whether it needs a value before it's used, such as a location's folder.</summary>
     public bool Required { get; init; }
 }

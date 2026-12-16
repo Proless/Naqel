@@ -1,0 +1,43 @@
+using Naqel.Plugins;
+
+namespace Naqel.Manager;
+
+/// <summary>
+/// The values a set of settings has, such as a kind of entry's or of storage's, as they apply.
+/// </summary>
+public static class SettingValues
+{
+    /// <summary>
+    /// <paramref name="values"/> for <paramref name="definitions"/>, with their defaults for those not given, and none for
+    /// a setting that doesn't apply (<see cref="SettingDefinition.ShownWhen"/>); values no definition names are left out.
+    /// </summary>
+    public static Dictionary<string, string> Resolve(IReadOnlyList<SettingDefinition> definitions, IReadOnlyDictionary<string, string> values)
+    {
+        ArgumentNullException.ThrowIfNull(definitions);
+        ArgumentNullException.ThrowIfNull(values);
+        var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var definition in definitions)
+        {
+            if (values.TryGetValue(definition.Key, out var value) || (value = definition.Default) != null)
+            {
+                resolved[definition.Key] = value;
+            }
+        }
+        foreach (var definition in definitions.Where(definition => !Applies(definition, resolved)))
+        {
+            resolved.Remove(definition.Key);
+        }
+        return resolved;
+    }
+
+    /// <summary>
+    /// Whether a setting applies with these values: always, unless it's shown only while another has some values.
+    /// </summary>
+    public static bool Applies(SettingDefinition definition, IReadOnlyDictionary<string, string> values)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(values);
+        return definition.ShownWhen is not { } condition
+            || (values.TryGetValue(condition.Key, out var value) && condition.Values.Contains(value, StringComparer.Ordinal));
+    }
+}

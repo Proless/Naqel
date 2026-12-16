@@ -1,15 +1,47 @@
 {
-  "description": "Sendet jede Übertragung, die abgeschlossen ist oder fehlschlägt, als JSON an eine URL Ihrer Wahl.",
-  "settings": {
-    "url": {
-      "title": "URL",
-      "description": "Erhält jede Übertragung, die abgeschlossen ist oder fehlschlägt, als JSON in einer POST-Anfrage. Ohne sie wird nichts gesendet."
-    },
-    "completed": {
-      "title": "Wenn eine Übertragung abgeschlossen ist"
-    },
-    "failed": {
-      "title": "Wenn eine Übertragung fehlschlägt"
+  "description": "Sendet jede Übertragung, die abgeschlossen ist oder fehlschlägt, als JSON an Webhooks Ihrer Wahl, jeden mit eigener URL und Authentifizierung.",
+  "entryKinds": {
+    "webhook": {
+      "title": "Webhook",
+      "description": "Jeder Webhook erhält die Übertragungen, die abgeschlossen sind oder fehlschlagen, wie seine Einstellungen es sagen, als JSON in einer POST-Anfrage.",
+      "settings": {
+        "url": {
+          "title": "URL",
+          "description": "Wohin das JSON in einer POST-Anfrage gesendet wird: eine http- oder https-URL."
+        },
+        "authentication": {
+          "title": "Authentifizierung",
+          "choices": {
+            "none": "Keine",
+            "bearer": "Bearer-Token",
+            "basic": "Basic",
+            "header": "Eigener Header"
+          }
+        },
+        "token": {
+          "title": "Token",
+          "description": "Gesendet als Authorization: Bearer und das Token."
+        },
+        "user": {
+          "title": "Benutzername"
+        },
+        "password": {
+          "title": "Passwort"
+        },
+        "header": {
+          "title": "Name des Headers",
+          "description": "Zum Beispiel X-Api-Key."
+        },
+        "headerValue": {
+          "title": "Wert des Headers"
+        },
+        "completed": {
+          "title": "Wenn eine Übertragung abgeschlossen ist"
+        },
+        "failed": {
+          "title": "Wenn eine Übertragung fehlschlägt"
+        }
+      }
     }
   },
   "messages": {
@@ -19,6 +51,8 @@
     "failed": {
       "title": "Übertragung fehlgeschlagen",
       "message": "{name}: {reason}"
-    }
+    },
+    "notAUrl": "{url} ist keine http- oder https-URL",
+    "notAHeader": "{header} kann kein Header der Anfrage sein"
   }
 }

@@ -105,6 +105,18 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task SetSettingAsync(string pluginId, string key, string? value, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Put, $"plugins/{Segment(pluginId)}/settings/{Segment(key)}", cancellationToken, new SettingRequest(value));
 
+    public Task<IReadOnlyList<PluginEntryInfo>> ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<PluginEntryInfo>>($"plugins/{Segment(pluginId)}/entries", cancellationToken);
+
+    public Task<PluginEntryInfo> AddEntryAsync(string pluginId, AddPluginEntryRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<PluginEntryInfo>(HttpMethod.Post, $"plugins/{Segment(pluginId)}/entries", request, cancellationToken);
+
+    public Task<PluginEntryInfo> UpdateEntryAsync(string pluginId, string entryId, UpdatePluginEntryRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<PluginEntryInfo>(HttpMethod.Put, $"plugins/{Segment(pluginId)}/entries/{Segment(entryId)}", request, cancellationToken);
+
+    public Task RemoveEntryAsync(string pluginId, string entryId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"plugins/{Segment(pluginId)}/entries/{Segment(entryId)}", cancellationToken);
+
     public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> GetTranslationsAsync(string language, CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>($"plugins/translations/{Segment(language)}", cancellationToken);
 

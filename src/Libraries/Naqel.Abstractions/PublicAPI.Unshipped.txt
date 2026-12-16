@@ -8,3 +8,61 @@ Naqel.Plugins.IAppEnvironment.Culture.get -> System.Globalization.CultureInfo!
 Naqel.Plugins.IPluginContext.Environment.get -> Naqel.Plugins.IAppEnvironment!
 Naqel.Plugins.IPluginContext.Localizer.get -> Naqel.Plugins.IPluginLocalizer!
 Naqel.Plugins.IPluginLocalizer.Format(string! key, string! english, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? arguments = null) -> string!
+Naqel.Plugins.IPluginEntries
+Naqel.Plugins.IPluginEntries.Changed -> System.Action<string!>?
+Naqel.Plugins.EntryKind.Kind.get -> string!
+Naqel.Plugins.EntryKind.Kind.init -> void
+Naqel.Plugins.EntryKind.Title.get -> string!
+Naqel.Plugins.EntryKind.Title.init -> void
+Naqel.Plugins.EntryKind
+override Naqel.Plugins.EntryKind.ToString() -> string!
+static Naqel.Plugins.EntryKind.operator !=(Naqel.Plugins.EntryKind? left, Naqel.Plugins.EntryKind? right) -> bool
+static Naqel.Plugins.EntryKind.operator ==(Naqel.Plugins.EntryKind? left, Naqel.Plugins.EntryKind? right) -> bool
+override Naqel.Plugins.EntryKind.GetHashCode() -> int
+override Naqel.Plugins.EntryKind.Equals(object? obj) -> bool
+Naqel.Plugins.EntryKind.Equals(Naqel.Plugins.EntryKind? other) -> bool
+Naqel.Plugins.EntryKind.<Clone>$() -> Naqel.Plugins.EntryKind!
+Naqel.Plugins.EntryKind.Deconstruct(out string! Kind, out string! Title, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Settings) -> void
+Naqel.Plugins.SettingCondition.Key.get -> string!
+Naqel.Plugins.SettingCondition.Values.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.SettingCondition.Key.init -> void
+Naqel.Plugins.SettingCondition.Values.init -> void
+Naqel.Plugins.EntryKind.Settings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Plugins.EntryKind.Settings.init -> void
+Naqel.Plugins.SettingCondition
+override Naqel.Plugins.SettingCondition.ToString() -> string!
+static Naqel.Plugins.SettingCondition.operator !=(Naqel.Plugins.SettingCondition? left, Naqel.Plugins.SettingCondition? right) -> bool
+static Naqel.Plugins.SettingCondition.operator ==(Naqel.Plugins.SettingCondition? left, Naqel.Plugins.SettingCondition? right) -> bool
+override Naqel.Plugins.SettingCondition.GetHashCode() -> int
+override Naqel.Plugins.SettingCondition.Equals(object? obj) -> bool
+Naqel.Plugins.SettingCondition.Equals(Naqel.Plugins.SettingCondition? other) -> bool
+Naqel.Plugins.SettingCondition.<Clone>$() -> Naqel.Plugins.SettingCondition!
+Naqel.Plugins.SettingCondition.Deconstruct(out string! Key, out System.Collections.Generic.IReadOnlyList<string!>! Values) -> void
+Naqel.Plugins.PluginEntry.Id.get -> string!
+Naqel.Plugins.PluginEntry.Id.init -> void
+Naqel.Plugins.PluginEntry.Name.get -> string!
+Naqel.Plugins.PluginEntry.Name.init -> void
+Naqel.Plugins.PluginEntry.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.PluginEntry.Values.init -> void
+Naqel.Plugins.PluginEntry
+override Naqel.Plugins.PluginEntry.ToString() -> string!
+static Naqel.Plugins.PluginEntry.operator !=(Naqel.Plugins.PluginEntry? left, Naqel.Plugins.PluginEntry? right) -> bool
+static Naqel.Plugins.PluginEntry.operator ==(Naqel.Plugins.PluginEntry? left, Naqel.Plugins.PluginEntry? right) -> bool
+override Naqel.Plugins.PluginEntry.GetHashCode() -> int
+override Naqel.Plugins.PluginEntry.Equals(object? obj) -> bool
+Naqel.Plugins.PluginEntry.Equals(Naqel.Plugins.PluginEntry? other) -> bool
+Naqel.Plugins.PluginEntry.<Clone>$() -> Naqel.Plugins.PluginEntry!
+Naqel.Plugins.PluginEntry.Deconstruct(out string! Id, out string! Name, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Values) -> void
+Naqel.Plugins.SettingDefinition.ChoiceTitles.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.SettingDefinition.ChoiceTitles.init -> void
+Naqel.Plugins.SettingDefinition.ShownWhen.get -> Naqel.Plugins.SettingCondition?
+Naqel.Plugins.SettingDefinition.ShownWhen.init -> void
+Naqel.Plugins.SettingCondition.SettingCondition(string! Key, System.Collections.Generic.IReadOnlyList<string!>! Values) -> void
+Naqel.Plugins.PluginEntry.PluginEntry(string! Id, string! Name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Values) -> void
+Naqel.Plugins.PluginEntry.GetValue(string! key) -> string?
+Naqel.Plugins.IPluginContext.Entries.get -> Naqel.Plugins.IPluginEntries!
+Naqel.Plugins.IPluginEntries.OfKind(string! kind) -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginEntry!>!
+Naqel.Plugins.EntryKind.EntryKind(string! Kind, string! Title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Settings) -> void
+Naqel.Plugins.EntryKind.Description.get -> string?
+Naqel.Plugins.EntryKind.Description.init -> void
+Naqel.Plugins.IPluginRegistry.AddEntryKind(Naqel.Plugins.EntryKind! kind, System.Action<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>? check = null) -> void

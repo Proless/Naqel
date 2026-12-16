@@ -112,7 +112,7 @@ public sealed class PluginSet
     /// <summary>
     /// Collects one plugin's registrations, which count only if it registers without failing.
     /// </summary>
-    internal sealed class Registry(PluginSettings pluginSettings) : IPluginRegistry
+    internal sealed class Registry(PluginSettings pluginSettings, PluginEntries pluginEntries) : IPluginRegistry
     {
         public PluginRegistrations Registrations { get; } = new();
 
@@ -164,6 +164,14 @@ public sealed class PluginSet
         {
             ArgumentNullException.ThrowIfNull(settings);
             pluginSettings.Define(settings);
+        }
+
+        public void AddEntryKind(EntryKind kind, Action<IReadOnlyDictionary<string, string>>? check = null)
+        {
+            ArgumentNullException.ThrowIfNull(kind);
+            ArgumentException.ThrowIfNullOrEmpty(kind.Kind);
+            ArgumentNullException.ThrowIfNull(kind.Settings);
+            pluginEntries.Define(kind, check);
         }
     }
 }

@@ -1,0 +1,128 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import { useToast } from '@nuxt/ui/composables'
+import { computed, ref, watch } from 'vue'
+import SettingField from '../settings/SettingField.vue'
+import { NaqelError } from '../../api/client'
+import type { EntryKind, PluginEntry } from '../../lib/plugins'
+import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
+import { usePlugins } from '../../stores/plugins'
+import { translatePlugin, translateSetting } from '../../i18n/plugins'
+
+// Adds an entry to a plugin's list, such as a webhook, or changes one: a name and the kind's settings, those that apply
+// with what's chosen, such as a token only for a bearer token. A secret is never shown; left empty, it's kept.
+// Checked on leaving a field and on saving, then by the server and the plugin.
+const open = defineModel<boolean>('open', { default: false })
+const props = defineProps<{ pluginId: string; kind: EntryKind; entry: PluginEntry | null }>()
+const emit = defineEmits<{ saved: [entry: PluginEntry] }>()
+const plugins = usePlugins()
+const toast = useToast()
+const { t } = useI18n()
+
+const name = ref('')
+const drafts = ref<SettingDraft[]>([])
+const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
+const saving = ref(false)
+const shown = computed(() => shownDrafts(drafts.value))
+const kindTitle = computed(() => translatePlugin(props.pluginId, `entryKinds.${props.kind.kind}.title`, props.kind.title))
+
+watch(open, (isOpen) => {
+  if (!isOpen) return
+  const entry = props.entry
+  name.value = entry?.name ?? ''
+  errors.value = { settings: {} }
+  drafts.value = props.kind.settings.map((definition) => {
+    const translated = translateSetting(definition, props.pluginId, `entryKinds.${props.kind.kind}.settings`)
+    if (!entry) return draftOf(translated)
+    return definition.kind === 'Secret'
+      ? draftOf(translated, null, entry.secrets.includes(definition.key))
+      : draftOf(translated, entry.settings[definition.key] ?? null, definition.key in entry.settings)
+  })
+})
+
+function checkName(): boolean {
+  errors.value.name = name.value.trim() ? null : t('plugins.entries.nameNeeded')
+  return !errors.value.name
+}
+function checkSetting(draft: SettingDraft): boolean {
+  errors.value.settings[draft.definition.key] = settingError(draft)
+  return !errors.value.settings[draft.definition.key]
+}
+// An error goes as soon as what's typed is right, as in the other forms
+watch(name, () => {
+  if (errors.value.name) checkName()
+})
+watch(
+  () => drafts.value.map((draft) => draft.value),
+  () => shown.value.forEach((draft) => errors.value.settings[draft.definition.key] && checkSetting(draft)),
+)
+
+async function save(): Promise<void> {
+  errors.value.form = null
+  const valid = [checkName(), ...shown.value.map(checkSetting)].every(Boolean)
+  if (!valid) return
+  saving.value = true
+  try {
+    const saved = props.entry
+      ? await plugins.updateEntry(props.pluginId, props.entry.id, name.value.trim(), valuesOf(drafts.value))
+      : await plugins.addEntry(props.pluginId, props.kind.kind, name.value.trim(), valuesOf(drafts.value))
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t(props.entry ? 'plugins.entries.saved' : 'plugins.entries.added', { name: saved.name }) })
+    open.value = false
+    emit('saved', saved)
+  } catch (error) {
+    errors.value.form = error instanceof NaqelError ? error.message : String(error)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <AppDialog
+    size="lg"
+    v-model:open="open"
+    :title="entry ? t('plugins.entries.editTitle', { name: entry.name }) : t('plugins.entries.addTitle', { kind: kindTitle })"
+  >
+    <template #body>
+      <form id="plugin-entry" class="form" novalidate data-testid="plugin-entry" @submit.prevent="save">
+        <UFormField :label="t('plugins.entries.name')" required :help="t('plugins.entries.nameHelp')" :error="errors.name ?? undefined">
+          <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus @blur="name && checkName()" />
+        </UFormField>
+        <SettingField
+          v-for="draft in shown"
+          :key="draft.definition.key"
+          v-model="draft.value"
+          :draft="draft"
+          :error="errors.settings[draft.definition.key]"
+          @blur="draft.value && checkSetting(draft)"
+        />
+        <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+      </form>
+    </template>
+    <template #footer>
+      <div class="form__actions">
+        <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
+        <AppButton type="submit" form="plugin-entry" :icon="entry ? undefined : 'i-lucide-plus'" :loading="saving">
+          {{ entry ? t('plugins.entries.save') : t('plugins.entries.add') }}
+        </AppButton>
+      </div>
+    </template>
+  </AppDialog>
+</template>
+
+<style scoped>
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.form__error {
+  color: var(--color-danger);
+}
+.form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+}
+</style>

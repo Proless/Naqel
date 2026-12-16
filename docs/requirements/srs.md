@@ -153,6 +153,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-PLG-13 | The plugin sources should each have a name and be turned off without being removed; the folder of plugins that come with Naqel is listed first and can't be changed. | Should | Done | `NaqelContractTests`; `server-settings.test.ts`; e2e `settings.spec.ts` |
 | FR-PLG-14 | Naqel should tell services the user sets up, such as ntfy, Gotify or a webhook, when a transfer completes or fails, each service a plugin of its own with its own settings, each kind of event switched on or off. | Should | Done (14b) | `NtfyPluginTests`, `GotifyPluginTests`, `WebhookPluginTests`; e2e `notification-plugins.spec.ts` |
 | FR-PLG-15 | A plugin should learn Naqel's version and language, and when the language changes, and format messages of its own in that language from its catalogs, falling back to its English. | Should | Done (`Naqel.Abstractions` 1.1) | `AppEnvironmentTests`, `PluginHostTests`, `NaqelContractTests`, `NtfyPluginTests` |
+| FR-PLG-16 | A plugin should be able to keep lists the user adds to, such as webhooks, each entry with a name and its own settings, shown only where they apply, checked by Naqel and the plugin, its secrets kept encrypted and never shown, and kept when it's changed without them. | Should | Done (`Naqel.Abstractions` 1.1) | `NaqelContractTests`, `ContractJsonTests`, `settings.test.ts`; e2e `notification-plugins.spec.ts` |
+| FR-PLG-17 | The user should be able to add as many webhooks as they like, each with its own URL, authentication (none, a bearer token, basic, or a header of their choice) and events, and get documented JSON. | Should | Done (14b) | `WebhookPluginTests`; e2e `notification-plugins.spec.ts` |
 
 ### 3.5 Accounts and questions
 

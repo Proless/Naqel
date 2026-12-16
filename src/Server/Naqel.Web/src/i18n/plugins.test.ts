@@ -49,4 +49,16 @@ describe("the plugins' translations", () => {
     expect(port).toEqual({ key: 'port', title: 'Der Port', description: 'Wohin Peers verbinden', kind: 'Number' })
     expect(dht).toEqual({ key: 'dht', title: 'DHT', description: null, kind: 'Boolean' })
   })
+
+  it("translate a choice's title, or show the English the plugin gave, or else the value", () => {
+    pluginMessages.value = { hooks: { 'entryKinds.webhook.settings.authentication.choices.bearer': 'Bearer-Token' } }
+
+    const authentication = translateSetting(
+      { key: 'authentication', title: 'Authentication', description: null, choices: ['none', 'bearer', 'odd'], choiceTitles: { none: 'None', bearer: 'Bearer token' } },
+      'hooks',
+      'entryKinds.webhook.settings',
+    )
+
+    expect(authentication.choiceTitles).toEqual({ none: 'None', bearer: 'Bearer-Token', odd: 'odd' })
+  })
 })

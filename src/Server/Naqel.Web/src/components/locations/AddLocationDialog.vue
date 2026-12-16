@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
 import { locationNameError, writeModes, type LocationInfo, type WriteMode } from '../../lib/locations'
-import { draftOf, settingError, valuesOf, type SettingDraft } from '../../lib/settings'
+import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
@@ -28,6 +28,9 @@ const mode = ref<WriteMode>('Overwrite')
 const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
 const adding = ref(false)
+
+// The settings that apply with what's typed
+const shown = computed(() => shownDrafts(drafts.value))
 
 const kindChoices = computed(() => locations.kinds.map((each) => ({ label: locations.titleOf(each.kind), value: each.kind })))
 
@@ -84,7 +87,7 @@ watch(
 
 async function add(): Promise<void> {
   errors.value.form = null
-  const valid = [checkName(), ...drafts.value.map(checkSetting)].every(Boolean)
+  const valid = [checkName(), ...shown.value.map(checkSetting)].every(Boolean)
   if (!valid || !kind.value) return
   adding.value = true
   try {
@@ -114,7 +117,7 @@ async function add(): Promise<void> {
         <UFormField v-if="kindChoices.length > 1" :label="t('locations.adding.kind')">
           <USelect v-model="kind" :items="kindChoices" class="w-full" />
         </UFormField>
-        <template v-for="draft in drafts" :key="draft.definition.key">
+        <template v-for="draft in shown" :key="draft.definition.key">
           <SettingField v-model="draft.value" :draft="draft" :error="errors.settings[draft.definition.key]" @blur="draft.value && checkSetting(draft)" />
           <AppButton kind="secondary" v-if="browses(draft)" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">{{ t('locations.adding.chooseFolder') }}</AppButton>
         </template>

@@ -1,8 +1,8 @@
 namespace Naqel.Manager.Tests.Fakes;
 
 /// <summary>
-/// Checks a plugin's translations against the conventions for plugin translations, from what it registered: the keys each of its languages
-/// needs, and those it may have besides (its name and its engines' titles, which are often names that stay as they are).
+/// Checks a plugin's translations against the conventions for plugin translations, from what it registered (its settings,
+/// kinds of storage and of entry, with their settings' choices, and services): the keys each of its languages needs, and those it may have besides (its name and its engines' titles, which are often names that stay as they are).
 /// </summary>
 public static class PluginTranslationAssert
 {
@@ -20,25 +20,20 @@ public static class PluginTranslationAssert
         {
             needed.Add("description");
         }
-        foreach (var setting in plugin.SettingDefinitions)
-        {
-            needed.Add($"settings.{setting.Key}.title");
-            if (setting.Description != null)
-            {
-                needed.Add($"settings.{setting.Key}.description");
-            }
-        }
+        Settings(needed, "settings", plugin.SettingDefinitions);
         foreach (var kind in plugin.Registrations.StorageKinds)
         {
             needed.Add($"storageKinds.{kind.Kind}.title");
-            foreach (var setting in kind.Settings)
+            Settings(needed, $"storageKinds.{kind.Kind}.settings", kind.Settings);
+        }
+        foreach (var kind in plugin.EntryKinds)
+        {
+            needed.Add($"entryKinds.{kind.Kind}.title");
+            if (kind.Description != null)
             {
-                needed.Add($"storageKinds.{kind.Kind}.settings.{setting.Key}.title");
-                if (setting.Description != null)
-                {
-                    needed.Add($"storageKinds.{kind.Kind}.settings.{setting.Key}.description");
-                }
+                needed.Add($"entryKinds.{kind.Kind}.description");
             }
+            Settings(needed, $"entryKinds.{kind.Kind}.settings", kind.Settings);
         }
         foreach (var provider in plugin.Registrations.AccountProviders)
         {
@@ -67,6 +62,20 @@ public static class PluginTranslationAssert
                 var translated = plugin.Translations.ForLanguage(language)[$"messages.{key}"];
                 Assert.True(ArgumentsOf(english).SetEquals(ArgumentsOf(translated)), $"{language}: messages.{key} has other arguments than its English");
             }
+        }
+    }
+
+    // A set of settings' keys: each one's title, description and the titles of its choices
+    private static void Settings(HashSet<string> needed, string prefix, IReadOnlyList<Naqel.Plugins.SettingDefinition> settings)
+    {
+        foreach (var setting in settings)
+        {
+            needed.Add($"{prefix}.{setting.Key}.title");
+            if (setting.Description != null)
+            {
+                needed.Add($"{prefix}.{setting.Key}.description");
+            }
+            needed.UnionWith(setting.ChoiceTitles.Keys.Select(choice => $"{prefix}.{setting.Key}.choices.{choice}"));
         }
     }
 

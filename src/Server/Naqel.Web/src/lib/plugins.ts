@@ -3,6 +3,8 @@ import { t } from '../i18n'
 import type { components } from '../api/schema'
 
 export type PluginInfo = Complete<components['schemas']['PluginInfo']>
+export type EntryKind = Complete<components['schemas']['EntryKind']>
+export type PluginEntry = Complete<components['schemas']['PluginEntryInfo']>
 export type PluginPackage = Complete<components['schemas']['PluginPackage']>
 
 /**
@@ -47,4 +49,13 @@ export function catalogQueryFor(link: string): string | null {
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(link.trim())?.[1]?.toLowerCase()
   if (!scheme) return null
   return scheme.length > 3 && scheme.endsWith('s') ? scheme.slice(0, -1) : scheme
+}
+
+/**
+ * What a plugin's entry shows under its name: its first setting's value, such as a webhook's URL, unless that's a
+ * secret or empty.
+ */
+export function entrySummary(kind: EntryKind, entry: PluginEntry): string | null {
+  const first = kind.settings[0]
+  return first && first.kind !== 'Secret' ? entry.settings[first.key] || null : null
 }

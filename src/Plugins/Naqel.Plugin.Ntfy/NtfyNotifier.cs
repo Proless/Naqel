@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Naqel.Plugin.Notifications;
 using Naqel.Plugins;
@@ -15,7 +14,7 @@ public sealed class NtfyNotifier(HttpClient client, IPluginSettings settings, IP
     public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(jobEvent);
-        if (TransferNotification.Of(jobEvent, settings, localizer) is not { } notification || TransferNotification.UrlOf(settings) is not { } url)
+        if (TransferNotification.Of(jobEvent, settings.GetValue, localizer) is not { } notification || TransferNotification.UrlOf(settings.GetValue) is not { } url)
         {
             return;
         }
@@ -28,7 +27,7 @@ public sealed class NtfyNotifier(HttpClient client, IPluginSettings settings, IP
         }
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(url, path[..(slash + 1)]))
         {
-            Content = JsonContent.Create(new JsonObject
+            Content = TransferNotification.JsonOf(new JsonObject
             {
                 ["topic"] = topic,
                 ["title"] = notification.Title,
@@ -37,7 +36,7 @@ public sealed class NtfyNotifier(HttpClient client, IPluginSettings settings, IP
                 ["priority"] = notification.Completed ? 3 : 4
             })
         };
-        if (TransferNotification.ValueOf(settings, NtfyPlugin.TokenSetting) is { } token)
+        if (TransferNotification.ValueOf(settings.GetValue, NtfyPlugin.TokenSetting) is { } token)
         {
             request.Headers.Authorization = new("Bearer", token);
         }

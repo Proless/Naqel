@@ -121,6 +121,9 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | color mode | Whether the UI is *Light*, *Dark* or follows the *System*. | scheme, light or dark, theme | `ColorScheme` | وضع الألوان (فاتح، داكن، النظام) | Farbmodus (Hell, Dunkel, System) | |
 | browser default | The language the browser asks for, until one is chosen. | as the browser | `language: null` | افتراضي المتصفح | Browser-Standard | |
 | notification | A message Naqel sends to a service, such as ntfy or Gotify, when a transfer completes or fails. | alert, push, message | `Naqel.Plugin.Ntfy`, `Naqel.Plugin.Gotify`, `Naqel.Plugin.Webhook` | إشعار | Benachrichtigung | |
+| webhook | A URL the user adds that gets JSON when a transfer completes or fails; there can be many. | hook, callback, endpoint | `Naqel.Plugin.Webhook` | خطاف ويب | Webhook | |
+| authentication | How a webhook proves where the request is from: none, a bearer token, basic, or a custom header. | auth, credentials, login | `authentication` | المصادقة | Authentifizierung | *Bearer* and *Basic* stay as they are. |
+| header | A named value sent with a request, such as `X-Api-Key`. | field | | ترويسة | Header | |
 
 ## Words for actions and values
 

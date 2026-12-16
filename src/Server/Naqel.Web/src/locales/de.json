@@ -473,6 +473,23 @@
       "save": "Einstellungen speichern",
       "saved": "Einstellungen für {name} gespeichert"
     },
+    "entries": {
+      "addTitle": "{kind} hinzufügen",
+      "add": "Hinzufügen",
+      "none": "Noch keine hinzugefügt.",
+      "edit": "{name} bearbeiten",
+      "editTitle": "{name} bearbeiten",
+      "remove": "{name} entfernen",
+      "removeTitle": "{name} entfernen?",
+      "removeDescription": "Seine Einstellungen werden gelöscht, und er erhält nichts mehr.",
+      "removeAction": "Entfernen",
+      "name": "Name",
+      "nameHelp": "Zur Unterscheidung, zum Beispiel Home Assistant.",
+      "nameNeeded": "Geben Sie einen Namen ein.",
+      "save": "Speichern",
+      "added": "{name} hinzugefügt",
+      "saved": "{name} gespeichert"
+    },
     "find": "Plugin suchen"
   },
   "settingField": {
@@ -713,7 +730,11 @@
       "otherContract": "Nicht kompatibel mit dieser Version von Naqel (benötigt Plugin-API {built}, unterstützt {current})",
       "builtIn": "{id} ist integriert",
       "noSetting": "Plugin {id} hat keine Einstellung {key}",
-      "inUse": "{name} wird von {count, plural, one {einer laufenden Übertragung} other {# laufenden Übertragungen}} verwendet ({links}). Pausieren Sie sie oder warten Sie, bis sie fertig sind, und versuchen Sie es dann erneut."
+      "inUse": "{name} wird von {count, plural, one {einer laufenden Übertragung} other {# laufenden Übertragungen}} verwendet ({links}). Pausieren Sie sie oder warten Sie, bis sie fertig sind, und versuchen Sie es dann erneut.",
+      "noEntryKind": "Das Plugin {id} führt keine Liste von {kind}",
+      "noEntry": "{entry} ist in keiner Liste des Plugins {id}",
+      "entryName": "Geben Sie einen Namen ein",
+      "entryRefused": "Nicht gespeichert: {reason}"
     },
     "settings": {
       "needed": "{title} ist erforderlich",

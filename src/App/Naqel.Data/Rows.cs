@@ -84,3 +84,22 @@ internal sealed class LocationRow
     // The secret settings as JSON, encrypted
     public string? Secrets { get; set; }
 }
+
+internal sealed class PluginEntryRow
+{
+    // The order entries were added in
+    public long Position { get; set; }
+
+    public string PluginId { get; set; } = "";
+
+    public string Id { get; set; } = "";
+
+    public string Kind { get; set; } = "";
+
+    public string Name { get; set; } = "";
+
+    public string Settings { get; set; } = "";
+
+    // The secret settings as JSON, encrypted
+    public string? Secrets { get; set; }
+}

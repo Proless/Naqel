@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canSwitch, catalogQueryFor, packageAction, pluginBadge, restartNeeded, type PluginInfo, type PluginPackage } from './plugins'
+import { canSwitch, catalogQueryFor, entrySummary, packageAction, pluginBadge, restartNeeded, type EntryKind, type PluginInfo, type PluginPackage } from './plugins'
 
 const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   id: 'Naqel.Plugin.Http',
@@ -14,6 +14,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   problemArguments: null,
   pendingVersion: null,
   pendingRemoval: false,
+  entryKinds: [],
   ...more,
 })
 const found = (version: string, compatible = true): PluginPackage => ({
@@ -75,5 +76,17 @@ describe('what the catalog is searched for, for a link nothing handles', () => {
   it("is nothing for what isn't a link", () => {
     expect(catalogQueryFor('example.test/a.iso')).toBeNull()
     expect(catalogQueryFor('')).toBeNull()
+  })
+})
+
+describe('what an entry of a plugin shows under its name', () => {
+  const setting = (key: string, kind: 'Text' | 'Secret') => ({ key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, shownWhen: null, required: false })
+  const webhook: EntryKind = { kind: 'webhook', title: 'Webhook', description: null, settings: [setting('url', 'Text'), setting('token', 'Secret')] }
+  const entry = (settings: Record<string, string>) => ({ id: 'e1', kind: 'webhook', name: 'Home', settings, secrets: [] })
+
+  it('is its first setting, such as the URL, unless that is empty or a secret', () => {
+    expect(entrySummary(webhook, entry({ url: 'https://hooks.example.com/' }))).toBe('https://hooks.example.com/')
+    expect(entrySummary(webhook, entry({}))).toBeNull()
+    expect(entrySummary({ ...webhook, settings: [setting('token', 'Secret')] }, entry({ token: 'never sent' }))).toBeNull()
   })
 })

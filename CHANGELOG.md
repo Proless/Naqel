@@ -8,6 +8,8 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http` and `Naqel
 
 - `IPluginContext.Environment`, an `IAppEnvironment`: Naqel's version, its language (`Language`, a tag, and `Culture`), and `LanguageChanged` when the user chooses another.
 - `IPluginContext.Localizer`, an `IPluginLocalizer`: a plugin's own messages, `messages.<key>` in its `locales/<language>.json` catalogs, formatted as ICU MessageFormat in Naqel's language, or the English in its code. For what a plugin says outside the web UI, such as a notification.
+- Kinds of entry: `IPluginRegistry.AddEntryKind(EntryKind)` registers a kind of which the user keeps a list, such as webhooks, each entry with a name and its own values for the kind's settings; both UIs list them with the plugin's settings, and the plugin reads them through `IPluginContext.Entries`, an `IPluginEntries` (`OfKind(kind)`, `PluginEntry`, and `Changed`). Secret settings are kept as the app keeps secrets.
+- `SettingDefinition.ChoiceTitles`, names to show for a choice's values, translated as the setting's `choices.<value>`, and `ShownWhen`, a `SettingCondition`: a setting of a kind of entry or storage that applies only while another has some values, such as a token while the authentication is `bearer`.
 - Additions only: a plugin built against 1.0 runs as before.
 
 ## Naqel.Core, Naqel.Http and Naqel.WebDav 0.1.5-preview - unreleased

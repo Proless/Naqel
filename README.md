@@ -20,7 +20,7 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 - **Many sites and services:** plugins for cloud drives, file hosters, and video, audio and podcast sites, which know each site's links, sign-in and content.
 - **Other engines:** BitTorrent through MonoTorrent, managed like any other job.
 - **Storage locations:** save to local folders, network shares, FTP, SFTP, WebDAV or cloud drives, set up once.
-- **Notifications:** ntfy, Gotify or a webhook told when a transfer completes or fails, each a plugin of its own.
+- **Notifications:** ntfy, Gotify or webhooks told when a transfer completes or fails, each service a plugin of its own; as many webhooks as you like, each with its own URL and authentication.
 - **Desktop and server alike:** both for one user with one setup, sharing all their logic. One UI for both: the web UI, in the desktop app's window and in a browser for the server, which also has a REST API for other apps and automation.
 
 ```

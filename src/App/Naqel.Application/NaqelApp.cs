@@ -251,6 +251,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             PluginsDirectory = PluginsDirectory,
             DataDirectory = Path.Combine(_data, "plugin-data"),
             Settings = Database.Settings,
+            Entries = Database.PluginEntries,
             Environment = _environment
         });
         _host.AddBuiltIn(BuiltInId, RegisterBuiltIn);

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import { t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
-import { restartNeeded, type PluginInfo, type PluginPackage } from '../lib/plugins'
+import { restartNeeded, type PluginEntry, type PluginInfo, type PluginPackage } from '../lib/plugins'
 import type { SettingValue } from '../lib/settings'
 import type { PluginSource } from '../lib/server-settings'
 
@@ -90,6 +90,20 @@ export const usePlugins = defineStore('plugins', () => {
     },
     async setSetting(pluginId: string, key: string, value: string | null): Promise<void> {
       await api.PUT('/api/v1/plugins/{pluginId}/settings/{key}', { params: { path: { pluginId, key } }, body: { value } })
+    },
+    /** A plugin's entries, such as its webhooks, of every kind, in the order they were added; secrets only as set. */
+    async entries(pluginId: string): Promise<PluginEntry[]> {
+      return dataOf(await api.GET('/api/v1/plugins/{pluginId}/entries', path(pluginId)))
+    },
+    async addEntry(pluginId: string, kind: string, name: string, settings: Record<string, string>): Promise<PluginEntry> {
+      return dataOf(await api.POST('/api/v1/plugins/{pluginId}/entries', { ...path(pluginId), body: { kind, name, settings } }))
+    },
+    /** Changes an entry; a secret left out keeps its value. */
+    async updateEntry(pluginId: string, entryId: string, name: string, settings: Record<string, string>): Promise<PluginEntry> {
+      return dataOf(await api.PUT('/api/v1/plugins/{pluginId}/entries/{entryId}', { params: { path: { pluginId, entryId } }, body: { name, settings } }))
+    },
+    async removeEntry(pluginId: string, entryId: string): Promise<void> {
+      await api.DELETE('/api/v1/plugins/{pluginId}/entries/{entryId}', { params: { path: { pluginId, entryId } } })
     },
   }
 })

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Naqel.Manager;
 using Naqel.Plugins;
 
 namespace Naqel.Application;
@@ -39,7 +40,13 @@ internal static class SettingRules
         {
             throw Errors.Invalid("settings.unknown", ("key", key));
         }
-        foreach (var definition in definitions)
+        // A setting that applies only while another has some values is checked only then
+        var withDefaults = new Dictionary<string, string>(values, StringComparer.Ordinal);
+        foreach (var definition in definitions.Where(definition => definition.Default != null && !values.ContainsKey(definition.Key)))
+        {
+            withDefaults[definition.Key] = definition.Default!;
+        }
+        foreach (var definition in definitions.Where(definition => SettingValues.Applies(definition, withDefaults)))
         {
             values.TryGetValue(definition.Key, out var value);
             if (definition.Required && string.IsNullOrEmpty(value) && definition.Default == null)

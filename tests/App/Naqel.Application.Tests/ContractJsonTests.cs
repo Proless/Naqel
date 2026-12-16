@@ -55,6 +55,43 @@ public sealed class ContractJsonTests
     }
 
     [Fact]
+    public void A_plugins_kinds_of_entry_and_its_entries_come_back_whole()
+    {
+        var plugin = new PluginInfo("Naqel.Plugin.Webhook", "Webhook", "0.1.0")
+        {
+            EntryKinds =
+            [
+                new EntryKind("webhook", "Webhook",
+                [
+                    new SettingDefinition("authentication", "Authentication", SettingKind.Choice)
+                    {
+                        Default = "none",
+                        Choices = ["none", "bearer"],
+                        ChoiceTitles = new Dictionary<string, string> { ["bearer"] = "Bearer token" }
+                    },
+                    new SettingDefinition("token", "Token", SettingKind.Secret) { Required = true, ShownWhen = new SettingCondition("authentication", ["bearer"]) }
+                ]) { Description = "Gets the transfers" }
+            ]
+        };
+        var entry = new PluginEntryInfo("e1", "webhook", "Home")
+        {
+            Settings = new Dictionary<string, string> { ["authentication"] = "bearer" },
+            Secrets = ["token"]
+        };
+
+        var kind = Assert.Single(RoundTrip(plugin).EntryKinds);
+        var back = RoundTrip(entry);
+        var request = RoundTrip(new AddPluginEntryRequest("webhook", "Home") { Settings = new Dictionary<string, string> { ["token"] = "t" } });
+
+        Assert.Equal(("webhook", "Webhook", "Gets the transfers"), (kind.Kind, kind.Title, kind.Description));
+        Assert.Equal("Bearer token", kind.Settings[0].ChoiceTitles["bearer"]);
+        Assert.Equal(("authentication", "bearer"), (kind.Settings[1].ShownWhen!.Key, Assert.Single(kind.Settings[1].ShownWhen!.Values)));
+        Assert.Equal(("e1", "webhook", "Home", "bearer", "token"), (back.Id, back.Kind, back.Name, back.Settings["authentication"], Assert.Single(back.Secrets)));
+        Assert.Equal(("webhook", "Home", "t"), (request.Kind, request.Name, request.Settings["token"]));
+        Assert.Equal("Home", RoundTrip(new UpdatePluginEntryRequest("Home")).Name);
+    }
+
+    [Fact]
     public void Enums_are_written_by_name_and_names_in_camel_case()
     {
         var json = JsonSerializer.Serialize(new LocationInfo("downloads", "folder", new Uri("location://downloads/")) { Mode = WriteMode.KeepBoth }, NaqelJson.Options);

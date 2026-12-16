@@ -24,6 +24,7 @@ public sealed class NaqelDatabase : IAsyncDisposable
         Jobs = new SqliteJobStore(this);
         Settings = new SqliteSettingsStore(this);
         Secrets = new SqliteSecretStore(this);
+        PluginEntries = new SqlitePluginEntryStore(this);
     }
 
     /// <summary>The jobs and the engines' state for them.</summary>
@@ -31,6 +32,11 @@ public sealed class NaqelDatabase : IAsyncDisposable
 
     /// <summary>Settings by scope; secret ones are kept encrypted.</summary>
     public ISettingsStore Settings { get; }
+
+    /// <summary>
+    /// The entries of the plugins' lists, their secret values encrypted.
+    /// </summary>
+    public IPluginEntryStore PluginEntries { get; }
 
     /// <summary>Secrets by scope, such as account tokens, kept encrypted.</summary>
     public ISecretStore Secrets { get; }
