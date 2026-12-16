@@ -71,7 +71,7 @@ test.describe('the settings pages', () => {
     await page.screenshot({ path: `${screenshots}/settings-plugins-narrow.png`, fullPage: true })
     await list.getByRole('link', { name: /^ntfy/ }).click()
     await expect(page).toHaveURL('/settings/plugins/Naqel.Plugin.Ntfy')
-    await expect(page.getByTestId('plugin-settings').getByRole('heading', { name: 'ntfy' })).toBeVisible()
+    await expect(page.getByTestId('plugin-settings').getByRole('heading', { name: 'ntfy', exact: true })).toBeVisible()
     await expect(menu(page).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
   })
 

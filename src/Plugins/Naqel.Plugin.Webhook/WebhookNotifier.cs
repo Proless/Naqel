@@ -34,20 +34,11 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
     /// <inheritdoc />
     /// <exception cref="HttpRequestException">One or more webhooks couldn't be reached or didn't take it; the others
     /// got it</exception>
-    public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(jobEvent);
-        var sent = webhooks.OfKind(WebhookPlugin.Kind)
-            .Select(webhook => (webhook, notification: TransferNotification.Of(jobEvent, webhook.GetValue, localizer)))
-            .Where(wanted => wanted.notification != null)
-            .Select(wanted => SendAsync(wanted.webhook, wanted.notification!, cancellationToken))
-            .ToList();
-        var failures = (await Task.WhenAll(sent).ConfigureAwait(false)).OfType<string>().ToList();
-        if (failures.Count > 0)
-        {
-            throw new HttpRequestException(string.Join("; ", failures));
-        }
-    }
+    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
+        TransferNotification.SendToEachAsync(jobEvent, webhooks.OfKind(WebhookPlugin.Kind), localizer, Service,
+            (webhook, notification, cancellation) => PostAsync(webhook.GetValue, Service(webhook), Payload(webhook, notification),
+                notification.Completed ? "completed" : "failed", cancellation),
+            cancellationToken);
 
     /// <summary>
     /// Sends a test notification to a webhook with <paramref name="values"/>, its settings as they're typed, saved or
@@ -73,28 +64,11 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
         return TransferNotification.Sent(localizer);
     }
 
-    // Why it failed, or null when it was sent
-    private async Task<string?> SendAsync(PluginEntry webhook, TransferNotification notification, CancellationToken cancellationToken)
-    {
-        var service = $"The webhook {webhook.Name}";
-        try
-        {
-            await PostAsync(webhook.GetValue, service, Payload(webhook, notification), notification.Completed ? "completed" : "failed", cancellationToken).ConfigureAwait(false);
-            return null;
-        }
-        catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
-        {
-            return $"{service} can't be sent: {ex.Message}";
-        }
-        catch (HttpRequestException ex)
-        {
-            return ex.Message;
-        }
-    }
+    private static string Service(PluginEntry webhook) => $"The webhook {webhook.Name}";
 
     private async Task PostAsync(Func<string, string?> setting, string service, JsonObject payload, string kind, CancellationToken cancellationToken)
     {
-        var url = TransferNotification.UrlOf(setting, localizer) ?? throw new ArgumentException("It has no URL");
+        var url = TransferNotification.UrlOf(setting, localizer);
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = TransferNotification.JsonOf(payload) };
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Naqel", environment.Version));
         request.Headers.Add("X-Naqel-Event", kind);

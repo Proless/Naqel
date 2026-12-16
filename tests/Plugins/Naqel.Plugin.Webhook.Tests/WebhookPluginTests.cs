@@ -51,7 +51,7 @@ public sealed class WebhookPluginTests : IDisposable
         """;
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelWebhookPluginTests", Guid.NewGuid().ToString("N"));
-    private readonly Entries _webhooks = new();
+    private readonly Entries _webhooks = new("webhook");
     private readonly Localizer _localizer = new();
     private readonly Services _services = new();
 
@@ -70,13 +70,9 @@ public sealed class WebhookPluginTests : IDisposable
 
     private WebhookNotifier Notifier() => new(_services.Client, _webhooks, _localizer, new AppEnvironment("1.2.3"));
 
-    private static PluginEntry Webhook(string name, params (string Key, string Value)[] values) =>
-        new(name.ToLowerInvariant(), name, new Dictionary<string, string>(values.Select(value => KeyValuePair.Create(value.Key, value.Value)))
-        {
-            ["authentication"] = values.FirstOrDefault(value => value.Key == "authentication").Value ?? "none",
-            ["completed"] = values.FirstOrDefault(value => value.Key == "completed").Value ?? "true",
-            ["failed"] = values.FirstOrDefault(value => value.Key == "failed").Value ?? "true"
-        });
+    private static PluginEntry Webhook(string name, params (string Key, string Value)[] values) => Entry(name, [("authentication", "none"), .. values]);
+
+    private static string Hook(string name) => $"https://{name}.example.com/naqel";
 
     [Fact]
     public async Task It_loads_with_a_list_of_webhooks_and_an_observer_and_is_translated()
@@ -210,39 +206,11 @@ public sealed class WebhookPluginTests : IDisposable
     }
 
     [Fact]
-    public async Task Without_webhooks_nothing_is_sent()
-    {
-        await Notifier().OnEventAsync(Completed(), Token);
-
-        Assert.Empty(_services.Requests);
-    }
+    public Task Each_webhook_is_told_only_of_what_it_wants() =>
+        TellsEachOnlyWhatItWantsAsync(Notifier(), _webhooks, _services, Hook);
 
     [Fact]
-    public async Task A_webhook_that_refuses_is_a_failure_that_names_it_and_the_others_still_get_it()
-    {
-        _webhooks.Add(Webhook("Refusing", ("url", "https://refusing.example.com/")));
-        _webhooks.Add(Webhook("Taking", ("url", "https://taking.example.com/")));
-        _services.AnswerFor = request => request.RequestUri!.Host == "refusing.example.com" ? HttpStatusCode.InternalServerError : HttpStatusCode.OK;
-
-        var refused = await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().OnEventAsync(Failed(), Token));
-
-        Assert.Equal("The webhook Refusing answered 500 Internal Server Error", refused.Message);
-        Assert.Equal(2, _services.Requests.Count);
-    }
-
-    // The webhooks as the host would give them
-    private sealed class Entries : IPluginEntries
-    {
-        private readonly List<PluginEntry> _webhooks = [];
-
-        public event Action<string>? Changed;
-
-        public void Add(PluginEntry webhook)
-        {
-            _webhooks.Add(webhook);
-            Changed?.Invoke("webhook");
-        }
-
-        public IReadOnlyList<PluginEntry> OfKind(string kind) => kind == "webhook" ? [.. _webhooks] : [];
-    }
+    public Task A_webhook_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
+        AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _webhooks, _services, Hook,
+            "The webhook Refusing answered 403 Forbidden; The webhook Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
 }

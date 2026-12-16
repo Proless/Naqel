@@ -1,19 +1,30 @@
 {
-  "description": "يرسل إشعارًا إلى موضوع ntfy عند اكتمال عملية نقل أو فشلها.",
-  "settings": {
-    "url": {
-      "title": "الموضوع",
-      "description": "عنوان URL للموضوع، مثل https://ntfy.sh/my-downloads. لا يُرسل شيء بدونه."
-    },
-    "token": {
-      "title": "رمز الوصول",
-      "description": "فقط لموضوع يتطلب رمزًا."
-    },
-    "completed": {
-      "title": "عند اكتمال عملية نقل"
-    },
-    "failed": {
-      "title": "عند فشل عملية نقل"
+  "description": "يرسل إشعارًا إلى مواضيع ntfy من اختيارك عند اكتمال عملية نقل أو فشلها.",
+  "entryKinds": {
+    "topic": {
+      "title": "موضوع ntfy",
+      "description": "يتلقى كل موضوع إشعارًا عند اكتمال عملية نقل أو فشلها، كما تقول إعداداته.",
+      "settings": {
+        "url": {
+          "title": "عنوان URL",
+          "description": "عنوان URL للموضوع، مثل https://ntfy.sh/my-downloads."
+        },
+        "token": {
+          "title": "رمز الوصول",
+          "description": "فقط لموضوع يتطلب رمزًا."
+        },
+        "completed": {
+          "title": "عند اكتمال عملية نقل"
+        },
+        "failed": {
+          "title": "عند فشل عملية نقل"
+        }
+      },
+      "actions": {
+        "test": {
+          "title": "إرسال إشعار تجريبي"
+        }
+      }
     }
   },
   "messages": {
@@ -27,15 +38,9 @@
     "test": {
       "title": "اختبار من ناقل",
       "message": "تصل إشعارات عمليات النقل هنا.",
-      "sent": "أُرسل إشعار تجريبي",
-      "noUrl": "أدخل أولًا وجهة الإشعارات."
+      "sent": "أُرسل إشعار تجريبي"
     },
     "notAUrl": "{url} ليس عنوان URL يبدأ بـ http أو https",
     "noTopic": "لا يحدّد {url} موضوعًا"
-  },
-  "actions": {
-    "test": {
-      "title": "إرسال إشعار تجريبي"
-    }
   }
 }

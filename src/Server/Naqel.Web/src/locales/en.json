@@ -483,7 +483,7 @@
       "removeDescription": "Its settings are deleted, and it gets nothing more.",
       "removeAction": "Remove",
       "name": "Name",
-      "nameHelp": "To tell it apart, such as Home Assistant.",
+      "nameHelp": "To tell it apart from the others.",
       "nameNeeded": "Enter a name.",
       "save": "Save",
       "added": "{name} added",

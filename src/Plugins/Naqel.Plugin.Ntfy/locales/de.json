@@ -1,19 +1,30 @@
 {
-  "description": "Sendet eine Benachrichtigung an ein ntfy-Thema, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
-  "settings": {
-    "url": {
-      "title": "Thema",
-      "description": "Die URL des Themas, etwa https://ntfy.sh/meine-downloads. Ohne sie wird nichts gesendet."
-    },
-    "token": {
-      "title": "Zugriffstoken",
-      "description": "Nur für ein Thema, das eines verlangt."
-    },
-    "completed": {
-      "title": "Wenn eine Übertragung abgeschlossen ist"
-    },
-    "failed": {
-      "title": "Wenn eine Übertragung fehlschlägt"
+  "description": "Sendet eine Benachrichtigung an ntfy-Themen Ihrer Wahl, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
+  "entryKinds": {
+    "topic": {
+      "title": "ntfy-Thema",
+      "description": "Jedes Thema erhält eine Benachrichtigung, wenn eine Übertragung abgeschlossen ist oder fehlschlägt, wie seine Einstellungen es sagen.",
+      "settings": {
+        "url": {
+          "title": "URL",
+          "description": "Die URL des Themas, etwa https://ntfy.sh/meine-downloads."
+        },
+        "token": {
+          "title": "Zugriffstoken",
+          "description": "Nur für ein Thema, das eines verlangt."
+        },
+        "completed": {
+          "title": "Wenn eine Übertragung abgeschlossen ist"
+        },
+        "failed": {
+          "title": "Wenn eine Übertragung fehlschlägt"
+        }
+      },
+      "actions": {
+        "test": {
+          "title": "Testbenachrichtigung senden"
+        }
+      }
     }
   },
   "messages": {
@@ -27,15 +38,9 @@
     "test": {
       "title": "Test von Naqel",
       "message": "Benachrichtigungen zu Ihren Übertragungen kommen hier an.",
-      "sent": "Testbenachrichtigung gesendet",
-      "noUrl": "Geben Sie zuerst an, wohin Benachrichtigungen gesendet werden."
+      "sent": "Testbenachrichtigung gesendet"
     },
     "notAUrl": "{url} ist keine http- oder https-URL",
     "noTopic": "{url} nennt kein Thema"
-  },
-  "actions": {
-    "test": {
-      "title": "Testbenachrichtigung senden"
-    }
   }
 }

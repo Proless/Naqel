@@ -6,8 +6,8 @@ namespace Naqel.Plugin.Notifications;
 
 /// <summary>
 /// What the notification plugins share, compiled into each, as a plugin shares nothing but the contracts: whether a
-/// transfer's event is one to tell of, as the plugin's settings or a webhook's say, and what to say, in Naqel's language,
-/// and sending it over HTTP.
+/// transfer's event is one to tell of, as an entry of the plugin's list says, such as a topic, a server or a webhook,
+/// what to say, in Naqel's language, and sending it over HTTP to each entry that wants it.
 /// </summary>
 /// <param name="Event">The event</param>
 /// <param name="Completed">Whether the transfer completed, rather than failed</param>
@@ -32,7 +32,7 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
         new(FailedSetting, "When a transfer fails", SettingKind.Boolean) { Default = "true" }
     ];
 
-    /// <summary>The action that sends a test notification with the settings as they're typed, saved or not.</summary>
+    /// <summary>The action that sends a test notification to an entry with its settings as they're typed, saved or not.</summary>
     public const string TestAction = "test";
 
     /// <summary>
@@ -71,16 +71,12 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     }
 
     /// <summary>
-    /// The service's URL from the settings, read through <paramref name="setting"/>, or <c>null</c> while there's none,
-    /// when nothing is sent.
+    /// An entry's URL, read through <paramref name="setting"/>.
     /// </summary>
     /// <exception cref="ArgumentException">It isn't an http or https URL, which it says in Naqel's language</exception>
-    public static Uri? UrlOf(Func<string, string?> setting, IPluginLocalizer localizer)
+    public static Uri UrlOf(Func<string, string?> setting, IPluginLocalizer localizer)
     {
-        if (ValueOf(setting, UrlSetting) is not { } value)
-        {
-            return null;
-        }
+        var value = ValueOf(setting, UrlSetting) ?? "";
         return HttpUrlOf(value) ?? throw new ArgumentException(NotAUrl(value, localizer));
     }
 
@@ -88,21 +84,57 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     public static string NotAUrl(string url, IPluginLocalizer localizer) =>
         localizer.Format("notAUrl", "{url} isn't an http or https URL", new Dictionary<string, object?> { ["url"] = url });
 
-    /// <summary>
-    /// The service's URL from <paramref name="values"/>, to send a test notification to.
-    /// </summary>
-    /// <exception cref="ArgumentException">There's none, or it isn't an http or https URL, which it says in Naqel's
-    /// language</exception>
-    public static Uri TestUrlOf(IReadOnlyDictionary<string, string> values, IPluginLocalizer localizer) =>
-        UrlOf(key => values.GetValueOrDefault(key), localizer)
-        ?? throw new ArgumentException(localizer.Format("test.noUrl", "Enter where to send notifications first."));
-
     /// <summary><paramref name="value"/> as an http or https URL, or <c>null</c> when it isn't one.</summary>
     public static Uri? HttpUrlOf(string value) =>
         Uri.TryCreate(value.Trim(), UriKind.Absolute, out var url) && url.Scheme is "http" or "https" ? url : null;
 
     /// <summary>A setting's value, or <c>null</c> when it's empty.</summary>
     public static string? ValueOf(Func<string, string?> setting, string key) => setting(key)?.Trim() is { Length: > 0 } value ? value : null;
+
+    /// <summary>
+    /// Sends <paramref name="jobEvent"/>'s notification to each of <paramref name="entries"/> that wants it, all at once,
+    /// with <paramref name="send"/>.
+    /// </summary>
+    /// <param name="jobEvent">What happened</param>
+    /// <param name="entries">The plugin's entries, such as its topics</param>
+    /// <param name="localizer">The plugin's messages</param>
+    /// <param name="service">What an entry is called where it failed, such as <c>The webhook Home Assistant</c></param>
+    /// <param name="send">Sends the notification to the entry</param>
+    /// <param name="cancellationToken">Stops sending</param>
+    /// <exception cref="HttpRequestException">One or more couldn't be sent, named with why; the others got it</exception>
+    public static async Task SendToEachAsync(JobEvent jobEvent, IEnumerable<PluginEntry> entries, IPluginLocalizer localizer, Func<PluginEntry, string> service,
+        Func<PluginEntry, TransferNotification, CancellationToken, Task> send, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(jobEvent);
+        var sent = entries
+            .Select(entry => (entry, notification: Of(jobEvent, entry.GetValue, localizer)))
+            .Where(wanted => wanted.notification != null)
+            .Select(wanted => TryAsync(wanted.entry, wanted.notification!))
+            .ToList();
+        var failures = (await Task.WhenAll(sent).ConfigureAwait(false)).OfType<string>().ToList();
+        if (failures.Count > 0)
+        {
+            throw new HttpRequestException(string.Join("; ", failures));
+        }
+
+        // Why it failed, or null when it was sent
+        async Task<string?> TryAsync(PluginEntry entry, TransferNotification notification)
+        {
+            try
+            {
+                await send(entry, notification, cancellationToken).ConfigureAwait(false);
+                return null;
+            }
+            catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
+            {
+                return $"{service(entry)} can't be sent: {ex.Message}";
+            }
+            catch (HttpRequestException ex)
+            {
+                return ex.Message;
+            }
+        }
+    }
 
     /// <summary>
     /// <paramref name="json"/> as a request's body, with its length, as some receivers don't read a body sent in chunks.

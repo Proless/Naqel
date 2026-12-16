@@ -1,19 +1,30 @@
 {
-  "description": "يرسل إشعارًا إلى خادم Gotify عند اكتمال عملية نقل أو فشلها.",
-  "settings": {
-    "url": {
-      "title": "الخادم",
-      "description": "عنوان URL للخادم، مثل https://gotify.example.com. لا يُرسل شيء بدونه."
-    },
-    "token": {
-      "title": "رمز التطبيق",
-      "description": "رمز تطبيق أُنشئ لـ Naqel في Gotify."
-    },
-    "completed": {
-      "title": "عند اكتمال عملية نقل"
-    },
-    "failed": {
-      "title": "عند فشل عملية نقل"
+  "description": "يرسل إشعارًا إلى خوادم Gotify من اختيارك عند اكتمال عملية نقل أو فشلها.",
+  "entryKinds": {
+    "server": {
+      "title": "خادم Gotify",
+      "description": "يتلقى كل خادم إشعارًا عند اكتمال عملية نقل أو فشلها، كما تقول إعداداته.",
+      "settings": {
+        "url": {
+          "title": "عنوان URL",
+          "description": "عنوان URL للخادم، مثل https://gotify.example.com."
+        },
+        "token": {
+          "title": "رمز التطبيق",
+          "description": "رمز تطبيق أُنشئ لـ Naqel في Gotify."
+        },
+        "completed": {
+          "title": "عند اكتمال عملية نقل"
+        },
+        "failed": {
+          "title": "عند فشل عملية نقل"
+        }
+      },
+      "actions": {
+        "test": {
+          "title": "إرسال إشعار تجريبي"
+        }
+      }
     }
   },
   "messages": {
@@ -27,14 +38,8 @@
     "test": {
       "title": "اختبار من ناقل",
       "message": "تصل إشعارات عمليات النقل هنا.",
-      "sent": "أُرسل إشعار تجريبي",
-      "noUrl": "أدخل أولًا وجهة الإشعارات."
+      "sent": "أُرسل إشعار تجريبي"
     },
     "notAUrl": "{url} ليس عنوان URL يبدأ بـ http أو https"
-  },
-  "actions": {
-    "test": {
-      "title": "إرسال إشعار تجريبي"
-    }
   }
 }

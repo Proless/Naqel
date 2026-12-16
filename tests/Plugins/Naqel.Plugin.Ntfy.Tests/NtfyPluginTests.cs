@@ -1,18 +1,18 @@
 using System.Net;
-using Naqel.Plugins;
 using static Naqel.Plugin.Notifications.Tests.NotificationFakes;
 
 namespace Naqel.Plugin.Ntfy.Tests;
 
 /// <summary>
-/// ntfy as a plugin: loaded from its build output, with its own settings, and what it publishes to a topic.
+/// ntfy as a plugin: loaded from its build output, a list of topics each with its own settings, and what it publishes
+/// to each.
 /// </summary>
 public sealed class NtfyPluginTests : IDisposable
 {
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "ntfy-plugin");
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelNtfyPluginTests", Guid.NewGuid().ToString("N"));
-    private readonly Settings _settings = new();
+    private readonly Entries _topics = new("topic");
     private readonly Localizer _localizer = new();
     private readonly Services _services = new();
 
@@ -29,60 +29,63 @@ public sealed class NtfyPluginTests : IDisposable
         }
     }
 
-    private NtfyNotifier Notifier() => new(_services.Client, _settings, _localizer);
+    private NtfyNotifier Notifier() => new(_services.Client, _topics, _localizer);
+
+    private static string Topic(string name) => $"https://{name}.example.com/downloads";
 
     [Fact]
-    public async Task It_loads_with_its_own_settings_and_an_observer_and_is_translated()
+    public async Task It_loads_with_a_list_of_topics_and_an_observer_and_is_translated()
     {
         var plugin = await LoadAsync(Output, _temp);
 
         Assert.Equal(("Naqel.Plugin.Ntfy", "ntfy"), (plugin.Manifest.Id, plugin.Manifest.Name));
-        Assert.Equal(["url", "token", "completed", "failed"], plugin.SettingDefinitions.Select(setting => setting.Key));
-        Assert.Equal(SettingKind.Secret, plugin.SettingDefinitions[1].Kind);
-        Assert.Equal(["true", "true"], plugin.SettingDefinitions.Skip(2).Select(setting => setting.Default));
-        Assert.Single(plugin.Registrations.Observers);
-        HasATestAndChecksItsUrl(plugin);
+        IsAListWithATest(plugin, "topic");
+        plugin.CheckEntry("topic", new Dictionary<string, string> { ["url"] = "https://ntfy.sh/downloads" });
         Assert.Equal("https://ntfy.sh/ names no topic",
-            Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { ["url"] = "https://ntfy.sh/" })).Message);
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. UrlMessages, ("noTopic", "{url} names no topic")]);
+            Assert.Throws<ArgumentException>(() => plugin.CheckEntry("topic", new Dictionary<string, string> { ["url"] = "https://ntfy.sh/" })).Message);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Messages, ("noTopic", "{url} names no topic")]);
     }
 
     [Fact]
-    public async Task A_test_notification_is_published_with_the_settings_typed_and_needs_a_topic()
+    public async Task A_test_notification_is_published_with_a_topics_settings_typed()
     {
-        _settings["url"] = "https://kept.example.com/kept";
-
         var sent = await Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://ntfy.sh/downloads", ["token"] = "tk_typed" }, Token);
 
         var request = Assert.Single(_services.Requests);
         Assert.Equal(("https://ntfy.sh/", "Bearer tk_typed", "downloads"), (request.Uri.AbsoluteUri, request.Authorization, request.Body.GetProperty("topic").GetString()));
         Assert.Equal(("Test from Naqel", "Notifications of your transfers arrive here."), (request.Body.GetProperty("title").GetString(), request.Body.GetProperty("message").GetString()));
         Assert.Equal("Test notification sent", sent);
-        Assert.Equal("Enter where to send notifications first.",
-            (await Assert.ThrowsAsync<ArgumentException>(() => Notifier().SendTestAsync(new Dictionary<string, string>(), Token))).Message);
+        Assert.Equal("https://ntfy.sh/ names no topic",
+            (await Assert.ThrowsAsync<ArgumentException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://ntfy.sh/" }, Token))).Message);
+        _services.Answer = HttpStatusCode.Forbidden;
+        var refused = await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://ntfy.sh/downloads" }, Token));
+        Assert.Equal(("ntfy answered 403 Forbidden", HttpStatusCode.Forbidden), (refused.Message, refused.StatusCode));
     }
 
     [Fact]
-    public async Task A_completed_transfer_is_published_as_json_to_the_topics_server_with_the_token()
+    public async Task A_completed_transfer_is_published_as_json_to_each_topics_server_with_its_token()
     {
-        _settings["url"] = " https://ntfy.example.com/naqel/downloads ";
-        _settings["token"] = "tk_secret";
+        _topics.Add(Entry("Phone", ("url", " https://ntfy.example.com/naqel/downloads "), ("token", "tk_secret")));
+        _topics.Add(Entry("Public", ("url", "https://ntfy.sh/naqel-public")));
 
         await Notifier().OnEventAsync(Completed(), Token);
 
-        var request = Assert.Single(_services.Requests);
-        Assert.Equal((HttpMethod.Post, "https://ntfy.example.com/naqel/"), (request.Method, request.Uri.AbsoluteUri));
-        Assert.Equal("Bearer tk_secret", request.Authorization);
-        Assert.Equal("downloads", request.Body.GetProperty("topic").GetString());
-        Assert.Equal("Transfer completed", request.Body.GetProperty("title").GetString());
-        Assert.Equal("Große Datei.iso", request.Body.GetProperty("message").GetString());
-        Assert.Equal("white_check_mark", request.Body.GetProperty("tags")[0].GetString());
+        var requests = _services.Requests.OrderBy(request => request.Uri.Host, StringComparer.Ordinal).ToList();
+        Assert.Equal(
+            [("https://ntfy.example.com/naqel/", "Bearer tk_secret", "downloads"), ("https://ntfy.sh/", null, "naqel-public")],
+            requests.Select(request => (request.Uri.AbsoluteUri, request.Authorization, request.Body.GetProperty("topic").GetString())));
+        Assert.All(requests, request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal(("Transfer completed", "Große Datei.iso"), (request.Body.GetProperty("title").GetString(), request.Body.GetProperty("message").GetString()));
+            Assert.Equal("white_check_mark", request.Body.GetProperty("tags")[0].GetString());
+        });
     }
 
     [Fact]
     public async Task A_failed_transfer_says_why_in_naqels_language()
     {
-        _settings["url"] = "https://ntfy.sh/downloads";
+        _topics.Add(Entry("Downloads", ("url", "https://ntfy.sh/downloads")));
         _localizer.Messages["failed.title"] = "Übertragung fehlgeschlagen";
         _localizer.Messages["failed.message"] = "{name} – {reason}";
 
@@ -96,21 +99,11 @@ public sealed class NtfyPluginTests : IDisposable
     }
 
     [Fact]
-    public Task It_tells_only_of_what_its_settings_want() =>
-        TellsOnlyWhatItsSettingsWantAsync(Notifier(), _settings, _services, "https://ntfy.sh/downloads");
+    public Task Each_topic_is_told_only_of_what_it_wants() =>
+        TellsEachOnlyWhatItWantsAsync(Notifier(), _topics, _services, Topic);
 
     [Fact]
-    public async Task A_url_that_isnt_a_topic_or_a_topic_that_refuses_is_a_failure_that_says_so()
-    {
-        _settings["url"] = "ftp://ntfy.sh/downloads";
-        Assert.Equal("ftp://ntfy.sh/downloads isn't an http or https URL", (await Assert.ThrowsAsync<ArgumentException>(() => Notifier().OnEventAsync(Completed(), Token))).Message);
-        _settings["url"] = "https://ntfy.sh/";
-        Assert.Equal("https://ntfy.sh/ names no topic", (await Assert.ThrowsAsync<ArgumentException>(() => Notifier().OnEventAsync(Completed(), Token))).Message);
-        Assert.Empty(_services.Requests);
-
-        _settings["url"] = "https://ntfy.sh/downloads";
-        _services.Answer = HttpStatusCode.Forbidden;
-        var refused = await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().OnEventAsync(Completed(), Token));
-        Assert.Equal(("ntfy answered 403 Forbidden", HttpStatusCode.Forbidden), (refused.Message, refused.StatusCode));
-    }
+    public Task A_topic_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
+        AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _topics, _services, Topic,
+            "The ntfy topic Refusing answered 403 Forbidden; The ntfy topic Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
 }

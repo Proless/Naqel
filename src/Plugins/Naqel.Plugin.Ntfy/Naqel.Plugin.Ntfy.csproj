@@ -8,7 +8,7 @@
 		<!-- Its own version, raised when it changes; released on its own -->
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>ntfy</Title>
-		<Description>Sends a notification to an ntfy topic when a transfer completes or fails.</Description>
+		<Description>Sends a notification to ntfy topics of your choice when a transfer completes or fails.</Description>
 	</PropertyGroup>
 
 	<ItemGroup>

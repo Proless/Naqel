@@ -48,6 +48,31 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect.poll(async () => (await userAgent(request)).isSet).toBe(false)
   })
 
+  test("a plugin's settings in several groups are saved together, all at once", async ({ page, request }) => {
+    const bitTorrent = 'Naqel.Plugin.BitTorrent'
+    const values = async () =>
+      Object.fromEntries(
+        ((await (await request.get(`/api/v1/plugins/${bitTorrent}/settings`)).json()) as { definition: { key: string }; value: string; isSet: boolean }[])
+          .filter((setting) => setting.isSet)
+          .map((setting) => [setting.definition.key, setting.value]),
+      )
+    await page.goto(`/settings/plugins/${bitTorrent}`)
+    const panel = page.getByTestId('plugin-settings')
+    await panel.getByRole('region', { name: 'Seeding' }).getByLabel('Seeding ratio').fill('2')
+    await panel.getByRole('region', { name: 'Network' }).getByLabel('Local peer discovery').click()
+    await page.getByRole('button', { name: 'Save settings' }).click()
+    await expect(toast(page, 'settings saved')).toBeVisible()
+    expect(await values()).toEqual({ seedRatio: '2', localPeerDiscovery: 'false' })
+    // Saved, nothing is changed any more
+    await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled()
+
+    // Back as it was: cleared to its default, and turned on again
+    await panel.getByLabel('Seeding ratio').fill('')
+    await panel.getByLabel('Local peer discovery').click()
+    await page.getByRole('button', { name: 'Save settings' }).click()
+    await expect.poll(values).toEqual({ localPeerDiscovery: 'true' })
+  })
+
   test('a plugin is turned off and on again at once', async ({ page, request }) => {
     await page.goto('/plugins')
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
