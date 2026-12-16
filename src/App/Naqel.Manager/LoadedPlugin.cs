@@ -7,12 +7,13 @@ namespace Naqel.Manager;
 /// </summary>
 public sealed class LoadedPlugin
 {
-    internal LoadedPlugin(PluginManifest manifest, string? directory, PluginTranslations translations, PluginSettings settings, PluginRegistrations registrations, PluginLoadContext? context)
+    internal LoadedPlugin(PluginManifest manifest, string? directory, PluginTranslations translations, PluginSettings settings, PluginEntries entries, PluginRegistrations registrations, PluginLoadContext? context)
     {
         Manifest = manifest;
         Directory = directory;
         Translations = translations;
         Settings = settings;
+        Entries = entries;
         Registrations = registrations;
         Context = context;
     }
@@ -41,6 +42,27 @@ public sealed class LoadedPlugin
     /// What its settings are, for the UIs to show.
     /// </summary>
     public IReadOnlyList<SettingDefinition> SettingDefinitions => ((PluginSettings)Settings).Definitions;
+
+    /// <summary>
+    /// The entries the user added to its lists, as it reads them.
+    /// </summary>
+    public IPluginEntries Entries { get; }
+
+    /// <summary>
+    /// The kinds of entry it keeps lists of.
+    /// </summary>
+    public IReadOnlyList<EntryKind> EntryKinds => ((PluginEntries)Entries).Kinds;
+
+    /// <summary>
+    /// The entries of its lists as they're kept, of the kinds it registered, in the order they were added.
+    /// </summary>
+    public IReadOnlyList<StoredPluginEntry> StoredEntries => ((PluginEntries)Entries).Stored;
+
+    /// <summary>
+    /// Has the plugin check an entry's values, as they'd be kept, before they are.
+    /// </summary>
+    /// <exception cref="ArgumentException">The plugin refuses them, and says why</exception>
+    public void CheckEntry(string kind, IReadOnlyDictionary<string, string> values) => ((PluginEntries)Entries).Check(kind, values);
 
     /// <summary>
     /// What it registered.

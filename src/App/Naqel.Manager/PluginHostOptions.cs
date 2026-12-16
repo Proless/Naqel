@@ -24,6 +24,11 @@ public sealed class PluginHostOptions
     public ISettingsStore Settings { get; init; } = new MemorySettingsStore();
 
     /// <summary>
+    /// Where the entries of the plugins' lists are kept.
+    /// </summary>
+    public IPluginEntryStore Entries { get; init; } = new MemoryPluginEntryStore();
+
+    /// <summary>
     /// Naqel as the plugins see it, its version and language; the app sets the language from its settings.
     /// </summary>
     public IAppEnvironment Environment { get; init; } = new AppEnvironment(

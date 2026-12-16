@@ -10,7 +10,12 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     {
         var set = app.PluginSet;
         var plugins = new List<PluginInfo>();
-        plugins.AddRange(set.Plugins.Select(plugin => From(plugin.Manifest) with { BuiltIn = plugin.Directory == null, Status = PluginStatus.Loaded }));
+        plugins.AddRange(set.Plugins.Select(plugin => From(plugin.Manifest) with
+        {
+            BuiltIn = plugin.Directory == null,
+            Status = PluginStatus.Loaded,
+            EntryKinds = plugin.EntryKinds
+        }));
         plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
         plugins.AddRange(set.Failures.Select(failure =>
             (failure.Manifest is { } manifest ? From(manifest) : new PluginInfo(Path.GetFileName(failure.Directory), Path.GetFileName(failure.Directory), ""))
@@ -178,6 +183,87 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         await app.Host.SetSettingAsync(pluginId, key, value, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new PluginsChanged { Time = app.Now });
     }, cancellationToken);
+
+    public Task<IReadOnlyList<PluginEntryInfo>> ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default) => Errors.Guard(() =>
+        Task.FromResult<IReadOnlyList<PluginEntryInfo>>([.. Loaded(pluginId).StoredEntries.Select(ToInfo)]));
+
+    public Task<PluginEntryInfo> AddEntryAsync(string pluginId, AddPluginEntryRequest request, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var plugin = Loaded(pluginId);
+        var kind = plugin.EntryKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
+            ?? throw Errors.Invalid("plugins.noEntryKind", ("id", pluginId), ("kind", request.Kind));
+        var entry = Entry(plugin, Guid.NewGuid().ToString("N"), kind, request.Name, request.Settings, kept: null);
+        await app.Host.SaveEntryAsync(plugin.Manifest.Id, entry, cancellationToken).ConfigureAwait(false);
+        app.Events.Publish(new PluginsChanged { Time = app.Now });
+        return ToInfo(entry);
+    }, cancellationToken);
+
+    public Task<PluginEntryInfo> UpdateEntryAsync(string pluginId, string entryId, UpdatePluginEntryRequest request, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var plugin = Loaded(pluginId);
+        var known = FindEntry(plugin, entryId);
+        var kind = plugin.EntryKinds.First(kind => kind.Kind == known.Kind);
+        var entry = Entry(plugin, known.Id, kind, request.Name, request.Settings, kept: known.Secrets);
+        await app.Host.SaveEntryAsync(plugin.Manifest.Id, entry, cancellationToken).ConfigureAwait(false);
+        app.Events.Publish(new PluginsChanged { Time = app.Now });
+        return ToInfo(entry);
+    }, cancellationToken);
+
+    public Task RemoveEntryAsync(string pluginId, string entryId, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        var plugin = Loaded(pluginId);
+        var known = FindEntry(plugin, entryId);
+        await app.Host.RemoveEntryAsync(plugin.Manifest.Id, known.Id, cancellationToken).ConfigureAwait(false);
+        app.Events.Publish(new PluginsChanged { Time = app.Now });
+    }, cancellationToken);
+
+    private static StoredPluginEntry FindEntry(LoadedPlugin plugin, string entryId) =>
+        plugin.StoredEntries.FirstOrDefault(entry => entry.Id == entryId)
+        ?? throw Errors.NotFound("plugins.noEntry", ("id", plugin.Manifest.Id), ("entry", entryId));
+
+    // What the user gave, checked, by the plugin too, with the defaults and without what doesn't apply; a secret not
+    // given keeps its value, and one given as empty, as any other value, is none
+    private static StoredPluginEntry Entry(LoadedPlugin plugin, string id, EntryKind kind, string name, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept)
+    {
+        ArgumentNullException.ThrowIfNull(given);
+        name = (name ?? "").Trim();
+        if (name.Length == 0)
+        {
+            throw Errors.Invalid("plugins.entryName");
+        }
+        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
+        var values = given.Where(value => value.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
+        foreach (var (key, value) in kept ?? new Dictionary<string, string>())
+        {
+            if (secret.Contains(key) && !given.ContainsKey(key))
+            {
+                values[key] = value;
+            }
+        }
+        SettingRules.CheckAll(kind.Settings, values);
+        var resolved = SettingValues.Resolve(kind.Settings, values);
+        try
+        {
+            plugin.CheckEntry(kind.Kind, resolved);
+        }
+        catch (ArgumentException ex)
+        {
+            throw Errors.Invalid("plugins.entryRefused", ("reason", ex.Message));
+        }
+        return new StoredPluginEntry(id, kind.Kind, name)
+        {
+            Settings = resolved.Where(value => !secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal),
+            Secrets = resolved.Where(value => secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal)
+        };
+    }
+
+    private static PluginEntryInfo ToInfo(StoredPluginEntry entry) => new(entry.Id, entry.Kind, entry.Name)
+    {
+        Settings = entry.Settings,
+        Secrets = [.. entry.Secrets.Where(secret => secret.Value.Length > 0).Select(secret => secret.Key)]
+    };
 
     private async Task UnloadAsync(string id, bool disable, CancellationToken cancellationToken)
     {

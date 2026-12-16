@@ -8,8 +8,61 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 | `Naqel.Plugin.WebDav` | WebDAV, from `Naqel.WebDav`: a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a kind of location, with its URL, user name and password |
 | `Naqel.Plugin.Ntfy` | A notification to an ntfy topic when a transfer completes or fails, with the topic's URL, an access token, and a switch for each |
 | `Naqel.Plugin.Gotify` | A notification to a Gotify server when a transfer completes or fails, with the server's URL, an app token, and a switch for each |
-| `Naqel.Plugin.Webhook` | Each transfer that completes or fails as JSON in a POST request to a URL, with a switch for each |
+| `Naqel.Plugin.Webhook` | Webhooks, as many as you add: each gets the transfers that complete or fail, as its switches say, as JSON in a POST request to its URL, with no authentication, a bearer token, basic authentication or a header of your choice ([what it sends](#webhooks)) |
 | `Naqel.Plugin.BitTorrent` | BitTorrent, as an engine on MonoTorrent 3.0.2: `magnet:` links and `.torrent` files saved into folder locations, seeding until a ratio, with settings for the ratio, the port, DHT, port forwarding and local peer discovery |
+
+## Webhooks
+
+Add webhooks in the Webhook plugin's settings (*Plugins*, *Settings*), each with a name, a URL, its authentication and a switch for transfers that complete and for those that fail:
+
+| Authentication | Sent as |
+|---|---|
+| None | Nothing |
+| Bearer token | `Authorization: Bearer <token>` |
+| Basic | `Authorization: Basic <user name:password in Base64>` |
+| Custom header | A header you name, such as `X-Api-Key`, with its value |
+
+Tokens, passwords and header values are kept encrypted, as Naqel keeps every secret, and never shown again; basic authentication and tokens are for https or a trusted network. Each transfer goes to every webhook that wants it at once, as a `POST` with `Content-Type: application/json; charset=utf-8`, `User-Agent: Naqel/<version>` and `X-Naqel-Event: completed` or `failed`. A webhook that can't be reached, or answers with anything but a 2xx status, is a warning in the server's log; the others get it all the same.
+
+The body, for a transfer that failed (`WebhookPluginTests` checks it word for word):
+
+```json
+{
+  "event": "failed",
+  "title": "Transfer failed",
+  "message": "Große Datei.iso: The server has no such file",
+  "time": "2026-12-16T12:00:00+00:00",
+  "webhook": "Home Assistant",
+  "transfer": {
+    "id": "3f2a9c1e5b7d4e8a9c0b1d2e3f4a5b6c",
+    "name": "Große Datei.iso",
+    "reference": "https://example.com/files/Gro%C3%9Fe%20Datei.iso",
+    "destination": "location://downloads/",
+    "engine": "naqel",
+    "state": "Failed",
+    "error": {
+      "kind": "NotFound",
+      "message": "The server has no such file"
+    }
+  }
+}
+```
+
+| Field | What |
+|---|---|
+| `event` | `completed` or `failed` |
+| `title`, `message` | What a notification says, in Naqel's language: the transfer's name, and for a failure why, in English |
+| `time` | When it happened, ISO 8601 |
+| `webhook` | The webhook's name |
+| `transfer.id` | The transfer's id in Naqel's API (`/api/v1/jobs/<id>`) |
+| `transfer.name` | Its name as the web UI shows it: its one file's, or the last part of its link |
+| `transfer.reference` | What it transfers: a link, or a file in a location |
+| `transfer.destination` | Where it saves, such as a location's folder |
+| `transfer.engine` | The engine that ran it: `naqel`, Naqel's own, for HTTP and the locations, or one a plugin brings, such as `bittorrent` |
+| `transfer.state` | `Completed` or `Failed` |
+| `transfer.error` | For a failure, its kind, such as `NotFound`, `Network` or `Unauthorized`, and its message; `null` for one that completed |
+
+Letters beyond ASCII come escaped, such as `Gro\u00DFe` for `Große`, which any JSON parser reads as the same text.
 
 ## Packing and installing
 
@@ -31,8 +84,8 @@ Each plugin has its own version, in its project, raised when it changes; it's re
 
 A plugin is a .NET 10 class library with:
 
-- a class implementing `INaqelPlugin`, whose `Register` adds what it offers to the `IPluginRegistry`;
+- a class implementing `INaqelPlugin`, whose `Register` adds what it offers to the `IPluginRegistry`: its settings, and for something the user wants several of, such as webhooks, a kind of entry (`AddEntryKind`), whose entries it reads through `IPluginContext.Entries`;
 - a reference to `Naqel.Abstractions`, and `<NaqelPlugin>true</NaqelPlugin>` in its project: the package's build targets then write the manifest, `naqel-plugin.json` (its id from `PackageId`, its name from `Title`, its version, description and authors, and the version of `Naqel.Abstractions` it's built against, the oldest it needs), and make `dotnet pack` pack the plugin as the catalog installs it: tagged `naqel-plugin` and `naqel-abstractions-<version>`, with the manifest at its root and every assembly it needs, except `Naqel.Abstractions`, in `plugin/`;
-- optionally, its translations into other languages than English: `locales/<language>.json`, packed into `plugin/locales/`, ICU MessageFormat nested by name, with keys from its ids, such as `settings.<key>.title` and `.description`, `facts.<key>.title`, `engines.<name>.title` and `description`. Anything without a translation shows in its English.
+- optionally, its translations into other languages than English: `locales/<language>.json`, packed into `plugin/locales/`, ICU MessageFormat nested by name, with keys from its ids, such as `settings.<key>.title` and `.description`, a choice's `settings.<key>.choices.<value>`, `entryKinds.<kind>.title` and its settings', `facts.<key>.title`, `engines.<name>.title` and `description`. Anything without a translation shows in its English.
 
 `Naqel.Plugin.Http`'s project shows how little that takes. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelabstractions) describes loading, ordering, settings and trust.

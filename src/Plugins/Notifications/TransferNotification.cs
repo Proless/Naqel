@@ -1,11 +1,13 @@
+using System.Text;
+using System.Text.Json.Nodes;
 using Naqel.Plugins;
 
 namespace Naqel.Plugin.Notifications;
 
 /// <summary>
 /// What the notification plugins share, compiled into each, as a plugin shares nothing but the contracts: whether a
-/// transfer's event is one to tell of, as the plugin's own settings say, and what to say, in Naqel's language, and
-/// sending it over HTTP.
+/// transfer's event is one to tell of, as the plugin's settings or a webhook's say, and what to say, in Naqel's language,
+/// and sending it over HTTP.
 /// </summary>
 /// <param name="Event">The event</param>
 /// <param name="Completed">Whether the transfer completed, rather than failed</param>
@@ -38,12 +40,12 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
 
     /// <summary>
     /// The notification for <paramref name="jobEvent"/>, or <c>null</c> when it isn't a transfer that completed or
-    /// failed, or the settings don't want it told.
+    /// failed, or the settings, read through <paramref name="setting"/>, don't want it told.
     /// </summary>
-    public static TransferNotification? Of(JobEvent jobEvent, IPluginSettings settings, IPluginLocalizer localizer)
+    public static TransferNotification? Of(JobEvent jobEvent, Func<string, string?> setting, IPluginLocalizer localizer)
     {
         var completed = jobEvent.Kind == JobEventKind.Completed;
-        if (!(completed && IsOn(settings, CompletedSetting)) && !(jobEvent.Kind == JobEventKind.Failed && IsOn(settings, FailedSetting)))
+        if (!(completed && IsOn(setting, CompletedSetting)) && !(jobEvent.Kind == JobEventKind.Failed && IsOn(setting, FailedSetting)))
         {
             return null;
         }
@@ -57,22 +59,30 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     }
 
     /// <summary>
-    /// The service's URL from the settings, or <c>null</c> while there's none, when nothing is sent.
+    /// The service's URL from the settings, read through <paramref name="setting"/>, or <c>null</c> while there's none,
+    /// when nothing is sent.
     /// </summary>
     /// <exception cref="ArgumentException">It isn't an http or https URL</exception>
-    public static Uri? UrlOf(IPluginSettings settings)
+    public static Uri? UrlOf(Func<string, string?> setting)
     {
-        if (settings.GetValue(UrlSetting)?.Trim() is not { Length: > 0 } value)
+        if (ValueOf(setting, UrlSetting) is not { } value)
         {
             return null;
         }
-        return Uri.TryCreate(value, UriKind.Absolute, out var url) && url.Scheme is "http" or "https"
-            ? url
-            : throw new ArgumentException($"{value} isn't an http or https URL");
+        return HttpUrlOf(value) ?? throw new ArgumentException($"{value} isn't an http or https URL");
     }
 
+    /// <summary><paramref name="value"/> as an http or https URL, or <c>null</c> when it isn't one.</summary>
+    public static Uri? HttpUrlOf(string value) =>
+        Uri.TryCreate(value.Trim(), UriKind.Absolute, out var url) && url.Scheme is "http" or "https" ? url : null;
+
     /// <summary>A setting's value, or <c>null</c> when it's empty.</summary>
-    public static string? ValueOf(IPluginSettings settings, string key) => settings.GetValue(key)?.Trim() is { Length: > 0 } value ? value : null;
+    public static string? ValueOf(Func<string, string?> setting, string key) => setting(key)?.Trim() is { Length: > 0 } value ? value : null;
+
+    /// <summary>
+    /// <paramref name="json"/> as a request's body, with its length, as some receivers don't read a body sent in chunks.
+    /// </summary>
+    public static HttpContent JsonOf(JsonNode json) => new StringContent(json.ToJsonString(), Encoding.UTF8, "application/json");
 
     /// <summary>
     /// Sends <paramref name="request"/> to <paramref name="service"/>.
@@ -117,5 +127,5 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
         return name.Length > 0 ? name : reference.Host.Length > 0 ? reference.Host : reference.OriginalString;
     }
 
-    private static bool IsOn(IPluginSettings settings, string key) => string.Equals(settings.GetValue(key), "true", StringComparison.OrdinalIgnoreCase);
+    private static bool IsOn(Func<string, string?> setting, string key) => string.Equals(setting(key), "true", StringComparison.OrdinalIgnoreCase);
 }

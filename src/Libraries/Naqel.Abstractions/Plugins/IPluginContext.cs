@@ -1,8 +1,8 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// What a plugin gets while it registers: what it is, its settings, the user's accounts, a folder of its own, Naqel's
-/// version and language, and its own messages in that language.
+/// What a plugin gets while it registers: what it is, its settings and the entries of its lists, the user's accounts, a
+/// folder of its own, Naqel's version and language, and its own messages in that language.
 /// </summary>
 public interface IPluginContext
 {
@@ -15,6 +15,11 @@ public interface IPluginContext
     /// The plugin's settings, as the user set them, or else as their definitions default them.
     /// </summary>
     IPluginSettings Settings { get; }
+
+    /// <summary>
+    /// The entries the user added to the plugin's lists, such as its webhooks.
+    /// </summary>
+    IPluginEntries Entries { get; }
 
     /// <summary>
     /// The user's accounts for the services account providers sign in to, and their tokens.

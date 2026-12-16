@@ -5,13 +5,15 @@ import PasswordInput from '../access/PasswordInput.vue'
 import type { SettingDraft } from '../../lib/settings'
 
 // A setting a plugin or a kind of storage defines, edited as its kind asks: text, a secret, a whole number, on or off,
-// or one of its choices. The error is the form's to show, after the field is left or the form sent.
+// or one of its choices, by their titles. The error is the form's to show, after the field is left or the form sent.
 const props = defineProps<{ draft: SettingDraft; error?: string | null }>()
 const { t } = useI18n()
 const emit = defineEmits<{ blur: [] }>()
 const value = defineModel<string>({ required: true })
 
 const definition = computed(() => props.draft.definition)
+// A choice by its title, where it has one
+const choices = computed(() => definition.value.choices.map((choice) => ({ label: definition.value.choiceTitles[choice] ?? choice, value: choice })))
 const on = computed({ get: () => value.value === 'true', set: (checked: boolean) => (value.value = checked ? 'true' : 'false') })
 const placeholder = computed(() =>
   definition.value.kind === 'Secret' && props.draft.isSet ? t('settingField.kept') : (definition.value.default ?? undefined),
@@ -33,7 +35,7 @@ const placeholder = computed(() =>
     :error="error ?? undefined"
   >
     <PasswordInput v-if="definition.kind === 'Secret'" v-model="value" autocomplete="off" :placeholder="placeholder" @blur="emit('blur')" />
-    <USelect v-else-if="definition.kind === 'Choice'" v-model="value" :items="definition.choices" class="w-full" @blur="emit('blur')" />
+    <USelect v-else-if="definition.kind === 'Choice'" v-model="value" :items="choices" class="w-full" @blur="emit('blur')" />
     <UInput
       dir="auto"
       v-else

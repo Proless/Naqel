@@ -473,6 +473,23 @@
       "save": "Save settings",
       "saved": "{name}'s settings saved"
     },
+    "entries": {
+      "addTitle": "Add {kind}",
+      "add": "Add",
+      "none": "None added yet.",
+      "edit": "Edit {name}",
+      "editTitle": "Edit {name}",
+      "remove": "Remove {name}",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "Its settings are deleted, and it gets nothing more.",
+      "removeAction": "Remove",
+      "name": "Name",
+      "nameHelp": "To tell it apart, such as Home Assistant.",
+      "nameNeeded": "Enter a name.",
+      "save": "Save",
+      "added": "{name} added",
+      "saved": "{name} saved"
+    },
     "find": "Find a plugin"
   },
   "settingField": {
@@ -713,7 +730,11 @@
       "otherContract": "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
       "builtIn": "{id} is built in",
       "noSetting": "Plugin {id} has no setting {key}",
-      "inUse": "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again."
+      "inUse": "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again.",
+      "noEntryKind": "Plugin {id} keeps no list of {kind}",
+      "noEntry": "{entry} isn't in the lists of plugin {id}",
+      "entryName": "Enter a name",
+      "entryRefused": "Not saved: {reason}"
     },
     "settings": {
       "needed": "{title} is required",

@@ -52,4 +52,15 @@ public interface IPluginRegistry
     /// Describes the plugin's settings, which both UIs show and the plugin reads through <see cref="IPluginContext.Settings"/>.
     /// </summary>
     void AddSettings(IReadOnlyList<SettingDefinition> settings);
+
+    /// <summary>
+    /// Adds a kind of entry the user keeps a list of, such as webhooks, each with its own values for the kind's
+    /// settings; both UIs list them with the plugin's settings, and the plugin reads them through
+    /// <see cref="IPluginContext.Entries"/>.
+    /// </summary>
+    /// <param name="kind">The kind</param>
+    /// <param name="check">Checks an entry's values, with the defaults and only those that apply, before it's kept, and
+    /// throws an <see cref="ArgumentException"/> that says, in Naqel's language, what's wrong, such as a URL that isn't
+    /// one; <c>null</c> for no check beyond the settings' own</param>
+    void AddEntryKind(EntryKind kind, Action<IReadOnlyDictionary<string, string>>? check = null);
 }

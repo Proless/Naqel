@@ -7,8 +7,9 @@ namespace Naqel.TestPlugin;
 
 /// <summary>
 /// Registers a site resolver for <c>greeting:name</c> links, whose content is the <c>greeting</c> setting, an
-/// observer that writes the events it sees into the plugin's data folder, and an engine that takes no jobs. With the setting <c>fail</c> set to
-/// <c>true</c>, it fails while registering.
+/// observer that writes the events it sees into the plugin's data folder, an engine that takes no jobs, and a list of
+/// greeters, each a greeting of its own, signed with a secret when its style is <c>signed</c>, which refuses one that
+/// shouts. With the setting <c>fail</c> set to <c>true</c>, it fails while registering.
 /// </summary>
 public sealed class TestPlugin : INaqelPlugin
 {
@@ -24,7 +25,24 @@ public sealed class TestPlugin : INaqelPlugin
         {
             throw new InvalidOperationException("Told to fail");
         }
-        registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Environment, context.Localizer), ResolverRole.Site);
+        registry.AddEntryKind(new EntryKind("greeter", "Greeter",
+        [
+            new SettingDefinition("words", "Words", SettingKind.Text) { Required = true },
+            new SettingDefinition("style", "Style", SettingKind.Choice)
+            {
+                Default = "plain",
+                Choices = ["plain", "signed"],
+                ChoiceTitles = new Dictionary<string, string> { ["signed"] = "Signed" }
+            },
+            new SettingDefinition("signature", "Signature", SettingKind.Secret) { Required = true, ShownWhen = new SettingCondition("style", ["signed"]) }
+        ]), values =>
+        {
+            if (values["words"].Contains('!', StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A greeter doesn't shout");
+            }
+        });
+        registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer), ResolverRole.Site);
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id));
     }
@@ -61,9 +79,10 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
 /// <summary>
 /// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
 /// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, and
-/// <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it.
+/// <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
+/// greeter's name to its words, and its signature.
 /// </summary>
-public sealed class GreetingResolver(IPluginSettings settings, IAppEnvironment environment, IPluginLocalizer localizer) : ISourceResolver
+public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer) : ISourceResolver
 {
     public bool CanResolve(Uri reference) => reference.Scheme == "greeting";
 
@@ -78,7 +97,9 @@ public sealed class GreetingResolver(IPluginSettings settings, IAppEnvironment e
         var text = reference.AbsolutePath == "localized"
             ? $"{environment.Language}: " + localizer.Format("greeting", "Hello from Naqel {version}, {count, plural, one {# file} other {# files}}",
                 new Dictionary<string, object?> { ["version"] = environment.Version, ["count"] = 2 })
-            : settings.GetValue("greeting") ?? "";
+            : greeters.OfKind("greeter").FirstOrDefault(greeter => greeter.Name == reference.AbsolutePath) is { } greeter
+                ? string.Join(" ", greeter.Values.Where(value => value.Key is "words" or "signature").Select(value => value.Value))
+                : settings.GetValue("greeting") ?? "";
         var content = Encoding.UTF8.GetBytes(text);
         var name = reference.AbsolutePath + ".txt";
         yield return new ResolvedSource(StreamSource.From(new MemoryStream(content), name, content.Length), "", new SourceInfo { Name = name, Length = content.Length });

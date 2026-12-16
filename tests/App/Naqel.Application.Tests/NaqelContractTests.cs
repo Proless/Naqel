@@ -92,6 +92,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
     private static async Task<NaqelErrorCode> CodeOfAsync(Func<Task> operation) => (await Assert.ThrowsAsync<NaqelException>(operation)).Code;
 
+    private static async Task<string?> KeyOfAsync(Func<Task> operation) => (await Assert.ThrowsAsync<NaqelException>(operation)).Key;
+
     private static Task CompletedAsync(INaqel naqel, string jobId) =>
         Eventually.Async(() => naqel.Jobs.GetAsync(jobId, Token).Result.State == JobState.Completed, $"job {jobId} completed");
 
@@ -826,6 +828,84 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.SetSettingAsync("Naqel.TestPlugin", "fail", "maybe", Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.SetSettingAsync("Naqel.TestPlugin", "colour", "blue", Token)));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.GetSettingsAsync("Not.Loaded", Token)));
+    }
+
+    [Fact]
+    public async Task A_plugins_entries_are_checked_reach_the_plugin_keep_their_secrets_and_survive_a_restart()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        await using var events = new EventRecorder(naqel);
+        const string Plugin = "Naqel.TestPlugin";
+
+        var kind = Assert.Single(Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == Plugin).EntryKinds);
+        Assert.Equal(("greeter", "Greeter", "words, style, signature"), (kind.Kind, kind.Title, string.Join(", ", kind.Settings.Select(setting => setting.Key))));
+        Assert.Equal(("Signed", "style", "signed"), (kind.Settings[1].ChoiceTitles["signed"], kind.Settings[2].ShownWhen!.Key, Assert.Single(kind.Settings[2].ShownWhen!.Values)));
+        Assert.Empty(await naqel.Plugins.ListEntriesAsync(Plugin, Token));
+
+        // Plain, a signature doesn't apply and isn't kept; signed, it's needed, kept encrypted and never shown
+        var plain = await naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("greeter", " Plain ")
+        {
+            Settings = new Dictionary<string, string> { ["words"] = "good morning", ["signature"] = "unused" }
+        }, Token);
+        Assert.Equal(("Plain", 0), (plain.Name, plain.Secrets.Count));
+        Assert.Equal(new Dictionary<string, string> { ["words"] = "good morning", ["style"] = "plain" }, plain.Settings);
+        Assert.Equal("settings.needed", await KeyOfAsync(() => naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("greeter", "Signed")
+        {
+            Settings = new Dictionary<string, string> { ["words"] = "regards", ["style"] = "signed" }
+        }, Token)));
+        var signed = await naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("greeter", "Signed")
+        {
+            Settings = new Dictionary<string, string> { ["words"] = "regards", ["style"] = "signed", ["signature"] = "s3cret-name" }
+        }, Token);
+        Assert.Equal(new Dictionary<string, string> { ["words"] = "regards", ["style"] = "signed" }, signed.Settings);
+        Assert.Equal(["signature"], signed.Secrets);
+        await events.WaitForAsync<PluginsChanged>(_ => true, "the plugins changed");
+
+        // Checked as its kind's settings say, and by the plugin
+        Assert.Equal("plugins.entryName", await KeyOfAsync(() => naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("greeter", " ") { Settings = new Dictionary<string, string> { ["words"] = "hi" } }, Token)));
+        Assert.Equal("plugins.noEntryKind", await KeyOfAsync(() => naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("waver", "Wave"), Token)));
+        Assert.Equal("settings.choice", await KeyOfAsync(() => naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("greeter", "Odd") { Settings = new Dictionary<string, string> { ["words"] = "hi", ["style"] = "odd" } }, Token)));
+        Assert.Equal("settings.unknown", await KeyOfAsync(() => naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("greeter", "Odd") { Settings = new Dictionary<string, string> { ["words"] = "hi", ["colour"] = "blue" } }, Token)));
+        var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.AddEntryAsync(Plugin, new AddPluginEntryRequest("greeter", "Loud") { Settings = new Dictionary<string, string> { ["words"] = "hi!" } }, Token));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "plugins.entryRefused", "Not saved: A greeter doesn't shout"), (refused.Code, refused.Key, refused.Message));
+
+        async Task<string> GreetAsync(INaqel running, string name, string folder)
+        {
+            var job = await running.Jobs.AddAsync(new AddJobRequest(new Uri($"greeting:{name}")) { Destination = new Uri($"location://downloads/{folder}/") }, Token);
+            await CompletedAsync(running, job.Id);
+            return File.ReadAllText(Path.Combine(Downloads, folder, $"{name}.txt"));
+        }
+
+        Assert.Equal("good morning", await GreetAsync(naqel, "Plain", "plain"));
+        Assert.Equal("regards s3cret-name", await GreetAsync(naqel, "Signed", "signed"));
+        Assert.DoesNotContain(await DatabaseColumnAsync("SELECT coalesce(Secrets, '') FROM PluginEntries"), value => value.Contains("s3cret", StringComparison.Ordinal));
+
+        // A change keeps the secret it isn't given, and the plugin has it at once and after a restart
+        var changed = await naqel.Plugins.UpdateEntryAsync(Plugin, signed.Id, new UpdatePluginEntryRequest("Signed")
+        {
+            Settings = new Dictionary<string, string> { ["words"] = "kind regards", ["style"] = "signed" }
+        }, Token);
+        Assert.Equal((signed.Id, "signature"), (changed.Id, Assert.Single(changed.Secrets)));
+        Assert.Equal("kind regards s3cret-name", await GreetAsync(naqel, "Signed", "changed"));
+        await StopAsync(naqel);
+
+        var again = await StartAsync();
+        Assert.Equal(["Plain", "Signed"], (await again.Plugins.ListEntriesAsync(Plugin, Token)).Select(entry => entry.Name));
+        Assert.Equal("kind regards s3cret-name", await GreetAsync(again, "Signed", "restarted"));
+
+        // Plain again, the signature no longer applies, and is gone
+        var unsigned = await again.Plugins.UpdateEntryAsync(Plugin, signed.Id, new UpdatePluginEntryRequest("Signed")
+        {
+            Settings = new Dictionary<string, string> { ["words"] = "bye" }
+        }, Token);
+        Assert.Empty(unsigned.Secrets);
+        await again.Plugins.RemoveEntryAsync(Plugin, plain.Id, Token);
+        Assert.Equal([signed.Id], (await again.Plugins.ListEntriesAsync(Plugin, Token)).Select(entry => entry.Id));
+        Assert.Equal("plugins.noEntry", await KeyOfAsync(() => again.Plugins.RemoveEntryAsync(Plugin, plain.Id, Token)));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => again.Plugins.UpdateEntryAsync(Plugin, plain.Id, new UpdatePluginEntryRequest("Plain"), Token)));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => again.Plugins.ListEntriesAsync("Not.Loaded", Token)));
     }
 
     [Fact]

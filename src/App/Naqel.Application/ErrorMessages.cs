@@ -34,6 +34,10 @@ internal static partial class ErrorMessages
         ["plugins.otherContract"] = "Incompatible with this version of Naqel (needs plugin API {built}, supported {current})",
         ["plugins.builtIn"] = "{id} is built in",
         ["plugins.noSetting"] = "Plugin {id} has no setting {key}",
+        ["plugins.noEntryKind"] = "Plugin {id} keeps no list of {kind}",
+        ["plugins.noEntry"] = "{entry} isn't in the lists of plugin {id}",
+        ["plugins.entryName"] = "Enter a name",
+        ["plugins.entryRefused"] = "Not saved: {reason}",
         ["plugins.inUse"] =
             "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again.",
         ["settings.needed"] = "{title} is required",

@@ -29,6 +29,7 @@ public sealed class PluginHost
     private readonly List<(PluginManifest Manifest, Action<IPluginRegistry> Register)> _builtIn = [];
     private readonly AccountsProxy _accounts = new();
     private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PluginEntries> _entries = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
     private readonly List<LoadedPlugin> _plugins = [];
     private readonly List<PluginFailure> _failures = [];
@@ -103,10 +104,10 @@ public sealed class PluginHost
         }
         foreach (var (manifest, register) in _builtIn)
         {
-            var settings = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
-            var registry = new PluginSet.Registry(settings);
+            var (settings, entries) = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
+            var registry = new PluginSet.Registry(settings, entries);
             register(registry);
-            Add(new LoadedPlugin(manifest, directory: null, PluginTranslations.None, settings, registry.Registrations, context: null));
+            Add(new LoadedPlugin(manifest, directory: null, PluginTranslations.None, settings, entries, registry.Registrations, context: null));
         }
 
         if (Directory.Exists(_options.PluginsDirectory))
@@ -172,7 +173,7 @@ public sealed class PluginHost
                 _disabledManifests.RemoveAll(manifest => manifest.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
                 _disabledManifests.Add(plugin.Manifest);
             }
-            _settings.Remove(plugin.Manifest.Id);
+            ReleaseSettings(plugin.Manifest.Id);
             Publish();
         }
         plugin.Context?.Unload();
@@ -187,7 +188,7 @@ public sealed class PluginHost
         lock (_lock)
         {
             _plugins.Remove(plugin);
-            _settings.Remove(plugin.Manifest.Id);
+            ReleaseSettings(plugin.Manifest.Id);
             _failures.Add(new PluginFailure(plugin.Directory!, plugin.Manifest, reason));
             Publish();
         }
@@ -259,6 +260,36 @@ public sealed class PluginHost
     }
 
     /// <summary>
+    /// Keeps an entry of a plugin's list, added or changed, and gives it to the plugin, if it's loaded.
+    /// </summary>
+    public async Task SaveEntryAsync(string pluginId, StoredPluginEntry entry, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pluginId);
+        ArgumentNullException.ThrowIfNull(entry);
+        await _options.Entries.SaveAsync(pluginId, entry, cancellationToken).ConfigureAwait(false);
+        EntriesOf(pluginId)?.Set(entry);
+    }
+
+    /// <summary>
+    /// Removes an entry from a plugin's list, and from the plugin, if it's loaded.
+    /// </summary>
+    public async Task RemoveEntryAsync(string pluginId, string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pluginId);
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        await _options.Entries.RemoveAsync(pluginId, id, cancellationToken).ConfigureAwait(false);
+        EntriesOf(pluginId)?.Remove(id);
+    }
+
+    private PluginEntries? EntriesOf(string pluginId)
+    {
+        lock (_lock)
+        {
+            return _entries.GetValueOrDefault(pluginId);
+        }
+    }
+
+    /// <summary>
     /// Reads the manifest in a plugin's folder.
     /// </summary>
     /// <exception cref="InvalidDataException">There's no manifest, or it isn't one</exception>
@@ -327,16 +358,16 @@ public sealed class PluginHost
         try
         {
             var assembly = context.LoadFromFile(assemblyPath);
-            var entries = assembly.GetExportedTypes()
+            var types = assembly.GetExportedTypes()
                 .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(INaqelPlugin).IsAssignableFrom(type))
                 .ToList();
-            if (entries.Count != 1)
+            if (types.Count != 1)
             {
                 context.Unload();
-                Fail(new PluginFailure(directory, manifest, $"Its assembly has {entries.Count} public classes that implement INaqelPlugin, not one"));
+                Fail(new PluginFailure(directory, manifest, $"Its assembly has {types.Count} public classes that implement INaqelPlugin, not one"));
                 return null;
             }
-            plugin = (INaqelPlugin)Activator.CreateInstance(entries[0])!;
+            plugin = (INaqelPlugin)Activator.CreateInstance(types[0])!;
         }
         catch (Exception ex) when (ex is BadImageFormatException or FileLoadException or FileNotFoundException or ReflectionTypeLoadException
                                        or TypeLoadException or MissingMethodException or TargetInvocationException)
@@ -346,14 +377,14 @@ public sealed class PluginHost
             return null;
         }
 
-        var settings = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
-        var registry = new PluginSet.Registry(settings);
+        var (settings, entries) = await SettingsOfAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
+        var registry = new PluginSet.Registry(settings, entries);
         var data = Path.Combine(_options.DataDirectory, manifest.Id);
         Directory.CreateDirectory(data);
         var translations = PluginTranslations.Read(directory);
         try
         {
-            plugin.Register(registry, new Context(manifest, settings, _accounts, data, _options.Environment, new PluginLocalizer(translations, _options.Environment)));
+            plugin.Register(registry, new Context(manifest, settings, entries, _accounts, data, _options.Environment, new PluginLocalizer(translations, _options.Environment)));
         }
 #pragma warning disable CA1031 // A plugin's failure is reported, whatever it is, and the others still load
         catch (Exception ex)
@@ -361,7 +392,7 @@ public sealed class PluginHost
         {
             lock (_lock)
             {
-                _settings.Remove(manifest.Id);
+                ReleaseSettings(manifest.Id);
             }
             context.Unload();
             Fail(new PluginFailure(directory, manifest, $"It failed while registering: {ex.Message}"));
@@ -373,13 +404,13 @@ public sealed class PluginHost
         {
             lock (_lock)
             {
-                _settings.Remove(manifest.Id);
+                ReleaseSettings(manifest.Id);
             }
             context.Unload();
             Fail(new PluginFailure(directory, manifest, $"It brings the kind of storage {taken.Kind}, which Naqel has already"));
             return null;
         }
-        var loaded = new LoadedPlugin(manifest, directory, translations, settings, registry.Registrations, context);
+        var loaded = new LoadedPlugin(manifest, directory, translations, settings, entries, registry.Registrations, context);
         Add(loaded);
         return loaded;
     }
@@ -412,18 +443,28 @@ public sealed class PluginHost
     private static bool IsFor(PluginFailure failure, string id) =>
         failure.Manifest?.Id.Equals(id, StringComparison.OrdinalIgnoreCase) == true || Path.GetFileName(failure.Directory).Equals(id, StringComparison.OrdinalIgnoreCase);
 
-    private async Task<PluginSettings> SettingsOfAsync(string pluginId, CancellationToken cancellationToken)
+    private async Task<(PluginSettings Settings, PluginEntries Entries)> SettingsOfAsync(string pluginId, CancellationToken cancellationToken)
     {
         var values = await _options.Settings.GetAllAsync(pluginId, cancellationToken).ConfigureAwait(false);
+        var stored = await _options.Entries.GetAllAsync(pluginId, cancellationToken).ConfigureAwait(false);
         var settings = new PluginSettings(values);
+        var entries = new PluginEntries(stored);
         lock (_lock)
         {
             _settings[pluginId] = settings;
+            _entries[pluginId] = entries;
         }
-        return settings;
+        return (settings, entries);
     }
 
-    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IAccounts Accounts, string DataDirectory,
+    // Under the lock; a plugin that's gone keeps its settings and entries in the stores, for when it's back
+    private void ReleaseSettings(string pluginId)
+    {
+        _settings.Remove(pluginId);
+        _entries.Remove(pluginId);
+    }
+
+    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, string DataDirectory,
         IAppEnvironment Environment, IPluginLocalizer Localizer) : IPluginContext;
 
     // The accounts exist once the manager does, which needs the plugins first

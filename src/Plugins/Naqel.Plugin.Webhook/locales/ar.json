@@ -1,15 +1,47 @@
 {
-  "description": "يرسل كل عملية نقل تكتمل أو تفشل بصيغة JSON إلى عنوان URL تختاره.",
-  "settings": {
-    "url": {
-      "title": "عنوان URL",
-      "description": "يتلقى كل عملية نقل تكتمل أو تفشل بصيغة JSON في طلب POST. لا يُرسل شيء بدونه."
-    },
-    "completed": {
-      "title": "عند اكتمال عملية نقل"
-    },
-    "failed": {
-      "title": "عند فشل عملية نقل"
+  "description": "يرسل كل عملية نقل تكتمل أو تفشل بصيغة JSON إلى خطافات الويب التي تختارها، لكل منها عنوان URL ومصادقة خاصة به.",
+  "entryKinds": {
+    "webhook": {
+      "title": "خطاف ويب",
+      "description": "يتلقى كل خطاف ويب عمليات النقل التي تكتمل أو تفشل، كما تقول إعداداته، بصيغة JSON في طلب POST.",
+      "settings": {
+        "url": {
+          "title": "عنوان URL",
+          "description": "حيث يُرسل JSON في طلب POST: عنوان URL يبدأ بـ http أو https."
+        },
+        "authentication": {
+          "title": "المصادقة",
+          "choices": {
+            "none": "بلا",
+            "bearer": "رمز Bearer",
+            "basic": "Basic",
+            "header": "ترويسة مخصصة"
+          }
+        },
+        "token": {
+          "title": "الرمز",
+          "description": "يُرسل بصيغة Authorization: Bearer متبوعًا بالرمز."
+        },
+        "user": {
+          "title": "اسم المستخدم"
+        },
+        "password": {
+          "title": "كلمة المرور"
+        },
+        "header": {
+          "title": "اسم الترويسة",
+          "description": "مثل X-Api-Key."
+        },
+        "headerValue": {
+          "title": "قيمة الترويسة"
+        },
+        "completed": {
+          "title": "عند اكتمال عملية نقل"
+        },
+        "failed": {
+          "title": "عند فشل عملية نقل"
+        }
+      }
     }
   },
   "messages": {
@@ -19,6 +51,8 @@
     "failed": {
       "title": "فشلت عملية النقل",
       "message": "{name}: {reason}"
-    }
+    },
+    "notAUrl": "{url} ليس عنوان URL يبدأ بـ http أو https",
+    "notAHeader": "لا يمكن أن يكون {header} ترويسة للطلب"
   }
 }

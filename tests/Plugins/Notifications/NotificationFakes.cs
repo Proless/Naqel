@@ -105,7 +105,14 @@ internal sealed class Localizer : IPluginLocalizer
             (text, argument) => text.Replace($"{{{argument.Key}}}", argument.Value?.ToString(), StringComparison.Ordinal));
 }
 
-internal sealed record Request(HttpMethod Method, Uri Uri, string? Authorization, string? GotifyKey, JsonElement Body);
+internal sealed record Request(HttpMethod Method, Uri Uri, string? Authorization, string? GotifyKey, JsonElement Body)
+{
+    /// <summary>Its headers, by name, as sent.</summary>
+    public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Its body, as sent.</summary>
+    public string Text { get; init; } = "";
+}
 
 // The services, answering OK unless told otherwise
 internal sealed class Services : HttpMessageHandler
@@ -118,13 +125,27 @@ internal sealed class Services : HttpMessageHandler
 
     public HttpStatusCode Answer { get; set; } = HttpStatusCode.OK;
 
+    // An answer of each request's own, for services that answer differently
+    public Func<HttpRequestMessage, HttpStatusCode>? AnswerFor { get; set; }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        Assert.Equal("application/json", request.Content!.Headers.ContentType?.MediaType);
-        var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync(cancellationToken)).RootElement.Clone();
-        Requests.Add(new Request(request.Method, request.RequestUri!, request.Headers.Authorization?.ToString(),
-            request.Headers.TryGetValues("X-Gotify-Key", out var keys) ? keys.Single() : null, body));
-        return new HttpResponseMessage(Answer);
+        Assert.Equal(("application/json", "utf-8"), (request.Content!.Headers.ContentType?.MediaType, request.Content.Headers.ContentType?.CharSet));
+        // With its length, as some receivers don't read a body sent in chunks
+        Assert.NotNull(request.Content.Headers.ContentLength);
+        var text = await request.Content.ReadAsStringAsync(cancellationToken);
+        var body = JsonDocument.Parse(text).RootElement.Clone();
+        var sent = new Request(request.Method, request.RequestUri!, request.Headers.Authorization?.ToString(),
+            request.Headers.TryGetValues("X-Gotify-Key", out var keys) ? keys.Single() : null, body)
+        {
+            Headers = request.Headers.ToDictionary(header => header.Key, header => string.Join(", ", header.Value), StringComparer.OrdinalIgnoreCase),
+            Text = text
+        };
+        lock (Requests)
+        {
+            Requests.Add(sent);
+        }
+        return new HttpResponseMessage(AnswerFor?.Invoke(request) ?? Answer);
     }
 
     protected override void Dispose(bool disposing)

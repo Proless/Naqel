@@ -894,6 +894,158 @@
         }
       }
     },
+    "/api/v1/plugins/{pluginId}/entries": {
+      "get": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "A plugin's entries, of each kind it keeps a list of, such as webhooks, in the order they were added; secret values aren't returned, only which are set.",
+        "operationId": "ListPluginEntries",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PluginEntryInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Adds an entry to one of a plugin's lists, such as a webhook; a setting not given has its default.",
+        "operationId": "AddPluginEntry",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPluginEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginEntryInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plugins/{pluginId}/entries/{entryId}": {
+      "put": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Changes an entry's name and settings, which replace those it had; a secret setting not given keeps its value, and one given as empty has none.",
+        "operationId": "UpdatePluginEntry",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePluginEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginEntryInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Removes an entry from a plugin's list.",
+        "operationId": "RemovePluginEntry",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/settings": {
       "get": {
         "tags": [
@@ -1271,6 +1423,31 @@
         },
         "description": "A storage location to add."
       },
+      "AddPluginEntryRequest": {
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Its kind, one of the plugin's IReadOnlyList&lt;EntryKind&gt; PluginInfo.EntryKinds"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, to show"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its values for the kind's settings, by key, secret ones too."
+          }
+        },
+        "description": "An entry to add to one of a plugin's lists."
+      },
       "ApiKeyInfo": {
         "required": [
           "id",
@@ -1415,6 +1592,39 @@
           }
         },
         "description": "An engine, as a UI shows it."
+      },
+      "EntryKind": {
+        "required": [
+          "kind",
+          "title",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "The kind's stable name, such as `webhook`"
+          },
+          "title": {
+            "type": "string",
+            "description": "The kind's name, to show, such as `Webhook`"
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingDefinition"
+            },
+            "description": "What each entry of this kind is set up with"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the entries are for, to show above their list."
+          }
+        },
+        "description": "A kind of entry a plugin keeps a list of, such as webhooks: the user adds as many as they like, each with a name and\nits own values for IReadOnlyList&lt;SettingDefinition&gt; EntryKind.Settings, and the plugin reads them through IPluginEntries IPluginContext.Entries.\nIts title and description are English: the plugin's catalogs word them as `entryKinds.&lt;kind&gt;.title` and\n`.description`, and its settings as `entryKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and so on."
       },
       "FactKind": {
         "enum": [
@@ -2091,6 +2301,43 @@
         },
         "description": "A new password, or `null` for none; changing one needs the current one."
       },
+      "PluginEntryInfo": {
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its stable id"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Its kind, one of the plugin's IReadOnlyList&lt;EntryKind&gt; PluginInfo.EntryKinds"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the user gave it"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its values for the settings that aren't secret, by key, those that apply."
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of its secret settings that have a value, which isn't shown."
+          }
+        },
+        "description": "An entry of one of a plugin's lists, such as a webhook."
+      },
       "PluginInfo": {
         "required": [
           "id",
@@ -2167,6 +2414,13 @@
           "pendingRemoval": {
             "type": "boolean",
             "description": "Whether it's removed on the next start, as its files are in use."
+          },
+          "entryKinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryKind"
+            },
+            "description": "The kinds of entry a loaded plugin keeps lists of, such as webhooks, whose entries\nTask&lt;IReadOnlyList&lt;PluginEntryInfo&gt;&gt; IPluginOperations.ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default(CancellationToken)) lists."
           }
         },
         "description": "A plugin."
@@ -2279,6 +2533,27 @@
         },
         "description": "A service accounts can be signed in to."
       },
+      "SettingCondition": {
+        "required": [
+          "key",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The other setting's key"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values it applies for"
+          }
+        },
+        "description": "When a setting applies: while another setting of the same set has one of some values, such as a token while the\nauthentication is `bearer`."
+      },
       "SettingDefinition": {
         "required": [
           "key",
@@ -2319,6 +2594,24 @@
               "type": "string"
             },
             "description": "The values a SettingKind.Choice setting can have."
+          },
+          "choiceTitles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Names to show for some of a SettingKind.Choice setting's values, by value, such as `Bearer\ntoken` for `bearer`; a value without one is shown as it is."
+          },
+          "shownWhen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "When it applies, or `null` for always: the UIs show it only then, and Naqel keeps its value, and asks for\none where it's bool SettingDefinition.Required, only then. Only for the settings of a kind of entry or of storage, which\nare set at once.",
+                "$ref": "#/components/schemas/SettingCondition"
+              }
+            ]
           },
           "required": {
             "type": "boolean",
@@ -2481,6 +2774,26 @@
           }
         },
         "description": "The settings the UI shows itself in, from Naqel's settings: anyone who reaches the server sees them, so its sign-in\npage looks and speaks as the UI does."
+      },
+      "UpdatePluginEntryRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, to show"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its values for its kind's settings, by key; a secret one not given keeps its value, and one given as\n            empty has none."
+          }
+        },
+        "description": "What an entry of a plugin's list becomes."
       },
       "WriteMode": {
         "enum": [

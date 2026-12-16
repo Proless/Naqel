@@ -27,7 +27,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
             ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
         SettingRules.CheckAll(kind.Settings, request.Settings);
-        var settings = WithDefaults(kind, request.Settings);
+        var settings = SettingValues.Resolve(kind.Settings, request.Settings);
 
         IStorage storage;
         try
@@ -107,16 +107,6 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             all[key] = value;
         }
         return all;
-    }
-
-    private static Dictionary<string, string> WithDefaults(StorageKind kind, IReadOnlyDictionary<string, string> values)
-    {
-        var settings = new Dictionary<string, string>(values, StringComparer.Ordinal);
-        foreach (var definition in kind.Settings.Where(definition => definition.Default != null && !settings.ContainsKey(definition.Key)))
-        {
-            settings[definition.Key] = definition.Default!;
-        }
-        return settings;
     }
 
     private static LocationInfo ToInfo(LocationEntry entry) => new(entry.Stored.Name, entry.Stored.Kind, StorageLocations.UriOf(entry.Stored.Name))

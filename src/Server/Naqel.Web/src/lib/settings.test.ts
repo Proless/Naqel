@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { draftOf, isChanged, resultOf, settingError, valuesOf, type SettingDefinition } from './settings'
+import { draftOf, isChanged, isShown, resultOf, settingError, shownDrafts, valuesOf, type SettingDefinition } from './settings'
 
 const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
   key: 'key',
@@ -8,6 +8,8 @@ const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefini
   description: null,
   default: null,
   choices: [],
+  choiceTitles: {},
+  shownWhen: null,
   required: false,
   ...more,
 })
@@ -58,5 +60,25 @@ describe('a setting being edited', () => {
         draftOf(definition('Secret', { key: 'token' })),
       ]),
     ).toEqual({ path: '/downloads' })
+  })
+})
+
+describe('a setting that applies only while another has some values', () => {
+  const authentication = draftOf(definition('Choice', { key: 'authentication', default: 'none', choices: ['none', 'bearer', 'basic'] }))
+  const token = draftOf(definition('Secret', { key: 'token', required: true, shownWhen: { key: 'authentication', values: ['bearer'] } }))
+  const user = draftOf(definition('Text', { key: 'user', shownWhen: { key: 'authentication', values: ['basic'] } }))
+
+  it('is shown only then, with the other at its default until it is chosen', () => {
+    const drafts = [authentication, { ...token, value: 't0ken' }, { ...user, value: 'naqel' }]
+    expect(shownDrafts(drafts).map((draft) => draft.definition.key)).toEqual(['authentication'])
+    const bearer = [{ ...authentication, value: 'bearer' }, ...drafts.slice(1)]
+    expect(isShown(bearer[1]!, bearer)).toBe(true)
+    expect(isShown(bearer[2]!, bearer)).toBe(false)
+    expect(isShown(token, [token])).toBe(false)
+  })
+
+  it('is sent only then, so what was typed for another choice is left out', () => {
+    const drafts = [{ ...authentication, value: 'basic' }, { ...token, value: 't0ken' }, { ...user, value: 'naqel' }]
+    expect(valuesOf(drafts)).toEqual({ authentication: 'basic', user: 'naqel' })
   })
 })

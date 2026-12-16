@@ -473,6 +473,23 @@
       "save": "حفظ الإعدادات",
       "saved": "حُفظت إعدادات {name}"
     },
+    "entries": {
+      "addTitle": "إضافة {kind}",
+      "add": "إضافة",
+      "none": "لم يُضف شيء بعد.",
+      "edit": "تعديل {name}",
+      "editTitle": "تعديل {name}",
+      "remove": "إزالة {name}",
+      "removeTitle": "إزالة {name}؟",
+      "removeDescription": "تُحذف إعداداته، ولن يتلقى شيئًا بعد الآن.",
+      "removeAction": "إزالة",
+      "name": "الاسم",
+      "nameHelp": "للتمييز بينه وبين غيره، مثل Home Assistant.",
+      "nameNeeded": "أدخل اسمًا.",
+      "save": "حفظ",
+      "added": "تمت إضافة {name}",
+      "saved": "تم حفظ {name}"
+    },
     "find": "البحث عن إضافة"
   },
   "settingField": {
@@ -713,7 +730,11 @@
       "otherContract": "غير متوافقة مع هذا الإصدار من ناقل (تحتاج واجهة الإضافات {built}، والمدعوم {current})",
       "builtIn": "{id} مدمجة",
       "noSetting": "لا يوجد للإضافة {id} إعداد {key}",
-      "inUse": "{name} مستخدَمة في {count, plural, one {عملية نقل جارية} two {عمليتي نقل جاريتين} few {# عمليات نقل جارية} many {# عملية نقل جارية} other {# عملية نقل جارية}} ({links}). أوقفها مؤقتًا أو انتظر حتى تنتهي، ثم حاول مجددًا."
+      "inUse": "{name} مستخدَمة في {count, plural, one {عملية نقل جارية} two {عمليتي نقل جاريتين} few {# عمليات نقل جارية} many {# عملية نقل جارية} other {# عملية نقل جارية}} ({links}). أوقفها مؤقتًا أو انتظر حتى تنتهي، ثم حاول مجددًا.",
+      "noEntryKind": "لا تحتفظ الإضافة {id} بقائمة من {kind}",
+      "noEntry": "{entry} ليس في قوائم الإضافة {id}",
+      "entryName": "أدخل اسمًا",
+      "entryRefused": "لم يُحفظ: {reason}"
     },
     "settings": {
       "needed": "{title} مطلوب",

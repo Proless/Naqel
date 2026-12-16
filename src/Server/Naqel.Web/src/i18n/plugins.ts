@@ -51,15 +51,26 @@ export function translatePlugin(pluginId: string | null | undefined, key: string
 }
 
 /**
- * Translates a setting's title and description. `prefix` is where its keys are: `settings` for a plugin's own settings,
- * `storageKinds.<kind>.settings` for a kind of storage's.
+ * Translates a setting's title and description, and its choices' titles (`choiceTitles`, each the English the plugin
+ * gave or else the value). `prefix` is where its keys are: `settings` for a plugin's own settings,
+ * `storageKinds.<kind>.settings` for a kind of storage's, `entryKinds.<kind>.settings` for a kind of entry's.
  */
-export function translateSetting<T extends { key: string; title: string; description?: string | null }>(definition: T, pluginId: string | null | undefined, prefix: string): T {
+export function translateSetting<
+  T extends { key: string; title: string; description?: string | null; choices?: string[]; choiceTitles?: Record<string, string> },
+>(definition: T, pluginId: string | null | undefined, prefix: string): T {
+  const choices = definition.choices ?? []
   return {
     ...definition,
     title: translatePlugin(pluginId, `${prefix}.${definition.key}.title`, definition.title),
     description:
       definition.description == null ? definition.description : translatePlugin(pluginId, `${prefix}.${definition.key}.description`, definition.description),
+    ...(choices.length > 0
+      ? {
+          choiceTitles: Object.fromEntries(
+            choices.map((choice) => [choice, translatePlugin(pluginId, `${prefix}.${definition.key}.choices.${choice}`, definition.choiceTitles?.[choice] ?? choice)]),
+          ),
+        }
+      : {}),
   }
 }
 
