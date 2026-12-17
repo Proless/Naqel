@@ -37,6 +37,15 @@ public interface ITransferEngine : IAsyncDisposable
     EngineCapabilities Capabilities { get; }
 
     /// <summary>
+    /// The settings a job of the engine can have of its own, such as a video's quality, which the user may choose when
+    /// adding it; a job has a value only for those chosen (<see cref="JobRequest.Settings"/>), and the engine decides the
+    /// rest, such as from the plugin's settings. Titles and choices are English: the plugin's catalogs word them as
+    /// <c>jobSettings.&lt;key&gt;.title</c>, <c>.description</c> and <c>.choices.&lt;value&gt;</c>. Empty unless it has
+    /// any.
+    /// </summary>
+    IReadOnlyList<SettingDefinition> JobSettings => [];
+
+    /// <summary>
     /// Whether the engine takes jobs for <paramref name="reference"/>, from a quick look at it such as its scheme,
     /// without a request.
     /// </summary>

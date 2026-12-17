@@ -18,6 +18,10 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 - `JobRequest.WriteMode` and `JobInfo.WriteMode`: what a job's writes do with a file that's there already, keep both unless it says otherwise, so an engine that writes files itself can do as the job says.
 - `StorageMetadata.Path`: the key under which a storage's write says the path it wrote, in its session's metadata, which differs from the one asked for when it kept both files or had to change a name; `IStorage.OpenWrite` asks for it.
 - `IPluginRegistry.AddStorageKind` with `prepare`: a kind of storage makes a location's settings ready before it's added or changed, such as with an SFTP server's host key learned on first use, or refuses them, saying why.
+- `EngineCapabilities.AnyLink`: an engine that takes any link it's chosen for, such as a video engine for a page of a site it doesn't list, which the UIs offer as a choice when adding a link.
+- `ITransferEngine.JobSettings`: settings a job chooses for itself when it's added, such as a video's quality, checked as plugin settings are and translated as `jobSettings.<key>.…`; a job's values are `JobRequest.Settings` and `JobInfo.Settings`, kept with it.
+- `InteractionRequest.ChoiceTitles`: names to show for a question's choices, translated as `<key>.choices.<choice>`.
+- `IEngineHost.TryLocate`: the storage and path a destination in any location names, so an engine that downloads into a folder of its own can save the result into a location of any kind.
 - Additions only: a plugin built against 1.0 runs as before.
 
 ## Naqel.Core, Naqel.Http, Naqel.WebDav and Naqel.Sftp 0.1.5-preview - unreleased

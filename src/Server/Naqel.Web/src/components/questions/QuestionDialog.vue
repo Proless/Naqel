@@ -47,6 +47,17 @@ const message = computed(() =>
   question.value && request.value?.message ? translatePluginMessage(question.value.pluginId, request.value.key && `${request.value.key}.message`, request.value.message, request.value.arguments) : undefined,
 )
 const kind = computed(() => request.value?.kind)
+// A choice by its title, where the plugin gives one, in its words
+const choices = computed(() =>
+  (request.value?.choices ?? []).map((choice) => ({
+    label: translatePluginMessage(
+      question.value?.pluginId,
+      request.value?.key && `${request.value.key}.choices.${choice}`,
+      request.value?.choiceTitles?.[choice] ?? choice,
+    ),
+    value: choice,
+  })),
+)
 const job = computed(() => (request.value?.jobId ? transfers.get(request.value.jobId) : undefined))
 const image = computed(() =>
   request.value?.image && request.value.imageType ? `data:${request.value.imageType};base64,${String(request.value.image)}` : null,
@@ -89,7 +100,7 @@ async function send(value: string | null): Promise<void> {
         <UFormField v-else-if="kind === 'Secret'" :label="t('questions.answer')" :error="problem ?? undefined">
           <PasswordInput v-model="answer" autocomplete="off" autofocus />
         </UFormField>
-        <URadioGroup v-else-if="kind === 'Choice'" v-model="answer" :items="request.choices" :legend="t('questions.chooseOne')" />
+        <URadioGroup v-else-if="kind === 'Choice'" v-model="answer" :items="choices" :legend="t('questions.chooseOne')" />
         <p v-if="problem && !needsText && kind !== 'Secret'" class="question__error" role="alert">{{ problem }}</p>
       </form>
     </template>

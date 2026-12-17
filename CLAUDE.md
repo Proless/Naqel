@@ -12,7 +12,7 @@ One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the de
 | `src/App` | The app's core: `Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client` |
 | `src/Desktop` | `Naqel.Desktop` (assembly `Naqel`): the web UI in an Avalonia window, tray, system integration |
 | `src/Server` | `Naqel.Server` (ASP.NET Core), `Naqel.Web` (Vue web UI) |
-| `src/Plugins` | `Naqel.Plugin.Http`, `Naqel.Plugin.BitTorrent`, `Naqel.Plugin.WebDav`, `Naqel.Plugin.Sftp`, `Naqel.Plugin.Ntfy`, `Naqel.Plugin.Gotify`, `Naqel.Plugin.Webhook` (sharing `Notifications/`) |
+| `src/Plugins` | `Naqel.Plugin.Http`, `Naqel.Plugin.BitTorrent`, `Naqel.Plugin.WebDav`, `Naqel.Plugin.Sftp`, `Naqel.Plugin.Ntfy`, `Naqel.Plugin.Gotify`, `Naqel.Plugin.Webhook` (sharing `Notifications/`), `Naqel.Plugin.YtDlp` (video) |
 | `tests` | The same groups as `src`; the web UI's tests live with it |
 | `samples` | `Naqel.Samples` (the libraries), `Naqel.ConsoleHost` (the app from the console) |
 | `build` | `dotnet.sh` (the SDK in Docker), `sdk.Dockerfile`, `Sync-PublicApi.ps1`, `check-links.py`, `release.py` (the parts, their versions and release tags) |
@@ -58,7 +58,7 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ### The app
 
-The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); 12 (languages) is done, and of 14 WebDAV (14a) and notifications (14b); next is 13; the browser extension comes much later (16).
+The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); 12 (languages) and 13 (video) are done, and of 14 WebDAV (14a), SFTP and notifications (14b); the browser extension comes much later (16).
 
 ### Libraries
 

@@ -64,7 +64,7 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
-| Open *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify and Webhook, all loaded and switched on |
+| Open *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook and Video, all loaded and switched on |
 | Open *Locations* | `downloads`, marked *Default*: your Downloads folder on the desktop, `/downloads` on the server |
 | Look at the side bar | *Main*: Transfers, with a count; *Management*: Locations, Plugins, Accounts, and Access on the server only; *Settings* and *About* at the foot |
 | Open *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
@@ -90,6 +90,18 @@ Links to try with:
 | Turn off *Open downloaded torrent files* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
 | Pause a torrent, quit Naqel (or restart the container), start it again, resume | It continues where it was, not from the start |
 | On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
+
+### Video (both)
+
+| Do | Expect |
+|---|---|
+| Paste a YouTube link, such as `https://www.youtube.com/watch?v=jNQXAC9IVRw`, into the bar above the list | A transfer on engine *Video*: Preparing while yt-dlp, Deno and ffmpeg are fetched the first time (about 500 MB, a minute or more), then Transferring with its speed, and it completes with the video in the downloads folder, named after its title. Video's row in *Plugins* shows yt-dlp's version |
+| In *Settings* › *Plugins* › *Video*, set *Quality* to *Ask each time*, and add another video | A question asks which quality, with the video's heights, *Best* and *Audio only*; the answer is downloaded. Declining it fails the transfer, saying no quality was chosen |
+| In *New*, paste a link to a page of a site not in *Domains*, such as a news article with a video, choose *Engine* › *Video* and *Quality* › *Audio only* | It runs on *Video* and saves the sound only; its details show *Quality: Audio only*. With *Automatic* the same link goes to *Direct*, which downloads the page |
+| Download a video into a WebDAV or SFTP location | It's saved there; downloading it again keeps both, as `name (1).ext` |
+| Pause a video halfway and resume it; remove a completed one with *Also delete* | It continues where it was; the file goes, after a restart too |
+| Press *Update yt-dlp* in Video's settings | It says the version that's ready |
+| Add `not a domain` to *Domains* and save | It's refused, saying it isn't a domain |
 
 ### Files, locations and plugins (both)
 

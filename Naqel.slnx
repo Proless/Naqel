@@ -28,6 +28,7 @@
     <Project Path="src/Plugins/Naqel.Plugin.Ntfy/Naqel.Plugin.Ntfy.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Gotify/Naqel.Plugin.Gotify.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Webhook/Naqel.Plugin.Webhook.csproj" />
+    <Project Path="src/Plugins/Naqel.Plugin.YtDlp/Naqel.Plugin.YtDlp.csproj" />
   </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/Libraries/">
@@ -44,6 +45,7 @@
     <Project Path="tests/Plugins/Naqel.Plugin.Ntfy.Tests/Naqel.Plugin.Ntfy.Tests.csproj" />
     <Project Path="tests/Plugins/Naqel.Plugin.Gotify.Tests/Naqel.Plugin.Gotify.Tests.csproj" />
     <Project Path="tests/Plugins/Naqel.Plugin.Webhook.Tests/Naqel.Plugin.Webhook.Tests.csproj" />
+    <Project Path="tests/Plugins/Naqel.Plugin.YtDlp.Tests/Naqel.Plugin.YtDlp.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Desktop/">
     <Project Path="tests/Desktop/Naqel.Desktop.Tests/Naqel.Desktop.Tests.csproj" />

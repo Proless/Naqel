@@ -33,7 +33,22 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             limits = limits with { MaxConnections = app.CurrentSettings.ConnectionsPerJob };
         }
-        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, writeMode, cancellationToken).ConfigureAwait(false);
+        // The engine chosen, or else the first that handles the link, which gets only its own settings, checked as a
+        // plugin's are
+        var engine = EngineFor(request);
+        if (request.Settings.GetValueOrDefault(engine.Name) is { } settings)
+        {
+            foreach (var key in settings.Keys.Where(key => engine.JobSettings.All(definition => definition.Key != key)))
+            {
+                throw Errors.Invalid("settings.unknown", ("key", key));
+            }
+            foreach (var definition in engine.JobSettings)
+            {
+                SettingRules.Check(definition, settings.GetValueOrDefault(definition.Key));
+            }
+        }
+        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, writeMode, engine.Name, request.Settings, cancellationToken)
+            .ConfigureAwait(false);
     });
 
     public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>
@@ -50,6 +65,22 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
 
     public Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.SetLabelsAsync(jobId, labels, cancellationToken));
+
+    private ITransferEngine EngineFor(AddJobRequest request)
+    {
+        if (request.Engine != null && app.Manager.Engines.All(engine => engine.Name != request.Engine))
+        {
+            throw Errors.Invalid("jobs.noSuchEngine", ("engine", request.Engine));
+        }
+        try
+        {
+            return app.Manager.EngineFor(request.Reference, request.Engine);
+        }
+        catch (TransferException) when (request.Engine != null)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.engineDoesntHandle", ("engine", request.Engine), ("link", request.Reference));
+        }
+    }
 
     // Saving to a location that isn't there, to a local path where Naqel doesn't save to local paths, or where nothing
     // can save to, such as a link no plugin uploads to, fails now rather than when the job starts. A server uploads to

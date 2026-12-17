@@ -32,6 +32,8 @@ internal sealed class JobRow
 
     public WriteMode WriteMode { get; set; }
 
+    public string Settings { get; set; } = "";
+
     public string Labels { get; set; } = "";
 
     public string Data { get; set; } = "";

@@ -29,6 +29,7 @@ public sealed class ContractJsonTests
         },
         Limits = new JobLimits { MaxConnections = 2 },
         WriteMode = WriteMode.Fail,
+        Settings = new Dictionary<string, string> { ["quality"] = "720" },
         Labels = new HashSet<string>(["video"]),
         Data = new Dictionary<string, string> { ["k"] = "v" },
         Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" } }
@@ -51,6 +52,7 @@ public sealed class ContractJsonTests
         Assert.Equal(Shape(Job.Progress.Files), Shape(back.Progress.Files));
         Assert.Equal(Job.Limits, back.Limits);
         Assert.Equal(WriteMode.Fail, back.WriteMode);
+        Assert.Equal("720", Assert.Single(back.Settings).Value);
         Assert.Equal(["video"], back.Labels);
         Assert.Equal("v", back.Data["k"]);
         Assert.Equal(Job.Error, back.Error);
@@ -104,6 +106,28 @@ public sealed class ContractJsonTests
         Assert.Equal(("e1", "webhook", "Home", "bearer", "token"), (back.Id, back.Kind, back.Name, back.Settings["authentication"], Assert.Single(back.Secrets)));
         Assert.Equal(("webhook", "Home", "t"), (request.Kind, request.Name, request.Settings["token"]));
         Assert.Equal("Home", RoundTrip(new UpdatePluginEntryRequest("Home")).Name);
+    }
+
+    [Fact]
+    public void A_job_to_add_comes_back_with_its_engine_and_its_settings_for_each_engine_and_an_engine_with_those_it_has()
+    {
+        var request = RoundTrip(new AddJobRequest(new Uri("https://example.com/watch"))
+        {
+            Engine = "ytdlp",
+            Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["ytdlp"] = new Dictionary<string, string> { ["quality"] = "720" } }
+        });
+        var engine = RoundTrip(new EngineInfo("ytdlp", "Video")
+        {
+            Capabilities = new EngineCapabilities { AnyLink = true },
+            JobSettings = [new SettingDefinition("quality", "Quality", SettingKind.Choice) { Choices = ["best", "720"] }]
+        });
+        var question = RoundTrip(new InteractionRequest(InteractionKind.Choice, "Choose a quality") { Choices = ["best", "audio"], ChoiceTitles = new Dictionary<string, string> { ["audio"] = "Audio only" } });
+
+        Assert.Equal(("ytdlp", "720"), (request.Engine, request.Settings["ytdlp"]["quality"]));
+        Assert.True(engine.Capabilities.AnyLink);
+        Assert.Equal(["best", "720"], Assert.Single(engine.JobSettings).Choices);
+        Assert.Equal("Audio only", question.ChoiceTitles["audio"]);
+        Assert.Empty(RoundTrip(new AddJobRequest(new Uri("https://example.com/a"))).Settings);
     }
 
     [Fact]
@@ -169,7 +193,8 @@ public sealed class ContractJsonTests
         var json = JsonSerializer.Serialize(engine, NaqelJson.Options);
         var back = JsonSerializer.Deserialize<EngineInfo>(json, NaqelJson.Options)!;
 
-        Assert.Equal(engine with { Facts = back.Facts }, back);
+        Assert.Equal(engine with { Facts = back.Facts, JobSettings = back.JobSettings }, back);
+        Assert.Empty(back.JobSettings);
         Assert.Equal(engine.Facts, back.Facts);
         // A fact's kind reads as a name
         Assert.Contains("\"kind\":\"Text\"", json, StringComparison.Ordinal);

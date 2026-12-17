@@ -28,6 +28,12 @@ public sealed record EngineInfo(string Name, string Title)
 
     /// <summary>What it has to say about itself now, such as its port.</summary>
     public IReadOnlyList<EngineFact> Facts { get; init; } = [];
+
+    /// <summary>
+    /// The settings a job of the engine can have of its own, such as a video's quality, chosen when it's added
+    /// (<see cref="AddJobRequest.Settings"/>); translated as <c>jobSettings.&lt;key&gt;.…</c> in its plugin's catalogs.
+    /// </summary>
+    public IReadOnlyList<SettingDefinition> JobSettings { get; init; } = [];
 }
 
 /// <summary>

@@ -106,7 +106,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LIB-07 | Uploads through sessions, such as Drive's or tus, should continue from what the server acknowledged (`ChunkedUploadTarget`). | Should | Done | `Naqel.Core.Tests` (Http) |
 | FR-LIB-08 | Drive-like storages should be one contract (`IStorage`) with ids and paths, and generic resolvers. | Should | Done | `Naqel.Core.Tests` (Storage) |
 | FR-LIB-09 | The speed limit and the number of connections should change while a transfer runs. | Should | Done | `Naqel.Core.Tests` (Transfers) |
-| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 13) | — |
+| FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 14, with the first site plugin that needs them; Video chooses its formats itself, FR-ENG-10) | — |
 | FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | WebDAV (14a) and SFTP done; the others planned (phase 14) | `WebDavStorageTests`, `WebDavPluginTests`, `SftpStorageTests`, `SftpPluginTests` |
 
 ### 3.2 Jobs and the queue
@@ -214,7 +214,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-SRV-09 | The events must accept an API key as `access_token` for browsers. | Should | Done | `AccessTests` |
 | FR-SRV-10 | The server must be available as a Docker image for linux/amd64 and linux/arm64. | Must | Done | `smoke-test.sh`; CI |
 | FR-SRV-12 | An app with an API key must get links that sign a browser in once, within a minute, so its key never reaches a page. | Must | Done | `AccessTests`, `DesktopServerTests` |
-| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 13): designed with the first plugin that signs in this way | — |
+| FR-SRV-11 | Sign-ins through a browser for services (OAuth) should redirect back to the web UI. | Should | Planned (phase 14): designed with the first plugin that signs in this way | — |
 
 ### 3.9 Client
 
@@ -255,6 +255,10 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ENG-05 | DHT, port forwarding (UPnP, NAT-PMP) and local peer discovery should be on, each a setting that can turn it off. | Should | Done | `BitTorrentPluginTests` |
 | FR-ENG-06 | The engines must be listed through the API, each with its title, what it can do and the plugin it comes from, with an event when they change. | Must | Done | `NaqelContractTests` (in-process and through `Naqel.Client`), `ContractJsonTests`, `ServerTests` |
 | FR-ENG-07 | Engines should say what matters about themselves and each job as facts the UIs show without code of their own, such as a torrent's peers and ratio, live. | Should | Done | `NaqelContractTests`, `ContractJsonTests`, `DatabaseTests`, `BitTorrentPluginTests` |
+| FR-ENG-08 | Videos and their sound from YouTube, Vimeo and the other sites yt-dlp knows should be available through an engine plugin on yt-dlp that comes with Naqel, *Video*, which fetches yt-dlp and what it needs from their releases, each checked against its published checksum, and keeps yt-dlp up to date (a setting, on by default), with its version on its plugin's row and an action to update it. | Should | Done | `YtDlpToolsTests`, `YtDlpPluginTests`, `YtDlpOutputTests`, `VideoEngineTests`; smoke test |
+| FR-ENG-09 | Links to the domains of a list the user keeps, starting with popular sites, and their subdomains should go to Video; *New* should send its links to an engine chosen for any link, such as Video for a page of another site, or else each to the engine for it. | Should | Done | `VideoEngineTests`, `YtDlpPluginTests`, `JobManagerTests`, `NaqelContractTests`; e2e `engines.spec.ts` |
+| FR-ENG-10 | A video's quality should be a setting, the best, up to a height, audio only, or asked each time with the video's own heights; *New* should choose another for the transfers it adds, kept with each through a restart and shown in its details, as an engine's settings of a transfer's own. | Should | Done | `VideoEngineTests`, `YtDlpOutputTests`, `JobManagerTests`, `NaqelContractTests`, `DatabaseTests`, `ContractJsonTests`; e2e `engines.spec.ts` |
+| FR-ENG-11 | A video must save into any location: into a folder location, or a folder of the computer on the desktop, directly, and into another kind, such as WebDAV or SFTP, through a copy, doing with a file that's there what the transfer says (FR-JOB-10); removed with its data, its file is deleted, after a restart too. | Must | Done | `VideoEngineTests`, `JobManagerTests` |
 | FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 15) | — |
 | FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 16, much later) | — |
 

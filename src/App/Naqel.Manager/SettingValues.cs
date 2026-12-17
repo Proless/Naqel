@@ -1,3 +1,4 @@
+using System.Globalization;
 using Naqel.Plugins;
 
 namespace Naqel.Manager;
@@ -28,6 +29,23 @@ public static class SettingValues
             resolved.Remove(definition.Key);
         }
         return resolved;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="value"/> is one a setting of its kind can have: a number for a number, <c>true</c> or
+    /// <c>false</c>, one of the choices; any text for text and secrets.
+    /// </summary>
+    public static bool Fits(SettingDefinition definition, string value)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(value);
+        return definition.Kind switch
+        {
+            SettingKind.Number => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _),
+            SettingKind.Boolean => value is "true" or "false",
+            SettingKind.Choice => definition.Choices.Contains(value),
+            _ => true
+        };
     }
 
     /// <summary>

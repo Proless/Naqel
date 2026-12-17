@@ -768,6 +768,21 @@ export interface components {
             labels?: string[];
             limits?: null | components["schemas"]["JobLimits"];
             writeMode?: null | components["schemas"]["WriteMode"];
+            /**
+             * @description The name of the engine to run it (string EngineInfo.Name): one that handles the link, or one that can be
+             *     chosen for any link (bool EngineCapabilities.AnyLink), such as the video engine for a page; `null`
+             *     for the first engine that handles it.
+             */
+            engine?: null | string;
+            /**
+             * @description The job's own settings (IReadOnlyList&lt;SettingDefinition&gt; EngineInfo.JobSettings) for each engine that may run it, by the engine's
+             *     name, such as a video's quality; the job keeps those of the engine that runs it, and the engine decides the rest.
+             */
+            settings?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         /** @description A storage location to add. */
         AddLocationRequest: {
@@ -825,6 +840,11 @@ export interface components {
             deleteData?: boolean;
             /** @description Jobs can keep uploading after their content is complete, such as torrents that seed. */
             seeding?: boolean;
+            /**
+             * @description The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such
+             *     as a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't.
+             */
+            anyLink?: boolean;
         };
         /**
          * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
@@ -859,6 +879,11 @@ export interface components {
             pluginId?: null | string;
             /** @description What it has to say about itself now, such as its port. */
             facts?: components["schemas"]["EngineFact"][];
+            /**
+             * @description The settings a job of the engine can have of its own, such as a video's quality, chosen when it's added
+             *     (IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its plugin's catalogs.
+             */
+            jobSettings?: components["schemas"]["SettingDefinition"][];
         };
         /**
          * @description A kind of entry a plugin keeps a list of, such as webhooks: the user adds as many as they like, each with a name and
@@ -923,6 +948,14 @@ export interface components {
             message?: null | string;
             /** @description The answers to choose from, for InteractionKind.Choice. */
             choices?: string[];
+            /**
+             * @description Names to show for some of IReadOnlyList&lt;string&gt; InteractionRequest.Choices, by choice, such as `Audio only` for `audio`; a choice
+             *     without one is shown as it is. English: with a string? InteractionRequest.Key, the plugin's catalogs word them as
+             *     `&lt;key&gt;.choices.&lt;choice&gt;`.
+             */
+            choiceTitles?: {
+                [key: string]: string;
+            };
             /**
              * Format: uri
              * @description The page to open, for InteractionKind.OpenUrl.
@@ -1021,6 +1054,13 @@ export interface components {
             limits?: components["schemas"]["JobLimits"];
             /** @description What the job's writes do when a file is there already. */
             writeMode?: components["schemas"]["WriteMode"];
+            /**
+             * @description The job's own settings, by key, among its engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, as they were chosen when
+             *     it was added; one that isn't here is the engine's to decide.
+             */
+            settings?: {
+                [key: string]: string;
+            };
             /** @description Labels the user gave the job, such as `work`, for grouping and filtering. */
             labels?: components["schemas"]["IReadOnlySetOfstring"];
             /**

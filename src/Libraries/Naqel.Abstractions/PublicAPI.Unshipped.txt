@@ -132,3 +132,13 @@ Naqel.Plugins.JobRequest.WriteMode.get -> Naqel.Storage.WriteMode
 Naqel.Plugins.JobRequest.WriteMode.init -> void
 Naqel.Plugins.JobInfo.WriteMode.init -> void
 Naqel.Plugins.JobInfo.WriteMode.get -> Naqel.Storage.WriteMode
+Naqel.Plugins.EngineCapabilities.AnyLink.get -> bool
+Naqel.Plugins.EngineCapabilities.AnyLink.init -> void
+Naqel.Plugins.JobRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.JobRequest.Settings.init -> void
+Naqel.Plugins.IEngineHost.TryLocate(System.Uri! reference, out Naqel.Storage.IStorage? storage, out string? path) -> bool
+Naqel.Plugins.ITransferEngine.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Plugins.InteractionRequest.ChoiceTitles.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.InteractionRequest.ChoiceTitles.init -> void
+Naqel.Plugins.JobInfo.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.JobInfo.Settings.init -> void

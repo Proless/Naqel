@@ -22,6 +22,8 @@ internal static partial class ErrorMessages
         ["jobs.linkNotAbsolute"] = "Enter a full link, such as https://…",
         ["jobs.noDestination"] = "Choose a destination, or set a default location",
         ["jobs.writeMode"] = "When a file is there already, a transfer keeps both, replaces it or fails",
+        ["jobs.noSuchEngine"] = "Engine {engine} isn't available",
+        ["jobs.engineDoesntHandle"] = "Engine {engine} doesn't take {link}",
         ["jobs.nothingUploads"] = "Can't save to {destination}: uploading to {scheme} links isn't supported",
         ["locations.noKind"] = "{kind} storage isn't available. Install a plugin that provides it",
         ["locations.notAPath"] = "{path} isn't a valid path",

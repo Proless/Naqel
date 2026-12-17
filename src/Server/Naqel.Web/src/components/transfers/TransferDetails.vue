@@ -13,7 +13,7 @@ import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
 import { factTitle, factValue } from '../../lib/facts'
-import { translatePluginMessage } from '../../i18n/plugins'
+import { translatePluginMessage, translateSetting } from '../../i18n/plugins'
 
 // A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
 const open = defineModel<boolean>('open', { default: false })
@@ -44,6 +44,19 @@ watch(
 )
 
 const name = computed(() => (props.job ? jobName(props.job) : ''))
+// Its own settings, in its engine's plugin's words, as its engine defines them (one it no longer does, as kept)
+const chosenSettings = computed(() => {
+  const job = props.job
+  if (!job) return []
+  const engine = engines.all.find((each) => each.name === job.engine)
+  return Object.entries(job.settings).map(([key, value]) => {
+    const definition = engine?.jobSettings.find((each) => each.key === key)
+    if (!definition) return { key, title: key, value }
+    const translated = translateSetting(definition, engine!.pluginId, 'jobSettings')
+    const shown = definition.kind === 'Boolean' ? t(value === 'true' ? 'transfers.adding.on' : 'transfers.adding.off') : (translated.choiceTitles?.[value] ?? value)
+    return { key, title: translated.title, value: shown }
+  })
+})
 const writeModeText = computed(() => writeModes.find((mode) => mode.value === props.job?.writeMode)?.label ?? props.job?.writeMode)
 
 // The jobs it's linked to: those its finished files continued as, such as a torrent, and the one it continues
@@ -141,6 +154,11 @@ async function copy(): Promise<void> {
           </template>
           <dt>{{ t('transfers.details.engine') }}</dt>
           <dd>{{ engines.titleOf(job.engine) }}</dd>
+          <!-- What it chose for itself in New, such as a video's quality -->
+          <template v-for="setting in chosenSettings" :key="setting.key">
+            <dt>{{ setting.title }}</dt>
+            <dd :data-setting="setting.key">{{ setting.value }}</dd>
+          </template>
           <!-- What its engine says about it, such as a torrent's peers and ratio -->
           <template v-for="fact in job.progress.facts" :key="fact.key">
             <dt>{{ factTitle(fact, engines.pluginOf(job.engine)) }}</dt>
