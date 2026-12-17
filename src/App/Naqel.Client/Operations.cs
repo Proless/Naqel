@@ -45,6 +45,12 @@ internal sealed class LocationOperations(ServerApi api) : ILocationOperations
     public Task<LocationInfo> UpdateAsync(string name, UpdateLocationRequest request, CancellationToken cancellationToken = default) =>
         api.SendAsync<LocationInfo>(HttpMethod.Put, $"locations/{Segment(name)}", request, cancellationToken);
 
+    public Task<LocationTest> TestAsync(string name, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationTest>(HttpMethod.Post, $"locations/{Segment(name)}/test", null, cancellationToken);
+
+    public Task<LocationTest> TestSettingsAsync(TestLocationRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationTest>(HttpMethod.Post, "locations/test", request, cancellationToken);
+
     public Task RemoveAsync(string name, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}", cancellationToken);
 

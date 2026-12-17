@@ -336,6 +336,7 @@
     "makeDefault": "Als Standard festlegen",
     "copyLink": "Link kopieren",
     "edit": "Bearbeiten",
+    "test": "Testen",
     "remove": "Entfernen",
     "madeDefault": "{name} ist jetzt der Standardspeicherort",
     "defaultFailed": "Der Standardspeicherort konnte nicht festgelegt werden",
@@ -384,6 +385,14 @@
       "kind": "Art: {kind}",
       "save": "Speichern",
       "saved": "{name} gespeichert"
+    },
+    "testing": {
+      "works": "{name} funktioniert",
+      "worksNew": "Der Ort funktioniert",
+      "written": "Naqel hat seinen Ordner aufgelistet, dort eine Datei geschrieben und sie wieder gelöscht.",
+      "read": "Naqel hat seinen Ordner aufgelistet. In diese Art von Speicher wird beim Testen nicht geschrieben.",
+      "failed": "{name} funktioniert nicht",
+      "failedNew": "Der Ort funktioniert nicht"
     },
     "browser": {
       "folder": "Ordner",
@@ -732,7 +741,10 @@
       "storageFailed": "Der Speicher konnte nicht eingerichtet werden: {reason}",
       "notFound": "Speicherort {name} existiert nicht",
       "exists": "Ein Speicherort namens {name} existiert bereits",
-      "unavailable": "Speicherort {name} ist nicht verfügbar: {problem}"
+      "unavailable": "Speicherort {name} ist nicht verfügbar: {problem}",
+      "readFailed": "Der Ort konnte nicht gelesen werden: {reason}",
+      "writeFailed": "Der Ort kann gelesen, aber nicht beschrieben werden: {reason}",
+      "testTimedOut": "Der Ort hat nicht innerhalb von {seconds} Sekunden geantwortet"
     },
     "plugins": {
       "notLoaded": "Plugin {id} ist nicht geladen",

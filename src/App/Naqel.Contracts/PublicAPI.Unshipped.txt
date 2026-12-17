@@ -106,3 +106,33 @@ Naqel.Contracts.UpdateLocationRequest.Settings.get -> System.Collections.Generic
 Naqel.Contracts.UpdateLocationRequest.Settings.init -> void
 Naqel.Contracts.LocationInfo.Secrets.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Contracts.LocationInfo.Secrets.init -> void
+Naqel.Contracts.TestLocationRequest.Kind.get -> string!
+Naqel.Contracts.TestLocationRequest.Kind.init -> void
+Naqel.Contracts.LocationTest.Written.get -> bool
+Naqel.Contracts.LocationTest.Written.init -> void
+Naqel.Contracts.LocationTest
+override Naqel.Contracts.LocationTest.ToString() -> string!
+static Naqel.Contracts.LocationTest.operator !=(Naqel.Contracts.LocationTest? left, Naqel.Contracts.LocationTest? right) -> bool
+static Naqel.Contracts.LocationTest.operator ==(Naqel.Contracts.LocationTest? left, Naqel.Contracts.LocationTest? right) -> bool
+override Naqel.Contracts.LocationTest.GetHashCode() -> int
+override Naqel.Contracts.LocationTest.Equals(object? obj) -> bool
+Naqel.Contracts.LocationTest.Equals(Naqel.Contracts.LocationTest? other) -> bool
+Naqel.Contracts.LocationTest.<Clone>$() -> Naqel.Contracts.LocationTest!
+Naqel.Contracts.LocationTest.Deconstruct(out bool Written) -> void
+Naqel.Contracts.TestLocationRequest
+override Naqel.Contracts.TestLocationRequest.ToString() -> string!
+static Naqel.Contracts.TestLocationRequest.operator !=(Naqel.Contracts.TestLocationRequest? left, Naqel.Contracts.TestLocationRequest? right) -> bool
+static Naqel.Contracts.TestLocationRequest.operator ==(Naqel.Contracts.TestLocationRequest? left, Naqel.Contracts.TestLocationRequest? right) -> bool
+override Naqel.Contracts.TestLocationRequest.GetHashCode() -> int
+override Naqel.Contracts.TestLocationRequest.Equals(object? obj) -> bool
+Naqel.Contracts.TestLocationRequest.Equals(Naqel.Contracts.TestLocationRequest? other) -> bool
+Naqel.Contracts.TestLocationRequest.<Clone>$() -> Naqel.Contracts.TestLocationRequest!
+Naqel.Contracts.TestLocationRequest.Deconstruct(out string! Kind) -> void
+Naqel.Contracts.ILocationOperations.TestAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationTest!>!
+Naqel.Contracts.LocationTest.LocationTest(bool Written) -> void
+Naqel.Contracts.TestLocationRequest.TestLocationRequest(string! Kind) -> void
+Naqel.Contracts.TestLocationRequest.Name.get -> string?
+Naqel.Contracts.TestLocationRequest.Name.init -> void
+Naqel.Contracts.TestLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Contracts.TestLocationRequest.Settings.init -> void
+Naqel.Contracts.ILocationOperations.TestSettingsAsync(Naqel.Contracts.TestLocationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationTest!>!

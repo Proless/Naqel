@@ -1,8 +1,12 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
 // On the server for the tests that change things, which puts back the locations the others need
 test.use({ baseURL: servers.actions })
+
+// A toast's title and description, not the copy their live region reads out
+const toast = (page: Page, title: string) => page.locator('[data-slot="title"]', { hasText: title })
+const toastDescription = (page: Page, text: string) => page.locator('[data-slot="description"]', { hasText: text })
 
 test.beforeEach(async ({ request }) => {
   await ensureLocations(request)
@@ -83,6 +87,32 @@ test('a location is edited in place, its name and kind kept and its password kep
   const saved = (await (await request.get('/api/v1/locations')).json()) as { name: string; mode: string; settings: Record<string, string>; secrets: string[] }[]
   expect(saved.find((location) => location.name === 'cloud')).toMatchObject({ mode: 'Fail', settings: { url: 'https://dav.example.test/you/', user: 'me' }, secrets: ['password'] })
   await request.delete('/api/v1/locations/cloud')
+})
+
+test('a location is tested from its row, and what is typed from its dialog before it is kept', async ({ page }) => {
+  await page.goto('/locations')
+  const input = page.getByTestId('locations').locator('[data-location="e2e-in"]')
+  await input.getByRole('button', { name: 'More for e2e-in' }).click()
+  await page.getByRole('menuitem', { name: 'Test' }).click()
+  await expect(toast(page, 'e2e-in works')).toBeVisible()
+  await expect(toastDescription(page, 'Naqel listed its folder, wrote a file there and deleted it again.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'New location' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New location' })
+  await dialog.getByLabel('Name').fill('films')
+  // A file isn't a folder to save into
+  await dialog.getByLabel('Folder').fill('/etc/hostname')
+  await dialog.getByRole('button', { name: 'Test' }).click()
+  await expect(toast(page, "The location doesn't work")).toBeVisible()
+  await expect(toastDescription(page, 'The location can be read, but not written')).toBeVisible()
+  await dialog.getByLabel('Folder').fill(servers.output)
+  await dialog.getByRole('button', { name: 'Test' }).click()
+  await expect(toast(page, 'The location works')).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/test-location.png` })
+  // Nothing was kept
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByTestId('locations').locator('[data-location="films"]')).toHaveCount(0)
 })
 
 test('a location added elsewhere shows without reloading', async ({ page, request }) => {

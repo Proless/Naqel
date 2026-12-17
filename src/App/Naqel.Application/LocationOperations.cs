@@ -3,11 +3,15 @@ using Naqel.Data;
 using Naqel.Manager;
 using Naqel.Plugins;
 using Naqel.Storage;
+using Naqel.Streams;
 
 namespace Naqel.Application;
 
 internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
 {
+    // How long trying a location may take
+    private static readonly TimeSpan TestTime = TimeSpan.FromSeconds(30);
+
     public Task<IReadOnlyList<LocationInfo>> ListAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<LocationInfo>>([.. app.LocationEntries.Select(ToInfo)]);
 
@@ -99,6 +103,88 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             throw Errors.Invalid("locations.storageFailed", ("reason", ex.Message));
         }
     }
+
+    public Task<LocationTest> TestAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var entry = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
+        if (entry.Problem != null || app.StorageLocations.Find(name) is not { } location)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", entry.Problem));
+        }
+        return await TryAsync(location.Storage, cancellationToken).ConfigureAwait(false);
+    });
+
+    public Task<LocationTest> TestSettingsAsync(TestLocationRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
+            ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
+        IReadOnlyDictionary<string, string>? kept = null;
+        if (request.Name is { } name)
+        {
+            kept = (app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name))).Stored.Secrets;
+        }
+        var storage = Create(kind, Stored(request.Name ?? "", kind, WriteMode.Overwrite, request.Settings, kept));
+        try
+        {
+            return await TryAsync(storage, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            (storage as IDisposable)?.Dispose();
+        }
+    });
+
+    // Lists the storage's folder, if it's there yet, then writes a file and deletes it again, where the storage can
+    // delete, so nothing's left; each step that fails says why, in the storage's words
+    private static async Task<LocationTest> TryAsync(IStorage storage, CancellationToken cancellationToken)
+    {
+        using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        time.CancelAfter(TestTime);
+        try
+        {
+            try
+            {
+                if (await storage.GetAsync("", time.Token).ConfigureAwait(false) is { IsFolder: true })
+                {
+                    await foreach (var _ in storage.ListAsync("", recursive: false, time.Token).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.readFailed", ex, ("reason", ReasonOf(ex)));
+            }
+            if (storage is not IStorageDelete deleting)
+            {
+                return new LocationTest(Written: false);
+            }
+            try
+            {
+                var path = $".naqel-test-{Guid.NewGuid():N}";
+                using var content = new MemoryStream("Naqel tried writing here, and deletes this file again"u8.ToArray());
+                await Transfer.From(StreamSource.From(content, path)).To(storage.OpenWrite(path, WriteMode.Fail, null))
+                    .WithMaxConnections(1).WithRetry(RetryPolicy.None).RunAsync(cancellationToken: time.Token).ConfigureAwait(false);
+                var written = await storage.GetAsync(path, time.Token).ConfigureAwait(false)
+                    ?? throw new TransferException("the file written isn't there", TransferErrorKind.NotFound, side: TransferSide.Target);
+                await deleting.DeleteAsync(written, time.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.writeFailed", ex, ("reason", ReasonOf(ex)));
+            }
+            return new LocationTest(Written: true);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.testTimedOut", ("seconds", (int)TestTime.TotalSeconds));
+        }
+    }
+
+    private static string ReasonOf(Exception error) => error is TransferFailedException failed ? failed.Error.Message : error.Message;
 
     public Task RemoveAsync(string name, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {

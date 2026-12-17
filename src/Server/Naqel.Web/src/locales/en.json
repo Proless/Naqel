@@ -336,6 +336,7 @@
     "makeDefault": "Set as default",
     "copyLink": "Copy link",
     "edit": "Edit",
+    "test": "Test",
     "remove": "Remove",
     "madeDefault": "{name} is now the default location",
     "defaultFailed": "Couldn't set the default location",
@@ -384,6 +385,14 @@
       "kind": "Kind: {kind}",
       "save": "Save",
       "saved": "{name} saved"
+    },
+    "testing": {
+      "works": "{name} works",
+      "worksNew": "The location works",
+      "written": "Naqel listed its folder, wrote a file there and deleted it again.",
+      "read": "Naqel listed its folder. This kind of storage isn't written to when tested.",
+      "failed": "{name} doesn't work",
+      "failedNew": "The location doesn't work"
     },
     "browser": {
       "folder": "Folder",
@@ -732,7 +741,10 @@
       "storageFailed": "Couldn't set up the storage: {reason}",
       "notFound": "Location {name} doesn't exist",
       "exists": "A location named {name} already exists",
-      "unavailable": "Location {name} is unavailable: {problem}"
+      "unavailable": "Location {name} is unavailable: {problem}",
+      "readFailed": "Couldn't read the location: {reason}",
+      "writeFailed": "The location can be read, but not written: {reason}",
+      "testTimedOut": "The location didn't answer within {seconds} seconds"
     },
     "plugins": {
       "notLoaded": "Plugin {id} isn't loaded",

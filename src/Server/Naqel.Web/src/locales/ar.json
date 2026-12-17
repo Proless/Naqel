@@ -336,6 +336,7 @@
     "makeDefault": "تعيين كافتراضي",
     "copyLink": "نسخ الرابط",
     "edit": "تعديل",
+    "test": "اختبار",
     "remove": "إزالة",
     "madeDefault": "{name} هو الموقع الافتراضي الآن",
     "defaultFailed": "تعذّر تعيين الموقع الافتراضي",
@@ -384,6 +385,14 @@
       "kind": "النوع: {kind}",
       "save": "حفظ",
       "saved": "حُفظ {name}"
+    },
+    "testing": {
+      "works": "{name} يعمل",
+      "worksNew": "الموقع يعمل",
+      "written": "سرد ناقل مجلده، وكتب فيه ملفًا ثم حذفه.",
+      "read": "سرد ناقل مجلده. لا يُكتب في هذا النوع من التخزين عند الاختبار.",
+      "failed": "{name} لا يعمل",
+      "failedNew": "الموقع لا يعمل"
     },
     "browser": {
       "folder": "المجلد",
@@ -732,7 +741,10 @@
       "storageFailed": "تعذّر إعداد التخزين: {reason}",
       "notFound": "الموقع {name} غير موجود",
       "exists": "يوجد موقع باسم {name} بالفعل",
-      "unavailable": "الموقع {name} غير متاح: {problem}"
+      "unavailable": "الموقع {name} غير متاح: {problem}",
+      "readFailed": "تعذّرت قراءة الموقع: {reason}",
+      "writeFailed": "يمكن القراءة من الموقع، لكن لا يمكن الكتابة فيه: {reason}",
+      "testTimedOut": "لم يُجب الموقع خلال {seconds} ثانية"
     },
     "plugins": {
       "notLoaded": "الإضافة {id} غير محمّلة",

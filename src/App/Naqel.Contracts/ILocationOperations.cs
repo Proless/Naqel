@@ -36,6 +36,23 @@ public interface ILocationOperations
     Task<LocationInfo> UpdateAsync(string name, UpdateLocationRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Tries a storage location as it's kept: that its folder can be listed, and that a file can be written there and
+    /// deleted again, where its storage can delete. Nothing else in it changes.
+    /// </summary>
+    /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), it isn't
+    /// available (<see cref="NaqelErrorCode.InvalidState"/>), or it doesn't work, saying why (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationTest> TestAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tries a location's settings before they're kept, as <see cref="TestAsync"/> tries
+    /// one that is: what a location being added or changed would be.
+    /// </summary>
+    /// <exception cref="NaqelException">There's no location <see cref="TestLocationRequest.Name"/>
+    /// (<see cref="NaqelErrorCode.NotFound"/>), the kind or the settings aren't valid (<see cref="NaqelErrorCode.InvalidArgument"/>),
+    /// or the location wouldn't work, saying why (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationTest> TestSettingsAsync(TestLocationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Removes a storage location. Jobs that save to it fail when they next need it.
     /// </summary>
     Task RemoveAsync(string name, CancellationToken cancellationToken = default);
@@ -119,6 +136,27 @@ public sealed record UpdateLocationRequest
     /// <summary>The settings the kind needs; a secret one not given keeps its value, and one given as empty has none.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }
+
+/// <summary>
+/// A location's settings to try before they're kept.
+/// </summary>
+/// <param name="Kind">The kind of storage, one of <see cref="ILocationOperations.ListKindsAsync"/></param>
+public sealed record TestLocationRequest(string Kind)
+{
+    /// <summary>
+    /// The location being changed, whose secrets count where none is given, or <c>null</c> for one being added.
+    /// </summary>
+    public string? Name { get; init; }
+
+    /// <summary>The settings the kind needs; with <see cref="Name"/>, a secret one not given is the location's.</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+/// How a location that works was tried.
+/// </summary>
+/// <param name="Written">Whether a file was written there and deleted again; not where its storage can't delete</param>
+public sealed record LocationTest(bool Written);
 
 /// <summary>
 /// A kind of storage a location can be.

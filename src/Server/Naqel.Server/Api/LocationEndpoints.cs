@@ -29,6 +29,14 @@ internal static class LocationEndpoints
             naqel.Locations.UpdateAsync(name, request, cancellationToken))
             .WithName("UpdateLocation").WithSummary("Changes a storage location's settings and what happens when a file is already there; a secret not given keeps its value.");
 
+        locations.MapPost("/{name}/test", (string name, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.TestAsync(name, cancellationToken))
+            .WithName("TestLocation").WithSummary("Tries a location as it's kept: lists its folder, and writes a file there and deletes it again where its storage can delete.");
+
+        locations.MapPost("/test", (TestLocationRequest request, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.TestSettingsAsync(request, cancellationToken))
+            .WithName("TestLocationSettings").WithSummary("Tries a location's settings before they're kept, as a kept one is tried; a secret not given is that of the location named, if one is.");
+
         locations.MapDelete("/{name}", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Locations.RemoveAsync(name, cancellationToken)))
             .WithName("RemoveLocation").WithSummary("Removes a storage location; jobs that save to it fail when they next need it.");
