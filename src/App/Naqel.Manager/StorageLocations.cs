@@ -52,15 +52,7 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     /// <exception cref="ArgumentException">The name isn't lowercase letters, digits and hyphens, or a location has it already</exception>
     public StorageLocation Add(string name, IStorage storage, WriteMode mode = WriteMode.Overwrite)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(storage);
-        if (!ValidName().IsMatch(name))
-        {
-            throw new ArgumentException($"'{name}' isn't a location name: use lowercase letters, digits and hyphens, starting with a letter or digit", nameof(name));
-        }
-
-        var location = new StorageLocation(name, storage, mode);
-        var entry = new Entry(location, new StorageSourceResolver(location.Uri, storage), new StorageTargetResolver(location.Uri, storage, mode));
+        var entry = EntryFor(name, storage, mode);
         lock (_lock)
         {
             if (_entries.Any(existing => existing.Location.Name == name))
@@ -69,7 +61,23 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
             }
             _entries = [.. _entries, entry];
         }
-        return location;
+        return entry.Location;
+    }
+
+    /// <summary>
+    /// Adds a location, or replaces the one with its name, at once: jobs that resolved it before go on with the storage
+    /// they have, and the next to resolve it get <paramref name="storage"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">The name isn't lowercase letters, digits and hyphens</exception>
+    public StorageLocation Set(string name, IStorage storage, WriteMode mode = WriteMode.Overwrite)
+    {
+        var entry = EntryFor(name, storage, mode);
+        lock (_lock)
+        {
+            var index = Array.FindIndex(_entries, existing => existing.Location.Name == name);
+            _entries = index < 0 ? [.. _entries, entry] : [.. _entries[..index], entry, .. _entries[(index + 1)..]];
+        }
+        return entry.Location;
     }
 
     /// <summary>
@@ -124,6 +132,18 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
         }
         (storage, path) = (null, null);
         return false;
+    }
+
+    private static Entry EntryFor(string name, IStorage storage, WriteMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(storage);
+        if (!ValidName().IsMatch(name))
+        {
+            throw new ArgumentException($"'{name}' isn't a location name: use lowercase letters, digits and hyphens, starting with a letter or digit", nameof(name));
+        }
+        var location = new StorageLocation(name, storage, mode);
+        return new Entry(location, new StorageSourceResolver(location.Uri, storage), new StorageTargetResolver(location.Uri, storage, mode));
     }
 
     private Entry? EntryOf(Uri? reference) =>

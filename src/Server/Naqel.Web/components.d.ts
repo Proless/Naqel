@@ -12,7 +12,6 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AddBar: typeof import('./src/components/transfers/AddBar.vue')['default']
-    AddLocationDialog: typeof import('./src/components/locations/AddLocationDialog.vue')['default']
     ApiKeys: typeof import('./src/components/access/ApiKeys.vue')['default']
     AppButton: typeof import('./src/components/common/AppButton.vue')['default']
     AppDialog: typeof import('./src/components/common/AppDialog.vue')['default']
@@ -28,6 +27,7 @@ declare module 'vue' {
     LanguageSettings: typeof import('./src/components/settings/LanguageSettings.vue')['default']
     ListSheet: typeof import('./src/components/common/ListSheet.vue')['default']
     LocationBrowser: typeof import('./src/components/locations/LocationBrowser.vue')['default']
+    LocationDialog: typeof import('./src/components/locations/LocationDialog.vue')['default']
     NavMenu: typeof import('./src/components/nav/NavMenu.vue')['default']
     NewTransferDialog: typeof import('./src/components/transfers/NewTransferDialog.vue')['default']
     NoPasswordBanner: typeof import('./src/components/access/NoPasswordBanner.vue')['default']

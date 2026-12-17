@@ -338,6 +338,45 @@
       }
     },
     "/api/v1/locations/{name}": {
+      "put": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Changes a storage location's settings and what happens when a file is already there; a secret not given keeps its value.",
+        "operationId": "UpdateLocation",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationInfo"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "Locations"
@@ -2144,6 +2183,13 @@
             },
             "description": "Its settings, without the secret ones."
           },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of the secret settings that are set, whose values aren't shown."
+          },
           "available": {
             "type": "boolean",
             "description": "Whether jobs can use it now; not when the plugin for its kind isn't loaded, for example."
@@ -2932,6 +2978,23 @@
           }
         },
         "description": "The settings the UI shows itself in, from Naqel's settings: anyone who reaches the server sees them, so its sign-in\npage looks and speaks as the UI does."
+      },
+      "UpdateLocationRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "description": "What happens when a file is already there.",
+            "$ref": "#/components/schemas/WriteMode"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The settings the kind needs; a secret one not given keeps its value, and one given as empty has none."
+          }
+        },
+        "description": "What a storage location becomes."
       },
       "UpdatePluginEntryRequest": {
         "required": [

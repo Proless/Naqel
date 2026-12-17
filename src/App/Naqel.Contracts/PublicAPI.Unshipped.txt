@@ -90,3 +90,19 @@ Naqel.Contracts.PluginInfo.SettingGroups.init -> void
 Naqel.Contracts.PluginInfo.SettingGroups.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingGroup!>!
 Naqel.Contracts.PluginInfo.Actions.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginAction!>!
 Naqel.Contracts.PluginInfo.Actions.init -> void
+Naqel.Contracts.UpdateLocationRequest
+override Naqel.Contracts.UpdateLocationRequest.ToString() -> string!
+static Naqel.Contracts.UpdateLocationRequest.operator !=(Naqel.Contracts.UpdateLocationRequest? left, Naqel.Contracts.UpdateLocationRequest? right) -> bool
+static Naqel.Contracts.UpdateLocationRequest.operator ==(Naqel.Contracts.UpdateLocationRequest? left, Naqel.Contracts.UpdateLocationRequest? right) -> bool
+override Naqel.Contracts.UpdateLocationRequest.GetHashCode() -> int
+override Naqel.Contracts.UpdateLocationRequest.Equals(object? obj) -> bool
+Naqel.Contracts.UpdateLocationRequest.Equals(Naqel.Contracts.UpdateLocationRequest? other) -> bool
+Naqel.Contracts.UpdateLocationRequest.<Clone>$() -> Naqel.Contracts.UpdateLocationRequest!
+Naqel.Contracts.UpdateLocationRequest.UpdateLocationRequest() -> void
+Naqel.Contracts.ILocationOperations.UpdateAsync(string! name, Naqel.Contracts.UpdateLocationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationInfo!>!
+Naqel.Contracts.UpdateLocationRequest.Mode.get -> Naqel.Storage.WriteMode
+Naqel.Contracts.UpdateLocationRequest.Mode.init -> void
+Naqel.Contracts.UpdateLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Contracts.UpdateLocationRequest.Settings.init -> void
+Naqel.Contracts.LocationInfo.Secrets.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.LocationInfo.Secrets.init -> void

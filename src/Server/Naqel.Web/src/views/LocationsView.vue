@@ -8,7 +8,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
-import AddLocationDialog from '../components/locations/AddLocationDialog.vue'
+import LocationDialog from '../components/locations/LocationDialog.vue'
 import { copyText } from '../lib/clipboard'
 import { describeSettings, writeModes, type LocationInfo } from '../lib/locations'
 import { useLocations } from '../stores/locations'
@@ -40,6 +40,8 @@ const kindTitle = (kind: string) => locations.titleOf(kind)
 const modeText = (location: LocationInfo) => (writeModes.some((mode) => mode.value === location.mode) ? t(`locations.modes.${location.mode}.phrase`) : location.mode)
 
 const adding = ref(false)
+const editing = ref<LocationInfo | null>(null)
+const editOpen = ref(false)
 const removing = ref<LocationInfo | null>(null)
 const removeOpen = ref(false)
 
@@ -56,6 +58,18 @@ async function makeDefault(location: LocationInfo): Promise<void> {
 
 function menu(location: LocationInfo): DropdownMenuItem[] {
   return [
+    ...(locations.kinds.some((kind) => kind.kind === location.kind)
+      ? [
+          {
+            label: t('locations.edit'),
+            icon: 'i-lucide-pencil',
+            onSelect: () => {
+              editing.value = location
+              editOpen.value = true
+            },
+          },
+        ]
+      : []),
     ...(location.uri === server.defaultDestination || !location.available
       ? []
       : [{ label: t('locations.makeDefault'), icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),
@@ -125,7 +139,8 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
       </template>
     </ItemList>
 
-    <AddLocationDialog v-model:open="adding" />
+    <LocationDialog v-model:open="adding" />
+    <LocationDialog v-model:open="editOpen" :location="editing" />
     <ConfirmDialog
       v-model:open="removeOpen"
       :title="t('locations.removeTitle', { name: removing?.name })"

@@ -11,10 +11,13 @@ import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 import { translateSetting } from '../../i18n/plugins'
 
-// Adds a storage location: a name, the kind of storage with the settings it needs, such as a folder's path, and what
-// happens when a file is already there. Checked on leaving a field and on adding, then by the server. It opens from
-// Locations, and from wherever a location is chosen, which goes on with the one added.
+// Adds a storage location, or changes one: a name, the kind of storage with the settings it needs, such as a folder's
+// path, and what happens when a file is already there. A location's name and kind stay once it's added, as transfers
+// refer to it by name; a secret is never shown, and left empty, it's kept. Checked on leaving a field and on saving,
+// then by the server. It opens from Locations, and for a new one from wherever a location is chosen, which goes on
+// with the one added.
 const open = defineModel<boolean>('open', { default: false })
+const props = withDefaults(defineProps<{ location?: LocationInfo | null }>(), { location: null })
 const emit = defineEmits<{ added: [location: LocationInfo] }>()
 const locations = useLocations()
 const server = useServer()
@@ -27,7 +30,7 @@ const kind = ref<string | undefined>()
 const mode = ref<WriteMode>('Overwrite')
 const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
-const adding = ref(false)
+const saving = ref(false)
 
 // The settings that apply with what's typed
 const shown = computed(() => shownDrafts(drafts.value))
@@ -36,24 +39,31 @@ const kindChoices = computed(() => locations.kinds.map((each) => ({ label: locat
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  name.value = ''
-  mode.value = 'Overwrite'
+  const location = props.location
+  name.value = location?.name ?? ''
+  mode.value = location?.mode ?? 'Overwrite'
   errors.value = { settings: {} }
-  kind.value = locations.kinds.find((each) => each.kind === 'folder')?.kind ?? locations.kinds[0]?.kind
-  showSettings()
+  const first = location?.kind ?? locations.kinds.find((each) => each.kind === 'folder')?.kind ?? locations.kinds[0]?.kind
+  // Set anew, the kind's settings show through its watcher; the same kind again shows them here
+  if (kind.value === first) showSettings()
+  else kind.value = first
 })
 // Each kind needs settings of its own
 watch(kind, () => showSettings())
 function showSettings(): void {
   const chosen = locations.kinds.find((each) => each.kind === kind.value)
-  drafts.value = (chosen?.settings ?? []).map((definition) =>
+  const location = props.location
+  drafts.value = (chosen?.settings ?? []).map((definition) => {
     // A folder is the server's, not the browser's computer's, unless they're the same, as on the desktop
-    draftOf(
+    const translated =
       kind.value === 'folder' && definition.key === 'path' && !server.info?.localFiles
         ? { ...translateSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`), description: t('locations.adding.folderOnServer') }
-        : translateSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`),
-    ),
-  )
+        : translateSetting(definition, chosen?.pluginId, `storageKinds.${kind.value}.settings`)
+    if (!location) return draftOf(translated)
+    return definition.kind === 'Secret'
+      ? draftOf(translated, null, location.secrets.includes(definition.key))
+      : draftOf(translated, location.settings[definition.key] ?? null, definition.key in location.settings)
+  })
   errors.value.settings = {}
 }
 
@@ -68,6 +78,7 @@ async function browse(draft: SettingDraft): Promise<void> {
 }
 
 function checkName(): boolean {
+  if (props.location) return true
   errors.value.name = locationNameError(name.value.trim(), locations.all)
   return !errors.value.name
 }
@@ -85,16 +96,22 @@ watch(
   () => drafts.value.forEach((draft) => errors.value.settings[draft.definition.key] && checkSetting(draft)),
 )
 
-async function add(): Promise<void> {
+async function save(): Promise<void> {
   errors.value.form = null
   const valid = [checkName(), ...shown.value.map(checkSetting)].every(Boolean)
   if (!valid || !kind.value) return
-  adding.value = true
+  saving.value = true
   try {
-    const added = await locations.add(name.value.trim(), kind.value, mode.value, valuesOf(drafts.value))
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.name }) })
-    open.value = false
-    emit('added', added)
+    if (props.location) {
+      const saved = await locations.update(props.location.name, mode.value, valuesOf(drafts.value))
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.editing.saved', { name: saved.name }) })
+      open.value = false
+    } else {
+      const added = await locations.add(name.value.trim(), kind.value, mode.value, valuesOf(drafts.value))
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.name }) })
+      open.value = false
+      emit('added', added)
+    }
   } catch (error) {
     if (error instanceof NaqelError && error.code === 'AlreadyExists') {
       errors.value.name = t('locations.name.taken')
@@ -102,21 +119,22 @@ async function add(): Promise<void> {
       errors.value.form = error instanceof NaqelError ? error.message : String(error)
     }
   } finally {
-    adding.value = false
+    saving.value = false
   }
 }
 </script>
 
 <template>
-  <AppDialog size="lg" v-model:open="open" :title="t('locations.adding.title')">
+  <AppDialog size="lg" v-model:open="open" :title="location ? t('locations.editing.title', { name: location.name }) : t('locations.adding.title')">
     <template #body>
-      <form id="add-location" class="form" novalidate @submit.prevent="add">
-        <UFormField :label="t('locations.adding.name')" required :help="t('locations.adding.nameHelp')" :error="errors.name ?? undefined">
+      <form id="location-form" class="form" novalidate data-testid="location-form" @submit.prevent="save">
+        <UFormField v-if="!location" :label="t('locations.adding.name')" required :help="t('locations.adding.nameHelp')" :error="errors.name ?? undefined">
           <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus placeholder="downloads" @blur="name && checkName()" />
         </UFormField>
-        <UFormField v-if="kindChoices.length > 1" :label="t('locations.adding.kind')">
+        <UFormField v-if="!location && kindChoices.length > 1" :label="t('locations.adding.kind')">
           <USelect v-model="kind" :items="kindChoices" class="w-full" />
         </UFormField>
+        <p v-else-if="location" class="form__kind">{{ t('locations.editing.kind', { kind: locations.titleOf(location.kind) }) }}</p>
         <template v-for="draft in shown" :key="draft.definition.key">
           <SettingField v-model="draft.value" :draft="draft" :error="errors.settings[draft.definition.key]" @blur="draft.value && checkSetting(draft)" />
           <AppButton kind="secondary" v-if="browses(draft)" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">{{ t('locations.adding.chooseFolder') }}</AppButton>
@@ -128,7 +146,9 @@ async function add(): Promise<void> {
     <template #footer>
       <div class="form__actions">
         <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
-        <AppButton type="submit" form="add-location" icon="i-lucide-plus" :loading="adding" :disabled="!kind">{{ t('locations.adding.add') }}</AppButton>
+        <AppButton type="submit" form="location-form" :icon="location ? undefined : 'i-lucide-plus'" :loading="saving" :disabled="!kind">
+          {{ location ? t('locations.editing.save') : t('locations.adding.add') }}
+        </AppButton>
       </div>
     </template>
   </AppDialog>
@@ -139,6 +159,9 @@ async function add(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+.form__kind {
+  color: var(--color-text-muted);
 }
 .form__error {
   color: var(--color-danger);

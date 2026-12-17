@@ -12,7 +12,7 @@ import { useDesktop } from '../../stores/desktop'
 import { useTransfers } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
-import AddLocationDialog from '../locations/AddLocationDialog.vue'
+import LocationDialog from '../locations/LocationDialog.vue'
 import LocationBrowser from '../locations/LocationBrowser.vue'
 import PluginCatalogDialog from '../plugins/PluginCatalogDialog.vue'
 
@@ -300,7 +300,7 @@ async function addFiles(): Promise<void> {
         <AppButton kind="secondary" v-if="unhandled" icon="i-lucide-puzzle" class="self-start" @click="finding = true">{{ t('transfers.adding.findPlugin', { scheme: unhandled.query }) }}</AppButton>
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
       </form>
-      <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
+      <LocationDialog v-model:open="makingLocation" @added="locationAdded" />
       <PluginCatalogDialog v-if="unhandled" v-model:open="finding" :title="t('plugins.find')" :query="unhandled.query" :description="unhandled.reason" />
     </template>
     <template #footer>
