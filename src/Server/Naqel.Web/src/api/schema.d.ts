@@ -1456,6 +1456,11 @@ export interface components {
             /** @description Whether it needs a value before it's used, such as a location's folder. */
             required?: boolean;
             /**
+             * @description Whether a SettingKind.Text or SettingKind.Secret value has several lines, such as a
+             *     private key; the UIs give it a field of several lines.
+             */
+            multiline?: boolean;
+            /**
              * @description The key of the group it's shown in (string SettingGroup.Key, added with
              *     void IPluginRegistry.AddSettingGroup(SettingGroup group)), or `null` for none. Only for a plugin's own settings.
              */

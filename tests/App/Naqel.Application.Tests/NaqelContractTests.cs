@@ -561,6 +561,37 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_kind_makes_a_locations_settings_ready_before_its_added_or_changed_but_not_to_try_them()
+    {
+        var prepared = 0;
+        var keyed = new BuiltInPlugin("test.keyed", registry => registry.AddStorageKind("keyed", "Keyed",
+            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }, new SettingDefinition("key", "Key", SettingKind.Text)],
+            settings => new FileStorage(settings["root"]),
+            (settings, _) =>
+            {
+                prepared++;
+                // A key learned where none is given, as an SFTP server's; what isn't a setting isn't kept
+                return settings["root"] == "/nowhere"
+                    ? throw new ArgumentException("Nothing answers at /nowhere")
+                    : Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(settings) { ["key"] = settings.GetValueOrDefault("key") is { Length: > 0 } key ? key : "learned", ["extra"] = "x" });
+            }));
+        var naqel = await StartAsync(builtIns: keyed);
+
+        var added = await naqel.Locations.AddAsync(new AddLocationRequest("keyed", "keyed") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token);
+        Assert.Equal(new Dictionary<string, string> { ["root"] = Downloads, ["key"] = "learned" }, added.Settings);
+        var changed = await naqel.Locations.UpdateAsync("keyed", new UpdateLocationRequest { Settings = new Dictionary<string, string> { ["root"] = _temp, ["key"] = "given" } }, Token);
+        Assert.Equal(new Dictionary<string, string> { ["root"] = _temp, ["key"] = "given" }, changed.Settings);
+        var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.AddAsync(new AddLocationRequest("other", "keyed") { Settings = new Dictionary<string, string> { ["root"] = "/nowhere" } }, Token));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "locations.storageFailed"), (refused.Code, refused.Key));
+        Assert.Contains("Nothing answers at /nowhere", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(3, prepared);
+
+        await naqel.Locations.TestSettingsAsync(new TestLocationRequest("keyed") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token);
+        Assert.Equal(3, prepared);
+        Assert.Equal(["keyed"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Name));
+    }
+
+    [Fact]
     public async Task A_location_whose_kind_is_gone_cant_be_changed()
     {
         var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind("vault", "Vault",

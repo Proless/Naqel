@@ -8,11 +8,11 @@ One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the de
 
 | Path | What |
 |---|---|
-| `src/Libraries` | `Naqel.Abstractions` (the contracts, the plugins' too), `Naqel.Core`, `Naqel.Http`, `Naqel.WebDav`, `Compat` (polyfills): the NuGet packages |
+| `src/Libraries` | `Naqel.Abstractions` (the contracts, the plugins' too), `Naqel.Core`, `Naqel.Http`, `Naqel.WebDav`, `Naqel.Sftp`, `Compat` (polyfills): the NuGet packages |
 | `src/App` | The app's core: `Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client` |
 | `src/Desktop` | `Naqel.Desktop` (assembly `Naqel`): the web UI in an Avalonia window, tray, system integration |
 | `src/Server` | `Naqel.Server` (ASP.NET Core), `Naqel.Web` (Vue web UI) |
-| `src/Plugins` | `Naqel.Plugin.Http`, `Naqel.Plugin.BitTorrent`, `Naqel.Plugin.WebDav`, `Naqel.Plugin.Ntfy`, `Naqel.Plugin.Gotify`, `Naqel.Plugin.Webhook` (sharing `Notifications/`) |
+| `src/Plugins` | `Naqel.Plugin.Http`, `Naqel.Plugin.BitTorrent`, `Naqel.Plugin.WebDav`, `Naqel.Plugin.Sftp`, `Naqel.Plugin.Ntfy`, `Naqel.Plugin.Gotify`, `Naqel.Plugin.Webhook` (sharing `Notifications/`) |
 | `tests` | The same groups as `src`; the web UI's tests live with it |
 | `samples` | `Naqel.Samples` (the libraries), `Naqel.ConsoleHost` (the app from the console) |
 | `build` | `dotnet.sh` (the SDK in Docker), `sdk.Dockerfile`, `Sync-PublicApi.ps1`, `check-links.py`, `release.py` (the parts, their versions and release tags) |
@@ -64,5 +64,5 @@ The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); 12 
 
 - [ ] Optional: add a `WithAdaptiveSplitting` builder method.
 - [ ] Optional: smarter split sizes. Today a split always halves what's left of the slowest part.
-- [ ] Protocol packages from the roadmap: `Naqel.Tus`, `Naqel.Sftp`, `Naqel.Ftp`, `Naqel.S3`, `Naqel.AzureBlob`.
+- [ ] Protocol packages from the roadmap: `Naqel.Tus`, `Naqel.Ftp`, `Naqel.S3`, `Naqel.AzureBlob`.
 - [ ] `Naqel.Extensions` for dependency injection and `Microsoft.Extensions.Logging`.

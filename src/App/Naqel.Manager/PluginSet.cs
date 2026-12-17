@@ -136,6 +136,14 @@ public sealed class PluginSet
             Registrations.Kinds.Add(new StorageKind(kind, title, settings, create));
         }
 
+        public void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create,
+            Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyDictionary<string, string>>> prepare)
+        {
+            ArgumentNullException.ThrowIfNull(prepare);
+            AddStorageKind(kind, title, settings, create);
+            Registrations.Kinds[^1] = Registrations.Kinds[^1] with { Prepare = prepare };
+        }
+
         public void AddEngine(ITransferEngine engine)
         {
             ArgumentNullException.ThrowIfNull(engine);

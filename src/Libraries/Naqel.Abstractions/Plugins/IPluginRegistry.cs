@@ -29,6 +29,21 @@ public interface IPluginRegistry
     void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create);
 
     /// <summary>
+    /// Adds a kind of storage as <see cref="AddStorageKind(string, string, IReadOnlyList{SettingDefinition}, Func{IReadOnlyDictionary{string, string}, IStorage})"/>
+    /// does, whose settings are made ready before a location is added or changed, such as with a server's host key
+    /// learned on first use.
+    /// </summary>
+    /// <param name="kind">The kind's stable name, such as <c>sftp</c></param>
+    /// <param name="title">The kind's name, to show</param>
+    /// <param name="settings">What a location of this kind needs to be set up</param>
+    /// <param name="create">Makes a storage from a location's values for <paramref name="settings"/></param>
+    /// <param name="prepare">The location's values as they're kept, from those given, checked and with their defaults;
+    /// only <paramref name="settings"/>' are kept. It throws <see cref="ArgumentException"/> where the location can't be,
+    /// saying why.</param>
+    void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create,
+        Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyDictionary<string, string>>> prepare);
+
+    /// <summary>
     /// Adds an engine, for protocols such as BitTorrent. Engines are offered new jobs before Naqel's own.
     /// </summary>
     void AddEngine(ITransferEngine engine);

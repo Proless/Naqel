@@ -36,6 +36,12 @@ public sealed record SettingDefinition(string Key, string Title, SettingKind Kin
     public bool Required { get; init; }
 
     /// <summary>
+    /// Whether a <see cref="SettingKind.Text"/> or <see cref="SettingKind.Secret"/> value has several lines, such as a
+    /// private key; the UIs give it a field of several lines.
+    /// </summary>
+    public bool Multiline { get; init; }
+
+    /// <summary>
     /// The key of the group it's shown in (<see cref="SettingGroup.Key"/>, added with
     /// <see cref="IPluginRegistry.AddSettingGroup"/>), or <c>null</c> for none. Only for a plugin's own settings.
     /// </summary>

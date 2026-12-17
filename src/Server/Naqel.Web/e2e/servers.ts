@@ -9,13 +9,17 @@ export const servers = {
   // A server without a password, whose plugins only the plugin tests change
   plugins: process.env.NAQEL_PLUGINS ?? 'http://localhost:8084',
   password: process.env.NAQEL_PASSWORD ?? 'e2e-password',
+  // An SSH server with SFTP, its user me signing in with the password secret or this private key, its host key's fingerprint this
+  sftp: process.env.NAQEL_SFTP ?? 'localhost',
+  sftpKey: process.env.NAQEL_SFTP_KEY ?? '',
+  sftpHostKey: process.env.NAQEL_SFTP_HOST_KEY ?? '',
   // Folders in the open server's container: one with a file in it, and one to save to
   input: '/e2e/in',
   output: '/e2e/out',
 }
 
 /** Where screenshots for people to look at go, as well as the failures'. */
-/** The plugins that come with Naqel with a page of their own in Settings, by name: all but WebDAV, which has nothing to set. */
+/** The plugins that come with Naqel with a page of their own in Settings, by name: all but WebDAV and SFTP, which have nothing to set. */
 export const pluginPages = ['BitTorrent', 'Gotify', 'HTTP', 'ntfy', 'Webhook']
 
 export const screenshots = `${process.env.NAQEL_RESULTS ?? 'test-results'}/screenshots`

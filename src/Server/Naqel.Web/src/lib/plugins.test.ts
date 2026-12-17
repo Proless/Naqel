@@ -94,7 +94,7 @@ describe('what the catalog is searched for, for a link nothing handles', () => {
 })
 
 describe('what an entry of a plugin shows under its name', () => {
-  const setting = (key: string, kind: 'Text' | 'Secret') => ({ key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, shownWhen: null, required: false, group: null })
+  const setting = (key: string, kind: 'Text' | 'Secret') => ({ key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, shownWhen: null, required: false, multiline: false, group: null })
   const webhook: EntryKind = { kind: 'webhook', title: 'Webhook', description: null, settings: [setting('url', 'Text'), setting('token', 'Secret')] }
   const entry = (settings: Record<string, string>) => ({ id: 'e1', kind: 'webhook', name: 'Home', settings, secrets: [] })
 

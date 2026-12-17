@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http` and `Naqel.WebDav` are released together and share one version; `Naqel.Abstractions` has its own, the plugin contracts' version.
+All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.WebDav` and `Naqel.Sftp` are released together and share one version; `Naqel.Abstractions` has its own, the plugin contracts' version.
 
 ## Naqel.Abstractions 1.1.0-preview - unreleased
 
@@ -14,9 +14,15 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http` and `Naqel
 - `IPluginRegistry.AddSettings(settings, check)`: the plugin's check sees all its settings as they would be, saved or not, and refuses, saying why in Naqel's language, a change that doesn't fit together, such as a server's address and a port it can't use; Naqel saves the changes made together only once it agrees, all or none.
 - Actions: `IPluginRegistry.AddAction(PluginAction, run)`, something the user has a plugin do from its settings, such as sending a test notification: a button with the plugin's settings, in a group's section, or with a kind of entry's, run with the values typed, saved or not, a kept secret counting where none is typed, and answering what happened in Naqel's language, or throwing why it failed. Translated as `actions.<key>.title` and `.description`, or `entryKinds.<kind>.actions.<key>.…`.
 - `IStorageSpace`, a storage that can say how much room it has (`GetSpaceAsync`, a `StorageSpace` with the bytes available and, where it says, its total), such as a disk's free space or a server's quota.
+- `SettingDefinition.Multiline`, for text or a secret of several lines, such as a private key, which the UIs give a field of several lines.
+- `IPluginRegistry.AddStorageKind` with `prepare`: a kind of storage makes a location's settings ready before it's added or changed, such as with an SFTP server's host key learned on first use, or refuses them, saying why.
 - Additions only: a plugin built against 1.0 runs as before.
 
-## Naqel.Core, Naqel.Http and Naqel.WebDav 0.1.5-preview - unreleased
+## Naqel.Core, Naqel.Http, Naqel.WebDav and Naqel.Sftp 0.1.5-preview - unreleased
+
+### Naqel.Sftp
+
+- A new package: `SftpStorage`, a folder on an SSH server, such as a NAS, a VPS or any Linux machine, as an `IStorage` on SSH.NET: listed depth first in name order, read in resumable, parallel ranges, written in parallel parts into a partial file that takes its name once whole (OpenSSH's `posix-rename`, or deleting the file first where a server lacks it), with the folders on the way made, and deleted and moved on the server (`IStorageDelete`, `IStorageMove`), and the room on the server's disk (`IStorageSpace`, OpenSSH's `statvfs`). `SftpOptions` names the server, the port, the user, a password and/or a private key (OpenSSH or PEM text, with its passphrase), the folder (absolute, or within the user's home folder) and the host key's SHA-256 fingerprint, checked on each connection; without one, the key the server shows is kept in `SftpStorage.HostKeyFingerprint`, for the caller to keep. One connection serves every request, opened again once it breaks and closed when idle. Errors are `TransferException`s of the matching kind: a refused sign-in is `Unauthorized`, another host key `AccessDenied`.
 
 ### Naqel.WebDav
 
@@ -28,7 +34,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http` and `Naqel
 
 ### Naqel.Http
 
-- No changes: released with `Naqel.WebDav` and `Naqel.Core`.
+- No changes: released with `Naqel.WebDav`, `Naqel.Sftp` and `Naqel.Core`.
 
 ## Naqel.Abstractions 1.0.0-preview, Naqel.Core and Naqel.Http 0.1.4-preview - 2026-12-15
 

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Description>SFTP for Naqel: a folder on an SSH server as a storage to list, read, write, delete and move, with resumable, parallel reads and writes, signing in with a password or a private key, and the server's host key checked, on SSH.NET.</Description>
+		<PackageTags>naqel;transfer;download;upload;sftp;ssh;storage</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="Naqel.Core.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Naqel.Core\Naqel.Core.csproj" />
+		<PackageReference Include="SSH.NET" />
+	</ItemGroup>
+
+	<!-- SSH.NET's netstandard2.0 build, which netstandard2.1 uses, has IAsyncEnumerable from this package, which forwards it there -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+		<PackageReference Include="Microsoft.Bcl.AsyncInterfaces" />
+	</ItemGroup>
+
+</Project>
