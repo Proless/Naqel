@@ -123,3 +123,6 @@ Naqel.Storage.IStorageSpace.GetSpaceAsync(System.Threading.CancellationToken can
 Naqel.Storage.StorageSpace.Total.get -> long?
 Naqel.Storage.StorageSpace.Total.init -> void
 Naqel.Storage.StorageSpace.StorageSpace(long Available) -> void
+Naqel.Plugins.SettingDefinition.Multiline.get -> bool
+Naqel.Plugins.SettingDefinition.Multiline.init -> void
+Naqel.Plugins.IPluginRegistry.AddStorageKind(string! kind, string! title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! settings, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, Naqel.Storage.IStorage!>! create, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>! prepare) -> void

@@ -11,6 +11,7 @@ const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefini
   choiceTitles: {},
   shownWhen: null,
   required: false,
+  multiline: false,
   group: null,
   ...more,
 })

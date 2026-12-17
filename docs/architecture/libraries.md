@@ -687,7 +687,9 @@ There's no `ILogger` in the core: it would add a package dependency, which secti
 |---|---|---|
 | `Naqel.Core` | The contracts, the engine, storages (`Naqel.Storage`, with `FileStorage` in `Naqel.Files`), options, errors, checkpoints, checksums, `BandwidthLimiter`, `Naqel.Files` (`FileSource`, `FileTarget`, `FileCheckpointStore`, `FileSourceResolver`, `FileTargetResolver`) and `Naqel.Streams` (`StreamSource`, `StreamTarget`) | none on net8.0; see [7.2](#72-target-frameworks) |
 | `Naqel.Http` | `HttpSource` (GET with ranges, probing, `If-Range`, the name from `Content-Disposition`, the checksum from `Repr-Digest`, `Accept-Encoding: identity` on every request so the bytes are the content's, and an `Unsupported` error for a response encoded anyway), `HttpTarget` (PUT, POST or a multipart form in one request), `HttpTransport` (the `HttpClient`, headers, a request configurator for authentication), and for packages for particular services `HttpSourceOptions`, `BearerTokenHandler`, `ChunkedUploadTarget`, `HttpSourceResolver` and `HttpTargetResolver` | `Naqel` |
-| Later | `Naqel.Tus`, `Naqel.Sftp`, `Naqel.Ftp`, `Naqel.S3`, `Naqel.AzureBlob` | `Naqel.Core` and that protocol's client library |
+| `Naqel.WebDav` | `WebDavStorage`, a folder on a WebDAV server as a storage | `Naqel.Http` |
+| `Naqel.Sftp` | `SftpStorage` and `SftpOptions`, a folder on an SSH server as a storage: one connection shared and closed when idle, writes into a partial file renamed once whole, the host key checked against a fingerprint or learned | `Naqel.Core`, SSH.NET |
+| Later | `Naqel.Tus`, `Naqel.Ftp`, `Naqel.S3`, `Naqel.AzureBlob` | `Naqel.Core` and that protocol's client library |
 
 The core package is `Naqel.Core`, with its contracts in `Naqel.Abstractions`, but the namespace of both is `Naqel`, so code reads `using Naqel;` next to `Naqel.Files` and `Naqel.Http`, the way `Polly.Core` uses `Polly`. The name `Naqel` alone belongs to the manager app built on the libraries, whose namespaces name its parts (`Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client`), so its types never mix with the library's.
 

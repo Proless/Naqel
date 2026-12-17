@@ -10,4 +10,8 @@ namespace Naqel.Manager;
 /// <param name="Title">Its name, to show</param>
 /// <param name="Settings">What a location of this kind needs to be set up</param>
 /// <param name="Create">Makes a storage from a location's values for <paramref name="Settings"/></param>
-public sealed record StorageKind(string Kind, string Title, IReadOnlyList<SettingDefinition> Settings, Func<IReadOnlyDictionary<string, string>, IStorage> Create);
+public sealed record StorageKind(string Kind, string Title, IReadOnlyList<SettingDefinition> Settings, Func<IReadOnlyDictionary<string, string>, IStorage> Create)
+{
+    /// <summary>Makes a location's values ready to keep before it's added or changed, or <c>null</c> where they're kept as given.</summary>
+    public Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<IReadOnlyDictionary<string, string>>>? Prepare { get; init; }
+}

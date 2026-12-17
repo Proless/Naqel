@@ -1,0 +1,40 @@
+{
+  "description": "Ordner auf SSH-Servern, etwa einem NAS, einem VPS oder jedem Linux-Rechner, als Speicherorte, über SFTP.",
+  "storageKinds": {
+    "sftp": {
+      "title": "SFTP",
+      "settings": {
+        "host": {
+          "title": "Server",
+          "description": "Name oder Adresse des Servers, etwa nas.local oder 192.168.1.10."
+        },
+        "port": {
+          "title": "Port"
+        },
+        "user": {
+          "title": "Benutzername"
+        },
+        "password": {
+          "title": "Passwort",
+          "description": "Zum Anmelden mit einem Passwort; leer lassen, um sich mit einem privaten Schlüssel anzumelden."
+        },
+        "privateKey": {
+          "title": "Privater Schlüssel",
+          "description": "Zum Anmelden mit einem Schlüssel: sein Text, etwa der Inhalt von ~/.ssh/id_ed25519, beginnend mit -----BEGIN."
+        },
+        "passphrase": {
+          "title": "Passphrase",
+          "description": "Die Passphrase des privaten Schlüssels, falls er eine hat."
+        },
+        "folder": {
+          "title": "Ordner",
+          "description": "Der Ordner auf dem Server: absolut, etwa /srv/media, oder im Benutzerordner; leer für den Benutzerordner selbst."
+        },
+        "hostKey": {
+          "title": "Hostschlüssel",
+          "description": "Der Fingerabdruck des Hostschlüssels des Servers, wie ssh-keygen -l ihn zeigt, etwa SHA256:uNiVztk…. Bleibt er leer, wird der Schlüssel behalten, den der Server beim Speichern des Orts hat, und ein Server mit einem anderen wird abgewiesen."
+        }
+      }
+    }
+  }
+}

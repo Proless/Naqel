@@ -5,7 +5,7 @@ import PasswordInput from '../access/PasswordInput.vue'
 import type { SettingDraft } from '../../lib/settings'
 
 // A setting a plugin or a kind of storage defines, edited as its kind asks: text, a secret, a whole number, on or off,
-// or one of its choices, by their titles. The error is the form's to show, after the field is left or the form sent.
+// or one of its choices, by their titles; text or a secret of several lines, such as a private key, in a field of several. The error is the form's to show, after the field is left or the form sent.
 const props = defineProps<{ draft: SettingDraft; error?: string | null }>()
 const { t } = useI18n()
 const emit = defineEmits<{ blur: [] }>()
@@ -34,7 +34,21 @@ const placeholder = computed(() =>
     :help="definition.description ?? undefined"
     :error="error ?? undefined"
   >
-    <PasswordInput v-if="definition.kind === 'Secret'" v-model="value" autocomplete="off" :placeholder="placeholder" @blur="emit('blur')" />
+    <UTextarea
+      v-if="definition.multiline && (definition.kind === 'Text' || definition.kind === 'Secret')"
+      v-model="value"
+      dir="auto"
+      autocomplete="off"
+      spellcheck="false"
+      :rows="4"
+      autoresize
+      :maxrows="12"
+      :placeholder="placeholder"
+      class="w-full"
+      :ui="{ base: 'numeric' }"
+      @blur="emit('blur')"
+    />
+    <PasswordInput v-else-if="definition.kind === 'Secret'" v-model="value" autocomplete="off" :placeholder="placeholder" @blur="emit('blur')" />
     <USelect v-else-if="definition.kind === 'Choice'" v-model="value" :items="choices" class="w-full" @blur="emit('blur')" />
     <UInput
       dir="auto"

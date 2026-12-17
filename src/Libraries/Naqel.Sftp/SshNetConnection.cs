@@ -1,0 +1,351 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Renci.SshNet;
+using Renci.SshNet.Common;
+using Renci.SshNet.Sftp;
+
+namespace Naqel.Sftp;
+
+/// <summary>
+/// A connection to an SFTP server through SSH.NET, its errors told as <see cref="TransferException"/>s.
+/// </summary>
+internal sealed class SshNetConnection : ISftpConnection
+{
+    private readonly SftpClient _client;
+
+    private SshNetConnection(SftpClient client) => _client = client;
+
+    public bool IsConnected => _client.IsConnected;
+
+    /// <summary>
+    /// Connects to the server <paramref name="options"/> name, tells <paramref name="hostKey"/> the fingerprint of its
+    /// host key, refuses one that isn't the one expected, and signs in.
+    /// </summary>
+    public static async Task<ISftpConnection> ConnectAsync(SftpOptions options, Action<string> hostKey, CancellationToken cancellationToken)
+    {
+        var methods = new List<AuthenticationMethod>();
+        if (!string.IsNullOrEmpty(options.PrivateKey))
+        {
+            methods.Add(new PrivateKeyAuthenticationMethod(options.User, KeyOf(options)));
+        }
+        if (!string.IsNullOrEmpty(options.Password))
+        {
+            methods.Add(new PasswordAuthenticationMethod(options.User, options.Password));
+            // Some servers ask for the password as a question
+            var interactive = new KeyboardInteractiveAuthenticationMethod(options.User);
+            interactive.AuthenticationPrompt += (_, e) =>
+            {
+                foreach (var prompt in e.Prompts)
+                {
+                    prompt.Response = options.Password;
+                }
+            };
+            methods.Add(interactive);
+        }
+
+        var info = new ConnectionInfo(options.Host, options.Port, options.User, [.. methods]) { Timeout = options.Timeout };
+        var client = new SftpClient(info) { OperationTimeout = options.Timeout };
+        string? refused = null;
+        client.HostKeyReceived += (_, e) =>
+        {
+            var fingerprint = "SHA256:" + SftpOptions.Normalize(e.FingerPrintSHA256);
+            hostKey(fingerprint);
+            e.CanTrust = options.HostKeyFingerprint is not { Length: > 0 } expected || SftpOptions.SameFingerprint(expected, fingerprint);
+            if (!e.CanTrust)
+            {
+                refused = fingerprint;
+            }
+        };
+        try
+        {
+            await client.ConnectAsync(cancellationToken).ConfigureAwait(false);
+            return new SshNetConnection(client);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            client.Dispose();
+            if (refused != null)
+            {
+                throw new TransferException(
+                    $"The server's host key is {refused}, not {options.HostKeyFingerprint} as expected: if the server was set up anew, set the new fingerprint; otherwise someone may be in between",
+                    TransferErrorKind.AccessDenied, side: TransferSide.Unknown, innerException: ex);
+            }
+            throw Map(ex, $"{options.Host}:{options.Port}");
+        }
+    }
+
+    private static PrivateKeyFile KeyOf(SftpOptions options)
+    {
+        try
+        {
+            // Pasted keys may come with Windows line ends or without the last one
+            var text = options.PrivateKey!.Replace("\r\n", "\n").Trim() + "\n";
+            using var key = new MemoryStream(Encoding.UTF8.GetBytes(text));
+            return string.IsNullOrEmpty(options.PrivateKeyPassphrase) ? new PrivateKeyFile(key) : new PrivateKeyFile(key, options.PrivateKeyPassphrase);
+        }
+        catch (Exception ex) when (ex is SshException or ArgumentException or InvalidOperationException or FormatException or NotSupportedException)
+        {
+            throw new ArgumentException($"The private key can't be read: {ex.Message}", nameof(options), ex);
+        }
+    }
+
+    public Task<SftpEntry?> GetAsync(string path, CancellationToken cancellationToken) => RunAsync(path, async () =>
+    {
+        try
+        {
+            var attributes = await _client.GetAttributesAsync(path, cancellationToken).ConfigureAwait(false);
+            return (SftpEntry?)EntryOf(NameOf(path), attributes);
+        }
+        catch (SftpPathNotFoundException)
+        {
+            return null;
+        }
+    });
+
+    public Task<IReadOnlyList<SftpEntry>> ListAsync(string path, CancellationToken cancellationToken) => RunAsync(path, async () =>
+    {
+        var entries = new List<SftpEntry>();
+        await foreach (var file in _client.ListDirectoryAsync(path, cancellationToken).ConfigureAwait(false))
+        {
+            if (file.Name is "." or "..")
+            {
+                continue;
+            }
+            // A link is what it points to; one that points nowhere isn't listed
+            if (file.IsSymbolicLink)
+            {
+                try
+                {
+                    var target = await _client.GetAttributesAsync(file.FullName, cancellationToken).ConfigureAwait(false);
+                    entries.Add(EntryOf(file.Name, target));
+                }
+                catch (SftpPathNotFoundException)
+                {
+                }
+                continue;
+            }
+            entries.Add(EntryOf(file.Name, file.Attributes));
+        }
+        return (IReadOnlyList<SftpEntry>)entries;
+    });
+
+    public Task<Stream> OpenReadAsync(string path, long offset, CancellationToken cancellationToken) => RunAsync(path, async () =>
+    {
+        var stream = await _client.OpenAsync(path, FileMode.Open, FileAccess.Read, cancellationToken).ConfigureAwait(false);
+        stream.Seek(offset, SeekOrigin.Begin);
+        return (Stream)new MappedStream(stream, path);
+    });
+
+    public Task<Stream> OpenWriteAsync(string path, bool create, long offset, CancellationToken cancellationToken) => RunAsync(path, async () =>
+    {
+        var stream = await _client.OpenAsync(path, create ? FileMode.Create : FileMode.Open, FileAccess.Write, cancellationToken).ConfigureAwait(false);
+        stream.Seek(offset, SeekOrigin.Begin);
+        return (Stream)new MappedStream(stream, path);
+    });
+
+    public Task CreateFolderAsync(string path, CancellationToken cancellationToken) =>
+        RunAsync(path, async () =>
+        {
+            await _client.CreateDirectoryAsync(path, cancellationToken).ConfigureAwait(false);
+            return true;
+        });
+
+    public Task DeleteFileAsync(string path, CancellationToken cancellationToken) =>
+        RunAsync(path, async () =>
+        {
+            await _client.DeleteFileAsync(path, cancellationToken).ConfigureAwait(false);
+            return true;
+        });
+
+    public Task DeleteFolderAsync(string path, CancellationToken cancellationToken) =>
+        RunAsync(path, async () =>
+        {
+            await _client.DeleteDirectoryAsync(path, cancellationToken).ConfigureAwait(false);
+            return true;
+        });
+
+    public Task<(long Available, long Total)?> GetSpaceAsync(string path, CancellationToken cancellationToken) => RunAsync(path, async () =>
+    {
+        try
+        {
+            var status = await _client.GetStatusAsync(path, cancellationToken).ConfigureAwait(false);
+            // Counted in fragments, the file system's smallest unit
+            return ((long Available, long Total)?)((long)status.AvailableBlocks * (long)status.BlockSize, (long)status.TotalBlocks * (long)status.BlockSize);
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    });
+
+    public Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken) => RunAsync(from, async () =>
+    {
+        if (!replace)
+        {
+            await _client.RenameFileAsync(from, to, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        // OpenSSH's rename that replaces, at once; a server without it throws NotSupportedException
+        _client.RenameFile(from, to, isPosix: true);
+        return true;
+    });
+
+    public void Dispose() => _client.Dispose();
+
+    private static SftpEntry EntryOf(string name, SftpFileAttributes attributes) =>
+        new(name, attributes.IsDirectory, attributes.Size, new DateTimeOffset(DateTime.SpecifyKind(attributes.LastWriteTimeUtc, DateTimeKind.Utc)));
+
+    private static string NameOf(string path) => path.Substring(path.LastIndexOf('/') + 1);
+
+    private static async Task<T> RunAsync<T>(string path, Func<Task<T>> operation)
+    {
+        try
+        {
+            return await operation().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
+        {
+            throw Map(ex, path);
+        }
+    }
+
+    /// <summary>
+    /// What went wrong, as the engine understands it: what can be tried again, and what can't.
+    /// </summary>
+    internal static Exception Map(Exception error, string what) => error switch
+    {
+        SftpPathNotFoundException => new TransferException($"'{what}' isn't there", TransferErrorKind.NotFound, innerException: error),
+        SftpPermissionDeniedException => new TransferException($"The server doesn't allow this on '{what}'", TransferErrorKind.AccessDenied, innerException: error),
+        SshAuthenticationException => new TransferException("The server refused the user name, password or key", TransferErrorKind.Unauthorized, innerException: error),
+        SshOperationTimeoutException or TimeoutException => new TransferException($"The server didn't answer in time ({what})", TransferErrorKind.Timeout, isTransient: true, innerException: error),
+        SshConnectionException or SocketException or IOException or ObjectDisposedException =>
+            new TransferException($"The connection to the server failed: {error.Message}", TransferErrorKind.Network, isTransient: true, innerException: error),
+        SftpException or SshException => new TransferException($"The server refused it ({what}): {error.Message}", TransferErrorKind.Protocol, innerException: error),
+        _ => error
+    };
+
+    /// <summary>
+    /// A file open on the server, its errors told as <see cref="TransferException"/>s.
+    /// </summary>
+    private sealed class MappedStream(SftpFileStream inner, string path) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+
+        public override bool CanSeek => inner.CanSeek;
+
+        public override bool CanWrite => inner.CanWrite;
+
+        public override long Length => Run(() => inner.Length);
+
+        public override long Position
+        {
+            get => inner.Position;
+            set => inner.Position = value;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Run(() => inner.Read(buffer, offset, count));
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            Stream.ValidateBufferArguments(buffer, offset, count);
+            return ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+        }
+
+#if NETSTANDARD2_0
+        // netstandard2.0's Stream has no Memory overloads; the array overloads call these
+        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+#else
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+#endif
+        {
+            try
+            {
+                return await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
+            {
+                throw Map(ex, path);
+            }
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => Run(() =>
+        {
+            inner.Write(buffer, offset, count);
+            return true;
+        });
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            Stream.ValidateBufferArguments(buffer, offset, count);
+            return WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+        }
+
+#if NETSTANDARD2_0
+        public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+#else
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+#endif
+        {
+            try
+            {
+                await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
+            {
+                throw Map(ex, path);
+            }
+        }
+
+        public override void Flush() => Run(() =>
+        {
+            inner.Flush();
+            return true;
+        });
+
+        public override async Task FlushAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await inner.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
+            {
+                throw Map(ex, path);
+            }
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => Run(() => inner.Seek(offset, origin));
+
+        public override void SetLength(long value) => Run(() =>
+        {
+            inner.SetLength(value);
+            return true;
+        });
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        private T Run<T>(Func<T> operation)
+        {
+            try
+            {
+                return operation();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
+            {
+                throw Map(ex, path);
+            }
+        }
+    }
+}

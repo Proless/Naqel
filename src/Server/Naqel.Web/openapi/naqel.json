@@ -2933,6 +2933,10 @@
             "type": "boolean",
             "description": "Whether it needs a value before it's used, such as a location's folder."
           },
+          "multiline": {
+            "type": "boolean",
+            "description": "Whether a SettingKind.Text or SettingKind.Secret value has several lines, such as a\nprivate key; the UIs give it a field of several lines."
+          },
           "group": {
             "type": [
               "null",

@@ -1,0 +1,379 @@
+using Naqel.Sftp;
+
+namespace Naqel.Core.Tests.Fakes;
+
+/// <summary>
+/// An SFTP server in memory, below <see cref="SftpStorage"/>'s connection: folders and files by their paths on the
+/// server, a home folder that relative paths start from, a user with a password or a key, a host key, and connections
+/// that can be broken, as the real one tells it, with <see cref="TransferException"/>s.
+/// </summary>
+public sealed class FakeSftpServer
+{
+    public const string Home = "/home/me";
+    public const string HostKey = "SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s";
+
+    private readonly object _lock = new();
+    private readonly Dictionary<string, Node> _nodes = new(StringComparer.Ordinal) { ["/"] = Node.Folder(), ["/home"] = Node.Folder(), [Home] = Node.Folder() };
+    private readonly List<Connection> _connections = [];
+
+    public string User { get; init; } = "me";
+
+    public string Password { get; init; } = "secret";
+
+    public string? Key { get; init; }
+
+    /// <summary>The host key's fingerprint the server shows.</summary>
+    public string Fingerprint { get; set; } = HostKey;
+
+    /// <summary>Whether the server speaks OpenSSH's rename that replaces a file.</summary>
+    public bool PosixRename { get; init; } = true;
+
+    /// <summary>The room on its disk, or <c>null</c> for a server without OpenSSH's <c>statvfs</c>.</summary>
+    public (long Available, long Total)? Space { get; set; } = (5_000, 8_000);
+
+    /// <summary>The paths it was asked how much room there is at.</summary>
+    public List<string> SpaceAsked { get; } = [];
+
+    /// <summary>How many times it was connected to.</summary>
+    public int Connects { get; private set; }
+
+    /// <summary>The connections open now.</summary>
+    public int Open
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _connections.Count(connection => connection.IsConnected);
+            }
+        }
+    }
+
+    /// <summary>Makes the next writes fail after this many bytes, as a connection that breaks.</summary>
+    public long? BreakWritesAfter { get; set; }
+
+    /// <summary>The connect function <see cref="SftpStorage"/> takes.</summary>
+    internal async Task<ISftpConnection> ConnectAsync(SftpOptions options, Action<string> hostKey, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        cancellationToken.ThrowIfCancellationRequested();
+        hostKey(Fingerprint);
+        if (options.HostKeyFingerprint is { Length: > 0 } expected && !SftpOptions.SameFingerprint(expected, Fingerprint))
+        {
+            throw new TransferException($"The server's host key is {Fingerprint}, not {expected} as expected", TransferErrorKind.AccessDenied);
+        }
+        var signedIn = options.User == User &&
+            ((options.Password != null && options.Password == Password) || (Key != null && options.PrivateKey == Key));
+        if (!signedIn)
+        {
+            throw new TransferException("The server refused the user name, password or key", TransferErrorKind.Unauthorized);
+        }
+        var connection = new Connection(this);
+        lock (_lock)
+        {
+            Connects++;
+            _connections.Add(connection);
+        }
+        return connection;
+    }
+
+    /// <summary>Breaks every open connection, as a network that went away.</summary>
+    public void Disconnect()
+    {
+        lock (_lock)
+        {
+            foreach (var connection in _connections)
+            {
+                connection.IsConnected = false;
+            }
+        }
+    }
+
+    public void AddFile(string path, byte[] content, DateTimeOffset? modified = null)
+    {
+        lock (_lock)
+        {
+            var full = Full(path);
+            AddFolders(Parent(full));
+            _nodes[full] = Node.File(content, modified ?? DateTimeOffset.UtcNow);
+        }
+    }
+
+    public void AddFolder(string path)
+    {
+        lock (_lock)
+        {
+            AddFolders(Full(path));
+        }
+    }
+
+    public byte[]? FileAt(string path)
+    {
+        lock (_lock)
+        {
+            return _nodes.TryGetValue(Full(path), out var node) && !node.IsFolder ? node.Content.ToArray() : null;
+        }
+    }
+
+    public bool Exists(string path)
+    {
+        lock (_lock)
+        {
+            return _nodes.ContainsKey(Full(path));
+        }
+    }
+
+    /// <summary>Every path under <paramref name="folder"/>, in order.</summary>
+    public List<string> PathsUnder(string folder)
+    {
+        var prefix = Full(folder).TrimEnd('/') + "/";
+        lock (_lock)
+        {
+            return [.. _nodes.Keys.Where(path => path.StartsWith(prefix, StringComparison.Ordinal)).Select(path => path.Substring(prefix.Length)).OrderBy(path => path, StringComparer.Ordinal)];
+        }
+    }
+
+    private void AddFolders(string full)
+    {
+        if (full == "/")
+        {
+            return;
+        }
+        AddFolders(Parent(full));
+        if (!_nodes.ContainsKey(full))
+        {
+            _nodes[full] = Node.Folder();
+        }
+    }
+
+    private static string Full(string path) => path == "." ? Home : path.StartsWith("/", StringComparison.Ordinal) ? path : Home + "/" + path;
+
+    private static string Parent(string full)
+    {
+        var slash = full.LastIndexOf('/');
+        return slash <= 0 ? "/" : full.Substring(0, slash);
+    }
+
+    private sealed class Node
+    {
+        public bool IsFolder { get; private init; }
+
+        public MemoryStream Content { get; } = new();
+
+        public DateTimeOffset Modified { get; set; }
+
+        public static Node Folder() => new() { IsFolder = true, Modified = DateTimeOffset.UtcNow };
+
+        public static Node File(byte[] content, DateTimeOffset modified)
+        {
+            var node = new Node { Modified = modified };
+            node.Content.Write(content, 0, content.Length);
+            return node;
+        }
+    }
+
+    private sealed class Connection(FakeSftpServer server) : ISftpConnection
+    {
+        public bool IsConnected { get; set; } = true;
+
+        public Task<SftpEntry?> GetAsync(string path, CancellationToken cancellationToken) => Run(() =>
+        {
+            var full = Full(path);
+            return server._nodes.TryGetValue(full, out var node) ? EntryOf(full, node) : null;
+        });
+
+        public Task<IReadOnlyList<SftpEntry>> ListAsync(string path, CancellationToken cancellationToken) => Run(() =>
+        {
+            var full = Full(path);
+            if (!server._nodes.TryGetValue(full, out var folder) || !folder.IsFolder)
+            {
+                throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+            }
+            return (IReadOnlyList<SftpEntry>)[.. server._nodes.Where(pair => pair.Key != "/" && Parent(pair.Key) == full).Select(pair => EntryOf(pair.Key, pair.Value))];
+        });
+
+        public Task<Stream> OpenReadAsync(string path, long offset, CancellationToken cancellationToken) => Run(() =>
+        {
+            var node = FileNode(path);
+            var copy = new MemoryStream(node.Content.ToArray()) { Position = offset };
+            return (Stream)copy;
+        });
+
+        public Task<Stream> OpenWriteAsync(string path, bool create, long offset, CancellationToken cancellationToken) => Run(() =>
+        {
+            var full = Full(path);
+            if (create)
+            {
+                if (!server._nodes.TryGetValue(Parent(full), out var parent) || !parent.IsFolder)
+                {
+                    throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+                }
+                server._nodes[full] = Node.File([], DateTimeOffset.UtcNow);
+            }
+            return (Stream)new FileWriter(server, this, FileNode(path), offset);
+        });
+
+        public Task<(long Available, long Total)?> GetSpaceAsync(string path, CancellationToken cancellationToken) => Run(() =>
+        {
+            var full = Full(path);
+            if (!server._nodes.ContainsKey(full))
+            {
+                throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+            }
+            server.SpaceAsked.Add(full);
+            return server.Space;
+        });
+
+        public Task CreateFolderAsync(string path, CancellationToken cancellationToken) => Run(() =>
+        {
+            var full = Full(path);
+            if (server._nodes.ContainsKey(full) || !server._nodes.TryGetValue(Parent(full), out var parent) || !parent.IsFolder)
+            {
+                throw new TransferException($"The server refused it ({path})", TransferErrorKind.Protocol);
+            }
+            server._nodes[full] = Node.Folder();
+            return true;
+        });
+
+        public Task DeleteFileAsync(string path, CancellationToken cancellationToken) => Run(() =>
+        {
+            FileNode(path);
+            server._nodes.Remove(Full(path));
+            return true;
+        });
+
+        public Task DeleteFolderAsync(string path, CancellationToken cancellationToken) => Run(() =>
+        {
+            var full = Full(path);
+            if (!server._nodes.TryGetValue(full, out var node) || !node.IsFolder)
+            {
+                throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+            }
+            if (server._nodes.Keys.Any(key => key != full && key.StartsWith(full + "/", StringComparison.Ordinal)))
+            {
+                throw new TransferException($"The server refused it ({path}): the folder isn't empty", TransferErrorKind.Protocol);
+            }
+            server._nodes.Remove(full);
+            return true;
+        });
+
+        public Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken) => Run(() =>
+        {
+            var (source, target) = (Full(from), Full(to));
+            if (!server._nodes.ContainsKey(source))
+            {
+                throw new TransferException($"'{from}' isn't there", TransferErrorKind.NotFound);
+            }
+            if (replace && !server.PosixRename)
+            {
+                throw new NotSupportedException("The server has no posix-rename");
+            }
+            if (server._nodes.ContainsKey(target) && !replace)
+            {
+                throw new TransferException($"The server refused it ({from})", TransferErrorKind.Protocol);
+            }
+            foreach (var key in server._nodes.Keys.Where(key => key == source || key.StartsWith(source + "/", StringComparison.Ordinal)).ToList())
+            {
+                var node = server._nodes[key];
+                server._nodes.Remove(key);
+                server._nodes[target + key.Substring(source.Length)] = node;
+            }
+            return true;
+        });
+
+        public void Dispose() => IsConnected = false;
+
+        private Node FileNode(string path) =>
+            server._nodes.TryGetValue(Full(path), out var node) && !node.IsFolder
+                ? node
+                : throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+
+        private static SftpEntry EntryOf(string full, Node node) =>
+            new(full == "/" ? "/" : full.Substring(full.LastIndexOf('/') + 1), node.IsFolder, node.IsFolder ? 0 : node.Content.Length, node.Modified);
+
+        private Task<T> Run<T>(Func<T> operation)
+        {
+            lock (server._lock)
+            {
+                if (!IsConnected)
+                {
+                    return Task.FromException<T>(new TransferException("The connection to the server failed", TransferErrorKind.Network, isTransient: true));
+                }
+                try
+                {
+                    return Task.FromResult(operation());
+                }
+                catch (Exception ex) when (ex is TransferException or NotSupportedException)
+                {
+                    return Task.FromException<T>(ex);
+                }
+            }
+        }
+    }
+
+    // Writes into a file at its own position, as a handle on the server does
+    private sealed class FileWriter(FakeSftpServer server, Connection connection, Node node, long position) : Stream
+    {
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => position;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            lock (server._lock)
+            {
+                if (!connection.IsConnected)
+                {
+                    throw new TransferException("The connection to the server failed", TransferErrorKind.Network, isTransient: true);
+                }
+                if (server.BreakWritesAfter is long left)
+                {
+                    if (left < count)
+                    {
+                        count = (int)left;
+                        server.BreakWritesAfter = null;
+                        WriteAt(buffer, offset, count);
+                        server.Disconnect();
+                        throw new TransferException("The connection to the server failed", TransferErrorKind.Network, isTransient: true);
+                    }
+                    server.BreakWritesAfter = left - count;
+                }
+                WriteAt(buffer, offset, count);
+            }
+        }
+
+        private void WriteAt(byte[] buffer, int offset, int count)
+        {
+            node.Content.Position = position;
+            node.Content.Write(buffer, offset, count);
+            node.Modified = DateTimeOffset.UtcNow;
+            position += count;
+        }
+
+        public override void SetLength(long value)
+        {
+            lock (server._lock)
+            {
+                node.Content.SetLength(value);
+            }
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    }
+}

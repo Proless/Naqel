@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Naqel.Sftp;
+
+/// <summary>
+/// An open connection to an SFTP server, in what <see cref="SftpStorage"/> asks of it, with the server's paths as they
+/// are on the server. Its errors are <see cref="TransferException"/>s of the matching kind; <see cref="SshNetConnection"/>
+/// is the real one, and the tests have one in memory.
+/// </summary>
+internal interface ISftpConnection : IDisposable
+{
+    /// <summary>Whether it's still open.</summary>
+    bool IsConnected { get; }
+
+    /// <summary>The file or folder at <paramref name="path"/>, following links, or <c>null</c> when there's none.</summary>
+    Task<SftpEntry?> GetAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>What's in the folder <paramref name="path"/>, following links, without <c>.</c> and <c>..</c>.</summary>
+    Task<IReadOnlyList<SftpEntry>> ListAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>The file at <paramref name="path"/>, open for reading from <paramref name="offset"/>.</summary>
+    Task<Stream> OpenReadAsync(string path, long offset, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The file at <paramref name="path"/>, open for writing at <paramref name="offset"/>: made anew, empty, when
+    /// <paramref name="create"/>; otherwise as it is.
+    /// </summary>
+    Task<Stream> OpenWriteAsync(string path, bool create, long offset, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The room on the file system <paramref name="path"/> is on, in bytes, or <c>null</c> where the server can't say
+    /// (OpenSSH's <c>statvfs</c>).
+    /// </summary>
+    Task<(long Available, long Total)?> GetSpaceAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>Makes the folder <paramref name="path"/>, whose parent is there.</summary>
+    Task CreateFolderAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the file at <paramref name="path"/>.</summary>
+    Task DeleteFileAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the empty folder at <paramref name="path"/>.</summary>
+    Task DeleteFolderAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Renames <paramref name="from"/> to <paramref name="to"/>; with <paramref name="replace"/>, over a file that's
+    /// there, at once, which throws <see cref="NotSupportedException"/> where the server can't (OpenSSH's
+    /// <c>posix-rename</c>).
+    /// </summary>
+    Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// A file or folder on the server.
+/// </summary>
+/// <param name="Name">Its name</param>
+/// <param name="IsFolder">Whether it's a folder</param>
+/// <param name="Size">A file's length in bytes</param>
+/// <param name="Modified">When it last changed</param>
+internal sealed record SftpEntry(string Name, bool IsFolder, long Size, DateTimeOffset Modified);

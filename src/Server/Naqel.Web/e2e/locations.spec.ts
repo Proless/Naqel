@@ -154,3 +154,58 @@ test('a WebDAV location is added with its URL, user name and password, which is 
   expect(JSON.stringify(added)).not.toContain('a secret')
   await request.delete('/api/v1/locations/cloud')
 })
+
+test('an SFTP location is added with a password, its host key learned, then signs in with a key and refuses another host key', async ({ page, request }) => {
+  await request.delete('/api/v1/locations/nas')
+  await page.goto('/locations')
+  await page.getByRole('button', { name: 'New location' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New location' })
+  await dialog.getByRole('combobox').click()
+  await page.getByRole('option', { name: 'SFTP' }).click()
+  await dialog.getByLabel('Name', { exact: true }).fill('nas')
+  await dialog.getByLabel('Server', { exact: true }).fill(servers.sftp)
+  await dialog.getByLabel('User name', { exact: true }).fill('me')
+  await dialog.getByLabel('Password', { exact: true }).fill('secret')
+  await dialog.getByLabel('Folder', { exact: true }).fill('upload')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-sftp-location.png` })
+  await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  // Its host key was learned as it was added, and it works, saying how much room the server has
+  const nas = page.getByTestId('locations').locator('[data-location="nas"]')
+  await expect(nas).toContainText(servers.sftpHostKey)
+  await expect(nas.getByTestId('location-space')).toHaveText(/ free of /)
+  await nas.getByRole('button', { name: 'More for nas' }).click()
+  await page.getByRole('menuitem', { name: 'Test' }).click()
+  await expect(toast(page, 'nas works')).toBeVisible()
+  await expect(toastDescription(page, 'Naqel listed its folder, wrote a file there and deleted it again.')).toBeVisible()
+
+  // The key, pasted into its field of several lines, signs in without the password
+  await nas.getByRole('button', { name: 'More for nas' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  const editing = page.getByRole('dialog', { name: 'Edit nas' })
+  const key = editing.getByLabel('Private key', { exact: true })
+  await expect(key).toHaveJSProperty('tagName', 'TEXTAREA')
+  await key.fill(servers.sftpKey)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/edit-sftp-location.png` })
+  await editing.getByRole('button', { name: 'Save' }).click()
+  await expect(editing).toHaveCount(0)
+  // Every setting but the secrets kept is sent; the password, sent empty, is gone
+  const settings = { host: servers.sftp, user: 'me', folder: 'upload', hostKey: servers.sftpHostKey }
+  const keyOnly = await request.put('/api/v1/locations/nas', { data: { mode: 'Overwrite', settings: { ...settings, password: '' } } })
+  expect(keyOnly.ok()).toBe(true)
+  expect((await keyOnly.json()).secrets).toEqual(['privateKey'])
+  const tried = await request.post('/api/v1/locations/nas/test')
+  expect(await tried.json()).toEqual({ written: true })
+
+  // A server with another host key is refused
+  const other = await request.put('/api/v1/locations/nas', { data: { mode: 'Overwrite', settings: { ...settings, hostKey: 'SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' } } })
+  expect(other.ok()).toBe(true)
+  await nas.getByRole('button', { name: 'More for nas' }).click()
+  await page.getByRole('menuitem', { name: 'Test' }).click()
+  await expect(toast(page, "nas doesn't work")).toBeVisible()
+  await expect(toastDescription(page, `The server's host key is ${servers.sftpHostKey}`)).toBeVisible()
+  await request.delete('/api/v1/locations/nas')
+})

@@ -30,7 +30,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
         var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
             ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
-        var stored = Stored(request.Name, kind, request.Mode, request.Settings, kept: null);
+        var stored = await StoredAsync(request.Name, kind, request.Mode, request.Settings, kept: null, cancellationToken).ConfigureAwait(false);
         app.StorageLocations.Add(request.Name, Create(kind, stored), request.Mode);
         try
         {
@@ -53,7 +53,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var known = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
         var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == known.Stored.Kind)
             ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", known.Problem));
-        var stored = Stored(name, kind, request.Mode, request.Settings, kept: known.Stored.Secrets);
+        var stored = await StoredAsync(name, kind, request.Mode, request.Settings, kept: known.Stored.Secrets, cancellationToken).ConfigureAwait(false);
         var storage = Create(kind, stored);
         await app.Database.SaveLocationAsync(stored, cancellationToken).ConfigureAwait(false);
         app.StorageLocations.Set(name, storage, stored.Mode);
@@ -63,9 +63,10 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         return ToInfo(entry);
     }, cancellationToken);
 
-    // A location as it's kept from what the user gave, checked, with the defaults; a secret not given keeps its value,
-    // and one given as empty, as any other value, is none
-    private static StoredLocation Stored(string name, StorageKind kind, WriteMode mode, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept)
+    // A location as it's kept from what the user gave, checked, with the defaults, and made ready by its kind; a secret
+    // not given keeps its value, and one given as empty, as any other value, is none
+    private static async Task<StoredLocation> StoredAsync(string name, StorageKind kind, WriteMode mode, IReadOnlyDictionary<string, string> given,
+        IReadOnlyDictionary<string, string>? kept, CancellationToken cancellationToken, bool prepare = true)
     {
         ArgumentNullException.ThrowIfNull(given);
         var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
@@ -82,7 +83,19 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             }
         }
         SettingRules.CheckAll(kind.Settings, values);
-        var settings = SettingValues.Resolve(kind.Settings, values);
+        IReadOnlyDictionary<string, string> settings = SettingValues.Resolve(kind.Settings, values);
+        if (prepare && kind.Prepare != null)
+        {
+            try
+            {
+                var prepared = await kind.Prepare(settings, cancellationToken).ConfigureAwait(false);
+                settings = prepared.Where(setting => kind.Settings.Any(definition => definition.Key == setting.Key)).ToDictionary(StringComparer.Ordinal);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw Errors.Invalid("locations.storageFailed", ("reason", ex.Message));
+            }
+        }
         return new StoredLocation(name, kind.Kind)
         {
             Mode = mode,
@@ -121,7 +134,8 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         {
             kept = (app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name))).Stored.Secrets;
         }
-        var storage = Create(kind, Stored(request.Name ?? "", kind, WriteMode.Overwrite, request.Settings, kept));
+        // As it's typed, not made ready, which a storage that can be tried doesn't need
+        var storage = Create(kind, await StoredAsync(request.Name ?? "", kind, WriteMode.Overwrite, request.Settings, kept, cancellationToken, prepare: false).ConfigureAwait(false));
         try
         {
             return await TryAsync(storage, cancellationToken).ConfigureAwait(false);

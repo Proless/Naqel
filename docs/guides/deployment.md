@@ -22,7 +22,7 @@ Then open `http://<host>:8080`.
 
 1. **The password:** without one, anyone who can reach the server can use it, and the web UI warns about it. Set `NAQEL_PASSWORD` for the password the server starts with, or leave it out and set one in the web UI (the banner, or *Access*) or through the API (`PUT /api/v1/auth/password`). Either way it can be changed or removed there later; the server takes `NAQEL_PASSWORD` again only when it changes, so a restart with the same value keeps a password changed in the web UI.
 2. **Where downloads go:** the server saves only to its storage locations. The first start makes `/downloads` the `downloads` location and the default, so mount the folder for downloads there (`NAQEL_DEFAULTLOCATION` names another, or set it empty for none). Mount any other folders it may use and add each as a location in the web UI's *Locations*, a folder with its path inside the container, or through the API as below.
-3. **Plugins:** the ones that come with Naqel, HTTP, BitTorrent, WebDAV, ntfy, Gotify and Webhook, are installed on the first start and loaded at once. *Plugins* turns them off, removes them and installs more; a plugin removed there can be installed again from the catalog, whose first source is the image's `/app/plugins`.
+3. **Plugins:** the ones that come with Naqel, HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify and Webhook, are installed on the first start and loaded at once. *Plugins* turns them off, removes them and installs more; a plugin removed there can be installed again from the catalog, whose first source is the image's `/app/plugins`.
 
 ```bash
 curl -X POST localhost:8080/api/v1/locations -H 'content-type: application/json' -H 'authorization: Bearer naqel_…' \

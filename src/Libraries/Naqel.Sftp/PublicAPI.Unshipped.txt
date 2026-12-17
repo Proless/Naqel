@@ -1,0 +1,36 @@
+#nullable enable
+Naqel.Sftp.SftpStorage
+Naqel.Sftp.SftpOptions
+Naqel.Sftp.SftpOptions.SftpOptions(string! host, string! user) -> void
+Naqel.Sftp.SftpOptions.Host.get -> string!
+Naqel.Sftp.SftpOptions.Port.get -> int
+Naqel.Sftp.SftpOptions.Port.init -> void
+Naqel.Sftp.SftpOptions.User.get -> string!
+Naqel.Sftp.SftpOptions.Password.get -> string?
+Naqel.Sftp.SftpOptions.Password.init -> void
+Naqel.Sftp.SftpOptions.PrivateKey.get -> string?
+Naqel.Sftp.SftpOptions.PrivateKey.init -> void
+Naqel.Sftp.SftpOptions.PrivateKeyPassphrase.get -> string?
+Naqel.Sftp.SftpOptions.PrivateKeyPassphrase.init -> void
+Naqel.Sftp.SftpOptions.HostKeyFingerprint.get -> string?
+Naqel.Sftp.SftpOptions.HostKeyFingerprint.init -> void
+Naqel.Sftp.SftpOptions.Folder.get -> string!
+Naqel.Sftp.SftpOptions.Folder.init -> void
+Naqel.Sftp.SftpOptions.Timeout.get -> System.TimeSpan
+Naqel.Sftp.SftpOptions.Timeout.init -> void
+Naqel.Sftp.SftpOptions.IdleTimeout.get -> System.TimeSpan
+Naqel.Sftp.SftpOptions.IdleTimeout.init -> void
+static Naqel.Sftp.SftpOptions.SameFingerprint(string! expected, string! fingerprint) -> bool
+Naqel.Sftp.SftpStorage.SftpStorage(Naqel.Sftp.SftpOptions! options) -> void
+Naqel.Sftp.SftpStorage.Options.get -> Naqel.Sftp.SftpOptions!
+Naqel.Sftp.SftpStorage.HostKeyFingerprint.get -> string?
+Naqel.Sftp.SftpStorage.Capabilities.get -> Naqel.Storage.StorageCapabilities!
+Naqel.Sftp.SftpStorage.ConnectAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Sftp.SftpStorage.GetAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!
+Naqel.Sftp.SftpStorage.GetSpaceAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageSpace?>!
+Naqel.Sftp.SftpStorage.ListAsync(string! folder, bool recursive, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Storage.StorageItem!>!
+Naqel.Sftp.SftpStorage.OpenRead(Naqel.Storage.StorageItem! file) -> Naqel.ITransferSource!
+Naqel.Sftp.SftpStorage.OpenWrite(string! path, Naqel.Storage.WriteMode mode, Naqel.SourceInfo? info) -> Naqel.ITransferTarget!
+Naqel.Sftp.SftpStorage.DeleteAsync(Naqel.Storage.StorageItem! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Sftp.SftpStorage.Dispose() -> void
+Naqel.Sftp.SftpStorage.MoveAsync(Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!

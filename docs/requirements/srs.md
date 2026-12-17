@@ -93,7 +93,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 ## 3. Functional requirements
 
-### 3.1 Libraries (`Naqel.Core`, `Naqel.Http`, `Naqel.WebDav`)
+### 3.1 Libraries (`Naqel.Core`, `Naqel.Http`, `Naqel.WebDav`, `Naqel.Sftp`)
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
@@ -107,7 +107,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LIB-08 | Drive-like storages should be one contract (`IStorage`) with ids and paths, and generic resolvers. | Should | Done | `Naqel.Core.Tests` (Storage) |
 | FR-LIB-09 | The speed limit and the number of connections should change while a transfer runs. | Should | Done | `Naqel.Core.Tests` (Transfers) |
 | FR-LIB-10 | Content kinds and choices (formats with quality, language) should be a resolver output, with a chooser applying the user's rules or asking. | Should | Planned (phase 13) | — |
-| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | WebDAV done (14a); the others planned (phase 14) | `WebDavStorageTests`, `WebDavPluginTests` |
+| FR-LIB-11 | Packages for FTP, SFTP, WebDAV, SMB, S3, Azure Blob and tus could follow, each on the public contracts only. | Could | WebDAV (14a) and SFTP done; the others planned (phase 14) | `WebDavStorageTests`, `WebDavPluginTests`, `SftpStorageTests`, `SftpPluginTests` |
 
 ### 3.2 Jobs and the queue
 
@@ -130,7 +130,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LOC-01 | The user must be able to add and remove named storage locations of the kinds plugins offer, a folder built in, with their settings checked when added. | Must | Done | `NaqelContractTests`, `StorageLocationsTests` |
 | FR-LOC-07 | The user should be able to change a location's settings and what happens when a file is there, its name and kind kept, a secret not typed again kept, checked as when it's added; jobs that use it save where it now says when they next need it. | Should | Done | `NaqelContractTests`, `StorageLocationsTests`; e2e `locations.spec.ts` |
 | FR-LOC-08 | The user should be able to test a location, kept or as typed before it's kept, from its row and its dialog: its folder listed, and a file written there and deleted again where its storage can delete, saying which step failed and why. | Should | Done | `NaqelContractTests`; e2e `locations.spec.ts` |
-| FR-LOC-09 | The system should show how much room each location has, as its storage says it: the disk's free space and size for a folder, a WebDAV server's quota; nothing where the storage can't say. | Should | Done | `FileStorageTests`, `WebDavStorageTests`, `NaqelContractTests`; e2e `locations.spec.ts` |
+| FR-LOC-09 | The system should show how much room each location has, as its storage says it: the disk's free space and size for a folder, a WebDAV server's quota, an SFTP server's disk; nothing where the storage can't say. | Should | Done | `FileStorageTests`, `WebDavStorageTests`, `NaqelContractTests`; e2e `locations.spec.ts` |
+| FR-LOC-10 | The user should be able to keep a folder on an SSH server as a location (SFTP), signing in with a password or a private key, the server's host key learned when the location is kept, unless a fingerprint is given, and any other key refused from then on. | Should | Done | `SftpStorageTests`, `SftpPluginTests`, `NaqelContractTests`; e2e `locations.spec.ts` against OpenSSH |
 | FR-LOC-02 | Jobs must read from and save to locations as `location://name/path`. | Must | Done | `StorageLocationsTests`, `NaqelContractTests` |
 | FR-LOC-03 | A location whose plugin is gone must stay listed as unavailable, and work again once the plugin is back, with its secrets. | Must | Done | `NaqelContractTests` |
 | FR-LOC-04 | The desktop app must allow any local file; the server must reach files only through its locations. | Must | Done | `NaqelContractTests`, `ServerTests` |
