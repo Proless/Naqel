@@ -58,7 +58,7 @@ Every other command is in [development](docs/guides/development.md) and [testing
 
 ### The app
 
-The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); 12 (languages) is done, and of 14 WebDAV (14a) and notifications (14b); next is the last quick win, the browser extension, then 13.
+The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); 12 (languages) is done, and of 14 WebDAV (14a) and notifications (14b); next is 13; the browser extension comes much later (16).
 
 ### Libraries
 
