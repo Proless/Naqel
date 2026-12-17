@@ -256,7 +256,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ENG-06 | The engines must be listed through the API, each with its title, what it can do and the plugin it comes from, with an event when they change. | Must | Done | `NaqelContractTests` (in-process and through `Naqel.Client`), `ContractJsonTests`, `ServerTests` |
 | FR-ENG-07 | Engines should say what matters about themselves and each job as facts the UIs show without code of their own, such as a torrent's peers and ratio, live. | Should | Done | `NaqelContractTests`, `ContractJsonTests`, `DatabaseTests`, `BitTorrentPluginTests` |
 | FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 15) | — |
-| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 14) | — |
+| FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 16, much later) | — |
 
 ## 4. External interfaces
 
