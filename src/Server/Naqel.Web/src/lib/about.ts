@@ -46,6 +46,7 @@ export const appLibraries: Library[] = [
       'Microsoft.AspNetCore.OpenApi',
       'Microsoft.AspNetCore.SignalR.Client',
       'Microsoft.Bcl.AsyncInterfaces',
+      'Microsoft.Bcl.Cryptography',
       'Microsoft.Bcl.HashCode',
       'Microsoft.Extensions.Logging.Abstractions',
       'System.Diagnostics.DiagnosticSource',
