@@ -31,9 +31,11 @@
 		<PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 	</ItemGroup>
 
-	<!-- BitTorrent, in the plugin that comes with Naqel: 3.0.2 is the last stable release -->
+	<!-- The plugins that come with Naqel: BitTorrent's MonoTorrent (3.0.2 is the last stable release) and Video's SharpCompress (MIT) -->
 	<ItemGroup Label="Plugins">
 		<PackageVersion Include="MonoTorrent" Version="3.0.2" />
+		<!-- Video: the xz archives ffmpeg's Linux builds come in, which .NET can't open on its own -->
+		<PackageVersion Include="SharpCompress" Version="1.0.0" />
 	</ItemGroup>
 
 	<!-- The job store, in SQLite through EF Core, with its secrets encrypted by data protection -->

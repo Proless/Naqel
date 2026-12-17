@@ -222,6 +222,48 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_job_runs_on_the_engine_chosen_with_that_engines_own_settings()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var file = new Uri(WriteFile("in/a.txt", "content"));
+        Dictionary<string, IReadOnlyDictionary<string, string>> settings = new()
+        {
+            ["idle-naqel.testplugin"] = new Dictionary<string, string> { ["pace"] = "slow" }
+        };
+
+        // Naqel's own takes the file, with no settings of its own, and the idle engine, which can be chosen for any link,
+        // when it's chosen, with its own
+        var direct = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Settings = settings }, Token);
+        var idle = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Engine = "idle-naqel.testplugin", Settings = settings }, Token);
+        Assert.Equal(("naqel", 0), (direct.Engine, direct.Settings.Count));
+        Assert.Equal(("idle-naqel.testplugin", "slow"), (idle.Engine, idle.Settings["pace"]));
+        Assert.Equal("slow", (await naqel.Jobs.GetAsync(idle.Id, Token)).Settings["pace"]);
+        var engine = Assert.Single(await naqel.Engines.ListAsync(Token), engine => engine.Name == "idle-naqel.testplugin");
+        Assert.True(engine.Capabilities.AnyLink);
+        Assert.Equal(("pace", "Slowly"), (Assert.Single(engine.JobSettings).Key, engine.JobSettings[0].ChoiceTitles["slow"]));
+
+        // An engine that isn't there, one that doesn't take the link, and settings it doesn't have are refused
+        Assert.Equal("jobs.noSuchEngine", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Engine = "nothing" }, Token)));
+        var notHandled = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:x")) { Destination = ToDownloads, Engine = "naqel" }, Token));
+        Assert.Equal((NaqelErrorCode.UnsupportedLink, "jobs.engineDoesntHandle"), (notHandled.Code, notHandled.Key));
+        Assert.Equal("settings.choice", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file)
+        {
+            Destination = ToDownloads,
+            Engine = "idle-naqel.testplugin",
+            Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["idle-naqel.testplugin"] = new Dictionary<string, string> { ["pace"] = "sideways" } }
+        }, Token)));
+        Assert.Equal("settings.unknown", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file)
+        {
+            Destination = ToDownloads,
+            Engine = "idle-naqel.testplugin",
+            Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["idle-naqel.testplugin"] = new Dictionary<string, string> { ["speed"] = "1" } }
+        }, Token)));
+        Assert.Equal(2, (await naqel.Jobs.ListAsync(Token)).Count);
+    }
+
+    [Fact]
     public async Task Plugins_speak_the_language_naqels_settings_choose_from_when_it_starts_and_as_it_changes()
     {
         InstallTestPlugin();

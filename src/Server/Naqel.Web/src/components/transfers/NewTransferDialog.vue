@@ -8,8 +8,10 @@ import { parseLinks } from '../../lib/actions'
 import { writeModes, type WriteMode } from '../../lib/jobs'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
+import { translateSetting } from '../../i18n/plugins'
 import type { LocationInfo } from '../../lib/locations'
 import { useDesktop } from '../../stores/desktop'
+import { useEngines } from '../../stores/engines'
 import { useTransfers } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
@@ -30,6 +32,7 @@ const locations = useLocations()
 const server = useServer()
 const settings = useSettings()
 const desktop = useDesktop()
+const engines = useEngines()
 const toast = useToast()
 const { t } = useI18n()
 
@@ -43,6 +46,63 @@ const problem = ref<string | null>(null)
 // What these transfers do with a file that's there: the setting's, unless chosen otherwise here
 const writeMode = ref<WriteMode>('KeepBoth')
 const writeModeHelp = computed(() => writeModes.find((mode) => mode.value === writeMode.value)?.description)
+
+// Which engine runs the links: the one for each, or one chosen that takes any link, such as Video for a page of a site
+// its list doesn't name
+const AUTOMATIC = '__automatic__'
+const engine = ref(AUTOMATIC)
+const engineChoices = computed(() => [
+  { label: t('transfers.adding.automatic'), value: AUTOMATIC },
+  ...engines.forAnyLink().map((each) => ({ label: engines.titleOf(each.name), value: each.name })),
+])
+// What the links' transfers choose for themselves, such as a video's quality, for each engine that may run them: the
+// chosen one's, or, chosen automatically, every engine's, each kept by the engine that runs it. Unchosen is as in the
+// engine's settings. A secret isn't one a transfer chooses.
+const AS_SETTING = '__setting__'
+const jobSettings = ref<Record<string, Record<string, string>>>({})
+const jobFields = computed(() =>
+  engines
+    .withJobSettings()
+    .filter((each) => engine.value === AUTOMATIC || each.name === engine.value)
+    .flatMap((each) =>
+      each.jobSettings
+        .filter((definition) => definition.kind !== 'Secret')
+        .map((definition) => {
+          const translated = translateSetting(definition, each.pluginId, 'jobSettings')
+          const choices =
+            definition.kind === 'Choice'
+              ? (definition.choices ?? []).map((choice) => ({ label: translated.choiceTitles?.[choice] ?? choice, value: choice }))
+              : definition.kind === 'Boolean'
+                ? [
+                    { label: t('transfers.adding.on'), value: 'true' },
+                    { label: t('transfers.adding.off'), value: 'false' },
+                  ]
+                : null
+          return {
+            id: `${each.name}.${definition.key}`,
+            engine: each.name,
+            key: definition.key,
+            title: translated.title,
+            help: engine.value === AUTOMATIC ? t('transfers.adding.whenEngine', { engine: engines.titleOf(each.name) }) : (translated.description ?? undefined),
+            items: choices && [{ label: t('transfers.adding.asSetting'), value: AS_SETTING }, ...choices],
+          }
+        }),
+    ),
+)
+function jobSetting(engineName: string, key: string): string {
+  return jobSettings.value[engineName]?.[key] ?? AS_SETTING
+}
+function setJobSetting(engineName: string, key: string, value: string | undefined): void {
+  const values = { ...jobSettings.value[engineName] }
+  if (value === undefined || value === AS_SETTING || value === '') delete values[key]
+  else values[key] = value
+  jobSettings.value = { ...jobSettings.value, [engineName]: values }
+}
+// Only what was chosen, and only for the engines that may run them; nothing when nothing was
+const chosenSettings = computed(() => {
+  const chosen = Object.entries(jobSettings.value).filter(([name, values]) => (engine.value === AUTOMATIC || name === engine.value) && Object.keys(values).length > 0)
+  return chosen.length > 0 ? Object.fromEntries(chosen) : undefined
+})
 
 // Where they go: a location, a new one made here, a folder of the computer picked through the app, or, for files, a link
 const PICK = '__pick__'
@@ -124,7 +184,7 @@ const targets = computed(() => [...destinations.value, { label: t('transfers.add
 const link = ref('')
 const toLink = computed(() => to.value === LINK)
 // What was wrong goes once something it was about changes
-watch([tab, source, to, link, text, destination], () => (problem.value = null))
+watch([tab, source, to, link, text, destination, engine], () => (problem.value = null))
 const fileProblems = ref<{ name: string; error: string; code?: NaqelErrorCode }[]>([])
 
 // A plugin for what nothing handles: the first link that couldn't be added for it, or the link files were to upload to
@@ -158,6 +218,8 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
   picked.clear()
   link.value = ''
   writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
+  engine.value = AUTOMATIC
+  jobSettings.value = {}
   await locations.load().catch(() => undefined)
   destination.value = server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value
   source.value = sources.value.find((choice) => choice.value !== NEW)?.value
@@ -195,7 +257,11 @@ async function addLinks(): Promise<void> {
   }
   adding.value = true
   try {
-    const results = await transfers.add(parsed.value.links, destination.value, writeMode.value)
+    const results = await transfers.add(parsed.value.links, destination.value, {
+      writeMode: writeMode.value,
+      engine: engine.value === AUTOMATIC ? undefined : engine.value,
+      settings: chosenSettings.value,
+    })
     const added = results.filter((result) => !result.error).length
     problems.value = results.flatMap((result) => (result.error ? [{ link: result.link, error: result.error, code: result.code }] : []))
     if (added > 0) {
@@ -233,7 +299,7 @@ async function addFiles(): Promise<void> {
   const items = [...picked.values()]
   adding.value = true
   try {
-    const results = await transfers.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })), writeMode.value)
+    const results = await transfers.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })), { writeMode: writeMode.value })
     const added = results.filter((result) => !result.error).length
     fileProblems.value = results.flatMap((result, i) => (result.error ? [{ name: items[i]!.name, error: result.error, code: result.code }] : []))
     if (added > 0) {
@@ -276,6 +342,27 @@ async function addFiles(): Promise<void> {
           </UFormField>
           <UFormField :label="t('transfers.adding.saveTo')">
             <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? t('transfers.adding.chooseFolderOrLocation') : t('transfers.adding.chooseLocation')" class="w-full" />
+          </UFormField>
+          <UFormField v-if="engineChoices.length > 1" :label="t('transfers.adding.engine')" :help="engine === AUTOMATIC ? t('transfers.adding.automaticHelp') : t('transfers.adding.engineHelp')">
+            <USelect v-model="engine" :items="engineChoices" class="w-full" data-testid="engine" />
+          </UFormField>
+          <UFormField v-for="field in jobFields" :key="field.id" :label="field.title" :help="field.help">
+            <USelect
+              v-if="field.items"
+              :model-value="jobSetting(field.engine, field.key)"
+              :items="field.items"
+              class="w-full"
+              :data-setting="field.id"
+              @update:model-value="(value: string) => setJobSetting(field.engine, field.key, value)"
+            />
+            <UInput
+              v-else
+              :model-value="jobSettings[field.engine]?.[field.key] ?? ''"
+              :placeholder="t('transfers.adding.asSetting')"
+              class="w-full"
+              :data-setting="field.id"
+              @update:model-value="(value: string | number) => setJobSetting(field.engine, field.key, String(value))"
+            />
           </UFormField>
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>

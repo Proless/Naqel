@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Video for the Naqel app, as a plugin: an engine that runs yt-dlp, which it downloads with what it needs (Deno and
+		ffmpeg) into its own folder on first use and keeps up to date. Its build output, with the manifest, is a plugin
+		folder the host loads; its package, made with -p:PackPlugins=true, is what the plugin catalog installs.
+	-->
+	<PropertyGroup>
+		<!-- Its own version, raised when it changes; released on its own -->
+		<VersionPrefix>0.1.0</VersionPrefix>
+		<Title>Video</Title>
+		<Description>Downloads videos and their sound from YouTube, Vimeo and many other sites with yt-dlp, which it gets and keeps up to date by itself.</Description>
+		<PackageTags>video youtube yt-dlp audio</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="SharpCompress" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Libraries\Naqel.Core\Naqel.Core.csproj" />
+		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
+	</ItemGroup>
+
+</Project>

@@ -1578,6 +1578,23 @@
                 "$ref": "#/components/schemas/WriteMode"
               }
             ]
+          },
+          "engine": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the engine to run it (string EngineInfo.Name): one that handles the link, or one that can be\nchosen for any link (bool EngineCapabilities.AnyLink), such as the video engine for a page; `null`\nfor the first engine that handles it."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "description": "The job's own settings (IReadOnlyList&lt;SettingDefinition&gt; EngineInfo.JobSettings) for each engine that may run it, by the engine's\nname, such as a video's quality; the job keeps those of the engine that runs it, and the engine decides the rest."
           }
         },
         "description": "A job to add."
@@ -1699,6 +1716,10 @@
           "seeding": {
             "type": "boolean",
             "description": "Jobs can keep uploading after their content is complete, such as torrents that seed."
+          },
+          "anyLink": {
+            "type": "boolean",
+            "description": "The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such\nas a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't."
           }
         },
         "description": "What an engine can do with its jobs, so the manager and the UI offer only that."
@@ -1773,6 +1794,13 @@
               "$ref": "#/components/schemas/EngineFact"
             },
             "description": "What it has to say about itself now, such as its port."
+          },
+          "jobSettings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingDefinition"
+            },
+            "description": "The settings a job of the engine can have of its own, such as a video's quality, chosen when it's added\n(IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its plugin's catalogs."
           }
         },
         "description": "An engine, as a UI shows it."
@@ -1910,6 +1938,13 @@
               "type": "string"
             },
             "description": "The answers to choose from, for InteractionKind.Choice."
+          },
+          "choiceTitles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Names to show for some of IReadOnlyList&lt;string&gt; InteractionRequest.Choices, by choice, such as `Audio only` for `audio`; a choice\nwithout one is shown as it is. English: with a string? InteractionRequest.Key, the plugin's catalogs word them as\n`&lt;key&gt;.choices.&lt;choice&gt;`."
           },
           "url": {
             "type": [
@@ -2091,6 +2126,13 @@
           "writeMode": {
             "description": "What the job's writes do when a file is there already.",
             "$ref": "#/components/schemas/WriteMode"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The job's own settings, by key, among its engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, as they were chosen when\nit was added; one that isn't here is the engine's to decide."
           },
           "labels": {
             "description": "Labels the user gave the job, such as `work`, for grouping and filtering.",

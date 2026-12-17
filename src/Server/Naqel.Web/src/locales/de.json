@@ -270,7 +270,15 @@
       "pickSome": "Wählen Sie mindestens eine Datei oder einen Ordner.",
       "addedDownloads": "{count, plural, one {Download hinzugefügt} other {# Downloads hinzugefügt}}",
       "addedTransfers": "{count, plural, one {Übertragung hinzugefügt} other {# Übertragungen hinzugefügt}}",
-      "chooseFiles": "Dateien wählen…"
+      "chooseFiles": "Dateien wählen…",
+      "engine": "Engine",
+      "automatic": "Automatisch",
+      "automaticHelp": "Jeder Link geht an die Engine für das, worauf er verweist.",
+      "engineHelp": "Sie nimmt jeden Link, auch Seiten von Websites, die nicht in ihrer Liste stehen.",
+      "whenEngine": "Wenn {engine} die Übertragung ausführt.",
+      "asSetting": "Wie in den Einstellungen",
+      "on": "Ein",
+      "off": "Aus"
     },
     "toolbar": {
       "selectedTransfers": "Ausgewählte Übertragungen",
@@ -736,6 +744,8 @@
       "linkNotAbsolute": "Geben Sie einen vollständigen Link ein, etwa https://…",
       "noDestination": "Wählen Sie ein Ziel, oder legen Sie einen Standardspeicherort fest",
       "writeMode": "Wenn eine Datei schon vorhanden ist, behält eine Übertragung beide, ersetzt sie oder schlägt fehl",
+      "noSuchEngine": "Die Engine {engine} ist nicht verfügbar",
+      "engineDoesntHandle": "Die Engine {engine} nimmt {link} nicht an",
       "nothingUploads": "Speichern in {destination} nicht möglich: Hochladen zu {scheme}-Links wird nicht unterstützt"
     },
     "locations": {

@@ -1,0 +1,76 @@
+{
+  "name": "Video",
+  "description": "Lädt Videos und ihren Ton von YouTube, Vimeo und vielen anderen Seiten mit yt-dlp herunter, das es selbst holt und aktuell hält.",
+  "engines": {
+    "ytdlp": {
+      "title": "Video"
+    }
+  },
+  "settings": {
+    "sites": {
+      "title": "Domains",
+      "description": "Links zu diesen Domains und ihren Subdomains sind Videos, eine pro Zeile. Für eine Seite anderswo wählen Sie in „Neu“ die Engine Video."
+    },
+    "quality": {
+      "title": "Qualität",
+      "description": "Welches Format eines Videos heruntergeladen wird, sofern eine Übertragung kein anderes angibt",
+      "choices": {
+        "best": "Beste",
+        "2160": "Bis 2160p",
+        "1440": "Bis 1440p",
+        "1080": "Bis 1080p",
+        "720": "Bis 720p",
+        "480": "Bis 480p",
+        "audio": "Nur Ton",
+        "ask": "Jedes Mal fragen"
+      }
+    },
+    "autoUpdate": {
+      "title": "yt-dlp aktuell halten",
+      "description": "Einmal am Tag nach einer neuen Version suchen, da sich Seiten oft ändern."
+    }
+  },
+  "jobSettings": {
+    "quality": {
+      "title": "Qualität",
+      "description": "Welches Format des Videos heruntergeladen wird",
+      "choices": {
+        "best": "Beste",
+        "2160": "Bis 2160p",
+        "1440": "Bis 1440p",
+        "1080": "Bis 1080p",
+        "720": "Bis 720p",
+        "480": "Bis 480p",
+        "audio": "Nur Ton",
+        "ask": "Jedes Mal fragen"
+      }
+    }
+  },
+  "actions": {
+    "update": {
+      "title": "yt-dlp aktualisieren",
+      "description": "Jetzt das neueste yt-dlp holen, und Deno und ffmpeg dazu."
+    }
+  },
+  "facts": {
+    "version": {
+      "title": "yt-dlp"
+    }
+  },
+  "messages": {
+    "notADomain": "{domain} ist keine Domain, wie etwa youtube.com",
+    "updated": "yt-dlp {version} ist bereit"
+  },
+  "questions": {
+    "quality": {
+      "title": "Qualität wählen",
+      "choices": {
+        "best": "Beste",
+        "audio": "Nur Ton"
+      }
+    }
+  },
+  "errors": {
+    "noQuality": "Für das Video wurde keine Qualität gewählt"
+  }
+}

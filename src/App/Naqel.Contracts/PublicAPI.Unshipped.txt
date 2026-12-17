@@ -152,3 +152,9 @@ Naqel.Contracts.AddJobRequest.WriteMode.get -> Naqel.Storage.WriteMode?
 Naqel.Contracts.AddJobRequest.WriteMode.init -> void
 Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Storage.WriteMode
 Naqel.Contracts.NaqelSettings.WriteMode.init -> void
+Naqel.Contracts.EngineInfo.JobSettings.init -> void
+Naqel.Contracts.AddJobRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
+Naqel.Contracts.AddJobRequest.Engine.init -> void
+Naqel.Contracts.AddJobRequest.Settings.init -> void
+Naqel.Contracts.EngineInfo.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Contracts.AddJobRequest.Engine.get -> string?

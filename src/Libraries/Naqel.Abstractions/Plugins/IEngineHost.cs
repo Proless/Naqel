@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using Naqel.Storage;
+
 namespace Naqel.Plugins;
 
 /// <summary>
@@ -34,4 +37,20 @@ public interface IEngineHost
     /// </summary>
     /// <param name="reference">A link to a file or a folder, such as <c>location://downloads/films/</c></param>
     string? LocalPath(Uri reference);
+
+    /// <summary>
+    /// The storage and the path in it that <paramref name="reference"/> stands for, for an engine that writes a job's
+    /// content through Naqel's storages itself, such as one that downloads into a folder of its own and then copies the
+    /// file into a cloud drive's location: a link into a storage location, such as <c>location://nas/films/</c>.
+    /// <c>false</c> for anything else.
+    /// </summary>
+    /// <param name="reference">A link to a file or a folder in a location</param>
+    /// <param name="storage">The location's storage</param>
+    /// <param name="path">The path in it</param>
+    bool TryLocate(Uri reference, [NotNullWhen(true)] out IStorage? storage, [NotNullWhen(true)] out string? path)
+    {
+        storage = null;
+        path = null;
+        return false;
+    }
 }

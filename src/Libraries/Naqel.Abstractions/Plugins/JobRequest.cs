@@ -15,4 +15,10 @@ public sealed record JobRequest(string JobId, Uri Reference, Uri Destination)
 
     /// <summary>What a write does when a file is there already.</summary>
     public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
+
+    /// <summary>
+    /// The job's own settings, by key, among the engine's <see cref="ITransferEngine.JobSettings"/>; one that isn't here is
+    /// the engine's to decide.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }

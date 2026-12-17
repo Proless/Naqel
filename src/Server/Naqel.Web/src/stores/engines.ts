@@ -26,6 +26,10 @@ export const useEngines = defineStore('engines', () => {
       const engine = all.value.find((each) => each.name === name)
       return engine ? translatePlugin(engine.pluginId, `engines.${engine.name}.title`, engine.title) : name
     },
+    /** The engines that take any link they're chosen for, such as Video for a page no site of its list names */
+    forAnyLink: () => all.value.filter((engine) => engine.capabilities.anyLink),
+    /** Each engine with settings of a transfer's own, such as a video's quality, chosen in New */
+    withJobSettings: () => all.value.filter((engine) => engine.jobSettings.length > 0),
     /** The plugin an engine comes from, whose words its jobs' facts and errors are in */
     pluginOf: (name: string) => all.value.find((engine) => engine.name === name)?.pluginId ?? null,
     /** What a plugin's engines say about themselves, such as BitTorrent's port */

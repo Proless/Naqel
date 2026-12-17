@@ -270,7 +270,15 @@
       "pickSome": "Choose at least one file or folder.",
       "addedDownloads": "{count, plural, one {Added a download} other {Added # downloads}}",
       "addedTransfers": "{count, plural, one {Added a transfer} other {Added # transfers}}",
-      "chooseFiles": "Choose files…"
+      "chooseFiles": "Choose files…",
+      "engine": "Engine",
+      "automatic": "Automatic",
+      "automaticHelp": "Each link goes to the engine for what it links to.",
+      "engineHelp": "It takes every link, also pages of sites it doesn't list.",
+      "whenEngine": "When {engine} runs the transfer.",
+      "asSetting": "As in the settings",
+      "on": "On",
+      "off": "Off"
     },
     "toolbar": {
       "selectedTransfers": "Selected transfers",
@@ -736,6 +744,8 @@
       "linkNotAbsolute": "Enter a full link, such as https://…",
       "noDestination": "Choose a destination, or set a default location",
       "writeMode": "When a file is there already, a transfer keeps both, replaces it or fails",
+      "noSuchEngine": "Engine {engine} isn't available",
+      "engineDoesntHandle": "Engine {engine} doesn't take {link}",
       "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported"
     },
     "locations": {

@@ -182,30 +182,87 @@ public sealed class JobManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Adds a job, which waits in the queue until it may start. The first engine that handles
-    /// <paramref name="reference"/> runs it.
+    /// Adds a job, which waits in the queue until it may start. The engine named <paramref name="engine"/> runs it, or
+    /// else the first engine that handles <paramref name="reference"/>.
     /// </summary>
     /// <param name="reference">What to transfer, such as a link or a folder</param>
     /// <param name="destination">Where to put it, such as a folder</param>
     /// <param name="labels">Labels for the job, if any</param>
     /// <param name="limits">The job's own limits, if any</param>
     /// <param name="writeMode">What the job's writes do when a file is there already</param>
+    /// <param name="engine">The name of the engine to run it, one that handles <paramref name="reference"/> or can be
+    /// chosen for any link (<see cref="EngineCapabilities.AnyLink"/>), or <c>null</c> for the first that handles it</param>
+    /// <param name="engineSettings">The job's own settings (<see cref="ITransferEngine.JobSettings"/>) for each engine
+    /// that may run it, by the engine's name; the job keeps those of the engine that runs it</param>
     /// <param name="cancellationToken">Stops adding</param>
     /// <returns>The job, as it was added</returns>
-    /// <exception cref="TransferException">No engine handles <paramref name="reference"/> (<see cref="TransferErrorKind.Unsupported"/>)</exception>
+    /// <exception cref="TransferException">No engine handles <paramref name="reference"/>, or the one named doesn't
+    /// (<see cref="TransferErrorKind.Unsupported"/>)</exception>
+    /// <exception cref="ArgumentException">There's no engine named <paramref name="engine"/>, or a setting isn't one of
+    /// the engine's or can't have its value</exception>
     public async Task<JobInfo> AddAsync(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
-        WriteMode writeMode = WriteMode.KeepBoth, CancellationToken cancellationToken = default)
+        WriteMode writeMode = WriteMode.KeepBoth, string? engine = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? engineSettings = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(destination);
-        var engine = _engines.FirstOrDefault(engine => engine.CanHandle(reference))
-            ?? throw new TransferException($"No engine handles {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
-        return await AddAsync(engine, reference, destination, cancellationToken, labels, limits, writeMode).ConfigureAwait(false);
+        var runner = EngineFor(reference, engine);
+        var settings = engineSettings?.GetValueOrDefault(runner.Name) ?? new Dictionary<string, string>();
+        if (JobSettingProblem(runner, settings) is { } problem)
+        {
+            throw new ArgumentException(problem, nameof(engineSettings));
+        }
+        return await AddAsync(runner, reference, destination, cancellationToken, labels, limits, writeMode, settings).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The engine that runs a job for <paramref name="reference"/>: the one named, or else the first that handles it.
+    /// </summary>
+    /// <exception cref="TransferException">No engine handles <paramref name="reference"/>, or the one named doesn't
+    /// (<see cref="TransferErrorKind.Unsupported"/>)</exception>
+    /// <exception cref="ArgumentException">There's no engine named <paramref name="name"/></exception>
+    public ITransferEngine EngineFor(Uri reference, string? name = null)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (name == null)
+        {
+            return _engines.FirstOrDefault(engine => engine.CanHandle(reference))
+                ?? throw new TransferException($"No engine handles {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+        }
+        var named = Array.Find(_engines, engine => engine.Name == name)
+            ?? throw new ArgumentException($"There's no engine {name}", nameof(name));
+        return named.Capabilities.AnyLink || named.CanHandle(reference)
+            ? named
+            : throw new TransferException($"The engine {name} doesn't handle {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+    }
+
+    /// <summary>
+    /// Why a job of <paramref name="engine"/> can't have <paramref name="settings"/>: a setting that isn't one of the
+    /// engine's job settings, or a value its kind can't have; <c>null</c> when it can.
+    /// </summary>
+    public static string? JobSettingProblem(ITransferEngine engine, IReadOnlyDictionary<string, string> settings)
+    {
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(settings);
+        foreach (var (key, value) in settings)
+        {
+            var definition = engine.JobSettings.FirstOrDefault(setting => setting.Key == key);
+            if (definition == null)
+            {
+                return $"The engine {engine.Name} has no setting {key} for a job";
+            }
+            if (!SettingValues.Fits(definition, value))
+            {
+                return $"A job's setting {key} can't be {value}";
+            }
+        }
+        return null;
     }
 
     // Adds a job for one engine, such as the one a finished file is handed over to (HandOver)
     internal async Task<JobInfo> AddAsync(ITransferEngine engine, Uri reference, Uri destination, CancellationToken cancellationToken,
-        IEnumerable<string>? labels = null, JobLimits? limits = null, WriteMode writeMode = WriteMode.KeepBoth)
+        IEnumerable<string>? labels = null, JobLimits? limits = null, WriteMode writeMode = WriteMode.KeepBoth,
+        IReadOnlyDictionary<string, string>? settings = null)
     {
         if (engine.CannotSaveTo(destination) is { } why)
         {
@@ -224,6 +281,7 @@ public sealed class JobManager : IAsyncDisposable
                 Engine = engine.Name,
                 Limits = limits ?? JobLimits.None,
                 WriteMode = writeMode,
+                Settings = new Dictionary<string, string>(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal),
                 Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal),
                 Added = Now
             };
@@ -311,6 +369,11 @@ public sealed class JobManager : IAsyncDisposable
             await finishing.CancelAsync().ConfigureAwait(false);
         }
         _interactions.CancelFor(job.Info.Id);
+        // A completed job isn't taken back after a restart, until its engine has to delete what it transferred
+        if (deleteData && job.EngineJob == null && job.Engine != null && job.EngineJobId is { } engineJobId)
+        {
+            job.EngineJob = await job.Engine.AttachAsync(job.Request, engineJobId, _shutdown.Token).ConfigureAwait(false);
+        }
         if (job.EngineJob != null)
         {
             await job.EngineJob.RemoveAsync(deleteData, _shutdown.Token).ConfigureAwait(false);

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Naqel.Manager;
 using Naqel.Plugins;
 
@@ -15,14 +14,7 @@ internal static class SettingRules
         {
             return;
         }
-        var valid = definition.Kind switch
-        {
-            SettingKind.Number => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _),
-            SettingKind.Boolean => value is "true" or "false",
-            SettingKind.Choice => definition.Choices.Contains(value),
-            _ => true
-        };
-        if (!valid)
+        if (!SettingValues.Fits(definition, value))
         {
             throw definition.Kind switch
             {

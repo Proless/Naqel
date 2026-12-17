@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The Video plugin: its build output loaded as the host loads it, and its engine under a real manager with a fake
+		yt-dlp (FakeYtDlp) and fake releases to download the programs from (FakeReleases), so nothing leaves the machine
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="xunit.v3" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginTranslationAssert.cs" Link="Fakes\PluginTranslationAssert.cs" />
+		<None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
+		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.YtDlp\Naqel.Plugin.YtDlp.csproj" />
+	</ItemGroup>
+
+	<!-- The plugin's build output, as a folder the plugin host loads -->
+	<Target Name="CopyPlugin" AfterTargets="Build">
+		<ItemGroup>
+			<YtDlpPluginFiles Include="..\..\..\src\Plugins\Naqel.Plugin.YtDlp\bin\$(Configuration)\net10.0\**\*.*" />
+		</ItemGroup>
+		<Copy SourceFiles="@(YtDlpPluginFiles)" DestinationFolder="$(OutDir)ytdlp-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
+	</Target>
+
+</Project>

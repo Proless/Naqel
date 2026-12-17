@@ -31,6 +31,12 @@ public sealed record JobInfo
     /// <summary>What the job's writes do when a file is there already.</summary>
     public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
 
+    /// <summary>
+    /// The job's own settings, by key, among its engine's <see cref="ITransferEngine.JobSettings"/>, as they were chosen when
+    /// it was added; one that isn't here is the engine's to decide.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Labels the user gave the job, such as <c>work</c>, for grouping and filtering.</summary>
     public IReadOnlySet<string> Labels { get; init; } = new HashSet<string>();
 

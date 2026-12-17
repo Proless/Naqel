@@ -83,6 +83,7 @@ public sealed class DatabaseTests : IAsyncLifetime
         },
         Limits = new JobLimits { MaxBytesPerSecond = 2_048, MaxConnections = 2 },
         WriteMode = WriteMode.Fail,
+        Settings = new Dictionary<string, string>(StringComparer.Ordinal) { ["quality"] = "720" },
         Labels = new HashSet<string>(["video", "later"], StringComparer.Ordinal),
         Data = new Dictionary<string, string>(StringComparer.Ordinal) { ["plugin.key"] = "value" },
         Error = state == JobState.Failed ? new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) : null
@@ -100,13 +101,14 @@ public sealed class DatabaseTests : IAsyncLifetime
 
     private static void AssertSame(JobInfo expected, JobInfo actual)
     {
-        Assert.Equal(expected with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData },
-            actual with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData });
+        Assert.Equal(expected with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData, Settings = NoData },
+            actual with { Progress = JobSnapshot.Empty, Labels = NoLabels, Data = NoData, Settings = NoData });
         Assert.Equal(expected.Progress with { Files = NoFiles, Facts = NoFacts }, actual.Progress with { Files = NoFiles, Facts = NoFacts });
         Assert.Equal(Shape(expected.Progress.Files), Shape(actual.Progress.Files));
         Assert.Equal(expected.Progress.Facts, actual.Progress.Facts);
         Assert.Equal(expected.Labels.Order(), actual.Labels.Order());
         Assert.Equal(expected.Data, actual.Data);
+        Assert.Equal(expected.Settings, actual.Settings);
     }
 
     [Fact]

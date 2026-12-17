@@ -270,7 +270,15 @@
       "pickSome": "اختر ملفًا أو مجلدًا واحدًا على الأقل.",
       "addedDownloads": "{count, plural, one {أُضيف تنزيل} two {أُضيف تنزيلان} few {أُضيفت # تنزيلات} many {أُضيف # تنزيلًا} other {أُضيف # تنزيل}}",
       "addedTransfers": "{count, plural, one {أُضيفت عملية نقل} two {أُضيفت عمليتا نقل} few {أُضيفت # عمليات نقل} many {أُضيفت # عملية نقل} other {أُضيفت # عملية نقل}}",
-      "chooseFiles": "اختيار الملفات…"
+      "chooseFiles": "اختيار الملفات…",
+      "engine": "المحرّك",
+      "automatic": "تلقائي",
+      "automaticHelp": "يذهب كل رابط إلى المحرّك المناسب لما يشير إليه.",
+      "engineHelp": "يأخذ أي رابط، حتى صفحات المواقع غير الموجودة في قائمته.",
+      "whenEngine": "عندما يتولّى {engine} النقل.",
+      "asSetting": "كما في الإعدادات",
+      "on": "تشغيل",
+      "off": "إيقاف"
     },
     "toolbar": {
       "selectedTransfers": "عمليات النقل المحددة",
@@ -736,6 +744,8 @@
       "linkNotAbsolute": "أدخل رابطًا كاملًا، مثل https://…",
       "noDestination": "اختر وجهة، أو عيّن موقعًا افتراضيًا",
       "writeMode": "إذا كان الملف موجودًا من قبل، فإن عملية النقل تُبقي على كليهما أو تستبدله أو تفشل",
+      "noSuchEngine": "المحرّك {engine} غير متاح",
+      "engineDoesntHandle": "المحرّك {engine} لا يقبل {link}",
       "nothingUploads": "تعذّر الحفظ في {destination}: الرفع إلى روابط {scheme} غير مدعوم"
     },
     "locations": {

@@ -64,8 +64,8 @@ public sealed class TestPlugin : INaqelPlugin
 }
 
 /// <summary>
-/// An engine that's there, to be listed, and takes no jobs: it handles only <c>idle:</c> links, and refuses them. It
-/// says one fact about itself, that it's idle.
+/// An engine that's there, to be listed, and takes no jobs: it handles only <c>idle:</c> links, and refuses them, but
+/// can be chosen for any link, with a setting of a job's own, its pace. It says one fact about itself, that it's idle.
 /// Named after its plugin, as the tests install this plugin under other ids too, and engines' names are unique.
 /// </summary>
 public sealed class IdleEngine(string pluginId) : ITransferEngine
@@ -74,7 +74,10 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
 
     public string Title => "Idle";
 
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, AnyLink = true };
+
+    public IReadOnlyList<SettingDefinition> JobSettings { get; } =
+        [new("pace", "Pace", SettingKind.Choice) { Choices = ["slow", "fast"], ChoiceTitles = new Dictionary<string, string> { ["slow"] = "Slowly" } }];
 
     public IReadOnlyList<EngineFact> Facts { get; } = [EngineFact.TextOf("state", "State", "Idle"), EngineFact.NumberOf("jobs", "Jobs", FactKind.Count, 0)];
 

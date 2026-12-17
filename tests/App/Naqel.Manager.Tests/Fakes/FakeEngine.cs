@@ -18,6 +18,9 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
 
     public IEngineHost? Host { get; private set; }
 
+    /// <summary>The settings a job of it can have of its own.</summary>
+    public IReadOnlyList<SettingDefinition> JobSettings { get; init; } = [];
+
     public EngineLimits? Limits { get; private set; }
 
     /// <summary>Makes AddAsync fail with this, if set.</summary>

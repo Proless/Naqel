@@ -75,4 +75,18 @@ public sealed record AddJobRequest(Uri Reference)
     /// What the job's writes do when a file is there already, or <c>null</c> for <see cref="NaqelSettings.WriteMode"/>.
     /// </summary>
     public WriteMode? WriteMode { get; init; }
+
+    /// <summary>
+    /// The name of the engine to run it (<see cref="EngineInfo.Name"/>): one that handles the link, or one that can be
+    /// chosen for any link (<see cref="EngineCapabilities.AnyLink"/>), such as the video engine for a page; <c>null</c>
+    /// for the first engine that handles it.
+    /// </summary>
+    public string? Engine { get; init; }
+
+    /// <summary>
+    /// The job's own settings (<see cref="EngineInfo.JobSettings"/>) for each engine that may run it, by the engine's
+    /// name, such as a video's quality; the job keeps those of the engine that runs it, and the engine decides the rest.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Settings { get; init; } =
+        new Dictionary<string, IReadOnlyDictionary<string, string>>();
 }

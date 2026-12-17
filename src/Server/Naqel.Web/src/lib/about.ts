@@ -64,6 +64,7 @@ export const appLibraries: Library[] = [
   { name: 'MonoTorrent', licence: 'MIT', url: 'https://github.com/alanmcgovern/monotorrent', packages: ['MonoTorrent'] },
   { name: 'Mono.Nat', licence: 'MIT', url: 'https://github.com/mono/Mono.Nat', packages: [] },
   { name: 'ReusableTasks', licence: 'MIT', url: 'https://github.com/alanmcgovern/ReusableTasks', packages: [] },
+  { name: 'SharpCompress', licence: 'MIT', url: 'https://github.com/adamhathcock/sharpcompress', packages: ['SharpCompress'] },
 ]
 
 export const desktopLibraries: Library[] = [

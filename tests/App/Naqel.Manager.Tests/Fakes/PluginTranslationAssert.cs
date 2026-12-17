@@ -10,9 +10,10 @@ public static class PluginTranslationAssert
     /// Fails unless the plugin brings every one of <paramref name="languages"/>, each with every key it needs and no
     /// other than it may have. Facts come and go as the engine runs, so the test names them, with a text fact's values;
     /// so are the messages it formats with its localizer, each with its English, whose arguments each translation must
-    /// have too.
+    /// have too; and the other keys it names, such as of its questions and errors, each with its English too.
     /// </summary>
-    public static void Complete(LoadedPlugin plugin, string[] languages, (string Key, string English)[]? messages = null, params (string Key, string[] Values)[] facts)
+    public static void Complete(LoadedPlugin plugin, string[] languages, (string Key, string English)[]? messages = null, (string Key, string English)[]? texts = null,
+        params (string Key, string[] Values)[] facts)
     {
         ArgumentNullException.ThrowIfNull(plugin);
         var needed = new HashSet<string>(StringComparer.Ordinal);
@@ -43,6 +44,10 @@ public static class PluginTranslationAssert
             }
             Settings(needed, $"entryKinds.{kind.Kind}.settings", kind.Settings);
         }
+        foreach (var engine in plugin.Registrations.Engines)
+        {
+            Settings(needed, "jobSettings", engine.JobSettings);
+        }
         foreach (var provider in plugin.Registrations.AccountProviders)
         {
             needed.Add($"services.{provider.Service}.title");
@@ -56,6 +61,7 @@ public static class PluginTranslationAssert
         {
             needed.Add($"messages.{key}");
         }
+        needed.UnionWith((texts ?? []).Select(text => text.Key));
         var allowed = new HashSet<string>(needed, StringComparer.Ordinal) { "name" };
         allowed.UnionWith(plugin.Registrations.Engines.Select(engine => $"engines.{engine.Name}.title"));
 
@@ -65,10 +71,10 @@ public static class PluginTranslationAssert
             var keys = plugin.Translations.ForLanguage(language).Keys.ToHashSet(StringComparer.Ordinal);
             Assert.Empty(needed.Except(keys).Select(key => $"{language}: {key} is missing"));
             Assert.Empty(keys.Except(allowed).Select(key => $"{language}: {key} isn't one the plugin translates"));
-            foreach (var (key, english) in messages ?? [])
+            foreach (var (key, english) in (messages ?? []).Select(message => ($"messages.{message.Key}", message.English)).Concat(texts ?? []))
             {
-                var translated = plugin.Translations.ForLanguage(language)[$"messages.{key}"];
-                Assert.True(ArgumentsOf(english).SetEquals(ArgumentsOf(translated)), $"{language}: messages.{key} has other arguments than its English");
+                var translated = plugin.Translations.ForLanguage(language)[key];
+                Assert.True(ArgumentsOf(english).SetEquals(ArgumentsOf(translated)), $"{language}: {key} has other arguments than its English");
             }
         }
     }

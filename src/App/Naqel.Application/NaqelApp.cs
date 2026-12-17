@@ -377,6 +377,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             Capabilities = engine.Capabilities,
             Facts = FactsOf(engine),
+            JobSettings = engine.JobSettings,
             PluginId = PluginIdOf(registrations => registrations.Engines.Contains(engine))
         })];
 

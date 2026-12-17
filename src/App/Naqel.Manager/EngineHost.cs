@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Channels;
 using Naqel.Files;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Manager;
 
@@ -38,6 +40,12 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
         return locations.TryLocate(reference, out var storage, out var path) && storage is FileStorage folder
             ? Path.Combine(folder.Root, path.Replace('/', Path.DirectorySeparatorChar))
             : null;
+    }
+
+    public bool TryLocate(Uri reference, [NotNullWhen(true)] out IStorage? storage, [NotNullWhen(true)] out string? path)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        return locations.TryLocate(reference, out storage, out path);
     }
 
     public Task<string?> GetAsync(string jobId, string key, CancellationToken cancellationToken) =>

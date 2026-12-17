@@ -96,6 +96,58 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_job_goes_to_the_engine_named_when_it_handles_the_link_or_can_be_chosen_for_any()
+    {
+        var videos = new FakeEngine("videos", "https") { Handles = reference => reference.Host == "videos.test", Capabilities = new EngineCapabilities { AnyLink = true } };
+        var torrents = new FakeEngine("torrents", "magnet");
+        var direct = new FakeEngine("naqel", "https");
+        var manager = await StartAsync(Options(videos, torrents, direct));
+        var page = new Uri("https://example.test/page");
+
+        Assert.Equal("naqel", (await manager.AddAsync(page, Destination, cancellationToken: Token)).Engine);
+        Assert.Equal("videos", (await manager.AddAsync(page, Destination, engine: "videos", cancellationToken: Token)).Engine);
+        Assert.Equal("naqel", (await manager.AddAsync(new Uri("https://videos.test/1"), Destination, engine: "naqel", cancellationToken: Token)).Engine);
+
+        // One that only takes its own links isn't chosen for another, and one that isn't there not at all
+        var refused = await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(page, Destination, engine: "torrents", cancellationToken: Token));
+        Assert.Equal(TransferErrorKind.Unsupported, refused.Kind);
+        await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(page, Destination, engine: "nothing", cancellationToken: Token));
+        Assert.Equal(3, manager.Jobs.Count);
+    }
+
+    [Fact]
+    public async Task A_job_keeps_the_settings_given_for_its_engine_and_hands_them_over_with_it()
+    {
+        var quality = new SettingDefinition("quality", "Quality", SettingKind.Choice) { Choices = ["best", "720"] };
+        var videos = new FakeEngine("videos", "https") { JobSettings = [quality, new SettingDefinition("subtitles", "Subtitles", SettingKind.Boolean)] };
+        var store = new MemoryJobStore();
+        var options = Options(videos);
+        options.Store = store;
+        var manager = await StartAsync(options);
+        Dictionary<string, IReadOnlyDictionary<string, string>> settings = new()
+        {
+            ["videos"] = new Dictionary<string, string> { ["quality"] = "720" },
+            ["other"] = new Dictionary<string, string> { ["anything"] = "else" }
+        };
+
+        var job = await manager.AddAsync(new Uri("https://videos.test/1"), Destination, engineSettings: settings, cancellationToken: Token);
+
+        Assert.Equal(new Dictionary<string, string> { ["quality"] = "720" }, job.Settings);
+        Assert.Equal(job.Settings, videos.Job(job.Id).Request.Settings);
+        Assert.Equal(job.Settings, Assert.Single(await store.LoadAsync(Token)).Job.Settings);
+        // Without any, it has none, and the engine decides
+        Assert.Empty((await manager.AddAsync(new Uri("https://videos.test/2"), Destination, cancellationToken: Token)).Settings);
+
+        // A setting the engine hasn't, or a value its kind can't have, is refused
+        foreach (var wrong in new[] { new Dictionary<string, string> { ["speed"] = "fast" }, new() { ["quality"] = "4k" }, new() { ["subtitles"] = "maybe" } })
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(new Uri("https://videos.test/3"), Destination,
+                engineSettings: new Dictionary<string, IReadOnlyDictionary<string, string>> { ["videos"] = wrong }, cancellationToken: Token));
+        }
+        Assert.Equal(2, manager.Jobs.Count);
+    }
+
+    [Fact]
     public async Task A_destination_the_engine_cant_save_to_is_refused_at_once_with_its_reason()
     {
         var engine = new FakeEngine { RefusedScheme = "cloud" };
@@ -565,6 +617,34 @@ public sealed class JobManagerTests : IAsyncDisposable
         Assert.Null(manager.Find(job.Id));
         Assert.Empty(await store.LoadAsync(Token));
         Assert.Null(await store.GetEngineStateAsync(job.Id, "checkpoint", Token));
+    }
+
+    [Fact]
+    public async Task A_completed_job_removed_with_its_data_after_a_restart_is_taken_back_by_its_engine_to_delete_it()
+    {
+        var engine = new FakeEngine();
+        var store = new MemoryJobStore();
+        var options = Options(engine);
+        options.Store = store;
+        var manager = await StartAsync(options);
+        var kept = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        var deleted = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+        engine.Job(kept.Id).Complete();
+        engine.Job(deleted.Id).Complete();
+        await StateAsync(manager, kept.Id, JobState.Completed);
+        await StateAsync(manager, deleted.Id, JobState.Completed);
+        await manager.DisposeAsync();
+
+        var restarted = new JobManager(new JobManagerOptions { Store = store, Engines = { engine } });
+        _managers.Add(restarted);
+        await restarted.StartAsync(Token);
+        Assert.Equal(0, engine.Job(kept.Id).Attached);
+
+        await restarted.RemoveAsync(kept.Id, cancellationToken: Token);
+        await restarted.RemoveAsync(deleted.Id, deleteData: true, Token);
+
+        Assert.Equal((0, (bool?)null), (engine.Job(kept.Id).Attached, engine.Job(kept.Id).RemovedWithData));
+        Assert.Equal((1, (bool?)true), (engine.Job(deleted.Id).Attached, engine.Job(deleted.Id).RemovedWithData));
     }
 
     [Fact]

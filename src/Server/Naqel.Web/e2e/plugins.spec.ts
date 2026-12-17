@@ -119,7 +119,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove' }).click()
     await expect(row).toHaveCount(0)
     // The others that come with Naqel stay
-    const others = ['Naqel.Plugin.BitTorrent', 'Naqel.Plugin.WebDav', 'Naqel.Plugin.Sftp', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook']
+    const others = ['Naqel.Plugin.BitTorrent', 'Naqel.Plugin.WebDav', 'Naqel.Plugin.Sftp', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook', 'Naqel.Plugin.YtDlp']
     await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(others.length)
     for (const other of others) await expect(page.getByTestId('plugins').locator(`[data-plugin="${other}"]`)).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)

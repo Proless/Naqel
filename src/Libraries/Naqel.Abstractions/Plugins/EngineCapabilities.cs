@@ -19,4 +19,10 @@ public sealed record EngineCapabilities
 
     /// <summary>Jobs can keep uploading after their content is complete, such as torrents that seed.</summary>
     public bool Seeding { get; init; }
+
+    /// <summary>
+    /// The user can choose the engine for a link it doesn't take by itself (<see cref="ITransferEngine.CanHandle"/>), such
+    /// as a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't.
+    /// </summary>
+    public bool AnyLink { get; init; }
 }

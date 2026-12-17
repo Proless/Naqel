@@ -31,7 +31,7 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     /// <summary>Stops the completion steps, when they run.</summary>
     public CancellationTokenSource? Finishing { get; set; }
 
-    public JobRequest Request => new(Info.Id, Info.Reference, Info.Destination) { Limits = Info.Limits, WriteMode = Info.WriteMode };
+    public JobRequest Request => new(Info.Id, Info.Reference, Info.Destination) { Limits = Info.Limits, WriteMode = Info.WriteMode, Settings = Info.Settings };
 
     public StoredJob Stored => new(Info, EngineJobId);
 }

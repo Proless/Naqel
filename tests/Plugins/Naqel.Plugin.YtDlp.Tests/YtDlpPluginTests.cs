@@ -1,0 +1,97 @@
+using System.Text.Json;
+using Naqel.Manager;
+using Naqel.Plugins;
+
+namespace Naqel.Plugin.YtDlp.Tests;
+
+/// <summary>
+/// The Video plugin loaded from its build output as the host loads it: its settings, its action, its engine and its
+/// translations.
+/// </summary>
+public sealed class YtDlpPluginTests : IDisposable
+{
+    private const string Id = "Naqel.Plugin.YtDlp";
+    private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "ytdlp-plugin");
+
+    // What it says besides its settings: its messages, and its question and error by their keys
+    private static readonly (string Key, string English)[] Messages =
+        [("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready")];
+
+    private static readonly (string Key, string English)[] Texts =
+    [
+        ("questions.quality.title", "Choose a quality"), ("questions.quality.choices.best", "Best"), ("questions.quality.choices.audio", "Audio only"),
+        ("errors.noQuality", "No quality was chosen for the video")
+    ];
+
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelYtDlpPluginTests", Guid.NewGuid().ToString("N"));
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_temp, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+            // A loaded plugin's assembly stays open until the process ends
+        }
+    }
+
+    [Fact]
+    public void Its_manifest_is_built_for_these_plugin_contracts_and_it_brings_what_it_uses()
+    {
+        var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+        Assert.Equal(PluginContract.Version.ToString(3), manifest.AbstractionsVersion);
+        Assert.Equal((Id, "Video"), (manifest.Id, manifest.Name));
+        Assert.True(File.Exists(Path.Combine(Output, "SharpCompress.dll")));
+        Assert.True(File.Exists(Path.Combine(Output, "Naqel.Core.dll")));
+    }
+
+    [Fact]
+    public async Task It_loads_from_its_folder_with_its_engine_settings_and_action_and_says_all_of_it_in_arabic_and_german()
+    {
+        var plugin = await LoadAsync();
+
+        Assert.Equal([YtDlpPlugin.SitesSetting, YtDlpPlugin.QualitySetting, YtDlpPlugin.AutoUpdateSetting], plugin.SettingDefinitions.Select(setting => setting.Key));
+        Assert.Equal(string.Join('\n', YtDlpPlugin.DefaultSites), plugin.Settings.GetValue(YtDlpPlugin.SitesSetting));
+        Assert.Equal(("best", "true"), (plugin.Settings.GetValue(YtDlpPlugin.QualitySetting), plugin.Settings.GetValue(YtDlpPlugin.AutoUpdateSetting)));
+        Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions[1].Choices);
+        Assert.Equal(YtDlpPlugin.UpdateAction, Assert.Single(plugin.Actions).Key);
+
+        var engine = Assert.Single(plugin.Registrations.Engines);
+        Assert.Equal((VideoEngine.EngineName, "Video"), (engine.Name, engine.Title));
+        Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
+        var quality = Assert.Single(engine.JobSettings);
+        Assert.Equal((VideoEngine.QualitySetting, SettingKind.Choice, (string?)null), (quality.Key, quality.Kind, quality.Default));
+        Assert.True(engine.CanHandle(new Uri("https://www.youtube.com/watch?v=abc")));
+
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages, Texts, ("version", []));
+    }
+
+    [Fact]
+    public async Task Its_domains_are_refused_unless_each_is_one()
+    {
+        var plugin = await LoadAsync();
+
+        plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.SitesSetting] = "youtube.com\nhttps://www.videos.test/\nexample.co.uk" });
+        var refused = Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.SitesSetting] = "youtube.com\nnot*a*domain" }));
+        Assert.Equal("not*a*domain isn't a domain, such as youtube.com", refused.Message);
+    }
+
+    private async Task<LoadedPlugin> LoadAsync()
+    {
+        var directory = Path.Combine(_temp, "plugins", "ytdlp");
+        foreach (var file in Directory.GetFiles(Output, "*", SearchOption.AllDirectories))
+        {
+            var to = Path.Combine(directory, Path.GetRelativePath(Output, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+        var set = await new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") }).LoadAsync(Token);
+        Assert.Empty(set.Failures);
+        return Assert.Single(set.Plugins, plugin => plugin.Manifest.Id == Id);
+    }
+}
