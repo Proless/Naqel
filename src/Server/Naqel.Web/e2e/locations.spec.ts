@@ -38,7 +38,6 @@ test('a location is added, checked before it is sent, and removed after asking',
   await expect(dialog.getByText('This name is already in use.')).toBeVisible()
 
   await dialog.getByLabel('Name').fill('films')
-  await dialog.getByRole('radio', { name: 'Keep both' }).check()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-location.png` })
   await dialog.getByRole('button', { name: 'Add location' }).click()
@@ -47,9 +46,8 @@ test('a location is added, checked before it is sent, and removed after asking',
   // It shows when the server says it changed
   const films = list.locator('[data-location="films"]')
   await expect(films).toContainText('location://films/')
-  await expect(films).toContainText('keep both')
-  const added = (await (await request.get('/api/v1/locations')).json()) as { name: string; mode: string; settings: Record<string, string> }[]
-  expect(added.find((location) => location.name === 'films')).toMatchObject({ mode: 'KeepBoth', settings: { path: servers.output } })
+  const added = (await (await request.get('/api/v1/locations')).json()) as { name: string; settings: Record<string, string> }[]
+  expect(added.find((location) => location.name === 'films')).toMatchObject({ settings: { path: servers.output } })
   await page.screenshot({ path: `${screenshots}/locations.png` })
 
   await films.getByRole('button', { name: 'More for films' }).click()
@@ -76,16 +74,14 @@ test('a location is edited in place, its name and kind kept and its password kep
   await expect(dialog.getByLabel('URL', { exact: true })).toHaveValue('https://dav.example.test/me/')
   await expect(dialog.getByLabel('Password', { exact: true })).toHaveValue('')
   await dialog.getByLabel('URL', { exact: true }).fill('https://dav.example.test/you/')
-  await dialog.getByRole('radio', { name: 'Fail the transfer' }).check()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/edit-location.png` })
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toHaveCount(0)
 
   await expect(cloud).toContainText('https://dav.example.test/you/')
-  await expect(cloud).toContainText('fail the transfer')
-  const saved = (await (await request.get('/api/v1/locations')).json()) as { name: string; mode: string; settings: Record<string, string>; secrets: string[] }[]
-  expect(saved.find((location) => location.name === 'cloud')).toMatchObject({ mode: 'Fail', settings: { url: 'https://dav.example.test/you/', user: 'me' }, secrets: ['password'] })
+  const saved = (await (await request.get('/api/v1/locations')).json()) as { name: string; settings: Record<string, string>; secrets: string[] }[]
+  expect(saved.find((location) => location.name === 'cloud')).toMatchObject({ settings: { url: 'https://dav.example.test/you/', user: 'me' }, secrets: ['password'] })
   await request.delete('/api/v1/locations/cloud')
 })
 
@@ -194,14 +190,14 @@ test('an SFTP location is added with a password, its host key learned, then sign
   await expect(editing).toHaveCount(0)
   // Every setting but the secrets kept is sent; the password, sent empty, is gone
   const settings = { host: servers.sftp, user: 'me', folder: 'upload', hostKey: servers.sftpHostKey }
-  const keyOnly = await request.put('/api/v1/locations/nas', { data: { mode: 'Overwrite', settings: { ...settings, password: '' } } })
+  const keyOnly = await request.put('/api/v1/locations/nas', { data: { settings: { ...settings, password: '' } } })
   expect(keyOnly.ok()).toBe(true)
   expect((await keyOnly.json()).secrets).toEqual(['privateKey'])
   const tried = await request.post('/api/v1/locations/nas/test')
   expect(await tried.json()).toEqual({ written: true })
 
   // A server with another host key is refused
-  const other = await request.put('/api/v1/locations/nas', { data: { mode: 'Overwrite', settings: { ...settings, hostKey: 'SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' } } })
+  const other = await request.put('/api/v1/locations/nas', { data: { settings: { ...settings, hostKey: 'SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' } } })
   expect(other.ok()).toBe(true)
   await nas.getByRole('button', { name: 'More for nas' }).click()
   await page.getByRole('menuitem', { name: 'Test' }).click()

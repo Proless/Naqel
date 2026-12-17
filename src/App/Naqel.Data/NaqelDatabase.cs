@@ -76,7 +76,6 @@ public sealed class NaqelDatabase : IAsyncDisposable
         var rows = await context.Locations.AsNoTracking().OrderBy(row => row.Position).ToListAsync(cancellationToken).ConfigureAwait(false);
         return [.. rows.Select(row => new StoredLocation(row.Name, row.Kind)
         {
-            Mode = row.Mode,
             Settings = DataJson.Read<Dictionary<string, string>>(row.Settings) ?? [],
             Secrets = (row.Secrets is { } secrets ? DataJson.Read<Dictionary<string, string>>(TryUnprotect(secrets) ?? "{}") : null) ?? []
         })];
@@ -97,7 +96,6 @@ public sealed class NaqelDatabase : IAsyncDisposable
                 context.Locations.Add(row);
             }
             row.Kind = location.Kind;
-            row.Mode = location.Mode;
             row.Settings = DataJson.Write(location.Settings);
             row.Secrets = location.Secrets.Count == 0 ? null : Protector.Protect(DataJson.Write(location.Secrets));
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

@@ -1,3 +1,4 @@
+using Naqel.Storage;
 using Naqel.Streams;
 using System;
 using System.Buffers;
@@ -20,7 +21,8 @@ public enum FileConflict
     /// <summary>Fail with <see cref="TransferErrorKind.AlreadyExists"/> before transferring anything.</summary>
     Fail,
 
-    /// <summary>Keep the existing file and write to a new name, such as <c>report (1).pdf</c>.</summary>
+    /// <summary>Keep the existing file and write to a new name, such as <c>report (1).pdf</c>, also when one appears while the
+    /// transfer runs.</summary>
     KeepBoth
 }
 
@@ -44,14 +46,19 @@ public sealed class FileTarget : ITransferTarget
     private readonly string? _file;
     private readonly string? _directory;
     private readonly Func<SourceInfo, string?>? _nameSelector;
+    private readonly Func<string, string>? _storagePath;
 
-    private FileTarget(string? file, string? directory, Func<SourceInfo, string?>? nameSelector, FileConflict conflict)
+    private FileTarget(string? file, string? directory, Func<SourceInfo, string?>? nameSelector, FileConflict conflict, Func<string, string>? storagePath = null)
     {
         _file = file;
         _directory = directory;
         _nameSelector = nameSelector;
         Conflict = conflict;
+        _storagePath = storagePath;
     }
+
+    // The same target, whose sessions say the path in a storage of the file they wrote, from its full path
+    internal FileTarget ReportingStoragePath(Func<string, string> storagePath) => new(_file, _directory, _nameSelector, Conflict, storagePath);
 
     /// <summary>
     /// Writes the file at <paramref name="path"/>.
@@ -128,7 +135,7 @@ public sealed class FileTarget : ITransferTarget
                 }
             }
 
-            return Task.FromResult<ITargetSession>(new FileSession(path, partial, request.Source.Length, Conflict, request.BufferSize));
+            return Task.FromResult<ITargetSession>(new FileSession(path, partial, request.Source.Length, Conflict, request.BufferSize, _storagePath));
         }
         catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
         {
@@ -177,24 +184,27 @@ public sealed class FileTarget : ITransferTarget
             return path;
         }
 
-        switch (Conflict)
+        return Conflict switch
         {
-            case FileConflict.Fail:
-                throw AlreadyExists(path);
-            case FileConflict.KeepBoth:
-                var directory = System.IO.Path.GetDirectoryName(path)!;
-                var name = System.IO.Path.GetFileNameWithoutExtension(path);
-                var extension = System.IO.Path.GetExtension(path);
-                for (var i = 1; ; i++)
-                {
-                    var candidate = System.IO.Path.Combine(directory, $"{name} ({i}){extension}");
-                    if (!File.Exists(candidate) && !File.Exists(candidate + PartialExtension))
-                    {
-                        return candidate;
-                    }
-                }
-            default:
-                return path;
+            FileConflict.Fail => throw AlreadyExists(path),
+            FileConflict.KeepBoth => FreePath(path),
+            _ => path
+        };
+    }
+
+    // "a (1).txt", "a (2).txt", …: the first that isn't there, nor being written
+    private static string FreePath(string path)
+    {
+        var directory = System.IO.Path.GetDirectoryName(path)!;
+        var name = System.IO.Path.GetFileNameWithoutExtension(path);
+        var extension = System.IO.Path.GetExtension(path);
+        for (var i = 1; ; i++)
+        {
+            var candidate = System.IO.Path.Combine(directory, $"{name} ({i}){extension}");
+            if (!File.Exists(candidate) && !File.Exists(candidate + PartialExtension))
+            {
+                return candidate;
+            }
         }
     }
 
@@ -205,26 +215,30 @@ public sealed class FileTarget : ITransferTarget
 
     private sealed class FileSession : ITargetSession, IVerifiableSession
     {
-        private readonly string _path;
         private readonly string _partial;
         private readonly long? _length;
         private readonly FileConflict _conflict;
         private readonly int _bufferSize;
+        private readonly Func<string, string>? _storagePath;
+        private string _path;
 
-        public FileSession(string path, string partial, long? length, FileConflict conflict, int bufferSize)
+        public FileSession(string path, string partial, long? length, FileConflict conflict, int bufferSize, Func<string, string>? storagePath)
         {
             _path = path;
             _partial = partial;
             _length = length;
             _conflict = conflict;
             _bufferSize = bufferSize;
+            _storagePath = storagePath;
         }
 
         public string? ResumeToken => _partial;
 
         public string? Location => _path;
 
-        public IReadOnlyDictionary<string, string> Metadata { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, string> Metadata => _storagePath == null
+            ? new Dictionary<string, string>()
+            : new Dictionary<string, string> { [StorageMetadata.Path] = _storagePath(_path) };
 
         public async Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken)
         {
@@ -280,11 +294,17 @@ public sealed class FileTarget : ITransferTarget
                 if (File.Exists(_path))
                 {
                     // Someone created the file while the transfer ran
-                    if (_conflict == FileConflict.Fail)
+                    switch (_conflict)
                     {
-                        throw AlreadyExists(_path);
+                        case FileConflict.Fail:
+                            throw AlreadyExists(_path);
+                        case FileConflict.KeepBoth:
+                            _path = FreePath(_path);
+                            break;
+                        default:
+                            File.Delete(_path);
+                            break;
                     }
-                    File.Delete(_path);
                 }
                 File.Move(_partial, _path);
                 return Task.CompletedTask;

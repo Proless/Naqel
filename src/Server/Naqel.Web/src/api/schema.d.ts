@@ -767,6 +767,7 @@ export interface components {
             /** @description Labels for the job. */
             labels?: string[];
             limits?: null | components["schemas"]["JobLimits"];
+            writeMode?: null | components["schemas"]["WriteMode"];
         };
         /** @description A storage location to add. */
         AddLocationRequest: {
@@ -774,8 +775,6 @@ export interface components {
             name: string;
             /** @description The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken)) */
             kind: string;
-            /** @description What happens when a file is already there. */
-            mode?: components["schemas"]["WriteMode"];
             /** @description The settings the kind needs, secret ones included. */
             settings?: {
                 [key: string]: string;
@@ -1020,6 +1019,8 @@ export interface components {
             progress?: components["schemas"]["JobSnapshot"];
             /** @description The job's own limits. */
             limits?: components["schemas"]["JobLimits"];
+            /** @description What the job's writes do when a file is there already. */
+            writeMode?: components["schemas"]["WriteMode"];
             /** @description Labels the user gave the job, such as `work`, for grouping and filtering. */
             labels?: components["schemas"]["IReadOnlySetOfstring"];
             /**
@@ -1121,8 +1122,6 @@ export interface components {
              * @description How jobs refer to it, `location://name/`
              */
             uri: string;
-            /** @description What happens when a file is already there. */
-            mode?: components["schemas"]["WriteMode"];
             /** @description Its settings, without the secret ones. */
             settings?: {
                 [key: string]: string;
@@ -1210,6 +1209,11 @@ export interface components {
              * @description Where jobs save to when they're added without a destination, or `null`.
              */
             defaultDestination?: null | string;
+            /**
+             * @description What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file
+             *     under another name such as `a (1).txt`, replace it, or fail.
+             */
+            writeMode?: components["schemas"]["WriteMode"];
             /**
              * @description Whether a job's finished files that another engine takes continue as that engine's jobs, into the same
              *     destination, such as a torrent file downloaded over HTTP as a torrent.
@@ -1545,8 +1549,6 @@ export interface components {
         };
         /** @description What a storage location becomes. */
         UpdateLocationRequest: {
-            /** @description What happens when a file is already there. */
-            mode?: components["schemas"]["WriteMode"];
             /** @description The settings the kind needs; a secret one not given keeps its value, and one given as empty has none. */
             settings?: {
                 [key: string]: string;

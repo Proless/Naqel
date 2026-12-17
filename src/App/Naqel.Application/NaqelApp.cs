@@ -4,6 +4,7 @@ using Naqel.Data;
 using Naqel.Files;
 using Naqel.Manager;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Application;
 
@@ -214,6 +215,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await store.SetAsync(SettingsScope, "connectionsPerJob", settings.ConnectionsPerJob.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "writeMode", settings.WriteMode.ToString(), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "handOverToEngines", settings.HandOverToEngines ? "true" : "false", secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "design", settings.Design, secret: false, cancellationToken).ConfigureAwait(false);
@@ -346,6 +348,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             settings = settings with { DefaultDestination = uri };
         }
+        if (values.TryGetValue("writeMode", out var mode) && Enum.TryParse<WriteMode>(mode, out var writeMode) && Enum.IsDefined(writeMode))
+        {
+            settings = settings with { WriteMode = writeMode };
+        }
         if (values.TryGetValue("pluginSources", out var sources) && ReadSources(sources) is { } list)
         {
             settings = settings with { PluginSources = list };
@@ -434,7 +440,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             }
             try
             {
-                StorageLocations.Add(stored.Name, kind.Create(LocationOperations.AllSettings(stored)), stored.Mode);
+                StorageLocations.Add(stored.Name, kind.Create(LocationOperations.AllSettings(stored)));
                 entries.Add(new LocationEntry(stored, Problem: null, kind));
             }
 #pragma warning disable CA1031 // A plugin's storage can fail in any way; the location is listed with why

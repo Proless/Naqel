@@ -72,7 +72,7 @@ const made = new Set([
     .map((kind) => `errorKinds.${kind}`),
   ...['comfortable', 'compact'].map((density) => `transfers.toolbar.${density}`),
   ...['continuedAs', 'continues'].map((link) => `transfers.details.${link}`),
-  ...['Overwrite', 'KeepBoth', 'Fail'].flatMap((mode) => ['label', 'phrase', 'description'].map((part) => `locations.modes.${mode}.${part}`)),
+  ...['Overwrite', 'KeepBoth', 'Fail'].flatMap((mode) => ['label', 'description'].map((part) => `transfers.writeModes.${mode}.${part}`)),
 ])
 
 describe('the catalogs', () => {

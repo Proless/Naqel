@@ -11,7 +11,7 @@ import PageHeader from '../components/layout/PageHeader.vue'
 import LocationDialog from '../components/locations/LocationDialog.vue'
 import { copyText } from '../lib/clipboard'
 import { useLocationTest } from '../composables/useLocationTest'
-import { describeSettings, spaceText, writeModes, type LocationInfo, type LocationSpace } from '../lib/locations'
+import { describeSettings, spaceText, type LocationInfo, type LocationSpace } from '../lib/locations'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
 import { useSettings } from '../stores/settings'
@@ -54,7 +54,6 @@ const subtitle = computed(() =>
   locations.loaded && locations.all.length > 0 ? t('locations.count', { count: locations.all.length }) : undefined,
 )
 const kindTitle = (kind: string) => locations.titleOf(kind)
-const modeText = (location: LocationInfo) => (writeModes.some((mode) => mode.value === location.mode) ? t(`locations.modes.${location.mode}.phrase`) : location.mode)
 
 const adding = ref(false)
 const editing = ref<LocationInfo | null>(null)
@@ -136,7 +135,6 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           {{ kindTitle(location.kind) === setting.title ? setting.title : t('locations.setting', { kind: kindTitle(location.kind), setting: setting.title }) }}:
           <span class="numeric">{{ setting.value }}</span>
         </span>
-        <span>{{ t('locations.whenThere', { mode: modeText(location) }) }}</span>
         <span v-if="location.available && spaceText(spaces[location.name])" class="numeric" data-testid="location-space">{{ spaceText(spaces[location.name]) }}</span>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
         <template #actions>

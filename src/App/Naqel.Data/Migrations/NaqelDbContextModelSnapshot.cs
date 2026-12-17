@@ -87,6 +87,10 @@ namespace Naqel.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("WriteMode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Position");
 
                     b.HasIndex("Id")
@@ -102,10 +106,6 @@ namespace Naqel.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Mode")
                         .IsRequired()
                         .HasColumnType("TEXT");
 

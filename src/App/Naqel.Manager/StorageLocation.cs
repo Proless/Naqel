@@ -8,8 +8,7 @@ namespace Naqel.Manager;
 /// </summary>
 /// <param name="Name">The location's name, which is the host of its references, such as <c>location://media/</c></param>
 /// <param name="Storage">Where its files live</param>
-/// <param name="Mode">What a write does when a file is there already</param>
-public sealed record StorageLocation(string Name, IStorage Storage, WriteMode Mode = WriteMode.Overwrite)
+public sealed record StorageLocation(string Name, IStorage Storage)
 {
     /// <summary>
     /// The reference for the location's root, such as <c>location://media/</c>.

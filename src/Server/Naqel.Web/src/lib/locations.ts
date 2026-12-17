@@ -7,7 +7,6 @@ import { bytes } from './format'
 export type LocationInfo = Complete<components['schemas']['LocationInfo']>
 export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
 export type LocationItem = Complete<components['schemas']['LocationItem']>
-export type WriteMode = components['schemas']['WriteMode']
 export type LocationTest = Complete<components['schemas']['LocationTest']>
 export type LocationSpace = components['schemas']['LocationSpace']
 
@@ -18,19 +17,6 @@ export function spaceText(space: LocationSpace | undefined): string | null {
     ? t('locations.space.free', { free: bytes(space.available) })
     : t('locations.space.freeOf', { free: bytes(space.available), total: bytes(space.total) })
 }
-
-/** What happens when a file is already there, in words, as the location's form offers it. */
-export const writeModes: { value: WriteMode; readonly label: string; readonly description: string }[] = (['Overwrite', 'KeepBoth', 'Fail'] as const).map(
-  (value) => ({
-    value,
-    get label() {
-      return t(`locations.modes.${value}.label`)
-    },
-    get description() {
-      return t(`locations.modes.${value}.description`)
-    },
-  }),
-)
 
 /**
  * Why a name can't be a new location's, or null. A name is the host of its links, so it's what a host may be, as the

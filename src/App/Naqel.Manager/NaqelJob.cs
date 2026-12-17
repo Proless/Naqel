@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Naqel.Files;
 using Naqel.Plugins;
 using Naqel.Storage;
 
@@ -83,11 +84,13 @@ internal sealed class NaqelJob : IEngineJob
         {
             var info = new SourceInfo { Name = file.Name, Length = file.Length };
             var target = await Resolve.TargetAsync(_request.Destination, file.Path, info, _engine.TargetResolvers, Context, token).ConfigureAwait(false);
-            if (done.ContainsKey(file.Path))
+            if (done.TryGetValue(file.Path, out var finished))
             {
-                // A write that kept both may have put this job's file under another name, so the path may name someone else's
-                if (target is StorageTarget { Mode: not WriteMode.KeepBoth, Storage: IStorageDelete deleter } kept &&
-                    await kept.Storage.GetAsync(kept.Path, token).ConfigureAwait(false) is { IsFolder: false } item)
+                // Where the storage says it wrote the file; one that doesn't say wrote the path asked for, unless it kept
+                // both, when that path names someone else's file
+                if (target is StorageTarget { Storage: IStorageDelete deleter } kept &&
+                    (finished.StoragePath ?? (kept.Mode == WriteMode.KeepBoth ? null : kept.Path)) is { } path &&
+                    await kept.Storage.GetAsync(path, token).ConfigureAwait(false) is { IsFolder: false } item)
                 {
                     await deleter.DeleteAsync(item, token).ConfigureAwait(false);
                 }
@@ -167,8 +170,18 @@ internal sealed class NaqelJob : IEngineJob
 
     private IEngineState State => _engine.Host.State;
 
-    // Resolvers can ask the user about this job through it
-    private ResolveContext Context => ResolveContext.Default.With(new JobContext(Id, _engine.Host.InteractionFor(Id)));
+    // Resolvers can ask the user about this job through it, and write with the job's mode
+    private ResolveContext Context => ResolveContext.Default
+        .With(new JobContext(Id, _engine.Host.InteractionFor(Id)))
+        .With(new StorageResolveOptions { Mode = _request.WriteMode })
+        .With(new FileResolveOptions { Conflict = ConflictOf(_request.WriteMode) });
+
+    private static FileConflict ConflictOf(WriteMode mode) => mode switch
+    {
+        WriteMode.Fail => FileConflict.Fail,
+        WriteMode.KeepBoth => FileConflict.KeepBoth,
+        _ => FileConflict.Overwrite
+    };
 
     private async Task RunAsync(CancellationToken token)
     {
@@ -241,7 +254,7 @@ internal sealed class NaqelJob : IEngineJob
                 }
 
                 files[index] = files[index] with { Transferred = result.Transferred, Length = result.Transferred, Done = true, Location = result.Location, Parts = [] };
-                done[item.Path] = new FinishedFile(result.Transferred, result.Location);
+                done[item.Path] = new FinishedFile(result.Transferred, result.Location, result.TargetMetadata.GetValueOrDefault(StorageMetadata.Path));
                 await State.SetAsync(Id, DoneKey, JsonSerializer.Serialize(done), token).ConfigureAwait(false);
                 Report(Summarize(files, JobState.Transferring, rate: 0));
             }
@@ -359,9 +372,9 @@ internal sealed class NaqelJob : IEngineJob
     }
 
     /// <summary>
-    /// A file of the job that's done: its length and where it ended up.
+    /// A file of the job that's done: its length, where it ended up, and its path in a storage, as the storage says.
     /// </summary>
-    private sealed record FinishedFile(long? Length, string? Location);
+    private sealed record FinishedFile(long? Length, string? Location, string? StoragePath = null);
 
     /// <summary>
     /// A file of the job, as its reference resolved: where it belongs, its name and its length.

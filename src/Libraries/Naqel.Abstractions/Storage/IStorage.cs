@@ -48,7 +48,8 @@ public interface IStorage
     ITransferSource OpenRead(StorageItem file);
 
     /// <summary>
-    /// A target that writes the file at <paramref name="path"/>, creating the folders on the way as needed.
+    /// A target that writes the file at <paramref name="path"/>, creating the folders on the way as needed. Its
+    /// sessions say the path they wrote in their metadata, under <see cref="StorageMetadata.Path"/>.
     /// </summary>
     /// <param name="path">Where the file goes</param>
     /// <param name="mode">What to do when a file is there already</param>

@@ -196,6 +196,32 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_job_that_doesnt_say_what_to_do_with_a_file_thats_there_gets_the_setting_and_keeps_it()
+    {
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        Directory.CreateDirectory(Downloads);
+        File.WriteAllText(Path.Combine(Downloads, "a.txt"), "there");
+        var file = new Uri(WriteFile("in/a.txt", "new"));
+        Assert.Equal(WriteMode.KeepBoth, (await naqel.Settings.GetAsync(Token)).WriteMode);
+
+        var kept = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads }, Token);
+        await CompletedAsync(naqel, kept.Id);
+        var replaced = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, WriteMode = WriteMode.Overwrite }, Token);
+        await CompletedAsync(naqel, replaced.Id);
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { WriteMode = (WriteMode)7 }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, WriteMode = (WriteMode)7 }, Token)));
+        await naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = ToDownloads, WriteMode = WriteMode.Fail }, Token);
+        var failing = await naqel.Jobs.AddAsync(new AddJobRequest(file), Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(failing.Id, Token).Result.State == JobState.Failed, "the job failed");
+
+        Assert.Equal((WriteMode.KeepBoth, WriteMode.Overwrite, WriteMode.Fail), (kept.WriteMode, replaced.WriteMode, failing.WriteMode));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(Downloads, "a.txt")));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(Downloads, "a (1).txt")));
+        Assert.Equal(TransferErrorKind.AlreadyExists, (await naqel.Jobs.GetAsync(failing.Id, Token)).Error!.Kind);
+    }
+
+    [Fact]
     public async Task Plugins_speak_the_language_naqels_settings_choose_from_when_it_starts_and_as_it_changes()
     {
         InstallTestPlugin();
@@ -349,6 +375,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
         // The UI's look is the same wherever it's shown: the Kufic ledger as the system is, until it's chosen
         var defaults = await naqel.Settings.GetAsync(Token);
         Assert.Equal(("kufic", ColorScheme.System, (string?)null), (defaults.Design, defaults.Scheme, defaults.Language));
+        // A file that's there is kept, the new one beside it, until the user says otherwise
+        Assert.Equal(WriteMode.KeepBoth, defaults.WriteMode);
         var settings = new NaqelSettings
         {
             MaxActiveJobs = 5,
@@ -356,6 +384,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
             DefaultDestination = ToDownloads,
             PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
             HandOverToEngines = false,
+            WriteMode = WriteMode.Overwrite,
             Design = "plain",
             Scheme = ColorScheme.Dark,
             Language = "ar",
@@ -371,6 +400,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(job.Id, kept.Id);
         Assert.Equal(JobState.Completed, kept.State);
         Assert.Equal(["kept"], kept.Labels);
+        Assert.Equal(WriteMode.Overwrite, kept.WriteMode);
         var location = Assert.Single(await again.Locations.ListAsync(Token));
         Assert.True(location.Available);
         Assert.Equal(Downloads, location.Settings["path"]);
@@ -497,14 +527,12 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await using var events = new EventRecorder(naqel);
         var elsewhere = Path.Combine(_temp, "elsewhere");
 
-        // The password isn't given, so it's kept; the root and the mode change
+        // The password isn't given, so it's kept; the root changes
         var changed = await naqel.Locations.UpdateAsync("vault", new UpdateLocationRequest
         {
-            Mode = WriteMode.KeepBoth,
             Settings = new Dictionary<string, string> { ["root"] = elsewhere }
         }, Token);
 
-        Assert.Equal(WriteMode.KeepBoth, changed.Mode);
         Assert.Equal(elsewhere, changed.Settings["root"]);
         Assert.Equal(["password"], changed.Secrets);
         Assert.Equal(["first", "first"], passwords);
@@ -518,7 +546,6 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         await naqel.Locations.UpdateAsync("vault", new UpdateLocationRequest
         {
-            Mode = WriteMode.KeepBoth,
             Settings = new Dictionary<string, string> { ["root"] = elsewhere, ["password"] = "second" }
         }, Token);
         Assert.Equal("second", passwords[^1]);
@@ -528,7 +555,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         passwords.Clear();
         var again = await StartAsync(builtIns: vault);
         var kept = (await again.Locations.ListAsync(Token))[0];
-        Assert.Equal((WriteMode.KeepBoth, elsewhere), (kept.Mode, kept.Settings["root"]));
+        Assert.Equal(elsewhere, kept.Settings["root"]);
         Assert.Equal(["second"], passwords);
     }
 
@@ -554,7 +581,6 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         var still = Assert.Single(await naqel.Locations.ListAsync(Token));
         Assert.Equal(inbox.Settings, still.Settings);
-        Assert.Equal(inbox.Mode, still.Mode);
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://inbox/") }, Token);
         await CompletedAsync(naqel, job.Id);
         Assert.True(File.Exists(Path.Combine(Downloads, "a.txt")));

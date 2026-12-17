@@ -35,8 +35,6 @@ Naqel.Contracts.AddLocationRequest.Deconstruct(out string! Name, out string! Kin
 Naqel.Contracts.AddLocationRequest.Equals(Naqel.Contracts.AddLocationRequest? other) -> bool
 Naqel.Contracts.AddLocationRequest.Kind.get -> string!
 Naqel.Contracts.AddLocationRequest.Kind.init -> void
-Naqel.Contracts.AddLocationRequest.Mode.get -> Naqel.Storage.WriteMode
-Naqel.Contracts.AddLocationRequest.Mode.init -> void
 Naqel.Contracts.AddLocationRequest.Name.get -> string!
 Naqel.Contracts.AddLocationRequest.Name.init -> void
 Naqel.Contracts.AddLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
@@ -134,8 +132,6 @@ Naqel.Contracts.LocationInfo.Equals(Naqel.Contracts.LocationInfo? other) -> bool
 Naqel.Contracts.LocationInfo.Kind.get -> string!
 Naqel.Contracts.LocationInfo.Kind.init -> void
 Naqel.Contracts.LocationInfo.LocationInfo(string! Name, string! Kind, System.Uri! Uri) -> void
-Naqel.Contracts.LocationInfo.Mode.get -> Naqel.Storage.WriteMode
-Naqel.Contracts.LocationInfo.Mode.init -> void
 Naqel.Contracts.LocationInfo.Name.get -> string!
 Naqel.Contracts.LocationInfo.Name.init -> void
 Naqel.Contracts.LocationInfo.Problem.get -> string?

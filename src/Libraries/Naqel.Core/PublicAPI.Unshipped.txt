@@ -1,2 +1,13 @@
 #nullable enable
 Naqel.Files.FileStorage.GetSpaceAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageSpace?>!
+Naqel.Storage.StorageResolveOptions
+override Naqel.Storage.StorageResolveOptions.ToString() -> string!
+static Naqel.Storage.StorageResolveOptions.operator !=(Naqel.Storage.StorageResolveOptions? left, Naqel.Storage.StorageResolveOptions? right) -> bool
+static Naqel.Storage.StorageResolveOptions.operator ==(Naqel.Storage.StorageResolveOptions? left, Naqel.Storage.StorageResolveOptions? right) -> bool
+override Naqel.Storage.StorageResolveOptions.GetHashCode() -> int
+override Naqel.Storage.StorageResolveOptions.Equals(object? obj) -> bool
+Naqel.Storage.StorageResolveOptions.Equals(Naqel.Storage.StorageResolveOptions? other) -> bool
+Naqel.Storage.StorageResolveOptions.<Clone>$() -> Naqel.Storage.StorageResolveOptions!
+Naqel.Storage.StorageResolveOptions.StorageResolveOptions() -> void
+Naqel.Storage.StorageResolveOptions.Mode.get -> Naqel.Storage.WriteMode?
+Naqel.Storage.StorageResolveOptions.Mode.init -> void

@@ -1567,6 +1567,17 @@
                 "$ref": "#/components/schemas/JobLimits"
               }
             ]
+          },
+          "writeMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the job's writes do when a file is there already, or `null` for WriteMode NaqelSettings.WriteMode.",
+                "$ref": "#/components/schemas/WriteMode"
+              }
+            ]
           }
         },
         "description": "A job to add."
@@ -1585,10 +1596,6 @@
           "kind": {
             "type": "string",
             "description": "The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken))"
-          },
-          "mode": {
-            "description": "What happens when a file is already there.",
-            "$ref": "#/components/schemas/WriteMode"
           },
           "settings": {
             "type": "object",
@@ -2081,6 +2088,10 @@
             "description": "The job's own limits.",
             "$ref": "#/components/schemas/JobLimits"
           },
+          "writeMode": {
+            "description": "What the job's writes do when a file is there already.",
+            "$ref": "#/components/schemas/WriteMode"
+          },
           "labels": {
             "description": "Labels the user gave the job, such as `work`, for grouping and filtering.",
             "$ref": "#/components/schemas/IReadOnlySetOfstring"
@@ -2265,10 +2276,6 @@
             "description": "How jobs refer to it, `location://name/`",
             "format": "uri"
           },
-          "mode": {
-            "description": "What happens when a file is already there.",
-            "$ref": "#/components/schemas/WriteMode"
-          },
           "settings": {
             "type": "object",
             "additionalProperties": {
@@ -2427,6 +2434,10 @@
             ],
             "description": "Where jobs save to when they're added without a destination, or `null`.",
             "format": "uri"
+          },
+          "writeMode": {
+            "description": "What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file\nunder another name such as `a (1).txt`, replace it, or fail.",
+            "$ref": "#/components/schemas/WriteMode"
           },
           "handOverToEngines": {
             "type": "boolean",
@@ -3141,10 +3152,6 @@
       "UpdateLocationRequest": {
         "type": "object",
         "properties": {
-          "mode": {
-            "description": "What happens when a file is already there.",
-            "$ref": "#/components/schemas/WriteMode"
-          },
           "settings": {
             "type": "object",
             "additionalProperties": {

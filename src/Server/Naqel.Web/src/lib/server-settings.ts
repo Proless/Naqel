@@ -1,6 +1,7 @@
 import type { Complete } from '../api/client'
 import { t } from '../i18n'
 import type { components } from '../api/schema'
+import type { WriteMode } from './jobs'
 
 export type NaqelSettings = Complete<components['schemas']['NaqelSettings']>
 export type PluginSource = Complete<components['schemas']['PluginSource']>
@@ -11,6 +12,8 @@ export interface TransferFields {
   connectionsPerJob: number | null
   speedLimit: number | null
   defaultDestination: string | null
+  /** What a new transfer does when a file is there already, unless it says otherwise. */
+  writeMode: WriteMode
   /** Whether a finished file another engine takes continues with it, such as a torrent file with BitTorrent. */
   handOverToEngines: boolean
 }
@@ -21,6 +24,7 @@ export function transferFields(settings: NaqelSettings): TransferFields {
     connectionsPerJob: settings.connectionsPerJob,
     speedLimit: settings.maxBytesPerSecond > 0 ? Math.round(settings.maxBytesPerSecond / 1000) : null,
     defaultDestination: settings.defaultDestination,
+    writeMode: settings.writeMode,
     handOverToEngines: settings.handOverToEngines,
   }
 }
@@ -42,6 +46,7 @@ export function withTransfers(settings: NaqelSettings, fields: TransferFields): 
     connectionsPerJob: fields.connectionsPerJob ?? settings.connectionsPerJob,
     maxBytesPerSecond: (fields.speedLimit ?? 0) * 1000,
     defaultDestination: fields.defaultDestination,
+    writeMode: fields.writeMode,
     handOverToEngines: fields.handOverToEngines,
   }
 }

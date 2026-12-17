@@ -33,7 +33,7 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
             }
             try
             {
-                var next = await manager.AddAsync(engine, reference, job.Destination, cancellationToken).ConfigureAwait(false);
+                var next = await manager.AddAsync(engine, reference, job.Destination, cancellationToken, writeMode: job.WriteMode).ConfigureAwait(false);
                 await manager.SetDataAsync(next.Id, JobData.ContinuedFrom, job.Id, cancellationToken).ConfigureAwait(false);
                 continued.Add(next.Id);
             }

@@ -30,6 +30,8 @@ internal sealed class JobRow
 
     public string Limits { get; set; } = "";
 
+    public WriteMode WriteMode { get; set; }
+
     public string Labels { get; set; } = "";
 
     public string Data { get; set; } = "";
@@ -76,8 +78,6 @@ internal sealed class LocationRow
     public string Name { get; set; } = "";
 
     public string Kind { get; set; } = "";
-
-    public WriteMode Mode { get; set; }
 
     public string Settings { get; set; } = "";
 

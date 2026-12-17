@@ -24,7 +24,7 @@ namespace Naqel.Sftp;
 /// time it last changed. Links are followed.</item>
 /// <item>A file being written is <c>name.naqel-part</c> until it's whole, and isn't listed.</item>
 /// <item><see cref="WriteMode.Fail"/> and <see cref="WriteMode.KeepBoth"/> look before they write and again before the
-/// partial file takes the file's name.</item>
+/// partial file takes the file's name, so a file made meanwhile fails the write or makes it take the next free name.</item>
 /// </list>
 /// </remarks>
 public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStorageSpace, IDisposable

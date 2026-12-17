@@ -154,7 +154,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
             WriteMode.KeepBoth => FileConflict.KeepBoth,
             _ => FileConflict.Overwrite
         };
-        return FileTarget.At(WritePath(path), conflict);
+        return FileTarget.At(WritePath(path), conflict).ReportingStoragePath(PathOf);
     }
 
     /// <inheritdoc />
@@ -277,9 +277,12 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
             throw new TransferException($"Something is at '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        var relative = string.Join("/", to.Substring(Root.Length).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Where(segment => segment.Length > 0));
-        return (from, to, relative);
+        return (from, to, PathOf(to));
     }
+
+    // The storage's path of a full path in its folder
+    private string PathOf(string full) =>
+        string.Join("/", full.Substring(Root.Length).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Where(segment => segment.Length > 0));
 
     private string FullPath(string path) => RelativePath.Split(path).Aggregate(Root, Path.Combine);
 

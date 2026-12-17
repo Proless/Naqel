@@ -1,5 +1,6 @@
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Manager.Tests;
 
@@ -145,13 +146,18 @@ public sealed class JobManagerTests : IAsyncDisposable
         var manager = await StartAsync(Options(torrents, naqel));
         var downloads = new Uri("location://downloads/");
 
-        var download = await manager.AddAsync(Link(1), downloads, cancellationToken: Token);
+        var download = await manager.AddAsync(Link(1), downloads, writeMode: WriteMode.Fail, cancellationToken: Token);
         naqel.Job(download.Id).Complete("film.torrent");
         await StateAsync(manager, download.Id, JobState.Completed);
 
         await EventuallyAsync(() => manager.Jobs.Count == 2, "the torrent file continued as a job");
         var torrent = manager.Jobs.Single(job => job.Id != download.Id);
         Assert.Equal(("torrents", new Uri("location://downloads/film.torrent"), downloads), (torrent.Engine, torrent.Reference, torrent.Destination));
+        // It writes as the download did, and its engine is told so
+        Assert.Equal(WriteMode.Fail, naqel.Job(download.Id).Request.WriteMode);
+        Assert.Equal(WriteMode.Fail, torrent.WriteMode);
+        await EventuallyAsync(() => torrents.Jobs.Any(job => job.Request.JobId == torrent.Id), "the torrent started");
+        Assert.Equal(WriteMode.Fail, torrents.Job(torrent.Id).Request.WriteMode);
         await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.ContinuedAs), "the download says what it continued as");
         Assert.Equal(torrent.Id, manager.Find(download.Id)!.Data[JobData.ContinuedAs]);
         Assert.Equal(download.Id, manager.Find(torrent.Id)!.Data[JobData.ContinuedFrom]);

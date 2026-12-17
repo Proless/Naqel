@@ -128,14 +128,16 @@ public sealed class WebDavStorageTests : IDisposable
         _server.AddFile("a (1).txt", [2]);
         var storage = Storage();
 
-        await Transfer.From(new MemorySource([3])).To(storage.OpenWrite("a.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
-        await Transfer.From(new MemorySource([4])).To(storage.OpenWrite("a.txt", WriteMode.KeepBoth, null)).RunAsync(cancellationToken: Token);
+        var replaced = await Transfer.From(new MemorySource([3])).To(storage.OpenWrite("a.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
+        var kept = await Transfer.From(new MemorySource([4])).To(storage.OpenWrite("a.txt", WriteMode.KeepBoth, null)).RunAsync(cancellationToken: Token);
         var refused = await Assert.ThrowsAnyAsync<TransferException>(() => Transfer.From(new MemorySource([5])).To(storage.OpenWrite("a.txt", WriteMode.Fail, null)).RunAsync(cancellationToken: Token));
 
         Assert.Equal([3], _server.ContentOf("a.txt"));
         Assert.Equal([2], _server.ContentOf("a (1).txt"));
         Assert.Equal([4], _server.ContentOf("a (2).txt"));
         Assert.Equal(TransferErrorKind.AlreadyExists, refused.Kind);
+        Assert.Equal("a.txt", replaced.TargetMetadata[StorageMetadata.Path]);
+        Assert.Equal("a (2).txt", kept.TargetMetadata[StorageMetadata.Path]);
     }
 
     [Fact]

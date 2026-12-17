@@ -28,6 +28,7 @@ public sealed class ContractJsonTests
             Files = [new JobFile("", "a.bin", 10, 5, Done: false) { Parts = [new JobPart(0, 5, 5, PartState.Done), new JobPart(5, null, 0, PartState.Running)] }]
         },
         Limits = new JobLimits { MaxConnections = 2 },
+        WriteMode = WriteMode.Fail,
         Labels = new HashSet<string>(["video"]),
         Data = new Dictionary<string, string> { ["k"] = "v" },
         Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" } }
@@ -49,6 +50,7 @@ public sealed class ContractJsonTests
         Assert.Equal(JobState.NeedsAttention, back.State);
         Assert.Equal(Shape(Job.Progress.Files), Shape(back.Progress.Files));
         Assert.Equal(Job.Limits, back.Limits);
+        Assert.Equal(WriteMode.Fail, back.WriteMode);
         Assert.Equal(["video"], back.Labels);
         Assert.Equal("v", back.Data["k"]);
         Assert.Equal(Job.Error, back.Error);
@@ -107,10 +109,10 @@ public sealed class ContractJsonTests
     [Fact]
     public void Enums_are_written_by_name_and_names_in_camel_case()
     {
-        var json = JsonSerializer.Serialize(new LocationInfo("downloads", "folder", new Uri("location://downloads/")) { Mode = WriteMode.KeepBoth }, NaqelJson.Options);
+        var json = JsonSerializer.Serialize(new AddJobRequest(new Uri("https://example.com/a.iso")) { WriteMode = WriteMode.KeepBoth }, NaqelJson.Options);
 
-        Assert.Contains("\"mode\":\"KeepBoth\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"name\":\"downloads\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"writeMode\":\"KeepBoth\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"reference\":\"https://example.com/a.iso\"", json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -136,7 +138,7 @@ public sealed class ContractJsonTests
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
             new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [EngineFact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
-            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Design = "plain", Scheme = ColorScheme.Dark, Language = "ar" } }
+            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Design = "plain", Scheme = ColorScheme.Dark, Language = "ar", WriteMode = WriteMode.Overwrite } }
         ];
 
         var back = events.Select(RoundTrip).ToList();
@@ -153,6 +155,7 @@ public sealed class ContractJsonTests
         Assert.Equal(("questions.captcha", "example.com", "Example.Plugin"), (asked.Request.Key, asked.Request.Arguments["site"], asked.PluginId));
         Assert.Equal([new PluginSource("Feed", "feed") { Enabled = false }], Assert.IsType<SettingsChanged>(back[9]).Settings.PluginSources);
         Assert.Equal(("plain", ColorScheme.Dark), (Assert.IsType<SettingsChanged>(back[9]).Settings.Design, Assert.IsType<SettingsChanged>(back[9]).Settings.Scheme));
+        Assert.Equal(WriteMode.Overwrite, Assert.IsType<SettingsChanged>(back[9]).Settings.WriteMode);
         Assert.Contains("\"scheme\":\"Dark\"", JsonSerializer.Serialize(events[9], NaqelJson.Options), StringComparison.Ordinal);
         Assert.Contains("\"type\":\"job\"", JsonSerializer.Serialize(events[0], NaqelJson.Options), StringComparison.Ordinal);
         Assert.Equal(1_500, Assert.Single(Assert.Single(Assert.IsType<EnginesProgressed>(back[8]).Engines).Facts).Number);

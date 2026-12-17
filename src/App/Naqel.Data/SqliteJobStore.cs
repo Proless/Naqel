@@ -34,6 +34,7 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
             row.Completed = info.Completed;
             row.Progress = DataJson.Write(info.Progress);
             row.Limits = DataJson.Write(info.Limits);
+            row.WriteMode = info.WriteMode;
             row.Labels = DataJson.Write(info.Labels.Order(StringComparer.Ordinal).ToList());
             row.Data = DataJson.Write(info.Data);
             row.Error = info.Error == null ? null : DataJson.Write(info.Error);
@@ -88,6 +89,7 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         Completed = row.Completed,
         Progress = DataJson.Read<JobSnapshot>(row.Progress) ?? JobSnapshot.Empty,
         Limits = DataJson.Read<JobLimits>(row.Limits) ?? JobLimits.None,
+        WriteMode = row.WriteMode,
         Labels = new HashSet<string>(DataJson.Read<List<string>>(row.Labels) ?? [], StringComparer.Ordinal),
         Data = new Dictionary<string, string>(DataJson.Read<Dictionary<string, string>>(row.Data) ?? [], StringComparer.Ordinal),
         Error = row.Error == null ? null : DataJson.Read<JobError>(row.Error)

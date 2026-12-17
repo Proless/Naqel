@@ -30,8 +30,8 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
         var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
             ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
-        var stored = await StoredAsync(request.Name, kind, request.Mode, request.Settings, kept: null, cancellationToken).ConfigureAwait(false);
-        app.StorageLocations.Add(request.Name, Create(kind, stored), request.Mode);
+        var stored = await StoredAsync(request.Name, kind, request.Settings, kept: null, cancellationToken).ConfigureAwait(false);
+        app.StorageLocations.Add(request.Name, Create(kind, stored));
         try
         {
             await app.Database.SaveLocationAsync(stored, cancellationToken).ConfigureAwait(false);
@@ -53,10 +53,10 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var known = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
         var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == known.Stored.Kind)
             ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", known.Problem));
-        var stored = await StoredAsync(name, kind, request.Mode, request.Settings, kept: known.Stored.Secrets, cancellationToken).ConfigureAwait(false);
+        var stored = await StoredAsync(name, kind, request.Settings, kept: known.Stored.Secrets, cancellationToken).ConfigureAwait(false);
         var storage = Create(kind, stored);
         await app.Database.SaveLocationAsync(stored, cancellationToken).ConfigureAwait(false);
-        app.StorageLocations.Set(name, storage, stored.Mode);
+        app.StorageLocations.Set(name, storage);
         var entry = new LocationEntry(stored, Problem: null, kind);
         app.SetLocationEntries([.. app.LocationEntries.Select(each => each.Stored.Name == name ? entry : each)]);
         app.Events.Publish(new LocationsChanged { Time = app.Now });
@@ -65,7 +65,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
 
     // A location as it's kept from what the user gave, checked, with the defaults, and made ready by its kind; a secret
     // not given keeps its value, and one given as empty, as any other value, is none
-    private static async Task<StoredLocation> StoredAsync(string name, StorageKind kind, WriteMode mode, IReadOnlyDictionary<string, string> given,
+    private static async Task<StoredLocation> StoredAsync(string name, StorageKind kind, IReadOnlyDictionary<string, string> given,
         IReadOnlyDictionary<string, string>? kept, CancellationToken cancellationToken, bool prepare = true)
     {
         ArgumentNullException.ThrowIfNull(given);
@@ -98,7 +98,6 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
         return new StoredLocation(name, kind.Kind)
         {
-            Mode = mode,
             Settings = settings.Where(setting => !secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal),
             Secrets = settings.Where(setting => secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal)
         };
@@ -135,7 +134,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             kept = (app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name))).Stored.Secrets;
         }
         // As it's typed, not made ready, which a storage that can be tried doesn't need
-        var storage = Create(kind, await StoredAsync(request.Name ?? "", kind, WriteMode.Overwrite, request.Settings, kept, cancellationToken, prepare: false).ConfigureAwait(false));
+        var storage = Create(kind, await StoredAsync(request.Name ?? "", kind, request.Settings, kept, cancellationToken, prepare: false).ConfigureAwait(false));
         try
         {
             return await TryAsync(storage, cancellationToken).ConfigureAwait(false);
@@ -270,7 +269,6 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
 
     private static LocationInfo ToInfo(LocationEntry entry) => new(entry.Stored.Name, entry.Stored.Kind, StorageLocations.UriOf(entry.Stored.Name))
     {
-        Mode = entry.Stored.Mode,
         Settings = entry.Stored.Settings,
         Secrets = [.. entry.Stored.Secrets.Where(secret => secret.Value.Length > 0).Select(secret => secret.Key)],
         Available = entry.Problem == null,

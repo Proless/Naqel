@@ -1,7 +1,24 @@
 import type { JobInfo, JobState } from '../api/client'
+import type { components } from '../api/schema'
 import { t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
 import { isDone, isRunning, percent } from './format'
+
+/** What a transfer does when a file is there already. */
+export type WriteMode = components['schemas']['WriteMode']
+
+/** What a transfer does when a file is there already, in words, as the settings and New offer it, the default first. */
+export const writeModes: { value: WriteMode; readonly label: string; readonly description: string }[] = (['KeepBoth', 'Overwrite', 'Fail'] as const).map(
+  (value) => ({
+    value,
+    get label() {
+      return t(`transfers.writeModes.${value}.label`)
+    },
+    get description() {
+      return t(`transfers.writeModes.${value}.description`)
+    },
+  }),
+)
 
 /** Which transfers a list shows, by where they stand. */
 export type JobFilter = 'all' | 'active' | 'completed' | 'failed'

@@ -100,8 +100,6 @@ Naqel.Contracts.UpdateLocationRequest.Equals(Naqel.Contracts.UpdateLocationReque
 Naqel.Contracts.UpdateLocationRequest.<Clone>$() -> Naqel.Contracts.UpdateLocationRequest!
 Naqel.Contracts.UpdateLocationRequest.UpdateLocationRequest() -> void
 Naqel.Contracts.ILocationOperations.UpdateAsync(string! name, Naqel.Contracts.UpdateLocationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationInfo!>!
-Naqel.Contracts.UpdateLocationRequest.Mode.get -> Naqel.Storage.WriteMode
-Naqel.Contracts.UpdateLocationRequest.Mode.init -> void
 Naqel.Contracts.UpdateLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Contracts.UpdateLocationRequest.Settings.init -> void
 Naqel.Contracts.LocationInfo.Secrets.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -150,3 +148,7 @@ Naqel.Contracts.LocationSpace.Available.get -> long?
 Naqel.Contracts.LocationSpace.Available.init -> void
 Naqel.Contracts.LocationSpace.Total.get -> long?
 Naqel.Contracts.LocationSpace.Total.init -> void
+Naqel.Contracts.AddJobRequest.WriteMode.get -> Naqel.Storage.WriteMode?
+Naqel.Contracts.AddJobRequest.WriteMode.init -> void
+Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Storage.WriteMode
+Naqel.Contracts.NaqelSettings.WriteMode.init -> void

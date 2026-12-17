@@ -117,6 +117,20 @@
       "copy": "Kopien"
     },
     "everyLocation": "Jeder Speicherort",
+    "writeModes": {
+      "KeepBoth": {
+        "label": "Beide behalten",
+        "description": "Die neue Datei erhält eine Nummer im Namen, etwa report (1).pdf."
+      },
+      "Overwrite": {
+        "label": "Ersetzen",
+        "description": "Die vorhandene Datei wird ersetzt."
+      },
+      "Fail": {
+        "label": "Übertragung fehlschlagen lassen",
+        "description": "Die vorhandene Datei bleibt, und die Übertragung schlägt fehl."
+      }
+    },
     "empty": {
       "all": {
         "title": "Noch keine Übertragungen",
@@ -179,6 +193,7 @@
       "direction": "Typ",
       "from": "Von",
       "to": "Nach",
+      "whenThere": "Wenn die Datei existiert",
       "added": "Hinzugefügt",
       "completed": "Abgeschlossen",
       "engine": "Engine",
@@ -236,6 +251,7 @@
       "chooseTo": "Speicherort oder Link wählen",
       "link": "Link",
       "linkHelp": "Zum Beispiel ein WebDAV-Ordner.",
+      "whenThere": "Wenn die Datei existiert",
       "newLocation": "Neuer Speicherort…",
       "computerFolder": "Ordner auf diesem Computer…",
       "thisComputer": "Dieser Computer",
@@ -331,7 +347,6 @@
     "default": "Standard",
     "unavailable": "Nicht verfügbar",
     "setting": "{kind} · {setting}",
-    "whenThere": "Wenn die Datei existiert: {mode}",
     "space": {
       "free": "{free} frei",
       "freeOf": "{free} von {total} frei"
@@ -350,23 +365,6 @@
     },
     "removeTitle": "{name} entfernen?",
     "removeDescription": "Übertragungen, die ihn verwenden, schlagen fehl. Seine Dateien bleiben erhalten.",
-    "modes": {
-      "Overwrite": {
-        "label": "Ersetzen",
-        "phrase": "ersetzen",
-        "description": "Die vorhandene Datei wird ersetzt."
-      },
-      "KeepBoth": {
-        "label": "Beide behalten",
-        "phrase": "beide behalten",
-        "description": "Die neue Datei erhält eine Nummer im Namen."
-      },
-      "Fail": {
-        "label": "Übertragung fehlschlagen lassen",
-        "phrase": "Übertragung fehlschlagen lassen",
-        "description": "Die vorhandene Datei bleibt, und die Übertragung schlägt fehl."
-      }
-    },
     "name": {
       "empty": "Geben Sie einen Namen ein.",
       "lowercase": "Verwenden Sie Kleinbuchstaben.",
@@ -379,7 +377,6 @@
       "nameHelp": "Kleinbuchstaben, Ziffern und Bindestriche.",
       "kind": "Art",
       "chooseFolder": "Ordner wählen…",
-      "whenThere": "Wenn die Datei existiert",
       "add": "Speicherort hinzufügen",
       "added": "{name} hinzugefügt",
       "folderOnServer": "Vollständiger Pfad auf dem Server"
@@ -626,6 +623,7 @@
       "defaultLocation": "Standardspeicherort",
       "noDefault": "Keiner",
       "newLocation": "Neuer Speicherort…",
+      "whenThere": "Wenn die Datei existiert",
       "handOver": "Heruntergeladene Torrent-Dateien öffnen",
       "handOverDescription": "Als Torrents im selben Speicherort starten.",
       "undo": "Änderungen verwerfen",
@@ -737,6 +735,7 @@
       "locationsOnly": "Dieser Server speichert nur in seine Speicherorte, nicht in {destination}",
       "linkNotAbsolute": "Geben Sie einen vollständigen Link ein, etwa https://…",
       "noDestination": "Wählen Sie ein Ziel, oder legen Sie einen Standardspeicherort fest",
+      "writeMode": "Wenn eine Datei schon vorhanden ist, behält eine Übertragung beide, ersetzt sie oder schlägt fehl",
       "nothingUploads": "Speichern in {destination} nicht möglich: Hochladen zu {scheme}-Links wird nicht unterstützt"
     },
     "locations": {
@@ -782,6 +781,7 @@
       "sameSource": "{address} ist bereits eine Plugin-Quelle",
       "design": "Unbekanntes Design",
       "scheme": "Der Farbmodus muss System, Hell oder Dunkel sein",
+      "writeMode": "Wenn eine Datei schon vorhanden ist, behält eine Übertragung beide, ersetzt sie oder schlägt fehl",
       "language": "Unbekannte Sprache"
     },
     "access": {
