@@ -27,6 +27,8 @@
 	<!-- SFTP, in Naqel.Sftp: SSH.NET (MIT), which brings BouncyCastle.Cryptography and Microsoft.Extensions.Logging.Abstractions -->
 	<ItemGroup Label="Libraries">
 		<PackageVersion Include="SSH.NET" Version="2026.0.1" />
+		<!-- SSH.NET's .NET Framework build brings 10.0.15, which has a known vulnerability (GHSA-jhxf-6qff-p2jg) -->
+		<PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 	</ItemGroup>
 
 	<!-- BitTorrent, in the plugin that comes with Naqel: 3.0.2 is the last stable release -->
