@@ -4,6 +4,7 @@ using Naqel.Contracts;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
 using Naqel.Files;
+using Naqel.Storage;
 
 namespace Naqel.Application.Tests;
 
@@ -474,6 +475,107 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal([NaqelApp.FolderKind], (await naqel.Locations.ListKindsAsync(Token)).Select(kind => kind.Kind));
         await naqel.Locations.RemoveAsync("downloads", Token);
         Assert.Empty(await naqel.Locations.ListAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_location_is_changed_in_place_its_secrets_kept_unless_given_and_its_jobs_save_where_it_now_says()
+    {
+        var passwords = new List<string>();
+        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind("vault", "Vault",
+            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }, new SettingDefinition("password", "Password", SettingKind.Secret) { Required = true }],
+            settings =>
+            {
+                passwords.Add(settings["password"]);
+                return new FileStorage(settings["root"]);
+            }));
+        var naqel = await StartAsync(builtIns: vault);
+        await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault")
+        {
+            Settings = new Dictionary<string, string> { ["root"] = Downloads, ["password"] = "first" }
+        }, Token);
+        await FolderAsync(naqel, "after", _temp);
+        await using var events = new EventRecorder(naqel);
+        var elsewhere = Path.Combine(_temp, "elsewhere");
+
+        // The password isn't given, so it's kept; the root and the mode change
+        var changed = await naqel.Locations.UpdateAsync("vault", new UpdateLocationRequest
+        {
+            Mode = WriteMode.KeepBoth,
+            Settings = new Dictionary<string, string> { ["root"] = elsewhere }
+        }, Token);
+
+        Assert.Equal(WriteMode.KeepBoth, changed.Mode);
+        Assert.Equal(elsewhere, changed.Settings["root"]);
+        Assert.Equal(["password"], changed.Secrets);
+        Assert.Equal(["first", "first"], passwords);
+        await events.WaitForAsync<LocationsChanged>(_ => true, "the locations changed");
+        // It keeps its place in the list
+        Assert.Equal(["vault", "after"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Name));
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://vault/") }, Token);
+        await CompletedAsync(naqel, job.Id);
+        Assert.True(File.Exists(Path.Combine(elsewhere, "a.txt")));
+        Assert.False(File.Exists(Path.Combine(Downloads, "a.txt")));
+
+        await naqel.Locations.UpdateAsync("vault", new UpdateLocationRequest
+        {
+            Mode = WriteMode.KeepBoth,
+            Settings = new Dictionary<string, string> { ["root"] = elsewhere, ["password"] = "second" }
+        }, Token);
+        Assert.Equal("second", passwords[^1]);
+        Assert.DoesNotContain(await DatabaseColumnAsync("SELECT coalesce(Secrets, '') || Settings FROM Locations"), value => value.Contains("second", StringComparison.Ordinal));
+        await StopAsync(naqel);
+
+        passwords.Clear();
+        var again = await StartAsync(builtIns: vault);
+        var kept = (await again.Locations.ListAsync(Token))[0];
+        Assert.Equal((WriteMode.KeepBoth, elsewhere), (kept.Mode, kept.Settings["root"]));
+        Assert.Equal(["second"], passwords);
+    }
+
+    [Fact]
+    public async Task A_change_to_a_location_is_checked_and_one_refused_leaves_it_as_it_was()
+    {
+        var naqel = await StartAsync();
+        var inbox = await FolderAsync(naqel, "inbox", Downloads);
+
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.UpdateAsync("nowhere", new UpdateLocationRequest
+        {
+            Settings = new Dictionary<string, string> { ["path"] = _temp }
+        }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Locations.UpdateAsync("inbox", new UpdateLocationRequest(), Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Locations.UpdateAsync("inbox", new UpdateLocationRequest
+        {
+            Settings = new Dictionary<string, string> { ["path"] = "some/folder" }
+        }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Locations.UpdateAsync("inbox", new UpdateLocationRequest
+        {
+            Settings = new Dictionary<string, string> { ["path"] = _temp, ["colour"] = "blue" }
+        }, Token)));
+
+        var still = Assert.Single(await naqel.Locations.ListAsync(Token));
+        Assert.Equal(inbox.Settings, still.Settings);
+        Assert.Equal(inbox.Mode, still.Mode);
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = new Uri("location://inbox/") }, Token);
+        await CompletedAsync(naqel, job.Id);
+        Assert.True(File.Exists(Path.Combine(Downloads, "a.txt")));
+    }
+
+    [Fact]
+    public async Task A_location_whose_kind_is_gone_cant_be_changed()
+    {
+        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind("vault", "Vault",
+            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }], settings => new FileStorage(settings["root"])));
+        var naqel = await StartAsync(builtIns: vault);
+        await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token);
+        await StopAsync(naqel);
+
+        var without = await StartAsync();
+
+        Assert.Equal(NaqelErrorCode.InvalidState, await CodeOfAsync(() => without.Locations.UpdateAsync("vault", new UpdateLocationRequest
+        {
+            Settings = new Dictionary<string, string> { ["root"] = _temp }
+        }, Token)));
+        Assert.Equal(Downloads, Assert.Single(await without.Locations.ListAsync(Token)).Settings["root"]);
     }
 
     [Fact]

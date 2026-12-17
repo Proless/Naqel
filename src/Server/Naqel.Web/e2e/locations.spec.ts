@@ -56,6 +56,35 @@ test('a location is added, checked before it is sent, and removed after asking',
   await expect(films).toHaveCount(0)
 })
 
+test('a location is edited in place, its name and kind kept and its password kept unless typed again', async ({ page, request }) => {
+  await request.delete('/api/v1/locations/cloud')
+  await request.post('/api/v1/locations', {
+    data: { name: 'cloud', kind: 'webdav', settings: { url: 'https://dav.example.test/me/', user: 'me', password: 'a secret' } },
+  })
+  await page.goto('/locations')
+  const cloud = page.getByTestId('locations').locator('[data-location="cloud"]')
+  await cloud.getByRole('button', { name: 'More for cloud' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Edit cloud' })
+  await expect(dialog.getByText('Kind: WebDAV')).toBeVisible()
+  await expect(dialog.getByLabel('Name', { exact: true })).toHaveCount(0)
+  await expect(dialog.getByLabel('URL', { exact: true })).toHaveValue('https://dav.example.test/me/')
+  await expect(dialog.getByLabel('Password', { exact: true })).toHaveValue('')
+  await dialog.getByLabel('URL', { exact: true }).fill('https://dav.example.test/you/')
+  await dialog.getByRole('radio', { name: 'Fail the transfer' }).check()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/edit-location.png` })
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await expect(cloud).toContainText('https://dav.example.test/you/')
+  await expect(cloud).toContainText('fail the transfer')
+  const saved = (await (await request.get('/api/v1/locations')).json()) as { name: string; mode: string; settings: Record<string, string>; secrets: string[] }[]
+  expect(saved.find((location) => location.name === 'cloud')).toMatchObject({ mode: 'Fail', settings: { url: 'https://dav.example.test/you/', user: 'me' }, secrets: ['password'] })
+  await request.delete('/api/v1/locations/cloud')
+})
+
 test('a location added elsewhere shows without reloading', async ({ page, request }) => {
   await page.goto('/locations')
   await expect(page.locator('[data-location="e2e-in"]')).toBeVisible()

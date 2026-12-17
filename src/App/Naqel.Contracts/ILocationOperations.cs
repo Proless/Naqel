@@ -26,6 +26,16 @@ public interface ILocationOperations
     Task<LocationInfo> AddAsync(AddLocationRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Changes a storage location: what happens when a file is already there, and its settings, which replace those it
+    /// had. A secret setting not given keeps its value; one given as empty has none. Its name and kind stay, as jobs
+    /// refer to it by name. Jobs that use it go on with the storage they had, and use the new one when they next need it.
+    /// </summary>
+    /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), its settings
+    /// aren't valid (<see cref="NaqelErrorCode.InvalidArgument"/>), or no plugin offers its kind now
+    /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
+    Task<LocationInfo> UpdateAsync(string name, UpdateLocationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Removes a storage location. Jobs that save to it fail when they next need it.
     /// </summary>
     Task RemoveAsync(string name, CancellationToken cancellationToken = default);
@@ -74,6 +84,9 @@ public sealed record LocationInfo(string Name, string Kind, Uri Uri)
     /// <summary>Its settings, without the secret ones.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>The keys of the secret settings that are set, whose values aren't shown.</summary>
+    public IReadOnlyList<string> Secrets { get; init; } = [];
+
     /// <summary>Whether jobs can use it now; not when the plugin for its kind isn't loaded, for example.</summary>
     public bool Available { get; init; } = true;
 
@@ -92,6 +105,18 @@ public sealed record AddLocationRequest(string Name, string Kind)
     public WriteMode Mode { get; init; } = WriteMode.Overwrite;
 
     /// <summary>The settings the kind needs, secret ones included.</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+/// What a storage location becomes.
+/// </summary>
+public sealed record UpdateLocationRequest
+{
+    /// <summary>What happens when a file is already there.</summary>
+    public WriteMode Mode { get; init; } = WriteMode.Overwrite;
+
+    /// <summary>The settings the kind needs; a secret one not given keeps its value, and one given as empty has none.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }
 

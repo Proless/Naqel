@@ -5,7 +5,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
 import { transferErrors, transferFields, same, withTransfers, type TransferFields } from '../../lib/server-settings'
-import AddLocationDialog from '../locations/AddLocationDialog.vue'
+import LocationDialog from '../locations/LocationDialog.vue'
 import type { LocationInfo } from '../../lib/locations'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
@@ -103,7 +103,7 @@ async function save(): Promise<void> {
       :label="t('settings.transfers.handOver')"
       :description="t('settings.transfers.handOverDescription')"
     />
-    <AddLocationDialog v-model:open="makingLocation" @added="locationAdded" />
+    <LocationDialog v-model:open="makingLocation" @added="locationAdded" />
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">
       <AppButton kind="quiet" v-if="changed" @click="fields = { ...kept! }">{{ t('settings.transfers.undo') }}</AppButton>

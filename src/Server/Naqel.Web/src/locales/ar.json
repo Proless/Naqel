@@ -335,6 +335,7 @@
     "more": "المزيد لـ {name}",
     "makeDefault": "تعيين كافتراضي",
     "copyLink": "نسخ الرابط",
+    "edit": "تعديل",
     "remove": "إزالة",
     "madeDefault": "{name} هو الموقع الافتراضي الآن",
     "defaultFailed": "تعذّر تعيين الموقع الافتراضي",
@@ -377,6 +378,12 @@
       "add": "إضافة الموقع",
       "added": "أُضيف {name}",
       "folderOnServer": "المسار الكامل على الخادم"
+    },
+    "editing": {
+      "title": "تعديل {name}",
+      "kind": "النوع: {kind}",
+      "save": "حفظ",
+      "saved": "حُفظ {name}"
     },
     "browser": {
       "folder": "المجلد",

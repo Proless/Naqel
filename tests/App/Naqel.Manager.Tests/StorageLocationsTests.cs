@@ -42,6 +42,25 @@ public sealed class StorageLocationsTests : IDisposable
         Assert.Null(locations.Find("media"));
     }
 
+    [Fact]
+    public void Setting_a_location_replaces_the_one_with_its_name_in_its_place_or_adds_it()
+    {
+        var locations = new StorageLocations();
+        locations.Add("media", new FileStorage(_temp));
+        locations.Add("backups", new FileStorage(_temp));
+        var other = new FileStorage(Path.Combine(_temp, "other"));
+
+        locations.Set("media", other, WriteMode.KeepBoth);
+        locations.Set("photos", other);
+
+        Assert.Equal(["media", "backups", "photos"], locations.All.Select(location => location.Name));
+        Assert.Same(other, locations.Find("media")!.Storage);
+        Assert.Equal(WriteMode.KeepBoth, locations.Find("media")!.Mode);
+        Assert.True(locations.TryLocate(new Uri("location://media/a.txt"), out var storage, out _));
+        Assert.Same(other, storage);
+        Assert.Throws<ArgumentException>(() => locations.Set("Media", other));
+    }
+
     [Theory]
     [InlineData("Media")]
     [InlineData("my_media")]

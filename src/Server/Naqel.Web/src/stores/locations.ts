@@ -46,6 +46,10 @@ export const useLocations = defineStore('locations', () => {
       await load().catch(() => undefined)
       return added
     },
+    /** Changes a location's settings and what happens when a file is there; a secret not sent is kept. */
+    async update(name: string, mode: WriteMode, settings: Record<string, string>): Promise<LocationInfo> {
+      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { mode, settings } }))
+    },
     async remove(name: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}', { params: { path: { name } } })
     },

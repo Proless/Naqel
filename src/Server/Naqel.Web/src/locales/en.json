@@ -335,6 +335,7 @@
     "more": "More for {name}",
     "makeDefault": "Set as default",
     "copyLink": "Copy link",
+    "edit": "Edit",
     "remove": "Remove",
     "madeDefault": "{name} is now the default location",
     "defaultFailed": "Couldn't set the default location",
@@ -377,6 +378,12 @@
       "add": "Add location",
       "added": "Added {name}",
       "folderOnServer": "Full path on the server"
+    },
+    "editing": {
+      "title": "Edit {name}",
+      "kind": "Kind: {kind}",
+      "save": "Save",
+      "saved": "{name} saved"
     },
     "browser": {
       "folder": "Folder",

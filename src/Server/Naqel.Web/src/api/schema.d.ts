@@ -168,7 +168,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Changes a storage location's settings and what happens when a file is already there; a secret not given keeps its value. */
+        put: operations["UpdateLocation"];
         post?: never;
         /** Removes a storage location; jobs that save to it fail when they next need it. */
         delete: operations["RemoveLocation"];
@@ -1075,6 +1076,8 @@ export interface components {
             settings?: {
                 [key: string]: string;
             };
+            /** @description The keys of the secret settings that are set, whose values aren't shown. */
+            secrets?: string[];
             /** @description Whether jobs can use it now; not when the plugin for its kind isn't loaded, for example. */
             available?: boolean;
             /** @description Why it isn't available, or `null`. */
@@ -1455,6 +1458,15 @@ export interface components {
             /** @description The language the UI speaks, or `null` for the browser's */
             language: null | string;
         };
+        /** @description What a storage location becomes. */
+        UpdateLocationRequest: {
+            /** @description What happens when a file is already there. */
+            mode?: components["schemas"]["WriteMode"];
+            /** @description The settings the kind needs; a secret one not given keeps its value, and one given as empty has none. */
+            settings?: {
+                [key: string]: string;
+            };
+        };
         /** @description What an entry of a plugin's list becomes. */
         UpdatePluginEntryRequest: {
             /** @description Its name, to show */
@@ -1732,6 +1744,32 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationInfo"];
+                };
+            };
+        };
+    };
+    UpdateLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

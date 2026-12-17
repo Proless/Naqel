@@ -26,27 +26,8 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
         var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == request.Kind)
             ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
-        SettingRules.CheckAll(kind.Settings, request.Settings);
-        var settings = SettingValues.Resolve(kind.Settings, request.Settings);
-
-        IStorage storage;
-        try
-        {
-            storage = kind.Create(settings);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            throw Errors.Invalid("locations.storageFailed", ("reason", ex.Message));
-        }
-        app.StorageLocations.Add(request.Name, storage, request.Mode);
-
-        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
-        var stored = new StoredLocation(request.Name, request.Kind)
-        {
-            Mode = request.Mode,
-            Settings = settings.Where(setting => !secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal),
-            Secrets = settings.Where(setting => secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal)
-        };
+        var stored = Stored(request.Name, kind, request.Mode, request.Settings, kept: null);
+        app.StorageLocations.Add(request.Name, Create(kind, stored), request.Mode);
         try
         {
             await app.Database.SaveLocationAsync(stored, cancellationToken).ConfigureAwait(false);
@@ -61,6 +42,63 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         app.Events.Publish(new LocationsChanged { Time = app.Now });
         return ToInfo(entry);
     }, cancellationToken);
+
+    public Task<LocationInfo> UpdateAsync(string name, UpdateLocationRequest request, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var known = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
+        var kind = app.PluginSet.StorageKinds.FirstOrDefault(kind => kind.Kind == known.Stored.Kind)
+            ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", known.Problem));
+        var stored = Stored(name, kind, request.Mode, request.Settings, kept: known.Stored.Secrets);
+        var storage = Create(kind, stored);
+        await app.Database.SaveLocationAsync(stored, cancellationToken).ConfigureAwait(false);
+        app.StorageLocations.Set(name, storage, stored.Mode);
+        var entry = new LocationEntry(stored, Problem: null, kind);
+        app.SetLocationEntries([.. app.LocationEntries.Select(each => each.Stored.Name == name ? entry : each)]);
+        app.Events.Publish(new LocationsChanged { Time = app.Now });
+        return ToInfo(entry);
+    }, cancellationToken);
+
+    // A location as it's kept from what the user gave, checked, with the defaults; a secret not given keeps its value,
+    // and one given as empty, as any other value, is none
+    private static StoredLocation Stored(string name, StorageKind kind, WriteMode mode, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept)
+    {
+        ArgumentNullException.ThrowIfNull(given);
+        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
+        var values = new Dictionary<string, string>(given, StringComparer.Ordinal);
+        if (kept != null)
+        {
+            values = values.Where(value => value.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
+            foreach (var (key, value) in kept)
+            {
+                if (secret.Contains(key) && !given.ContainsKey(key))
+                {
+                    values[key] = value;
+                }
+            }
+        }
+        SettingRules.CheckAll(kind.Settings, values);
+        var settings = SettingValues.Resolve(kind.Settings, values);
+        return new StoredLocation(name, kind.Kind)
+        {
+            Mode = mode,
+            Settings = settings.Where(setting => !secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal),
+            Secrets = settings.Where(setting => secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal)
+        };
+    }
+
+    // The location's storage, made by its kind's plugin, which can refuse its settings
+    private static IStorage Create(StorageKind kind, StoredLocation stored)
+    {
+        try
+        {
+            return kind.Create(AllSettings(stored));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw Errors.Invalid("locations.storageFailed", ("reason", ex.Message));
+        }
+    }
 
     public Task RemoveAsync(string name, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
@@ -113,6 +151,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         Mode = entry.Stored.Mode,
         Settings = entry.Stored.Settings,
+        Secrets = [.. entry.Stored.Secrets.Where(secret => secret.Value.Length > 0).Select(secret => secret.Key)],
         Available = entry.Problem == null,
         Problem = entry.Problem
     };

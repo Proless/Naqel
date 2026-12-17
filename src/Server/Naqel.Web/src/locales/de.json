@@ -335,6 +335,7 @@
     "more": "Mehr zu {name}",
     "makeDefault": "Als Standard festlegen",
     "copyLink": "Link kopieren",
+    "edit": "Bearbeiten",
     "remove": "Entfernen",
     "madeDefault": "{name} ist jetzt der Standardspeicherort",
     "defaultFailed": "Der Standardspeicherort konnte nicht festgelegt werden",
@@ -377,6 +378,12 @@
       "add": "Speicherort hinzufügen",
       "added": "{name} hinzugefügt",
       "folderOnServer": "Vollständiger Pfad auf dem Server"
+    },
+    "editing": {
+      "title": "{name} bearbeiten",
+      "kind": "Art: {kind}",
+      "save": "Speichern",
+      "saved": "{name} gespeichert"
     },
     "browser": {
       "folder": "Ordner",
