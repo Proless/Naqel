@@ -52,18 +52,23 @@
 		build instead, run with -f net10.0 -p:NaqelTarget=netstandard2.1: the references then ask for that build explicitly.
 		Its one dependency ships with .NET, so this works; the netstandard2.0 build is tested on net48 instead.
 	-->
+	<!--
+		Naqel.Sftp shows its internals to the tests, for its fake server, as Naqel.Core does, and on netstandard both carry
+		the polyfills C# needs, such as IsExternalInit: its alias, sftp (extern alias sftp; using sftp::Naqel.Sftp;), keeps
+		its polyfills out of the tests' sight, where net48 would find two.
+	-->
 	<ItemGroup Condition="'$(NaqelTarget)' == ''">
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.WebDav\Naqel.WebDav.csproj" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" Aliases="sftp" />
 	</ItemGroup>
 	<ItemGroup Condition="'$(NaqelTarget)' != ''">
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Core\Naqel.Core.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Http\Naqel.Http.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
 		<ProjectReference Include="..\..\..\src\Libraries\Naqel.WebDav\Naqel.WebDav.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
-		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
+		<ProjectReference Include="..\..\..\src\Libraries\Naqel.Sftp\Naqel.Sftp.csproj" Aliases="sftp" SetTargetFramework="TargetFramework=$(NaqelTarget)" />
 	</ItemGroup>
 
 </Project>
