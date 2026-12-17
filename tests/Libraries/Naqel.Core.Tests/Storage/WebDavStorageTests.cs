@@ -214,4 +214,24 @@ public sealed class WebDavStorageTests : IDisposable
         Assert.Throws<ArgumentException>(() => storage.UriOf("../outside.txt"));
         Assert.Throws<ArgumentException>(() => storage.OpenWrite("sub/../../outside.txt", WriteMode.Overwrite, null));
     }
+
+    [Theory]
+    [InlineData(5_000L, 3_000L, 5_000L, 8_000L)]
+    [InlineData(-3L, 3_000L, null, null)]
+    public async Task The_folders_quota_is_its_room_and_none_when_the_server_says_none(long available, long used, long? room, long? total)
+    {
+        _server.Quota = (available, used);
+
+        var space = await Storage().GetSpaceAsync(Token);
+
+        Assert.Equal(room, space?.Available);
+        Assert.Equal(total, space?.Total);
+    }
+
+    [Fact]
+    public async Task A_server_that_doesnt_say_its_quota_has_no_room_to_tell()
+    {
+        Assert.Null(await Storage().GetSpaceAsync(Token));
+        await Assert.ThrowsAsync<HttpTransferException>(() => Storage("me:wrong").GetSpaceAsync(Token));
+    }
 }

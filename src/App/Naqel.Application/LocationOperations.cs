@@ -107,11 +107,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task<LocationTest> TestAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
-        var entry = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
-        if (entry.Problem != null || app.StorageLocations.Find(name) is not { } location)
-        {
-            throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", entry.Problem));
-        }
+        var location = Available(name);
         return await TryAsync(location.Storage, cancellationToken).ConfigureAwait(false);
     });
 
@@ -184,7 +180,36 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
     }
 
+    // The location, kept and working
+    private StorageLocation Available(string name)
+    {
+        var entry = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
+        return entry.Problem == null && app.StorageLocations.Find(name) is { } location
+            ? location
+            : throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", entry.Problem));
+    }
+
     private static string ReasonOf(Exception error) => error is TransferFailedException failed ? failed.Error.Message : error.Message;
+
+    public Task<LocationSpace> GetSpaceAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var location = Available(name);
+        if (location.Storage is not IStorageSpace storage)
+        {
+            return new LocationSpace();
+        }
+        StorageSpace? space;
+        try
+        {
+            space = await storage.GetSpaceAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.spaceFailed", ex, ("reason", ReasonOf(ex)));
+        }
+        return new LocationSpace { Available = space?.Available, Total = space?.Total };
+    });
 
     public Task RemoveAsync(string name, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
@@ -206,11 +231,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         {
             throw Errors.Invalid("locations.notAPath", ("path", path));
         }
-        var entry = app.LocationEntries.FirstOrDefault(entry => entry.Stored.Name == name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
-        if (entry.Problem != null || app.StorageLocations.Find(name) is not { } location)
-        {
-            throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", entry.Problem));
-        }
+        var location = Available(name);
         var items = new List<LocationItem>();
         await foreach (var item in location.Storage.ListAsync(path, recursive: false, cancellationToken).ConfigureAwait(false))
         {

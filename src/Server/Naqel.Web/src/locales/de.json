@@ -332,6 +332,10 @@
     "unavailable": "Nicht verfügbar",
     "setting": "{kind} · {setting}",
     "whenThere": "Wenn die Datei existiert: {mode}",
+    "space": {
+      "free": "{free} frei",
+      "freeOf": "{free} von {total} frei"
+    },
     "more": "Mehr zu {name}",
     "makeDefault": "Als Standard festlegen",
     "copyLink": "Link kopieren",
@@ -744,7 +748,8 @@
       "unavailable": "Speicherort {name} ist nicht verfügbar: {problem}",
       "readFailed": "Der Ort konnte nicht gelesen werden: {reason}",
       "writeFailed": "Der Ort kann gelesen, aber nicht beschrieben werden: {reason}",
-      "testTimedOut": "Der Ort hat nicht innerhalb von {seconds} Sekunden geantwortet"
+      "testTimedOut": "Der Ort hat nicht innerhalb von {seconds} Sekunden geantwortet",
+      "spaceFailed": "Der Ort konnte nicht gefragt werden, wie viel Platz er hat: {reason}"
     },
     "plugins": {
       "notLoaded": "Plugin {id} ist nicht geladen",

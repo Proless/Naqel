@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import type { LocationInfo, LocationItem, LocationTest, StorageKindInfo, WriteMode } from '../lib/locations'
+import type { LocationInfo, LocationItem, LocationSpace, LocationTest, StorageKindInfo, WriteMode } from '../lib/locations'
 import { translatePlugin } from '../i18n/plugins'
 
 export type { LocationInfo } from '../lib/locations'
@@ -57,6 +57,10 @@ export const useLocations = defineStore('locations', () => {
     /** Tries settings before they're kept; with the name of the location being changed, a secret not sent is its. */
     async testSettings(kind: string, settings: Record<string, string>, name: string | null): Promise<LocationTest> {
       return dataOf(await api.POST('/api/v1/locations/test', { body: { kind, settings, name } }))
+    },
+    /** How much room a location has, as its storage says it. */
+    async space(name: string): Promise<LocationSpace> {
+      return dataOf(await api.GET('/api/v1/locations/{name}/space', { params: { path: { name } } }))
     },
     async remove(name: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}', { params: { path: { name } } })

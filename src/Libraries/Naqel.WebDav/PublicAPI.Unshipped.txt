@@ -12,3 +12,4 @@ Naqel.WebDav.WebDavStorage.WebDavStorage(System.Uri! root, Naqel.Http.HttpTransp
 Naqel.WebDav.WebDavStorage.Root.get -> System.Uri!
 Naqel.WebDav.WebDavStorage.Transport.get -> Naqel.Http.HttpTransport!
 Naqel.WebDav.WebDavStorage.Capabilities.get -> Naqel.Storage.StorageCapabilities!
+Naqel.WebDav.WebDavStorage.GetSpaceAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageSpace?>!

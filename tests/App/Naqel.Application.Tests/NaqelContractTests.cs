@@ -644,6 +644,56 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var without = await StartAsync();
 
         Assert.Equal(NaqelErrorCode.InvalidState, await CodeOfAsync(() => without.Locations.TestAsync("vault", Token)));
+        Assert.Equal(NaqelErrorCode.InvalidState, await CodeOfAsync(() => without.Locations.GetSpaceAsync("vault", Token)));
+    }
+
+    [Fact]
+    public async Task A_locations_room_is_what_its_storage_says_nothing_where_it_cant_and_why_where_asking_fails()
+    {
+        var scales = new BuiltInPlugin("test.scales", registry =>
+        {
+            registry.AddStorageKind("quota", "Quota", [], _ => new MeasuredStorage(new StorageSpace(5_000) { Total = 8_000 }));
+            registry.AddStorageKind("unlimited", "Unlimited", [], _ => new MeasuredStorage(null));
+            registry.AddStorageKind("tipped", "Tipped", [], _ => new MeasuredStorage(null, broken: true));
+            registry.AddStorageKind("shelf", "Shelf", [], _ => new ReadOnlyStorage(new FileStorage(Downloads)));
+        });
+        var naqel = await StartAsync(builtIns: scales);
+        foreach (var kind in new[] { "quota", "unlimited", "tipped", "shelf" })
+        {
+            await naqel.Locations.AddAsync(new AddLocationRequest(kind, kind), Token);
+        }
+        await FolderAsync(naqel, "inbox", Downloads);
+
+        Assert.Equal(new LocationSpace { Available = 5_000, Total = 8_000 }, await naqel.Locations.GetSpaceAsync("quota", Token));
+        Assert.Equal(new LocationSpace(), await naqel.Locations.GetSpaceAsync("unlimited", Token));
+        Assert.Equal(new LocationSpace(), await naqel.Locations.GetSpaceAsync("shelf", Token));
+        // A folder's is its disk's
+        var downloads = await naqel.Locations.GetSpaceAsync("inbox", Token);
+        Assert.Equal((await new FileStorage(Downloads).GetSpaceAsync(Token))?.Total, downloads.Total);
+        Assert.NotNull(downloads.Available);
+        var tipped = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.GetSpaceAsync("tipped", Token));
+        Assert.Equal((NaqelErrorCode.Failed, "locations.spaceFailed"), (tipped.Code, tipped.Key));
+        Assert.Contains("The scales tipped over", tipped.Message, StringComparison.Ordinal);
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.GetSpaceAsync("nowhere", Token)));
+    }
+
+    // A storage that says how much room it has, or fails to
+    private sealed class MeasuredStorage(StorageSpace? space, bool broken = false) : IStorage, IStorageSpace
+    {
+        private readonly FileStorage _inner = new(Path.GetTempPath());
+
+        public StorageCapabilities Capabilities => _inner.Capabilities;
+
+        public Task<StorageSpace?> GetSpaceAsync(CancellationToken cancellationToken) =>
+            broken ? throw new TransferException("The scales tipped over", TransferErrorKind.Network) : Task.FromResult(space);
+
+        public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken) => _inner.GetAsync(path, cancellationToken);
+
+        public IAsyncEnumerable<StorageItem> ListAsync(string folder, bool recursive, CancellationToken cancellationToken) => _inner.ListAsync(folder, recursive, cancellationToken);
+
+        public ITransferSource OpenRead(StorageItem file) => _inner.OpenRead(file);
+
+        public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info) => _inner.OpenWrite(path, mode, info);
     }
 
     // A storage that reads only, or can't even do that

@@ -13,17 +13,22 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http` and `Naqel
 - Groups of settings: `IPluginRegistry.AddSettingGroup(SettingGroup)`, a key, a title and a description, and `SettingDefinition.Group`, so the UIs show a plugin's settings in a section for each group, such as BitTorrent's *Seeding* and *Network*. Translated as `settingGroups.<key>.title` and `.description`.
 - `IPluginRegistry.AddSettings(settings, check)`: the plugin's check sees all its settings as they would be, saved or not, and refuses, saying why in Naqel's language, a change that doesn't fit together, such as a server's address and a port it can't use; Naqel saves the changes made together only once it agrees, all or none.
 - Actions: `IPluginRegistry.AddAction(PluginAction, run)`, something the user has a plugin do from its settings, such as sending a test notification: a button with the plugin's settings, in a group's section, or with a kind of entry's, run with the values typed, saved or not, a kept secret counting where none is typed, and answering what happened in Naqel's language, or throwing why it failed. Translated as `actions.<key>.title` and `.description`, or `entryKinds.<kind>.actions.<key>.…`.
+- `IStorageSpace`, a storage that can say how much room it has (`GetSpaceAsync`, a `StorageSpace` with the bytes available and, where it says, its total), such as a disk's free space or a server's quota.
 - Additions only: a plugin built against 1.0 runs as before.
 
 ## Naqel.Core, Naqel.Http and Naqel.WebDav 0.1.5-preview - unreleased
 
 ### Naqel.WebDav
 
-- A new package: `WebDavStorage`, a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as an `IStorage` on `Naqel.Http`'s `HttpTransport`: listed and described with `PROPFIND` (one folder at a time, depth first in name order), read with `GET` in resumable ranges, written with `PUT` after making the folders on the way with `MKCOL`, and deleted, moved and copied on the server (`IStorageDelete`, `IStorageMove`, `IStorageCopy`). Signed in to through the transport, such as with `HttpTransport.BasicAuthentication`; a refused sign-in is a `TransferErrorKind.Unauthorized` error that says so.
+- A new package: `WebDavStorage`, a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as an `IStorage` on `Naqel.Http`'s `HttpTransport`: listed and described with `PROPFIND` (one folder at a time, depth first in name order), read with `GET` in resumable ranges, written with `PUT` after making the folders on the way with `MKCOL`, and deleted, moved and copied on the server (`IStorageDelete`, `IStorageMove`, `IStorageCopy`), and the folder's quota (`IStorageSpace`, RFC 4331's `quota-available-bytes` and `quota-used-bytes`). Signed in to through the transport, such as with `HttpTransport.BasicAuthentication`; a refused sign-in is a `TransferErrorKind.Unauthorized` error that says so.
 
-### Naqel.Core and Naqel.Http
+### Naqel.Core
 
-- No changes: released with `Naqel.WebDav`.
+- `FileStorage` says how much room is free on the disk its folder is on, or would be on once it's made (`IStorageSpace`).
+
+### Naqel.Http
+
+- No changes: released with `Naqel.WebDav` and `Naqel.Core`.
 
 ## Naqel.Abstractions 1.0.0-preview, Naqel.Core and Naqel.Http 0.1.4-preview - 2026-12-15
 

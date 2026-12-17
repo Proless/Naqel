@@ -37,6 +37,10 @@ internal static class LocationEndpoints
             naqel.Locations.TestSettingsAsync(request, cancellationToken))
             .WithName("TestLocationSettings").WithSummary("Tries a location's settings before they're kept, as a kept one is tried; a secret not given is that of the location named, if one is.");
 
+        locations.MapGet("/{name}/space", (string name, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.GetSpaceAsync(name, cancellationToken))
+            .WithName("GetLocationSpace").WithSummary("How much room a location has, as its storage says it; nothing where it can't say.");
+
         locations.MapDelete("/{name}", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Locations.RemoveAsync(name, cancellationToken)))
             .WithName("RemoveLocation").WithSummary("Removes a storage location; jobs that save to it fail when they next need it.");

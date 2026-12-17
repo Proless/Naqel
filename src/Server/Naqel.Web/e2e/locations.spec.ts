@@ -115,6 +115,11 @@ test('a location is tested from its row, and what is typed from its dialog befor
   await expect(page.getByTestId('locations').locator('[data-location="films"]')).toHaveCount(0)
 })
 
+test('each location says how much room it has, a folder its disk\'s', async ({ page }) => {
+  await page.goto('/locations')
+  await expect(page.locator('[data-location="e2e-in"]').getByTestId('location-space')).toHaveText(/^\d[\d.]* [kMGT]?B free of \d[\d.]* [kMGT]?B$/)
+})
+
 test('a location added elsewhere shows without reloading', async ({ page, request }) => {
   await page.goto('/locations')
   await expect(page.locator('[data-location="e2e-in"]')).toBeVisible()

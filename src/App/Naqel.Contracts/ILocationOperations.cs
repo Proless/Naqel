@@ -53,6 +53,13 @@ public interface ILocationOperations
     Task<LocationTest> TestSettingsAsync(TestLocationRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// How much room a storage location has, as its storage says it: the disk's free space for a folder, a server's quota.
+    /// </summary>
+    /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), it isn't
+    /// available (<see cref="NaqelErrorCode.InvalidState"/>), or its storage couldn't be asked, saying why (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationSpace> GetSpaceAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Removes a storage location. Jobs that save to it fail when they next need it.
     /// </summary>
     Task RemoveAsync(string name, CancellationToken cancellationToken = default);
@@ -157,6 +164,18 @@ public sealed record TestLocationRequest(string Kind)
 /// </summary>
 /// <param name="Written">Whether a file was written there and deleted again; not where its storage can't delete</param>
 public sealed record LocationTest(bool Written);
+
+/// <summary>
+/// How much room a location has; nothing where its storage can't say.
+/// </summary>
+public sealed record LocationSpace
+{
+    /// <summary>The bytes that can still be written there, or <c>null</c> where its storage can't say, or has no limit.</summary>
+    public long? Available { get; init; }
+
+    /// <summary>All the bytes there's room for, written or not, or <c>null</c> where its storage can't say.</summary>
+    public long? Total { get; init; }
+}
 
 /// <summary>
 /// A kind of storage a location can be.

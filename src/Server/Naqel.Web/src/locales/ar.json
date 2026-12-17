@@ -332,6 +332,10 @@
     "unavailable": "غير متاح",
     "setting": "{kind} · {setting}",
     "whenThere": "إذا كان الملف موجودًا: {mode}",
+    "space": {
+      "free": "{free} متاحة",
+      "freeOf": "{free} متاحة من {total}"
+    },
     "more": "المزيد لـ {name}",
     "makeDefault": "تعيين كافتراضي",
     "copyLink": "نسخ الرابط",
@@ -744,7 +748,8 @@
       "unavailable": "الموقع {name} غير متاح: {problem}",
       "readFailed": "تعذّرت قراءة الموقع: {reason}",
       "writeFailed": "يمكن القراءة من الموقع، لكن لا يمكن الكتابة فيه: {reason}",
-      "testTimedOut": "لم يُجب الموقع خلال {seconds} ثانية"
+      "testTimedOut": "لم يُجب الموقع خلال {seconds} ثانية",
+      "spaceFailed": "تعذّر سؤال الموقع عن المساحة المتاحة فيه: {reason}"
     },
     "plugins": {
       "notLoaded": "الإضافة {id} غير محمّلة",

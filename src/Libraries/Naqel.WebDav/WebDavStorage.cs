@@ -29,7 +29,7 @@ namespace Naqel.WebDav;
 /// someone else meanwhile can still be replaced.</item>
 /// </list>
 /// </remarks>
-public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy
+public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageSpace
 {
     private static readonly XNamespace Dav = "DAV:";
     private static readonly HttpMethod PropFind = new("PROPFIND");
@@ -146,6 +146,51 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
             throw new ArgumentException("A file needs a path", nameof(path));
         }
         return new WebDavTarget(this, safe, mode);
+    }
+
+    // The quota of the folder, as RFC 4331 has servers say it
+    private const string QuotaProperties =
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:quota-available-bytes/><d:quota-used-bytes/></d:prop></d:propfind>";
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The folder's quota, as the server says it (RFC 4331); <c>null</c> when it doesn't, or says there's no limit.
+    /// </remarks>
+    public async Task<StorageSpace?> GetSpaceAsync(CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(PropFind, Root) { Content = new StringContent(QuotaProperties, Encoding.UTF8, "application/xml") };
+        request.Headers.Add("Depth", "0");
+        using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+        if ((int)response.StatusCode != 207)
+        {
+            throw Failure(response, TransferSide.Target);
+        }
+#if NET8_0_OR_GREATER
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+#else
+        var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+#endif
+        XDocument document;
+        try
+        {
+            document = XDocument.Parse(body);
+        }
+        catch (XmlException ex)
+        {
+            throw new TransferException($"The server's answer isn't XML: {ex.Message}", TransferErrorKind.Protocol, side: TransferSide.Target, innerException: ex);
+        }
+        long? Bytes(string name) =>
+            document.Descendants(Dav + "propstat")
+                .Where(propstat => propstat.Element(Dav + "status")?.Value.Contains(" 200 ") != false)
+                .SelectMany(propstat => propstat.Descendants(Dav + name))
+                .Select(element => long.TryParse(element.Value.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : (long?)null)
+                .FirstOrDefault();
+        // Nextcloud says a negative number for no limit, or one it doesn't know
+        if (Bytes("quota-available-bytes") is not long available || available < 0)
+        {
+            return null;
+        }
+        return new StorageSpace(available) { Total = Bytes("quota-used-bytes") is long used and >= 0 ? available + used : null };
     }
 
     /// <inheritdoc />

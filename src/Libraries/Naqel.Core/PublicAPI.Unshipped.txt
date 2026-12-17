@@ -1,1 +1,2 @@
 #nullable enable
+Naqel.Files.FileStorage.GetSpaceAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageSpace?>!
