@@ -1,5 +1,7 @@
+extern alias sftp;
+
 using Naqel.Core.Tests.Fakes;
-using Naqel.Sftp;
+using sftp::Naqel.Sftp;
 using Naqel.Storage;
 
 namespace Naqel.Core.Tests.Storage;
