@@ -102,9 +102,6 @@ public sealed record LocationItem(string Name, string Path, bool IsFolder, Uri U
 /// <param name="Uri">How jobs refer to it, <c>location://name/</c></param>
 public sealed record LocationInfo(string Name, string Kind, Uri Uri)
 {
-    /// <summary>What happens when a file is already there.</summary>
-    public WriteMode Mode { get; init; } = WriteMode.Overwrite;
-
     /// <summary>Its settings, without the secret ones.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 
@@ -125,9 +122,6 @@ public sealed record LocationInfo(string Name, string Kind, Uri Uri)
 /// <param name="Kind">The kind of storage, one of <see cref="ILocationOperations.ListKindsAsync"/></param>
 public sealed record AddLocationRequest(string Name, string Kind)
 {
-    /// <summary>What happens when a file is already there.</summary>
-    public WriteMode Mode { get; init; } = WriteMode.Overwrite;
-
     /// <summary>The settings the kind needs, secret ones included.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }
@@ -137,9 +131,6 @@ public sealed record AddLocationRequest(string Name, string Kind)
 /// </summary>
 public sealed record UpdateLocationRequest
 {
-    /// <summary>What happens when a file is already there.</summary>
-    public WriteMode Mode { get; init; } = WriteMode.Overwrite;
-
     /// <summary>The settings the kind needs; a secret one not given keeps its value, and one given as empty has none.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }

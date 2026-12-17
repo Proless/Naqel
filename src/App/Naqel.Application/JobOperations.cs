@@ -21,13 +21,19 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         var destination = request.Destination ?? app.CurrentSettings.DefaultDestination
             ?? throw Errors.Invalid("jobs.noDestination");
         CheckDestination(destination);
+        // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
+        var writeMode = request.WriteMode ?? app.CurrentSettings.WriteMode;
+        if (!Enum.IsDefined(writeMode))
+        {
+            throw Errors.Invalid("jobs.writeMode");
+        }
         // A job that doesn't say how many connections it may use gets the setting's, kept with it
         var limits = request.Limits ?? JobLimits.None;
         if (limits.MaxConnections == null)
         {
             limits = limits with { MaxConnections = app.CurrentSettings.ConnectionsPerJob };
         }
-        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, cancellationToken).ConfigureAwait(false);
+        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, writeMode, cancellationToken).ConfigureAwait(false);
     });
 
     public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>

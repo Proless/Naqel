@@ -1,4 +1,5 @@
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Contracts;
 
@@ -69,4 +70,9 @@ public sealed record AddJobRequest(Uri Reference)
 
     /// <summary>The job's own limits, or <c>null</c> for none.</summary>
     public JobLimits? Limits { get; init; }
+
+    /// <summary>
+    /// What the job's writes do when a file is there already, or <c>null</c> for <see cref="NaqelSettings.WriteMode"/>.
+    /// </summary>
+    public WriteMode? WriteMode { get; init; }
 }

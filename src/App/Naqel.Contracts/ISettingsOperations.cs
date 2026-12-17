@@ -1,3 +1,5 @@
+using Naqel.Storage;
+
 namespace Naqel.Contracts;
 
 /// <summary>
@@ -34,6 +36,12 @@ public sealed record NaqelSettings
 
     /// <summary>Where jobs save to when they're added without a destination, or <c>null</c>.</summary>
     public Uri? DefaultDestination { get; init; }
+
+    /// <summary>
+    /// What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file
+    /// under another name such as <c>a (1).txt</c>, replace it, or fail.
+    /// </summary>
+    public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
 
     /// <summary>
     /// Whether a job's finished files that another engine takes continue as that engine's jobs, into the same

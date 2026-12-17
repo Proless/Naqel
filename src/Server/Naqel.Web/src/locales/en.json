@@ -117,6 +117,20 @@
       "copy": "Copies"
     },
     "everyLocation": "Every location",
+    "writeModes": {
+      "KeepBoth": {
+        "label": "Keep both",
+        "description": "The new file gets a number in its name, such as report (1).pdf."
+      },
+      "Overwrite": {
+        "label": "Replace",
+        "description": "The existing file is replaced."
+      },
+      "Fail": {
+        "label": "Fail the transfer",
+        "description": "The existing file is kept, and the transfer fails."
+      }
+    },
     "empty": {
       "all": {
         "title": "No transfers yet",
@@ -179,6 +193,7 @@
       "direction": "Type",
       "from": "From",
       "to": "To",
+      "whenThere": "If the file exists",
       "added": "Added",
       "completed": "Completed",
       "engine": "Engine",
@@ -236,6 +251,7 @@
       "chooseTo": "Choose a location or a link",
       "link": "Link",
       "linkHelp": "For example, a WebDAV folder.",
+      "whenThere": "If the file exists",
       "newLocation": "New location…",
       "computerFolder": "Folder on this computer…",
       "thisComputer": "This computer",
@@ -331,7 +347,6 @@
     "default": "Default",
     "unavailable": "Unavailable",
     "setting": "{kind} · {setting}",
-    "whenThere": "If the file exists: {mode}",
     "space": {
       "free": "{free} free",
       "freeOf": "{free} free of {total}"
@@ -350,23 +365,6 @@
     },
     "removeTitle": "Remove {name}?",
     "removeDescription": "Transfers that use it will fail. Its files are kept.",
-    "modes": {
-      "Overwrite": {
-        "label": "Replace",
-        "phrase": "replace",
-        "description": "The existing file is replaced."
-      },
-      "KeepBoth": {
-        "label": "Keep both",
-        "phrase": "keep both",
-        "description": "The new file is renamed with a number."
-      },
-      "Fail": {
-        "label": "Fail the transfer",
-        "phrase": "fail the transfer",
-        "description": "The existing file is kept, and the transfer fails."
-      }
-    },
     "name": {
       "empty": "Enter a name.",
       "lowercase": "Use lowercase letters.",
@@ -379,7 +377,6 @@
       "nameHelp": "Lowercase letters, digits and hyphens.",
       "kind": "Kind",
       "chooseFolder": "Choose a folder…",
-      "whenThere": "If the file exists",
       "add": "Add location",
       "added": "Added {name}",
       "folderOnServer": "Full path on the server"
@@ -626,6 +623,7 @@
       "defaultLocation": "Default location",
       "noDefault": "None",
       "newLocation": "New location…",
+      "whenThere": "If the file exists",
       "handOver": "Open downloaded torrent files",
       "handOverDescription": "Start them as torrents in the same location.",
       "undo": "Undo changes",
@@ -737,6 +735,7 @@
       "locationsOnly": "This server saves only to its locations, not to {destination}",
       "linkNotAbsolute": "Enter a full link, such as https://…",
       "noDestination": "Choose a destination, or set a default location",
+      "writeMode": "When a file is there already, a transfer keeps both, replaces it or fails",
       "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported"
     },
     "locations": {
@@ -782,6 +781,7 @@
       "sameSource": "{address} is already a plugin source",
       "design": "Unknown design",
       "scheme": "The color mode must be System, Light or Dark",
+      "writeMode": "When a file is there already, a transfer keeps both, replaces it or fails",
       "language": "Unknown language"
     },
     "access": {

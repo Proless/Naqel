@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { direction, ways } from '../../lib/jobs'
+import { direction, ways, writeModes } from '../../lib/jobs'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -44,6 +44,7 @@ watch(
 )
 
 const name = computed(() => (props.job ? jobName(props.job) : ''))
+const writeModeText = computed(() => writeModes.find((mode) => mode.value === props.job?.writeMode)?.label ?? props.job?.writeMode)
 
 // The jobs it's linked to: those its finished files continued as, such as a torrent, and the one it continues
 const linked = (ids: string | undefined) =>
@@ -127,6 +128,11 @@ async function copy(): Promise<void> {
           </dd>
           <dt>{{ t('transfers.details.to') }}</dt>
           <dd><bdi class="numeric">{{ job.destination }}</bdi></dd>
+          <!-- Naqel's own engine writes each file as the transfer says; another, such as BitTorrent, its own way -->
+          <template v-if="job.engine === 'naqel'">
+            <dt>{{ t('transfers.details.whenThere') }}</dt>
+            <dd data-testid="write-mode">{{ writeModeText }}</dd>
+          </template>
           <dt>{{ t('transfers.details.added') }}</dt>
           <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
           <template v-if="job.completed">

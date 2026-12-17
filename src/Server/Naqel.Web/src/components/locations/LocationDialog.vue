@@ -4,7 +4,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
-import { locationNameError, writeModes, type LocationInfo, type WriteMode } from '../../lib/locations'
+import { locationNameError, type LocationInfo } from '../../lib/locations'
 import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
@@ -28,7 +28,6 @@ const { t } = useI18n()
 
 const name = ref('')
 const kind = ref<string | undefined>()
-const mode = ref<WriteMode>('Overwrite')
 const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
 const saving = ref(false)
@@ -43,7 +42,6 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   const location = props.location
   name.value = location?.name ?? ''
-  mode.value = location?.mode ?? 'Overwrite'
   errors.value = { settings: {} }
   const first = location?.kind ?? locations.kinds.find((each) => each.kind === 'folder')?.kind ?? locations.kinds[0]?.kind
   // Set anew, the kind's settings show through its watcher; the same kind again shows them here
@@ -112,11 +110,11 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     if (props.location) {
-      const saved = await locations.update(props.location.name, mode.value, valuesOf(drafts.value))
+      const saved = await locations.update(props.location.name, valuesOf(drafts.value))
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.editing.saved', { name: saved.name }) })
       open.value = false
     } else {
-      const added = await locations.add(name.value.trim(), kind.value, mode.value, valuesOf(drafts.value))
+      const added = await locations.add(name.value.trim(), kind.value, valuesOf(drafts.value))
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.name }) })
       open.value = false
       emit('added', added)
@@ -148,7 +146,6 @@ async function save(): Promise<void> {
           <SettingField v-model="draft.value" :draft="draft" :error="errors.settings[draft.definition.key]" @blur="draft.value && checkSetting(draft)" />
           <AppButton kind="secondary" v-if="browses(draft)" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">{{ t('locations.adding.chooseFolder') }}</AppButton>
         </template>
-        <URadioGroup v-model="mode" :items="writeModes" :legend="t('locations.adding.whenThere')" />
         <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
       </form>
     </template>

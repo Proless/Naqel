@@ -31,12 +31,11 @@ public sealed class StorageLocationsTests : IDisposable
         var storage = new FileStorage(_temp);
 
         var media = locations.Add("media", storage);
-        locations.Add("backups-2", storage, WriteMode.Fail);
+        locations.Add("backups-2", storage);
 
         Assert.Equal(["media", "backups-2"], locations.All.Select(location => location.Name));
         Assert.Same(storage, locations.Find("media")!.Storage);
         Assert.Equal(new Uri("location://media/"), media.Uri);
-        Assert.Equal(WriteMode.Fail, locations.Find("backups-2")!.Mode);
         Assert.True(locations.Remove("media"));
         Assert.False(locations.Remove("media"));
         Assert.Null(locations.Find("media"));
@@ -50,12 +49,11 @@ public sealed class StorageLocationsTests : IDisposable
         locations.Add("backups", new FileStorage(_temp));
         var other = new FileStorage(Path.Combine(_temp, "other"));
 
-        locations.Set("media", other, WriteMode.KeepBoth);
+        locations.Set("media", other);
         locations.Set("photos", other);
 
         Assert.Equal(["media", "backups", "photos"], locations.All.Select(location => location.Name));
         Assert.Same(other, locations.Find("media")!.Storage);
-        Assert.Equal(WriteMode.KeepBoth, locations.Find("media")!.Mode);
         Assert.True(locations.TryLocate(new Uri("location://media/a.txt"), out var storage, out _));
         Assert.Same(other, storage);
         Assert.Throws<ArgumentException>(() => locations.Set("Media", other));

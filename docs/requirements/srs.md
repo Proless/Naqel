@@ -122,13 +122,14 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-JOB-07 | The manager must offer a link to the engines first, then resolve it with the plugins' resolvers in order: site, format, protocol. | Must | Done | `JobManagerTests`, `PluginHostTests`, `PluginContractTests` |
 | FR-JOB-08 | Jobs, their labels, data and engines' state must survive a restart, and unfinished jobs continue. | Must | Done | `NaqelContractTests`, `DatabaseTests`, `NaqelEngineTests` |
 | FR-JOB-09 | Plugins should be able to follow every job's events, add completion steps and keep data on jobs. | Should | Done | `JobManagerTests` |
+| FR-JOB-10 | A job must say what it does with a file that's there already: keep both, the new one under another name such as `a (1).txt`, replace it, or fail, as chosen when it's added or else as the setting says (keep both unless the user says otherwise), kept with the job through a restart and passed on to a job its file continues as; removed with its data, it deletes the file it wrote, also under another name. | Must | Done | `NaqelEngineTests`, `NaqelContractTests`, `JobManagerTests`, `FileStorageTests`, `WebDavStorageTests`, `SftpStorageTests`; e2e `actions.spec.ts`, `settings.spec.ts` |
 
 ### 3.3 Storage locations
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | FR-LOC-01 | The user must be able to add and remove named storage locations of the kinds plugins offer, a folder built in, with their settings checked when added. | Must | Done | `NaqelContractTests`, `StorageLocationsTests` |
-| FR-LOC-07 | The user should be able to change a location's settings and what happens when a file is there, its name and kind kept, a secret not typed again kept, checked as when it's added; jobs that use it save where it now says when they next need it. | Should | Done | `NaqelContractTests`, `StorageLocationsTests`; e2e `locations.spec.ts` |
+| FR-LOC-07 | The user should be able to change a location's settings, its name and kind kept, a secret not typed again kept, checked as when it's added; jobs that use it save where it now says when they next need it. | Should | Done | `NaqelContractTests`, `StorageLocationsTests`; e2e `locations.spec.ts` |
 | FR-LOC-08 | The user should be able to test a location, kept or as typed before it's kept, from its row and its dialog: its folder listed, and a file written there and deleted again where its storage can delete, saying which step failed and why. | Should | Done | `NaqelContractTests`; e2e `locations.spec.ts` |
 | FR-LOC-09 | The system should show how much room each location has, as its storage says it: the disk's free space and size for a folder, a WebDAV server's quota, an SFTP server's disk; nothing where the storage can't say. | Should | Done | `FileStorageTests`, `WebDavStorageTests`, `NaqelContractTests`; e2e `locations.spec.ts` |
 | FR-LOC-10 | The user should be able to keep a folder on an SSH server as a location (SFTP), signing in with a password or a private key, the server's host key learned when the location is kept, unless a fingerprint is given, and any other key refused from then on. | Should | Done | `SftpStorageTests`, `SftpPluginTests`, `NaqelContractTests`; e2e `locations.spec.ts` against OpenSSH |
@@ -175,7 +176,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
-| FR-SET-01 | The user must be able to set the jobs at once, connections per job, an overall speed limit, the default destination and the catalog's sources, each checked. | Must | Done | `NaqelContractTests` |
+| FR-SET-01 | The user must be able to set the jobs at once, connections per job, an overall speed limit, the default destination, what a job does with a file that's there and the catalog's sources, each checked. | Must | Done | `NaqelContractTests` |
 | FR-EVT-01 | Every change must be reported as an event: jobs, progress a few times a second, questions asked and ended, locations, accounts, plugins and settings. | Must | Done | `EventHubTests`, `NaqelContractTests` |
 | FR-EVT-02 | A subscription must hear every change from the moment it's made, in-process and over the API. | Must | Done | `ClientTests`, `ClientContractTests` |
 | FR-EVT-03 | A subscriber that falls behind must be told so (`FellBehind`), without holding up the others. | Must | Done | `EventHubTests` |

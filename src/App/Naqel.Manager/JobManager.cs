@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Manager;
 
@@ -188,22 +189,23 @@ public sealed class JobManager : IAsyncDisposable
     /// <param name="destination">Where to put it, such as a folder</param>
     /// <param name="labels">Labels for the job, if any</param>
     /// <param name="limits">The job's own limits, if any</param>
+    /// <param name="writeMode">What the job's writes do when a file is there already</param>
     /// <param name="cancellationToken">Stops adding</param>
     /// <returns>The job, as it was added</returns>
     /// <exception cref="TransferException">No engine handles <paramref name="reference"/> (<see cref="TransferErrorKind.Unsupported"/>)</exception>
     public async Task<JobInfo> AddAsync(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
-        CancellationToken cancellationToken = default)
+        WriteMode writeMode = WriteMode.KeepBoth, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(destination);
         var engine = _engines.FirstOrDefault(engine => engine.CanHandle(reference))
             ?? throw new TransferException($"No engine handles {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
-        return await AddAsync(engine, reference, destination, cancellationToken, labels, limits).ConfigureAwait(false);
+        return await AddAsync(engine, reference, destination, cancellationToken, labels, limits, writeMode).ConfigureAwait(false);
     }
 
     // Adds a job for one engine, such as the one a finished file is handed over to (HandOver)
     internal async Task<JobInfo> AddAsync(ITransferEngine engine, Uri reference, Uri destination, CancellationToken cancellationToken,
-        IEnumerable<string>? labels = null, JobLimits? limits = null)
+        IEnumerable<string>? labels = null, JobLimits? limits = null, WriteMode writeMode = WriteMode.KeepBoth)
     {
         if (engine.CannotSaveTo(destination) is { } why)
         {
@@ -221,6 +223,7 @@ public sealed class JobManager : IAsyncDisposable
                 Destination = destination,
                 Engine = engine.Name,
                 Limits = limits ?? JobLimits.None,
+                WriteMode = writeMode,
                 Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal),
                 Added = Now
             };

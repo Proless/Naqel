@@ -129,11 +129,14 @@ test.describe("Naqel's settings", () => {
     await page.getByRole('option', { name: /e2e-out/ }).click()
     await expect(section.getByRole('switch', { name: 'Open downloaded torrent files' })).toBeChecked()
     await section.getByRole('switch', { name: 'Open downloaded torrent files' }).click()
+    // A file that's there is kept, the new one beside it, unless the user says otherwise
+    await expect(section.getByRole('radio', { name: 'Keep both' })).toBeChecked()
+    await section.getByRole('radio', { name: 'Replace' }).check()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/settings.png`, fullPage: true })
     await section.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Settings saved')).toBeVisible()
-    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/', handOverToEngines: false })
+    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/', writeMode: 'Overwrite', handOverToEngines: false })
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     await atOnce.fill('9')

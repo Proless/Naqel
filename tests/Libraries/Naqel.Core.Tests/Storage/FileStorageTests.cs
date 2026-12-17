@@ -123,6 +123,28 @@ public sealed class FileStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task A_write_says_the_path_it_wrote_kept_beside_a_file_thats_there_or_one_made_meanwhile()
+    {
+        Create("a.txt", 1);
+        var storage = new FileStorage(Root);
+
+        var beside = await Transfer.From(new MemorySource([2])).To(storage.OpenWrite("a.txt", WriteMode.KeepBoth, null)).RunAsync(cancellationToken: Token);
+        var unsafeName = await Transfer.From(new MemorySource([3])).To(storage.OpenWrite("sub/a:b.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
+        await using var session = await storage.OpenWrite("late.txt", WriteMode.KeepBoth, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 1 }), Token);
+        await session.WritePartAsync(new ByteRange(0, 1), new MemoryStream([4]), Token);
+        Create("late.txt", 5);
+        await session.CompleteAsync(Token);
+
+        Assert.Equal("a (1).txt", beside.TargetMetadata[StorageMetadata.Path]);
+        Assert.Equal("sub/a_b.txt", unsafeName.TargetMetadata[StorageMetadata.Path]);
+        // A file made while the write ran is kept too
+        Assert.Equal("late (1).txt", session.Metadata[StorageMetadata.Path]);
+        Assert.Equal([4], File.ReadAllBytes(Path.Combine(Root, "late (1).txt")));
+        Assert.Equal(5, new FileInfo(Path.Combine(Root, "late.txt")).Length);
+        Assert.Equal(1, new FileInfo(Path.Combine(Root, "a.txt")).Length);
+    }
+
+    [Fact]
     public async Task Files_and_folders_can_be_deleted_moved_and_copied()
     {
         Create("a.txt", 3);

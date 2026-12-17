@@ -46,6 +46,10 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             throw Errors.Invalid("settings.design");
         }
+        if (!Enum.IsDefined(settings.WriteMode))
+        {
+            throw Errors.Invalid("settings.writeMode");
+        }
         if (!Enum.IsDefined(settings.Scheme))
         {
             throw Errors.Invalid("settings.scheme");

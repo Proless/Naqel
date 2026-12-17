@@ -21,6 +21,7 @@ internal static partial class ErrorMessages
         ["jobs.locationsOnly"] = "This server saves only to its locations, not to {destination}",
         ["jobs.linkNotAbsolute"] = "Enter a full link, such as https://…",
         ["jobs.noDestination"] = "Choose a destination, or set a default location",
+        ["jobs.writeMode"] = "When a file is there already, a transfer keeps both, replaces it or fails",
         ["jobs.nothingUploads"] = "Can't save to {destination}: uploading to {scheme} links isn't supported",
         ["locations.noKind"] = "{kind} storage isn't available. Install a plugin that provides it",
         ["locations.notAPath"] = "{path} isn't a valid path",
@@ -61,6 +62,7 @@ internal static partial class ErrorMessages
         ["settings.sameSource"] = "{address} is already a plugin source",
         ["settings.design"] = "Unknown design",
         ["settings.scheme"] = "The color mode must be System, Light or Dark",
+        ["settings.writeMode"] = "When a file is there already, a transfer keeps both, replaces it or fails",
         ["settings.language"] = "Unknown language",
     };
 

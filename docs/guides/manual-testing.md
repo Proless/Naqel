@@ -105,6 +105,7 @@ Links to try with:
 | In *Settings* › *Plugins* › *BitTorrent*, change *Seeding ratio* and *Port*, then *Save settings* | The settings are in *Seeding* and *Network*, saved together from the end of the last |
 | In *New*, choose *New location…* under *Save to* | The new location's dialog opens over *New*; once added, *Save to* has it |
 | In *New* › *Files*, pick a file in a location and send it to another | A copy, which shows as such in the list and can be filtered by way and location |
+| Download the same link into the same location twice, then again with *If the file exists* set to *Replace* in *New*, and once more after choosing *Fail the transfer* in *Settings* › *Transfers* | The second is saved beside the first, as `name (1).ext`; the third replaces the first; the fourth fails, saying the file is there, and *New* starts from the setting. Each transfer's details say what it does. Removing the second with its files deletes `name (1).ext` only |
 | On the desktop, pick files of the computer in *New* › *Files*, or save links to *A folder on this computer…* | The system's file and folder pickers open, and the transfer uses what was picked |
 | Remove BitTorrent in *Plugins*, then add a magnet link | It's refused, with *Find a plugin for magnet links*, which opens the catalog searched for it; install BitTorrent from there and add the link again |
 | Turn a plugin off and on in *Plugins* | It's off at once, and on again at once, without a restart |

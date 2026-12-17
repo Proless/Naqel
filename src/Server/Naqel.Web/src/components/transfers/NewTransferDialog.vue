@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { joinParts } from '../../i18n'
 import type { NaqelErrorCode } from '../../api/client'
 import { parseLinks } from '../../lib/actions'
+import { writeModes, type WriteMode } from '../../lib/jobs'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
 import type { LocationInfo } from '../../lib/locations'
@@ -12,6 +13,7 @@ import { useDesktop } from '../../stores/desktop'
 import { useTransfers } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
+import { useSettings } from '../../stores/settings'
 import LocationDialog from '../locations/LocationDialog.vue'
 import LocationBrowser from '../locations/LocationBrowser.vue'
 import PluginCatalogDialog from '../plugins/PluginCatalogDialog.vue'
@@ -26,6 +28,7 @@ const props = defineProps<{ links?: string }>()
 const transfers = useTransfers()
 const locations = useLocations()
 const server = useServer()
+const settings = useSettings()
 const desktop = useDesktop()
 const toast = useToast()
 const { t } = useI18n()
@@ -37,6 +40,9 @@ const tabs = computed(() => [
 ])
 const adding = ref(false)
 const problem = ref<string | null>(null)
+// What these transfers do with a file that's there: the setting's, unless chosen otherwise here
+const writeMode = ref<WriteMode>('KeepBoth')
+const writeModeHelp = computed(() => writeModes.find((mode) => mode.value === writeMode.value)?.description)
 
 // Where they go: a location, a new one made here, a folder of the computer picked through the app, or, for files, a link
 const PICK = '__pick__'
@@ -151,6 +157,7 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
   problem.value = null
   picked.clear()
   link.value = ''
+  writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
   await locations.load().catch(() => undefined)
   destination.value = server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value
   source.value = sources.value.find((choice) => choice.value !== NEW)?.value
@@ -188,7 +195,7 @@ async function addLinks(): Promise<void> {
   }
   adding.value = true
   try {
-    const results = await transfers.add(parsed.value.links, destination.value)
+    const results = await transfers.add(parsed.value.links, destination.value, writeMode.value)
     const added = results.filter((result) => !result.error).length
     problems.value = results.flatMap((result) => (result.error ? [{ link: result.link, error: result.error, code: result.code }] : []))
     if (added > 0) {
@@ -226,7 +233,7 @@ async function addFiles(): Promise<void> {
   const items = [...picked.values()]
   adding.value = true
   try {
-    const results = await transfers.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })))
+    const results = await transfers.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })), writeMode.value)
     const added = results.filter((result) => !result.error).length
     fileProblems.value = results.flatMap((result, i) => (result.error ? [{ name: items[i]!.name, error: result.error, code: result.code }] : []))
     if (added > 0) {
@@ -297,6 +304,9 @@ async function addFiles(): Promise<void> {
             <li v-for="failed in fileProblems" :key="failed.name"><span class="numeric">{{ failed.name }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
+        <UFormField :label="t('transfers.adding.whenThere')" :help="writeModeHelp">
+          <USelect v-model="writeMode" :items="writeModes" class="w-full" data-testid="write-mode" />
+        </UFormField>
         <AppButton kind="secondary" v-if="unhandled" icon="i-lucide-puzzle" class="self-start" @click="finding = true">{{ t('transfers.adding.findPlugin', { scheme: unhandled.query }) }}</AppButton>
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
       </form>

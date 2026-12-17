@@ -34,7 +34,7 @@ test('New adds links to a location, and keeps those it could not add with why', 
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await expect(dialog).toBeVisible()
   await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin\nnothing://handles/this')
-  await dialog.getByRole('combobox').click()
+  await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /e2e-out/ }).click()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-download.png` })
@@ -54,6 +54,40 @@ test('New adds links to a location, and keeps those it could not add with why', 
   await page.getByLabel('Paste a link to download').fill('location://e2e-in/hello.bin')
   await page.getByLabel('Paste a link to download').press('Enter')
   await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
+})
+
+test('New says what a transfer does with a file that is there, from the setting unless chosen, which its details show', async ({ page, request }) => {
+  // hello.bin is in e2e-out, whatever ran before
+  const first = await request.post('/api/v1/jobs', { data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', writeMode: 'Overwrite' } })
+  const firstId = ((await first.json()) as { id: string }).id
+  await expect.poll(async () => ((await (await request.get(`/api/v1/jobs/${firstId}`)).json()) as { state: string }).state, { timeout: 15_000 }).toBe('Completed')
+  const settings = (await (await request.get('/api/v1/settings')).json()) as { writeMode: string }
+  expect(settings.writeMode).toBe('KeepBoth')
+
+  await page.goto('/transfers')
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  const mode = dialog.getByRole('combobox', { name: 'If the file exists' })
+  await expect(mode).toContainText('Keep both')
+  await expect(dialog).toContainText('The new file gets a number in its name')
+  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
+  await dialog.getByRole('combobox', { name: 'Save to' }).click()
+  await page.getByRole('option', { name: /e2e-out/ }).click()
+  await mode.click()
+  await page.getByRole('option', { name: 'Fail the transfer' }).click()
+  await expect(dialog).toContainText('The existing file is kept, and the transfer fails.')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-write-mode.png` })
+  await dialog.getByRole('button', { name: 'Add download' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  const jobs = (await (await request.get('/api/v1/jobs')).json()) as { id: string; writeMode: string }[]
+  const failing = jobs.find((job) => job.id !== firstId)!
+  expect(failing.writeMode).toBe('Fail')
+  const download = row(page, failing.id)
+  await expect(download.getByText('Failed', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await download.getByRole('button', { name: 'hello.bin', exact: true }).click()
+  await expect(page.getByTestId('details').getByTestId('write-mode')).toHaveText('Fail the transfer')
 })
 
 test('a download pauses, resumes, shows its details, takes labels and limits, and is removed with its files', async ({ page, request }) => {

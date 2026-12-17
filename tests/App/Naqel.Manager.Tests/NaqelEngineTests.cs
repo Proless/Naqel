@@ -281,10 +281,10 @@ public sealed class NaqelEngineTests : IAsyncDisposable
 
     #region Storage locations and deleting data
 
-    private string Location(string name, WriteMode mode = WriteMode.Overwrite)
+    private string Location(string name)
     {
         var root = Path.Combine(_temp, name);
-        _locations.Add(name, new FileStorage(root), mode);
+        _locations.Add(name, new FileStorage(root));
         return root;
     }
 
@@ -369,25 +369,58 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Finished_files_outside_a_storage_or_written_beside_others_are_kept()
+    public async Task Removing_a_job_that_kept_both_files_deletes_its_own_and_one_outside_a_storage_is_kept()
     {
-        var keepBoth = Location("shared", WriteMode.KeepBoth);
-        Directory.CreateDirectory(keepBoth);
-        File.WriteAllBytes(Path.Combine(keepBoth, "a.txt"), [42]);
+        var shared = Location("shared");
+        Directory.CreateDirectory(shared);
+        File.WriteAllBytes(Path.Combine(shared, "a.txt"), [42]);
         var folder = Folder(("a.txt", 100));
         var manager = await StartAsync();
         var plain = await manager.AddAsync(new Uri(folder), Output, cancellationToken: Token);
-        var beside = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("shared"), cancellationToken: Token);
+        var beside = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("shared"), writeMode: WriteMode.KeepBoth, cancellationToken: Token);
         await StateAsync(manager, plain.Id, JobState.Completed);
         await StateAsync(manager, beside.Id, JobState.Completed);
+        Assert.Equal(["a (1).txt", "a.txt"], FilesIn(shared));
 
         await manager.RemoveAsync(plain.Id, deleteData: true, Token);
         await manager.RemoveAsync(beside.Id, deleteData: true, Token);
 
-        // A plain folder isn't a storage that can delete, and a write that kept both can't tell its file by its path
+        // A plain folder isn't a storage that can delete; the storage said where the job's file went
         Assert.Equal(["a.txt"], FilesIn(Path.Combine(_temp, "out")));
-        Assert.Equal(["a (1).txt", "a.txt"], FilesIn(keepBoth));
-        Assert.Equal([42], File.ReadAllBytes(Path.Combine(keepBoth, "a.txt")));
+        Assert.Equal(["a.txt"], FilesIn(shared));
+        Assert.Equal([42], File.ReadAllBytes(Path.Combine(shared, "a.txt")));
+    }
+
+    [Theory]
+    [InlineData(WriteMode.KeepBoth)]
+    [InlineData(WriteMode.Overwrite)]
+    [InlineData(WriteMode.Fail)]
+    public async Task A_jobs_write_mode_decides_what_happens_to_a_file_thats_there_in_a_location_and_a_folder(WriteMode mode)
+    {
+        var root = Location("media");
+        Directory.CreateDirectory(root);
+        File.WriteAllBytes(Path.Combine(root, "a.txt"), [42]);
+        var output = Path.Combine(_temp, "out");
+        Directory.CreateDirectory(output);
+        File.WriteAllBytes(Path.Combine(output, "a.txt"), [42]);
+        var folder = Folder(("a.txt", 100));
+        var manager = await StartAsync();
+
+        var located = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media"), writeMode: mode, cancellationToken: Token);
+        var plain = await manager.AddAsync(new Uri(folder), Output, writeMode: mode, cancellationToken: Token);
+        var states = new[] { await StateAsync(manager, located.Id, mode == WriteMode.Fail ? JobState.Failed : JobState.Completed),
+            await StateAsync(manager, plain.Id, mode == WriteMode.Fail ? JobState.Failed : JobState.Completed) };
+
+        Assert.All(states, state => Assert.Equal(mode, state.WriteMode));
+        foreach (var where in new[] { root, output })
+        {
+            Assert.Equal(mode == WriteMode.KeepBoth ? ["a (1).txt", "a.txt"] : ["a.txt"], FilesIn(where));
+            Assert.Equal(mode == WriteMode.Overwrite ? 100 : 1, new FileInfo(Path.Combine(where, "a.txt")).Length);
+        }
+        if (mode == WriteMode.Fail)
+        {
+            Assert.All(states, state => Assert.Equal(TransferErrorKind.AlreadyExists, state.Error!.Kind));
+        }
     }
 
     [Fact]

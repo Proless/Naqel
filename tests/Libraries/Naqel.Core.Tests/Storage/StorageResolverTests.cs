@@ -163,6 +163,25 @@ public sealed class StorageResolverTests
     }
 
     [Fact]
+    public async Task Storage_options_override_the_resolvers_write_mode_for_one_call()
+    {
+        var storage = new FakeStorage();
+        storage.Add("a.txt", [1]);
+        var resolver = new StorageTargetResolver(Root, storage);
+        var failing = ResolveContext.Default.With(new StorageResolveOptions { Mode = WriteMode.Fail });
+
+        var refused = (StorageTarget)await resolver.ResolveAsync(new Uri("fake:/a.txt"), "", null, failing, Token);
+        var replaced = (StorageTarget)await resolver.ResolveAsync(new Uri("fake:/a.txt"), "", null, ResolveContext.Default.With(new StorageResolveOptions()), Token);
+        var failed = await Assert.ThrowsAsync<TransferFailedException>(() => Transfer.From(new MemorySource([2])).To(refused).RunAsync(cancellationToken: Token));
+        await Transfer.From(new MemorySource([3])).To(replaced).RunAsync(cancellationToken: Token);
+
+        Assert.Equal(WriteMode.Fail, refused.Mode);
+        Assert.Equal(TransferErrorKind.AlreadyExists, failed.Kind);
+        Assert.Equal(WriteMode.Overwrite, replaced.Mode);
+        Assert.Equal([3], storage.Read("a.txt"));
+    }
+
+    [Fact]
     public async Task A_destination_keeps_what_it_writes_inside_it()
     {
         var resolver = new StorageTargetResolver(Root, new FakeStorage());

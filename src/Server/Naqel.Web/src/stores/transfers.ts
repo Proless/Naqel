@@ -3,7 +3,7 @@ import { computed, shallowReactive, shallowRef } from 'vue'
 import { api, dataOf, NaqelError, type JobInfo, type NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, matches, outcome, type JobFilter } from '../lib/jobs'
+import { activity, apply, counts, matches, outcome, type JobFilter, type WriteMode } from '../lib/jobs'
 
 /**
  * The server's jobs, its transfers in every direction, in the order they were added: listed whole, then kept up to date by the events. Each job is
@@ -34,29 +34,32 @@ export const useTransfers = defineStore('transfers', () => {
     return outcome(event)
   }
 
-  /** Adds each link as a job, to the destination or the default one; says for each whether it was added, or why not. */
-  async function add(links: string[], destination: string | null): Promise<({ link: string } & Added)[]> {
+  /**
+   * Adds each link as a job, to the destination or the default one, doing with a file that's there what the write mode
+   * says, or the setting; says for each whether it was added, or why not.
+   */
+  async function add(links: string[], destination: string | null, writeMode?: WriteMode): Promise<({ link: string } & Added)[]> {
     const results: ({ link: string } & Added)[] = []
     for (const link of links) {
-      results.push({ link, ...(await addOne(link, destination)) })
+      results.push({ link, ...(await addOne(link, destination, writeMode)) })
     }
     return results
   }
 
   /** Adds each transfer, from what it reads to where it goes; says for each whether it was added, or why not. */
-  async function addEach(transfers: { reference: string; destination: string }[]): Promise<({ reference: string } & Added)[]> {
+  async function addEach(transfers: { reference: string; destination: string }[], writeMode?: WriteMode): Promise<({ reference: string } & Added)[]> {
     const results: ({ reference: string } & Added)[] = []
     for (const { reference, destination } of transfers) {
-      results.push({ reference, ...(await addOne(reference, destination)) })
+      results.push({ reference, ...(await addOne(reference, destination, writeMode)) })
     }
     return results
   }
 
   /** Nothing when it was added; otherwise why not, and the error's code, such as UnsupportedLink when no plugin handles it. */
   type Added = { error?: string; code?: NaqelErrorCode }
-  async function addOne(reference: string, destination: string | null): Promise<Added> {
+  async function addOne(reference: string, destination: string | null, writeMode: WriteMode | undefined): Promise<Added> {
     try {
-      await api.POST('/api/v1/jobs', { body: { reference, destination } })
+      await api.POST('/api/v1/jobs', { body: { reference, destination, writeMode } })
       return {}
     } catch (error) {
       return error instanceof NaqelError ? { error: error.message, code: error.code } : { error: String(error) }

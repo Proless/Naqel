@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo, JobSnapshot, JobState } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, direction, locationsOf, matches, outcome, shows, totalSize } from './jobs'
+import { activity, apply, counts, direction, locationsOf, matches, outcome, shows, totalSize, writeModes } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
   ({ state: 'Transferring', transferred, total, rate, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
@@ -94,5 +94,16 @@ describe('the way a transfer goes', () => {
     expect([copy, download].filter((each) => shows({ ...all, direction: 'copy' }, each)).map((each) => each.id)).toEqual(['c'])
     expect([copy, download].filter((each) => shows({ ...all, location: 'downloads' }, each)).map((each) => each.id)).toEqual(['d'])
     expect([copy, download].filter((each) => shows({ ...all, state: 'active', location: 'media' }, each))).toEqual([])
+  })
+})
+
+describe('what a transfer does with a file that is there', () => {
+  it('is offered in words, keeping both first, as the setting does by default', () => {
+    expect(writeModes.map((mode) => [mode.value, mode.label])).toEqual([
+      ['KeepBoth', 'Keep both'],
+      ['Overwrite', 'Replace'],
+      ['Fail', 'Fail the transfer'],
+    ])
+    expect(writeModes[0]!.description).toBe('The new file gets a number in its name, such as report (1).pdf.')
   })
 })

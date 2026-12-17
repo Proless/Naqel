@@ -6,6 +6,7 @@ const settings: NaqelSettings = {
   connectionsPerJob: 4,
   maxBytesPerSecond: 0,
   defaultDestination: null,
+  writeMode: 'KeepBoth',
   handOverToEngines: true,
   pluginSources: [
     { name: 'feed', address: '/app/feed', enabled: true, builtIn: false },
@@ -34,13 +35,14 @@ describe("Naqel's settings", () => {
   })
 
   it('send the fields with the rest kept as it was', () => {
-    const fields = { maxActiveJobs: 5, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', handOverToEngines: false }
+    const fields = { maxActiveJobs: 5, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, handOverToEngines: false }
     expect(withTransfers(settings, fields)).toEqual({
       ...settings,
       maxActiveJobs: 5,
       connectionsPerJob: 8,
       maxBytesPerSecond: 500_000,
       defaultDestination: 'location://films/',
+      writeMode: 'Fail',
       handOverToEngines: false,
     })
     expect(withTransfers(settings, { ...fields, speedLimit: null }).maxBytesPerSecond).toBe(0)

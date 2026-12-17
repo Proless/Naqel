@@ -54,7 +54,7 @@ public sealed class SftpStorageTests
         return target.Session.Data;
     }
 
-    private static Task WriteAsync(IStorage storage, string path, byte[] content, WriteMode mode = WriteMode.Overwrite, TransferOptions? options = null) =>
+    private static Task<TransferResult> WriteAsync(IStorage storage, string path, byte[] content, WriteMode mode = WriteMode.Overwrite, TransferOptions? options = null) =>
         Transfer.From(new MemorySource(content)).To(storage.OpenWrite(path, mode, null)).WithOptions(options ?? new TransferOptions()).RunAsync(cancellationToken: Token);
 
     [Fact]
@@ -142,15 +142,37 @@ public sealed class SftpStorageTests
         _server.AddFile("files/a.txt", [1]);
         using var storage = Storage();
 
-        await WriteAsync(storage, "a.txt", [2], WriteMode.KeepBoth);
-        await WriteAsync(storage, "a.txt", [3], WriteMode.KeepBoth);
+        var first = await WriteAsync(storage, "a.txt", [2], WriteMode.KeepBoth);
+        var second = await WriteAsync(storage, "a.txt", [3], WriteMode.KeepBoth);
         var failed = await Assert.ThrowsAsync<TransferFailedException>(() => WriteAsync(storage, "a.txt", [4], WriteMode.Fail));
-        await WriteAsync(storage, "a.txt", [5]);
+        var replaced = await WriteAsync(storage, "a.txt", [5]);
 
         Assert.Equal(TransferErrorKind.AlreadyExists, failed.Error.Kind);
+        Assert.Equal(["a (1).txt", "a (2).txt", "a.txt"], [first.TargetMetadata[StorageMetadata.Path], second.TargetMetadata[StorageMetadata.Path], replaced.TargetMetadata[StorageMetadata.Path]]);
         Assert.Equal([5], _server.FileAt("files/a.txt"));
         Assert.Equal([2], _server.FileAt("files/a (1).txt"));
         Assert.Equal([3], _server.FileAt("files/a (2).txt"));
+    }
+
+    [Fact]
+    public async Task A_file_made_while_a_write_ran_fails_it_or_is_kept_beside_it_as_asked()
+    {
+        using var storage = Storage();
+        await using var kept = await storage.OpenWrite("a.txt", WriteMode.KeepBoth, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 1 }), Token);
+        await using var failing = await storage.OpenWrite("b.txt", WriteMode.Fail, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 1 }), Token);
+        await kept.WritePartAsync(new ByteRange(0, 1), new MemoryStream([1]), Token);
+        await failing.WritePartAsync(new ByteRange(0, 1), new MemoryStream([2]), Token);
+        _server.AddFile("files/a.txt", [3]);
+        _server.AddFile("files/b.txt", [4]);
+
+        await kept.CompleteAsync(Token);
+        var failed = await Assert.ThrowsAsync<TransferException>(() => failing.CompleteAsync(Token));
+
+        Assert.Equal("a (1).txt", kept.Metadata[StorageMetadata.Path]);
+        Assert.Equal([1], _server.FileAt("files/a (1).txt"));
+        Assert.Equal([3], _server.FileAt("files/a.txt"));
+        Assert.Equal(TransferErrorKind.AlreadyExists, failed.Kind);
+        Assert.Equal([4], _server.FileAt("files/b.txt"));
     }
 
     [Fact]

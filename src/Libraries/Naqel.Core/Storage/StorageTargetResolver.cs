@@ -39,7 +39,8 @@ public sealed class StorageTargetResolver : ITargetResolver, IStorageLocator
     public IStorage Storage => _root.Storage;
 
     /// <summary>
-    /// What a write does when a file is there already.
+    /// What a write does when a file is there already, unless a resolution's <see cref="StorageResolveOptions"/> says
+    /// otherwise.
     /// </summary>
     public WriteMode Mode { get; }
 
@@ -62,6 +63,8 @@ public sealed class StorageTargetResolver : ITargetResolver, IStorageLocator
     public async ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(context);
+        var mode = context.Get<StorageResolveOptions>()?.Mode ?? Mode;
         var folder = _root.PathOf(destination);
         var segments = RelativePath.Split(relativePath);
         string path;
@@ -82,6 +85,6 @@ public sealed class StorageTargetResolver : ITargetResolver, IStorageLocator
         {
             path = folder;
         }
-        return new StorageTarget(Storage, path, Mode, Storage.OpenWrite(path, Mode, info));
+        return new StorageTarget(Storage, path, mode, Storage.OpenWrite(path, mode, info));
     }
 }

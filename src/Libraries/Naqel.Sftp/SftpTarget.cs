@@ -52,7 +52,7 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
             {
                 throw AlreadyExists(path);
             }
-            written = await FreePathAsync(connection, cancellationToken).ConfigureAwait(false);
+            written = await FreePathAsync(storage, connection, path, cancellationToken).ConfigureAwait(false);
         }
         var partial = written + FileTarget.PartialExtension;
         using (await connection.OpenWriteAsync(storage.FullPath(partial), create: true, 0, cancellationToken).ConfigureAwait(false))
@@ -74,7 +74,7 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
     }
 
     // "a (1).txt", "a (2).txt", …: the first that isn't there, nor being written
-    private async Task<string> FreePathAsync(ISftpConnection connection, CancellationToken cancellationToken)
+    private static async Task<string> FreePathAsync(SftpStorage storage, ISftpConnection connection, string path, CancellationToken cancellationToken)
     {
         var parent = SftpStorage.Parent(path);
         var name = SftpStorage.NameOf(path);
@@ -98,11 +98,13 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
     {
         private const int BufferSize = 64 * 1024;
 
+        private string _path = path;
+
         public string? ResumeToken => partial;
 
-        public string? Location => storage.Describe().TrimEnd('/') + "/" + path;
+        public string? Location => storage.Describe().TrimEnd('/') + "/" + _path;
 
-        public IReadOnlyDictionary<string, string> Metadata { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = _path };
 
         public async Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken)
         {
@@ -139,22 +141,24 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
                 file.SetLength(whole);
             }
             // Someone made the file while the transfer ran
-            if (mode == WriteMode.Fail && await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) != null)
+            if (mode != WriteMode.Overwrite && await connection.GetAsync(storage.FullPath(_path), cancellationToken).ConfigureAwait(false) != null)
             {
-                throw AlreadyExists(path);
+                _path = mode == WriteMode.Fail
+                    ? throw AlreadyExists(_path)
+                    : await FreePathAsync(storage, connection, _path, cancellationToken).ConfigureAwait(false);
             }
             try
             {
-                await connection.RenameAsync(storage.FullPath(partial), storage.FullPath(path), replace: true, cancellationToken).ConfigureAwait(false);
+                await connection.RenameAsync(storage.FullPath(partial), storage.FullPath(_path), replace: true, cancellationToken).ConfigureAwait(false);
             }
             catch (NotSupportedException)
             {
                 // Without OpenSSH's rename, one onto a file fails, so the file goes first
-                if (await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) is { IsFolder: false })
+                if (await connection.GetAsync(storage.FullPath(_path), cancellationToken).ConfigureAwait(false) is { IsFolder: false })
                 {
-                    await connection.DeleteFileAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false);
+                    await connection.DeleteFileAsync(storage.FullPath(_path), cancellationToken).ConfigureAwait(false);
                 }
-                await connection.RenameAsync(storage.FullPath(partial), storage.FullPath(path), replace: false, cancellationToken).ConfigureAwait(false);
+                await connection.RenameAsync(storage.FullPath(partial), storage.FullPath(_path), replace: false, cancellationToken).ConfigureAwait(false);
             }
         }
 

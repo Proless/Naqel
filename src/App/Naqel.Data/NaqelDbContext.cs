@@ -25,6 +25,7 @@ internal sealed class NaqelDbContext(DbContextOptions<NaqelDbContext> options) :
             job.HasKey(row => row.Position);
             job.HasIndex(row => row.Id).IsUnique();
             job.Property(row => row.State).HasConversion<string>();
+            job.Property(row => row.WriteMode).HasConversion<string>();
         });
         modelBuilder.Entity<EngineStateRow>(state =>
         {
@@ -46,7 +47,6 @@ internal sealed class NaqelDbContext(DbContextOptions<NaqelDbContext> options) :
             location.ToTable("Locations");
             location.HasKey(row => row.Position);
             location.HasIndex(row => row.Name).IsUnique();
-            location.Property(row => row.Mode).HasConversion<string>();
         });
         modelBuilder.Entity<PluginEntryRow>(entry =>
         {

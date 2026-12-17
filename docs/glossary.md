@@ -38,6 +38,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | type | Whether a transfer is a download, an upload or a copy; the transfers are filtered by it as *All*, *Downloads*, *Uploads* and *Copies*. | direction, way | `direction()` | النوع | Typ | |
 | link | What a transfer starts from, or goes to in an upload: a web address, a magnet link, a torrent file, a location's path. | URL, reference, address | `reference` | رابط | Link | *URL* only where only a web address will do. |
 | destination | Where a transfer saves: a location, and a folder in it. | target, output | `destination` | الوجهة | Ziel | |
+| keep both | What a transfer does with a file that's there, unless the settings or *New* say otherwise: it saves beside it, its name with a number, such as `report (1).pdf`. The others are *Replace* and *Fail the transfer*; the choice is *If the file exists*. | rename | `WriteMode.KeepBoth` | الإبقاء على كليهما | Beide behalten | |
 | part | A piece of a transfer moved over a connection of its own. | chunk, segment | `JobPart`, `PartState` | جزء | Teil | |
 | connection | One of the links to a server a transfer moves its parts over at once. | thread, stream | `MaxConnections` | اتصال | Verbindung | |
 | speed limit | The most bytes per second a transfer, or all of them together, may move. | throttle, bandwidth | `MaxBytesPerSecond` | حد السرعة | Geschwindigkeitsbegrenzung | |

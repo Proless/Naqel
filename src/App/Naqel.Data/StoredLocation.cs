@@ -1,5 +1,3 @@
-using Naqel.Storage;
-
 namespace Naqel.Data;
 
 /// <summary>
@@ -10,9 +8,6 @@ namespace Naqel.Data;
 /// <param name="Kind">The kind of storage, such as <c>folder</c></param>
 public sealed record StoredLocation(string Name, string Kind)
 {
-    /// <summary>What happens when a file is already there.</summary>
-    public WriteMode Mode { get; init; } = WriteMode.Overwrite;
-
     /// <summary>The settings that aren't secret, by key.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 

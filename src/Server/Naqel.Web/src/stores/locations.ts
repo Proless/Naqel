@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import type { LocationInfo, LocationItem, LocationSpace, LocationTest, StorageKindInfo, WriteMode } from '../lib/locations'
+import type { LocationInfo, LocationItem, LocationSpace, LocationTest, StorageKindInfo } from '../lib/locations'
 import { translatePlugin } from '../i18n/plugins'
 
 export type { LocationInfo } from '../lib/locations'
@@ -41,14 +41,14 @@ export const useLocations = defineStore('locations', () => {
       }
     },
     /** Adds a location, and lists them again, so a choice of locations has it at once. */
-    async add(name: string, kind: string, mode: WriteMode, settings: Record<string, string>): Promise<LocationInfo> {
-      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, kind, mode, settings } }))
+    async add(name: string, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
+      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, kind, settings } }))
       await load().catch(() => undefined)
       return added
     },
-    /** Changes a location's settings and what happens when a file is there; a secret not sent is kept. */
-    async update(name: string, mode: WriteMode, settings: Record<string, string>): Promise<LocationInfo> {
-      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { mode, settings } }))
+    /** Changes a location's settings; a secret not sent is kept. */
+    async update(name: string, settings: Record<string, string>): Promise<LocationInfo> {
+      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { settings } }))
     },
     /** Tries a kept location: lists its folder, and writes a file there and deletes it, where its storage can delete. */
     async test(name: string): Promise<LocationTest> {

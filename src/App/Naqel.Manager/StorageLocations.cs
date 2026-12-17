@@ -50,9 +50,9 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     /// Adds a location.
     /// </summary>
     /// <exception cref="ArgumentException">The name isn't lowercase letters, digits and hyphens, or a location has it already</exception>
-    public StorageLocation Add(string name, IStorage storage, WriteMode mode = WriteMode.Overwrite)
+    public StorageLocation Add(string name, IStorage storage)
     {
-        var entry = EntryFor(name, storage, mode);
+        var entry = EntryFor(name, storage);
         lock (_lock)
         {
             if (_entries.Any(existing => existing.Location.Name == name))
@@ -69,9 +69,9 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     /// they have, and the next to resolve it get <paramref name="storage"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The name isn't lowercase letters, digits and hyphens</exception>
-    public StorageLocation Set(string name, IStorage storage, WriteMode mode = WriteMode.Overwrite)
+    public StorageLocation Set(string name, IStorage storage)
     {
-        var entry = EntryFor(name, storage, mode);
+        var entry = EntryFor(name, storage);
         lock (_lock)
         {
             var index = Array.FindIndex(_entries, existing => existing.Location.Name == name);
@@ -134,7 +134,7 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
         return false;
     }
 
-    private static Entry EntryFor(string name, IStorage storage, WriteMode mode)
+    private static Entry EntryFor(string name, IStorage storage)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(storage);
@@ -142,8 +142,8 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
         {
             throw new ArgumentException($"'{name}' isn't a location name: use lowercase letters, digits and hyphens, starting with a letter or digit", nameof(name));
         }
-        var location = new StorageLocation(name, storage, mode);
-        return new Entry(location, new StorageSourceResolver(location.Uri, storage), new StorageTargetResolver(location.Uri, storage, mode));
+        var location = new StorageLocation(name, storage);
+        return new Entry(location, new StorageSourceResolver(location.Uri, storage), new StorageTargetResolver(location.Uri, storage));
     }
 
     private Entry? EntryOf(Uri? reference) =>

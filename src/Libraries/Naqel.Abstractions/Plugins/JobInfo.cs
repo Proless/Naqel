@@ -1,3 +1,5 @@
+using Naqel.Storage;
+
 namespace Naqel.Plugins;
 
 /// <summary>
@@ -25,6 +27,9 @@ public sealed record JobInfo
 
     /// <summary>The job's own limits.</summary>
     public JobLimits Limits { get; init; } = JobLimits.None;
+
+    /// <summary>What the job's writes do when a file is there already.</summary>
+    public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
 
     /// <summary>Labels the user gave the job, such as <c>work</c>, for grouping and filtering.</summary>
     public IReadOnlySet<string> Labels { get; init; } = new HashSet<string>();

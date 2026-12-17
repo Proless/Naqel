@@ -1,3 +1,5 @@
+using Naqel.Storage;
+
 namespace Naqel.Plugins;
 
 /// <summary>
@@ -10,4 +12,7 @@ public sealed record JobRequest(string JobId, Uri Reference, Uri Destination)
 {
     /// <summary>The job's own limits.</summary>
     public JobLimits Limits { get; init; } = JobLimits.None;
+
+    /// <summary>What a write does when a file is there already.</summary>
+    public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
 }

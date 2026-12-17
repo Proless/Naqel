@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -402,7 +403,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
                 written = await FreePathAsync(cancellationToken).ConfigureAwait(false);
             }
             var target = written == path ? _put : storage.Transport.Put(storage.UriOf(written));
-            return await target.OpenAsync(request, cancellationToken).ConfigureAwait(false);
+            return new WrittenSession(await target.OpenAsync(request, cancellationToken).ConfigureAwait(false), written);
         }
 
         // "a (1).txt", "a (2).txt", …: the first that isn't there
@@ -421,5 +422,33 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// A <c>PUT</c>'s session that says the path it wrote.
+    /// </summary>
+    private sealed class WrittenSession(ITargetSession inner, string path) : ITargetSession
+    {
+        public string? ResumeToken => inner.ResumeToken;
+
+        public string? Location => inner.Location;
+
+        public IReadOnlyDictionary<string, string> Metadata
+        {
+            get
+            {
+                var metadata = inner.Metadata.ToDictionary(pair => pair.Key, pair => pair.Value);
+                metadata[StorageMetadata.Path] = path;
+                return metadata;
+            }
+        }
+
+        public Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken) => inner.WritePartAsync(range, content, cancellationToken);
+
+        public Task CompleteAsync(CancellationToken cancellationToken) => inner.CompleteAsync(cancellationToken);
+
+        public Task AbortAsync(CancellationToken cancellationToken) => inner.AbortAsync(cancellationToken);
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 }

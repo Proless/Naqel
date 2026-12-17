@@ -7,6 +7,7 @@ import { NaqelError } from '../../api/client'
 import { transferErrors, transferFields, same, withTransfers, type TransferFields } from '../../lib/server-settings'
 import LocationDialog from '../locations/LocationDialog.vue'
 import type { LocationInfo } from '../../lib/locations'
+import { writeModes } from '../../lib/jobs'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
 
@@ -98,6 +99,7 @@ async function save(): Promise<void> {
     <UFormField :label="t('settings.transfers.defaultLocation')">
       <USelect v-model="destination" :items="destinations" class="w-full" />
     </UFormField>
+    <URadioGroup v-model="fields.writeMode" :items="writeModes" :legend="t('settings.transfers.whenThere')" data-testid="write-mode" />
     <USwitch
       v-model="fields.handOverToEngines"
       :label="t('settings.transfers.handOver')"
