@@ -2,12 +2,22 @@ import type { Complete } from '../api/client'
 import { t } from '../i18n'
 import type { components } from '../api/schema'
 import { translateSetting } from '../i18n/plugins'
+import { bytes } from './format'
 
 export type LocationInfo = Complete<components['schemas']['LocationInfo']>
 export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
 export type LocationItem = Complete<components['schemas']['LocationItem']>
 export type WriteMode = components['schemas']['WriteMode']
 export type LocationTest = Complete<components['schemas']['LocationTest']>
+export type LocationSpace = components['schemas']['LocationSpace']
+
+/** How much room a location has, such as 12 GB free of 500 GB; null where its storage can't say. */
+export function spaceText(space: LocationSpace | undefined): string | null {
+  if (space?.available == null) return null
+  return space.total == null
+    ? t('locations.space.free', { free: bytes(space.available) })
+    : t('locations.space.freeOf', { free: bytes(space.available), total: bytes(space.total) })
+}
 
 /** What happens when a file is already there, in words, as the location's form offers it. */
 export const writeModes: { value: WriteMode; readonly label: string; readonly description: string }[] = (['Overwrite', 'KeepBoth', 'Fail'] as const).map(

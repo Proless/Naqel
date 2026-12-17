@@ -136,3 +136,17 @@ Naqel.Contracts.TestLocationRequest.Name.init -> void
 Naqel.Contracts.TestLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Contracts.TestLocationRequest.Settings.init -> void
 Naqel.Contracts.ILocationOperations.TestSettingsAsync(Naqel.Contracts.TestLocationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationTest!>!
+Naqel.Contracts.LocationSpace
+override Naqel.Contracts.LocationSpace.ToString() -> string!
+static Naqel.Contracts.LocationSpace.operator !=(Naqel.Contracts.LocationSpace? left, Naqel.Contracts.LocationSpace? right) -> bool
+static Naqel.Contracts.LocationSpace.operator ==(Naqel.Contracts.LocationSpace? left, Naqel.Contracts.LocationSpace? right) -> bool
+override Naqel.Contracts.LocationSpace.GetHashCode() -> int
+override Naqel.Contracts.LocationSpace.Equals(object? obj) -> bool
+Naqel.Contracts.LocationSpace.Equals(Naqel.Contracts.LocationSpace? other) -> bool
+Naqel.Contracts.LocationSpace.<Clone>$() -> Naqel.Contracts.LocationSpace!
+Naqel.Contracts.LocationSpace.LocationSpace() -> void
+Naqel.Contracts.ILocationOperations.GetSpaceAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationSpace!>!
+Naqel.Contracts.LocationSpace.Available.get -> long?
+Naqel.Contracts.LocationSpace.Available.init -> void
+Naqel.Contracts.LocationSpace.Total.get -> long?
+Naqel.Contracts.LocationSpace.Total.init -> void

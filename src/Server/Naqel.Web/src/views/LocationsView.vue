@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { NaqelError } from '../api/client'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
@@ -11,7 +11,7 @@ import PageHeader from '../components/layout/PageHeader.vue'
 import LocationDialog from '../components/locations/LocationDialog.vue'
 import { copyText } from '../lib/clipboard'
 import { useLocationTest } from '../composables/useLocationTest'
-import { describeSettings, writeModes, type LocationInfo } from '../lib/locations'
+import { describeSettings, spaceText, writeModes, type LocationInfo, type LocationSpace } from '../lib/locations'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
 import { useSettings } from '../stores/settings'
@@ -34,6 +34,21 @@ async function load(): Promise<void> {
   }
 }
 onMounted(load)
+
+// How much room each available location has, asked again whenever they're listed; nothing shows where asking fails
+const spaces = ref<Record<string, LocationSpace>>({})
+watch(
+  () => locations.all,
+  (all) => {
+    for (const location of all.filter((each) => each.available)) {
+      locations
+        .space(location.name)
+        .then((space) => (spaces.value = { ...spaces.value, [location.name]: space }))
+        .catch(() => undefined)
+    }
+  },
+  { immediate: true },
+)
 
 const subtitle = computed(() =>
   locations.loaded && locations.all.length > 0 ? t('locations.count', { count: locations.all.length }) : undefined,
@@ -122,6 +137,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           <span class="numeric">{{ setting.value }}</span>
         </span>
         <span>{{ t('locations.whenThere', { mode: modeText(location) }) }}</span>
+        <span v-if="location.available && spaceText(spaces[location.name])" class="numeric" data-testid="location-space">{{ spaceText(spaces[location.name]) }}</span>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
         <template #actions>
           <UDropdownMenu :items="menu(location)" :content="{ align: 'end' }">

@@ -166,4 +166,18 @@ public sealed class FileStorageTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => storage.GetAsync("../outside.txt", Token));
         Assert.Throws<ArgumentException>(() => storage.OpenWrite("sub/../../outside.txt", WriteMode.Overwrite, null));
     }
+
+    [Fact]
+    public async Task The_room_is_what_the_disk_has_free_even_before_the_folder_is_made()
+    {
+        var made = await new FileStorage(_temp.File("made")).GetSpaceAsync(Token);
+        Directory.CreateDirectory(Root);
+
+        var space = await new FileStorage(Root).GetSpaceAsync(Token);
+
+        Assert.NotNull(space);
+        Assert.InRange(space.Available, 1, space.Total!.Value);
+        Assert.Equal(new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(Root)! : Root).TotalSize, space.Total);
+        Assert.Equal(space.Total, made?.Total);
+    }
 }

@@ -462,6 +462,37 @@
         }
       }
     },
+    "/api/v1/locations/{name}/space": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "How much room a location has, as its storage says it; nothing where it can't say.",
+        "operationId": "GetLocationSpace",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationSpace"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/locations/{name}/items": {
       "get": {
         "tags": [
@@ -2310,6 +2341,28 @@
           }
         },
         "description": "A folder or file in a storage location."
+      },
+      "LocationSpace": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The bytes that can still be written there, or `null` where its storage can't say, or has no limit.",
+            "format": "int64"
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "All the bytes there's room for, written or not, or `null` where its storage can't say.",
+            "format": "int64"
+          }
+        },
+        "description": "How much room a location has; nothing where its storage can't say."
       },
       "LocationTest": {
         "required": [

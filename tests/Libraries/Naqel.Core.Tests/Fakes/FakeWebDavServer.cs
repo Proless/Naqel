@@ -29,6 +29,9 @@ public sealed class FakeWebDavServer : HttpMessageHandler
     /// </summary>
     public bool RedirectsFolders { get; set; }
 
+    /// <summary>The folders' quota, as RFC 4331 says it, or <c>null</c> for a server that doesn't say one.</summary>
+    public (long Available, long Used)? Quota { get; set; }
+
     /// <summary>Whether hrefs are whole URLs rather than paths, as some servers write them.</summary>
     public bool AbsoluteHrefs { get; set; }
 
@@ -116,7 +119,7 @@ public sealed class FakeWebDavServer : HttpMessageHandler
             }
             return request.Method.Method switch
             {
-                "PROPFIND" => PropFind(request, path),
+                "PROPFIND" => PropFind(request, path, Encoding.UTF8.GetString(body)),
                 "GET" or "HEAD" => Get(request, path),
                 "PUT" => Put(request, path, body),
                 "MKCOL" => MakeFolder(request, path),
@@ -145,7 +148,7 @@ public sealed class FakeWebDavServer : HttpMessageHandler
         return AbsoluteHrefs ? new Uri(Root, href).AbsoluteUri : href;
     }
 
-    private HttpResponseMessage PropFind(HttpRequestMessage request, string path)
+    private HttpResponseMessage PropFind(HttpRequestMessage request, string path, string asked)
     {
         if (!_items.TryGetValue(path, out var entry))
         {
@@ -161,7 +164,17 @@ public sealed class FakeWebDavServer : HttpMessageHandler
         foreach (var each in paths)
         {
             var item = _items[each];
-            xml.Append("<d:response><d:href>").Append(SecurityElement.Escape(Href(each, item.IsFolder))).Append("</d:href><d:propstat><d:prop>");
+            xml.Append("<d:response><d:href>").Append(SecurityElement.Escape(Href(each, item.IsFolder))).Append("</d:href>");
+            // Only the quota, when it's asked for; a server without one says it isn't there
+            if (asked.Contains("quota-available-bytes"))
+            {
+                xml.Append(Quota is var (available, used) && item.IsFolder
+                    ? FormattableString.Invariant($"<d:propstat><d:prop><d:quota-available-bytes>{available}</d:quota-available-bytes><d:quota-used-bytes>{used}</d:quota-used-bytes></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>")
+                    : "<d:propstat><d:prop><d:quota-available-bytes/><d:quota-used-bytes/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>");
+                xml.Append("</d:response>");
+                continue;
+            }
+            xml.Append("<d:propstat><d:prop>");
             xml.Append("<d:getlastmodified>").Append(item.Modified.ToString("R", CultureInfo.InvariantCulture)).Append("</d:getlastmodified>");
             if (item.IsFolder)
             {

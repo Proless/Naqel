@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeSettings, locationNameError, type LocationInfo, type StorageKindInfo } from './locations'
+import { describeSettings, locationNameError, spaceText, type LocationInfo, type StorageKindInfo } from './locations'
 
 describe('storage locations', () => {
   it('takes names a host may have, as the manager does, and each once', () => {
@@ -20,5 +20,13 @@ describe('storage locations', () => {
     const location = (kind: string) => ({ name: 'a', kind, settings: { path: '/downloads' } }) as unknown as LocationInfo
     expect(describeSettings(location('folder'), kinds)).toEqual([{ title: 'Folder', value: '/downloads' }])
     expect(describeSettings(location('s3'), kinds)).toEqual([{ title: 'path', value: '/downloads' }])
+  })
+
+  it('says how much room a location has, of how much where its storage says, and nothing where it says nothing', () => {
+    expect(spaceText({ available: 12_000_000_000, total: 500_000_000_000 })).toBe('12 GB free of 500 GB')
+    expect(spaceText({ available: 1_500_000 })).toBe('1.5 MB free')
+    expect(spaceText({ available: 0, total: 10 })).toBe('0 B free of 10 B')
+    expect(spaceText({})).toBeNull()
+    expect(spaceText(undefined)).toBeNull()
   })
 })

@@ -282,7 +282,7 @@ public sealed class ServerTests : IAsyncLifetime
         string[] expected =
         [
             "GetInfo", "ListJobs", "GetJob", "AddJob", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels",
-            "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "RemoveLocation", "BrowseLocation", "ListInteractions", "AnswerInteraction",
+            "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationSpace", "RemoveLocation", "BrowseLocation", "ListInteractions", "AnswerInteraction",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "ListEngines",
             "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey",

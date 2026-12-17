@@ -31,6 +31,7 @@ internal static partial class ErrorMessages
         ["locations.readFailed"] = "Couldn't read the location: {reason}",
         ["locations.writeFailed"] = "The location can be read, but not written: {reason}",
         ["locations.testTimedOut"] = "The location didn't answer within {seconds} seconds",
+        ["locations.spaceFailed"] = "Couldn't ask the location how much room it has: {reason}",
         ["plugins.notLoaded"] = "Plugin {id} isn't loaded",
         ["plugins.notInstalled"] = "Plugin {id} isn't installed",
         ["plugins.notTurnedOff"] = "Plugin {id} isn't disabled",

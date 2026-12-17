@@ -107,3 +107,19 @@ Naqel.Plugins.PluginAction.Group.get -> string?
 Naqel.Plugins.PluginAction.Group.init -> void
 Naqel.Plugins.PluginAction.EntryKind.init -> void
 Naqel.Plugins.PluginAction.EntryKind.get -> string?
+Naqel.Storage.IStorageSpace
+Naqel.Storage.StorageSpace
+override Naqel.Storage.StorageSpace.ToString() -> string!
+static Naqel.Storage.StorageSpace.operator !=(Naqel.Storage.StorageSpace? left, Naqel.Storage.StorageSpace? right) -> bool
+static Naqel.Storage.StorageSpace.operator ==(Naqel.Storage.StorageSpace? left, Naqel.Storage.StorageSpace? right) -> bool
+override Naqel.Storage.StorageSpace.GetHashCode() -> int
+override Naqel.Storage.StorageSpace.Equals(object? obj) -> bool
+Naqel.Storage.StorageSpace.Equals(Naqel.Storage.StorageSpace? other) -> bool
+Naqel.Storage.StorageSpace.<Clone>$() -> Naqel.Storage.StorageSpace!
+Naqel.Storage.StorageSpace.Deconstruct(out long Available) -> void
+Naqel.Storage.StorageSpace.Available.get -> long
+Naqel.Storage.StorageSpace.Available.init -> void
+Naqel.Storage.IStorageSpace.GetSpaceAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageSpace?>!
+Naqel.Storage.StorageSpace.Total.get -> long?
+Naqel.Storage.StorageSpace.Total.init -> void
+Naqel.Storage.StorageSpace.StorageSpace(long Available) -> void

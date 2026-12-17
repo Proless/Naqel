@@ -22,7 +22,7 @@ namespace Naqel.Files;
 /// <item>Written names are made safe for every OS, as <see cref="FileTarget.InDirectory"/> does.</item>
 /// </list>
 /// </remarks>
-public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy
+public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageSpace
 {
     private static readonly bool IgnoresCase = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
@@ -46,6 +46,35 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
 
     /// <inheritdoc />
     public StorageCapabilities Capabilities { get; } = new() { IgnoresCase = IgnoresCase };
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The room on the disk the folder is on, or would be on once it's made; <c>null</c> where the system can't say,
+    /// such as a network share on Windows.
+    /// </remarks>
+    public Task<StorageSpace?> GetSpaceAsync(CancellationToken cancellationToken)
+    {
+        // The folder, or the nearest folder above it that's there
+        var folder = new DirectoryInfo(Root);
+        while (folder is { Exists: false })
+        {
+            folder = folder.Parent;
+        }
+        if (folder == null)
+        {
+            return Task.FromResult<StorageSpace?>(null);
+        }
+        try
+        {
+            // On Windows a drive is named by its root; elsewhere any path names the file system it's on
+            var drive = new DriveInfo(RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? Path.GetPathRoot(folder.FullName)! : folder.FullName);
+            return Task.FromResult<StorageSpace?>(drive.IsReady ? new StorageSpace(drive.AvailableFreeSpace) { Total = drive.TotalSize } : null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return Task.FromResult<StorageSpace?>(null);
+        }
+    }
 
     /// <inheritdoc />
     public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken)

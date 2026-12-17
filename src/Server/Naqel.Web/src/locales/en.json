@@ -332,6 +332,10 @@
     "unavailable": "Unavailable",
     "setting": "{kind} · {setting}",
     "whenThere": "If the file exists: {mode}",
+    "space": {
+      "free": "{free} free",
+      "freeOf": "{free} free of {total}"
+    },
     "more": "More for {name}",
     "makeDefault": "Set as default",
     "copyLink": "Copy link",
@@ -744,7 +748,8 @@
       "unavailable": "Location {name} is unavailable: {problem}",
       "readFailed": "Couldn't read the location: {reason}",
       "writeFailed": "The location can be read, but not written: {reason}",
-      "testTimedOut": "The location didn't answer within {seconds} seconds"
+      "testTimedOut": "The location didn't answer within {seconds} seconds",
+      "spaceFailed": "Couldn't ask the location how much room it has: {reason}"
     },
     "plugins": {
       "notLoaded": "Plugin {id} isn't loaded",

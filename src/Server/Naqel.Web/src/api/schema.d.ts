@@ -212,6 +212,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations/{name}/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much room a location has, as its storage says it; nothing where it can't say. */
+        get: operations["GetLocationSpace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/locations/{name}/items": {
         parameters: {
             query?: never;
@@ -1141,6 +1158,19 @@ export interface components {
              */
             modified?: null | string;
         };
+        /** @description How much room a location has; nothing where its storage can't say. */
+        LocationSpace: {
+            /**
+             * Format: int64
+             * @description The bytes that can still be written there, or `null` where its storage can't say, or has no limit.
+             */
+            available?: null | number;
+            /**
+             * Format: int64
+             * @description All the bytes there's room for, written or not, or `null` where its storage can't say.
+             */
+            total?: null | number;
+        };
         /** @description How a location that works was tried. */
         LocationTest: {
             /** @description Whether a file was written there and deleted again; not where its storage can't delete */
@@ -1891,6 +1921,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationTest"];
+                };
+            };
+        };
+    };
+    GetLocationSpace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationSpace"];
                 };
             };
         };
