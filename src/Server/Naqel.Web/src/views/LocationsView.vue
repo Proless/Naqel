@@ -10,6 +10,7 @@ import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import LocationDialog from '../components/locations/LocationDialog.vue'
 import { copyText } from '../lib/clipboard'
+import { useLocationTest } from '../composables/useLocationTest'
 import { describeSettings, writeModes, type LocationInfo } from '../lib/locations'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
@@ -21,6 +22,7 @@ const server = useServer()
 const settings = useSettings()
 const toast = useToast()
 const { t } = useI18n()
+const tests = useLocationTest()
 
 const error = ref<string | null>(null)
 async function load(): Promise<void> {
@@ -70,6 +72,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           },
         ]
       : []),
+    ...(location.available ? [{ label: t('locations.test'), icon: 'i-lucide-plug-zap', disabled: tests.running.value, onSelect: () => void tests.test(location.name) }] : []),
     ...(location.uri === server.defaultDestination || !location.available
       ? []
       : [{ label: t('locations.makeDefault'), icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),

@@ -7,6 +7,7 @@ export type LocationInfo = Complete<components['schemas']['LocationInfo']>
 export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
 export type LocationItem = Complete<components['schemas']['LocationItem']>
 export type WriteMode = components['schemas']['WriteMode']
+export type LocationTest = Complete<components['schemas']['LocationTest']>
 
 /** What happens when a file is already there, in words, as the location's form offers it. */
 export const writeModes: { value: WriteMode; readonly label: string; readonly description: string }[] = (['Overwrite', 'KeepBoth', 'Fail'] as const).map(

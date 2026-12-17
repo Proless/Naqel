@@ -178,6 +178,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tries a location as it's kept: lists its folder, and writes a file there and deletes it again where its storage can delete. */
+        post: operations["TestLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tries a location's settings before they're kept, as a kept one is tried; a secret not given is that of the location named, if one is. */
+        post: operations["TestLocationSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/locations/{name}/items": {
         parameters: {
             query?: never;
@@ -1107,6 +1141,11 @@ export interface components {
              */
             modified?: null | string;
         };
+        /** @description How a location that works was tried. */
+        LocationTest: {
+            /** @description Whether a file was written there and deleted again; not where its storage can't delete */
+            written: boolean;
+        };
         /** @description Which Naqel this is. */
         NaqelInfo: {
             /** @description Naqel's version */
@@ -1440,6 +1479,17 @@ export interface components {
             settings: components["schemas"]["SettingDefinition"][];
             /** @description The id of the plugin it comes from, whose catalogs word it, or `null` for Naqel's own. */
             pluginId?: null | string;
+        };
+        /** @description A location's settings to try before they're kept. */
+        TestLocationRequest: {
+            /** @description The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken)) */
+            kind: string;
+            /** @description The location being changed, whose secrets count where none is given, or `null` for one being added. */
+            name?: null | string;
+            /** @description The settings the kind needs; with string? TestLocationRequest.Name, a secret one not given is the location's. */
+            settings?: {
+                [key: string]: string;
+            };
         };
         /**
          * @description What went wrong in a transfer.
@@ -1796,6 +1846,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TestLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationTest"];
+                };
+            };
+        };
+    };
+    TestLocationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestLocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationTest"];
+                };
             };
         };
     };

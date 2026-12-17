@@ -579,6 +579,89 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_kept_location_is_tried_by_listing_it_and_writing_a_file_it_deletes_again()
+    {
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "inbox", Downloads);
+        WriteFile("downloads/a.txt", "a");
+        // A folder that isn't there yet is made by the first file saved, as by the test's
+        await FolderAsync(naqel, "later", Path.Combine(_temp, "later"));
+        await FolderAsync(naqel, "file", WriteFile("not-a-folder", "x"));
+
+        Assert.True((await naqel.Locations.TestAsync("inbox", Token)).Written);
+        Assert.True((await naqel.Locations.TestAsync("later", Token)).Written);
+        var failed = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.TestAsync("file", Token));
+
+        Assert.Equal((NaqelErrorCode.Failed, "locations.writeFailed"), (failed.Code, failed.Key));
+        Assert.Equal(["a.txt"], Directory.GetFileSystemEntries(Downloads).Select(Path.GetFileName));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_temp, "later")));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.TestAsync("nowhere", Token)));
+    }
+
+    [Fact]
+    public async Task Settings_are_tried_before_theyre_kept_with_a_changed_locations_secrets_where_none_are_given()
+    {
+        var vault = new BuiltInPlugin("test.vault", registry =>
+        {
+            registry.AddStorageKind("vault", "Vault",
+                [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }, new SettingDefinition("password", "Password", SettingKind.Secret) { Required = true }],
+                settings => settings["password"] == "right" ? new FileStorage(settings["root"]) : throw new ArgumentException("The vault refused the password"));
+            registry.AddStorageKind("shelf", "Shelf", [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }],
+                settings => new ReadOnlyStorage(new FileStorage(settings["root"])));
+            registry.AddStorageKind("broken", "Broken", [], _ => new ReadOnlyStorage(new FileStorage(Path.GetTempPath()), broken: true));
+        });
+        var naqel = await StartAsync(builtIns: vault);
+        var vaultSettings = new Dictionary<string, string> { ["root"] = Downloads, ["password"] = "right" };
+        await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault") { Settings = vaultSettings }, Token);
+
+        Assert.True((await naqel.Locations.TestSettingsAsync(new TestLocationRequest("vault") { Settings = vaultSettings }, Token)).Written);
+        // The password is the location's, as none is given
+        Assert.True((await naqel.Locations.TestSettingsAsync(new TestLocationRequest("vault") { Name = "vault", Settings = new Dictionary<string, string> { ["root"] = _temp } }, Token)).Written);
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Locations.TestSettingsAsync(new TestLocationRequest("vault")
+        {
+            Settings = new Dictionary<string, string> { ["root"] = Downloads, ["password"] = "wrong" }
+        }, Token)));
+        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Locations.TestSettingsAsync(new TestLocationRequest("vault") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token)));
+        // A storage that can't delete isn't written to
+        Assert.False((await naqel.Locations.TestSettingsAsync(new TestLocationRequest("shelf") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token)).Written);
+        var broken = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.TestSettingsAsync(new TestLocationRequest("broken"), Token));
+        Assert.Equal((NaqelErrorCode.Failed, "locations.readFailed"), (broken.Code, broken.Key));
+        Assert.Contains("The shelf fell over", broken.Message, StringComparison.Ordinal);
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.TestSettingsAsync(new TestLocationRequest("vault") { Name = "nowhere" }, Token)));
+        Assert.Empty(Directory.GetFileSystemEntries(Downloads));
+        Assert.Empty(Directory.GetFiles(_temp));
+    }
+
+    [Fact]
+    public async Task A_location_whose_kind_is_gone_cant_be_tried()
+    {
+        var vault = new BuiltInPlugin("test.vault", registry => registry.AddStorageKind("vault", "Vault",
+            [new SettingDefinition("root", "Root", SettingKind.Text) { Required = true }], settings => new FileStorage(settings["root"])));
+        var naqel = await StartAsync(builtIns: vault);
+        await naqel.Locations.AddAsync(new AddLocationRequest("vault", "vault") { Settings = new Dictionary<string, string> { ["root"] = Downloads } }, Token);
+        await StopAsync(naqel);
+
+        var without = await StartAsync();
+
+        Assert.Equal(NaqelErrorCode.InvalidState, await CodeOfAsync(() => without.Locations.TestAsync("vault", Token)));
+    }
+
+    // A storage that reads only, or can't even do that
+    private sealed class ReadOnlyStorage(IStorage inner, bool broken = false) : IStorage
+    {
+        public StorageCapabilities Capabilities => inner.Capabilities;
+
+        public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken) =>
+            broken ? throw new TransferException("The shelf fell over", TransferErrorKind.Network) : inner.GetAsync(path, cancellationToken);
+
+        public IAsyncEnumerable<StorageItem> ListAsync(string folder, bool recursive, CancellationToken cancellationToken) => inner.ListAsync(folder, recursive, cancellationToken);
+
+        public ITransferSource OpenRead(StorageItem file) => inner.OpenRead(file);
+
+        public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info) => inner.OpenWrite(path, mode, info);
+    }
+
+    [Fact]
     public async Task A_location_whose_kind_is_gone_stays_listed_as_unavailable_and_comes_back_with_its_plugin_and_secrets()
     {
         string? password = null;

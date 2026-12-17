@@ -129,6 +129,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 |---|---|---|---|---|
 | FR-LOC-01 | The user must be able to add and remove named storage locations of the kinds plugins offer, a folder built in, with their settings checked when added. | Must | Done | `NaqelContractTests`, `StorageLocationsTests` |
 | FR-LOC-07 | The user should be able to change a location's settings and what happens when a file is there, its name and kind kept, a secret not typed again kept, checked as when it's added; jobs that use it save where it now says when they next need it. | Should | Done | `NaqelContractTests`, `StorageLocationsTests`; e2e `locations.spec.ts` |
+| FR-LOC-08 | The user should be able to test a location, kept or as typed before it's kept, from its row and its dialog: its folder listed, and a file written there and deleted again where its storage can delete, saying which step failed and why. | Should | Done | `NaqelContractTests`; e2e `locations.spec.ts` |
 | FR-LOC-02 | Jobs must read from and save to locations as `location://name/path`. | Must | Done | `StorageLocationsTests`, `NaqelContractTests` |
 | FR-LOC-03 | A location whose plugin is gone must stay listed as unavailable, and work again once the plugin is back, with its secrets. | Must | Done | `NaqelContractTests` |
 | FR-LOC-04 | The desktop app must allow any local file; the server must reach files only through its locations. | Must | Done | `NaqelContractTests`, `ServerTests` |

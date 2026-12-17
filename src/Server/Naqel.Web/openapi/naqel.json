@@ -400,6 +400,68 @@
         }
       }
     },
+    "/api/v1/locations/{name}/test": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Tries a location as it's kept: lists its folder, and writes a file there and deletes it again where its storage can delete.",
+        "operationId": "TestLocation",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationTest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/test": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Tries a location's settings before they're kept, as a kept one is tried; a secret not given is that of the location named, if one is.",
+        "operationId": "TestLocationSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestLocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationTest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/locations/{name}/items": {
       "get": {
         "tags": [
@@ -2249,6 +2311,19 @@
         },
         "description": "A folder or file in a storage location."
       },
+      "LocationTest": {
+        "required": [
+          "written"
+        ],
+        "type": "object",
+        "properties": {
+          "written": {
+            "type": "boolean",
+            "description": "Whether a file was written there and deleted again; not where its storage can't delete"
+          }
+        },
+        "description": "How a location that works was tried."
+      },
       "NaqelInfo": {
         "required": [
           "version"
@@ -2932,6 +3007,33 @@
           }
         },
         "description": "A kind of storage a location can be."
+      },
+      "TestLocationRequest": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken))"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The location being changed, whose secrets count where none is given, or `null` for one being added."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The settings the kind needs; with string? TestLocationRequest.Name, a secret one not given is the location's."
+          }
+        },
+        "description": "A location's settings to try before they're kept."
       },
       "TransferErrorKind": {
         "enum": [

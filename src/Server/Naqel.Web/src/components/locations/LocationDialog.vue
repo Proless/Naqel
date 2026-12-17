@@ -8,6 +8,7 @@ import { locationNameError, writeModes, type LocationInfo, type WriteMode } from
 import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
+import { useLocationTest } from '../../composables/useLocationTest'
 import { useServer } from '../../stores/server'
 import { translateSetting } from '../../i18n/plugins'
 
@@ -31,6 +32,7 @@ const mode = ref<WriteMode>('Overwrite')
 const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
 const saving = ref(false)
+const tests = useLocationTest()
 
 // The settings that apply with what's typed
 const shown = computed(() => shownDrafts(drafts.value))
@@ -96,6 +98,13 @@ watch(
   () => drafts.value.forEach((draft) => errors.value.settings[draft.definition.key] && checkSetting(draft)),
 )
 
+// What's typed, tried before it's kept; a secret not typed again is the location's
+async function test(): Promise<void> {
+  errors.value.form = null
+  if (!shown.value.map(checkSetting).every(Boolean) || !kind.value) return
+  await tests.testSettings(kind.value, valuesOf(drafts.value), props.location?.name ?? null)
+}
+
 async function save(): Promise<void> {
   errors.value.form = null
   const valid = [checkName(), ...shown.value.map(checkSetting)].every(Boolean)
@@ -145,6 +154,9 @@ async function save(): Promise<void> {
     </template>
     <template #footer>
       <div class="form__actions">
+        <AppButton kind="quiet" icon="i-lucide-plug-zap" class="form__test" :loading="tests.running.value" :disabled="!kind" @click="test">
+          {{ t('locations.test') }}
+        </AppButton>
         <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
         <AppButton type="submit" form="location-form" :icon="location ? undefined : 'i-lucide-plus'" :loading="saving" :disabled="!kind">
           {{ location ? t('locations.editing.save') : t('locations.adding.add') }}
@@ -171,5 +183,8 @@ async function save(): Promise<void> {
   justify-content: flex-end;
   gap: var(--space-2);
   width: 100%;
+}
+.form__test {
+  margin-inline-end: auto;
 }
 </style>
