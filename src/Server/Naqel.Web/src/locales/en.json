@@ -275,10 +275,10 @@
       "automatic": "Automatic",
       "automaticHelp": "Each link goes to the engine for what it links to.",
       "engineHelp": "It takes every link, also pages of sites it doesn't list.",
-      "whenEngine": "When {engine} runs the transfer.",
       "asSetting": "As in the settings",
       "on": "On",
-      "off": "Off"
+      "off": "Off",
+      "engineOwnLinks": "It takes only the links it knows; the others aren't added, saying why."
     },
     "toolbar": {
       "selectedTransfers": "Selected transfers",

@@ -50,11 +50,23 @@ public static class VideoQuality
 
     /// <summary>
     /// The qualities to ask about for a video, from what yt-dlp says of it (<c>--dump-single-json</c>): the best, each
-    /// height it has, highest first, and its sound only.
+    /// height it has, highest first, and its sound only; for a playlist, those of the videos it describes.
     /// </summary>
     public static IReadOnlyList<string> ChoicesFor(JsonElement video)
     {
         var heights = new SortedSet<int>(Comparer<int>.Create((a, b) => b.CompareTo(a)));
+        IEnumerable<JsonElement> videos = video.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array
+            ? entries.EnumerateArray().Where(entry => entry.ValueKind == JsonValueKind.Object)
+            : [video];
+        foreach (var each in videos)
+        {
+            AddHeights(each, heights);
+        }
+        return [Best, .. heights.Select(height => height.ToString(CultureInfo.InvariantCulture)), Audio];
+    }
+
+    private static void AddHeights(JsonElement video, SortedSet<int> heights)
+    {
         if (video.TryGetProperty("formats", out var formats) && formats.ValueKind == JsonValueKind.Array)
         {
             foreach (var format in formats.EnumerateArray())
@@ -67,7 +79,6 @@ public static class VideoQuality
                 }
             }
         }
-        return [Best, .. heights.Select(height => height.ToString(CultureInfo.InvariantCulture)), Audio];
     }
 
     /// <summary>The name to show for a quality to ask about: <c>1080p</c> for a height.</summary>

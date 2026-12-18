@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the server's Docker image as a user would, and checks it works: it answers, its password keeps others out, an
 # API key lets an app in, the plugins that come with it are loaded and /downloads is the default location from the
-# first start, a magnet link goes to BitTorrent, Video takes any link chosen for it, and a job downloads over HTTP into
+# first start, a magnet link goes to BitTorrent, yt-dlp takes any link chosen for it, and a job downloads over HTTP into
 # the folder mounted there. The download is the server's own OpenAPI description, so nothing outside is needed. Needs
 # docker, curl and python3.
 #
@@ -66,7 +66,7 @@ status="$(plugins)"
 [ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded after a restart: $status"
 kinds="$(curl "${api[@]}" "$base/api/v1/storage-kinds" | json 'sorted(k["kind"] for k in v)')"
 [ "$kinds" = "['folder', 'sftp', 'webdav']" ] || fail "the kinds of storage aren't a folder, SFTP and WebDAV: $kinds"
-echo "HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook and Video were loaded and /downloads the default location from the first start, and after a restart"
+echo "HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook and yt-dlp were loaded and /downloads the default location from the first start, and after a restart"
 
 # A magnet link goes to BitTorrent, into the default location; it's removed before it finds any peers
 magnet='magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=smoke'
@@ -75,10 +75,10 @@ torrent="$(curl "${api[@]}" -X POST "$base/api/v1/jobs" -d "{\"reference\":\"$ma
 curl "${api[@]}" -X DELETE "$base/api/v1/jobs/${torrent#* }" >/dev/null || fail "the magnet link's job couldn't be removed"
 echo "a magnet link went to BitTorrent"
 
-# Video is an engine for any link, before Naqel's own; nothing is added to it, as it would fetch yt-dlp first
+# yt-dlp is an engine for any link, before Naqel's own; nothing is added to it, as it would fetch yt-dlp first
 video="$(curl "${api[@]}" "$base/api/v1/engines" | json '" ".join(e["name"] + ("*" if e["capabilities"].get("anyLink") else "") for e in v)')"
-case "$video" in *"ytdlp* "*naqel) ;; *) fail "Video isn't an engine for any link, before Naqel's own: $video" ;; esac
-echo "Video is an engine for any link: $video"
+case "$video" in *"ytdlp* "*naqel) ;; *) fail "yt-dlp isn't an engine for any link, before Naqel's own: $video" ;; esac
+echo "yt-dlp is an engine for any link: $video"
 
 # No destination: the default location
 job="$(curl "${api[@]}" -X POST "$base/api/v1/jobs" -d '{"reference":"http://localhost:8080/api/openapi/v1.json"}' | json 'v["id"]')"

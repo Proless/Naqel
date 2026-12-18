@@ -19,8 +19,8 @@ import {
 // Numbers follow the user's language: 1.5 in English, 1,5 in German
 const decimal = (value: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value)
 
-const job = (reference: string, names: string[] = []) =>
-  ({ reference, progress: { files: names.map((name) => ({ name })) } }) as unknown as JobInfo
+const job = (reference: string, names: string[] = [], paths: string[] = names.map(() => '')) =>
+  ({ reference, progress: { files: names.map((name, i) => ({ name, path: paths[i] })) } }) as unknown as JobInfo
 
 describe('formats', () => {
   it('writes sizes in decimal units with one decimal at most', () => {
@@ -87,7 +87,10 @@ describe('formats', () => {
     expect(sourceOf('not a link')).toBe('')
   })
 
-  it("names a job after its one file, or else its link's last part", () => {
+  it("names a job after its one file, the folder of all its files, or else its link's last part", () => {
+    expect(jobName(job('https://www.youtube.com/playlist?list=PL1', ['a.mp4', 'b.mp4'], ['A list/a.mp4', 'A list/b.mp4']))).toBe('A list')
+    expect(jobName(job('https://example.test/files/', ['a.bin', 'b.bin'], ['x/a.bin', 'y/b.bin']))).toBe('files')
+    expect(jobName(job('https://example.test/files/', ['a.bin', 'b.bin'], ['a.bin', 'x/b.bin']))).toBe('files')
     expect(jobName(job('https://example.test/a/b.iso', ['b (1).iso']))).toBe('b (1).iso')
     expect(jobName(job('https://example.test/files/my%20file.zip'))).toBe('my file.zip')
     expect(jobName(job('location://downloads/movies/'))).toBe('movies')

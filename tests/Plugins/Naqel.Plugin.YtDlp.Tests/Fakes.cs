@@ -8,8 +8,9 @@ namespace Naqel.Plugin.YtDlp.Tests;
 
 /// <summary>
 /// yt-dlp as the tests have it: says its version, describes a video of three heights, and downloads it into the folder
-/// it's given in two formats, a picture and a sound, printing what Naqel asks it to; or fails as told, or waits halfway
-/// until it's let go or stopped.
+/// it's given in two formats, a picture and a sound, printing what Naqel asks it to; or, asked for the playlist the link
+/// is in, each of <see cref="Playlist"/>'s videos into a folder of the playlist's name; or fails as told, or waits
+/// halfway until it's let go or stopped.
 /// </summary>
 internal sealed class FakeYtDlp : IToolRunner
 {
@@ -19,6 +20,11 @@ internal sealed class FakeYtDlp : IToolRunner
     public string Version { get; set; } = "2026.12.12";
 
     public string Title { get; set; } = "A clip";
+
+    /// <summary>The videos of the playlist the link is in, by title, if it's in one.</summary>
+    public IReadOnlyList<string>? Playlist { get; set; }
+
+    public const string PlaylistTitle = "A list";
 
     public byte[] Content { get; set; } = [.. Enumerable.Range(0, 300_000).Select(i => (byte)(i % 251))];
 
@@ -61,12 +67,14 @@ internal sealed class FakeYtDlp : IToolRunner
             output(Version);
             return 0;
         }
+        var whole = Playlist != null && arguments.Contains("--yes-playlist");
         if (arguments.Contains("--dump-single-json"))
         {
-            output("{\"title\": \"" + Title + "\", \"formats\": [");
+            // A playlist with its first video only, as asked
+            output(whole ? "{\"title\": \"" + PlaylistTitle + "\", \"entries\": [{\"title\": \"" + Playlist![0] + "\", \"formats\": [" : "{\"title\": \"" + Title + "\", \"formats\": [");
             output("{\"format_id\": \"140\", \"vcodec\": \"none\", \"acodec\": \"mp4a\", \"height\": null},");
             output("{\"format_id\": \"18\", \"vcodec\": \"avc1\", \"height\": 360}, {\"format_id\": \"136\", \"vcodec\": \"avc1\", \"height\": 720},");
-            output("{\"format_id\": \"137\", \"vcodec\": \"avc1\", \"height\": 1080}, {\"format_id\": \"248\", \"vcodec\": \"vp9\", \"height\": 1080}]}");
+            output("{\"format_id\": \"137\", \"vcodec\": \"avc1\", \"height\": 1080}, {\"format_id\": \"248\", \"vcodec\": \"vp9\", \"height\": 1080}]}" + (whole ? "]}" : ""));
             return 0;
         }
         if (Error != null)
@@ -78,10 +86,27 @@ internal sealed class FakeYtDlp : IToolRunner
 
         var folder = ValueOf(arguments, "-P");
         var extension = arguments.Contains("--extract-audio") ? "m4a" : "mp4";
+        if (whole)
+        {
+            // Into the folder its template names, which a playlist's title fills in
+            var template = ValueOf(arguments, "-o");
+            Assert.StartsWith("%(playlist_title,playlist_id|.)s/", template, StringComparison.Ordinal);
+            Directory.CreateDirectory(Path.Combine(folder, PlaylistTitle));
+            for (var i = 0; i < Playlist!.Count; i++)
+            {
+                var path = Path.Combine(folder, PlaylistTitle, $"{Playlist[i]} [v{i.ToString(CultureInfo.InvariantCulture)}].{extension}");
+                output($"[naqel-video] {Content.Length} {Playlist.Count} {Playlist[i]}");
+                output($"[naqel-progress] 1024 {Content.Length} NA NA");
+                output($"[naqel-progress] {Content.Length} {Content.Length} NA 2000");
+                await File.WriteAllBytesAsync(path, Content, cancellationToken);
+                output("[naqel-file] " + path);
+            }
+            return 0;
+        }
         var file = Path.Combine(folder, $"{Title} [abc123].{extension}");
         var picture = Content.Length * 2 / 3;
         var sound = Content.Length - picture;
-        output($"[naqel-video] {Content.Length} {Title}");
+        output($"[naqel-video] {Content.Length} 0 {Title}");
         output($"[naqel-progress] 1024 {picture} NA NA");
         output($"[naqel-progress] {picture / 2} {picture} NA 1500.5");
         if (Hold is { } hold)

@@ -94,7 +94,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | torrent file | A `.torrent` file that says what a torrent holds. | | | ملف تورنت | Torrent-Datei | |
 | peer | Another computer sharing the same torrent. | client, node | `Peers` | قرين (pl. أقران) | Peer | |
 | seed | A peer that has all of a torrent, and only shares it. | seeder, host | `Seeds` | بذرة (pl. بذور) | Seed | |
-| Video | The engine that downloads videos and their sound from sites such as YouTube, with yt-dlp, which it fetches itself. | yt-dlp, YouTube, media | `ytdlp`, `Naqel.Plugin.YtDlp` | فيديو | Video | A name: keep it short. |
+| yt-dlp | The engine, and its plugin, that downloads videos and their sound from sites such as YouTube, with the program yt-dlp, which it fetches itself. | Video, YouTube, media | `ytdlp`, `Naqel.Plugin.YtDlp` | yt-dlp | yt-dlp | A name: don't translate it, and keep it in lower case. |
+| playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |
 | quality | Which of a video's formats is downloaded: the best, up to a height such as 1080p, or audio only. | resolution, format | `quality` | الجودة | Qualität | |
 | domain | A site's address without `https://` or a path, such as youtube.com; its subdomains go with it. | host, site, URL | `sites` | نطاق | Domain | |
 | Automatic | In *New*, each link going to the engine for it, rather than one chosen. | default, auto | | تلقائي | Automatisch | |

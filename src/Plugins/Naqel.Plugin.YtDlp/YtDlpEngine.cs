@@ -5,15 +5,15 @@ namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
 /// Videos with yt-dlp: links to the sites in the plugin's list, and any page the user chooses the engine for, which
-/// yt-dlp knows thousands of. A job is one video, downloaded into a folder of the engine's own in the quality its
-/// transfer or the plugin's setting says, or asked; then moved into a folder location, or copied into any other
-/// location through its storage.
+/// yt-dlp knows thousands of. A job is one video, or a whole playlist where its transfer says so, downloaded into a
+/// folder of the engine's own in the quality its transfer or the plugin's setting says, or asked; then moved into a folder
+/// location, or copied into any other location through its storage.
 /// </summary>
 /// <remarks>
 /// A paused job keeps what it downloaded, and yt-dlp continues it. The programs come on first use
 /// (<see cref="YtDlpTools"/>), so a job prepares until they're there.
 /// </remarks>
-public sealed class VideoEngine : ITransferEngine
+public sealed class YtDlpEngine : ITransferEngine
 {
     /// <summary>The engine's name, kept with each of its jobs.</summary>
     public const string EngineName = "ytdlp";
@@ -21,7 +21,10 @@ public sealed class VideoEngine : ITransferEngine
     /// <summary>The key of a job's own quality, among its settings.</summary>
     public const string QualitySetting = "quality";
 
-    private readonly ConcurrentDictionary<string, VideoJob> _jobs = new(StringComparer.Ordinal);
+    /// <summary>The key of a job's choice to download a link's whole playlist, among its settings.</summary>
+    public const string PlaylistSetting = "playlist";
+
+    private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
     private readonly Func<string, string?> _setting;
     private IEngineHost? _host;
 
@@ -32,7 +35,7 @@ public sealed class VideoEngine : ITransferEngine
     /// <param name="tools">The programs, which the engine disposes of with itself</param>
     /// <param name="runner">What runs them</param>
     /// <param name="directory">The folder it downloads into, a folder for each job</param>
-    public VideoEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory)
+    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory)
     {
         ArgumentNullException.ThrowIfNull(setting);
         ArgumentNullException.ThrowIfNull(tools);
@@ -48,7 +51,7 @@ public sealed class VideoEngine : ITransferEngine
     public string Name => EngineName;
 
     /// <inheritdoc />
-    public string Title => "Video";
+    public string Title => "yt-dlp";
 
     /// <inheritdoc />
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, DeleteData = true, AnyLink = true };
@@ -61,6 +64,11 @@ public sealed class VideoEngine : ITransferEngine
             Description = "Which of the video's formats to download",
             Choices = VideoQuality.Choices,
             ChoiceTitles = VideoQuality.ChoiceTitles
+        },
+        new(PlaylistSetting, "Whole playlist", SettingKind.Boolean)
+        {
+            Description = "A link to a playlist, or to a video in one, downloads every video in it, into a folder of the playlist's name",
+            Default = "false"
         }
     ];
 
@@ -109,7 +117,7 @@ public sealed class VideoEngine : ITransferEngine
     public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var job = _jobs.GetOrAdd(request.JobId, _ => new VideoJob(this, request));
+        var job = _jobs.GetOrAdd(request.JobId, _ => new YtDlpJob(this, request));
         job.Start();
         return Task.FromResult<IEngineJob>(job);
     }
@@ -120,7 +128,7 @@ public sealed class VideoEngine : ITransferEngine
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrEmpty(engineJobId);
         // What it downloaded is in its folder, and what it chose and saved in the engine state
-        return Task.FromResult<IEngineJob?>(_jobs.GetOrAdd(engineJobId, _ => new VideoJob(this, request)));
+        return Task.FromResult<IEngineJob?>(_jobs.GetOrAdd(engineJobId, _ => new YtDlpJob(this, request)));
     }
 
     /// <inheritdoc />
@@ -139,5 +147,5 @@ public sealed class VideoEngine : ITransferEngine
         Tools.Dispose();
     }
 
-    internal void Forget(VideoJob job) => _jobs.TryRemove(job.Id, out _);
+    internal void Forget(YtDlpJob job) => _jobs.TryRemove(job.Id, out _);
 }
