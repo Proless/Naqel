@@ -6,19 +6,19 @@ using Naqel.Storage;
 namespace Naqel.Plugin.YtDlp.Tests;
 
 /// <summary>
-/// The Video engine under a real manager, with a fake yt-dlp and fake releases: which links it takes, what it runs
+/// The yt-dlp engine under a real manager, with a fake yt-dlp and fake releases: which links it takes, what it runs
 /// yt-dlp with, the quality it downloads in or asks about, and where the file goes, in a folder location or any other.
 /// </summary>
-public sealed class VideoEngineTests : IAsyncLifetime
+public sealed class YtDlpEngineTests : IAsyncLifetime
 {
     private static readonly Uri Clip = new("https://www.youtube.com/watch?v=abc123");
     private static readonly Uri Downloads = new("location://downloads/");
 
-    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelVideoEngineTests", Guid.NewGuid().ToString("N"));
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelYtDlpEngineTests", Guid.NewGuid().ToString("N"));
     private readonly FakeYtDlp _ytDlp = new();
     private readonly MemoryJobStore _store = new();
     private readonly Dictionary<string, string> _settings = new(StringComparer.Ordinal) { [YtDlpPlugin.AutoUpdateSetting] = "false" };
-    private readonly List<VideoEngine> _engines = [];
+    private readonly List<YtDlpEngine> _engines = [];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -79,7 +79,7 @@ public sealed class VideoEngineTests : IAsyncLifetime
         await using var manager = await ManagerAsync();
 
         var job = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
-        Assert.Equal(VideoEngine.EngineName, job.Engine);
+        Assert.Equal(YtDlpEngine.EngineName, job.Engine);
         var done = await UntilAsync(manager, job.Id, JobState.Completed);
 
         var saved = Path.Combine(DownloadsFolder, "A clip [abc123].mp4");
@@ -208,7 +208,7 @@ public sealed class VideoEngineTests : IAsyncLifetime
         Dictionary<string, IReadOnlyDictionary<string, string>> settings = new(StringComparer.Ordinal);
         if (own != null)
         {
-            settings[VideoEngine.EngineName] = new Dictionary<string, string> { [VideoEngine.QualitySetting] = own };
+            settings[YtDlpEngine.EngineName] = new Dictionary<string, string> { [YtDlpEngine.QualitySetting] = own };
             // Another engine's settings aren't this transfer's
             settings["naqel"] = new Dictionary<string, string> { ["something"] = "else" };
         }
@@ -216,7 +216,7 @@ public sealed class VideoEngineTests : IAsyncLifetime
         var job = await manager.AddAsync(Clip, Downloads, engineSettings: settings, cancellationToken: Token);
         var done = await UntilAsync(manager, job.Id, JobState.Completed);
 
-        Assert.Equal(own == null ? new Dictionary<string, string>() : new Dictionary<string, string> { [VideoEngine.QualitySetting] = own }, done.Settings);
+        Assert.Equal(own == null ? new Dictionary<string, string>() : new Dictionary<string, string> { [YtDlpEngine.QualitySetting] = own }, done.Settings);
         var arguments = Assert.Single(_ytDlp.Downloads);
         Assert.Equal(format, FakeYtDlp.ValueOf(arguments, "-f"));
         Assert.Equal(audio, arguments.Contains("--extract-audio"));
@@ -285,11 +285,79 @@ public sealed class VideoEngineTests : IAsyncLifetime
         var page = new Uri("https://example.test/a-page-with-a-video");
         Assert.False(manager.Engines.Single().CanHandle(page));
 
-        var job = await manager.AddAsync(page, Downloads, engine: VideoEngine.EngineName, cancellationToken: Token);
+        var job = await manager.AddAsync(page, Downloads, engine: YtDlpEngine.EngineName, cancellationToken: Token);
 
-        Assert.Equal(VideoEngine.EngineName, job.Engine);
+        Assert.Equal(YtDlpEngine.EngineName, job.Engine);
         await UntilAsync(manager, job.Id, JobState.Completed);
         Assert.Equal(page.AbsoluteUri, Assert.Single(_ytDlp.Downloads)[^1]);
+    }
+
+    [Fact]
+    public async Task A_whole_playlist_downloads_each_video_into_a_folder_of_its_name_and_goes_with_it()
+    {
+        _ytDlp.Playlist = ["One", "Two"];
+        await using var manager = await ManagerAsync();
+        var playlist = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
+        {
+            [YtDlpEngine.EngineName] = new Dictionary<string, string> { [YtDlpEngine.PlaylistSetting] = "true" }
+        };
+
+        var job = await manager.AddAsync(Clip, Downloads, engineSettings: playlist, cancellationToken: Token);
+        var done = await UntilAsync(manager, job.Id, JobState.Completed);
+
+        var folder = Path.Combine(DownloadsFolder, FakeYtDlp.PlaylistTitle);
+        string[] names = ["One [v0].mp4", "Two [v1].mp4"];
+        foreach (var name in names)
+        {
+            Assert.Equal(_ytDlp.Content, await File.ReadAllBytesAsync(Path.Combine(folder, name), Token));
+        }
+        Assert.Equal(names.Select(name => ($"{FakeYtDlp.PlaylistTitle}/{name}", name, true, (string?)Path.Combine(folder, name))),
+            done.Progress.Files.Select(file => (file.Path, file.Name, file.Done, file.Location)));
+        Assert.Equal((long?)(_ytDlp.Content.Length * 2), done.Progress.Total);
+        Assert.Contains("--yes-playlist", Assert.Single(_ytDlp.Downloads));
+
+        // Removed with its files, the playlist's folder goes too, but not the location's
+        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        Assert.False(Directory.Exists(folder));
+        Assert.True(Directory.Exists(DownloadsFolder));
+    }
+
+    [Fact]
+    public async Task Unless_the_transfer_says_so_a_video_in_a_playlist_is_downloaded_alone()
+    {
+        _ytDlp.Playlist = ["One", "Two"];
+        await using var manager = await ManagerAsync();
+
+        var job = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
+        var done = await UntilAsync(manager, job.Id, JobState.Completed);
+
+        Assert.Equal("A clip [abc123].mp4", Assert.Single(done.Progress.Files).Name);
+        Assert.Contains("--no-playlist", Assert.Single(_ytDlp.Downloads));
+        Assert.False(Directory.Exists(Path.Combine(DownloadsFolder, FakeYtDlp.PlaylistTitle)));
+    }
+
+    [Fact]
+    public async Task Asked_about_a_playlists_quality_it_offers_its_first_videos_heights()
+    {
+        _settings[YtDlpPlugin.QualitySetting] = VideoQuality.Ask;
+        _ytDlp.Playlist = ["One", "Two"];
+        await using var manager = await ManagerAsync();
+        var playlist = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
+        {
+            [YtDlpEngine.EngineName] = new Dictionary<string, string> { [YtDlpEngine.PlaylistSetting] = "true" }
+        };
+        var job = await manager.AddAsync(Clip, Downloads, engineSettings: playlist, cancellationToken: Token);
+
+        await Wait.UntilAsync(() => manager.Interactions.Pending.Count > 0, () => "it asks");
+        var question = Assert.Single(manager.Interactions.Pending).Request;
+        Assert.Equal(FakeYtDlp.PlaylistTitle, question.Message);
+        Assert.Equal(["best", "1080", "720", "360", "audio"], question.Choices);
+        Assert.Equal("1", FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Calls, call => call.Contains("--dump-single-json")), "--playlist-items"));
+        manager.Interactions.Answer(manager.Interactions.Pending[0].Id, new InteractionAnswer("360"));
+
+        var done = await UntilAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(2, done.Progress.Files.Count);
+        Assert.Equal(VideoQuality.FormatOf("360"), FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Downloads), "-f"));
     }
 
     [Fact]
@@ -312,10 +380,10 @@ public sealed class VideoEngineTests : IAsyncLifetime
         Assert.False(File.Exists(saved));
     }
 
-    private VideoEngine Engine()
+    private YtDlpEngine Engine()
     {
         var tools = new YtDlpTools(Path.Combine(_temp, "plugin", "tools"), new HttpClient(new FakeReleases(ToolPlatform.Current)), _ytDlp, sources: FakeReleases.Sources);
-        var engine = new VideoEngine(key => _settings.GetValueOrDefault(key), tools, _ytDlp, Work);
+        var engine = new YtDlpEngine(key => _settings.GetValueOrDefault(key), tools, _ytDlp, Work);
         _engines.Add(engine);
         return engine;
     }

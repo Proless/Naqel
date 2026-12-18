@@ -120,11 +120,16 @@ export function sourceOf(reference: string): string {
   }
 }
 
-/** A job's name: its one file's, or the last part of its link. */
+/** A job's name: its one file's, or the folder all its files are in, such as a playlist's, or the last part of its link. */
 export function jobName(job: Pick<JobInfo, 'reference' | 'progress'>): string {
   const files = job.progress.files
   if (files.length === 1) {
     return files[0]!.name
+  }
+  const folders = new Set(files.map((file) => (file.path.includes('/') ? file.path.slice(0, file.path.indexOf('/')) : '')))
+  const [folder] = folders
+  if (folders.size === 1 && folder) {
+    return folder
   }
   try {
     const url = new URL(job.reference)

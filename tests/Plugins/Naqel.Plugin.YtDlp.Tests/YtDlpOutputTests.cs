@@ -12,7 +12,7 @@ public sealed class YtDlpOutputTests
     {
         var output = new YtDlpOutput();
 
-        Assert.True(output.Take("[naqel-video] 475961 Me at the zoo"));
+        Assert.True(output.Take("[naqel-video] 475961 0 Me at the zoo"));
         Assert.Equal(("Me at the zoo", (long?)475961), (output.Title, output.Total));
         Assert.True(output.Take("[naqel-progress] 1024 223779 NA NA"));
         Assert.Equal((1024L, 0.0), (output.Transferred, output.Rate));
@@ -31,7 +31,7 @@ public sealed class YtDlpOutputTests
         Assert.Equal(475961, output.Total);
 
         Assert.True(output.Take("[naqel-file] /downloads/work/Me at the zoo [jNQXAC9IVRw].webm"));
-        Assert.Equal("/downloads/work/Me at the zoo [jNQXAC9IVRw].webm", output.File);
+        Assert.Equal(["/downloads/work/Me at the zoo [jNQXAC9IVRw].webm"], output.Files);
         Assert.Equal(0, output.Rate);
         Assert.False(output.Take("[Merger] Merging formats into ..."));
     }
@@ -40,12 +40,33 @@ public sealed class YtDlpOutputTests
     public void A_size_yt_dlp_doesnt_know_or_got_wrong_is_none()
     {
         var output = new YtDlpOutput();
-        output.Take("[naqel-video] NA A title with  spaces ");
+        output.Take("[naqel-video] NA 0 A title with  spaces ");
         Assert.Equal(("A title with  spaces", (long?)null), (output.Title, output.Total));
 
-        output.Take("[naqel-video] 100 Small");
+        output.Take("[naqel-video] 100 0 Small");
         output.Take("[naqel-progress] 150 150 NA NA");
         Assert.Null(output.Total);
+    }
+
+    [Fact]
+    public void A_playlist_adds_up_its_videos_and_knows_its_size_once_each_has_started()
+    {
+        var output = new YtDlpOutput();
+
+        output.Take("[naqel-video] 1000 2 First one");
+        output.Take("[naqel-progress] 1000 1000 NA 50");
+        output.Take("[naqel-file] /work/A list/First one [a].mp4");
+        Assert.Null(output.Total);
+        Assert.Equal([("First one", (long?)1000, 1000L)], output.Videos);
+
+        output.Take("[naqel-video] 500 2 Second one");
+        output.Take("[naqel-progress] 200 500 NA 50");
+        Assert.Equal(("Second one", (long?)1500, 1200L), (output.Title, output.Total, output.Transferred));
+        Assert.Equal([("First one", (long?)1000, 1000L), ("Second one", (long?)500, 200L)], output.Videos);
+        output.Take("[naqel-progress] 500 500 NA 50");
+        output.Take("[naqel-file] /work/A list/Second one [b].mp4");
+        Assert.Equal(["/work/A list/First one [a].mp4", "/work/A list/Second one [b].mp4"], output.Files);
+        Assert.Equal(1500, output.Transferred);
     }
 
     [Theory]

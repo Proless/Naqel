@@ -9,9 +9,10 @@ import { writeModes, type WriteMode } from '../../lib/jobs'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
 import { translateSetting } from '../../i18n/plugins'
+import { draftOf, shownDrafts, type SettingDefinition, type SettingDraft } from '../../lib/settings'
 import type { LocationInfo } from '../../lib/locations'
 import { useDesktop } from '../../stores/desktop'
-import { useEngines } from '../../stores/engines'
+import { useEngines, type EngineInfo } from '../../stores/engines'
 import { useTransfers } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
@@ -19,6 +20,7 @@ import { useSettings } from '../../stores/settings'
 import LocationDialog from '../locations/LocationDialog.vue'
 import LocationBrowser from '../locations/LocationBrowser.vue'
 import PluginCatalogDialog from '../plugins/PluginCatalogDialog.vue'
+import SettingField from '../settings/SettingField.vue'
 
 // Starts transfers, one action for every way (9c): Links downloads links, pasted, typed or dropped, one per line, to a
 // storage location, or in the desktop app to a folder of the computer; Files sends files and folders picked in a
@@ -47,61 +49,49 @@ const problem = ref<string | null>(null)
 const writeMode = ref<WriteMode>('KeepBoth')
 const writeModeHelp = computed(() => writeModes.find((mode) => mode.value === writeMode.value)?.description)
 
-// Which engine runs the links: the one for each, or one chosen that takes any link, such as Video for a page of a site
-// its list doesn't name
+// Which engine runs the links, a segment each: Automatic, each link to the engine for it, or one chosen, Naqel's own
+// first; one that takes any link, such as yt-dlp, takes pages of sites it doesn't list, and another refuses what it
+// doesn't take, saying why
 const AUTOMATIC = '__automatic__'
 const engine = ref(AUTOMATIC)
 const engineChoices = computed(() => [
   { label: t('transfers.adding.automatic'), value: AUTOMATIC },
-  ...engines.forAnyLink().map((each) => ({ label: engines.titleOf(each.name), value: each.name })),
+  ...[...engines.all]
+    .sort((a, b) => Number(b.pluginId === null) - Number(a.pluginId === null))
+    .map((each) => ({ label: engines.titleOf(each.name), value: each.name })),
 ])
-// What the links' transfers choose for themselves, such as a video's quality, for each engine that may run them: the
-// chosen one's, or, chosen automatically, every engine's, each kept by the engine that runs it. Unchosen is as in the
-// engine's settings. A secret isn't one a transfer chooses.
-const AS_SETTING = '__setting__'
-const jobSettings = ref<Record<string, Record<string, string>>>({})
-const jobFields = computed(() =>
-  engines
-    .withJobSettings()
-    .filter((each) => engine.value === AUTOMATIC || each.name === engine.value)
-    .flatMap((each) =>
-      each.jobSettings
-        .filter((definition) => definition.kind !== 'Secret')
-        .map((definition) => {
-          const translated = translateSetting(definition, each.pluginId, 'jobSettings')
-          const choices =
-            definition.kind === 'Choice'
-              ? (definition.choices ?? []).map((choice) => ({ label: translated.choiceTitles?.[choice] ?? choice, value: choice }))
-              : definition.kind === 'Boolean'
-                ? [
-                    { label: t('transfers.adding.on'), value: 'true' },
-                    { label: t('transfers.adding.off'), value: 'false' },
-                  ]
-                : null
-          return {
-            id: `${each.name}.${definition.key}`,
-            engine: each.name,
-            key: definition.key,
-            title: translated.title,
-            help: engine.value === AUTOMATIC ? t('transfers.adding.whenEngine', { engine: engines.titleOf(each.name) }) : (translated.description ?? undefined),
-            items: choices && [{ label: t('transfers.adding.asSetting'), value: AS_SETTING }, ...choices],
-          }
-        }),
-    ),
+const chosenEngine = computed(() => engines.all.find((each) => each.name === engine.value))
+const engineHelp = computed(() =>
+  !chosenEngine.value
+    ? t('transfers.adding.automaticHelp')
+    : chosenEngine.value.capabilities.anyLink
+      ? t('transfers.adding.engineHelp')
+      : t('transfers.adding.engineOwnLinks'),
 )
-function jobSetting(engineName: string, key: string): string {
-  return jobSettings.value[engineName]?.[key] ?? AS_SETTING
+// The chosen engine's own fields for the links' transfers, such as a video's quality, kept for each engine while New
+// is open: from the engine's default, or a choice without one from As in the settings. A secret isn't one a transfer
+// chooses. Only what differs from that is sent.
+const AS_SETTING = '__setting__'
+const engineDrafts = ref<Record<string, SettingDraft[]>>({})
+function draftsFor(chosen: EngineInfo): SettingDraft[] {
+  return chosen.jobSettings
+    .filter((definition) => definition.kind !== 'Secret')
+    .map((definition) => {
+      const translated = translateSetting(definition as SettingDefinition, chosen.pluginId, 'jobSettings')
+      return translated.kind === 'Choice' && translated.default == null
+        ? draftOf({ ...translated, default: AS_SETTING, choices: [AS_SETTING, ...translated.choices], choiceTitles: { ...translated.choiceTitles, [AS_SETTING]: t('transfers.adding.asSetting') } })
+        : draftOf(translated)
+    })
 }
-function setJobSetting(engineName: string, key: string, value: string | undefined): void {
-  const values = { ...jobSettings.value[engineName] }
-  if (value === undefined || value === AS_SETTING || value === '') delete values[key]
-  else values[key] = value
-  jobSettings.value = { ...jobSettings.value, [engineName]: values }
-}
-// Only what was chosen, and only for the engines that may run them; nothing when nothing was
+watch(chosenEngine, (chosen) => {
+  if (chosen && !engineDrafts.value[chosen.name]) engineDrafts.value = { ...engineDrafts.value, [chosen.name]: draftsFor(chosen) }
+})
+const engineFields = computed(() => (chosenEngine.value ? shownDrafts(engineDrafts.value[chosenEngine.value.name] ?? []) : []))
 const chosenSettings = computed(() => {
-  const chosen = Object.entries(jobSettings.value).filter(([name, values]) => (engine.value === AUTOMATIC || name === engine.value) && Object.keys(values).length > 0)
-  return chosen.length > 0 ? Object.fromEntries(chosen) : undefined
+  const values = Object.fromEntries(
+    engineFields.value.flatMap((draft) => (draft.value === '' || draft.value === (draft.definition.default ?? '') ? [] : [[draft.definition.key, draft.value]])),
+  )
+  return chosenEngine.value && Object.keys(values).length > 0 ? { [chosenEngine.value.name]: values } : undefined
 })
 
 // Where they go: a location, a new one made here, a folder of the computer picked through the app, or, for files, a link
@@ -219,7 +209,7 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
   link.value = ''
   writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
   engine.value = AUTOMATIC
-  jobSettings.value = {}
+  engineDrafts.value = {}
   await locations.load().catch(() => undefined)
   destination.value = server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value
   source.value = sources.value.find((choice) => choice.value !== NEW)?.value
@@ -343,27 +333,13 @@ async function addFiles(): Promise<void> {
           <UFormField :label="t('transfers.adding.saveTo')">
             <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? t('transfers.adding.chooseFolderOrLocation') : t('transfers.adding.chooseLocation')" class="w-full" />
           </UFormField>
-          <UFormField v-if="engineChoices.length > 1" :label="t('transfers.adding.engine')" :help="engine === AUTOMATIC ? t('transfers.adding.automaticHelp') : t('transfers.adding.engineHelp')">
-            <USelect v-model="engine" :items="engineChoices" class="w-full" data-testid="engine" />
+          <UFormField v-if="engineChoices.length > 2" :label="t('transfers.adding.engine')" :help="engineHelp">
+            <UTabs v-model="engine" :items="engineChoices" :content="false" size="sm" color="neutral" role="group" :aria-label="t('transfers.adding.engine')" data-testid="engine" />
           </UFormField>
-          <UFormField v-for="field in jobFields" :key="field.id" :label="field.title" :help="field.help">
-            <USelect
-              v-if="field.items"
-              :model-value="jobSetting(field.engine, field.key)"
-              :items="field.items"
-              class="w-full"
-              :data-setting="field.id"
-              @update:model-value="(value: string) => setJobSetting(field.engine, field.key, value)"
-            />
-            <UInput
-              v-else
-              :model-value="jobSettings[field.engine]?.[field.key] ?? ''"
-              :placeholder="t('transfers.adding.asSetting')"
-              class="w-full"
-              :data-setting="field.id"
-              @update:model-value="(value: string | number) => setJobSetting(field.engine, field.key, String(value))"
-            />
-          </UFormField>
+          <!-- What the chosen engine asks of its transfers -->
+          <div v-if="engineFields.length > 0" class="form__engine" :data-engine="engine">
+            <SettingField v-for="draft in engineFields" :key="draft.definition.key" v-model="draft.value" :draft="draft" :data-setting="draft.definition.key" />
+          </div>
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>
@@ -424,6 +400,13 @@ async function addFiles(): Promise<void> {
   padding-inline-start: var(--space-4);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
+}
+.form__engine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--line-thick) solid var(--color-border);
 }
 .form__picked {
   display: flex;

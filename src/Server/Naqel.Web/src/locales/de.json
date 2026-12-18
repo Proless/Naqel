@@ -275,10 +275,10 @@
       "automatic": "Automatisch",
       "automaticHelp": "Jeder Link geht an die Engine für das, worauf er verweist.",
       "engineHelp": "Sie nimmt jeden Link, auch Seiten von Websites, die nicht in ihrer Liste stehen.",
-      "whenEngine": "Wenn {engine} die Übertragung ausführt.",
       "asSetting": "Wie in den Einstellungen",
       "on": "Ein",
-      "off": "Aus"
+      "off": "Aus",
+      "engineOwnLinks": "Sie nimmt nur die Links, die sie kennt; die anderen werden nicht hinzugefügt, mit dem Grund."
     },
     "toolbar": {
       "selectedTransfers": "Ausgewählte Übertragungen",

@@ -45,7 +45,7 @@ public sealed class YtDlpPluginTests : IDisposable
         var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(Output, PluginManifest.FileName)), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
         Assert.Equal(PluginContract.Version.ToString(3), manifest.AbstractionsVersion);
-        Assert.Equal((Id, "Video"), (manifest.Id, manifest.Name));
+        Assert.Equal((Id, "yt-dlp"), (manifest.Id, manifest.Name));
         Assert.True(File.Exists(Path.Combine(Output, "SharpCompress.dll")));
         Assert.True(File.Exists(Path.Combine(Output, "Naqel.Core.dll")));
     }
@@ -62,10 +62,12 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal(YtDlpPlugin.UpdateAction, Assert.Single(plugin.Actions).Key);
 
         var engine = Assert.Single(plugin.Registrations.Engines);
-        Assert.Equal((VideoEngine.EngineName, "Video"), (engine.Name, engine.Title));
+        Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
         Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
-        var quality = Assert.Single(engine.JobSettings);
-        Assert.Equal((VideoEngine.QualitySetting, SettingKind.Choice, (string?)null), (quality.Key, quality.Kind, quality.Default));
+        // A transfer's own: the quality, as the setting says unless it says another, and only the video linked unless the
+        // whole playlist
+        Assert.Equal([(YtDlpEngine.QualitySetting, SettingKind.Choice, (string?)null), (YtDlpEngine.PlaylistSetting, SettingKind.Boolean, "false")],
+            engine.JobSettings.Select(setting => (setting.Key, setting.Kind, setting.Default)));
         Assert.True(engine.CanHandle(new Uri("https://www.youtube.com/watch?v=abc")));
 
         Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages, Texts, ("version", []));

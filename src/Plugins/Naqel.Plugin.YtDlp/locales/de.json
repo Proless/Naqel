@@ -1,15 +1,15 @@
 {
-  "name": "Video",
+  "name": "yt-dlp",
   "description": "Lädt Videos und ihren Ton von YouTube, Vimeo und vielen anderen Seiten mit yt-dlp herunter, das es selbst holt und aktuell hält.",
   "engines": {
     "ytdlp": {
-      "title": "Video"
+      "title": "yt-dlp"
     }
   },
   "settings": {
     "sites": {
       "title": "Domains",
-      "description": "Links zu diesen Domains und ihren Subdomains sind Videos, eine pro Zeile. Für eine Seite anderswo wählen Sie in „Neu“ die Engine Video."
+      "description": "Links zu diesen Domains und ihren Subdomains sind Videos, eine pro Zeile. Für eine Seite anderswo wählen Sie in „Neu“ die Engine yt-dlp."
     },
     "quality": {
       "title": "Qualität",
@@ -44,6 +44,10 @@
         "audio": "Nur Ton",
         "ask": "Jedes Mal fragen"
       }
+    },
+    "playlist": {
+      "title": "Ganze Playlist",
+      "description": "Ein Link zu einer Playlist oder zu einem Video darin lädt jedes ihrer Videos herunter, in einen Ordner mit dem Namen der Playlist"
     }
   },
   "actions": {

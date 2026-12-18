@@ -13,7 +13,7 @@ const torrentFacts = [
   { key: 'uploaded', title: 'Uploaded', kind: 'Bytes', number: 588e6 },
 ]
 const torrent = job('t1', 'Transferring', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent' })
-const video = job('v1', 'Transferring', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Me at the zoo.webm', 2e5, 5e5, 1e5, { engine: 'ytdlp', settings: { quality: '720' } })
+const video = job('v1', 'Transferring', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Me at the zoo.webm', 2e5, 5e5, 1e5, { engine: 'ytdlp', settings: { quality: '720', playlist: 'true' } })
 const jobs = [
   { ...torrent, progress: { ...torrent.progress, facts: torrentFacts } },
   job('h1', 'Transferring', 'https://example.test/file.iso', 'file.iso', 100e6, 800e6, 5e6),
@@ -27,6 +27,7 @@ const quality = {
   choices: ['best', '1080', '720', 'audio', 'ask'],
   choiceTitles: { best: 'Best', '1080': 'Up to 1080p', '720': 'Up to 720p', audio: 'Audio only', ask: 'Ask each time' },
 }
+const playlist = { key: 'playlist', title: 'Whole playlist', kind: 'Boolean', description: 'A link to a playlist downloads every video in it', default: 'false' }
 const engines = [
   {
     name: 'bittorrent',
@@ -41,11 +42,11 @@ const engines = [
   },
   {
     name: 'ytdlp',
-    title: 'Video',
+    title: 'yt-dlp',
     pluginId: 'Naqel.Plugin.YtDlp',
     capabilities: { pause: true, jobLimits: true, engineLimits: false, deleteData: true, seeding: false, anyLink: true },
     facts: [],
-    jobSettings: [quality],
+    jobSettings: [quality, playlist],
   },
   { name: 'naqel', title: 'Direct', pluginId: null, capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: false }, facts: [], jobSettings: [] },
 ]
@@ -76,7 +77,7 @@ test("every engine's transfers are in one list, each with what its engine says a
   await expect(page.locator('[data-job]')).toHaveCount(3)
 })
 
-test("New sends links to an engine chosen for any link, with the transfer's own settings, which its details show", async ({ page }) => {
+test("New sends links to the engine chosen in its segment, with that engine's own fields, which a transfer's details show", async ({ page }) => {
   const posted: unknown[] = []
   await page.route('**/api/v1/jobs', (route) => {
     if (route.request().method() !== 'POST') return route.fulfill({ json: jobs })
@@ -86,6 +87,7 @@ test("New sends links to an engine chosen for any link, with the transfer's own 
   await page.goto('/transfers')
   await page.locator('[data-job="v1"]').getByRole('button', { name: 'Me at the zoo.webm', exact: true }).click()
   await expect(page.getByTestId('details').locator('[data-setting="quality"]')).toHaveText('Up to 720p')
+  await expect(page.getByTestId('details').locator('[data-setting="playlist"]')).toHaveText('On')
   await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: /^New\b/ }).click()
@@ -93,32 +95,45 @@ test("New sends links to an engine chosen for any link, with the transfer's own 
   await dialog.getByLabel('Links').fill('https://example.test/talk.html')
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /downloads/ }).click()
-  // Chosen automatically, each engine's settings say which they're for, and are as in its settings until chosen
-  const engine = dialog.getByRole('combobox', { name: 'Engine' })
-  await expect(engine).toContainText('Automatic')
-  const qualityField = dialog.locator('[data-setting="ytdlp.quality"]')
-  await expect(qualityField).toContainText('As in the settings')
-  await expect(dialog).toContainText('When Video runs the transfer.')
-  await engine.click()
-  await expect(page.getByRole('option')).toHaveText(['Automatic', 'Video'])
-  await page.getByRole('option', { name: 'Video' }).click()
-  await expect(dialog).toContainText("Which of the video's formats to download")
-  await qualityField.click()
+  // Each engine is a segment, Automatic first, which asks nothing of its own
+  const engine = dialog.getByRole('group', { name: 'Engine' })
+  await expect(engine.getByRole('tab')).toHaveText(['Automatic', 'Direct', 'BitTorrent', 'yt-dlp'])
+  await expect(engine.getByRole('tab', { name: 'Automatic' })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog).toContainText('Each link goes to the engine for what it links to.')
+  await expect(dialog.locator('[data-engine]')).toHaveCount(0)
+  // BitTorrent asks nothing either, and takes only its own links
+  await engine.getByRole('tab', { name: 'BitTorrent' }).click()
+  await expect(dialog).toContainText("It takes only the links it knows; the others aren't added, saying why.")
+  await expect(dialog.locator('[data-engine]')).toHaveCount(0)
+  // yt-dlp's own fields show while it's chosen: the quality, as in the settings until chosen, and the whole playlist
+  await engine.getByRole('tab', { name: 'yt-dlp' }).click()
+  const fields = dialog.locator('[data-engine="ytdlp"]')
+  await expect(dialog).toContainText("It takes every link, also pages of sites it doesn't list.")
+  await expect(fields.getByRole('combobox', { name: 'Quality' })).toContainText('As in the settings')
+  await expect(fields).toContainText("Which of the video's formats to download")
+  await expect(fields.getByRole('switch', { name: 'Whole playlist' })).not.toBeChecked()
+  await fields.getByRole('combobox', { name: 'Quality' }).click()
   await page.getByRole('option', { name: 'Audio only' }).click()
+  await fields.getByRole('switch', { name: 'Whole playlist' }).click()
   await settled(page)
-  await page.screenshot({ path: `${screenshots}/new-video.png` })
+  await page.screenshot({ path: `${screenshots}/new-engine.png` })
   await dialog.getByRole('button', { name: 'Add download' }).click()
   await expect(dialog).toHaveCount(0)
   expect(posted).toEqual([
-    expect.objectContaining({ reference: 'https://example.test/talk.html', engine: 'ytdlp', settings: { ytdlp: { quality: 'audio' } } }),
+    expect.objectContaining({ reference: 'https://example.test/talk.html', engine: 'ytdlp', settings: { ytdlp: { quality: 'audio', playlist: 'true' } } }),
   ])
 
-  // Automatic sends no engine, and no settings while none is chosen
+  // Automatic sends no engine, and no settings, not even those chosen for an engine before
   posted.length = 0
   await page.getByRole('button', { name: /^New\b/ }).click()
   await dialog.getByLabel('Links').fill('https://www.youtube.com/watch?v=jNQXAC9IVRw')
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /downloads/ }).click()
+  await expect(engine.getByRole('tab', { name: 'Automatic' })).toHaveAttribute('aria-selected', 'true')
+  await engine.getByRole('tab', { name: 'yt-dlp' }).click()
+  await fields.getByRole('switch', { name: 'Whole playlist' }).click()
+  await engine.getByRole('tab', { name: 'Automatic' }).click()
+  await expect(fields).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Add download' }).click()
   await expect(dialog).toHaveCount(0)
   expect(posted).toHaveLength(1)

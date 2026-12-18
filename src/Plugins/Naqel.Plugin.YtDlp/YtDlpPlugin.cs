@@ -3,7 +3,7 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
-/// Video for the Naqel app: an engine that downloads videos, or only their sound, with yt-dlp, from the sites in its
+/// yt-dlp for the Naqel app: an engine that downloads videos, or only their sound, with yt-dlp, from the sites in its
 /// list and from any other page the user chooses it for; yt-dlp, Deno and ffmpeg come into the plugin's folder on first
 /// use, and yt-dlp is kept up to date.
 /// </summary>
@@ -45,7 +45,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
         [
             new SettingDefinition(SitesSetting, "Domains", SettingKind.Text)
             {
-                Description = "Links to these domains and their subdomains are videos, one per line. For a page elsewhere, choose the Video engine in New.",
+                Description = "Links to these domains and their subdomains are videos, one per line. For a page elsewhere, choose the yt-dlp engine in New.",
                 Default = string.Join('\n', DefaultSites),
                 Multiline = true
             },
@@ -83,7 +83,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
             var version = await tools.UpdateAsync(cancellationToken).ConfigureAwait(false);
             return localizer.Format("updated", "yt-dlp {version} is ready", new Dictionary<string, object?> { ["version"] = version });
         });
-        registry.AddEngine(new VideoEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work")));
+        registry.AddEngine(new YtDlpEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work")));
     }
 
     /// <summary>

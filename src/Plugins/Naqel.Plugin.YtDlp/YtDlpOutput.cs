@@ -3,36 +3,36 @@ using System.Globalization;
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
-/// What yt-dlp says while it downloads, through the lines Naqel asks it to print: the video's size and title, the
-/// progress of each of its formats (a video can be a picture and a sound downloaded one after the other), and the file it
-/// ended with; and the errors it writes.
+/// What yt-dlp says while it downloads, through the lines Naqel asks it to print: each video's size and title, and how
+/// many a playlist has, the progress of each of their formats (a video can be a picture and a sound downloaded one after
+/// the other), and the files it ended with; and the errors it writes.
 /// </summary>
 public sealed class YtDlpOutput
 {
-    /// <summary>The start of the line with the video's size and title.</summary>
+    /// <summary>The start of the line with a video's size, how many videos its playlist has, and its title.</summary>
     public const string VideoPrefix = "[naqel-video] ";
 
     /// <summary>The start of a progress line.</summary>
     public const string ProgressPrefix = "[naqel-progress] ";
 
-    /// <summary>The start of the line with the file yt-dlp ended with.</summary>
+    /// <summary>The start of the line with a file yt-dlp ended with.</summary>
     public const string FilePrefix = "[naqel-file] ";
 
     private readonly Lock _lock = new();
     private long _doneBefore;
     private long _downloaded;
     private long? _partTotal;
-    private long? _size;
+    private readonly List<(string? Title, long? Size, long Start)> _videos = [];
+    private int _count;
     private double _rate;
-    private string? _title;
-    private string? _file;
+    private readonly List<string> _files = [];
     private string? _error;
 
     /// <summary>yt-dlp's arguments that print these lines, the progress twice a second at most.</summary>
     public static IReadOnlyList<string> Arguments { get; } =
     [
         "--newline", "--progress", "--progress-delta", "0.5", "--no-simulate",
-        "--print", "video:" + VideoPrefix + "%(filesize,filesize_approx)s %(title)s",
+        "--print", "video:" + VideoPrefix + "%(filesize,filesize_approx)s %(playlist_count|0)s %(title)s",
         "--progress-template", "download:" + ProgressPrefix + "%(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s",
         "--print", "after_move:" + FilePrefix + "%(filepath)s"
     ];
@@ -49,14 +49,35 @@ public sealed class YtDlpOutput
         }
     }
 
-    /// <summary>The video's size, as yt-dlp knows or guesses it, or <c>null</c>.</summary>
+    /// <summary>
+    /// The size of every video, as yt-dlp knows or guesses them, or <c>null</c>: until each of a playlist's videos has
+    /// started, as yt-dlp says a video's size only then.
+    /// </summary>
     public long? Total
     {
         get
         {
             lock (_lock)
             {
-                return _size is { } size && size >= _doneBefore + _downloaded ? size : null;
+                if (_videos.Count == 0 || _videos.Count < _count || _videos.Any(video => video.Size == null))
+                {
+                    return null;
+                }
+                var total = _videos.Sum(video => video.Size!.Value);
+                return total >= _doneBefore + _downloaded ? total : null;
+            }
+        }
+    }
+
+    /// <summary>The videos started so far, in order, each with its title, its size, and the bytes of it downloaded.</summary>
+    public IReadOnlyList<(string? Title, long? Size, long Transferred)> Videos
+    {
+        get
+        {
+            lock (_lock)
+            {
+                var transferred = _doneBefore + _downloaded;
+                return [.. _videos.Select((video, i) => (video.Title, video.Size, (i + 1 < _videos.Count ? _videos[i + 1].Start : transferred) - video.Start))];
             }
         }
     }
@@ -73,26 +94,26 @@ public sealed class YtDlpOutput
         }
     }
 
-    /// <summary>The video's title, once yt-dlp said it.</summary>
+    /// <summary>The title of the video being downloaded, once yt-dlp said it.</summary>
     public string? Title
     {
         get
         {
             lock (_lock)
             {
-                return _title;
+                return _videos.Count > 0 ? _videos[^1].Title : null;
             }
         }
     }
 
-    /// <summary>The file yt-dlp ended with, once it's done.</summary>
-    public string? File
+    /// <summary>The files yt-dlp ended with so far, one for each video.</summary>
+    public IReadOnlyList<string> Files
     {
         get
         {
             lock (_lock)
             {
-                return _file;
+                return [.. _files];
             }
         }
     }
@@ -137,15 +158,15 @@ public sealed class YtDlpOutput
             }
             if (line.StartsWith(VideoPrefix, StringComparison.Ordinal))
             {
-                var rest = line[VideoPrefix.Length..];
-                var space = rest.IndexOf(' ', StringComparison.Ordinal);
-                _size = NumberOf(space < 0 ? rest : rest[..space]);
-                _title = space < 0 ? null : rest[(space + 1)..].Trim() is { Length: > 0 } title ? title : null;
+                var parts = line[VideoPrefix.Length..].Split(' ', 3);
+                var title = parts.Length > 2 && parts[2].Trim() is { Length: > 0 } text ? text : null;
+                _count = parts.Length > 1 && NumberOf(parts[1]) is { } count ? (int)Math.Min(count, int.MaxValue) : 0;
+                _videos.Add((title, NumberOf(parts[0]), _doneBefore + _downloaded));
                 return true;
             }
             if (line.StartsWith(FilePrefix, StringComparison.Ordinal))
             {
-                _file = line[FilePrefix.Length..].Trim();
+                _files.Add(line[FilePrefix.Length..].Trim());
                 _rate = 0;
                 return true;
             }
