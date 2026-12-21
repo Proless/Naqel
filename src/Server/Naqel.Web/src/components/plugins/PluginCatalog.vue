@@ -106,6 +106,8 @@ async function install(found: PluginPackage): Promise<void> {
   padding: var(--space-4);
 }
 .catalog__rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-wide-min-width)), 1fr));
   margin: 0;
   padding: 0;
   list-style: none;

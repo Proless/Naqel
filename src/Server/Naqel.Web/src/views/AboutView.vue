@@ -40,28 +40,30 @@ const libraries = computed(() => [
 <template>
   <div class="page">
     <PageHeader :title="t('nav.about')" />
-    <PageSection id="naqel" :title="t('about.naqel.title')" :description="t('about.naqel.description')">
-      <dl class="facts">
-        <template v-for="fact in facts" :key="fact.term">
-          <dt>{{ fact.term }}</dt>
-          <dd :class="{ numeric: fact.numeric }">{{ fact.value }}</dd>
-        </template>
-      </dl>
-    </PageSection>
-    <PageSection id="links" :title="t('about.links.title')">
-      <ul class="links">
-        <li v-for="link in links" :key="link.label">
-          <a :href="link.to" target="_blank" rel="noopener noreferrer" class="link">
-            <UIcon :name="link.icon" class="link__icon" aria-hidden="true" />
-            <span class="link__text">
-              <span class="link__label">{{ link.label }}</span>
-              <span class="link__description">{{ link.description }}</span>
-            </span>
-            <UIcon name="i-lucide-external-link" class="link__out" aria-hidden="true" />
-          </a>
-        </li>
-      </ul>
-    </PageSection>
+    <div class="pair">
+      <PageSection id="naqel" :title="t('about.naqel.title')" :description="t('about.naqel.description')">
+        <dl class="facts">
+          <template v-for="fact in facts" :key="fact.term">
+            <dt>{{ fact.term }}</dt>
+            <dd :class="{ numeric: fact.numeric }">{{ fact.value }}</dd>
+          </template>
+        </dl>
+      </PageSection>
+      <PageSection id="links" :title="t('about.links.title')">
+        <ul class="links">
+          <li v-for="link in links" :key="link.label">
+            <a :href="link.to" target="_blank" rel="noopener noreferrer" class="link">
+              <UIcon :name="link.icon" class="link__icon" aria-hidden="true" />
+              <span class="link__text">
+                <span class="link__label">{{ link.label }}</span>
+                <span class="link__description">{{ link.description }}</span>
+              </span>
+              <UIcon name="i-lucide-external-link" class="link__out" aria-hidden="true" />
+            </a>
+          </li>
+        </ul>
+      </PageSection>
+    </div>
     <PageSection id="libraries" :title="t('about.libraries.title')" :description="t('about.libraries.description')">
       <div v-for="group in libraries" :key="group.title" class="libraries">
         <h3 class="libraries__title">{{ group.title }}</h3>
@@ -79,6 +81,21 @@ const libraries = computed(() => [
 <style scoped>
 .page {
   max-width: var(--content-max-width);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin-bottom: var(--space-10);
+}
+.pair > .section + .section {
+  margin-top: 0;
+}
+@media (max-width: 1023px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: var(--space-8);
+  }
 }
 .facts {
   display: grid;

@@ -16,7 +16,7 @@ The guidelines and the mockup above are where the web UI's design started; the w
   - The Kufic ledger's values (`designs/kufic`): parchment pages and lighter sheets, lapis ink, one copper accent, and status colours apart from it (malachite, ochre, carmine, lapis blue), every pair at AA contrast or better. In dark, raised surfaces are lighter than the page.
   - Plain's values (`designs/plain`): neutral greys, one blue accent, the system's own fonts, a side bar as light as the page in light, no ornaments and round markers, every pair at AA contrast or better; it has no stylesheet or parts of its own, so it shows every part as it is by default.
   - The design is `data-design` on `<html>`, and dark the class `dark` on it, both set by `composables/useAppearance.ts` from Naqel's settings (`design` and `scheme`), and before they arrive from what the browser showed last (`naqel-appearance`), which `index.html` reads before anything draws. *Settings* has the choice; the header's switch sets light or dark.
-- **Components** are Nuxt UI's rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled. Buttons are chosen by role (`AppButton`: primary, secondary, quiet, danger, danger-quiet, link) and dialogs by size (`AppDialog`: small for a question or a confirmation, large for a form, wide for a catalog), as §4.1's variants are, so the same role looks the same everywhere.
+- **Components** are Nuxt UI's rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled. Buttons are chosen by role (`AppButton`: primary, secondary, quiet, danger, danger-quiet, link) and dialogs by size (`AppDialog`: small for a question or a confirmation, large, 672px, for a form of two columns, wide, 896px, for two panes or a catalog), as §4.1's variants are, so the same role looks the same everywhere.
 - **The layout** is Nuxt UI's dashboard, as a ledger:
   - **The side bar** (the Kufic ledger's spine): lapis, in both themes, with the wordmark at its top and a girih pattern at its foot. The version is in About.
   - **The header** (its running head): a thin bar above the page with what's running and the connection.
@@ -24,6 +24,14 @@ The guidelines and the mockup above are where the web UI's design started; the w
   - **Below 1024px,** the side bar is a drawer rather than folded to icons.
   - **What a design draws:** components give each part its structure and a `part-…` class; the Kufic ledger draws its rules, ornaments and double rules on them in `designs/kufic/design.css`, and its own wordmark.
   - **Decoration** stays in this frame and never colours state.
+- **Forms and sections use the width they have,** rather than one field below another, and become one column where there's no room, as on a phone:
+  - **A page's settings** are rows, a line between them: the label and what it's about on one side, the control on the other.
+  - **A dialog's fields** are a grid of two, with what belongs together beside each other, such as a server and its port; a field of several lines, or one left over, takes the whole width.
+  - **What to choose and how** are two panes, as in *New*: the links or files beside where they go.
+  - **An item's options** are a line of chips, each a small control with its name in it, as a video's quality on its card.
+  - **A page's section** has its title beside its sheet, and short sections stand beside each other, as in *About* and *Accounts*. Beside the settings' menu, which takes that room, the title is above.
+  - **Facts** are a grid of a small term over its value, as in a transfer's details; a link takes the whole width.
+  - **Lists stay lists:** transfers, locations and plugins are rows, as their states and sizes are compared down the page; the catalog, which is picked from, has two columns.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
 - **Fonts:** Reem Kufi for titles and the figures that matter, Readex Pro for text and Martian Mono for links and numbers. All three are bundled with the UI by the design's folder, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
 - **The header** shows how many transfers are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not finished or failed.
@@ -662,6 +670,7 @@ The UI names things and actions; it doesn't explain how Naqel works. Write as a 
 - [ ] Looks right in light **and** dark mode?
 - [ ] Empty, loading, error states designed?
 - [ ] Works with keyboard only, focus visible?
+- [ ] Does it use its width, with no fields or sections stacked that would fit beside each other?
 - [ ] Works at 375px width?
 - [ ] Mirrors right to left: sides by start and end, links and paths kept whole?
 - [ ] Numbers use tabular figures and consistent units?

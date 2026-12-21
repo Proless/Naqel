@@ -2,17 +2,19 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { InspectedLinkState } from '../../composables/useLinkInspections'
+import { provideFieldLayout } from '../../lib/field-layout'
 import { factsLine } from '../../lib/facts'
 import { shownDrafts, type SettingDraft } from '../../lib/settings'
 import { useEngines } from '../../stores/engines'
 import SettingField from '../settings/SettingField.vue'
 
 // A link in New as its engine sees it: what it is, such as a video's picture, title and length, and what the engine asks
-// for its transfer with, drawn as every setting is; that it's being looked at, or why it couldn't be
+// for its transfer with, a line of chips; that it's being looked at, or why it couldn't be
 const props = defineProps<{ state: InspectedLinkState }>()
 const emit = defineEmits<{ look: [] }>()
 const engines = useEngines()
 const { t } = useI18n()
+provideFieldLayout('chips')
 
 const inspection = computed(() => props.state.inspection)
 const pluginId = computed(() => (props.state.engine ? engines.pluginOf(props.state.engine) : null))
@@ -30,31 +32,33 @@ function choose(draft: SettingDraft, value: string): void {
 
 <template>
   <article class="link-card" :data-link="state.link" :aria-label="inspection?.title ?? state.link" :aria-busy="state.looking">
-    <header class="link-card__header">
-      <img v-if="image" :src="image" alt="" class="link-card__image" />
-      <div class="link-card__what">
-        <p v-if="inspection?.title" class="link-card__title" dir="auto">{{ inspection.title }}</p>
-        <p v-else class="link-card__link numeric" dir="ltr">{{ state.link }}</p>
-        <p v-if="facts" class="link-card__facts">{{ facts }}</p>
-        <p v-if="state.slow" class="link-card__facts link-card__looking" role="status">
-          <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />{{ t('transfers.adding.inspecting') }}
-        </p>
+    <img v-if="image" :src="image" alt="" class="link-card__image" />
+    <div class="link-card__main">
+      <header class="link-card__header">
+        <div class="link-card__what">
+          <p v-if="inspection?.title" class="link-card__title" dir="auto">{{ inspection.title }}</p>
+          <p v-else class="link-card__link numeric" dir="ltr">{{ state.link }}</p>
+          <p v-if="facts" class="link-card__facts">{{ facts }}</p>
+          <p v-if="state.slow" class="link-card__facts link-card__looking" role="status">
+            <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />{{ t('transfers.adding.inspecting') }}
+          </p>
+        </div>
+        <UBadge v-if="state.engine" color="neutral" variant="soft" class="link-card__engine">{{ engines.titleOf(state.engine) }}</UBadge>
+      </header>
+      <div v-if="state.error" class="link-card__error">
+        <p role="alert">{{ state.error }}</p>
+        <AppButton kind="link" class="p-0" @click="emit('look')">{{ t('common.tryAgain') }}</AppButton>
       </div>
-      <UBadge v-if="state.engine" color="neutral" variant="soft" class="link-card__engine">{{ engines.titleOf(state.engine) }}</UBadge>
-    </header>
-    <div v-if="state.error" class="link-card__error">
-      <p role="alert">{{ state.error }}</p>
-      <AppButton kind="link" class="p-0" @click="emit('look')">{{ t('common.tryAgain') }}</AppButton>
-    </div>
-    <div v-if="fields.length > 0" class="link-card__fields">
-      <SettingField
-        v-for="draft in fields"
-        :key="draft.definition.key"
-        :model-value="draft.value"
-        :draft="draft"
-        :data-setting="draft.definition.key"
-        @update:model-value="choose(draft, $event)"
-      />
+      <div v-if="fields.length > 0" class="link-card__fields">
+        <SettingField
+          v-for="draft in fields"
+          :key="draft.definition.key"
+          :model-value="draft.value"
+          :draft="draft"
+          :data-setting="draft.definition.key"
+          @update:model-value="choose(draft, $event)"
+        />
+      </div>
     </div>
   </article>
 </template>
@@ -62,11 +66,18 @@ function choose(draft: SettingDraft, value: string): void {
 <style scoped>
 .link-card {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  align-items: flex-start;
+  gap: var(--space-3);
   padding: var(--space-3);
   border: var(--line-thin) solid var(--color-border);
   border-radius: var(--radius-md);
+}
+.link-card__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
 }
 .link-card__header {
   display: flex;
@@ -111,7 +122,15 @@ function choose(draft: SettingDraft, value: string): void {
 }
 .link-card__fields {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (max-width: 639px) {
+  .link-card {
+    flex-direction: column;
+  }
+  .link-card__main {
+    width: 100%;
+  }
 }
 </style>

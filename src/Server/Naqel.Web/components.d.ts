@@ -22,6 +22,7 @@ declare module 'vue' {
     ConfirmDialog: typeof import('./src/components/common/ConfirmDialog.vue')['default']
     DefaultWordmark: typeof import('./src/components/layout/DefaultWordmark.vue')['default']
     DesktopOptions: typeof import('./src/components/settings/DesktopOptions.vue')['default']
+    FieldGroup: typeof import('./src/components/common/FieldGroup.vue')['default']
     ItemList: typeof import('./src/components/common/ItemList.vue')['default']
     ItemRow: typeof import('./src/components/common/ItemRow.vue')['default']
     LanguageSettings: typeof import('./src/components/settings/LanguageSettings.vue')['default']

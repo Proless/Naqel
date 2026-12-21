@@ -3,6 +3,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NaqelError } from '../../api/client'
+import FieldGroup from '../common/FieldGroup.vue'
 import { useAppearance } from '../../composables/useAppearance'
 import { designs } from '../../designs'
 import type { Appearance, Scheme } from '../../lib/appearance'
@@ -37,37 +38,40 @@ async function pick(change: Partial<Appearance>): Promise<void> {
     <USkeleton class="h-16 w-full" />
     <USkeleton class="h-16 w-full" />
   </div>
-  <div v-else class="appearance" data-testid="appearance">
-    <URadioGroup
-      :model-value="appearance.design"
-      :items="designItems"
-      :legend="t('appearance.design')"
-      variant="card"
-      :ui="{ fieldset: 'gap-2', legend: 'mb-2 font-medium' }"
-      @update:model-value="(design) => pick({ design: String(design) })"
-    >
-      <template #label="{ item }">
-        <span class="design">
-          <span class="design__swatches" aria-hidden="true">
-            <span v-for="(colour, index) in swatchesOf(String(item.value))" :key="index" class="design__swatch" :style="{ background: colour }" />
+  <FieldGroup v-else layout="rows" data-testid="appearance">
+    <UFormField class="field" :label="t('appearance.design')">
+      <URadioGroup
+        :model-value="appearance.design"
+        :items="designItems"
+        :aria-label="t('appearance.design')"
+        variant="card"
+        :ui="{ fieldset: 'grid gap-2 sm:grid-cols-2' }"
+        @update:model-value="(design) => pick({ design: String(design) })"
+      >
+        <template #label="{ item }">
+          <span class="design">
+            <span class="design__swatches" aria-hidden="true">
+              <span v-for="(colour, index) in swatchesOf(String(item.value))" :key="index" class="design__swatch" :style="{ background: colour }" />
+            </span>
+            {{ item.label }}
           </span>
-          {{ item.label }}
-        </span>
-      </template>
-    </URadioGroup>
-    <URadioGroup
-      :model-value="appearance.scheme"
-      :items="schemes"
-      :legend="t('appearance.scheme')"
-      orientation="horizontal"
-      :ui="{ legend: 'mb-2 font-medium' }"
-      @update:model-value="(scheme) => pick({ scheme: scheme as Scheme })"
-    />
-  </div>
+        </template>
+      </URadioGroup>
+    </UFormField>
+    <UFormField class="field" :label="t('appearance.scheme')">
+      <URadioGroup
+        :model-value="appearance.scheme"
+        :items="schemes"
+        :aria-label="t('appearance.scheme')"
+        orientation="horizontal"
+        class="pt-1.5"
+        @update:model-value="(scheme) => pick({ scheme: scheme as Scheme })"
+      />
+    </UFormField>
+  </FieldGroup>
 </template>
 
 <style scoped>
-.appearance,
 .skeleton {
   display: flex;
   flex-direction: column;

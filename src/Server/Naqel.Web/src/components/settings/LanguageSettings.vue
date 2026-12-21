@@ -3,6 +3,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NaqelError } from '../../api/client'
+import FieldGroup from '../common/FieldGroup.vue'
 import { useLanguage } from '../../composables/useLanguage'
 import { languages, supportedLanguages } from '../../i18n'
 
@@ -30,7 +31,9 @@ async function pick(language: string): Promise<void> {
 
 <template>
   <div v-if="!ready" aria-busy="true"><USkeleton class="h-10 w-full sm:max-w-72" /></div>
-  <UFormField v-else :label="t('settings.language.label')" data-testid="language">
-    <USelect :model-value="value" :items="items" class="w-full sm:max-w-72" @update:model-value="(language) => pick(String(language))" />
-  </UFormField>
+  <FieldGroup v-else layout="rows">
+    <UFormField class="field" :label="t('settings.language.label')" data-testid="language">
+      <USelect :model-value="value" :items="items" class="w-full sm:max-w-72" @update:model-value="(language) => pick(String(language))" />
+    </UFormField>
+  </FieldGroup>
 </template>

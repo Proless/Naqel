@@ -1,24 +1,31 @@
 <script setup lang="ts">
 // A part of a page, such as a group of settings: its title and what it's about, and below them a sheet with what it
-// holds, as wide as the page. Parts a design draws: part-section, part-section-header, part-section-title,
+// holds, beside them where the page has room, as where its settings have no menu. Parts a design draws: part-section, part-section-header, part-section-title,
 // part-section-description and part-section-card.
-defineProps<{ title: string; description?: string; id?: string }>()
+// A section with nothing to hold but what its title says has no sheet (bare); the slot about is a line under it.
+defineProps<{ title: string; description?: string; id?: string; bare?: boolean }>()
 </script>
 
 <template>
   <section class="section part-section" :aria-labelledby="id ? `${id}-title` : undefined" :data-testid="id">
-    <header class="section__header part-section-header">
-      <h2 :id="id ? `${id}-title` : undefined" class="section__title part-section-title">{{ title }}</h2>
-      <p v-if="description" class="section__description part-section-description">{{ description }}</p>
-    </header>
-    <div class="section__card part-section-card"><slot /></div>
+    <div class="section__layout">
+      <header class="section__header part-section-header">
+        <h2 :id="id ? `${id}-title` : undefined" class="section__title part-section-title">{{ title }}</h2>
+        <p v-if="description" class="section__description part-section-description">{{ description }}</p>
+        <slot name="about" />
+      </header>
+      <div v-if="!bare" class="section__card part-section-card"><slot /></div>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .section {
-  display: flex;
-  flex-direction: column;
+  container-type: inline-size;
+}
+.section__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 .section + .section {
@@ -45,6 +52,13 @@ defineProps<{ title: string; description?: string; id?: string }>()
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-md);
+}
+@container (min-width: 900px) {
+  .section__layout {
+    grid-template-columns: var(--section-header-width) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
 }
 @media (max-width: 639px) {
   .section + .section {
