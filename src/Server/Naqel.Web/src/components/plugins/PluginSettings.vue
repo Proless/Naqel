@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
+import FieldGroup from '../common/FieldGroup.vue'
 import PageSection from '../common/PageSection.vue'
 import SettingField from '../settings/SettingField.vue'
 import PluginEntries from './PluginEntries.vue'
@@ -35,6 +36,9 @@ const description = computed(() => (props.plugin.description ? translatePlugin(p
 const sections = computed(() => settingsSections(props.plugin, drafts.value))
 // The section whose end has the buttons to save: the last with settings, or the first
 const saveIn = computed(() => sections.value.reduce((last, section, index) => (section.drafts.length > 0 ? index : last), 0))
+const empty = computed(() => drafts.value.length === 0 && props.plugin.actions.length === 0 && entryKinds.value.length === 0 && !problem.value)
+// The plugin's own section holds nothing where all its settings are in groups, or it has only lists
+const holds = (section: (typeof sections.value)[number]) => section.drafts.length > 0 || section.actions.length > 0 || empty.value || problem.value !== null
 const actions = usePluginAction()
 
 const groupTitle = (group: SettingGroup) => translatePlugin(props.plugin.id, `settingGroups.${group.key}.title`, group.title)
@@ -118,13 +122,16 @@ async function run(action: PluginAction): Promise<void> {
         :key="section.group?.key ?? ''"
         :title="section.group ? groupTitle(section.group) : plugin.name"
         :description="section.group ? groupDescription(section.group) : description"
+        :bare="!section.group && !holds(section)"
       >
-        <div class="settings">
-          <p v-if="!section.group" class="settings__about">
+        <template v-if="!section.group" #about>
+          <p class="settings__about">
             <span class="tabular">{{ plugin.version }}</span><template v-if="plugin.authors"> · {{ t('plugins.by', { authors: plugin.authors }) }}</template>
           </p>
+        </template>
+        <FieldGroup layout="rows">
           <UEmpty
-            v-if="!section.group && drafts.length === 0 && plugin.actions.length === 0 && entryKinds.length === 0 && !problem"
+            v-if="!section.group && empty"
             icon="i-lucide-sliders-horizontal"
             :title="t('plugins.pluginSettings.noneTitle')"
             :description="t('plugins.pluginSettings.noneDescription')"
@@ -152,7 +159,7 @@ async function run(action: PluginAction): Promise<void> {
               <AppButton type="submit" :loading="saving" :disabled="changed.length === 0">{{ t('plugins.pluginSettings.save') }}</AppButton>
             </div>
           </template>
-        </div>
+        </FieldGroup>
       </PageSection>
       <!-- In the form only so that sections follow each other; their dialogs are forms of their own, elsewhere -->
       <PageSection
@@ -173,6 +180,9 @@ async function run(action: PluginAction): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+.settings__about {
+  margin-top: var(--space-1);
 }
 .settings__about,
 .settings__hint {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
+import { useMediaQuery } from '@vueuse/core'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { joinParts } from '../../i18n'
@@ -25,7 +26,8 @@ import LinkCard from './LinkCard.vue'
 // storage location, or in the desktop app to a folder of the computer; Files sends files and folders picked in a
 // location, or of the computer in the desktop app, to a location, a folder of the computer, or a link to upload to.
 // Whether that's an upload or a copy follows from where they go. What's missing is made here (9d): a location, from
-// any choice of one, and a plugin, found in the catalog, for links nothing handles.
+// any choice of one, and a plugin, found in the catalog, for links nothing handles. What to transfer is beside where it
+// goes and how, and below them a card for each link its engine has something to say about.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ links?: string }>()
 const transfers = useTransfers()
@@ -80,6 +82,7 @@ const destinations = computed(() => [
   newLocation.value,
 ])
 const destination = ref<string | undefined>()
+const destinationHint = computed(() => (desktop.available ? t('transfers.adding.chooseFolderOrLocation') : t('transfers.adding.chooseLocation')))
 function choose(value: string | undefined, set: (value: string) => void): void {
   if (value === PICK) void pickFolder(set)
   else if (value === NEW) makeLocation((location) => set(location.uri))
@@ -108,13 +111,14 @@ const pickedDestination = computed({
   set: (value: string | undefined) => choose(value, (chosen) => (destination.value = chosen)),
 })
 
-// Links
+// Links, in a field as tall as what's beside it, or short where that's below it
+const wide = useMediaQuery('(min-width: 640px)')
 const text = ref('')
 const problems = ref<{ link: string; error: string; code?: NaqelErrorCode }[]>([])
 const parsed = computed(() => parseLinks(text.value))
 // Each link's engine looks at it as it's typed, and asks for its transfer with a form of its own, such as a video's
 // qualities; one it has nothing to say about, such as a file's, shows nothing
-const inspections = useLinkInspections(
+const { shown: cards, look, settingsOf } = useLinkInspections(
   computed(() => parsed.value.links),
   computed(() => (engine.value === AUTOMATIC ? undefined : engine.value)),
   computed(() => open.value && tab.value === 'links'),
@@ -228,7 +232,7 @@ async function addLinks(): Promise<void> {
   try {
     const target = destination.value
     const results = await transfers.addEach(
-      parsed.value.links.map((link) => ({ reference: link, destination: target, settings: inspections.settingsOf(link) })),
+      parsed.value.links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link) })),
       { writeMode: writeMode.value, engine: engine.value === AUTOMATIC ? undefined : engine.value },
     )
     const added = results.filter((result) => !result.error).length
@@ -285,67 +289,79 @@ async function addFiles(): Promise<void> {
 
 <template>
   <AppDialog
-    size="lg"
+    size="xl"
     v-model:open="open"
     :title="t('transfers.adding.title')"
     :description="tab === 'links' ? t('transfers.adding.linksDescription') : t('transfers.adding.filesDescription')"
   >
     <template #body>
-      <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4" :aria-label="t('transfers.adding.what')" />
+      <UTabs v-model="tab" :items="tabs" :content="false" class="mb-4 w-full sm:max-w-xs" :aria-label="t('transfers.adding.what')" />
       <form id="new-transfer" class="form" novalidate @submit.prevent="add">
+        <div class="form__panes">
+          <!-- What to transfer -->
+          <div class="form__pane">
+            <UFormField v-if="tab === 'links'" :label="t('transfers.adding.links')" :help="t('transfers.adding.linkCount', { count: parsed.links.length })">
+              <UTextarea
+                dir="auto"
+                v-model="text"
+                :rows="wide ? 8 : 4"
+                autoresize
+                :maxrows="12"
+                placeholder="https://example.com/file.iso"
+                class="w-full"
+                :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }"
+                autofocus
+                @drop.prevent="onDrop"
+                @dragover.prevent
+              />
+            </UFormField>
+            <template v-else>
+              <UFormField :label="t('transfers.adding.from')">
+                <USelect v-model="pickedSource" :items="sources" :placeholder="t('transfers.adding.chooseFrom')" class="w-full" />
+              </UFormField>
+              <AppButton kind="secondary" v-if="fromComputer" icon="i-lucide-folder-open" class="self-start" @click="pickFiles">{{ t('transfers.adding.chooseFiles') }}</AppButton>
+              <LocationBrowser v-else-if="source" :location="source" :picked="pickedUris" @toggle="toggle" />
+            </template>
+          </div>
+          <!-- Where to, and how -->
+          <div class="form__pane">
+            <template v-if="tab === 'links'">
+              <UFormField :label="t('transfers.adding.saveTo')">
+                <USelect v-model="pickedDestination" :items="destinations" :placeholder="destinationHint" class="w-full" />
+              </UFormField>
+              <UFormField v-if="engineChoices.length > 2" :label="t('transfers.adding.engine')" :help="engineHelp">
+                <UTabs v-model="engine" :items="engineChoices" :content="false" size="sm" color="neutral" role="group" :aria-label="t('transfers.adding.engine')" data-testid="engine" />
+              </UFormField>
+            </template>
+            <template v-else>
+              <UFormField :label="t('transfers.adding.to')">
+                <USelect v-model="pickedTo" :items="targets" :placeholder="t('transfers.adding.chooseTo')" class="w-full" />
+              </UFormField>
+              <UFormField v-if="toLink" :label="t('transfers.adding.link')" :help="t('transfers.adding.linkHelp')">
+                <UInput v-model="link" dir="auto" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" />
+              </UFormField>
+            </template>
+            <UFormField :label="t('transfers.adding.whenThere')" :help="writeModeHelp">
+              <USelect v-model="writeMode" :items="writeModes" class="w-full" data-testid="write-mode" />
+            </UFormField>
+            <div v-if="tab === 'files' && pickedItems.length > 0" class="form__picked" :aria-label="t('transfers.adding.picked')">
+              <UBadge v-for="item in pickedItems" :key="item.uri" color="neutral" variant="soft" class="form__chip">
+                <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" aria-hidden="true" />
+                {{ item.name }}
+                <AppButton kind="link" icon="i-lucide-x" size="xs" class="p-0" :aria-label="t('transfers.adding.leaveOut', { name: item.name })" @click="leaveOut(item.uri)" />
+              </UBadge>
+            </div>
+          </div>
+        </div>
         <template v-if="tab === 'links'">
-          <UFormField :label="t('transfers.adding.links')" :help="t('transfers.adding.linkCount', { count: parsed.links.length })">
-            <UTextarea
-              dir="auto"
-              v-model="text"
-              :rows="4"
-              autoresize
-              :maxrows="10"
-              placeholder="https://example.com/file.iso"
-              class="w-full"
-              :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }"
-              autofocus
-              @drop.prevent="onDrop"
-              @dragover.prevent
-            />
-          </UFormField>
-          <UFormField :label="t('transfers.adding.saveTo')">
-            <USelect v-model="pickedDestination" :items="destinations" :placeholder="desktop.available ? t('transfers.adding.chooseFolderOrLocation') : t('transfers.adding.chooseLocation')" class="w-full" />
-          </UFormField>
-          <UFormField v-if="engineChoices.length > 2" :label="t('transfers.adding.engine')" :help="engineHelp">
-            <UTabs v-model="engine" :items="engineChoices" :content="false" size="sm" color="neutral" role="group" :aria-label="t('transfers.adding.engine')" data-testid="engine" />
-          </UFormField>
-          <LinkCard v-for="state in inspections.shown.value" :key="state.link" :state="state" @look="inspections.look(state.link)" />
+          <LinkCard v-for="state in cards" :key="state.link" :state="state" @look="look(state.link)" />
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>
         </template>
-        <template v-else>
-          <UFormField :label="t('transfers.adding.from')">
-            <USelect v-model="pickedSource" :items="sources" :placeholder="t('transfers.adding.chooseFrom')" class="w-full" />
-          </UFormField>
-          <AppButton kind="secondary" v-if="fromComputer" icon="i-lucide-folder-open" class="self-start" @click="pickFiles">{{ t('transfers.adding.chooseFiles') }}</AppButton>
-          <LocationBrowser v-else-if="source" :location="source" :picked="pickedUris" @toggle="toggle" />
-          <div v-if="pickedItems.length > 0" class="form__picked" :aria-label="t('transfers.adding.picked')">
-            <UBadge v-for="item in pickedItems" :key="item.uri" color="neutral" variant="soft" class="form__chip">
-              <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" aria-hidden="true" />
-              {{ item.name }}
-              <AppButton kind="link" icon="i-lucide-x" size="xs" class="p-0" :aria-label="t('transfers.adding.leaveOut', { name: item.name })" @click="leaveOut(item.uri)" />
-            </UBadge>
-          </div>
-          <UFormField :label="t('transfers.adding.to')">
-            <USelect v-model="pickedTo" :items="targets" :placeholder="t('transfers.adding.chooseTo')" class="w-full" />
-          </UFormField>
-          <UFormField v-if="toLink" :label="t('transfers.adding.link')" :help="t('transfers.adding.linkHelp')">
-            <UInput v-model="link" dir="auto" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" />
-          </UFormField>
-          <ul v-if="fileProblems.length" class="form__problems" role="alert">
-            <li v-for="failed in fileProblems" :key="failed.name"><span class="numeric">{{ failed.name }}</span>: {{ failed.error }}</li>
-          </ul>
-        </template>
-        <UFormField :label="t('transfers.adding.whenThere')" :help="writeModeHelp">
-          <USelect v-model="writeMode" :items="writeModes" class="w-full" data-testid="write-mode" />
-        </UFormField>
+        <ul v-else-if="fileProblems.length" class="form__problems" role="alert">
+          <li v-for="failed in fileProblems" :key="failed.name"><span class="numeric">{{ failed.name }}</span>: {{ failed.error }}</li>
+        </ul>
         <AppButton kind="secondary" v-if="unhandled" icon="i-lucide-puzzle" class="self-start" @click="finding = true">{{ t('transfers.adding.findPlugin', { scheme: unhandled.query }) }}</AppButton>
         <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
       </form>
@@ -366,6 +382,22 @@ async function addFiles(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+.form__panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+}
+.form__pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .form__panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .form__error,
 .form__problems {

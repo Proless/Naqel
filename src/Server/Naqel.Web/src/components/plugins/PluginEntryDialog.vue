@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import FieldGroup from '../common/FieldGroup.vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
 import { entryActions, type EntryKind, type PluginAction, type PluginEntry, type PluginInfo } from '../../lib/plugins'
+import { wideFields } from '../../lib/field-layout'
 import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { usePlugins } from '../../stores/plugins'
 import { usePluginAction } from '../../composables/usePluginAction'
@@ -26,6 +28,8 @@ const drafts = ref<SettingDraft[]>([])
 const errors = ref<{ name?: string | null; settings: Record<string, string | null>; form?: string | null }>({ settings: {} })
 const saving = ref(false)
 const shown = computed(() => shownDrafts(drafts.value))
+// Which fields take the whole width, the name first among them
+const wide = computed(() => wideFields([{ kind: 'Text' }, ...shown.value.map((draft) => draft.definition)]))
 const pluginId = computed(() => props.plugin.id)
 const kindActions = computed(() => entryActions(props.plugin, props.kind.kind))
 const actions = usePluginAction()
@@ -95,19 +99,22 @@ async function run(action: PluginAction): Promise<void> {
     :title="entry ? t('plugins.entries.editTitle', { name: entry.name }) : t('plugins.entries.addTitle', { kind: kindTitle })"
   >
     <template #body>
-      <form id="plugin-entry" class="form" novalidate data-testid="plugin-entry" @submit.prevent="save">
-        <UFormField :label="t('plugins.entries.name')" required :help="t('plugins.entries.nameHelp')" :error="errors.name ?? undefined">
-          <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus @blur="name && checkName()" />
-        </UFormField>
-        <SettingField
-          v-for="draft in shown"
-          :key="draft.definition.key"
-          v-model="draft.value"
-          :draft="draft"
-          :error="errors.settings[draft.definition.key]"
-          @blur="draft.value && checkSetting(draft)"
-        />
-        <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+      <form id="plugin-entry" novalidate data-testid="plugin-entry" @submit.prevent="save">
+        <FieldGroup layout="grid">
+          <UFormField class="field" :class="{ 'field--half': !wide[0] }" :label="t('plugins.entries.name')" required :help="t('plugins.entries.nameHelp')" :error="errors.name ?? undefined">
+            <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus @blur="name && checkName()" />
+          </UFormField>
+          <SettingField
+            v-for="(draft, index) in shown"
+            :key="draft.definition.key"
+            v-model="draft.value"
+            :draft="draft"
+            :error="errors.settings[draft.definition.key]"
+            :class="{ 'field--half': !wide[index + 1] }"
+            @blur="draft.value && checkSetting(draft)"
+          />
+          <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+        </FieldGroup>
       </form>
     </template>
     <template #footer>
@@ -133,11 +140,6 @@ async function run(action: PluginAction): Promise<void> {
 </template>
 
 <style scoped>
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
 .form__error {
   color: var(--color-danger);
 }

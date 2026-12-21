@@ -95,7 +95,7 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="name" :description="job ? stateText(job.state) : undefined" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-lg' }">
+  <USlideover v-model:open="open" :title="name" :description="job ? stateText(job.state) : undefined" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-xl' }">
     <template #body>
       <div v-if="job" class="details" data-testid="details">
         <section class="details__section">
@@ -133,37 +133,55 @@ async function copy(): Promise<void> {
         </section>
 
         <dl class="details__facts">
-          <dt>{{ t('transfers.details.direction') }}</dt>
-          <dd>{{ ways[direction(job)].label }}</dd>
-          <dt>{{ t('transfers.details.from') }}</dt>
-          <dd class="details__link">
-            <bdi class="numeric">{{ job.reference }}</bdi>
-            <AppButton kind="quiet" icon="i-lucide-copy" size="xs" :aria-label="t('transfers.details.copyLink')" @click="copy" />
-          </dd>
-          <dt>{{ t('transfers.details.to') }}</dt>
-          <dd><bdi class="numeric">{{ job.destination }}</bdi></dd>
+          <div class="details__fact details__fact--wide">
+            <dt>{{ t('transfers.details.from') }}</dt>
+            <dd class="details__link">
+              <bdi class="numeric">{{ job.reference }}</bdi>
+              <AppButton kind="quiet" icon="i-lucide-copy" size="xs" :aria-label="t('transfers.details.copyLink')" @click="copy" />
+            </dd>
+          </div>
+          <div class="details__fact details__fact--wide">
+            <dt>{{ t('transfers.details.to') }}</dt>
+            <dd><bdi class="numeric">{{ job.destination }}</bdi></dd>
+          </div>
+          <div class="details__fact">
+            <dt>{{ t('transfers.details.direction') }}</dt>
+            <dd>{{ ways[direction(job)].label }}</dd>
+          </div>
           <!-- Naqel's own engine writes each file as the transfer says; another, such as BitTorrent, its own way -->
           <template v-if="job.engine === 'naqel'">
-            <dt>{{ t('transfers.details.whenThere') }}</dt>
-            <dd data-testid="write-mode">{{ writeModeText }}</dd>
+            <div class="details__fact">
+              <dt>{{ t('transfers.details.whenThere') }}</dt>
+              <dd data-testid="write-mode">{{ writeModeText }}</dd>
+            </div>
           </template>
-          <dt>{{ t('transfers.details.added') }}</dt>
-          <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
+          <div class="details__fact">
+            <dt>{{ t('transfers.details.added') }}</dt>
+            <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
+          </div>
           <template v-if="job.completed">
-            <dt>{{ t('transfers.details.completed') }}</dt>
-            <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
+            <div class="details__fact">
+              <dt>{{ t('transfers.details.completed') }}</dt>
+              <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
+            </div>
           </template>
-          <dt>{{ t('transfers.details.engine') }}</dt>
-          <dd>{{ engines.titleOf(job.engine) }}</dd>
+          <div class="details__fact">
+            <dt>{{ t('transfers.details.engine') }}</dt>
+            <dd>{{ engines.titleOf(job.engine) }}</dd>
+          </div>
           <!-- What it chose for itself in New, such as a video's quality -->
           <template v-for="setting in chosenSettings" :key="setting.key">
-            <dt>{{ setting.title }}</dt>
-            <dd :data-setting="setting.key">{{ setting.value }}</dd>
+            <div class="details__fact">
+              <dt>{{ setting.title }}</dt>
+              <dd :data-setting="setting.key">{{ setting.value }}</dd>
+            </div>
           </template>
           <!-- What its engine says about it, such as a torrent's peers and ratio -->
           <template v-for="fact in job.progress.facts" :key="fact.key">
-            <dt>{{ factTitle(fact, engines.pluginOf(job.engine)) }}</dt>
-            <dd class="tabular" :data-fact="fact.key">{{ factValue(fact, engines.pluginOf(job.engine)) }}</dd>
+            <div class="details__fact">
+              <dt>{{ factTitle(fact, engines.pluginOf(job.engine)) }}</dt>
+              <dd class="tabular" :data-fact="fact.key">{{ factValue(fact, engines.pluginOf(job.engine)) }}</dd>
+            </div>
           </template>
           <template
             v-for="link in [
@@ -173,13 +191,15 @@ async function copy(): Promise<void> {
             :key="link.key"
           >
             <template v-if="link.jobs.length > 0">
-              <dt>{{ t(`transfers.details.${link.key}`) }}</dt>
-              <dd class="details__linked" :data-testid="link.testid">
-                <template v-for="other in link.jobs" :key="other.id">
-                  <AppButton kind="accent-link" v-if="other.job" class="p-0" @click="emit('show', other.id)">{{ jobName(other.job) }}</AppButton>
-                  <span v-else class="details__gone">{{ t('transfers.details.removed') }}</span>
-                </template>
-              </dd>
+              <div class="details__fact details__fact--wide">
+                <dt>{{ t(`transfers.details.${link.key}`) }}</dt>
+                <dd class="details__linked" :data-testid="link.testid">
+                  <template v-for="other in link.jobs" :key="other.id">
+                    <AppButton kind="accent-link" v-if="other.job" class="p-0" @click="emit('show', other.id)">{{ jobName(other.job) }}</AppButton>
+                    <span v-else class="details__gone">{{ t('transfers.details.removed') }}</span>
+                  </template>
+                </dd>
+              </div>
             </template>
           </template>
         </dl>
@@ -284,12 +304,19 @@ async function copy(): Promise<void> {
 }
 .details__facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-2) var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(var(--fact-min-width), 1fr));
+  gap: var(--space-3) var(--space-4);
   margin: 0;
+}
+.details__fact {
+  min-width: 0;
+}
+.details__fact--wide {
+  grid-column: 1 / -1;
 }
 .details__facts dt {
   color: var(--color-text-muted);
+  font-size: var(--text-xs);
 }
 .details__facts dd {
   margin: 0;
@@ -313,12 +340,18 @@ async function copy(): Promise<void> {
 }
 .details__limits {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
   gap: var(--space-3);
 }
-.details__apply {
-  grid-column: 2;
-  justify-self: end;
+@media (max-width: 639px) {
+  .details__limits {
+    grid-template-columns: 1fr 1fr;
+  }
+  .details__apply {
+    grid-column: 2;
+    justify-self: end;
+  }
 }
 .details__files,
 .details__parts {
@@ -342,6 +375,9 @@ async function copy(): Promise<void> {
   overflow-wrap: anywhere;
 }
 .details__parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-min-width), 1fr));
+  gap: 0 var(--space-4);
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }

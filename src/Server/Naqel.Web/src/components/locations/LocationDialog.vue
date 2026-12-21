@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import FieldGroup from '../common/FieldGroup.vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
 import { locationNameError, type LocationInfo } from '../../lib/locations'
+import { wideFields } from '../../lib/field-layout'
 import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
@@ -35,6 +37,7 @@ const tests = useLocationTest()
 
 // The settings that apply with what's typed
 const shown = computed(() => shownDrafts(drafts.value))
+const wide = computed(() => wideFields(shown.value.map((draft) => draft.definition)))
 
 const kindChoices = computed(() => locations.kinds.map((each) => ({ label: locations.titleOf(each.kind), value: each.kind })))
 
@@ -134,19 +137,30 @@ async function save(): Promise<void> {
 <template>
   <AppDialog size="lg" v-model:open="open" :title="location ? t('locations.editing.title', { name: location.name }) : t('locations.adding.title')">
     <template #body>
-      <form id="location-form" class="form" novalidate data-testid="location-form" @submit.prevent="save">
-        <UFormField v-if="!location" :label="t('locations.adding.name')" required :help="t('locations.adding.nameHelp')" :error="errors.name ?? undefined">
-          <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus placeholder="downloads" @blur="name && checkName()" />
-        </UFormField>
-        <UFormField v-if="!location && kindChoices.length > 1" :label="t('locations.adding.kind')">
-          <USelect v-model="kind" :items="kindChoices" class="w-full" />
-        </UFormField>
-        <p v-else-if="location" class="form__kind">{{ t('locations.editing.kind', { kind: locations.titleOf(location.kind) }) }}</p>
-        <template v-for="draft in shown" :key="draft.definition.key">
-          <SettingField v-model="draft.value" :draft="draft" :error="errors.settings[draft.definition.key]" @blur="draft.value && checkSetting(draft)" />
-          <AppButton kind="secondary" v-if="browses(draft)" icon="i-lucide-folder-search" class="self-start -mt-2" @click="browse(draft)">{{ t('locations.adding.chooseFolder') }}</AppButton>
-        </template>
-        <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+      <form id="location-form" novalidate data-testid="location-form" @submit.prevent="save">
+        <FieldGroup layout="grid">
+          <UFormField v-if="!location" class="field" :class="{ 'field--half': kindChoices.length > 1 }" :label="t('locations.adding.name')" required :help="t('locations.adding.nameHelp')" :error="errors.name ?? undefined">
+            <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus placeholder="downloads" @blur="name && checkName()" />
+          </UFormField>
+          <UFormField v-if="!location && kindChoices.length > 1" class="field field--half" :label="t('locations.adding.kind')">
+            <USelect v-model="kind" :items="kindChoices" class="w-full" />
+          </UFormField>
+          <p v-else-if="location" class="form__kind">{{ t('locations.editing.kind', { kind: locations.titleOf(location.kind) }) }}</p>
+          <SettingField
+            v-for="(draft, index) in shown"
+            :key="draft.definition.key"
+            v-model="draft.value"
+            :draft="draft"
+            :error="errors.settings[draft.definition.key]"
+            :class="{ 'field--half': !wide[index] }"
+            @blur="draft.value && checkSetting(draft)"
+          >
+            <template v-if="browses(draft)" #beside>
+              <AppButton kind="secondary" icon="i-lucide-folder-search" @click="browse(draft)">{{ t('locations.adding.chooseFolder') }}</AppButton>
+            </template>
+          </SettingField>
+          <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+        </FieldGroup>
       </form>
     </template>
     <template #footer>
@@ -164,11 +178,6 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
 .form__kind {
   color: var(--color-text-muted);
 }

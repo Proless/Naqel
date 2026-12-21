@@ -41,13 +41,13 @@ async function remove(): Promise<void> {
         <p class="password__more">{{ t('access.password.noneMore') }}</p>
       </template>
     </div>
-  </div>
-  <div class="password__actions">
-    <template v-if="server.access?.passwordSet">
-      <AppButton kind="danger-quiet" @click="removing = true">{{ t('access.password.remove') }}</AppButton>
-      <AppButton kind="secondary" icon="i-lucide-key-round" @click="setting = true">{{ t('access.password.change') }}</AppButton>
-    </template>
-    <AppButton v-else icon="i-lucide-lock" @click="setting = true">{{ t('access.password.setPassword') }}</AppButton>
+    <div class="password__actions">
+      <template v-if="server.access?.passwordSet">
+        <AppButton kind="danger-quiet" @click="removing = true">{{ t('access.password.remove') }}</AppButton>
+        <AppButton kind="secondary" icon="i-lucide-key-round" @click="setting = true">{{ t('access.password.change') }}</AppButton>
+      </template>
+      <AppButton v-else icon="i-lucide-lock" @click="setting = true">{{ t('access.password.setPassword') }}</AppButton>
+    </div>
   </div>
 
   <SetPasswordDialog v-model:open="setting" />
@@ -68,18 +68,22 @@ async function remove(): Promise<void> {
 <style scoped>
 .password {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
 }
 .password__icon {
   flex: none;
   width: var(--icon-lg);
   height: var(--icon-lg);
-  margin-top: var(--space-0-5);
   color: var(--color-success);
 }
 .password__icon--open {
   color: var(--color-warning-icon);
+}
+.password__about {
+  flex: 1;
+  min-width: var(--card-min-width);
 }
 .password__state {
   font-weight: var(--weight-medium);

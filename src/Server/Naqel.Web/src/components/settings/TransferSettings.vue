@@ -5,6 +5,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
 import { transferErrors, transferFields, same, withTransfers, type TransferFields } from '../../lib/server-settings'
+import FieldGroup from '../common/FieldGroup.vue'
 import LocationDialog from '../locations/LocationDialog.vue'
 import type { LocationInfo } from '../../lib/locations'
 import { writeModes } from '../../lib/jobs'
@@ -85,26 +86,29 @@ async function save(): Promise<void> {
     <USkeleton v-for="row in 3" :key="row" class="h-14 w-full" />
   </div>
   <form v-else class="form" novalidate @submit.prevent="save">
-    <div class="form__row">
-      <UFormField :label="t('settings.transfers.atOnce')" :error="errors.maxActiveJobs">
-        <UInputNumber v-model="fields.maxActiveJobs" :min="1" class="w-full" @blur="check()" />
+    <FieldGroup layout="rows">
+      <UFormField class="field" :label="t('settings.transfers.atOnce')" :error="errors.maxActiveJobs">
+        <UInputNumber v-model="fields.maxActiveJobs" :min="1" class="w-full sm:max-w-60" @blur="check()" />
       </UFormField>
-      <UFormField :label="t('settings.transfers.connections')" :error="errors.connectionsPerJob">
-        <UInputNumber v-model="fields.connectionsPerJob" :min="1" class="w-full" @blur="check()" />
+      <UFormField class="field" :label="t('settings.transfers.connections')" :error="errors.connectionsPerJob">
+        <UInputNumber v-model="fields.connectionsPerJob" :min="1" class="w-full sm:max-w-60" @blur="check()" />
       </UFormField>
-    </div>
-    <UFormField :label="t('settings.transfers.speedLimit')" :error="errors.speedLimit">
-      <UInputNumber v-model="fields.speedLimit" :min="0" :placeholder="t('settings.transfers.none')" class="w-full sm:max-w-60" @blur="check()" />
-    </UFormField>
-    <UFormField :label="t('settings.transfers.defaultLocation')">
-      <USelect v-model="destination" :items="destinations" class="w-full" />
-    </UFormField>
-    <URadioGroup v-model="fields.writeMode" :items="writeModes" :legend="t('settings.transfers.whenThere')" data-testid="write-mode" />
-    <USwitch
-      v-model="fields.handOverToEngines"
-      :label="t('settings.transfers.handOver')"
-      :description="t('settings.transfers.handOverDescription')"
-    />
+      <UFormField class="field" :label="t('settings.transfers.speedLimit')" :error="errors.speedLimit">
+        <UInputNumber v-model="fields.speedLimit" :min="0" :placeholder="t('settings.transfers.none')" class="w-full sm:max-w-60" @blur="check()" />
+      </UFormField>
+      <UFormField class="field" :label="t('settings.transfers.defaultLocation')">
+        <USelect v-model="destination" :items="destinations" class="w-full" />
+      </UFormField>
+      <UFormField class="field" :label="t('settings.transfers.whenThere')">
+        <URadioGroup v-model="fields.writeMode" :items="writeModes" :aria-label="t('settings.transfers.whenThere')" data-testid="write-mode" />
+      </UFormField>
+      <USwitch
+        v-model="fields.handOverToEngines"
+        class="field"
+        :label="t('settings.transfers.handOver')"
+        :description="t('settings.transfers.handOverDescription')"
+      />
+    </FieldGroup>
     <LocationDialog v-model:open="makingLocation" @added="locationAdded" />
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>
     <div class="form__actions">
@@ -121,11 +125,6 @@ async function save(): Promise<void> {
   flex-direction: column;
   gap: var(--space-4);
 }
-.form__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-}
 .form__error {
   color: var(--color-danger);
 }
@@ -133,10 +132,5 @@ async function save(): Promise<void> {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
-}
-@media (max-width: 639px) {
-  .form__row {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

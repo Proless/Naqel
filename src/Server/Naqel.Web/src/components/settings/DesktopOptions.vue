@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { onMounted, ref } from 'vue'
 import type { DesktopOption } from '../../api/host'
+import FieldGroup from '../common/FieldGroup.vue'
 import { useDesktop } from '../../stores/desktop'
 
 const { t } = useI18n()
@@ -31,8 +32,9 @@ async function set(option: DesktopOption, value: boolean): Promise<void> {
 
 <template>
   <USkeleton v-if="!desktop.options && !problem" class="h-16 w-full" />
-  <template v-else-if="desktop.options">
+  <FieldGroup v-else-if="desktop.options" layout="rows">
     <USwitch
+      class="field"
       :model-value="desktop.options.startsWithSystem"
       :disabled="!desktop.options.canStartWithSystem || busy !== null"
       :loading="busy === 'startsWithSystem'"
@@ -41,6 +43,7 @@ async function set(option: DesktopOption, value: boolean): Promise<void> {
       @update:model-value="(value) => set('startsWithSystem', value)"
     />
     <USwitch
+      class="field"
       :model-value="desktop.options.opensTorrents"
       :disabled="!desktop.options.canOpenTorrents || busy !== null"
       :loading="busy === 'opensTorrents'"
@@ -48,7 +51,7 @@ async function set(option: DesktopOption, value: boolean): Promise<void> {
       :description="desktop.options.canOpenTorrents ? undefined : t('settings.desktop.cantOpen')"
       @update:model-value="(value) => set('opensTorrents', value)"
     />
-  </template>
+  </FieldGroup>
   <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
 </template>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldGroup from '../common/FieldGroup.vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { ref, watch } from 'vue'
@@ -78,6 +79,7 @@ async function save(): Promise<void> {
 
 <template>
   <AppDialog
+    size="lg"
     v-model:open="open"
     :title="changing ? t('access.setPassword.changeTitle') : t('access.setPassword.setTitle')"
     :description="
@@ -87,18 +89,20 @@ async function save(): Promise<void> {
     "
   >
     <template #body>
-      <form id="set-password" class="form" novalidate @submit.prevent="save">
-        <UFormField v-if="changing" :label="t('access.setPassword.current')" :error="errors.current">
-          <PasswordInput v-model="current" autocomplete="current-password" autofocus />
-        </UFormField>
-        <UFormField :label="changing ? t('access.setPassword.newPassword') : t('access.setPassword.password')" :help="t('access.setPassword.hint')" :error="errors.password">
-          <PasswordInput v-model="password" autocomplete="new-password" :autofocus="!changing" />
-          <PasswordStrength :password="password" />
-        </UFormField>
-        <UFormField :label="changing ? t('access.setPassword.newAgain') : t('access.setPassword.again')" :error="errors.repeated">
-          <PasswordInput v-model="repeated" autocomplete="new-password" @blur="repeated && check('repeated')" />
-        </UFormField>
-        <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+      <form id="set-password" novalidate @submit.prevent="save">
+        <FieldGroup layout="grid">
+          <UFormField v-if="changing" :label="t('access.setPassword.current')" :error="errors.current">
+            <PasswordInput v-model="current" autocomplete="current-password" autofocus />
+          </UFormField>
+          <UFormField class="field field--half" :label="changing ? t('access.setPassword.newPassword') : t('access.setPassword.password')" :help="t('access.setPassword.hint')" :error="errors.password">
+            <PasswordInput v-model="password" autocomplete="new-password" :autofocus="!changing" />
+            <PasswordStrength :password="password" />
+          </UFormField>
+          <UFormField class="field field--half" :label="changing ? t('access.setPassword.newAgain') : t('access.setPassword.again')" :error="errors.repeated">
+            <PasswordInput v-model="repeated" autocomplete="new-password" @blur="repeated && check('repeated')" />
+          </UFormField>
+          <p v-if="errors.form" class="form__error" role="alert">{{ errors.form }}</p>
+        </FieldGroup>
       </form>
     </template>
     <template #footer>
@@ -111,11 +115,6 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
 .form__error {
   color: var(--color-danger);
 }

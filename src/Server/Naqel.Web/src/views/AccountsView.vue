@@ -61,53 +61,58 @@ function askSignOut(account: AccountInfo): void {
   <div class="page">
     <PageHeader :title="t('nav.accounts')" :subtitle="subtitle" />
 
-    <h2 class="heading">{{ t('accounts.signedIn') }}</h2>
-    <ItemList :label="t('nav.accounts')" :loaded="accounts.loaded" :count="accounts.all.length" :error="error" data-testid="accounts" @retry="load">
-      <ItemRow
-        v-for="account in accounts.all"
-        :key="`${account.service}/${account.id}`"
-        icon="i-lucide-user-round"
-        :title="account.name"
-        :data-account="`${account.service}/${account.id}`"
-      >
-        <template #badges>
-          <UBadge color="neutral" variant="soft" class="rounded-full">{{ accounts.titleOf(account.service) }}</UBadge>
-        </template>
-        <span v-if="account.id !== account.name">{{ account.id }}</span>
-        <template #actions>
-          <AppButton kind="secondary" icon="i-lucide-log-out" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :aria-label="t('accounts.signOutOf', { name: account.name })" @click="askSignOut(account)">{{ t('accounts.signOut') }}</AppButton>
-        </template>
-      </ItemRow>
-      <template #empty>
-        <UEmpty
-          icon="i-lucide-user-round"
-          :title="t('accounts.empty.title')"
-          :description="t('accounts.empty.description')"
-          variant="naked"
-          class="py-10"
-        />
-      </template>
-    </ItemList>
-
-    <h2 class="heading heading--spaced">{{ t('accounts.signInToService') }}</h2>
-    <ItemList :label="t('accounts.services')" :loaded="accounts.loaded" :count="accounts.services.length" data-testid="services">
-      <ItemRow v-for="service in accounts.services" :key="service.service" icon="i-lucide-key-round" :title="accounts.titleOf(service.service)" :data-service="service.service">
-        <span>{{ signedInText(service) }}</span>
-        <template #actions>
-          <AppButton icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn.has(service.service)" :aria-label="t('accounts.signInTo', { service: service.title })" @click="signIn(service)">{{ t('accounts.signIn') }}</AppButton>
-        </template>
-      </ItemRow>
-      <template #empty>
-        <UEmpty
-          icon="i-lucide-key-round"
-          :title="t('accounts.noServices.title')"
-          :description="t('accounts.noServices.description')"
-          :actions="[{ label: t('accounts.noServices.plugins'), icon: 'i-lucide-puzzle', color: 'neutral', variant: 'outline', to: '/plugins' }]"
-          variant="naked"
-          class="py-10"
-        />
-      </template>
-    </ItemList>
+    <div class="pair">
+      <section>
+        <h2 class="heading">{{ t('accounts.signedIn') }}</h2>
+        <ItemList :label="t('nav.accounts')" :loaded="accounts.loaded" :count="accounts.all.length" :error="error" data-testid="accounts" @retry="load">
+          <ItemRow
+            v-for="account in accounts.all"
+            :key="`${account.service}/${account.id}`"
+            icon="i-lucide-user-round"
+            :title="account.name"
+            :data-account="`${account.service}/${account.id}`"
+          >
+            <template #badges>
+              <UBadge color="neutral" variant="soft" class="rounded-full">{{ accounts.titleOf(account.service) }}</UBadge>
+            </template>
+            <span v-if="account.id !== account.name">{{ account.id }}</span>
+            <template #actions>
+              <AppButton kind="secondary" icon="i-lucide-log-out" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :aria-label="t('accounts.signOutOf', { name: account.name })" @click="askSignOut(account)">{{ t('accounts.signOut') }}</AppButton>
+            </template>
+          </ItemRow>
+          <template #empty>
+            <UEmpty
+              icon="i-lucide-user-round"
+              :title="t('accounts.empty.title')"
+              :description="t('accounts.empty.description')"
+              variant="naked"
+              class="py-10"
+            />
+          </template>
+        </ItemList>
+      </section>
+      <section>
+        <h2 class="heading">{{ t('accounts.signInToService') }}</h2>
+        <ItemList :label="t('accounts.services')" :loaded="accounts.loaded" :count="accounts.services.length" data-testid="services">
+          <ItemRow v-for="service in accounts.services" :key="service.service" icon="i-lucide-key-round" :title="accounts.titleOf(service.service)" :data-service="service.service">
+            <span>{{ signedInText(service) }}</span>
+            <template #actions>
+              <AppButton icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn.has(service.service)" :aria-label="t('accounts.signInTo', { service: service.title })" @click="signIn(service)">{{ t('accounts.signIn') }}</AppButton>
+            </template>
+          </ItemRow>
+          <template #empty>
+            <UEmpty
+              icon="i-lucide-key-round"
+              :title="t('accounts.noServices.title')"
+              :description="t('accounts.noServices.description')"
+              :actions="[{ label: t('accounts.noServices.plugins'), icon: 'i-lucide-puzzle', color: 'neutral', variant: 'outline', to: '/plugins' }]"
+              variant="naked"
+              class="py-10"
+            />
+          </template>
+        </ItemList>
+      </section>
+    </div>
 
     <ConfirmDialog
       v-model:open="leaveOpen"
@@ -129,7 +134,15 @@ function askSignOut(account: AccountInfo): void {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
 }
-.heading--spaced {
-  margin-top: var(--space-8);
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+  align-items: start;
+}
+@media (max-width: 1023px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>
