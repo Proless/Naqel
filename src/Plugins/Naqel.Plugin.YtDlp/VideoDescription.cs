@@ -1,0 +1,310 @@
+using System.Globalization;
+using System.Text.Json;
+using Naqel.Plugins;
+
+namespace Naqel.Plugin.YtDlp;
+
+/// <summary>
+/// What yt-dlp says a link is (<c>--dump-single-json</c>): a video, with its formats and subtitles, or a playlist, with its
+/// first video, whose formats stand for all of them, as describing each would take long.
+/// </summary>
+public sealed class VideoDescription
+{
+    private const string SubtitleOriginal = "-orig";
+
+    private readonly JsonElement _root;
+    private readonly JsonElement _video;
+    private readonly IReadOnlyList<MediaFormat> _formats;
+
+    /// <summary>
+    /// A description from yt-dlp's JSON.
+    /// </summary>
+    /// <param name="root">The JSON, which the description keeps nothing of but copies</param>
+    /// <param name="inPlaylist">Whether the video linked is in a playlist the link names too</param>
+    /// <exception cref="TransferException">It's a playlist without a video</exception>
+    public VideoDescription(JsonElement root, bool inPlaylist)
+    {
+        _root = root.Clone();
+        InPlaylist = inPlaylist;
+        IsPlaylist = _root.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array;
+        _video = IsPlaylist ? entries.EnumerateArray().FirstOrDefault(entry => entry.ValueKind == JsonValueKind.Object) : _root;
+        if (_video.ValueKind != JsonValueKind.Object)
+        {
+            throw new TransferException("There's no video in the playlist", TransferErrorKind.NotFound, side: TransferSide.Source);
+        }
+        var duration = Number(_video, "duration");
+        _formats = _video.TryGetProperty("formats", out var formats) && formats.ValueKind == JsonValueKind.Array
+            ? [.. formats.EnumerateArray().Where(format => format.ValueKind == JsonValueKind.Object).Select(format => MediaFormat.From(format, duration))]
+            : [];
+    }
+
+    /// <summary>Whether the link is a playlist, or a page of several videos.</summary>
+    public bool IsPlaylist { get; }
+
+    /// <summary>Whether the link names a playlist besides a video in it, so either can be downloaded.</summary>
+    public bool InPlaylist { get; }
+
+    /// <summary>The video's title, or the playlist's.</summary>
+    public string? Title => Text(_root, "title");
+
+    // Best first, as yt-dlp lists them worst first
+    private IEnumerable<MediaFormat> Pictures => _formats.Reverse().Where(format => format.HasPicture);
+
+    private IEnumerable<MediaFormat> Sounds => _formats.Reverse().Where(format => format.IsSound);
+
+    /// <summary>
+    /// The qualities it has: the best, each height, highest first, and its sound only; only that where there's no picture.
+    /// </summary>
+    public IReadOnlyList<string> Qualities =>
+        _formats.Count > 0 && !Pictures.Any() ? [VideoQuality.Audio] : [VideoQuality.Best, .. Heights.Select(VideoQuality.OfHeight), VideoQuality.Audio];
+
+    private IReadOnlyList<int> Heights => [.. Pictures.Select(format => format.Height).OfType<int>().Distinct().OrderDescending()];
+
+    /// <summary>
+    /// The address of a small picture of it: the smallest that's wide enough, or else the one yt-dlp names.
+    /// </summary>
+    public Uri? Thumbnail
+    {
+        get
+        {
+            foreach (var element in IsPlaylist ? [_root, _video] : new[] { _video })
+            {
+                var fitting = element.TryGetProperty("thumbnails", out var thumbnails) && thumbnails.ValueKind == JsonValueKind.Array
+                    ? thumbnails.EnumerateArray().Where(each => Number(each, "width") >= 320).OrderBy(each => Number(each, "width")).Select(each => Text(each, "url")).FirstOrDefault()
+                    : null;
+                if (Uri.TryCreate(fitting ?? Text(element, "thumbnail"), UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp))
+                {
+                    return url;
+                }
+            }
+            return null;
+        }
+    }
+
+    /// <summary>How long it is and whose, or how many videos a playlist has, as far as yt-dlp says.</summary>
+    public IReadOnlyList<EngineFact> Facts
+    {
+        get
+        {
+            var facts = new List<EngineFact>();
+            if (!IsPlaylist && Number(_video, "duration") is > 0 and var duration)
+            {
+                facts.Add(EngineFact.NumberOf("duration", "Duration", FactKind.Duration, duration));
+            }
+            if (IsPlaylist && Number(_root, "playlist_count") is > 0 and var count)
+            {
+                facts.Add(EngineFact.NumberOf("videos", "Videos", FactKind.Count, count));
+            }
+            if ((Text(_root, "channel") ?? Text(_root, "uploader")) is { } channel)
+            {
+                facts.Add(EngineFact.TextOf("channel", "Channel", channel));
+            }
+            return facts;
+        }
+    }
+
+    /// <summary>
+    /// The settings a transfer of it can have, of those in <paramref name="settings"/> (the engine's
+    /// <see cref="YtDlpEngine.JobSettings"/>), with the choices it has: its qualities, starting from
+    /// <paramref name="quality"/>, the plugin's setting, or the nearest it has; a video's formats to pick by hand; what
+    /// to save it as; its subtitles; and the whole playlist, where the link names one besides the video.
+    /// </summary>
+    public IReadOnlyList<SettingDefinition> SettingsFrom(IReadOnlyList<SettingDefinition> settings, string quality)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(quality);
+        var form = new List<SettingDefinition>();
+        // A playlist's videos each have formats of their own, so there's none to pick for all
+        var byHand = !IsPlaylist && Pictures.Any(format => DownloadChoices.IsPlainId(format.Id));
+        var sound = Sounds.FirstOrDefault();
+        IReadOnlyList<string> qualities = [.. Qualities, .. byHand ? [VideoQuality.Formats] : Array.Empty<string>()];
+        form.Add(Of(YtDlpEngine.QualitySetting) with
+        {
+            Choices = qualities,
+            Default = Nearest(quality),
+            ChoiceTitles = VideoQuality.OwnChoiceTitles.Where(title => qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
+            ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<EngineFact>>() : FactsOf(qualities, sound)
+        });
+        var withPicture = qualities.Where(each => each != VideoQuality.Audio).ToList();
+        if (byHand)
+        {
+            var pictures = Pictures.Where(format => DownloadChoices.IsPlainId(format.Id)).DistinctBy(format => format.Id).ToList();
+            form.Add(Picked(YtDlpEngine.VideoFormatSetting, pictures, [VideoQuality.Formats]));
+        }
+        var sounds = Sounds.Where(format => DownloadChoices.IsPlainId(format.Id)).DistinctBy(format => format.Id).ToList();
+        if (!IsPlaylist && sounds.Count > 0)
+        {
+            form.Add(Picked(YtDlpEngine.AudioFormatSetting, sounds, byHand ? [VideoQuality.Formats, VideoQuality.Audio] : [VideoQuality.Audio]));
+        }
+        if (withPicture.Count > 0)
+        {
+            var webm = Pictures.Any(format => format.Extension == "webm");
+            form.Add(Of(YtDlpEngine.ContainerSetting) with
+            {
+                Choices = [.. DownloadChoices.Containers.Where(container => container != "webm" || webm)],
+                ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
+            });
+        }
+        form.Add(Of(YtDlpEngine.AudioFileSetting) with { ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, [VideoQuality.Audio]) });
+        if (withPicture.Count > 0 && Subtitles() is { Count: > 0 } subtitles)
+        {
+            form.Add(Of(YtDlpEngine.SubtitlesSetting) with
+            {
+                Choices = [.. subtitles.Select(subtitle => subtitle.Language)],
+                ChoiceTitles = subtitles.ToDictionary(subtitle => subtitle.Language, subtitle => subtitle.Title, StringComparer.Ordinal),
+                ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
+            });
+        }
+        if (InPlaylist)
+        {
+            form.Add(Of(YtDlpEngine.PlaylistSetting) with { Default = IsPlaylist ? "true" : "false" });
+        }
+        return form;
+
+        SettingDefinition Of(string key) => settings.Single(setting => setting.Key == key);
+
+        SettingDefinition Picked(string key, List<MediaFormat> formats, IReadOnlyList<string> qualities) => Of(key) with
+        {
+            Choices = [.. formats.Select(format => format.Id)],
+            Default = formats[0].Id,
+            ChoiceTitles = formats.ToDictionary(format => format.Id, format => format.Title, StringComparer.Ordinal),
+            ChoiceFacts = formats.ToDictionary(format => format.Id, IReadOnlyList<EngineFact> (format) => FactsOf(format, format.Size), StringComparer.Ordinal),
+            ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, qualities)
+        };
+    }
+
+    // The quality it has that downloads what the setting's would: the highest up to it, or else the smallest
+    private string Nearest(string quality)
+    {
+        if (Qualities.Contains(quality))
+        {
+            return quality;
+        }
+        return VideoQuality.HeightOf(quality) is { } most && Heights is { Count: > 0 } heights
+            ? VideoQuality.OfHeight(heights.Where(height => height <= most).DefaultIfEmpty(heights[^1]).First())
+            : Qualities[0];
+    }
+
+    // How big each height is with its best format and the best sound, and the sound alone
+    private Dictionary<string, IReadOnlyList<EngineFact>> FactsOf(IReadOnlyList<string> qualities, MediaFormat? sound)
+    {
+        var facts = new Dictionary<string, IReadOnlyList<EngineFact>>(StringComparer.Ordinal);
+        foreach (var quality in qualities)
+        {
+            if (quality == VideoQuality.Audio)
+            {
+                if (sound != null && FactsOf(sound, sound.Size) is { Count: > 0 } ofSound)
+                {
+                    facts[quality] = ofSound;
+                }
+            }
+            else if (VideoQuality.HeightOf(quality) is { } height)
+            {
+                var best = Pictures.First(format => format.Height == height);
+                var size = best.HasSound ? best.Size : best.Size + (sound?.Size ?? 0);
+                if (FactsOf(best, size) is { Count: > 0 } ofBest)
+                {
+                    facts[quality] = ofBest;
+                }
+            }
+        }
+        return facts;
+    }
+
+    private static List<EngineFact> FactsOf(MediaFormat format, double? size)
+    {
+        var facts = new List<EngineFact>();
+        // Most videos have about 30 pictures a second, so only more is worth saying
+        if (format.PicturesPerSecond is > 31 and var fps)
+        {
+            facts.Add(EngineFact.TextOf("fps", "Frame rate", Math.Round(fps).ToString(CultureInfo.InvariantCulture) + " fps"));
+        }
+        if (size is > 0 and var bytes)
+        {
+            facts.Add(EngineFact.NumberOf("size", "Size", FactKind.Bytes, bytes));
+        }
+        return facts;
+    }
+
+    // The languages it has subtitles in, by their own names, and the one its site wrote down from the sound, where the site
+    // does; not a chat, which some sites list among them, nor the hundred languages a site would translate them into
+    private List<(string Language, string Title)> Subtitles()
+    {
+        var found = new List<(string Language, string Title)>();
+        if (_video.TryGetProperty("subtitles", out var subtitles) && subtitles.ValueKind == JsonValueKind.Object)
+        {
+            found.AddRange(subtitles.EnumerateObject().Where(each => each.Name is not ("live_chat" or "rechat" or "danmaku")).Select(each => (each.Name, LanguageName(each))));
+        }
+        if (_video.TryGetProperty("automatic_captions", out var captions) && captions.ValueKind == JsonValueKind.Object)
+        {
+            found.AddRange(captions.EnumerateObject().Where(each => each.Name.EndsWith(SubtitleOriginal, StringComparison.Ordinal)).Select(each => (each.Name, NameOf(each) ?? each.Name)));
+        }
+        return [.. found.Where(each => DownloadChoices.IsPlainId(each.Language)).DistinctBy(each => each.Language).OrderBy(each => each.Title, StringComparer.InvariantCultureIgnoreCase)];
+    }
+
+    private static string LanguageName(JsonProperty subtitle)
+    {
+        try
+        {
+            var culture = CultureInfo.GetCultureInfo(subtitle.Name, predefinedOnly: true);
+            if (culture.NativeName.Length > 0 && !culture.NativeName.StartsWith("Unknown", StringComparison.Ordinal))
+            {
+                return culture.NativeName;
+            }
+        }
+        catch (CultureNotFoundException)
+        {
+            // A name of the site's own
+        }
+        return NameOf(subtitle) ?? subtitle.Name;
+    }
+
+    private static string? NameOf(JsonProperty subtitle) =>
+        subtitle.Value.ValueKind == JsonValueKind.Array
+            ? subtitle.Value.EnumerateArray().Where(each => each.ValueKind == JsonValueKind.Object).Select(each => Text(each, "name")).FirstOrDefault(name => name != null)
+            : null;
+
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { } text && !string.IsNullOrWhiteSpace(text) ? text : null;
+
+    private static double? Number(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : null;
+
+    // One of a video's formats: a picture, a sound, or both
+    private sealed record MediaFormat(string Id, string Extension, string? PictureCodec, string? SoundCodec, int? Height, double? PicturesPerSecond, double? Size, double? SoundRate, string? Language)
+    {
+        // yt-dlp says none for what isn't there, and nothing for what it doesn't know
+        public bool HasPicture => PictureCodec != "none";
+
+        public bool HasSound => SoundCodec != "none";
+
+        public bool IsSound => !HasPicture && HasSound;
+
+        // Its name among the formats: what it is, the codecs, and yt-dlp's id for it
+        public string Title => string.Join(" · ", new[]
+        {
+            HasPicture && Height is { } height ? VideoQuality.OfHeight(height) : null,
+            Extension,
+            string.Join('+', new[] { PictureCodec, SoundCodec }.OfType<string>().Where(codec => codec != "none").Select(codec => codec.Split('.')[0])) is { Length: > 0 } codecs ? codecs : null,
+            IsSound && SoundRate is > 0 and var rate ? Math.Round(rate).ToString(CultureInfo.InvariantCulture) + " kbps" : null,
+            IsSound ? Language : null,
+            Id
+        }.OfType<string>());
+
+        public static MediaFormat From(JsonElement format, double? duration)
+        {
+            var rate = Number(format, "tbr");
+            return new MediaFormat(
+                Text(format, "format_id") ?? "",
+                Text(format, "ext") ?? "",
+                Text(format, "vcodec"),
+                Text(format, "acodec"),
+                Number(format, "height") is > 0 and <= int.MaxValue and var height ? (int)height : null,
+                Number(format, "fps"),
+                // As yt-dlp knows or guesses it, or else from how much a second takes
+                Number(format, "filesize") ?? Number(format, "filesize_approx") ?? (rate * 1000 / 8 * duration),
+                Number(format, "abr") ?? rate,
+                Text(format, "language"));
+        }
+    }
+}

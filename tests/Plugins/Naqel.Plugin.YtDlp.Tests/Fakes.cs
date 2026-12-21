@@ -28,7 +28,28 @@ internal sealed class FakeYtDlp : IToolRunner
 
     public byte[] Content { get; set; } = [.. Enumerable.Range(0, 300_000).Select(i => (byte)(i % 251))];
 
-    /// <summary>yt-dlp's error, which makes every download fail with it.</summary>
+    /// <summary>
+    /// What it says of a video, its formats worst first, as yt-dlp lists them: two sounds, a small picture with its own
+    /// sound, one whose size only follows from its rate, two of 1080p, the better in WebM and fast, a storyboard, which is
+    /// neither, and one whose id yt-dlp would take for more than an id.
+    /// </summary>
+    public string Video { get; set; } = """
+        {"title": "TITLE", "duration": 100, "channel": "A channel", "thumbnail": "https://pictures.test/large.jpg",
+         "thumbnails": [{"url": "https://pictures.test/small.jpg", "width": 120}, {"url": "https://pictures.test/medium.jpg", "width": 640}, {"url": "https://pictures.test/large.jpg", "width": 1280}],
+         "formats": [
+          {"format_id": "sb0", "ext": "mhtml", "vcodec": "none", "acodec": "none", "height": 90},
+          {"format_id": "140", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2", "height": null, "filesize": 1000000, "abr": 129.5, "language": "en"},
+          {"format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "filesize_approx": 2000000, "abr": 160},
+          {"format_id": "18", "ext": "mp4", "vcodec": "avc1.42001E", "acodec": "mp4a.40.2", "height": 360, "fps": 30, "filesize": 5000000},
+          {"format_id": "136", "ext": "mp4", "vcodec": "avc1.4d401f", "acodec": "none", "height": 720, "fps": 30, "tbr": 800},
+          {"format_id": "137", "ext": "mp4", "vcodec": "avc1.640028", "acodec": "none", "height": 1080, "fps": 30, "filesize": 40000000},
+          {"format_id": "a+b", "ext": "mp4", "vcodec": "avc1", "acodec": "none", "height": 1080, "fps": 30},
+          {"format_id": "303", "ext": "webm", "vcodec": "vp9", "acodec": "none", "height": 1080, "fps": 59.94, "filesize": 50000000}],
+         "subtitles": {"en": [{"ext": "vtt", "name": "English"}], "de": [{"ext": "vtt"}], "live_chat": [{"ext": "json"}], "x-house": [{"ext": "vtt", "name": "House style"}], ".*": [{"ext": "vtt"}]},
+         "automatic_captions": {"en-orig": [{"ext": "vtt", "name": "English (Original)"}], "fr": [{"ext": "vtt", "name": "French"}]}}
+        """;
+
+    /// <summary>yt-dlp's error, which makes every download, and every look at a link, fail with it.</summary>
     public string? Error { get; set; }
 
     /// <summary>Holds a download halfway until it's set, or the download is stopped.</summary>
@@ -67,21 +88,33 @@ internal sealed class FakeYtDlp : IToolRunner
             output(Version);
             return 0;
         }
-        var whole = Playlist != null && arguments.Contains("--yes-playlist");
-        if (arguments.Contains("--dump-single-json"))
-        {
-            // A playlist with its first video only, as asked
-            output(whole ? "{\"title\": \"" + PlaylistTitle + "\", \"entries\": [{\"title\": \"" + Playlist![0] + "\", \"formats\": [" : "{\"title\": \"" + Title + "\", \"formats\": [");
-            output("{\"format_id\": \"140\", \"vcodec\": \"none\", \"acodec\": \"mp4a\", \"height\": null},");
-            output("{\"format_id\": \"18\", \"vcodec\": \"avc1\", \"height\": 360}, {\"format_id\": \"136\", \"vcodec\": \"avc1\", \"height\": 720},");
-            output("{\"format_id\": \"137\", \"vcodec\": \"avc1\", \"height\": 1080}, {\"format_id\": \"248\", \"vcodec\": \"vp9\", \"height\": 1080}]}" + (whole ? "]}" : ""));
-            return 0;
-        }
         if (Error != null)
         {
             errors("WARNING: [youtube] something to say");
             errors("ERROR: " + Error);
             return 1;
+        }
+        // The playlist where it's asked for, or where the link is one rather than a video in one
+        var isPlaylist = arguments[^1].Contains("/playlist", StringComparison.Ordinal);
+        var whole = Playlist != null && (isPlaylist || arguments.Contains("--yes-playlist"));
+        if (arguments.Contains("--dump-single-json"))
+        {
+            // It repeats its arguments, and says which of the two it takes where the link names both
+            errors("[debug] Command-line config: ['--ignore-config', '--no-playlist', '-v']");
+            if (Playlist != null && !isPlaylist)
+            {
+                errors(whole
+                    ? "[youtube:tab] Downloading playlist PL1 - add --no-playlist to download just the video abc123"
+                    : "[youtube:tab] Downloading just the video abc123 because of --no-playlist");
+            }
+            var video = Video.Replace("TITLE", whole ? Playlist![0] : Title, StringComparison.Ordinal);
+            // A playlist with its first video only, as asked
+            output(whole ? $"{{\"title\": \"{PlaylistTitle}\", \"playlist_count\": {Playlist!.Count}, \"uploader\": \"Someone\", \"entries\": [" : video);
+            if (whole)
+            {
+                output(video + "]}");
+            }
+            return 0;
         }
 
         var folder = ValueOf(arguments, "-P");
@@ -232,6 +265,28 @@ internal sealed class FakeReleases : HttpMessageHandler
             (root + "bin/ffmpeg.exe", [.. "ffmpeg "u8.ToArray(), .. version]),
             (root + "bin/ffplay.exe", "ffplay"u8.ToArray()),
             (root + "bin/ffprobe.exe", "ffprobe"u8.ToArray()));
+    }
+}
+
+/// <summary>
+/// The pictures of videos, each its address' name as its bytes; any of them can be missing, not a picture, or too big.
+/// </summary>
+internal sealed class FakePictures : HttpMessageHandler
+{
+    public List<Uri> Requests { get; } = [];
+
+    public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+
+    public string Type { get; set; } = "image/jpeg";
+
+    public byte[]? Content { get; set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Requests.Add(request.RequestUri!);
+        var response = new HttpResponseMessage(Status) { Content = new ByteArrayContent(Content ?? Encoding.UTF8.GetBytes(request.RequestUri!.AbsolutePath)) };
+        response.Content.Headers.ContentType = new(Type);
+        return Task.FromResult(response);
     }
 }
 

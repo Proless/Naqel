@@ -83,7 +83,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
             var version = await tools.UpdateAsync(cancellationToken).ConfigureAwait(false);
             return localizer.Format("updated", "yt-dlp {version} is ready", new Dictionary<string, object?> { ["version"] = version });
         });
-        registry.AddEngine(new YtDlpEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work")));
+        registry.AddEngine(new YtDlpEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work"), Client));
     }
 
     /// <summary>

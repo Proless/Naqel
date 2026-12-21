@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { inspectionDrafts, inspectionValues } from './inspections'
+import type { SettingDefinition } from './settings'
+
+const setting = (key: string, kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
+  key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null, ...more,
+})
+const quality = (choices: string[], value: string | null = 'best') => setting('quality', 'Choice', { choices, default: value })
+const subtitles = setting('subtitles', 'Choice', { choices: ['de', 'en'], multiple: true, shownWhen: { key: 'quality', values: ['best'] } })
+
+describe("the form for a link's transfer", () => {
+  it('sends what shows, and nothing that does not apply or is not chosen', () => {
+    const drafts = inspectionDrafts([quality(['best', 'audio']), subtitles], null)
+    expect(inspectionValues(drafts)).toEqual({ quality: 'best' })
+
+    drafts[1]!.value = 'de,en'
+    expect(inspectionValues(drafts)).toEqual({ quality: 'best', subtitles: 'de,en' })
+    drafts[0]!.value = 'audio'
+    expect(inspectionValues(drafts)).toEqual({ quality: 'audio' })
+  })
+
+  it('leaves a choice without a default to the settings until one is chosen', () => {
+    const drafts = inspectionDrafts([quality(['best', '720p'], null)], null)
+    expect(drafts[0]!.definition.choiceTitles[drafts[0]!.value]).toBe('As in the settings')
+    expect(inspectionValues(drafts)).toEqual({})
+    drafts[0]!.value = '720p'
+    expect(inspectionValues(drafts)).toEqual({ quality: '720p' })
+  })
+
+  it('has no secret, and no choice with nothing to choose from', () => {
+    expect(inspectionDrafts([setting('token', 'Secret'), quality([])], null)).toEqual([])
+  })
+
+  it('keeps what was chosen when the engine looks again, where it can still be chosen', () => {
+    const before = inspectionDrafts([quality(['best', '1080p', '720p'])], null)
+    before[0]!.value = '720p'
+    expect(inspectionDrafts([quality(['best', '720p'])], null, before)[0]!.value).toBe('720p')
+    expect(inspectionDrafts([quality(['best', '480p'])], null, before)[0]!.value).toBe('best')
+    // What wasn't chosen follows the new default
+    before[0]!.value = 'best'
+    expect(inspectionDrafts([quality(['best', '480p'], '480p')], null, before)[0]!.value).toBe('480p')
+  })
+})

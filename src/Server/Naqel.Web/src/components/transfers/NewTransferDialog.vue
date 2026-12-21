@@ -8,11 +8,10 @@ import { parseLinks } from '../../lib/actions'
 import { writeModes, type WriteMode } from '../../lib/jobs'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
-import { translateSetting } from '../../i18n/plugins'
-import { draftOf, shownDrafts, type SettingDefinition, type SettingDraft } from '../../lib/settings'
 import type { LocationInfo } from '../../lib/locations'
+import { useLinkInspections } from '../../composables/useLinkInspections'
 import { useDesktop } from '../../stores/desktop'
-import { useEngines, type EngineInfo } from '../../stores/engines'
+import { useEngines } from '../../stores/engines'
 import { useTransfers } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
@@ -20,7 +19,7 @@ import { useSettings } from '../../stores/settings'
 import LocationDialog from '../locations/LocationDialog.vue'
 import LocationBrowser from '../locations/LocationBrowser.vue'
 import PluginCatalogDialog from '../plugins/PluginCatalogDialog.vue'
-import SettingField from '../settings/SettingField.vue'
+import LinkCard from './LinkCard.vue'
 
 // Starts transfers, one action for every way (9c): Links downloads links, pasted, typed or dropped, one per line, to a
 // storage location, or in the desktop app to a folder of the computer; Files sends files and folders picked in a
@@ -68,32 +67,6 @@ const engineHelp = computed(() =>
       ? t('transfers.adding.engineHelp')
       : t('transfers.adding.engineOwnLinks'),
 )
-// The chosen engine's own fields for the links' transfers, such as a video's quality, kept for each engine while New
-// is open: from the engine's default, or a choice without one from As in the settings. A secret isn't one a transfer
-// chooses. Only what differs from that is sent.
-const AS_SETTING = '__setting__'
-const engineDrafts = ref<Record<string, SettingDraft[]>>({})
-function draftsFor(chosen: EngineInfo): SettingDraft[] {
-  return chosen.jobSettings
-    .filter((definition) => definition.kind !== 'Secret')
-    .map((definition) => {
-      const translated = translateSetting(definition as SettingDefinition, chosen.pluginId, 'jobSettings')
-      return translated.kind === 'Choice' && translated.default == null
-        ? draftOf({ ...translated, default: AS_SETTING, choices: [AS_SETTING, ...translated.choices], choiceTitles: { ...translated.choiceTitles, [AS_SETTING]: t('transfers.adding.asSetting') } })
-        : draftOf(translated)
-    })
-}
-watch(chosenEngine, (chosen) => {
-  if (chosen && !engineDrafts.value[chosen.name]) engineDrafts.value = { ...engineDrafts.value, [chosen.name]: draftsFor(chosen) }
-})
-const engineFields = computed(() => (chosenEngine.value ? shownDrafts(engineDrafts.value[chosenEngine.value.name] ?? []) : []))
-const chosenSettings = computed(() => {
-  const values = Object.fromEntries(
-    engineFields.value.flatMap((draft) => (draft.value === '' || draft.value === (draft.definition.default ?? '') ? [] : [[draft.definition.key, draft.value]])),
-  )
-  return chosenEngine.value && Object.keys(values).length > 0 ? { [chosenEngine.value.name]: values } : undefined
-})
-
 // Where they go: a location, a new one made here, a folder of the computer picked through the app, or, for files, a link
 const PICK = '__pick__'
 const LINK = '__link__'
@@ -139,6 +112,13 @@ const pickedDestination = computed({
 const text = ref('')
 const problems = ref<{ link: string; error: string; code?: NaqelErrorCode }[]>([])
 const parsed = computed(() => parseLinks(text.value))
+// Each link's engine looks at it as it's typed, and asks for its transfer with a form of its own, such as a video's
+// qualities; one it has nothing to say about, such as a file's, shows nothing
+const inspections = useLinkInspections(
+  computed(() => parsed.value.links),
+  computed(() => (engine.value === AUTOMATIC ? undefined : engine.value)),
+  computed(() => open.value && tab.value === 'links'),
+)
 
 // Files: picked from a location, or from the computer in the desktop app, kept across folders and sources
 const COMPUTER = '__computer__'
@@ -209,7 +189,6 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
   link.value = ''
   writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
   engine.value = AUTOMATIC
-  engineDrafts.value = {}
   await locations.load().catch(() => undefined)
   destination.value = server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value
   source.value = sources.value.find((choice) => choice.value !== NEW)?.value
@@ -247,13 +226,13 @@ async function addLinks(): Promise<void> {
   }
   adding.value = true
   try {
-    const results = await transfers.add(parsed.value.links, destination.value, {
-      writeMode: writeMode.value,
-      engine: engine.value === AUTOMATIC ? undefined : engine.value,
-      settings: chosenSettings.value,
-    })
+    const target = destination.value
+    const results = await transfers.addEach(
+      parsed.value.links.map((link) => ({ reference: link, destination: target, settings: inspections.settingsOf(link) })),
+      { writeMode: writeMode.value, engine: engine.value === AUTOMATIC ? undefined : engine.value },
+    )
     const added = results.filter((result) => !result.error).length
-    problems.value = results.flatMap((result) => (result.error ? [{ link: result.link, error: result.error, code: result.code }] : []))
+    problems.value = results.flatMap((result) => (result.error ? [{ link: result.reference, error: result.error, code: result.code }] : []))
     if (added > 0) {
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('transfers.adding.addedDownloads', { count: added }) })
     }
@@ -336,10 +315,7 @@ async function addFiles(): Promise<void> {
           <UFormField v-if="engineChoices.length > 2" :label="t('transfers.adding.engine')" :help="engineHelp">
             <UTabs v-model="engine" :items="engineChoices" :content="false" size="sm" color="neutral" role="group" :aria-label="t('transfers.adding.engine')" data-testid="engine" />
           </UFormField>
-          <!-- What the chosen engine asks of its transfers -->
-          <div v-if="engineFields.length > 0" class="form__engine" :data-engine="engine">
-            <SettingField v-for="draft in engineFields" :key="draft.definition.key" v-model="draft.value" :draft="draft" :data-setting="draft.definition.key" />
-          </div>
+          <LinkCard v-for="state in inspections.shown.value" :key="state.link" :state="state" @look="inspections.look(state.link)" />
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>
@@ -400,13 +376,6 @@ async function addFiles(): Promise<void> {
   padding-inline-start: var(--space-4);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
-}
-.form__engine {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding-inline-start: var(--space-4);
-  border-inline-start: var(--line-thick) solid var(--color-border);
 }
 .form__picked {
   display: flex;

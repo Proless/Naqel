@@ -42,7 +42,11 @@ export function remaining(transferred: number, total: number | null, bytesPerSec
   if (total === null || bytesPerSecond <= 0 || transferred >= total) {
     return ''
   }
-  const seconds = (total - transferred) / bytesPerSecond
+  return duration((total - transferred) / bytesPerSecond)
+}
+
+/** How long something takes or lasts, such as 3 min 20 s. */
+export function duration(seconds: number): string {
   if (seconds >= 3600) {
     return t('duration.hours', { hours: Math.floor(seconds / 3600), minutes: Math.floor((seconds % 3600) / 60) })
   }

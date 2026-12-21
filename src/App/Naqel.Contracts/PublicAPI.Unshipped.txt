@@ -158,3 +158,34 @@ Naqel.Contracts.AddJobRequest.Engine.init -> void
 Naqel.Contracts.AddJobRequest.Settings.init -> void
 Naqel.Contracts.EngineInfo.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
 Naqel.Contracts.AddJobRequest.Engine.get -> string?
+Naqel.Contracts.InspectLinkRequest
+override Naqel.Contracts.InspectLinkRequest.ToString() -> string!
+static Naqel.Contracts.InspectLinkRequest.operator !=(Naqel.Contracts.InspectLinkRequest? left, Naqel.Contracts.InspectLinkRequest? right) -> bool
+static Naqel.Contracts.InspectLinkRequest.operator ==(Naqel.Contracts.InspectLinkRequest? left, Naqel.Contracts.InspectLinkRequest? right) -> bool
+override Naqel.Contracts.InspectLinkRequest.GetHashCode() -> int
+override Naqel.Contracts.InspectLinkRequest.Equals(object? obj) -> bool
+Naqel.Contracts.InspectLinkRequest.Equals(Naqel.Contracts.InspectLinkRequest? other) -> bool
+Naqel.Contracts.InspectLinkRequest.<Clone>$() -> Naqel.Contracts.InspectLinkRequest!
+Naqel.Contracts.InspectLinkRequest.Deconstruct(out System.Uri! Reference) -> void
+Naqel.Contracts.InspectLinkRequest.Reference.get -> System.Uri!
+Naqel.Contracts.InspectLinkRequest.Reference.init -> void
+Naqel.Contracts.InspectedLink.Engine.get -> string!
+Naqel.Contracts.InspectedLink.Engine.init -> void
+Naqel.Contracts.InspectedLink.Inspection.get -> Naqel.Plugins.LinkInspection?
+Naqel.Contracts.InspectedLink.Inspection.init -> void
+Naqel.Contracts.InspectedLink
+override Naqel.Contracts.InspectedLink.ToString() -> string!
+static Naqel.Contracts.InspectedLink.operator !=(Naqel.Contracts.InspectedLink? left, Naqel.Contracts.InspectedLink? right) -> bool
+static Naqel.Contracts.InspectedLink.operator ==(Naqel.Contracts.InspectedLink? left, Naqel.Contracts.InspectedLink? right) -> bool
+override Naqel.Contracts.InspectedLink.GetHashCode() -> int
+override Naqel.Contracts.InspectedLink.Equals(object? obj) -> bool
+Naqel.Contracts.InspectedLink.Equals(Naqel.Contracts.InspectedLink? other) -> bool
+Naqel.Contracts.InspectedLink.<Clone>$() -> Naqel.Contracts.InspectedLink!
+Naqel.Contracts.InspectedLink.Deconstruct(out string! Engine, out Naqel.Plugins.LinkInspection? Inspection) -> void
+Naqel.Contracts.IJobOperations.InspectAsync(Naqel.Contracts.InspectLinkRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.InspectedLink!>!
+Naqel.Contracts.InspectedLink.InspectedLink(string! Engine, Naqel.Plugins.LinkInspection? Inspection) -> void
+Naqel.Contracts.InspectLinkRequest.InspectLinkRequest(System.Uri! Reference) -> void
+Naqel.Contracts.InspectLinkRequest.Engine.init -> void
+Naqel.Contracts.InspectLinkRequest.Engine.get -> string?
+Naqel.Contracts.InspectLinkRequest.Settings.init -> void
+Naqel.Contracts.InspectLinkRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!

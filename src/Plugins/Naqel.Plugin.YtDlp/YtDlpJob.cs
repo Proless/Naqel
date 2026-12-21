@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using Naqel.Files;
 using Naqel.Plugins;
@@ -63,8 +62,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     private IEngineHost Host => _engine.Host;
 
     // Whether the job is a link's whole playlist, as its transfer chose, rather than only the video linked
-    private bool Playlist => _request.Settings.GetValueOrDefault(YtDlpEngine.PlaylistSetting) is { } playlist
-        && bool.TryParse(playlist, out var whole) && whole;
+    private bool Playlist => YtDlpEngine.IsWholePlaylist(_request.Settings);
 
     public async Task PauseAsync(CancellationToken cancellationToken)
     {
@@ -183,8 +181,8 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                     var (path, location) = await SaveAsync(file, files.Count == 1, cancellationToken).ConfigureAwait(false);
                     saved.Add(path);
                     var name = Path.GetFileName(location.TrimEnd('/', '\\'));
-                    var within = Playlist ? Path.GetRelativePath(Folder, file).Replace('\\', '/') : "";
-                    done.Add(new JobFile(within, name, length, length, Done: true, location));
+                    var within = Path.GetRelativePath(Folder, file).Replace('\\', '/');
+                    done.Add(new JobFile(within.Contains('/') ? within : "", name, length, length, Done: true, location));
                 }
             }
             finally
@@ -234,7 +232,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     // The job's own quality, or else the plugin's; for asking, the one chosen when the job asked before, or else asks now
     private async Task<string> QualityAsync(CancellationToken cancellationToken)
     {
-        var quality = _request.Settings.GetValueOrDefault(YtDlpEngine.QualitySetting) is { } own && VideoQuality.Choices.Contains(own) ? own : _engine.Quality;
+        var quality = _request.Settings.GetValueOrDefault(YtDlpEngine.QualitySetting) is { Length: > 0 } own ? own : _engine.Quality;
         if (quality != VideoQuality.Ask)
         {
             return quality;
@@ -244,30 +242,15 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             return chosen;
         }
 
-        var json = new StringBuilder();
-        var output = new YtDlpOutput();
-        // A playlist's qualities are its first video's, as describing each would take long
-        List<string> describe = [.. CommonArguments(), "--dump-single-json"];
-        if (Playlist)
-        {
-            describe.AddRange(["--playlist-items", "1"]);
-        }
-        var exit = await _engine.Runner.RunAsync(_engine.Tools.YtDlp, [.. describe, "--", _request.Reference.AbsoluteUri],
-            line => json.AppendLine(line), output.TakeError, cancellationToken).ConfigureAwait(false);
-        if (exit != 0)
-        {
-            throw output.Failure(exit);
-        }
-        using var video = JsonDocument.Parse(json.ToString());
-        var title = video.RootElement.TryGetProperty("title", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : null;
-        var choices = VideoQuality.ChoicesFor(video.RootElement);
+        var description = await _engine.DescribeAsync(_request.Reference, Playlist, cancellationToken).ConfigureAwait(false);
+        var choices = description.Qualities;
         var answer = await Host.InteractionFor(Id).AskAsync(new InteractionRequest(InteractionKind.Choice, "Choose a quality")
         {
-            Message = title,
+            Message = description.Title,
             Key = QuestionKey,
             JobId = Id,
             Choices = choices,
-            ChoiceTitles = choices.ToDictionary(choice => choice, VideoQuality.TitleOf, StringComparer.Ordinal)
+            ChoiceTitles = choices.ToDictionary(choice => choice, choice => VideoQuality.OwnChoiceTitles.GetValueOrDefault(choice, choice), StringComparer.Ordinal)
         }, cancellationToken).ConfigureAwait(false);
         if (answer.Value is not { } value || !choices.Contains(value))
         {
@@ -287,17 +270,13 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             limits = _limits;
         }
-        List<string> arguments = [.. CommonArguments(), "-f", VideoQuality.FormatOf(quality)];
-        if (quality == VideoQuality.Audio)
-        {
-            arguments.Add("--extract-audio");
-        }
+        // With file names every system and storage takes
+        List<string> arguments = [.. _engine.CommonArguments(Playlist), "--windows-filenames", .. DownloadChoices.From(quality, _request.Settings).Arguments];
         if (limits.MaxBytesPerSecond > 0)
         {
             arguments.AddRange(["--limit-rate", limits.MaxBytesPerSecond.ToString(CultureInfo.InvariantCulture)]);
         }
-        var name = "%(title).200B [%(id)s].%(ext)s";
-        arguments.AddRange(["--continue", "--no-mtime", "-P", Folder, "-o", Playlist ? "%(playlist_title,playlist_id|.)s/" + name : name]);
+        arguments.AddRange(["--continue", "--no-mtime", "-P", Folder, "-o", "%(playlist_title,playlist_id|.)s/%(title).200B [%(id)s].%(ext)s"]);
         arguments.AddRange(YtDlpOutput.Arguments);
         arguments.AddRange(["--", _request.Reference.AbsoluteUri]);
 
@@ -328,7 +307,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             // A video by its title; a playlist's each, the ones before the last started done
             var videos = output.Videos;
-            IReadOnlyList<JobFile> files = Playlist
+            IReadOnlyList<JobFile> files = Playlist || output.IsPlaylist
                 ? [.. videos.Select((video, i) => new JobFile("", video.Title ?? "", video.Size, video.Transferred, Done: i + 1 < videos.Count))]
                 : (output.Title ?? (_snapshot.Files.Count > 0 ? _snapshot.Files[0].Name : null)) is { } name
                     ? [new JobFile("", name, output.Total, output.Transferred, Done: false)]
@@ -344,14 +323,6 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         }
         Host.Report(Id, snapshot);
     }
-
-    // The programs, without the user's own yt-dlp configuration, with file names every system and storage takes
-    private IEnumerable<string> CommonArguments() =>
-    [
-        "--ignore-config", Playlist ? "--yes-playlist" : "--no-playlist", "--windows-filenames",
-        "--js-runtimes", "deno:" + _engine.Tools.Deno,
-        "--ffmpeg-location", _engine.Tools.Ffmpeg
-    ];
 
     // Into a folder on disk, moved; into another location, copied through its storage; within the destination as within
     // the job's folder, or as the destination names it when it's a file's name and the job's only file. Answers where it

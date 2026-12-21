@@ -16,6 +16,7 @@ describe("an engine's facts", () => {
     expect(factValue(fact('Rate', 1_500))).toBe(`${decimal(1.5)} KB/s`)
     expect(factValue(fact('Ratio', 0.4237))).toBe(twoPlaces(0.42))
     expect(factValue(fact('Ratio', 1))).toBe(twoPlaces(1))
+    expect(factValue(fact('Duration', 1151))).toBe('19 min 11 s')
     expect(factValue(fact('Text', '6881'))).toBe('6881')
   })
 

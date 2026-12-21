@@ -43,6 +43,10 @@ public interface ITransferEngine : IAsyncDisposable
     /// <c>jobSettings.&lt;key&gt;.title</c>, <c>.description</c> and <c>.choices.&lt;value&gt;</c>. Empty unless it has
     /// any.
     /// </summary>
+    /// <remarks>
+    /// A <see cref="SettingKind.Choice"/> without <see cref="SettingDefinition.Choices"/> is one whose choices depend on
+    /// the link: <see cref="InspectAsync"/> says them, any value is taken when a job is added, and the engine checks it.
+    /// </remarks>
     IReadOnlyList<SettingDefinition> JobSettings => [];
 
     /// <summary>
@@ -50,6 +54,20 @@ public interface ITransferEngine : IAsyncDisposable
     /// without a request.
     /// </summary>
     bool CanHandle(Uri reference);
+
+    /// <summary>
+    /// Looks at a link before a job is added for it, with whatever the engine needs for that, such as a request to its
+    /// site, and says what's there and which settings a job for it can have, such as the qualities a video has. The UIs
+    /// ask as links are typed, and show the answer as a form of the link's own.
+    /// </summary>
+    /// <param name="reference">The link, which the engine takes</param>
+    /// <param name="settings">What's chosen for the job so far, by key; empty the first time</param>
+    /// <param name="cancellationToken">Stops looking, such as when the link is typed on</param>
+    /// <returns>What it found, or <c>null</c> when it has nothing to say before the job runs, as unless an engine says
+    /// otherwise; the UIs then offer its <see cref="JobSettings"/> as they are</returns>
+    /// <exception cref="TransferException">The link can't be read, saying why; it may be added all the same</exception>
+    Task<LinkInspection?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
+        Task.FromResult<LinkInspection?>(null);
 
     /// <summary>
     /// Why the engine can't save a job's content to <paramref name="destination"/>, or <c>null</c> when it can. The

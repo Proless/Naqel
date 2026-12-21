@@ -278,7 +278,8 @@
       "asSetting": "Wie in den Einstellungen",
       "on": "Ein",
       "off": "Aus",
-      "engineOwnLinks": "Sie nimmt nur die Links, die sie kennt; die anderen werden nicht hinzugefügt, mit dem Grund."
+      "engineOwnLinks": "Sie nimmt nur die Links, die sie kennt; die anderen werden nicht hinzugefügt, mit dem Grund.",
+      "inspecting": "Der Link wird geprüft …"
     },
     "toolbar": {
       "selectedTransfers": "Ausgewählte Übertragungen",
@@ -517,7 +518,9 @@
     "find": "Plugin suchen"
   },
   "settingField": {
-    "kept": "Gespeichert. Zum Ersetzen tippen."
+    "kept": "Gespeichert. Zum Ersetzen tippen.",
+    "none": "Keine",
+    "search": "Suchen"
   },
   "accounts": {
     "count": "{count, plural, one {# Konto} other {# Konten}}",

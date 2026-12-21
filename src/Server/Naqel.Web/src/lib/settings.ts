@@ -1,5 +1,6 @@
 import type { Complete } from '../api/client'
-import { t } from '../i18n'
+import { joinParts, t } from '../i18n'
+import { factValue } from './facts'
 import type { components } from '../api/schema'
 
 export type SettingDefinition = Complete<components['schemas']['SettingDefinition']>
@@ -36,10 +37,23 @@ export function settingError(draft: SettingDraft): string | null {
   if (definition.kind === 'Number' && !/^-?\d+$/.test(value.trim())) {
     return t('settings.field.wholeNumber')
   }
-  if (definition.kind === 'Choice' && definition.choices.length > 0 && !definition.choices.includes(value)) {
+  if (definition.kind === 'Choice' && definition.choices.length > 0 && !(definition.multiple ? chosenOf(value) : [value]).every((choice) => definition.choices.includes(choice))) {
     return t('settings.field.chooseOne')
   }
   return null
+}
+
+/** A choice's values, each by its name and what there is to say about it, such as a quality's size: 1080p · 60 fps · 120 MB. */
+export function choicesOf(definition: SettingDefinition): { label: string; value: string }[] {
+  return definition.choices.map((choice) => ({
+    label: joinParts(definition.choiceTitles[choice] ?? choice, ...(definition.choiceFacts?.[choice] ?? []).map((fact) => factValue(fact))),
+    value: choice,
+  }))
+}
+
+/** The values chosen of a choice that can have several, which are kept separated by commas. */
+export function chosenOf(value: string): string[] {
+  return value.split(',').filter(Boolean)
 }
 
 /** Whether it differs from what's kept: a secret when something's typed, any other from its value or default. */

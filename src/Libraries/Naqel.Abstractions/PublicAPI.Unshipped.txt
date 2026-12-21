@@ -142,3 +142,30 @@ Naqel.Plugins.InteractionRequest.ChoiceTitles.get -> System.Collections.Generic.
 Naqel.Plugins.InteractionRequest.ChoiceTitles.init -> void
 Naqel.Plugins.JobInfo.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Plugins.JobInfo.Settings.init -> void
+Naqel.Plugins.FactKind.Duration = 5 -> Naqel.Plugins.FactKind
+Naqel.Plugins.LinkInspection
+override Naqel.Plugins.LinkInspection.ToString() -> string!
+static Naqel.Plugins.LinkInspection.operator !=(Naqel.Plugins.LinkInspection? left, Naqel.Plugins.LinkInspection? right) -> bool
+static Naqel.Plugins.LinkInspection.operator ==(Naqel.Plugins.LinkInspection? left, Naqel.Plugins.LinkInspection? right) -> bool
+override Naqel.Plugins.LinkInspection.GetHashCode() -> int
+override Naqel.Plugins.LinkInspection.Equals(object? obj) -> bool
+Naqel.Plugins.LinkInspection.Equals(Naqel.Plugins.LinkInspection? other) -> bool
+Naqel.Plugins.LinkInspection.<Clone>$() -> Naqel.Plugins.LinkInspection!
+Naqel.Plugins.LinkInspection.LinkInspection() -> void
+Naqel.Plugins.SettingDefinition.ChoiceFacts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!>!
+Naqel.Plugins.SettingDefinition.Multiple.get -> bool
+Naqel.Plugins.SettingDefinition.ChoiceFacts.init -> void
+Naqel.Plugins.SettingDefinition.Multiple.init -> void
+Naqel.Plugins.ITransferEngine.InspectAsync(System.Uri! reference, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.LinkInspection?>!
+Naqel.Plugins.LinkInspection.Title.get -> string?
+Naqel.Plugins.LinkInspection.Image.get -> System.ReadOnlyMemory<byte>
+Naqel.Plugins.LinkInspection.ImageType.get -> string?
+Naqel.Plugins.LinkInspection.ImageType.init -> void
+Naqel.Plugins.LinkInspection.Image.init -> void
+Naqel.Plugins.LinkInspection.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
+Naqel.Plugins.LinkInspection.Facts.init -> void
+Naqel.Plugins.LinkInspection.Settings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Plugins.LinkInspection.RefreshOn.init -> void
+Naqel.Plugins.LinkInspection.Settings.init -> void
+Naqel.Plugins.LinkInspection.RefreshOn.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.LinkInspection.Title.init -> void

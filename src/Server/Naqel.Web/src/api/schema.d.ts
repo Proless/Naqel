@@ -57,6 +57,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it has. */
+        post: operations["InspectLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobId}/pause": {
         parameters: {
             query?: never;
@@ -905,7 +922,30 @@ export interface components {
          * @description What a fact's value is, so it reads as values of its kind do everywhere.
          * @enum {unknown}
          */
-        FactKind: "Text" | "Count" | "Bytes" | "Rate" | "Ratio";
+        FactKind: "Text" | "Count" | "Bytes" | "Rate" | "Ratio" | "Duration";
+        /** @description What the engine that would run a job for a link found out about it. */
+        InspectedLink: {
+            /** @description The engine's name (string EngineInfo.Name) */
+            engine: string;
+            inspection: null | components["schemas"]["LinkInspection"];
+        };
+        /** @description A link to look at before a job is added for it. */
+        InspectLinkRequest: {
+            /**
+             * Format: uri
+             * @description The link
+             */
+            reference: string;
+            /**
+             * @description The name of the engine to look at it, as in string? AddJobRequest.Engine; `null` for the first engine
+             *     that handles it.
+             */
+            engine?: null | string;
+            /** @description What's chosen for the job so far, by the keys of the engine's settings for a job; empty the first time. */
+            settings?: {
+                [key: string]: string;
+            };
+        };
         /** @description The user's answer to an InteractionRequest. */
         InteractionAnswer: {
             /**
@@ -1151,6 +1191,32 @@ export interface components {
          * @enum {unknown}
          */
         JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "NeedsAttention" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed";
+        /**
+         * @description What an engine found out about a link before a job is added for it (Task&lt;LinkInspection?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and
+         *     the form it asks for the job with: what's there, such as a video's title and picture, and the settings that fit it,
+         *     such as the qualities the video has. All of it is data, which the UIs show as they show everything else.
+         */
+        LinkInspection: {
+            /** @description What the link is, such as a video's title, or `null` where it doesn't say. */
+            title?: null | string;
+            /** @description A small picture of it, such as a video's thumbnail; empty for none. */
+            image?: components["schemas"]["ReadOnlyMemoryOfbyte"];
+            /** @description The picture's media type, such as `image/jpeg`. */
+            imageType?: null | string;
+            /** @description What else there is to say about it, such as how long a video is; translated as every fact is. */
+            facts?: components["schemas"]["EngineFact"][];
+            /**
+             * @description The settings a job for the link can have, in the order to show them: each has the key of one of the engine's
+             *     IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit this link. A setting that
+             *     doesn't apply to it is left out.
+             */
+            settings?: components["schemas"]["SettingDefinition"][];
+            /**
+             * @description The keys of the IReadOnlyList&lt;SettingDefinition&gt; LinkInspection.Settings that change what the link is, such as a choice to take the whole playlist:
+             *     the UIs have the engine inspect the link again, with the values chosen, when one of them changes.
+             */
+            refreshOn?: string[];
+        };
         /** @description A storage location. */
         LocationInfo: {
             /** @description Its name */
@@ -1496,6 +1562,18 @@ export interface components {
             choiceTitles?: {
                 [key: string]: string;
             };
+            /**
+             * @description What there is to say about some of a SettingKind.Choice setting's values, by value, such as a
+             *     quality's size: the UIs show each fact's value after the choice's name, as they show values of its kind.
+             */
+            choiceFacts?: {
+                [key: string]: components["schemas"]["EngineFact"][];
+            };
+            /**
+             * @description Whether a SettingKind.Choice setting can have several of its values at once, such as subtitles in
+             *     two languages; its value is then those chosen, separated by commas, so no choice has a comma.
+             */
+            multiple?: boolean;
             shownWhen?: null | components["schemas"]["SettingCondition"];
             /** @description Whether it needs a value before it's used, such as a location's folder. */
             required?: boolean;
@@ -1725,6 +1803,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    InspectLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectedLink"];
+                };
             };
         };
     };

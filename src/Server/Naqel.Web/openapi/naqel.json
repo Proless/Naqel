@@ -141,6 +141,37 @@
         }
       }
     },
+    "/api/v1/jobs/inspect": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it has.",
+        "operationId": "InspectLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectedLink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{jobId}/pause": {
       "post": {
         "tags": [
@@ -1844,9 +1875,63 @@
           "Count",
           "Bytes",
           "Rate",
-          "Ratio"
+          "Ratio",
+          "Duration"
         ],
         "description": "What a fact's value is, so it reads as values of its kind do everywhere."
+      },
+      "InspectedLink": {
+        "required": [
+          "engine",
+          "inspection"
+        ],
+        "type": "object",
+        "properties": {
+          "engine": {
+            "type": "string",
+            "description": "The engine's name (string EngineInfo.Name)"
+          },
+          "inspection": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What it found, and the settings a job for the link can have, or `null` when it has nothing\n            to say before the job runs: then IReadOnlyList&lt;SettingDefinition&gt; EngineInfo.JobSettings are those it can have",
+                "$ref": "#/components/schemas/LinkInspection"
+              }
+            ]
+          }
+        },
+        "description": "What the engine that would run a job for a link found out about it."
+      },
+      "InspectLinkRequest": {
+        "required": [
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "The link",
+            "format": "uri"
+          },
+          "engine": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the engine to look at it, as in string? AddJobRequest.Engine; `null` for the first engine\nthat handles it."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What's chosen for the job so far, by the keys of the engine's settings for a job; empty the first time."
+          }
+        },
+        "description": "A link to look at before a job is added for it."
       },
       "InteractionAnswer": {
         "required": [
@@ -2296,6 +2381,51 @@
           "Failed"
         ],
         "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued and JobState.Finishing, which no engine reports."
+      },
+      "LinkInspection": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the link is, such as a video's title, or `null` where it doesn't say."
+          },
+          "image": {
+            "description": "A small picture of it, such as a video's thumbnail; empty for none.",
+            "$ref": "#/components/schemas/ReadOnlyMemoryOfbyte"
+          },
+          "imageType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The picture's media type, such as `image/jpeg`."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineFact"
+            },
+            "description": "What else there is to say about it, such as how long a video is; translated as every fact is."
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingDefinition"
+            },
+            "description": "The settings a job for the link can have, in the order to show them: each has the key of one of the engine's\nIReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit this link. A setting that\ndoesn't apply to it is left out."
+          },
+          "refreshOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of the IReadOnlyList&lt;SettingDefinition&gt; LinkInspection.Settings that change what the link is, such as a choice to take the whole playlist:\nthe UIs have the engine inspect the link again, with the values chosen, when one of them changes."
+          }
+        },
+        "description": "What an engine found out about a link before a job is added for it (Task&lt;LinkInspection?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and\nthe form it asks for the job with: what's there, such as a video's title and picture, and the settings that fit it,\nsuch as the qualities the video has. All of it is data, which the UIs show as they show everything else."
       },
       "LocationInfo": {
         "required": [
@@ -2970,6 +3100,20 @@
               "type": "string"
             },
             "description": "Names to show for some of a SettingKind.Choice setting's values, by value, such as `Bearer\ntoken` for `bearer`; a value without one is shown as it is."
+          },
+          "choiceFacts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/EngineFact"
+              }
+            },
+            "description": "What there is to say about some of a SettingKind.Choice setting's values, by value, such as a\nquality's size: the UIs show each fact's value after the choice's name, as they show values of its kind."
+          },
+          "multiple": {
+            "type": "boolean",
+            "description": "Whether a SettingKind.Choice setting can have several of its values at once, such as subtitles in\ntwo languages; its value is then those chosen, separated by commas, so no choice has a comma."
           },
           "shownWhen": {
             "oneOf": [

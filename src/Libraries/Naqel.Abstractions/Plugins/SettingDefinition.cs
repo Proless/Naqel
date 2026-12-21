@@ -26,6 +26,18 @@ public sealed record SettingDefinition(string Key, string Title, SettingKind Kin
     public IReadOnlyDictionary<string, string> ChoiceTitles { get; init; } = new Dictionary<string, string>();
 
     /// <summary>
+    /// What there is to say about some of a <see cref="SettingKind.Choice"/> setting's values, by value, such as a
+    /// quality's size: the UIs show each fact's value after the choice's name, as they show values of its kind.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<EngineFact>> ChoiceFacts { get; init; } = new Dictionary<string, IReadOnlyList<EngineFact>>();
+
+    /// <summary>
+    /// Whether a <see cref="SettingKind.Choice"/> setting can have several of its values at once, such as subtitles in
+    /// two languages; its value is then those chosen, separated by commas, so no choice has a comma.
+    /// </summary>
+    public bool Multiple { get; init; }
+
+    /// <summary>
     /// When it applies, or <c>null</c> for always: the UIs show it only then, and Naqel keeps its value, and asks for
     /// one where it's <see cref="Required"/>, only then. Only for the settings of a kind of entry or of storage, which
     /// are set at once.

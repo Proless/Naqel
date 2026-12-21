@@ -14,6 +14,7 @@ import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
 import { factTitle, factValue } from '../../lib/facts'
 import { translatePluginMessage, translateSetting } from '../../i18n/plugins'
+import { chosenOf } from '../../lib/settings'
 
 // A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
 const open = defineModel<boolean>('open', { default: false })
@@ -53,7 +54,7 @@ const chosenSettings = computed(() => {
     const definition = engine?.jobSettings.find((each) => each.key === key)
     if (!definition) return { key, title: key, value }
     const translated = translateSetting(definition, engine!.pluginId, 'jobSettings')
-    const shown = definition.kind === 'Boolean' ? t(value === 'true' ? 'transfers.adding.on' : 'transfers.adding.off') : (translated.choiceTitles?.[value] ?? value)
+    const shown = definition.kind === 'Boolean' ? t(value === 'true' ? 'transfers.adding.on' : 'transfers.adding.off') : (definition.multiple ? chosenOf(value) : [value]).map((choice) => translated.choiceTitles?.[choice] ?? choice).join(', ')
     return { key, title: translated.title, value: shown }
   })
 })

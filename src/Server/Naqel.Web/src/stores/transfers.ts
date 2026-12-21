@@ -10,10 +10,13 @@ import { activity, apply, counts, matches, outcome, type JobFilter, type WriteMo
  * replaced by id, so a row re-renders only when its own job changes.
  */
 /**
- * How transfers are added: what they do with a file that's there (the setting's unless given), the engine chosen for
- * them (the first that takes each link unless given), and each engine's own settings for them, by the engine's name.
+ * How transfers are added: what they do with a file that's there (the setting's unless given), and the engine chosen for
+ * them (the first that takes each link unless given).
  */
-export type AddOptions = { writeMode?: WriteMode; engine?: string; settings?: Record<string, Record<string, string>> }
+export type AddOptions = { writeMode?: WriteMode; engine?: string }
+
+/** A transfer's own settings for each engine that may run it, by the engine's name. */
+export type EngineSettings = Record<string, Record<string, string>>
 
 export const useTransfers = defineStore('transfers', () => {
   const byId = shallowReactive(new Map<string, JobInfo>())
@@ -41,30 +44,20 @@ export const useTransfers = defineStore('transfers', () => {
   }
 
   /**
-   * Adds each link as a job, to the destination or the default one, as the options say: on the engine chosen or the
-   * first that takes it, with each engine's own settings, doing with a file that's there what the write mode says, or
-   * the setting; says for each whether it was added, or why not.
+   * Adds each transfer, from what it reads to where it goes, as the options say, with its own settings where it has any;
+   * says for each whether it was added, or why not.
    */
-  async function add(links: string[], destination: string | null, options: AddOptions = {}): Promise<({ link: string } & Added)[]> {
-    const results: ({ link: string } & Added)[] = []
-    for (const link of links) {
-      results.push({ link, ...(await addOne(link, destination, options)) })
-    }
-    return results
-  }
-
-  /** Adds each transfer, from what it reads to where it goes; says for each whether it was added, or why not. */
-  async function addEach(transfers: { reference: string; destination: string }[], options: AddOptions = {}): Promise<({ reference: string } & Added)[]> {
+  async function addEach(transfers: { reference: string; destination: string; settings?: EngineSettings }[], options: AddOptions = {}): Promise<({ reference: string } & Added)[]> {
     const results: ({ reference: string } & Added)[] = []
-    for (const { reference, destination } of transfers) {
-      results.push({ reference, ...(await addOne(reference, destination, options)) })
+    for (const { reference, destination, settings } of transfers) {
+      results.push({ reference, ...(await addOne(reference, destination, settings, options)) })
     }
     return results
   }
 
   /** Nothing when it was added; otherwise why not, and the error's code, such as UnsupportedLink when no plugin handles it. */
   type Added = { error?: string; code?: NaqelErrorCode }
-  async function addOne(reference: string, destination: string | null, { writeMode, engine, settings }: AddOptions): Promise<Added> {
+  async function addOne(reference: string, destination: string, settings: EngineSettings | undefined, { writeMode, engine }: AddOptions): Promise<Added> {
     try {
       await api.POST('/api/v1/jobs', { body: { reference, destination, writeMode, engine, settings } })
       return {}
@@ -84,7 +77,6 @@ export const useTransfers = defineStore('transfers', () => {
     reset,
     take,
     get: (id: string) => byId.get(id),
-    add,
     addEach,
     pause: (id: string) => api.POST('/api/v1/jobs/{jobId}/pause', path(id)),
     resume: (id: string) => api.POST('/api/v1/jobs/{jobId}/resume', path(id)),
