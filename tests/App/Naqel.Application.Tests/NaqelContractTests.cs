@@ -264,6 +264,40 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_link_is_looked_at_by_the_engine_that_would_run_it_before_a_job_is_added()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        const string idle = "idle-naqel.testplugin";
+
+        var found = await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:clip")), Token);
+        Assert.Equal((idle, "clip", "image/png"), (found.Engine, found.Inspection!.Title, found.Inspection.ImageType));
+        Assert.Equal([1, 2, 3], found.Inspection.Image.ToArray());
+        Assert.Equal(EngineFact.NumberOf("length", "Length", FactKind.Duration, 90), Assert.Single(found.Inspection.Facts));
+        var pace = Assert.Single(found.Inspection.Settings);
+        Assert.Equal(["slow", "fast"], pace.Choices);
+        Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5), Assert.Single(pace.ChoiceFacts["slow"]));
+        Assert.Equal(["pace"], found.Inspection.RefreshOn);
+
+        // Again, with what's chosen so far, by the engine chosen for a link that isn't its own
+        var again = await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("https://example.test/page")) { Engine = idle, Settings = new Dictionary<string, string> { ["pace"] = "slow" } }, Token);
+        Assert.Equal((idle, "/page"), (again.Engine, again.Inspection!.Title));
+        Assert.Equal(["slow"], Assert.Single(again.Inspection.Settings).Choices);
+
+        // Naqel's own has nothing to say before a job runs
+        Assert.Equal(new InspectedLink("naqel", null), await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("location://downloads/file.iso")), Token));
+
+        // What can't be looked at says why, as adding it does
+        var gone = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:gone")), Token));
+        Assert.Equal((NaqelErrorCode.NotFound, "It's gone"), (gone.Code, gone.Message));
+        var unhandled = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("nothing:x")), Token));
+        Assert.Equal(NaqelErrorCode.UnsupportedLink, unhandled.Code);
+        Assert.Equal("jobs.noSuchEngine", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Engine = "nothing" }, Token)));
+        Assert.Equal("settings.unknown", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Settings = new Dictionary<string, string> { ["speed"] = "1" } }, Token)));
+        Assert.Empty(await naqel.Jobs.ListAsync(Token));
+    }
+
+    [Fact]
     public async Task Plugins_speak_the_language_naqels_settings_choose_from_when_it_starts_and_as_it_changes()
     {
         InstallTestPlugin();

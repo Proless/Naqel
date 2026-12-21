@@ -58,7 +58,8 @@ export function translatePlugin(pluginId: string | null | undefined, key: string
 export function translateSetting<
   T extends { key: string; title: string; description?: string | null; choices?: string[]; choiceTitles?: Record<string, string> },
 >(definition: T, pluginId: string | null | undefined, prefix: string): T {
-  const choices = definition.choices ?? []
+  // Also a name for a value it doesn't list, as a choice that depends on a link has none until it's looked at
+  const choices = [...new Set([...(definition.choices ?? []), ...Object.keys(definition.choiceTitles ?? {})])]
   return {
     ...definition,
     title: translatePlugin(pluginId, `${prefix}.${definition.key}.title`, definition.title),

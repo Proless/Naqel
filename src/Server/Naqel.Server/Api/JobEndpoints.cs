@@ -25,6 +25,9 @@ internal static class JobEndpoints
             return TypedResults.Created($"{context.Request.PathBase}/api/{NaqelServer.ApiVersion}/jobs/{Uri.EscapeDataString(job.Id)}", job);
         }).WithName("AddJob").WithSummary("Adds a job, which waits in the queue until it may start.");
 
+        jobs.MapPost("/inspect", (InspectLinkRequest request, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.InspectAsync(request, cancellationToken))
+            .WithName("InspectLink").WithSummary("Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it has.");
+
         jobs.MapPost("/{jobId}/pause", (string jobId, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Jobs.PauseAsync(jobId, cancellationToken)))
             .WithName("PauseJob").WithSummary("Pauses a job, so it continues where it stopped when resumed.");

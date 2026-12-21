@@ -1,6 +1,6 @@
 import type { components } from '../api/schema'
 import { currentLocale, joinParts } from '../i18n'
-import { bytes, rate } from './format'
+import { bytes, duration, rate } from './format'
 import { translatePlugin } from '../i18n/plugins'
 
 export type EngineFact = components['schemas']['EngineFact']
@@ -15,7 +15,7 @@ export function factTitle(fact: EngineFact, pluginId: string | null | undefined)
 }
 
 /**
- * A fact's value as everything of its kind reads: sizes and speeds in decimal units, ratios to two places, a
+ * A fact's value as everything of its kind reads: sizes and speeds in decimal units, ratios to two places, how long in hours, minutes and seconds, a
  * text translated by its plugin where it has a translation.
  */
 export function factValue(fact: EngineFact, pluginId?: string | null): string {
@@ -29,6 +29,8 @@ export function factValue(fact: EngineFact, pluginId?: string | null): string {
       return rate(number)
     case 'Ratio':
       return ratio().format(number)
+    case 'Duration':
+      return duration(number)
     default:
       return fact.text ? translatePlugin(pluginId, `facts.${fact.key}.values.${fact.text}`, fact.text) : ''
   }

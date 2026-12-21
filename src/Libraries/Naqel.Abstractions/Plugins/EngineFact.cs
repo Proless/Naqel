@@ -42,5 +42,8 @@ public enum FactKind
     Rate,
 
     /// <summary>A ratio, such as what was uploaded to what was downloaded.</summary>
-    Ratio
+    Ratio,
+
+    /// <summary>How long something is, in seconds, such as a video.</summary>
+    Duration
 }

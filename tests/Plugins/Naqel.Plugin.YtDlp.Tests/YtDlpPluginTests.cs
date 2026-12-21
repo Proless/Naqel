@@ -64,13 +64,13 @@ public sealed class YtDlpPluginTests : IDisposable
         var engine = Assert.Single(plugin.Registrations.Engines);
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
         Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
-        // A transfer's own: the quality, as the setting says unless it says another, and only the video linked unless the
-        // whole playlist
-        Assert.Equal([(YtDlpEngine.QualitySetting, SettingKind.Choice, (string?)null), (YtDlpEngine.PlaylistSetting, SettingKind.Boolean, "false")],
-            engine.JobSettings.Select(setting => (setting.Key, setting.Kind, setting.Default)));
+        // A transfer's own: those whose choices depend on the video have none here
+        Assert.Equal(["quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist"], engine.JobSettings.Select(setting => setting.Key));
+        Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles"],
+            engine.JobSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
         Assert.True(engine.CanHandle(new Uri("https://www.youtube.com/watch?v=abc")));
 
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages, Texts, ("version", []));
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages, Texts, ("version", []), ("duration", []), ("videos", []), ("channel", []));
     }
 
     [Fact]

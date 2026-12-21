@@ -28,6 +28,15 @@ public interface IJobOperations
     Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it
+    /// has, without adding a job.
+    /// </summary>
+    /// <returns>The engine, and what it found, if it has anything to say before a job runs</returns>
+    /// <exception cref="NaqelException">Nothing handles the link, or its engine can't read it
+    /// (<see cref="NaqelErrorCode.UnsupportedLink"/>, or as the engine says)</exception>
+    Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Pauses a job, so it continues where it stopped when resumed.
     /// </summary>
     Task PauseAsync(string jobId, CancellationToken cancellationToken = default);
@@ -52,6 +61,30 @@ public interface IJobOperations
     /// </summary>
     Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// A link to look at before a job is added for it.
+/// </summary>
+/// <param name="Reference">The link</param>
+public sealed record InspectLinkRequest(Uri Reference)
+{
+    /// <summary>
+    /// The name of the engine to look at it, as in <see cref="AddJobRequest.Engine"/>; <c>null</c> for the first engine
+    /// that handles it.
+    /// </summary>
+    public string? Engine { get; init; }
+
+    /// <summary>What's chosen for the job so far, by the keys of the engine's settings for a job; empty the first time.</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+/// What the engine that would run a job for a link found out about it.
+/// </summary>
+/// <param name="Engine">The engine's name (<see cref="EngineInfo.Name"/>)</param>
+/// <param name="Inspection">What it found, and the settings a job for the link can have, or <c>null</c> when it has nothing
+/// to say before the job runs: then <see cref="EngineInfo.JobSettings"/> are those it can have</param>
+public sealed record InspectedLink(string Engine, LinkInspection? Inspection);
 
 /// <summary>
 /// A job to add.

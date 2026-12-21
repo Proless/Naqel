@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { InspectedLinkState } from '../../composables/useLinkInspections'
+import { factsLine } from '../../lib/facts'
+import { shownDrafts, type SettingDraft } from '../../lib/settings'
+import { useEngines } from '../../stores/engines'
+import SettingField from '../settings/SettingField.vue'
+
+// A link in New as its engine sees it: what it is, such as a video's picture, title and length, and what the engine asks
+// for its transfer with, drawn as every setting is; that it's being looked at, or why it couldn't be
+const props = defineProps<{ state: InspectedLinkState }>()
+const emit = defineEmits<{ look: [] }>()
+const engines = useEngines()
+const { t } = useI18n()
+
+const inspection = computed(() => props.state.inspection)
+const pluginId = computed(() => (props.state.engine ? engines.pluginOf(props.state.engine) : null))
+const image = computed(() => (inspection.value?.image && inspection.value.imageType ? `data:${inspection.value.imageType};base64,${String(inspection.value.image)}` : null))
+const facts = computed(() => factsLine(inspection.value?.facts, pluginId.value))
+const fields = computed(() => shownDrafts(props.state.drafts))
+
+function choose(draft: SettingDraft, value: string): void {
+  if (draft.value === value) return
+  draft.value = value
+  // One that changes what the link is, such as the whole playlist
+  if (inspection.value?.refreshOn.includes(draft.definition.key)) emit('look')
+}
+</script>
+
+<template>
+  <article class="link-card" :data-link="state.link" :aria-label="inspection?.title ?? state.link" :aria-busy="state.looking">
+    <header class="link-card__header">
+      <img v-if="image" :src="image" alt="" class="link-card__image" />
+      <div class="link-card__what">
+        <p v-if="inspection?.title" class="link-card__title" dir="auto">{{ inspection.title }}</p>
+        <p v-else class="link-card__link numeric" dir="ltr">{{ state.link }}</p>
+        <p v-if="facts" class="link-card__facts">{{ facts }}</p>
+        <p v-if="state.slow" class="link-card__facts link-card__looking" role="status">
+          <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />{{ t('transfers.adding.inspecting') }}
+        </p>
+      </div>
+      <UBadge v-if="state.engine" color="neutral" variant="soft" class="link-card__engine">{{ engines.titleOf(state.engine) }}</UBadge>
+    </header>
+    <div v-if="state.error" class="link-card__error">
+      <p role="alert">{{ state.error }}</p>
+      <AppButton kind="link" class="p-0" @click="emit('look')">{{ t('common.tryAgain') }}</AppButton>
+    </div>
+    <div v-if="fields.length > 0" class="link-card__fields">
+      <SettingField
+        v-for="draft in fields"
+        :key="draft.definition.key"
+        :model-value="draft.value"
+        :draft="draft"
+        :data-setting="draft.definition.key"
+        @update:model-value="choose(draft, $event)"
+      />
+    </div>
+  </article>
+</template>
+
+<style scoped>
+.link-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.link-card__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.link-card__image {
+  flex: none;
+  width: var(--thumbnail-width);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+.link-card__what {
+  flex: 1;
+  min-width: 0;
+}
+.link-card__title {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.link-card__link {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.link-card__facts {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+.link-card__looking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.link-card__engine {
+  flex: none;
+}
+.link-card__error {
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.link-card__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+</style>

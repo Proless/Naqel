@@ -128,6 +128,9 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await found.getByRole('button', { name: /^Install / }).click()
     await expect(toast(page, 'installed')).toBeVisible()
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
+    // The toast lies over Done, and stays while the pointer is on it
+    await page.locator('li', { has: toast(page, 'installed') }).getByRole('button', { name: 'Close', includeHidden: true }).click()
+    await expect(toast(page, 'installed')).toHaveCount(0)
     await adding.getByRole('button', { name: 'Done' }).click()
     await expect(row.getByRole('switch', { name: 'Enable HTTP' })).toBeChecked()
     await expect(row.getByRole('link', { name: 'Settings' })).toBeVisible()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changesOf, draftOf, savedDraft, isChanged, isShown, resultOf, settingError, shownDrafts, typedValues, valuesOf, type SettingDefinition } from './settings'
+import { changesOf, choicesOf, draftOf, savedDraft, isChanged, isShown, resultOf, settingError, shownDrafts, typedValues, valuesOf, type SettingDefinition } from './settings'
 
 const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
   key: 'key',
@@ -9,6 +9,8 @@ const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefini
   default: null,
   choices: [],
   choiceTitles: {},
+  choiceFacts: {},
+  multiple: false,
   shownWhen: null,
   required: false,
   multiline: false,
@@ -126,5 +128,24 @@ describe('a plugin\'s settings being saved or tried', () => {
     typed[3]!.value = ''
     typed[2]!.value = 'new'
     expect(typedValues(typed)).toEqual({ url: 'https://ntfy.sh/a', ratio: '2', title: '', token: 'new' })
+  })
+})
+
+describe('a choice', () => {
+  const size = (number: number) => ({ key: 'size', title: 'Size', kind: 'Bytes' as const, number, text: null })
+
+  it("shows each value by its name, with what there is to say about it", () => {
+    const quality = definition('Choice', { choices: ['best', '1080p'], choiceTitles: { best: 'Best' }, choiceFacts: { '1080p': [{ key: 'fps', title: 'Frame rate', kind: 'Text', number: null, text: '60 fps' }, size(5e6)] } })
+    expect(choicesOf(quality)).toEqual([
+      { value: 'best', label: 'Best' },
+      { value: '1080p', label: '1080p · 60 fps · 5 MB' },
+    ])
+  })
+
+  it('can have several of its values where it says so, each one of its choices', () => {
+    const several = definition('Choice', { choices: ['de', 'en'], multiple: true })
+    expect(settingError(draftOf(several, 'de,en'))).toBeNull()
+    expect(settingError(draftOf(several, 'de,fr'))).not.toBeNull()
+    expect(settingError(draftOf({ ...several, multiple: false }, 'de,en'))).not.toBeNull()
   })
 })

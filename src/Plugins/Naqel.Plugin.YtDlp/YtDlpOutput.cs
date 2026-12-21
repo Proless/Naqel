@@ -27,12 +27,13 @@ public sealed class YtDlpOutput
     private double _rate;
     private readonly List<string> _files = [];
     private string? _error;
+    private bool _inPlaylist;
 
     /// <summary>yt-dlp's arguments that print these lines, the progress twice a second at most.</summary>
     public static IReadOnlyList<string> Arguments { get; } =
     [
         "--newline", "--progress", "--progress-delta", "0.5", "--no-simulate",
-        "--print", "video:" + VideoPrefix + "%(filesize,filesize_approx)s %(playlist_count|0)s %(title)s",
+        "--print", "video:" + VideoPrefix + "%(filesize,filesize_approx)s %(playlist_count,n_entries|0)s %(title)s",
         "--progress-template", "download:" + ProgressPrefix + "%(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s",
         "--print", "after_move:" + FilePrefix + "%(filepath)s"
     ];
@@ -82,6 +83,18 @@ public sealed class YtDlpOutput
         }
     }
 
+    /// <summary>Whether it downloads a playlist, as far as it said.</summary>
+    public bool IsPlaylist
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _count > 0 || _videos.Count > 1;
+            }
+        }
+    }
+
     /// <summary>How fast it downloads now, in bytes per second.</summary>
     public double Rate
     {
@@ -114,6 +127,21 @@ public sealed class YtDlpOutput
             lock (_lock)
             {
                 return [.. _files];
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether yt-dlp said the link names a playlist besides a video in it, which it does when it's run with <c>-v</c>,
+    /// whichever of them it was told to take.
+    /// </summary>
+    public bool InPlaylist
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _inPlaylist;
             }
         }
     }
@@ -174,7 +202,7 @@ public sealed class YtDlpOutput
         }
     }
 
-    /// <summary>Takes in a line of yt-dlp's errors, keeping the last error.</summary>
+    /// <summary>Takes in a line of yt-dlp's errors, keeping the last error, and whether the link is in a playlist.</summary>
     public void TakeError(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -183,6 +211,15 @@ public sealed class YtDlpOutput
             lock (_lock)
             {
                 _error = line["ERROR:".Length..].Trim();
+            }
+        }
+        // "Downloading just the video … because of --no-playlist", or "Downloading playlist … - add --no-playlist to
+        // download just the video …"; the arguments it repeats aren't it saying so
+        else if (!line.StartsWith("[debug]", StringComparison.Ordinal) && line.Contains("--no-playlist", StringComparison.Ordinal))
+        {
+            lock (_lock)
+            {
+                _inPlaylist = true;
             }
         }
     }

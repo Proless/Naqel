@@ -1,0 +1,134 @@
+import { computed, onScopeDispose, reactive, watch, type Ref } from 'vue'
+import { api, dataOf } from '../api/client'
+import { pluginMessages } from '../i18n/plugins'
+import { inspectionDrafts, inspectionValues, type LinkInspection } from '../lib/inspections'
+import type { SettingDraft } from '../lib/settings'
+import { useEngines } from '../stores/engines'
+
+/** A link in New, as its engine sees it: looked at, found, or why not. */
+export interface InspectedLinkState {
+  link: string
+  looking: boolean
+  /** Whether looking takes long enough to say so; most links are answered at once. */
+  slow: boolean
+  /** The engine that takes it, once it's known. */
+  engine: string | null
+  inspection: LinkInspection | null
+  drafts: SettingDraft[]
+  error: string | null
+}
+
+// Not at each key, and as many at once as an engine looks at; a hundred links pasted take their turns
+const TYPING_MS = 500
+const SLOW_MS = 300
+const AT_ONCE = 3
+
+/**
+ * Has the engines look at the links in New as they're typed, each once: the engine chosen, or the one that takes each.
+ * Looking stops for a link that's gone, and for all of them once New closes or another engine is chosen.
+ */
+export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | undefined>, active: Ref<boolean>) {
+  const engines = useEngines()
+  const byLink = reactive(new Map<string, InspectedLinkState>())
+  const running = new Map<string, AbortController>()
+  let waiting: { link: string; stop: AbortController }[] = []
+  let atWork = 0
+  let typing: ReturnType<typeof setTimeout> | undefined
+
+  function forget(link: string): void {
+    running.get(link)?.abort()
+    running.delete(link)
+    byLink.delete(link)
+  }
+
+  function look(link: string): void {
+    const state = byLink.get(link)
+    if (!state) return
+    running.get(link)?.abort()
+    const stop = new AbortController()
+    running.set(link, stop)
+    state.looking = true
+    state.slow = false
+    state.error = null
+    setTimeout(() => {
+      if (state.looking && running.get(link) === stop) state.slow = true
+    }, SLOW_MS)
+    waiting.push({ link, stop })
+    work()
+  }
+
+  function work(): void {
+    waiting = waiting.filter((next) => !next.stop.signal.aborted)
+    while (atWork < AT_ONCE && waiting.length > 0) {
+      const { link, stop } = waiting.shift()!
+      atWork++
+      void inspect(link, stop).finally(() => {
+        atWork--
+        work()
+      })
+    }
+  }
+
+  // The fields for a link, in its plugin's words, keeping what was chosen
+  function draft(state: InspectedLinkState): void {
+    const by = engines.all.find((each) => each.name === state.engine)
+    state.drafts = inspectionDrafts(state.inspection?.settings ?? by?.jobSettings ?? [], by?.pluginId ?? null, state.drafts)
+  }
+
+  async function inspect(link: string, stop: AbortController): Promise<void> {
+    const state = byLink.get(link)
+    if (!state) return
+    try {
+      const found = dataOf(
+        await api.POST('/api/v1/jobs/inspect', { body: { reference: link, engine: engine.value, settings: inspectionValues(state.drafts) }, signal: stop.signal }),
+      )
+      if (stop.signal.aborted) return
+      state.engine = found.engine
+      state.inspection = found.inspection
+      draft(state)
+    } catch (failure) {
+      if (stop.signal.aborted) return
+      state.error = failure instanceof Error ? failure.message : String(failure)
+    }
+    state.looking = false
+    state.slow = false
+  }
+
+  function sync(): void {
+    for (const link of links.value) {
+      if (byLink.has(link)) continue
+      byLink.set(link, { link, looking: true, slow: false, engine: null, inspection: null, drafts: [], error: null })
+      look(link)
+    }
+  }
+
+  // New can open with links before the engines and the plugins' translations are here, and the language can change
+  watch([pluginMessages, () => engines.all.map((each) => each.name).join()], () => [...byLink.values()].filter((state) => state.engine).forEach(draft))
+  watch([active, engine], () => [...byLink.keys()].forEach(forget))
+  watch([links, engine, active], () => {
+    clearTimeout(typing)
+    const now = active.value ? links.value : []
+    ;[...byLink.keys()].filter((link) => !now.includes(link)).forEach(forget)
+    if (now.some((link) => !byLink.has(link))) typing = setTimeout(sync, TYPING_MS)
+  }, { immediate: true })
+  onScopeDispose(() => {
+    clearTimeout(typing)
+    ;[...byLink.keys()].forEach(forget)
+  })
+
+  return {
+    /** The links there's something to show of, in their order: what was found, what to choose, why not, or that it takes a while */
+    shown: computed(() => links.value.flatMap((link) => {
+      const state = byLink.get(link)
+      return state && (state.inspection || state.drafts.length > 0 || state.error || state.slow) ? [state] : []
+    })),
+    /** Has a link looked at again, with what's chosen for it now */
+    look,
+    /** What a link's transfer is added with, by its engine */
+    settingsOf: (link: string): Record<string, Record<string, string>> | undefined => {
+      const state = byLink.get(link)
+      const values = state ? inspectionValues(state.drafts) : {}
+      return state?.engine && Object.keys(values).length > 0 ? { [state.engine]: values } : undefined
+    },
+  }
+}

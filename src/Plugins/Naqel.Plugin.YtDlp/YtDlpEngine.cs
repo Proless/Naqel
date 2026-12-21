@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Text;
+using System.Text.Json;
 using Naqel.Plugins;
 
 namespace Naqel.Plugin.YtDlp;
@@ -24,6 +26,30 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <summary>The key of a job's choice to download a link's whole playlist, among its settings.</summary>
     public const string PlaylistSetting = "playlist";
 
+    /// <summary>The key of the format a job takes the picture from, where its quality is picked by hand.</summary>
+    public const string VideoFormatSetting = "videoFormat";
+
+    /// <summary>The key of the format a job takes the sound from.</summary>
+    public const string AudioFormatSetting = "audioFormat";
+
+    /// <summary>The key of the kind of file a job saves a video as.</summary>
+    public const string ContainerSetting = "container";
+
+    /// <summary>The key of the kind of file a job saves the sound alone as.</summary>
+    public const string AudioFileSetting = "audioFile";
+
+    /// <summary>The key of the languages of the subtitles a job puts into the video's file.</summary>
+    public const string SubtitlesSetting = "subtitles";
+
+    // A site may never answer, and a picture is only a picture
+    private static readonly TimeSpan DescribeTimeout = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan ThumbnailTimeout = TimeSpan.FromSeconds(10);
+    private const int MaxThumbnail = 2_000_000;
+
+    // Each look at a link is a process of its own
+    private readonly SemaphoreSlim _inspecting = new(3);
+    private readonly CancellationTokenSource _stopping = new();
+    private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
     private readonly Func<string, string?> _setting;
     private IEngineHost? _host;
@@ -35,13 +61,16 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <param name="tools">The programs, which the engine disposes of with itself</param>
     /// <param name="runner">What runs them</param>
     /// <param name="directory">The folder it downloads into, a folder for each job</param>
-    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory)
+    /// <param name="http">Gets a video's thumbnail</param>
+    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory, HttpClient http)
     {
+        ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(setting);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentException.ThrowIfNullOrEmpty(directory);
         _setting = setting;
+        _http = http;
         Tools = tools;
         Runner = runner;
         Directory = directory;
@@ -57,17 +86,33 @@ public sealed class YtDlpEngine : ITransferEngine
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, DeleteData = true, AnyLink = true };
 
     /// <inheritdoc />
+    /// <remarks>Which qualities, formats and subtitles there are to choose from depends on the video (<see cref="InspectAsync"/>).</remarks>
     public IReadOnlyList<SettingDefinition> JobSettings { get; } =
     [
-        new(QualitySetting, "Quality", SettingKind.Choice)
+        new(QualitySetting, "Quality", SettingKind.Choice) { ChoiceTitles = VideoQuality.OwnChoiceTitles },
+        new(VideoFormatSetting, "Video format", SettingKind.Choice),
+        new(AudioFormatSetting, "Audio format", SettingKind.Choice),
+        new(ContainerSetting, "Save as", SettingKind.Choice)
         {
-            Description = "Which of the video's formats to download",
-            Choices = VideoQuality.Choices,
-            ChoiceTitles = VideoQuality.ChoiceTitles
+            Description = "Changing the kind of file keeps the picture and the sound as they are.",
+            Default = DownloadChoices.AnyContainer,
+            Choices = DownloadChoices.Containers,
+            ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.AnyContainer] = "As it comes" }
+        },
+        new(AudioFileSetting, "Save audio as", SettingKind.Choice)
+        {
+            Default = DownloadChoices.OriginalAudio,
+            Choices = DownloadChoices.AudioFiles,
+            ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.OriginalAudio] = "As it comes" }
+        },
+        new(SubtitlesSetting, "Subtitles", SettingKind.Choice)
+        {
+            Description = "Put into the video's file, to turn on in the player.",
+            Multiple = true
         },
         new(PlaylistSetting, "Whole playlist", SettingKind.Boolean)
         {
-            Description = "A link to a playlist, or to a video in one, downloads every video in it, into a folder of the playlist's name",
+            Description = "Downloads every video of the playlist the link is in, into a folder of the playlist's name",
             Default = "false"
         }
     ];
@@ -98,6 +143,29 @@ public sealed class YtDlpEngine : ITransferEngine
         && YtDlpPlugin.SitesOf(_setting(YtDlpPlugin.SitesSetting) ?? string.Join('\n', YtDlpPlugin.DefaultSites)).Any(site =>
             reference.IdnHost.Equals(site, StringComparison.OrdinalIgnoreCase)
             || reference.IdnHost.EndsWith("." + site, StringComparison.OrdinalIgnoreCase));
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// yt-dlp describes the video, or the playlist it's in where <see cref="PlaylistSetting"/> says so; the first time, it
+    /// gets the programs too, and goes on with that when the caller stops waiting.
+    /// </remarks>
+    public async Task<LinkInspection?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(settings);
+        await Tools.EnsureAsync(KeepUpToDate, _stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
+        var description = await DescribeAsync(reference, IsWholePlaylist(settings), cancellationToken).ConfigureAwait(false);
+        var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
+        return new LinkInspection
+        {
+            Title = description.Title,
+            Image = image,
+            ImageType = type,
+            Facts = description.Facts,
+            Settings = description.SettingsFrom(JobSettings, Quality),
+            RefreshOn = description.InPlaylist ? [PlaylistSetting] : []
+        };
+    }
 
     /// <inheritdoc />
     public string? CannotSaveTo(Uri destination) =>
@@ -144,7 +212,91 @@ public sealed class YtDlpEngine : ITransferEngine
             job.Dispose();
         }
         _jobs.Clear();
+        // After the jobs, which stop on their own terms: getting the programs, and looks at links
+        await _stopping.CancelAsync().ConfigureAwait(false);
         Tools.Dispose();
+    }
+
+    /// <summary>Whether a job's settings say to take the whole playlist its link is in.</summary>
+    internal static bool IsWholePlaylist(IReadOnlyDictionary<string, string> settings) =>
+        bool.TryParse(settings.GetValueOrDefault(PlaylistSetting), out var whole) && whole;
+
+    /// <summary>The arguments every run has: the programs, without the user's own yt-dlp configuration.</summary>
+    internal IEnumerable<string> CommonArguments(bool wholePlaylist) =>
+    [
+        "--ignore-config", wholePlaylist ? "--yes-playlist" : "--no-playlist",
+        "--js-runtimes", "deno:" + Tools.Deno,
+        "--ffmpeg-location", Tools.Ffmpeg
+    ];
+
+    /// <summary>Has yt-dlp describe a link: a video, or a playlist by its first video.</summary>
+    /// <exception cref="TransferException">yt-dlp can't read it, saying why</exception>
+    internal async Task<VideoDescription> DescribeAsync(Uri reference, bool wholePlaylist, CancellationToken cancellationToken)
+    {
+        await _inspecting.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
+            timeout.CancelAfter(DescribeTimeout);
+            var json = new StringBuilder();
+            var output = new YtDlpOutput();
+            // With -v it also says whether a video is in a playlist the link names
+            var exit = await Runner.RunAsync(Tools.YtDlp, [.. CommonArguments(wholePlaylist), "-v", "--playlist-items", "1", "--dump-single-json", "--", reference.AbsoluteUri],
+                line => json.AppendLine(line), output.TakeError, timeout.Token).ConfigureAwait(false);
+            if (exit != 0)
+            {
+                throw output.Failure(exit);
+            }
+            using var described = JsonDocument.Parse(json.ToString());
+            return new VideoDescription(described.RootElement, output.InPlaylist);
+        }
+        catch (JsonException ex)
+        {
+            throw new TransferException("yt-dlp didn't say what's there", TransferErrorKind.Protocol, side: TransferSide.Engine, innerException: ex);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TransferException("The site took too long to answer", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Source, innerException: ex);
+        }
+        finally
+        {
+            _inspecting.Release();
+        }
+    }
+
+    // Naqel gets the picture, not the browser, which asks nothing of other hosts; without one the rest is still there
+    private async Task<(ReadOnlyMemory<byte> Image, string? Type)> ThumbnailAsync(Uri address, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ThumbnailTimeout);
+        try
+        {
+            using var response = await _http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType is not { } type || !type.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                return default;
+            }
+            using var image = new MemoryStream();
+            var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            await using (stream.ConfigureAwait(false))
+            {
+                var buffer = new byte[81920];
+                int read;
+                while ((read = await stream.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
+                {
+                    if (image.Length + read > MaxThumbnail)
+                    {
+                        return default;
+                    }
+                    image.Write(buffer, 0, read);
+                }
+            }
+            return (image.ToArray(), type);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return default;
+        }
     }
 
     internal void Forget(YtDlpJob job) => _jobs.TryRemove(job.Id, out _);

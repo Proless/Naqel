@@ -278,7 +278,8 @@
       "asSetting": "As in the settings",
       "on": "On",
       "off": "Off",
-      "engineOwnLinks": "It takes only the links it knows; the others aren't added, saying why."
+      "engineOwnLinks": "It takes only the links it knows; the others aren't added, saying why.",
+      "inspecting": "Looking at the link…"
     },
     "toolbar": {
       "selectedTransfers": "Selected transfers",
@@ -517,7 +518,9 @@
     "find": "Find a plugin"
   },
   "settingField": {
-    "kept": "Saved. Type to replace."
+    "kept": "Saved. Type to replace.",
+    "none": "None",
+    "search": "Search"
   },
   "accounts": {
     "count": "{count, plural, one {# account} other {# accounts}}",

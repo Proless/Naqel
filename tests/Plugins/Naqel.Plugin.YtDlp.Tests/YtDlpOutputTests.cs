@@ -1,4 +1,3 @@
-using System.Text.Json;
 
 namespace Naqel.Plugin.YtDlp.Tests;
 
@@ -95,37 +94,17 @@ public sealed class YtDlpOutputTests
     }
 
     [Theory]
-    [InlineData("best", "bv*+ba/b")]
-    [InlineData("1080", "bv*[height<=1080]+ba/b[height<=1080]/wv*+ba/w")]
-    [InlineData("360", "bv*[height<=360]+ba/b[height<=360]/wv*+ba/w")]
-    [InlineData("audio", "ba/b")]
-    public void Each_quality_is_a_format_selection(string quality, string format)
+    [InlineData("[youtube:tab] Downloading just the video abc because of --no-playlist", true)]
+    [InlineData("[youtube:tab] Downloading playlist PL1 - add --no-playlist to download just the video abc", true)]
+    [InlineData("[debug] Command-line config: ['--no-playlist', '-v']", false)]
+    [InlineData("WARNING: [youtube] something else", false)]
+    public void It_says_whether_the_link_names_a_playlist_too(string line, bool inPlaylist)
     {
-        Assert.Equal(format, VideoQuality.FormatOf(quality));
-    }
+        var output = new YtDlpOutput();
 
-    [Fact]
-    public void Asking_isnt_a_format_selection()
-    {
-        Assert.Throws<ArgumentException>(() => VideoQuality.FormatOf(VideoQuality.Ask));
-    }
+        output.TakeError(line);
 
-    [Fact]
-    public void A_video_is_asked_about_with_the_heights_it_has_highest_first()
-    {
-        using var video = JsonDocument.Parse("""
-            {"formats": [
-              {"vcodec": "none", "acodec": "opus", "height": null},
-              {"vcodec": "avc1", "height": 360}, {"vcodec": "vp9", "height": 1080}, {"vcodec": "avc1", "height": 1080},
-              {"height": 720}, {"vcodec": "none", "height": 144}
-            ]}
-            """);
-
-        var choices = VideoQuality.ChoicesFor(video.RootElement);
-
-        Assert.Equal(["best", "1080", "720", "360", "audio"], choices);
-        Assert.Equal(["Best", "1080p", "720p", "360p", "Audio only"], choices.Select(VideoQuality.TitleOf));
-        Assert.Equal(["best", "audio"], VideoQuality.ChoicesFor(JsonDocument.Parse("{}").RootElement));
+        Assert.Equal((inPlaylist, (string?)null), (output.InPlaylist, output.Error));
     }
 
     [Theory]

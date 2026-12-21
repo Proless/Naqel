@@ -15,6 +15,9 @@ internal sealed class JobOperations(ServerApi api) : IJobOperations
     public Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default) =>
         api.SendAsync<JobInfo>(HttpMethod.Post, "jobs", request, cancellationToken);
 
+    public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<InspectedLink>(HttpMethod.Post, "jobs/inspect", request, cancellationToken);
+
     public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Post, $"jobs/{Segment(jobId)}/pause", cancellationToken);
 

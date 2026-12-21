@@ -33,7 +33,8 @@ public static class SettingValues
 
     /// <summary>
     /// Whether <paramref name="value"/> is one a setting of its kind can have: a number for a number, <c>true</c> or
-    /// <c>false</c>, one of the choices; any text for text and secrets.
+    /// <c>false</c>, one of the choices, or each of several one of them where it can have several; any text for text and
+    /// secrets, and for a choice that doesn't say its choices, as they depend on a link.
     /// </summary>
     public static bool Fits(SettingDefinition definition, string value)
     {
@@ -43,7 +44,8 @@ public static class SettingValues
         {
             SettingKind.Number => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _),
             SettingKind.Boolean => value is "true" or "false",
-            SettingKind.Choice => definition.Choices.Contains(value),
+            SettingKind.Choice => definition.Choices.Count == 0
+                || (definition.Multiple ? value.Split(',', StringSplitOptions.RemoveEmptyEntries).All(definition.Choices.Contains) : definition.Choices.Contains(value)),
             _ => true
         };
     }
