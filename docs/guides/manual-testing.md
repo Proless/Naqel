@@ -85,6 +85,7 @@ Links to try with:
 | Do | Expect |
 |---|---|
 | Add a magnet link with *New* | It's a BitTorrent transfer, in *Transfers* with the others: the torrent's facts in its row (seeds, peers, ratio) and all of them in its details, with engine *BitTorrent*; BitTorrent's row in *Plugins* shows its port and DHT nodes |
+| Paste a magnet link of a torrent of several files, such as a distribution's set of images or an album under a free licence, in *New* | After a few seconds its card shows its name, size and files in their folders, all selected; leave some out, and the size follows. Added, only those download, the transfer's size and its files are theirs, and it seeds and completes once they're done. A magnet link no peer answers for says its files aren't known yet |
 | Wait for it to finish | It seeds until it has uploaded as much as it downloaded, then completes; for a quicker test set *Seeding ratio* to 0 in *Settings* › *Plugins* › *BitTorrent* |
 | Add the distribution's `.torrent` link (over HTTP) | The `.torrent` file downloads on *Direct*, then a torrent starts on *BitTorrent*; the download's details say *Continued as* the torrent, and the torrent's *Continues* the download; the `.torrent` file stays |
 | Turn off *Open downloaded torrent files* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
@@ -101,6 +102,7 @@ Links to try with:
 | Paste several links at once, a video's, a file's and a video's that's private or gone | A card for each video, the one that can't be read saying why with *Try again*, and none for the file. All of them can be added |
 | Paste a link to a page of a site not in *Domains*, such as a news article with a video, choose the engine *yt-dlp* and *Quality* › *Audio only* | The card shows only once *yt-dlp* is chosen. It saves the sound only; its details show *Quality: Audio only*. With *Automatic* the same link goes to *Direct*, which downloads the page; with *BitTorrent* it isn't added, saying BitTorrent doesn't take it |
 | Paste a link to a YouTube video in a short playlist (`https://www.youtube.com/watch?v=…&list=…`), and turn on *Whole playlist* on its card | The card becomes the playlist's, with how many videos it has. Every video downloads in one transfer, each listed in its details, into a folder of the playlist's name; removing it with its files deletes the folder |
+| On the playlist's card, leave some of its *Videos* out | Only those chosen download, into the playlist's folder |
 | Download a video into a WebDAV or SFTP location | It's saved there; downloading it again keeps both, as `name (1).ext` |
 | Pause a video halfway and resume it; remove a completed one with *Also delete* | It continues where it was; the file goes, after a restart too |
 | Press *Update yt-dlp* in yt-dlp's settings | It says the version that's ready |

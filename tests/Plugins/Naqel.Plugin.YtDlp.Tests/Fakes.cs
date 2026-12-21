@@ -97,6 +97,13 @@ internal sealed class FakeYtDlp : IToolRunner
         // The playlist where it's asked for, or where the link is one rather than a video in one
         var isPlaylist = arguments[^1].Contains("/playlist", StringComparison.Ordinal);
         var whole = Playlist != null && (isPlaylist || arguments.Contains("--yes-playlist"));
+        if (arguments.Contains("--flat-playlist"))
+        {
+            // Every video, with no formats
+            var entries = string.Join(", ", (Playlist ?? []).Select((title, i) => $"{{\"id\": \"v{i.ToString(CultureInfo.InvariantCulture)}\", \"title\": \"{title}\", \"duration\": {(61 + i).ToString(CultureInfo.InvariantCulture)}}}"));
+            output($"{{\"title\": \"{PlaylistTitle}\", \"entries\": [{entries}]}}");
+            return 0;
+        }
         if (arguments.Contains("--dump-single-json"))
         {
             // It repeats its arguments, and says which of the two it takes where the link names both
@@ -125,8 +132,16 @@ internal sealed class FakeYtDlp : IToolRunner
             var template = ValueOf(arguments, "-o");
             Assert.StartsWith("%(playlist_title,playlist_id|.)s/", template, StringComparison.Ordinal);
             Directory.CreateDirectory(Path.Combine(folder, PlaylistTitle));
+            // Those asked for, by their places in it from 1
+            var places = arguments.Contains("--playlist-items")
+                ? ValueOf(arguments, "--playlist-items").Split(',').Select(place => int.Parse(place, CultureInfo.InvariantCulture) - 1).ToHashSet()
+                : [.. Enumerable.Range(0, Playlist!.Count)];
             for (var i = 0; i < Playlist!.Count; i++)
             {
+                if (!places.Contains(i))
+                {
+                    continue;
+                }
                 var path = Path.Combine(folder, PlaylistTitle, $"{Playlist[i]} [v{i.ToString(CultureInfo.InvariantCulture)}].{extension}");
                 output($"[naqel-video] {Content.Length} {Playlist.Count} {Playlist[i]}");
                 output($"[naqel-progress] 1024 {Content.Length} NA NA");

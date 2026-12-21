@@ -24,6 +24,9 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// <summary>How often running torrents report their progress.</summary>
     public static readonly TimeSpan ReportInterval = TimeSpan.FromSeconds(1);
 
+    // The metadata of the magnet links looked at most lately, kept to add them with, by info hash
+    private const int MostMetadataKept = 16;
+
     private readonly BitTorrentOptions _options;
     private readonly string _directory;
     private readonly ConcurrentDictionary<string, TorrentJob> _jobs = new(StringComparer.Ordinal);
@@ -31,6 +34,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     private ClientEngine? _engine;
     private IEngineHost? _host;
     private Task? _reporting;
+    private readonly ConcurrentDictionary<string, Lazy<Task<byte[]?>>> _metadata = new(StringComparer.Ordinal);
 
     /// <summary>
     /// An engine that keeps its state in <paramref name="directory"/>.
@@ -74,6 +78,10 @@ public sealed class BitTorrentEngine : ITransferEngine
         }
     }
 
+    /// <inheritdoc />
+    /// <remarks>The files of a torrent to download (<see cref="InspectAsync"/> offers them), all of them where none is chosen.</remarks>
+    public IReadOnlyList<SettingDefinition> JobSettings { get; } = [new(TorrentFiles.Setting, "Files", SettingKind.Choice) { Multiple = true }];
+
     /// <summary>The options it runs with.</summary>
     public BitTorrentOptions Options => _options;
 
@@ -92,6 +100,43 @@ public sealed class BitTorrentEngine : ITransferEngine
         _host?.LocalPath(destination) == null
             ? "BitTorrent saves only into folder locations, or a folder of this computer in the desktop app, as it reads and writes its files at random"
             : null;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A torrent's name, size and files, to choose those to download; a magnet link's once a peer has sent what the
+    /// torrent holds, kept to add it with, or else what the link says, with a notice that all of it will be downloaded.
+    /// </remarks>
+    public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (!IsMagnet(reference))
+        {
+            return TorrentFiles.ViewOf((await LoadAsync(reference, cancellationToken).ConfigureAwait(false)).Torrent, JobSettings);
+        }
+        var magnet = MagnetOf(reference);
+        // One that's a transfer already says what it holds, but can't be added again
+        if (_jobs.TryGetValue(IdOf(magnet), out var job) && job.Manager.Torrent is { } torrent)
+        {
+            return TorrentFiles.ViewOf(torrent, JobSettings);
+        }
+        if (await MetadataAsync(magnet).WaitAsync(cancellationToken).ConfigureAwait(false) is { } metadata)
+        {
+            return TorrentFiles.ViewOf(Torrent.Load(metadata), JobSettings);
+        }
+        return new PluginView
+        {
+            Title = magnet.Name,
+            Facts = magnet.Size is long size ? [EngineFact.NumberOf("size", "Size", FactKind.Bytes, size)] : [],
+            Blocks =
+            [
+                new NoticeBlock(NoticeTone.Warning, "Its files aren't known yet")
+                {
+                    Text = "No peer sent what the torrent holds in time. Added, it downloads all of its files.",
+                    Key = "notices.noMetadata"
+                }
+            ]
+        };
+    }
 
     /// <inheritdoc />
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)
@@ -122,20 +167,27 @@ public sealed class BitTorrentEngine : ITransferEngine
         ArgumentNullException.ThrowIfNull(request);
         var savePath = SavePathOf(request);
         TorrentManager manager;
-        if (IsMagnet(request.Reference))
+        // A magnet link looked at is added with what a peer sent, as a torrent file is
+        var magnet = IsMagnet(request.Reference) ? MagnetOf(request.Reference) : null;
+        var known = magnet != null && _metadata.TryRemove(IdOf(magnet), out var fetched) && fetched.IsValueCreated && fetched.Value.IsCompletedSuccessfully
+            ? fetched.Value.Result
+            : null;
+        if (magnet != null && known == null)
         {
-            var magnet = MagnetOf(request.Reference);
+            TorrentFiles.ChosenOf(request.Settings, count: null);
             manager = await AddToEngineAsync(() => Engine.AddAsync(magnet, savePath, SettingsOf(request.Limits))).ConfigureAwait(false);
         }
         else
         {
-            var torrent = await LoadAsync(request.Reference, cancellationToken).ConfigureAwait(false);
-            manager = await AddToEngineAsync(() => Engine.AddAsync(torrent.Torrent, savePath, SettingsOf(request.Limits))).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(TorrentFileOf(IdOf(manager)), torrent.Content, cancellationToken).ConfigureAwait(false);
+            var (torrent, content) = known != null ? (Torrent.Load(known), known) : await LoadAsync(request.Reference, cancellationToken).ConfigureAwait(false);
+            TorrentFiles.ChosenOf(request.Settings, torrent.Files.Count);
+            manager = await AddToEngineAsync(() => Engine.AddAsync(torrent, savePath, SettingsOf(request.Limits))).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(TorrentFileOf(IdOf(manager)), content, cancellationToken).ConfigureAwait(false);
         }
 
         var job = new TorrentJob(this, request, manager, uploadedBefore: 0);
         _jobs[job.Id] = job;
+        await job.ChooseFilesAsync().ConfigureAwait(false);
         await manager.StartAsync().ConfigureAwait(false);
         job.Report();
         return job;
@@ -175,6 +227,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         var uploaded = long.TryParse(await Host.State.GetAsync(request.JobId, TorrentJob.UploadedKey, cancellationToken).ConfigureAwait(false), out var bytes) ? bytes : 0;
         var job = new TorrentJob(this, request, manager, uploaded);
         _jobs[job.Id] = job;
+        await job.ChooseFilesAsync().ConfigureAwait(false);
         job.Report();
         return job;
     }
@@ -226,6 +279,36 @@ public sealed class BitTorrentEngine : ITransferEngine
     }
 
     internal static string IdOf(TorrentManager manager) => manager.InfoHashes.V1OrV2.ToHex().ToLowerInvariant();
+
+    private static string IdOf(MagnetLink magnet) => magnet.InfoHashes.V1OrV2.ToHex().ToLowerInvariant();
+
+    // What the torrent holds, from a peer, or null where none sent it in time; asked once at a time for each torrent,
+    // and kept for the few looked at last, to add it with
+    private Task<byte[]?> MetadataAsync(MagnetLink magnet)
+    {
+        if (_metadata.Count >= MostMetadataKept)
+        {
+            _metadata.Clear();
+        }
+        var fetching = _metadata.GetOrAdd(IdOf(magnet), _ => new Lazy<Task<byte[]?>>(() => FetchMetadataAsync(magnet)));
+        return fetching.Value;
+    }
+
+    private async Task<byte[]?> FetchMetadataAsync(MagnetLink magnet)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
+        timeout.CancelAfter(_options.MetadataTimeout);
+        try
+        {
+            return (await Engine.DownloadMetadataAsync(magnet, timeout.Token).ConfigureAwait(false)).ToArray();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or TorrentException or InvalidOperationException)
+        {
+            // Asked again, it's fetched again
+            _metadata.TryRemove(IdOf(magnet), out _);
+            return null;
+        }
+    }
 
     // MonoTorrent's rates are ints, with 0 for no limit, as Naqel's
     private static int RateOf(long bytesPerSecond) => (int)Math.Min(bytesPerSecond, int.MaxValue);

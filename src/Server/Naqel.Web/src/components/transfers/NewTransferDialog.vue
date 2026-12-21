@@ -4,6 +4,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { joinParts } from '../../i18n'
+import { translatePlugin } from '../../i18n/plugins'
 import type { NaqelErrorCode } from '../../api/client'
 import { parseLinks } from '../../lib/actions'
 import { writeModes, type WriteMode } from '../../lib/jobs'
@@ -118,7 +119,7 @@ const problems = ref<{ link: string; error: string; code?: NaqelErrorCode }[]>([
 const parsed = computed(() => parseLinks(text.value))
 // Each link's engine looks at it as it's typed, and asks for its transfer with a form of its own, such as a video's
 // qualities; one it has nothing to say about, such as a file's, shows nothing
-const { shown: cards, look, settingsOf } = useLinkInspections(
+const { shown: cards, look, settingsOf, unchosen } = useLinkInspections(
   computed(() => parsed.value.links),
   computed(() => (engine.value === AUTOMATIC ? undefined : engine.value)),
   computed(() => open.value && tab.value === 'links'),
@@ -226,6 +227,12 @@ async function addLinks(): Promise<void> {
   }
   if (!destination.value) {
     problem.value = desktop.available ? t('transfers.adding.chooseWhere') : t('transfers.adding.chooseWhereServer')
+    return
+  }
+  // A torrent of which no file is chosen, or a playlist of which no video is, has nothing to download
+  const none = unchosen()
+  if (none) {
+    problem.value = t('transfers.adding.chooseSome', { what: translatePlugin(none.pluginId, `jobSettings.${none.block.key}.title`, none.block.title), link: none.link })
     return
   }
   adding.value = true

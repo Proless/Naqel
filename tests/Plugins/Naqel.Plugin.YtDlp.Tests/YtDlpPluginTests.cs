@@ -65,8 +65,8 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
         Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
         // A transfer's own: those whose choices depend on the video have none here
-        Assert.Equal(["quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist"], engine.JobSettings.Select(setting => setting.Key));
-        Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles"],
+        Assert.Equal(["quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos"], engine.JobSettings.Select(setting => setting.Key));
+        Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos"],
             engine.JobSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
         Assert.True(engine.CanHandle(new Uri("https://www.youtube.com/watch?v=abc")));
 

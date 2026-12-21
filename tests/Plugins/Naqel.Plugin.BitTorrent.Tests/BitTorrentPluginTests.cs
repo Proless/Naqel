@@ -17,7 +17,10 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
 
     // Every fact the engine and its jobs give, with a text fact's values, which its catalogs word
     private static readonly (string Key, string[] Values)[] Facts =
-        [("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", [])];
+        [("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", []), ("size", []), ("files", [])];
+
+    // An album: a folder of two files, and a file beside it, each of whole pieces, so none shares a piece with another
+    private static readonly (string Path, int Length)[] Album = [("disc/one.bin", 64 * 1024), ("disc/two.bin", 32 * 1024), ("cover.jpg", 16 * 1024)];
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelBitTorrentPluginTests", Guid.NewGuid().ToString("N"));
     private readonly MemoryJobStore _store = new();
@@ -90,7 +93,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal(BitTorrentEngine.EngineName, engine.Name);
         Assert.True(engine.Capabilities.Seeding);
         // Everything it says, in Arabic and German
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], facts: Facts);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], texts: [("notices.noMetadata.title", "Its files aren't known yet"), ("notices.noMetadata.text", "No peer sent what the torrent holds in time. Added, it downloads all of its files.")], facts: Facts);
     }
 
     [Fact]
@@ -269,6 +272,114 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal(download.Id, manager.Find(torrent.Id)!.Data[JobData.ContinuedFrom]);
     }
 
+    [Fact]
+    public async Task Looking_at_a_torrent_file_says_what_it_holds_and_offers_its_files_as_a_tree()
+    {
+        _swarm = await Swarm.StartAsync(_temp, Album);
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
+        await manager.StartAsync(Token);
+        var engine = manager.Engines.Single();
+
+        var view = (await engine.InspectAsync(new Uri(Swarm.TorrentFile), new Dictionary<string, string>(), Token))!;
+
+        Assert.Equal(Swarm.FolderName, view.Title);
+        Assert.Equal([EngineFact.NumberOf("size", "Size", FactKind.Bytes, 112 * 1024), EngineFact.NumberOf("files", "Files", FactKind.Count, 3)], view.Facts);
+        var files = Assert.IsType<ItemsBlock>(Assert.Single(view.Blocks));
+        Assert.Equal(("files", "Files"), (files.Key, files.Title));
+        Assert.Contains(engine.JobSettings, setting => setting.Key == files.Key && setting is { Kind: SettingKind.Choice, Multiple: true, Choices.Count: 0 });
+        // Folders first, then files, each by name; a file is chosen as its place in the torrent
+        Assert.Equal([("disc", 96 * 1024L), ("cover.jpg", 16 * 1024L)], files.Items.Select(item => (item.Title, (long)item.Facts.Single().Number!.Value)));
+        var disc = files.Items[0];
+        Assert.Equal([("0", "one.bin"), ("1", "two.bin")], disc.Children.Select(item => (item.Id, item.Title)));
+        Assert.Equal("2", files.Items[1].Id);
+        Assert.DoesNotContain(',', disc.Id);
+        Assert.All(disc.Children.Append(files.Items[1]), item => Assert.True(item.Chosen));
+    }
+
+    [Fact]
+    public async Task A_torrent_of_one_file_has_nothing_to_choose_and_one_not_there_says_so()
+    {
+        _swarm = await Swarm.StartAsync(_temp);
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
+        await manager.StartAsync(Token);
+        var engine = manager.Engines.Single();
+
+        var view = (await engine.InspectAsync(new Uri(Swarm.TorrentFile), new Dictionary<string, string>(), Token))!;
+
+        Assert.Equal(Swarm.FileName, view.Title);
+        Assert.Empty(view.Blocks);
+        var missing = await Assert.ThrowsAsync<TransferException>(() => engine.InspectAsync(new Uri(Path.Combine(_temp, "gone.torrent")), new Dictionary<string, string>(), Token));
+        Assert.Equal(TransferErrorKind.NotFound, missing.Kind);
+    }
+
+    [Fact]
+    public async Task Only_the_files_chosen_are_downloaded_counted_and_shared()
+    {
+        _swarm = await Swarm.StartAsync(_temp, Album);
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
+        await manager.StartAsync(Token);
+        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), engineSettings: Files("1,2"), cancellationToken: Token);
+        await UntilAsync(manager, job.Id, JobState.Completed);
+
+        var done = manager.Find(job.Id)!;
+        Assert.Equal(["disc/two.bin", "cover.jpg"], done.Progress.Files.Select(file => file.Path));
+        Assert.Equal((48 * 1024L, (long?)(48 * 1024)), (done.Progress.Transferred, done.Progress.Total));
+        Assert.True(done.Progress.ContentComplete);
+        Assert.Equal(Swarm.Files[1].Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FolderName, "disc", "two.bin"), Token));
+        Assert.Equal(Swarm.Files[2].Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FolderName, "cover.jpg"), Token));
+        Assert.False(File.Exists(Path.Combine(Downloads, Swarm.FolderName, "disc", "one.bin")) && new FileInfo(Path.Combine(Downloads, Swarm.FolderName, "disc", "one.bin")).Length > 0);
+    }
+
+    [Theory]
+    [InlineData("3")]
+    [InlineData("0,x")]
+    [InlineData(",")]
+    public async Task Files_that_arent_the_torrents_fail_its_transfer_before_it_downloads(string files)
+    {
+        _swarm = await Swarm.StartAsync(_temp, Album);
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
+        await manager.StartAsync(Token);
+
+        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), engineSettings: Files(files), cancellationToken: Token);
+        await UntilAsync(manager, job.Id, JobState.Failed);
+
+        Assert.Contains("of the torrent", manager.Find(job.Id)!.Error!.Message, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
+    }
+
+    [Fact]
+    public async Task A_magnet_link_looked_at_learns_its_files_from_a_peer_and_is_added_with_those_chosen()
+    {
+        _swarm = await Swarm.StartAsync(_temp, Album);
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
+        await manager.StartAsync(Token);
+
+        var view = (await manager.Engines.Single().InspectAsync(Swarm.MagnetLink, new Dictionary<string, string>(), Token))!;
+        Assert.Equal(Swarm.FolderName, view.Title);
+        Assert.Equal(["disc", "cover.jpg"], Assert.IsType<ItemsBlock>(Assert.Single(view.Blocks)).Items.Select(item => item.Title));
+
+        var job = await manager.AddAsync(Swarm.MagnetLink, new Uri("location://downloads/"), engineSettings: Files("0"), cancellationToken: Token);
+        await UntilAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(["disc/one.bin"], manager.Find(job.Id)!.Progress.Files.Select(file => file.Path));
+        Assert.Equal(Swarm.Files[0].Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FolderName, "disc", "one.bin"), Token));
+        // What the peer sent is kept as a torrent file, to continue with after a restart
+        Assert.Single(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
+    }
+
+    [Fact]
+    public async Task A_magnet_link_no_peer_answers_for_says_its_files_arent_known_yet()
+    {
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0, MetadataTimeout = TimeSpan.FromMilliseconds(500) });
+        await manager.StartAsync(Token);
+        var magnet = new Uri("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=film&xl=1000");
+
+        var view = (await manager.Engines.Single().InspectAsync(magnet, new Dictionary<string, string>(), Token))!;
+
+        Assert.Equal(("film", EngineFact.NumberOf("size", "Size", FactKind.Bytes, 1000)), (view.Title, Assert.Single(view.Facts)));
+        var notice = Assert.IsType<NoticeBlock>(Assert.Single(view.Blocks));
+        Assert.Equal((NoticeTone.Warning, "notices.noMetadata"), (notice.Tone, notice.Key));
+    }
+
     // DHT, port forwarding and local peer discovery off, so the tests' swarm is all it knows
     private JobManager Manager(BitTorrentOptions options, StorageLocations? locations = null, bool localFiles = true)
     {
@@ -280,6 +391,10 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         var engine = new BitTorrentEngine(options with { Port = Swarm.FreePort(), Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
         return new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Engines = { engine } });
     }
+
+    // The files a transfer chooses, as BitTorrent's setting
+    private static Dictionary<string, IReadOnlyDictionary<string, string>> Files(string places) =>
+        new(StringComparer.Ordinal) { [BitTorrentEngine.EngineName] = new Dictionary<string, string> { ["files"] = places } };
 
     private static Task UntilAsync(JobManager manager, string jobId, JobState state) =>
         EventuallyAsync(() => manager.Find(jobId)?.State == state, $"the job is {state}, not {manager.Find(jobId)?.State} ({manager.Find(jobId)?.Error?.Message})");

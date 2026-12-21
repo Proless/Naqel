@@ -22,6 +22,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
     private long _uploaded;
     private long _sentSinceStart;
     private bool _completed;
+    private bool _filesChosen;
     private JobSnapshot _snapshot = JobSnapshot.Empty;
 
     public TorrentJob(BitTorrentEngine engine, JobRequest request, TorrentManager manager, long uploadedBefore)
@@ -105,9 +106,45 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         return Manager.UpdateSettingsAsync(BitTorrentEngine.SettingsOf(limits));
     }
 
+    /// <summary>
+    /// Leaves out the files the job didn't choose, once the torrent's files are known: at once for a torrent file, and
+    /// for a magnet link once a peer has sent what it holds. MonoTorrent doesn't keep the choice, so it's made again
+    /// whenever the torrent is added to the engine.
+    /// </summary>
+    public async Task ChooseFilesAsync()
+    {
+        if (_filesChosen || !Manager.HasMetadata)
+        {
+            return;
+        }
+        _filesChosen = true;
+        // A magnet link's files weren't known when it was added, so a place may be none of them
+        IReadOnlySet<int>? chosen;
+        try
+        {
+            chosen = TorrentFiles.ChosenOf(_request.Settings, count: null);
+        }
+        catch (ArgumentException)
+        {
+            chosen = null;
+        }
+        if (chosen == null || !chosen.Any(place => place < Manager.Files.Count))
+        {
+            return;
+        }
+        for (var i = 0; i < Manager.Files.Count; i++)
+        {
+            if (!chosen.Contains(i))
+            {
+                await Manager.SetFilePriorityAsync(Manager.Files[i], Priority.DoNotDownload).ConfigureAwait(false);
+            }
+        }
+    }
+
     /// <summary>Reports its progress, and completes a seeding torrent that has uploaded its share, once.</summary>
     public async Task TickAsync(CancellationToken cancellationToken)
     {
+        await ChooseFilesAsync().ConfigureAwait(false);
         var shared = Manager.State == TorrentState.Seeding && SharedEnough;
         bool completing;
         lock (_lock)
@@ -168,11 +205,17 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         _engine.Host.Report(_request.JobId, snapshot);
     }
 
+    // The files it downloads: those chosen, once they're known
+    private IEnumerable<ITorrentManagerFile> Wanted => Manager.Files.Where(file => file.Priority != Priority.DoNotDownload);
+
+    // All it downloads is there: the whole torrent, or every file chosen of it, after which MonoTorrent seeds
+    private bool ContentComplete => Manager.HasMetadata && (Manager.Complete || Wanted.All(file => file.BitField.AllTrue));
+
     private bool SharedEnough
     {
         get
         {
-            var size = Manager.Torrent?.Size ?? 0;
+            var size = Manager.HasMetadata ? Wanted.Sum(file => file.Length) : 0;
             return _engine.Options.SeedRatio <= 0 || size > 0 && Uploaded >= _engine.Options.SeedRatio * size;
         }
     }
@@ -185,15 +228,15 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
             completed = _completed;
         }
         var torrent = Manager.Torrent;
-        var files = Manager.Files.Select(file => new JobFile(
+        var files = Wanted.Select(file => new JobFile(
             file.Path.Replace('\\', '/'),
             Path.GetFileName(file.Path),
             file.Length,
             file.BytesDownloaded(),
             file.BitField.AllTrue)).ToList();
-        var complete = Manager.Complete;
+        var complete = ContentComplete;
         var uploaded = Uploaded;
-        var size = torrent?.Size ?? 0;
+        var size = torrent != null ? files.Sum(file => file.Length ?? 0) : 0;
         // A row shows the first few: the seeds and peers it's connected to, and its ratio once its size is known
         List<EngineFact> facts =
         [
@@ -210,7 +253,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         {
             State = completed ? JobState.Completed : StateOf(Manager.State, complete),
             Transferred = files.Sum(file => file.Transferred),
-            Total = torrent?.Size,
+            Total = torrent != null ? size : null,
             Rate = Manager.State == TorrentState.Seeding ? Manager.Monitor.UploadRate : Manager.Monitor.DownloadRate,
             ContentComplete = complete,
             Files = files,

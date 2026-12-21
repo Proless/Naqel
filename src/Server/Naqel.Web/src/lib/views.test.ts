@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, fieldsOf, itemsValue, leavesOf, type ItemsBlock, type PluginView, type ViewItem } from './views'
+
+const size = (number: number) => ({ key: 'size', title: 'Size', kind: 'Bytes' as const, number, text: null })
+const item = (id: string, bytes: number, children: ViewItem[] = [], chosen = true): ViewItem => ({ id, title: id, facts: [size(bytes)], children, chosen })
+// An album: a folder of two files, one not chosen at first, and a file beside it
+const album: ItemsBlock = { type: 'items', key: 'files', title: 'Files', items: [item('disc', 96, [item('0', 64), item('1', 32, [], false)]), item('2', 16)] }
+const view = (blocks: unknown[]): PluginView => ({ title: null, image: '', imageType: null, facts: [], blocks: blocks as PluginView['blocks'], refreshOn: [] })
+
+describe("a plugin's items to choose from", () => {
+  it('chooses the items that hold none, as they are chosen at first', () => {
+    expect(leavesOf(album.items).map((leaf) => leaf.id)).toEqual(['0', '1', '2'])
+    expect(chosenAtFirst(album)).toEqual(['0', '2'])
+  })
+
+  it('chooses a folder with all it holds, and says when some of it is chosen', () => {
+    const disc = album.items[0]!
+    expect(chosenState(disc, new Set(['0']))).toBe('indeterminate')
+    expect(chosenState(disc, new Set(['0', '1']))).toBe(true)
+    expect(chosenState(disc, new Set(['2']))).toBe(false)
+    expect(choose(album, ['2'], disc, true)).toEqual(['0', '1', '2'])
+    expect(choose(album, ['0', '1', '2'], disc, false)).toEqual(['2'])
+    expect(choose(album, ['2'], album.items[0]!.children[1]!, true)).toEqual(['1', '2'])
+  })
+
+  it("adds up the sizes of what's chosen", () => {
+    expect(chosenSize(album, ['0', '2'])).toBe(80)
+    expect(chosenSize(album, [])).toBe(0)
+    expect(chosenSize({ ...album, items: [{ ...item('a', 1), facts: [] }] }, ['a'])).toBeNull()
+  })
+
+  it("sends what's chosen only where it isn't all", () => {
+    expect(itemsValue(album, ['0', '1', '2'])).toBeUndefined()
+    expect(itemsValue(album, ['0', '2'])).toBe('0,2')
+  })
+
+  it('keeps what was chosen when the plugin looks again, of what it still has', () => {
+    expect(chosenAgain(album, ['1', '9'])).toEqual(['1'])
+    // None of it is there any more: what the plugin chooses itself
+    expect(chosenAgain(album, ['9'])).toEqual(['0', '2'])
+    expect(chosenAgain(album, undefined)).toEqual(['0', '2'])
+  })
+})
+
+describe("a plugin's view", () => {
+  it('leaves out blocks of a kind it does not know, and takes the fields of all blocks of fields', () => {
+    const fields = { type: 'fields', fields: [{ key: 'pace' }] }
+    const shown = view([{ type: 'chart' }, fields, album, { type: 'fields', fields: [{ key: 'rate' }] }])
+    expect(blocksOf(shown).map((block) => block.type)).toEqual(['fields', 'items', 'fields'])
+    expect(fieldsOf(shown).map((field) => field.key)).toEqual(['pace', 'rate'])
+    expect(blocksOf(null)).toEqual([])
+  })
+})

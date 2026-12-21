@@ -77,7 +77,10 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, AnyLink = true };
 
     public IReadOnlyList<SettingDefinition> JobSettings { get; } =
-        [new("pace", "Pace", SettingKind.Choice) { Choices = ["slow", "fast"], ChoiceTitles = new Dictionary<string, string> { ["slow"] = "Slowly" } }];
+        [
+            new("pace", "Pace", SettingKind.Choice) { Choices = ["slow", "fast"], ChoiceTitles = new Dictionary<string, string> { ["slow"] = "Slowly" } },
+            new("parts", "Parts", SettingKind.Choice) { Multiple = true }
+        ];
 
     public IReadOnlyList<EngineFact> Facts { get; } = [EngineFact.TextOf("state", "State", "Idle"), EngineFact.NumberOf("jobs", "Jobs", FactKind.Count, 0)];
 
@@ -87,27 +90,36 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
     /// Looks at a link: one ending in <c>gone</c> can't be read, and any other is shown, by what's after its scheme, with
     /// a picture, how long it is, and the paces it has, one fewer once slow is chosen, which is why it's looked at again.
     /// </summary>
-    public Task<LinkInspection?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    public Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
         if (reference.OriginalString.EndsWith("gone", StringComparison.Ordinal))
         {
             throw new TransferException("It's gone", TransferErrorKind.NotFound, side: TransferSide.Source);
         }
         var slow = settings.GetValueOrDefault("pace") == "slow";
-        return Task.FromResult<LinkInspection?>(new LinkInspection
+        return Task.FromResult<PluginView?>(new PluginView
         {
             Title = reference.AbsolutePath,
             Image = new byte[] { 1, 2, 3 },
             ImageType = "image/png",
             Facts = [EngineFact.NumberOf("length", "Length", FactKind.Duration, 90)],
-            Settings =
+            Blocks =
             [
-                JobSettings[0] with
-                {
-                    Choices = slow ? ["slow"] : ["slow", "fast"],
-                    Default = "slow",
-                    ChoiceFacts = new Dictionary<string, IReadOnlyList<EngineFact>> { ["slow"] = [EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5)] }
-                }
+                new FieldsBlock(
+                [
+                    JobSettings[0] with
+                    {
+                        Choices = slow ? ["slow"] : ["slow", "fast"],
+                        Default = "slow",
+                        ChoiceFacts = new Dictionary<string, IReadOnlyList<EngineFact>> { ["slow"] = [EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5)] }
+                    }
+                ]),
+                new NoticeBlock(NoticeTone.Warning, "Idle") { Text = "It takes no jobs", Key = "idle" },
+                new ItemsBlock("parts", "Parts",
+                [
+                    new ViewItem("first", "First") { Facts = [EngineFact.NumberOf("size", "Size", FactKind.Bytes, 3)] },
+                    new ViewItem("rest", "Rest") { Children = [new ViewItem("second", "Second") { Chosen = false }] }
+                ])
             ],
             RefreshOn = ["pace"]
         });

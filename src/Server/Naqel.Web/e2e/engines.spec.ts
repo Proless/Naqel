@@ -33,12 +33,31 @@ const pace = { key: 'pace', title: 'Pace', kind: 'Choice', choices: ['slow', 'fa
 const shownWhen = (...values: string[]) => ({ key: 'quality', values })
 const size = (number: number) => ({ key: 'size', title: 'Size', kind: 'Bytes', number })
 const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+const item = (id: string, title: string, facts: object[], children: object[] = []) => ({ id, title, facts, children, chosen: true })
+const duration = (number: number) => ({ key: 'duration', title: 'Duration', kind: 'Duration', number })
 const inspectVideo = (whole: boolean) => ({
   title: whole ? 'At the zoo' : 'Me at the zoo',
   image: picture,
   imageType: 'image/png',
-  facts: whole ? [{ key: 'videos', title: 'Videos', kind: 'Count', number: 12 }] : [{ key: 'duration', title: 'Duration', kind: 'Duration', number: 79 }, { key: 'channel', title: 'Channel', kind: 'Text', text: 'jawed' }],
-  settings: [
+  facts: whole ? [{ key: 'videos', title: 'Videos', kind: 'Count', number: 3 }] : [{ key: 'duration', title: 'Duration', kind: 'Duration', number: 79 }, { key: 'channel', title: 'Channel', kind: 'Text', text: 'jawed' }],
+  blocks: [
+    { type: 'fields', fields: fieldsOf(whole) },
+    // The playlist's videos, to choose from
+    ...(whole ? [{ type: 'items', key: 'videos', title: 'Videos', items: [item('1', 'Me at the zoo', [duration(79)]), item('2', 'Back at the zoo', [duration(64)]), item('3', 'Elephants', [duration(30)])] }] : []),
+  ],
+  refreshOn: ['playlist'],
+})
+// What BitTorrent finds in a torrent: its files, in folders; or a block of a kind this UI doesn't know, which it leaves out
+const inspectAlbum = () => ({
+  title: 'Album',
+  facts: [size(112e6), { key: 'files', title: 'Files', kind: 'Count', number: 3 }],
+  blocks: [
+    { type: 'chart', points: [1, 2, 3] },
+    { type: 'items', key: 'files', title: 'Files', items: [item('folder-0', 'disc', [size(96e6)], [item('0', 'one.flac', [size(64e6)]), item('1', 'two.flac', [size(32e6)])]), item('2', 'cover.jpg', [size(16e6)])] },
+  ],
+  refreshOn: [],
+})
+const fieldsOf = (whole: boolean) => [
     {
       ...quality,
       choices: ['best', '1080p', '720p', 'audio', ...(whole ? [] : ['formats'])],
@@ -50,9 +69,7 @@ const inspectVideo = (whole: boolean) => ({
     { ...audioFile, shownWhen: shownWhen('audio') },
     { ...subtitles, choices: ['de', 'en'], choiceTitles: { de: 'Deutsch', en: 'English' }, shownWhen: shownWhen('best', '1080p', '720p', 'formats') },
     { ...playlist, default: whole ? 'true' : 'false' },
-  ],
-  refreshOn: ['playlist'],
-})
+  ]
 const engines = [
   {
     name: 'bittorrent',
@@ -116,9 +133,10 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
     if (asked.reference.includes('private')) return route.fulfill({ status: 500, json: { code: 'Failed', detail: 'This video is private' } })
-    if (asked.reference.includes('youtube')) return route.fulfill({ json: { engine: 'ytdlp', inspection: inspectVideo(asked.settings.playlist === 'true') } })
-    if (asked.reference.startsWith('magnet')) return route.fulfill({ json: { engine: 'bittorrent', inspection: null } })
-    return route.fulfill({ json: { engine: 'naqel', inspection: null } })
+    if (asked.reference.includes('youtube')) return route.fulfill({ json: { engine: 'ytdlp', view: inspectVideo(asked.settings.playlist === 'true') } })
+    if (asked.reference.includes('album')) return route.fulfill({ json: { engine: 'bittorrent', view: inspectAlbum() } })
+    if (asked.reference.startsWith('magnet')) return route.fulfill({ json: { engine: 'bittorrent', view: null } })
+    return route.fulfill({ json: { engine: 'naqel', view: null } })
   })
   await page.goto('/transfers')
   await page.locator('[data-job="v1"]').getByRole('button', { name: 'Me at the zoo.webm', exact: true }).click()
@@ -131,12 +149,13 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
   const second = 'https://www.youtube.com/watch?v=two&list=zoo'
   const locked = 'https://www.youtube.com/watch?v=private'
   const magnet = 'magnet:?xt=urn:btih:abc'
+  const album = 'magnet:?xt=urn:btih:def&dn=album'
   const file = 'https://example.test/file.iso'
   await page.getByRole('button', { name: /^New\b/ }).click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /downloads/ }).click()
-  await dialog.getByLabel('Links').fill([first, second, locked, magnet, file].join('\n'))
+  await dialog.getByLabel('Links').fill([first, second, locked, magnet, album, file].join('\n'))
 
   // A card for each link there's something to show of; none for a file, which its engine has nothing to say about
   const card = (link: string) => dialog.locator(`[data-link="${link}"]`)
@@ -146,8 +165,8 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
   await expect(card(first).locator('img')).toHaveJSProperty('complete', true)
   await expect(card(locked).getByRole('alert')).toHaveText('This video is private')
   await expect(card(magnet).getByRole('combobox', { name: 'Pace' })).toContainText('As in the settings')
-  await expect(dialog.locator('[data-link]')).toHaveCount(4)
-  expect(inspected.map((asked) => asked.reference).sort()).toEqual([first, second, locked, magnet, file].sort())
+  await expect(dialog.locator('[data-link]')).toHaveCount(5)
+  expect(inspected.map((asked) => asked.reference).sort()).toEqual([first, second, locked, magnet, album, file].sort())
   expect(inspected.every((asked) => asked.engine === undefined && Object.keys(asked.settings).length === 0)).toBe(true)
 
   // Only the qualities the video has, each with what there is to say about it
@@ -175,18 +194,48 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
   await page.getByRole('option', { name: '720p' }).click()
   await card(second).getByRole('switch', { name: 'Whole playlist' }).click()
   await expect(card(second)).toContainText('At the zoo')
-  await expect(card(second)).toContainText('Videos 12')
+  await expect(card(second)).toContainText('Videos 3')
   await expect(card(second).getByRole('combobox', { name: 'Quality' })).toHaveText('720p')
   expect(inspected.at(-1)).toMatchObject({ reference: second, settings: { quality: '720p', playlist: 'true' } })
+  // Its videos, all chosen, to leave some out
+  const videos = card(second).getByRole('region', { name: 'Videos' })
+  await expect(videos.getByRole('checkbox')).toHaveCount(3)
+  await expect(videos).toContainText('3 of 3 selected')
+  await videos.getByRole('checkbox', { name: 'Back at the zoo' }).click()
+  await expect(videos).toContainText('2 of 3 selected')
 
-  // Each goes with its own; one that couldn't be looked at may be added all the same
-  await dialog.getByRole('button', { name: 'Add 5 downloads' }).click()
+  // A torrent's files, in their folders, with how big what's chosen is; a folder chooses all it holds
+  const files = card(album).getByRole('region', { name: 'Files' })
+  await expect(card(album)).toContainText('Album')
+  await expect(files).toContainText('3 of 3 selected · 112 MB')
+  await files.getByRole('checkbox', { name: 'two.flac' }).click()
+  await expect(files).toContainText('2 of 3 selected · 80 MB')
+  await expect(files.getByRole('checkbox', { name: 'disc' })).toHaveAttribute('aria-checked', 'mixed')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-torrent-files.png` })
+  await files.getByRole('button', { name: 'Close disc' }).click()
+  await expect(files.getByRole('checkbox')).toHaveCount(2)
+  await files.getByRole('button', { name: 'Open disc' }).click()
+  await expect(files.getByRole('checkbox')).toHaveCount(4)
+  // With nothing chosen, there's nothing to add
+  await files.getByRole('button', { name: 'None' }).click()
+  await expect(files).toContainText('0 of 3 selected · 0 B')
+  await dialog.getByRole('button', { name: 'Add 6 downloads' }).click()
+  await expect(dialog).toContainText(`Choose at least one in Files for ${album}.`)
+  expect(posted).toEqual([])
+  await files.getByRole('button', { name: 'All' }).click()
+  await files.getByRole('checkbox', { name: 'disc' }).click()
+  await expect(files).toContainText('1 of 3 selected · 16 MB')
+
+  // Each goes with its own, what's chosen of all there is only where it isn't all; one that couldn't be looked at may be added all the same
+  await dialog.getByRole('button', { name: 'Add 6 downloads' }).click()
   await expect(dialog).toHaveCount(0)
   expect(posted).toEqual([
     expect.objectContaining({ reference: first, settings: { ytdlp: { quality: 'formats', videoFormat: '137', container: 'auto', subtitles: 'de,en', playlist: 'false' } } }),
-    expect.objectContaining({ reference: second, settings: { ytdlp: { quality: '720p', container: 'auto', playlist: 'true' } } }),
+    expect.objectContaining({ reference: second, settings: { ytdlp: { quality: '720p', container: 'auto', playlist: 'true', videos: '1,3' } } }),
     expect.not.objectContaining({ settings: expect.anything() }),
     expect.not.objectContaining({ settings: expect.anything() }),
+    expect.objectContaining({ reference: album, settings: { bittorrent: { files: '2' } } }),
     expect.not.objectContaining({ settings: expect.anything() }),
   ])
 })
@@ -202,7 +251,7 @@ test('the engine chosen in its segment looks at every link again, and is the one
   await page.route('**/api/v1/jobs/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
-    return route.fulfill({ json: asked.engine === 'ytdlp' ? { engine: 'ytdlp', inspection: inspectVideo(false) } : { engine: 'naqel', inspection: null } })
+    return route.fulfill({ json: asked.engine === 'ytdlp' ? { engine: 'ytdlp', view: inspectVideo(false) } : { engine: 'naqel', view: null } })
   })
   const link = 'https://example.test/talk.html'
   await page.goto('/transfers')
@@ -287,7 +336,7 @@ test.describe('in German', () => {
       await held
       await route.continue()
     })
-    await page.route('**/api/v1/jobs/inspect', (route) => route.fulfill({ json: { engine: 'ytdlp', inspection: inspectVideo(false) } }))
+    await page.route('**/api/v1/jobs/inspect', (route) => route.fulfill({ json: { engine: 'ytdlp', view: inspectVideo(false) } }))
     await page.goto(`/transfers?add=${encodeURIComponent('https://www.youtube.com/watch?v=one')}`)
     const card = page.locator('[data-link]')
     await card.getByRole('combobox', { name: 'Quality' }).click()

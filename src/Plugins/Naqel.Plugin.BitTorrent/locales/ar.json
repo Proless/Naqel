@@ -32,6 +32,9 @@
       "description": "كيف يُعثر على الأقران وكيف يصلون إلى ناقل."
     }
   },
+  "jobSettings": {
+    "files": { "title": "الملفات" }
+  },
   "facts": {
     "port": { "title": "المنفذ" },
     "dht": { "title": "عُقد DHT", "values": { "Off": "متوقف" } },
@@ -39,6 +42,14 @@
     "peers": { "title": "الأقران" },
     "ratio": { "title": "النسبة" },
     "uploaded": { "title": "المرفوع" },
-    "uploading": { "title": "الرفع الآن" }
+    "uploading": { "title": "الرفع الآن" },
+    "size": { "title": "الحجم" },
+    "files": { "title": "الملفات" }
+  },
+  "notices": {
+    "noMetadata": {
+      "title": "ملفاته غير معروفة بعد",
+      "text": "لم يرسل أي قرين محتوى التورنت في الوقت المحدد. إذا أُضيف، فستُنزَّل كل ملفاته."
+    }
   }
 }

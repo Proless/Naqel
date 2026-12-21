@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Naqel.Plugin.YtDlp;
@@ -33,6 +34,9 @@ public sealed partial record DownloadChoices(string Quality)
     /// <summary>The kind of file to save the sound alone as, one of <see cref="AudioFiles"/>.</summary>
     public string AudioFile { get; init; } = OriginalAudio;
 
+    /// <summary>Which of a playlist's videos to download, by their places in it, from 1; empty for all.</summary>
+    public IReadOnlyList<string> Videos { get; init; } = [];
+
     /// <summary>The languages of the subtitles to put into the video's file.</summary>
     public IReadOnlyList<string> Subtitles { get; init; } = [];
 
@@ -53,8 +57,13 @@ public sealed partial record DownloadChoices(string Quality)
             AudioFormat = settings.GetValueOrDefault(YtDlpEngine.AudioFormatSetting) is { Length: > 0 } audio ? audio : null,
             Container = settings.GetValueOrDefault(YtDlpEngine.ContainerSetting) ?? AnyContainer,
             AudioFile = settings.GetValueOrDefault(YtDlpEngine.AudioFileSetting) ?? OriginalAudio,
-            Subtitles = (settings.GetValueOrDefault(YtDlpEngine.SubtitlesSetting) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            Subtitles = (settings.GetValueOrDefault(YtDlpEngine.SubtitlesSetting) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            Videos = (settings.GetValueOrDefault(YtDlpEngine.VideosSetting) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         };
+        if (choices.Videos.Any(place => !int.TryParse(place, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1))
+        {
+            throw new ArgumentException($"'{string.Join(',', choices.Videos)}' aren't places of videos in a playlist");
+        }
         // Each goes into an expression of yt-dlp's, which must not take it for more than it is
         foreach (var id in choices.Subtitles.Append(choices.VideoFormat).Append(choices.AudioFormat).OfType<string>().Where(id => !IsPlainId(id)))
         {
@@ -102,6 +111,10 @@ public sealed partial record DownloadChoices(string Quality)
         get
         {
             List<string> arguments = ["-f", Format];
+            if (Videos.Count > 0)
+            {
+                arguments.AddRange(["--playlist-items", string.Join(',', Videos)]);
+            }
             if (Quality == VideoQuality.Audio)
             {
                 arguments.Add("--extract-audio");

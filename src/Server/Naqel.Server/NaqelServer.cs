@@ -108,7 +108,8 @@ internal static class NaqelServer
             });
             // Sets, such as a job's labels, are written as arrays, links as strings, and the values of a plugin's
             // settings, the only Dictionary the API reads, may be null, for a setting's default, which the description
-            // can't tell from the type alone
+            // can't tell from the type alone; and each kind of a type of several, such as a view's blocks, always says
+            // which it is
             options.AddSchemaTransformer((schema, context, _) =>
             {
                 if (context.JsonTypeInfo.Type == typeof(IReadOnlySet<string>))
@@ -128,6 +129,12 @@ internal static class NaqelServer
                     {
                         Type = Microsoft.OpenApi.JsonSchemaType.String | Microsoft.OpenApi.JsonSchemaType.Null,
                     };
+                }
+                else if (context.JsonTypeInfo.Type.BaseType?.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPolymorphicAttribute), inherit: false).Length > 0
+                    && schema.Properties?.ContainsKey("type") == true)
+                {
+                    schema.Required ??= new HashSet<string>(StringComparer.Ordinal);
+                    schema.Required.Add("type");
                 }
                 return Task.CompletedTask;
             });

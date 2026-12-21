@@ -279,7 +279,8 @@
       "on": "Ein",
       "off": "Aus",
       "engineOwnLinks": "Sie nimmt nur die Links, die sie kennt; die anderen werden nicht hinzugefügt, mit dem Grund.",
-      "inspecting": "Der Link wird geprüft …"
+      "inspecting": "Der Link wird geprüft …",
+      "chooseSome": "Wählen Sie für {link} mindestens eines unter {what}."
     },
     "toolbar": {
       "selectedTransfers": "Ausgewählte Übertragungen",
@@ -808,6 +809,15 @@
       "passwordEmpty": "Das Passwort darf nicht leer sein",
       "keyName": "Geben Sie einen Namen mit höchstens 100 Zeichen ein",
       "keyNotFound": "API-Schlüssel {id} existiert nicht"
+    }
+  },
+  "views": {
+    "items": {
+      "chosen": "{chosen, number} von {count, number} ausgewählt",
+      "all": "Alle",
+      "none": "Keine",
+      "open": "{name} öffnen",
+      "close": "{name} schließen"
     }
   },
   "builtIn": {

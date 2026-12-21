@@ -32,6 +32,9 @@
       "description": "Wie Peers gefunden werden und Naqel erreichen."
     }
   },
+  "jobSettings": {
+    "files": { "title": "Dateien" }
+  },
   "facts": {
     "port": { "title": "Port" },
     "dht": { "title": "DHT-Knoten", "values": { "Off": "Aus" } },
@@ -39,6 +42,14 @@
     "peers": { "title": "Peers" },
     "ratio": { "title": "Verhältnis" },
     "uploaded": { "title": "Hochgeladen" },
-    "uploading": { "title": "Lädt hoch" }
+    "uploading": { "title": "Lädt hoch" },
+    "size": { "title": "Größe" },
+    "files": { "title": "Dateien" }
+  },
+  "notices": {
+    "noMetadata": {
+      "title": "Seine Dateien sind noch nicht bekannt",
+      "text": "Kein Peer hat rechtzeitig gesendet, was der Torrent enthält. Hinzugefügt, lädt er alle seine Dateien herunter."
+    }
   }
 }

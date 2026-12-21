@@ -11,12 +11,17 @@ async function beside(one: Locator, other: Locator): Promise<boolean> {
 }
 const video = {
   engine: 'ytdlp',
-  inspection: {
+  view: {
     title: 'Me at the zoo',
     facts: [{ key: 'duration', title: 'Duration', kind: 'Duration', number: 79 }],
-    settings: [
-      { key: 'quality', title: 'Quality', kind: 'Choice', choices: ['best', '720p'], choiceTitles: { best: 'Best' }, default: 'best' },
-      { key: 'container', title: 'Save as', kind: 'Choice', choices: ['auto', 'mkv'], choiceTitles: { auto: 'As it comes' }, default: 'auto' },
+    blocks: [
+      {
+        type: 'fields',
+        fields: [
+          { key: 'quality', title: 'Quality', kind: 'Choice', choices: ['best', '720p'], choiceTitles: { best: 'Best' }, default: 'best' },
+          { key: 'container', title: 'Save as', kind: 'Choice', choices: ['auto', 'mkv'], choiceTitles: { auto: 'As it comes' }, default: 'auto' },
+        ],
+      },
     ],
     refreshOn: [],
   },
