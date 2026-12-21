@@ -279,7 +279,8 @@
       "on": "On",
       "off": "Off",
       "engineOwnLinks": "It takes only the links it knows; the others aren't added, saying why.",
-      "inspecting": "Looking at the link…"
+      "inspecting": "Looking at the link…",
+      "chooseSome": "Choose at least one in {what} for {link}."
     },
     "toolbar": {
       "selectedTransfers": "Selected transfers",
@@ -808,6 +809,15 @@
       "passwordEmpty": "The password can't be empty",
       "keyName": "Enter a name of up to 100 characters",
       "keyNotFound": "API key {id} doesn't exist"
+    }
+  },
+  "views": {
+    "items": {
+      "chosen": "{chosen, number} of {count, number} selected",
+      "all": "All",
+      "none": "None",
+      "open": "Open {name}",
+      "close": "Close {name}"
     }
   },
   "builtIn": {

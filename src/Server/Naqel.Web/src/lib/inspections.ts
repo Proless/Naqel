@@ -1,11 +1,7 @@
-import type { Complete } from '../api/client'
-import type { components } from '../api/schema'
 import { t } from '../i18n'
 import { translateSetting } from '../i18n/plugins'
 import { draftOf, isChanged, settingError, valuesOf, type SettingDefinition, type SettingDraft } from './settings'
-
-/** What an engine found out about a link before its transfer is added, and the settings it asks for it with. */
-export type LinkInspection = Complete<components['schemas']['LinkInspection']>
+import { chosenAgain, itemsBlocks, itemsValue, type ItemsBlock, type PluginView } from './views'
 
 // The choice of one that has no default: whatever the plugin's settings say
 const AS_SETTING = '__setting__'
@@ -30,7 +26,25 @@ export function inspectionDrafts(definitions: readonly SettingDefinition[], plug
     })
 }
 
-/** What's chosen, by key, as the transfer is added with it: what shows is what it gets, but for what's left to the settings. */
-export function inspectionValues(drafts: readonly SettingDraft[]): Record<string, string> {
-  return Object.fromEntries(Object.entries(valuesOf([...drafts])).filter(([, value]) => value !== AS_SETTING))
+/** What's chosen of each of a view's blocks of items, by key, keeping what was chosen before of what's still there. */
+export function itemsChoices(view: PluginView | null | undefined, before: Readonly<Record<string, readonly string[]>> = {}): Record<string, string[]> {
+  return Object.fromEntries(itemsBlocks(view).map((block) => [block.key, chosenAgain(block, before[block.key])]))
+}
+
+/** A block of items of which nothing is chosen, which the transfer can't be added with. */
+export function nothingChosen(view: PluginView | null | undefined, chosen: Readonly<Record<string, readonly string[]>>): ItemsBlock | undefined {
+  return itemsBlocks(view).find((block) => (chosen[block.key] ?? []).length === 0)
+}
+
+/**
+ * What's chosen, by key, as the transfer is added with it: what shows is what it gets, but for what's left to the
+ * settings, and the items chosen of each block, unless that's all of them.
+ */
+export function inspectionValues(drafts: readonly SettingDraft[], view?: PluginView | null, chosen: Readonly<Record<string, readonly string[]>> = {}): Record<string, string> {
+  const fields = Object.entries(valuesOf([...drafts])).filter(([, value]) => value !== AS_SETTING)
+  const items = itemsBlocks(view).flatMap((block) => {
+    const value = itemsValue(block, chosen[block.key] ?? [])
+    return value === undefined ? [] : [[block.key, value] as const]
+  })
+  return Object.fromEntries([...fields, ...items])
 }

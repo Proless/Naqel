@@ -242,7 +242,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal("slow", (await naqel.Jobs.GetAsync(idle.Id, Token)).Settings["pace"]);
         var engine = Assert.Single(await naqel.Engines.ListAsync(Token), engine => engine.Name == "idle-naqel.testplugin");
         Assert.True(engine.Capabilities.AnyLink);
-        Assert.Equal(("pace", "Slowly"), (Assert.Single(engine.JobSettings).Key, engine.JobSettings[0].ChoiceTitles["slow"]));
+        Assert.Equal([("pace", "Slowly"), ("parts", null)], engine.JobSettings.Select(setting => (setting.Key, setting.ChoiceTitles.GetValueOrDefault("slow"))));
 
         // An engine that isn't there, one that doesn't take the link, and settings it doesn't have are refused
         Assert.Equal("jobs.noSuchEngine", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Engine = "nothing" }, Token)));
@@ -271,18 +271,27 @@ public abstract class NaqelContractTests : IAsyncLifetime
         const string idle = "idle-naqel.testplugin";
 
         var found = await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:clip")), Token);
-        Assert.Equal((idle, "clip", "image/png"), (found.Engine, found.Inspection!.Title, found.Inspection.ImageType));
-        Assert.Equal([1, 2, 3], found.Inspection.Image.ToArray());
-        Assert.Equal(EngineFact.NumberOf("length", "Length", FactKind.Duration, 90), Assert.Single(found.Inspection.Facts));
-        var pace = Assert.Single(found.Inspection.Settings);
+        Assert.Equal((idle, "clip", "image/png"), (found.Engine, found.View!.Title, found.View.ImageType));
+        Assert.Equal([1, 2, 3], found.View.Image.ToArray());
+        Assert.Equal(EngineFact.NumberOf("length", "Length", FactKind.Duration, 90), Assert.Single(found.View.Facts));
+        // Its blocks, each of its own kind
+        Assert.Equal(3, found.View.Blocks.Count);
+        var pace = Assert.Single(Assert.IsType<FieldsBlock>(found.View.Blocks[0]).Fields);
         Assert.Equal(["slow", "fast"], pace.Choices);
         Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5), Assert.Single(pace.ChoiceFacts["slow"]));
-        Assert.Equal(["pace"], found.Inspection.RefreshOn);
+        var notice = Assert.IsType<NoticeBlock>(found.View.Blocks[1]);
+        Assert.Equal((NoticeTone.Warning, "Idle", "It takes no jobs", "idle"), (notice.Tone, notice.Title, notice.Text, notice.Key));
+        var parts = Assert.IsType<ItemsBlock>(found.View.Blocks[2]);
+        Assert.Equal(("parts", "Parts"), (parts.Key, parts.Title));
+        Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 3), Assert.Single(parts.Items[0].Facts));
+        var second = Assert.Single(parts.Items[1].Children);
+        Assert.Equal(("second", false, true), (second.Id, second.Chosen, parts.Items[0].Chosen));
+        Assert.Equal(["pace"], found.View.RefreshOn);
 
         // Again, with what's chosen so far, by the engine chosen for a link that isn't its own
         var again = await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("https://example.test/page")) { Engine = idle, Settings = new Dictionary<string, string> { ["pace"] = "slow" } }, Token);
-        Assert.Equal((idle, "/page"), (again.Engine, again.Inspection!.Title));
-        Assert.Equal(["slow"], Assert.Single(again.Inspection.Settings).Choices);
+        Assert.Equal((idle, "/page"), (again.Engine, again.View!.Title));
+        Assert.Equal(["slow"], Assert.Single(Assert.IsType<FieldsBlock>(again.View.Blocks[0]).Fields).Choices);
 
         // Naqel's own has nothing to say before a job runs
         Assert.Equal(new InspectedLink("naqel", null), await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("location://downloads/file.iso")), Token));

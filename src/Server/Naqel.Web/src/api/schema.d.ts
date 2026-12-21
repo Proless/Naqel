@@ -927,7 +927,7 @@ export interface components {
         InspectedLink: {
             /** @description The engine's name (string EngineInfo.Name) */
             engine: string;
-            inspection: null | components["schemas"]["LinkInspection"];
+            view: null | components["schemas"]["PluginView"];
         };
         /** @description A link to look at before a job is added for it. */
         InspectLinkRequest: {
@@ -1191,32 +1191,6 @@ export interface components {
          * @enum {unknown}
          */
         JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "NeedsAttention" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed";
-        /**
-         * @description What an engine found out about a link before a job is added for it (Task&lt;LinkInspection?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and
-         *     the form it asks for the job with: what's there, such as a video's title and picture, and the settings that fit it,
-         *     such as the qualities the video has. All of it is data, which the UIs show as they show everything else.
-         */
-        LinkInspection: {
-            /** @description What the link is, such as a video's title, or `null` where it doesn't say. */
-            title?: null | string;
-            /** @description A small picture of it, such as a video's thumbnail; empty for none. */
-            image?: components["schemas"]["ReadOnlyMemoryOfbyte"];
-            /** @description The picture's media type, such as `image/jpeg`. */
-            imageType?: null | string;
-            /** @description What else there is to say about it, such as how long a video is; translated as every fact is. */
-            facts?: components["schemas"]["EngineFact"][];
-            /**
-             * @description The settings a job for the link can have, in the order to show them: each has the key of one of the engine's
-             *     IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit this link. A setting that
-             *     doesn't apply to it is left out.
-             */
-            settings?: components["schemas"]["SettingDefinition"][];
-            /**
-             * @description The keys of the IReadOnlyList&lt;SettingDefinition&gt; LinkInspection.Settings that change what the link is, such as a choice to take the whole playlist:
-             *     the UIs have the engine inspect the link again, with the values chosen, when one of them changes.
-             */
-            refreshOn?: string[];
-        };
         /** @description A storage location. */
         LocationInfo: {
             /** @description Its name */
@@ -1359,6 +1333,11 @@ export interface components {
             key: string;
         };
         /**
+         * @description How much a NoticeBlock matters.
+         * @enum {unknown}
+         */
+        NoticeTone: "Info" | "Warning" | "Danger";
+        /**
          * @description What one part of a transfer is doing.
          * @enum {unknown}
          */
@@ -1497,6 +1476,30 @@ export interface components {
          * @enum {unknown}
          */
         PluginStatus: "Loaded" | "Failed" | "Pending" | "Disabled";
+        /**
+         * @description Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what
+         *     they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
+         *     it is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,
+         *     as the settings of a job added with it. An engine shows one for a link before a job is added for it
+         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)).
+         */
+        PluginView: {
+            /** @description What it's about, such as a video's title, or `null` where it doesn't say. */
+            title?: null | string;
+            /** @description A small picture of it, such as a video's thumbnail; empty for none. */
+            image?: components["schemas"]["ReadOnlyMemoryOfbyte"];
+            /** @description The picture's media type, such as `image/jpeg`. */
+            imageType?: null | string;
+            /** @description What there is to say about it at a glance, such as how long a video is; translated as every fact is. */
+            facts?: components["schemas"]["EngineFact"][];
+            /** @description What it holds, in order. */
+            blocks?: components["schemas"]["ViewBlock"][];
+            /**
+             * @description The keys of what's chosen in it that change what it shows, such as a choice to take a video's whole playlist:
+             *     the UIs ask the plugin again, with everything chosen, when one of them changes.
+             */
+            refreshOn?: string[];
+        };
         ReadOnlyMemoryOfbyte: string;
         /** @description What to run one of a plugin's actions with. */
         RunPluginActionRequest: {
@@ -1683,6 +1686,93 @@ export interface components {
             settings?: {
                 [key: string]: string;
             };
+        };
+        /**
+         * @description A part of a PluginView, by what it is: a text, a notice, facts, fields, or items to choose from. A UI
+         *     that doesn't know a kind of block leaves it out.
+         */
+        ViewBlock: components["schemas"]["ViewBlockTextBlock"] | components["schemas"]["ViewBlockNoticeBlock"] | components["schemas"]["ViewBlockFactsBlock"] | components["schemas"]["ViewBlockFieldsBlock"] | components["schemas"]["ViewBlockItemsBlock"];
+        /** @description Facts, more than the view's head shows, such as everything known about a torrent. */
+        ViewBlockFactsBlock: {
+            /** @enum {string} */
+            type: "facts";
+            /** @description The facts, in order */
+            facts: components["schemas"]["EngineFact"][];
+        };
+        /**
+         * @description Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's
+         *     IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit the link.
+         */
+        ViewBlockFieldsBlock: {
+            /** @enum {string} */
+            type: "fields";
+            /** @description The fields, in order; one that doesn't apply is left out */
+            fields: components["schemas"]["SettingDefinition"][];
+        };
+        /**
+         * @description Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold
+         *     others, as folders do. What's chosen is the ids of the items chosen that hold none, separated by commas, kept as
+         *     string ItemsBlock.Key; for a link's job, that's one of the engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, a
+         *     SettingKind.Choice that's bool SettingDefinition.Multiple with no choices of its own.
+         */
+        ViewBlockItemsBlock: {
+            /** @enum {string} */
+            type: "items";
+            /** @description The key of what's chosen */
+            key: string;
+            /** @description What the items are, in English, such as `Files`; worded as the setting string ItemsBlock.Key is, `jobSettings.&lt;key&gt;.title` for a job's */
+            title: string;
+            /** @description The items, in order */
+            items: components["schemas"]["ViewItem"][];
+        };
+        /**
+         * @description Something to know before going on, such as that a torrent's files can't be listed yet, of a tone that says how much
+         *     it matters; worded as a TextBlock is.
+         */
+        ViewBlockNoticeBlock: {
+            /** @enum {string} */
+            type: "notice";
+            /** @description How much it matters */
+            tone: components["schemas"]["NoticeTone"];
+            /** @description What it says, in English */
+            title: string;
+            /** @description More about it, or `null`. */
+            text?: null | string;
+            /** @description The key of its messages in the plugin's catalog, its title's being `&lt;key&gt;.title` and its text's `&lt;key&gt;.text`, or `null`. */
+            key?: null | string;
+            /** @description The messages' arguments by name. */
+            arguments?: {
+                [key: string]: string;
+            };
+        };
+        /** @description A text, in English; a plugin's catalog words it as string? TextBlock.Key, with IReadOnlyDictionary&lt;string, string&gt; TextBlock.Arguments. */
+        ViewBlockTextBlock: {
+            /** @enum {string} */
+            type: "text";
+            /** @description What it says */
+            text: string;
+            /** @description The key of its message in the plugin's catalog, or `null` to show it as it is. */
+            key?: null | string;
+            /** @description The message's arguments by name. */
+            arguments?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description One of an ItemsBlock's items: a name, such as a file's, facts, such as its size, which the UIs add up
+         *     for what's chosen where they're sizes, and the items it holds.
+         */
+        ViewItem: {
+            /** @description What it's chosen as, unique in its block, with no comma */
+            id: string;
+            /** @description Its name, as it is, such as a file's */
+            title: string;
+            /** @description What there is to say about it, such as its size or how long it is. */
+            facts?: components["schemas"]["EngineFact"][];
+            /** @description The items it holds, as a folder its files; it's chosen when they all are. */
+            children?: components["schemas"]["ViewItem"][];
+            /** @description Whether it's chosen to begin with, for one that holds none. */
+            chosen?: boolean;
         };
         /**
          * @description What a write does when a file is there already.

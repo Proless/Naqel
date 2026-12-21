@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { inspectionDrafts, inspectionValues } from './inspections'
+import { inspectionDrafts, inspectionValues, itemsChoices, nothingChosen } from './inspections'
+import type { PluginView } from './views'
 import type { SettingDefinition } from './settings'
 
 const setting = (key: string, kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
@@ -39,5 +40,24 @@ describe("the form for a link's transfer", () => {
     // What wasn't chosen follows the new default
     before[0]!.value = 'best'
     expect(inspectionDrafts([quality(['best', '480p'], '480p')], null, before)[0]!.value).toBe('480p')
+  })
+})
+
+describe("what's chosen of a link's items", () => {
+  const videos = { type: 'items' as const, key: 'videos', title: 'Videos', items: ['1', '2', '3'].map((id) => ({ id, title: id, facts: [], children: [], chosen: true })) }
+  const view: PluginView = { title: null, image: '', imageType: null, facts: [], blocks: [videos], refreshOn: [] }
+
+  it('is sent with the fields, but not while all of them are', () => {
+    const drafts = inspectionDrafts([quality(['best', 'audio'])], null)
+    const chosen = itemsChoices(view)
+    expect(inspectionValues(drafts, view, chosen)).toEqual({ quality: 'best' })
+    chosen.videos = ['1', '3']
+    expect(inspectionValues(drafts, view, chosen)).toEqual({ quality: 'best', videos: '1,3' })
+    expect(itemsChoices(view, chosen)).toEqual({ videos: ['1', '3'] })
+  })
+
+  it('must be something', () => {
+    expect(nothingChosen(view, { videos: ['2'] })).toBeUndefined()
+    expect(nothingChosen(view, { videos: [] })).toBe(videos)
   })
 })

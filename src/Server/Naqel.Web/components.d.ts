@@ -38,6 +38,7 @@ declare module 'vue' {
     PasswordInput: typeof import('./src/components/access/PasswordInput.vue')['default']
     PasswordSettings: typeof import('./src/components/access/PasswordSettings.vue')['default']
     PasswordStrength: typeof import('./src/components/access/PasswordStrength.vue')['default']
+    PluginBlocks: typeof import('./src/components/views/PluginBlocks.vue')['default']
     PluginCatalog: typeof import('./src/components/plugins/PluginCatalog.vue')['default']
     PluginCatalogDialog: typeof import('./src/components/plugins/PluginCatalogDialog.vue')['default']
     PluginEntries: typeof import('./src/components/plugins/PluginEntries.vue')['default']
@@ -90,6 +91,7 @@ declare module 'vue' {
     UTabs: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tabs.vue')['default']
     UTextarea: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Textarea.vue')['default']
     UTooltip: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tooltip.vue')['default']
+    ViewItems: typeof import('./src/components/views/ViewItems.vue')['default']
     Wordmark: typeof import('./src/components/layout/Wordmark.vue')['default']
   }
 }

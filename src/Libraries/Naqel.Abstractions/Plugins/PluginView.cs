@@ -1,0 +1,130 @@
+using System.Text.Json.Serialization;
+
+namespace Naqel.Plugins;
+
+/// <summary>
+/// Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what
+/// they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
+/// it is kept by key, and handed back to the plugin when it's asked again, as <see cref="RefreshOn"/> says, or used,
+/// as the settings of a job added with it. An engine shows one for a link before a job is added for it
+/// (<see cref="ITransferEngine.InspectAsync"/>).
+/// </summary>
+public sealed record PluginView
+{
+    /// <summary>What it's about, such as a video's title, or <c>null</c> where it doesn't say.</summary>
+    public string? Title { get; init; }
+
+    /// <summary>A small picture of it, such as a video's thumbnail; empty for none.</summary>
+    public ReadOnlyMemory<byte> Image { get; init; }
+
+    /// <summary>The picture's media type, such as <c>image/jpeg</c>.</summary>
+    public string? ImageType { get; init; }
+
+    /// <summary>What there is to say about it at a glance, such as how long a video is; translated as every fact is.</summary>
+    public IReadOnlyList<EngineFact> Facts { get; init; } = [];
+
+    /// <summary>What it holds, in order.</summary>
+    public IReadOnlyList<ViewBlock> Blocks { get; init; } = [];
+
+    /// <summary>
+    /// The keys of what's chosen in it that change what it shows, such as a choice to take a video's whole playlist:
+    /// the UIs ask the plugin again, with everything chosen, when one of them changes.
+    /// </summary>
+    public IReadOnlyList<string> RefreshOn { get; init; } = [];
+}
+
+/// <summary>
+/// A part of a <see cref="PluginView"/>, by what it is: a text, a notice, facts, fields, or items to choose from. A UI
+/// that doesn't know a kind of block leaves it out.
+/// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(TextBlock), "text")]
+[JsonDerivedType(typeof(NoticeBlock), "notice")]
+[JsonDerivedType(typeof(FactsBlock), "facts")]
+[JsonDerivedType(typeof(FieldsBlock), "fields")]
+[JsonDerivedType(typeof(ItemsBlock), "items")]
+public abstract record ViewBlock;
+
+/// <summary>
+/// A text, in English; a plugin's catalog words it as <see cref="Key"/>, with <see cref="Arguments"/>.
+/// </summary>
+/// <param name="Text">What it says</param>
+public sealed record TextBlock(string Text) : ViewBlock
+{
+    /// <summary>The key of its message in the plugin's catalog, or <c>null</c> to show it as it is.</summary>
+    public string? Key { get; init; }
+
+    /// <summary>The message's arguments by name.</summary>
+    public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+/// Something to know before going on, such as that a torrent's files can't be listed yet, of a tone that says how much
+/// it matters; worded as a <see cref="TextBlock"/> is.
+/// </summary>
+/// <param name="Tone">How much it matters</param>
+/// <param name="Title">What it says, in English</param>
+public sealed record NoticeBlock(NoticeTone Tone, string Title) : ViewBlock
+{
+    /// <summary>More about it, or <c>null</c>.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>The key of its messages in the plugin's catalog, its title's being <c>&lt;key&gt;.title</c> and its text's <c>&lt;key&gt;.text</c>, or <c>null</c>.</summary>
+    public string? Key { get; init; }
+
+    /// <summary>The messages' arguments by name.</summary>
+    public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>How much a <see cref="NoticeBlock"/> matters.</summary>
+public enum NoticeTone
+{
+    /// <summary>Good to know.</summary>
+    Info,
+
+    /// <summary>Something may not go as hoped.</summary>
+    Warning,
+
+    /// <summary>Something can't be done.</summary>
+    Danger
+}
+
+/// <summary>Facts, more than the view's head shows, such as everything known about a torrent.</summary>
+/// <param name="Facts">The facts, in order</param>
+public sealed record FactsBlock(IReadOnlyList<EngineFact> Facts) : ViewBlock;
+
+/// <summary>
+/// Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's
+/// <see cref="ITransferEngine.JobSettings"/>, with the choices and the default that fit the link.
+/// </summary>
+/// <param name="Fields">The fields, in order; one that doesn't apply is left out</param>
+public sealed record FieldsBlock(IReadOnlyList<SettingDefinition> Fields) : ViewBlock;
+
+/// <summary>
+/// Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold
+/// others, as folders do. What's chosen is the ids of the items chosen that hold none, separated by commas, kept as
+/// <see cref="Key"/>; for a link's job, that's one of the engine's <see cref="ITransferEngine.JobSettings"/>, a
+/// <see cref="SettingKind.Choice"/> that's <see cref="SettingDefinition.Multiple"/> with no choices of its own.
+/// </summary>
+/// <param name="Key">The key of what's chosen</param>
+/// <param name="Title">What the items are, in English, such as <c>Files</c>; worded as the setting <see cref="Key"/> is, <c>jobSettings.&lt;key&gt;.title</c> for a job's</param>
+/// <param name="Items">The items, in order</param>
+public sealed record ItemsBlock(string Key, string Title, IReadOnlyList<ViewItem> Items) : ViewBlock;
+
+/// <summary>
+/// One of an <see cref="ItemsBlock"/>'s items: a name, such as a file's, facts, such as its size, which the UIs add up
+/// for what's chosen where they're sizes, and the items it holds.
+/// </summary>
+/// <param name="Id">What it's chosen as, unique in its block, with no comma</param>
+/// <param name="Title">Its name, as it is, such as a file's</param>
+public sealed record ViewItem(string Id, string Title)
+{
+    /// <summary>What there is to say about it, such as its size or how long it is.</summary>
+    public IReadOnlyList<EngineFact> Facts { get; init; } = [];
+
+    /// <summary>The items it holds, as a folder its files; it's chosen when they all are.</summary>
+    public IReadOnlyList<ViewItem> Children { get; init; } = [];
+
+    /// <summary>Whether it's chosen to begin with, for one that holds none.</summary>
+    public bool Chosen { get; init; } = true;
+}

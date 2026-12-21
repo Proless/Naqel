@@ -143,29 +143,146 @@ Naqel.Plugins.InteractionRequest.ChoiceTitles.init -> void
 Naqel.Plugins.JobInfo.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Plugins.JobInfo.Settings.init -> void
 Naqel.Plugins.FactKind.Duration = 5 -> Naqel.Plugins.FactKind
-Naqel.Plugins.LinkInspection
-override Naqel.Plugins.LinkInspection.ToString() -> string!
-static Naqel.Plugins.LinkInspection.operator !=(Naqel.Plugins.LinkInspection? left, Naqel.Plugins.LinkInspection? right) -> bool
-static Naqel.Plugins.LinkInspection.operator ==(Naqel.Plugins.LinkInspection? left, Naqel.Plugins.LinkInspection? right) -> bool
-override Naqel.Plugins.LinkInspection.GetHashCode() -> int
-override Naqel.Plugins.LinkInspection.Equals(object? obj) -> bool
-Naqel.Plugins.LinkInspection.Equals(Naqel.Plugins.LinkInspection? other) -> bool
-Naqel.Plugins.LinkInspection.<Clone>$() -> Naqel.Plugins.LinkInspection!
-Naqel.Plugins.LinkInspection.LinkInspection() -> void
 Naqel.Plugins.SettingDefinition.ChoiceFacts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!>!
 Naqel.Plugins.SettingDefinition.Multiple.get -> bool
 Naqel.Plugins.SettingDefinition.ChoiceFacts.init -> void
 Naqel.Plugins.SettingDefinition.Multiple.init -> void
-Naqel.Plugins.ITransferEngine.InspectAsync(System.Uri! reference, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.LinkInspection?>!
-Naqel.Plugins.LinkInspection.Title.get -> string?
-Naqel.Plugins.LinkInspection.Image.get -> System.ReadOnlyMemory<byte>
-Naqel.Plugins.LinkInspection.ImageType.get -> string?
-Naqel.Plugins.LinkInspection.ImageType.init -> void
-Naqel.Plugins.LinkInspection.Image.init -> void
-Naqel.Plugins.LinkInspection.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
-Naqel.Plugins.LinkInspection.Facts.init -> void
-Naqel.Plugins.LinkInspection.Settings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
-Naqel.Plugins.LinkInspection.RefreshOn.init -> void
-Naqel.Plugins.LinkInspection.Settings.init -> void
-Naqel.Plugins.LinkInspection.RefreshOn.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Naqel.Plugins.LinkInspection.Title.init -> void
+Naqel.Plugins.ViewBlock
+Naqel.Plugins.NoticeBlock
+override Naqel.Plugins.NoticeBlock.ToString() -> string!
+static Naqel.Plugins.NoticeBlock.operator !=(Naqel.Plugins.NoticeBlock? left, Naqel.Plugins.NoticeBlock? right) -> bool
+static Naqel.Plugins.NoticeBlock.operator ==(Naqel.Plugins.NoticeBlock? left, Naqel.Plugins.NoticeBlock? right) -> bool
+override Naqel.Plugins.NoticeBlock.GetHashCode() -> int
+override Naqel.Plugins.NoticeBlock.Equals(object? obj) -> bool
+override sealed Naqel.Plugins.NoticeBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.NoticeBlock.Equals(Naqel.Plugins.NoticeBlock? other) -> bool
+override Naqel.Plugins.NoticeBlock.<Clone>$() -> Naqel.Plugins.NoticeBlock!
+Naqel.Plugins.NoticeBlock.Deconstruct(out Naqel.Plugins.NoticeTone Tone, out string! Title) -> void
+Naqel.Plugins.NoticeBlock.Title.get -> string!
+Naqel.Plugins.NoticeBlock.Tone.get -> Naqel.Plugins.NoticeTone
+Naqel.Plugins.NoticeBlock.Tone.init -> void
+Naqel.Plugins.NoticeBlock.Title.init -> void
+Naqel.Plugins.ItemsBlock
+override Naqel.Plugins.ItemsBlock.ToString() -> string!
+static Naqel.Plugins.ItemsBlock.operator !=(Naqel.Plugins.ItemsBlock? left, Naqel.Plugins.ItemsBlock? right) -> bool
+static Naqel.Plugins.ItemsBlock.operator ==(Naqel.Plugins.ItemsBlock? left, Naqel.Plugins.ItemsBlock? right) -> bool
+override Naqel.Plugins.ItemsBlock.GetHashCode() -> int
+override Naqel.Plugins.ItemsBlock.Equals(object? obj) -> bool
+override sealed Naqel.Plugins.ItemsBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.ItemsBlock.Equals(Naqel.Plugins.ItemsBlock? other) -> bool
+override Naqel.Plugins.ItemsBlock.<Clone>$() -> Naqel.Plugins.ItemsBlock!
+Naqel.Plugins.ItemsBlock.Deconstruct(out string! Key, out string! Title, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewItem!>! Items) -> void
+virtual Naqel.Plugins.ViewBlock.EqualityContract.get -> System.Type!
+override Naqel.Plugins.ViewBlock.ToString() -> string!
+virtual Naqel.Plugins.ViewBlock.PrintMembers(System.Text.StringBuilder! builder) -> bool
+static Naqel.Plugins.ViewBlock.operator !=(Naqel.Plugins.ViewBlock? left, Naqel.Plugins.ViewBlock? right) -> bool
+static Naqel.Plugins.ViewBlock.operator ==(Naqel.Plugins.ViewBlock? left, Naqel.Plugins.ViewBlock? right) -> bool
+override Naqel.Plugins.ViewBlock.GetHashCode() -> int
+override Naqel.Plugins.ViewBlock.Equals(object? obj) -> bool
+virtual Naqel.Plugins.ViewBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.ItemsBlock.Items.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewItem!>!
+Naqel.Plugins.ItemsBlock.Items.init -> void
+Naqel.Plugins.ItemsBlock.Key.get -> string!
+Naqel.Plugins.ItemsBlock.Key.init -> void
+Naqel.Plugins.ItemsBlock.Title.get -> string!
+Naqel.Plugins.ItemsBlock.Title.init -> void
+abstract Naqel.Plugins.ViewBlock.<Clone>$() -> Naqel.Plugins.ViewBlock!
+Naqel.Plugins.ViewBlock.ViewBlock(Naqel.Plugins.ViewBlock! original) -> void
+Naqel.Plugins.ViewBlock.ViewBlock() -> void
+Naqel.Plugins.PluginView
+override Naqel.Plugins.PluginView.ToString() -> string!
+static Naqel.Plugins.PluginView.operator !=(Naqel.Plugins.PluginView? left, Naqel.Plugins.PluginView? right) -> bool
+static Naqel.Plugins.PluginView.operator ==(Naqel.Plugins.PluginView? left, Naqel.Plugins.PluginView? right) -> bool
+override Naqel.Plugins.PluginView.GetHashCode() -> int
+override Naqel.Plugins.PluginView.Equals(object? obj) -> bool
+Naqel.Plugins.PluginView.Equals(Naqel.Plugins.PluginView? other) -> bool
+Naqel.Plugins.PluginView.<Clone>$() -> Naqel.Plugins.PluginView!
+Naqel.Plugins.PluginView.PluginView() -> void
+Naqel.Plugins.TextBlock
+Naqel.Plugins.TextBlock.Text.get -> string!
+override Naqel.Plugins.TextBlock.ToString() -> string!
+static Naqel.Plugins.TextBlock.operator !=(Naqel.Plugins.TextBlock? left, Naqel.Plugins.TextBlock? right) -> bool
+Naqel.Plugins.TextBlock.Text.init -> void
+static Naqel.Plugins.TextBlock.operator ==(Naqel.Plugins.TextBlock? left, Naqel.Plugins.TextBlock? right) -> bool
+override Naqel.Plugins.TextBlock.GetHashCode() -> int
+override Naqel.Plugins.TextBlock.Equals(object? obj) -> bool
+override sealed Naqel.Plugins.TextBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.TextBlock.Equals(Naqel.Plugins.TextBlock? other) -> bool
+override Naqel.Plugins.TextBlock.<Clone>$() -> Naqel.Plugins.TextBlock!
+Naqel.Plugins.TextBlock.Deconstruct(out string! Text) -> void
+Naqel.Plugins.NoticeTone.Info = 0 -> Naqel.Plugins.NoticeTone
+Naqel.Plugins.NoticeTone
+Naqel.Plugins.NoticeTone.Warning = 1 -> Naqel.Plugins.NoticeTone
+Naqel.Plugins.NoticeTone.Danger = 2 -> Naqel.Plugins.NoticeTone
+Naqel.Plugins.FactsBlock.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
+Naqel.Plugins.FactsBlock.Facts.init -> void
+Naqel.Plugins.FactsBlock
+override Naqel.Plugins.FactsBlock.ToString() -> string!
+static Naqel.Plugins.FactsBlock.operator !=(Naqel.Plugins.FactsBlock? left, Naqel.Plugins.FactsBlock? right) -> bool
+static Naqel.Plugins.FactsBlock.operator ==(Naqel.Plugins.FactsBlock? left, Naqel.Plugins.FactsBlock? right) -> bool
+override Naqel.Plugins.FactsBlock.GetHashCode() -> int
+override Naqel.Plugins.FactsBlock.Equals(object? obj) -> bool
+override sealed Naqel.Plugins.FactsBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.FactsBlock.Equals(Naqel.Plugins.FactsBlock? other) -> bool
+override Naqel.Plugins.FactsBlock.<Clone>$() -> Naqel.Plugins.FactsBlock!
+Naqel.Plugins.FactsBlock.Deconstruct(out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>! Facts) -> void
+Naqel.Plugins.ViewItem.Title.get -> string!
+Naqel.Plugins.ViewItem.Title.init -> void
+Naqel.Plugins.ViewItem
+Naqel.Plugins.ViewItem.Id.get -> string!
+Naqel.Plugins.ViewItem.Id.init -> void
+override Naqel.Plugins.ViewItem.ToString() -> string!
+static Naqel.Plugins.ViewItem.operator !=(Naqel.Plugins.ViewItem? left, Naqel.Plugins.ViewItem? right) -> bool
+static Naqel.Plugins.ViewItem.operator ==(Naqel.Plugins.ViewItem? left, Naqel.Plugins.ViewItem? right) -> bool
+override Naqel.Plugins.ViewItem.GetHashCode() -> int
+override Naqel.Plugins.ViewItem.Equals(object? obj) -> bool
+Naqel.Plugins.ViewItem.Equals(Naqel.Plugins.ViewItem? other) -> bool
+Naqel.Plugins.ViewItem.<Clone>$() -> Naqel.Plugins.ViewItem!
+Naqel.Plugins.ViewItem.Deconstruct(out string! Id, out string! Title) -> void
+Naqel.Plugins.FieldsBlock.Fields.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Plugins.FieldsBlock.Fields.init -> void
+Naqel.Plugins.FieldsBlock
+override Naqel.Plugins.FieldsBlock.ToString() -> string!
+static Naqel.Plugins.FieldsBlock.operator !=(Naqel.Plugins.FieldsBlock? left, Naqel.Plugins.FieldsBlock? right) -> bool
+static Naqel.Plugins.FieldsBlock.operator ==(Naqel.Plugins.FieldsBlock? left, Naqel.Plugins.FieldsBlock? right) -> bool
+override Naqel.Plugins.FieldsBlock.GetHashCode() -> int
+override Naqel.Plugins.FieldsBlock.Equals(object? obj) -> bool
+override sealed Naqel.Plugins.FieldsBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.FieldsBlock.Equals(Naqel.Plugins.FieldsBlock? other) -> bool
+override Naqel.Plugins.FieldsBlock.<Clone>$() -> Naqel.Plugins.FieldsBlock!
+Naqel.Plugins.FieldsBlock.Deconstruct(out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Fields) -> void
+Naqel.Plugins.PluginView.Title.get -> string?
+Naqel.Plugins.PluginView.Image.get -> System.ReadOnlyMemory<byte>
+Naqel.Plugins.PluginView.Title.init -> void
+Naqel.Plugins.PluginView.ImageType.get -> string?
+Naqel.Plugins.PluginView.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
+Naqel.Plugins.PluginView.Facts.init -> void
+Naqel.Plugins.PluginView.Image.init -> void
+Naqel.Plugins.PluginView.Blocks.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewBlock!>!
+Naqel.Plugins.PluginView.Blocks.init -> void
+Naqel.Plugins.PluginView.RefreshOn.init -> void
+Naqel.Plugins.PluginView.ImageType.init -> void
+Naqel.Plugins.ITransferEngine.InspectAsync(System.Uri! reference, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.PluginView?>!
+Naqel.Plugins.PluginView.RefreshOn.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.TextBlock.TextBlock(string! Text) -> void
+Naqel.Plugins.TextBlock.Key.get -> string?
+Naqel.Plugins.TextBlock.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.TextBlock.Key.init -> void
+Naqel.Plugins.TextBlock.Arguments.init -> void
+Naqel.Plugins.FieldsBlock.FieldsBlock(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! Fields) -> void
+Naqel.Plugins.NoticeBlock.Text.init -> void
+Naqel.Plugins.NoticeBlock.Key.init -> void
+Naqel.Plugins.NoticeBlock.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.NoticeBlock.Arguments.init -> void
+Naqel.Plugins.NoticeBlock.NoticeBlock(Naqel.Plugins.NoticeTone Tone, string! Title) -> void
+Naqel.Plugins.FactsBlock.FactsBlock(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>! Facts) -> void
+Naqel.Plugins.NoticeBlock.Text.get -> string?
+Naqel.Plugins.NoticeBlock.Key.get -> string?
+Naqel.Plugins.ItemsBlock.ItemsBlock(string! Key, string! Title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewItem!>! Items) -> void
+Naqel.Plugins.ViewItem.ViewItem(string! Id, string! Title) -> void
+Naqel.Plugins.ViewItem.Facts.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.EngineFact!>!
+Naqel.Plugins.ViewItem.Facts.init -> void
+Naqel.Plugins.ViewItem.Children.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewItem!>!
+Naqel.Plugins.ViewItem.Children.init -> void
+Naqel.Plugins.ViewItem.Chosen.get -> bool
+Naqel.Plugins.ViewItem.Chosen.init -> void

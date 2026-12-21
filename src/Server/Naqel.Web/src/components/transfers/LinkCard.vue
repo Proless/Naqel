@@ -7,36 +7,42 @@ import { factsLine } from '../../lib/facts'
 import { shownDrafts, type SettingDraft } from '../../lib/settings'
 import { useEngines } from '../../stores/engines'
 import SettingField from '../settings/SettingField.vue'
+import PluginBlocks from '../views/PluginBlocks.vue'
 
-// A link in New as its engine sees it: what it is, such as a video's picture, title and length, and what the engine asks
-// for its transfer with, a line of chips; that it's being looked at, or why it couldn't be
+// A link in New as its engine sees it: what it is, such as a video's picture, title and length, and the engine's view of
+// it below, such as what to choose of it, its fields a line of chips; that it's being looked at, or why it couldn't be
 const props = defineProps<{ state: InspectedLinkState }>()
 const emit = defineEmits<{ look: [] }>()
 const engines = useEngines()
 const { t } = useI18n()
 provideFieldLayout('chips')
 
-const inspection = computed(() => props.state.inspection)
+const view = computed(() => props.state.view)
 const pluginId = computed(() => (props.state.engine ? engines.pluginOf(props.state.engine) : null))
-const image = computed(() => (inspection.value?.image && inspection.value.imageType ? `data:${inspection.value.imageType};base64,${String(inspection.value.image)}` : null))
-const facts = computed(() => factsLine(inspection.value?.facts, pluginId.value))
+const image = computed(() => (view.value?.image && view.value.imageType ? `data:${view.value.imageType};base64,${String(view.value.image)}` : null))
+const facts = computed(() => factsLine(view.value?.facts, pluginId.value))
 const fields = computed(() => shownDrafts(props.state.drafts))
 
 function choose(draft: SettingDraft, value: string): void {
   if (draft.value === value) return
   draft.value = value
   // One that changes what the link is, such as the whole playlist
-  if (inspection.value?.refreshOn.includes(draft.definition.key)) emit('look')
+  if (view.value?.refreshOn.includes(draft.definition.key)) emit('look')
+}
+
+function chooseItems(key: string, chosen: string[]): void {
+  props.state.chosen[key] = chosen
+  if (view.value?.refreshOn.includes(key)) emit('look')
 }
 </script>
 
 <template>
-  <article class="link-card" :data-link="state.link" :aria-label="inspection?.title ?? state.link" :aria-busy="state.looking">
+  <article class="link-card" :data-link="state.link" :aria-label="view?.title ?? state.link" :aria-busy="state.looking">
     <img v-if="image" :src="image" alt="" class="link-card__image" />
     <div class="link-card__main">
       <header class="link-card__header">
         <div class="link-card__what">
-          <p v-if="inspection?.title" class="link-card__title" dir="auto">{{ inspection.title }}</p>
+          <p v-if="view?.title" class="link-card__title" dir="auto">{{ view.title }}</p>
           <p v-else class="link-card__link numeric" dir="ltr">{{ state.link }}</p>
           <p v-if="facts" class="link-card__facts">{{ facts }}</p>
           <p v-if="state.slow" class="link-card__facts link-card__looking" role="status">
@@ -49,16 +55,20 @@ function choose(draft: SettingDraft, value: string): void {
         <p role="alert">{{ state.error }}</p>
         <AppButton kind="link" class="p-0" @click="emit('look')">{{ t('common.tryAgain') }}</AppButton>
       </div>
-      <div v-if="fields.length > 0" class="link-card__fields">
-        <SettingField
-          v-for="draft in fields"
-          :key="draft.definition.key"
-          :model-value="draft.value"
-          :draft="draft"
-          :data-setting="draft.definition.key"
-          @update:model-value="choose(draft, $event)"
-        />
-      </div>
+      <PluginBlocks v-if="view || fields.length > 0" :view="view" :plugin-id="pluginId" :chosen="state.chosen" @choose="chooseItems">
+        <template #fields>
+          <div v-if="fields.length > 0" class="link-card__fields">
+            <SettingField
+              v-for="draft in fields"
+              :key="draft.definition.key"
+              :model-value="draft.value"
+              :draft="draft"
+              :data-setting="draft.definition.key"
+              @update:model-value="choose(draft, $event)"
+            />
+          </div>
+        </template>
+      </PluginBlocks>
     </div>
   </article>
 </template>

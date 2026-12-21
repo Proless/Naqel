@@ -82,9 +82,9 @@ public sealed record InspectLinkRequest(Uri Reference)
 /// What the engine that would run a job for a link found out about it.
 /// </summary>
 /// <param name="Engine">The engine's name (<see cref="EngineInfo.Name"/>)</param>
-/// <param name="Inspection">What it found, and the settings a job for the link can have, or <c>null</c> when it has nothing
-/// to say before the job runs: then <see cref="EngineInfo.JobSettings"/> are those it can have</param>
-public sealed record InspectedLink(string Engine, LinkInspection? Inspection);
+/// <param name="View">What it found, and how a job for the link can download it, as the engine shows it, or <c>null</c> when
+/// it has nothing to say before the job runs: then <see cref="EngineInfo.JobSettings"/> are those it can have</param>
+public sealed record InspectedLink(string Engine, PluginView? View);
 
 /// <summary>
 /// A job to add.

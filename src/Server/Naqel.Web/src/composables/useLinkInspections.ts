@@ -1,8 +1,9 @@
 import { computed, onScopeDispose, reactive, watch, type Ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
-import { inspectionDrafts, inspectionValues, type LinkInspection } from '../lib/inspections'
+import { inspectionDrafts, inspectionValues, itemsChoices, nothingChosen } from '../lib/inspections'
 import type { SettingDraft } from '../lib/settings'
+import { fieldsOf, type ItemsBlock, type PluginView } from '../lib/views'
 import { useEngines } from '../stores/engines'
 
 /** A link in New, as its engine sees it: looked at, found, or why not. */
@@ -13,8 +14,12 @@ export interface InspectedLinkState {
   slow: boolean
   /** The engine that takes it, once it's known. */
   engine: string | null
-  inspection: LinkInspection | null
+  /** What the engine shows of it, such as a video's title and picture and what to choose of it. */
+  view: PluginView | null
+  /** The fields it asks for. */
   drafts: SettingDraft[]
+  /** What's chosen of each of the view's blocks of items, by key. */
+  chosen: Record<string, string[]>
   error: string | null
 }
 
@@ -72,19 +77,24 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
   // The fields for a link, in its plugin's words, keeping what was chosen
   function draft(state: InspectedLinkState): void {
     const by = engines.all.find((each) => each.name === state.engine)
-    state.drafts = inspectionDrafts(state.inspection?.settings ?? by?.jobSettings ?? [], by?.pluginId ?? null, state.drafts)
+    const fields = state.view ? fieldsOf(state.view) : (by?.jobSettings ?? [])
+    state.drafts = inspectionDrafts(fields, by?.pluginId ?? null, state.drafts)
+    state.chosen = itemsChoices(state.view, state.chosen)
   }
+
+  // What a link's transfer is added with, and what the engine is asked to look again with
+  const valuesOf = (state: InspectedLinkState) => inspectionValues(state.drafts, state.view, state.chosen)
 
   async function inspect(link: string, stop: AbortController): Promise<void> {
     const state = byLink.get(link)
     if (!state) return
     try {
       const found = dataOf(
-        await api.POST('/api/v1/jobs/inspect', { body: { reference: link, engine: engine.value, settings: inspectionValues(state.drafts) }, signal: stop.signal }),
+        await api.POST('/api/v1/jobs/inspect', { body: { reference: link, engine: engine.value, settings: valuesOf(state) }, signal: stop.signal }),
       )
       if (stop.signal.aborted) return
       state.engine = found.engine
-      state.inspection = found.inspection
+      state.view = found.view
       draft(state)
     } catch (failure) {
       if (stop.signal.aborted) return
@@ -97,7 +107,7 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
   function sync(): void {
     for (const link of links.value) {
       if (byLink.has(link)) continue
-      byLink.set(link, { link, looking: true, slow: false, engine: null, inspection: null, drafts: [], error: null })
+      byLink.set(link, { link, looking: true, slow: false, engine: null, view: null, drafts: [], chosen: {}, error: null })
       look(link)
     }
   }
@@ -120,14 +130,23 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
     /** The links there's something to show of, in their order: what was found, what to choose, why not, or that it takes a while */
     shown: computed(() => links.value.flatMap((link) => {
       const state = byLink.get(link)
-      return state && (state.inspection || state.drafts.length > 0 || state.error || state.slow) ? [state] : []
+      return state && (state.view || state.drafts.length > 0 || state.error || state.slow) ? [state] : []
     })),
     /** Has a link looked at again, with what's chosen for it now */
     look,
+    /** The first link with a block of items of which nothing is chosen, which can't be added so */
+    unchosen: (): { link: string; block: ItemsBlock; pluginId: string | null } | undefined => {
+      for (const link of links.value) {
+        const state = byLink.get(link)
+        const block = state ? nothingChosen(state.view, state.chosen) : undefined
+        if (state && block) return { link, block, pluginId: state.engine ? engines.pluginOf(state.engine) : null }
+      }
+      return undefined
+    },
     /** What a link's transfer is added with, by its engine */
     settingsOf: (link: string): Record<string, Record<string, string>> | undefined => {
       const state = byLink.get(link)
-      const values = state ? inspectionValues(state.drafts) : {}
+      const values = state ? valuesOf(state) : {}
       return state?.engine && Object.keys(values).length > 0 ? { [state.engine]: values } : undefined
     },
   }

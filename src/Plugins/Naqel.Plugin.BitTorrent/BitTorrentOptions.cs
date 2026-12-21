@@ -24,6 +24,9 @@ public sealed record BitTorrentOptions
     /// <summary>Whether to find peers on the local network.</summary>
     public bool LocalPeerDiscovery { get; init; } = true;
 
+    /// <summary>How long looking at a magnet link waits for a peer to send what the torrent holds; not a setting.</summary>
+    public TimeSpan MetadataTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// The options the settings give, each setting's default where it isn't set or can't be read.
     /// </summary>

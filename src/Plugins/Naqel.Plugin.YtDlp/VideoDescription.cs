@@ -173,6 +173,26 @@ public sealed class VideoDescription
         };
     }
 
+    /// <summary>
+    /// The videos of a playlist yt-dlp listed flat (<c>--flat-playlist</c>), each by its place in it, from 1, with its
+    /// title, or its id where it has none, and how long it is.
+    /// </summary>
+    public static IReadOnlyList<ViewItem> VideosOf(JsonElement playlist)
+    {
+        if (!playlist.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+        return
+        [
+            .. entries.EnumerateArray().Select((entry, index) => (entry, index)).Where(each => each.entry.ValueKind == JsonValueKind.Object).Select(each =>
+                new ViewItem((each.index + 1).ToString(CultureInfo.InvariantCulture), Text(each.entry, "title") ?? Text(each.entry, "id") ?? $"{each.index + 1}")
+                {
+                    Facts = Number(each.entry, "duration") is > 0 and var duration ? [EngineFact.NumberOf("duration", "Duration", FactKind.Duration, duration)] : []
+                })
+        ];
+    }
+
     // The quality it has that downloads what the setting's would: the highest up to it, or else the smallest
     private string Nearest(string quality)
     {

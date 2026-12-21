@@ -279,7 +279,8 @@
       "on": "تشغيل",
       "off": "إيقاف",
       "engineOwnLinks": "يأخذ الروابط التي يعرفها فقط؛ ولا تُضاف الأخرى، مع ذكر السبب.",
-      "inspecting": "يُفحص الرابط…"
+      "inspecting": "يُفحص الرابط…",
+      "chooseSome": "اختر عنصرًا واحدًا على الأقل من {what} لـ {link}."
     },
     "toolbar": {
       "selectedTransfers": "عمليات النقل المحددة",
@@ -808,6 +809,15 @@
       "passwordEmpty": "لا يمكن أن تكون كلمة المرور فارغة",
       "keyName": "أدخل اسمًا من 100 حرف كحد أقصى",
       "keyNotFound": "مفتاح API {id} غير موجود"
+    }
+  },
+  "views": {
+    "items": {
+      "chosen": "اختير {chosen, number} من {count, number}",
+      "all": "الكل",
+      "none": "لا شيء",
+      "open": "افتح {name}",
+      "close": "أغلق {name}"
     }
   },
   "builtIn": {

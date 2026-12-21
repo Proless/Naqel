@@ -57,8 +57,9 @@ public interface ITransferEngine : IAsyncDisposable
 
     /// <summary>
     /// Looks at a link before a job is added for it, with whatever the engine needs for that, such as a request to its
-    /// site, and says what's there and which settings a job for it can have, such as the qualities a video has. The UIs
-    /// ask as links are typed, and show the answer as a form of the link's own.
+    /// site, and shows what's there and how a job for it can download it, such as the qualities a video has or a
+    /// torrent's files to choose from. The UIs ask as links are typed, show the view on the link's card, and add the job
+    /// with what's chosen in it as its settings.
     /// </summary>
     /// <param name="reference">The link, which the engine takes</param>
     /// <param name="settings">What's chosen for the job so far, by key; empty the first time</param>
@@ -66,8 +67,8 @@ public interface ITransferEngine : IAsyncDisposable
     /// <returns>What it found, or <c>null</c> when it has nothing to say before the job runs, as unless an engine says
     /// otherwise; the UIs then offer its <see cref="JobSettings"/> as they are</returns>
     /// <exception cref="TransferException">The link can't be read, saying why; it may be added all the same</exception>
-    Task<LinkInspection?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
-        Task.FromResult<LinkInspection?>(null);
+    Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
+        Task.FromResult<PluginView?>(null);
 
     /// <summary>
     /// Why the engine can't save a job's content to <paramref name="destination"/>, or <c>null</c> when it can. The

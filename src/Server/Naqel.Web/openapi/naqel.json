@@ -1883,7 +1883,7 @@
       "InspectedLink": {
         "required": [
           "engine",
-          "inspection"
+          "view"
         ],
         "type": "object",
         "properties": {
@@ -1891,14 +1891,14 @@
             "type": "string",
             "description": "The engine's name (string EngineInfo.Name)"
           },
-          "inspection": {
+          "view": {
             "oneOf": [
               {
                 "type": "null"
               },
               {
-                "description": "What it found, and the settings a job for the link can have, or `null` when it has nothing\n            to say before the job runs: then IReadOnlyList&lt;SettingDefinition&gt; EngineInfo.JobSettings are those it can have",
-                "$ref": "#/components/schemas/LinkInspection"
+                "description": "What it found, and how a job for the link can download it, as the engine shows it, or `null` when\n            it has nothing to say before the job runs: then IReadOnlyList&lt;SettingDefinition&gt; EngineInfo.JobSettings are those it can have",
+                "$ref": "#/components/schemas/PluginView"
               }
             ]
           }
@@ -2382,51 +2382,6 @@
         ],
         "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued and JobState.Finishing, which no engine reports."
       },
-      "LinkInspection": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What the link is, such as a video's title, or `null` where it doesn't say."
-          },
-          "image": {
-            "description": "A small picture of it, such as a video's thumbnail; empty for none.",
-            "$ref": "#/components/schemas/ReadOnlyMemoryOfbyte"
-          },
-          "imageType": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The picture's media type, such as `image/jpeg`."
-          },
-          "facts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EngineFact"
-            },
-            "description": "What else there is to say about it, such as how long a video is; translated as every fact is."
-          },
-          "settings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SettingDefinition"
-            },
-            "description": "The settings a job for the link can have, in the order to show them: each has the key of one of the engine's\nIReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit this link. A setting that\ndoesn't apply to it is left out."
-          },
-          "refreshOn": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The keys of the IReadOnlyList&lt;SettingDefinition&gt; LinkInspection.Settings that change what the link is, such as a choice to take the whole playlist:\nthe UIs have the engine inspect the link again, with the values chosen, when one of them changes."
-          }
-        },
-        "description": "What an engine found out about a link before a job is added for it (Task&lt;LinkInspection?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and\nthe form it asks for the job with: what's there, such as a video's title and picture, and the settings that fit it,\nsuch as the qualities the video has. All of it is data, which the UIs show as they show everything else."
-      },
       "LocationInfo": {
         "required": [
           "name",
@@ -2668,6 +2623,14 @@
           }
         },
         "description": "A new API key, with the key itself, which is shown only this once."
+      },
+      "NoticeTone": {
+        "enum": [
+          "Info",
+          "Warning",
+          "Danger"
+        ],
+        "description": "How much a NoticeBlock matters."
       },
       "PartState": {
         "enum": [
@@ -2976,6 +2939,51 @@
           "Disabled"
         ],
         "description": "Whether a plugin is loaded."
+      },
+      "PluginView": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it's about, such as a video's title, or `null` where it doesn't say."
+          },
+          "image": {
+            "description": "A small picture of it, such as a video's thumbnail; empty for none.",
+            "$ref": "#/components/schemas/ReadOnlyMemoryOfbyte"
+          },
+          "imageType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The picture's media type, such as `image/jpeg`."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineFact"
+            },
+            "description": "What there is to say about it at a glance, such as how long a video is; translated as every fact is."
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewBlock"
+            },
+            "description": "What it holds, in order."
+          },
+          "refreshOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of what's chosen in it that change what it shows, such as a choice to take a video's whole playlist:\nthe UIs ask the plugin again, with everything chosen, when one of them changes."
+          }
+        },
+        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a job added with it. An engine shows one for a link before a job is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken))."
       },
       "ReadOnlyMemoryOfbyte": {
         "type": "string"
@@ -3367,6 +3375,230 @@
           }
         },
         "description": "What an entry of a plugin's list becomes."
+      },
+      "ViewBlock": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ViewBlockTextBlock"
+          },
+          {
+            "$ref": "#/components/schemas/ViewBlockNoticeBlock"
+          },
+          {
+            "$ref": "#/components/schemas/ViewBlockFactsBlock"
+          },
+          {
+            "$ref": "#/components/schemas/ViewBlockFieldsBlock"
+          },
+          {
+            "$ref": "#/components/schemas/ViewBlockItemsBlock"
+          }
+        ],
+        "description": "A part of a PluginView, by what it is: a text, a notice, facts, fields, or items to choose from. A UI\nthat doesn't know a kind of block leaves it out.",
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "text": "#/components/schemas/ViewBlockTextBlock",
+            "notice": "#/components/schemas/ViewBlockNoticeBlock",
+            "facts": "#/components/schemas/ViewBlockFactsBlock",
+            "fields": "#/components/schemas/ViewBlockFieldsBlock",
+            "items": "#/components/schemas/ViewBlockItemsBlock"
+          }
+        }
+      },
+      "ViewBlockFactsBlock": {
+        "required": [
+          "facts",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "facts"
+            ],
+            "type": "string"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineFact"
+            },
+            "description": "The facts, in order"
+          }
+        },
+        "description": "Facts, more than the view's head shows, such as everything known about a torrent."
+      },
+      "ViewBlockFieldsBlock": {
+        "required": [
+          "fields",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "fields"
+            ],
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingDefinition"
+            },
+            "description": "The fields, in order; one that doesn't apply is left out"
+          }
+        },
+        "description": "Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's\nIReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit the link."
+      },
+      "ViewBlockItemsBlock": {
+        "required": [
+          "key",
+          "title",
+          "items",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "items"
+            ],
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "The key of what's chosen"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the items are, in English, such as `Files`; worded as the setting string ItemsBlock.Key is, `jobSettings.&lt;key&gt;.title` for a job's"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewItem"
+            },
+            "description": "The items, in order"
+          }
+        },
+        "description": "Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold\nothers, as folders do. What's chosen is the ids of the items chosen that hold none, separated by commas, kept as\nstring ItemsBlock.Key; for a link's job, that's one of the engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, a\nSettingKind.Choice that's bool SettingDefinition.Multiple with no choices of its own."
+      },
+      "ViewBlockNoticeBlock": {
+        "required": [
+          "tone",
+          "title",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "notice"
+            ],
+            "type": "string"
+          },
+          "tone": {
+            "description": "How much it matters",
+            "$ref": "#/components/schemas/NoticeTone"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it says, in English"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "More about it, or `null`."
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of its messages in the plugin's catalog, its title's being `&lt;key&gt;.title` and its text's `&lt;key&gt;.text`, or `null`."
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The messages' arguments by name."
+          }
+        },
+        "description": "Something to know before going on, such as that a torrent's files can't be listed yet, of a tone that says how much\nit matters; worded as a TextBlock is."
+      },
+      "ViewBlockTextBlock": {
+        "required": [
+          "text",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "text"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "What it says"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of its message in the plugin's catalog, or `null` to show it as it is."
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The message's arguments by name."
+          }
+        },
+        "description": "A text, in English; a plugin's catalog words it as string? TextBlock.Key, with IReadOnlyDictionary&lt;string, string&gt; TextBlock.Arguments."
+      },
+      "ViewItem": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What it's chosen as, unique in its block, with no comma"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its name, as it is, such as a file's"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineFact"
+            },
+            "description": "What there is to say about it, such as its size or how long it is."
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewItem"
+            },
+            "description": "The items it holds, as a folder its files; it's chosen when they all are."
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether it's chosen to begin with, for one that holds none."
+          }
+        },
+        "description": "One of an ItemsBlock's items: a name, such as a file's, facts, such as its size, which the UIs add up\nfor what's chosen where they're sizes, and the items it holds."
       },
       "WriteMode": {
         "enum": [

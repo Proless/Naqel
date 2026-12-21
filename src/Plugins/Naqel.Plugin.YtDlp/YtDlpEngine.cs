@@ -41,6 +41,12 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <summary>The key of the languages of the subtitles a job puts into the video's file.</summary>
     public const string SubtitlesSetting = "subtitles";
 
+    /// <summary>The key of the job setting for which of a playlist's videos to download, by their places in it, from 1, separated by commas.</summary>
+    public const string VideosSetting = "videos";
+
+    /// <summary>The most videos of a playlist listed to choose from; a longer one is downloaded whole.</summary>
+    public const int MostListed = 1000;
+
     // A site may never answer, and a picture is only a picture
     private static readonly TimeSpan DescribeTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan ThumbnailTimeout = TimeSpan.FromSeconds(10);
@@ -114,7 +120,8 @@ public sealed class YtDlpEngine : ITransferEngine
         {
             Description = "Downloads every video of the playlist the link is in, into a folder of the playlist's name",
             Default = "false"
-        }
+        },
+        new(VideosSetting, "Videos", SettingKind.Choice) { Multiple = true }
     ];
 
     /// <inheritdoc />
@@ -149,20 +156,28 @@ public sealed class YtDlpEngine : ITransferEngine
     /// yt-dlp describes the video, or the playlist it's in where <see cref="PlaylistSetting"/> says so; the first time, it
     /// gets the programs too, and goes on with that when the caller stops waiting.
     /// </remarks>
-    public async Task<LinkInspection?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(settings);
         await Tools.EnsureAsync(KeepUpToDate, _stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
-        var description = await DescribeAsync(reference, IsWholePlaylist(settings), cancellationToken).ConfigureAwait(false);
+        var whole = IsWholePlaylist(settings);
+        var description = await DescribeAsync(reference, whole, cancellationToken).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
-        return new LinkInspection
+        List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(JobSettings, Quality))];
+        // A playlist's videos, to choose from; a long one is downloaded whole
+        if (description.IsPlaylist && await ListAsync(reference, cancellationToken).ConfigureAwait(false) is { Count: > 1 and <= MostListed } videos)
+        {
+            var videosBlock = JobSettings.Single(setting => setting.Key == VideosSetting);
+            blocks.Add(new ItemsBlock(VideosSetting, videosBlock.Title, videos));
+        }
+        return new PluginView
         {
             Title = description.Title,
             Image = image,
             ImageType = type,
             Facts = description.Facts,
-            Settings = description.SettingsFrom(JobSettings, Quality),
+            Blocks = blocks,
             RefreshOn = description.InPlaylist ? [PlaylistSetting] : []
         };
     }
@@ -257,6 +272,36 @@ public sealed class YtDlpEngine : ITransferEngine
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new TransferException("The site took too long to answer", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Source, innerException: ex);
+        }
+        finally
+        {
+            _inspecting.Release();
+        }
+    }
+
+    // A playlist's videos, each by its place in it, from a quick list that has no formats: their titles and how long they are
+    internal async Task<IReadOnlyList<ViewItem>> ListAsync(Uri reference, CancellationToken cancellationToken)
+    {
+        await _inspecting.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
+            timeout.CancelAfter(DescribeTimeout);
+            var json = new StringBuilder();
+            var output = new YtDlpOutput();
+            var exit = await Runner.RunAsync(Tools.YtDlp, [.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", reference.AbsoluteUri],
+                line => json.AppendLine(line), output.TakeError, timeout.Token).ConfigureAwait(false);
+            if (exit != 0)
+            {
+                return [];
+            }
+            using var listed = JsonDocument.Parse(json.ToString());
+            return VideoDescription.VideosOf(listed.RootElement);
+        }
+        catch (Exception ex) when (ex is JsonException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // Without the list, the playlist is downloaded whole
+            return [];
         }
         finally
         {

@@ -66,6 +66,9 @@
     "playlist": {
       "title": "Ganze Playlist",
       "description": "Lädt jedes Video der Playlist, in der der Link ist, in einen Ordner mit dem Namen der Playlist herunter"
+    },
+    "videos": {
+      "title": "Videos"
     }
   },
   "actions": {
