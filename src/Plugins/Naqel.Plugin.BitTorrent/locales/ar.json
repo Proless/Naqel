@@ -44,12 +44,50 @@
     "uploaded": { "title": "المرفوع" },
     "uploading": { "title": "الرفع الآن" },
     "size": { "title": "الحجم" },
-    "files": { "title": "الملفات" }
+    "files": { "title": "الملفات" },
+    "infoHash": { "title": "بصمة المعلومات" },
+    "pieces": { "title": "القطع" },
+    "pieceSize": { "title": "حجم القطعة" },
+    "has": { "title": "المتوفر" },
+    "createdBy": { "title": "أُنشئ بـ" },
+    "comment": { "title": "التعليق" }
   },
   "notices": {
     "noMetadata": {
       "title": "ملفاته غير معروفة بعد",
       "text": "لم يرسل أي قرين محتوى التورنت في الوقت المحدد. إذا أُضيف، فستُنزَّل كل ملفاته."
+    }
+  },
+  "groups": {
+    "peers": { "title": "الأقران" },
+    "trackers": { "title": "المتتبعات" },
+    "torrent": { "title": "التورنت" }
+  },
+  "tables": {
+    "peers": {
+      "title": "الأقران",
+      "empty": "لا يتصل أي قرين الآن.",
+      "columns": {
+        "address": { "title": "العنوان" },
+        "client": { "title": "البرنامج" },
+        "progress": { "title": "لديه" },
+        "downloading": { "title": "التنزيل" },
+        "uploading": { "title": "الرفع" }
+      }
+    },
+    "trackers": {
+      "title": "المتتبعات",
+      "empty": "ليست له متتبعات: يأتي أقرانه من DHT ومن أقران آخرين.",
+      "columns": {
+        "address": { "title": "العنوان" },
+        "status": {
+          "title": "الحالة",
+          "values": { "Waiting": "ينتظر", "Connecting": "يتصل", "Working": "يعمل", "Offline": "لا يمكن الوصول إليه", "Failing": "يفشل" }
+        },
+        "seeds": { "title": "البذور" },
+        "peers": { "title": "الأقران" },
+        "message": { "title": "الرسالة" }
+      }
     }
   }
 }

@@ -37,6 +37,14 @@ public interface IJobOperations
     Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// What a job is doing now, in more detail than its progress, as its engine shows it, such as a torrent's peers and
+    /// trackers. A UI asks again every few seconds while it shows it, where its engine has views
+    /// (<see cref="EngineCapabilities.JobViews"/>).
+    /// </summary>
+    /// <exception cref="NaqelException">There's no such job (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    Task<JobView> GetViewAsync(string jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Pauses a job, so it continues where it stopped when resumed.
     /// </summary>
     Task PauseAsync(string jobId, CancellationToken cancellationToken = default);
@@ -85,6 +93,13 @@ public sealed record InspectLinkRequest(Uri Reference)
 /// <param name="View">What it found, and how a job for the link can download it, as the engine shows it, or <c>null</c> when
 /// it has nothing to say before the job runs: then <see cref="EngineInfo.JobSettings"/> are those it can have</param>
 public sealed record InspectedLink(string Engine, PluginView? View);
+
+/// <summary>
+/// What a job is doing now, as its engine shows it.
+/// </summary>
+/// <param name="View">The engine's view of the job, or <c>null</c> where it shows none, as for an engine without views
+/// or a job it doesn't run now</param>
+public sealed record JobView(PluginView? View);
 
 /// <summary>
 /// A job to add.

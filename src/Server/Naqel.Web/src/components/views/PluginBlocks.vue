@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { translatePluginMessage } from '../../i18n/plugins'
+import { translatePlugin, translatePluginMessage } from '../../i18n/plugins'
 import { factTitle, factValue } from '../../lib/facts'
-import { blocksOf, type NoticeBlock, type PluginView, type TextBlock } from '../../lib/views'
+import type { GroupBlock, NoticeBlock, TextBlock, ViewBlock } from '../../lib/views'
 import ViewItems from './ViewItems.vue'
+import ViewTable from './ViewTable.vue'
 
-// A plugin's view's blocks, in order, each drawn as what it is: a text, a notice, facts, items to choose from; the
-// fields where the first block of fields is, or last without one, through the slot, as whoever shows the view keeps
-// what's typed in them. A block of a kind this UI doesn't know isn't drawn.
-// Parts: part-view-blocks, part-view-facts
-const props = defineProps<{ view: PluginView | null; pluginId: string | null; chosen: Record<string, string[]> }>()
+// A plugin's view's blocks (`blocksOf`, those this UI draws), in order, each drawn as what it is: a text, a notice,
+// facts, items to choose from, a table, a group under its title; the fields where the first block of fields is, or
+// last without one, through the slot, as whoever shows the view keeps what's typed in them. A block alone in its group
+// goes without a title of its own (`alone`), as the group's says what it is.
+// Parts: part-view-blocks, part-view-facts, part-view-group
+const props = withDefaults(defineProps<{ blocks: readonly ViewBlock[]; pluginId: string | null; chosen?: Record<string, string[]>; alone?: boolean }>(), {
+  chosen: () => ({}),
+  alone: false,
+})
 const emit = defineEmits<{ choose: [key: string, chosen: string[]] }>()
 defineSlots<{ fields(): unknown }>()
 
-const blocks = computed(() => blocksOf(props.view))
-const firstFields = computed(() => blocks.value.findIndex((block) => block.type === 'fields'))
+const firstFields = computed(() => props.blocks.findIndex((block) => block.type === 'fields'))
+const groupTitle = (block: GroupBlock) => translatePlugin(props.pluginId, `groups.${block.key}.title`, block.title)
 const textOf = (block: TextBlock) => translatePluginMessage(props.pluginId, block.key, block.text, block.arguments)
 const noticeTitle = (block: NoticeBlock) => translatePluginMessage(props.pluginId, block.key && `${block.key}.title`, block.title, block.arguments)
 const noticeText = (block: NoticeBlock) =>
@@ -55,6 +60,11 @@ const tones = {
         :chosen="chosen[block.key] ?? []"
         @update:chosen="emit('choose', block.key, $event)"
       />
+      <ViewTable v-else-if="block.type === 'table'" :block="block" :plugin-id="pluginId" :titled="!alone" />
+      <section v-else-if="block.type === 'group'" class="view-blocks__group part-view-group" :data-group="block.key">
+        <h4 class="view-blocks__heading">{{ groupTitle(block) }}</h4>
+        <PluginBlocks :blocks="block.blocks" :plugin-id="pluginId" :chosen="chosen" :alone="block.blocks.length === 1" @choose="(key, chosen) => emit('choose', key, chosen)" />
+      </section>
     </template>
     <slot v-if="firstFields < 0" name="fields" />
   </div>
@@ -66,6 +76,15 @@ const tones = {
   flex-direction: column;
   gap: var(--space-3);
 }
+.view-blocks__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.view-blocks__heading {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
 .view-blocks__text {
   font-size: var(--text-sm);
 }
@@ -75,7 +94,14 @@ const tones = {
   gap: var(--space-2) var(--space-4);
   font-size: var(--text-xs);
 }
+.view-blocks__facts > div {
+  min-width: 0;
+}
 .view-blocks__facts dt {
   color: var(--color-text-muted);
+}
+/* A long value, such as a torrent's info hash, breaks rather than running into the next */
+.view-blocks__facts dd {
+  overflow-wrap: anywhere;
 }
 </style>

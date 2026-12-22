@@ -5,6 +5,7 @@ import type { InspectedLinkState } from '../../composables/useLinkInspections'
 import { provideFieldLayout } from '../../lib/field-layout'
 import { factsLine } from '../../lib/facts'
 import { shownDrafts, type SettingDraft } from '../../lib/settings'
+import { blocksOf } from '../../lib/views'
 import { useEngines } from '../../stores/engines'
 import SettingField from '../settings/SettingField.vue'
 import PluginBlocks from '../views/PluginBlocks.vue'
@@ -55,7 +56,7 @@ function chooseItems(key: string, chosen: string[]): void {
         <p role="alert">{{ state.error }}</p>
         <AppButton kind="link" class="p-0" @click="emit('look')">{{ t('common.tryAgain') }}</AppButton>
       </div>
-      <PluginBlocks v-if="view || fields.length > 0" :view="view" :plugin-id="pluginId" :chosen="state.chosen" @choose="chooseItems">
+      <PluginBlocks v-if="view || fields.length > 0" :blocks="blocksOf(view)" :plugin-id="pluginId" :chosen="state.chosen" @choose="chooseItems">
         <template #fields>
           <div v-if="fields.length > 0" class="link-card__fields">
             <SettingField

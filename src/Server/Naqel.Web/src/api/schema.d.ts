@@ -74,6 +74,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{jobId}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a job is doing now, as its engine shows it, such as a torrent's peers and trackers. */
+        get: operations["GetJobView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobId}/pause": {
         parameters: {
             query?: never;
@@ -862,6 +879,11 @@ export interface components {
              *     as a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't.
              */
             anyLink?: boolean;
+            /**
+             * @description Its jobs show what they're doing as views of their own (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken)), such as a
+             *     torrent's peers and trackers, which the UIs ask for again and again while they show them.
+             */
+            jobViews?: boolean;
         };
         /**
          * @description Something an engine has to say about itself or one of its jobs, such as its port or a torrent's peers, as data the
@@ -922,7 +944,7 @@ export interface components {
          * @description What a fact's value is, so it reads as values of its kind do everywhere.
          * @enum {unknown}
          */
-        FactKind: "Text" | "Count" | "Bytes" | "Rate" | "Ratio" | "Duration";
+        FactKind: "Text" | "Count" | "Bytes" | "Rate" | "Ratio" | "Duration" | "Percent";
         /** @description What the engine that would run a job for a link found out about it. */
         InspectedLink: {
             /** @description The engine's name (string EngineInfo.Name) */
@@ -1191,6 +1213,10 @@ export interface components {
          * @enum {unknown}
          */
         JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "NeedsAttention" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed";
+        /** @description What a job is doing now, as its engine shows it. */
+        JobView: {
+            view: null | components["schemas"]["PluginView"];
+        };
         /** @description A storage location. */
         LocationInfo: {
             /** @description Its name */
@@ -1481,7 +1507,7 @@ export interface components {
          *     they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
          *     it is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,
          *     as the settings of a job added with it. An engine shows one for a link before a job is added for it
-         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)).
+         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken)).
          */
         PluginView: {
             /** @description What it's about, such as a video's title, or `null` where it doesn't say. */
@@ -1640,6 +1666,32 @@ export interface components {
             /** @description The id of the plugin it comes from, whose catalogs word it, or `null` for Naqel's own. */
             pluginId?: null | string;
         };
+        /** @description A cell of a TableRow: a number, or for a column of FactKind.Text a text; empty for neither. */
+        TableCell: {
+            /**
+             * Format: double
+             * @description Its number, for every kind of column but FactKind.Text.
+             */
+            number?: null | number;
+            /** @description Its text, for a column of FactKind.Text. */
+            text?: null | string;
+        };
+        /** @description A column of a TableBlock: what's in it, and of what kind, which says how a UI shows it. */
+        TableColumn: {
+            /** @description What it is, unique in its table */
+            key: string;
+            /** @description Its title, in English */
+            title: string;
+            /** @description What its cells are, as a fact's kind */
+            kind: components["schemas"]["FactKind"];
+        };
+        /** @description A row of a TableBlock. */
+        TableRow: {
+            /** @description What it's about, unique in its table, such as a peer's address */
+            id: string;
+            /** @description A cell for each column, in the columns' order */
+            cells: components["schemas"]["TableCell"][];
+        };
         /** @description A location's settings to try before they're kept. */
         TestLocationRequest: {
             /** @description The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken)) */
@@ -1688,10 +1740,10 @@ export interface components {
             };
         };
         /**
-         * @description A part of a PluginView, by what it is: a text, a notice, facts, fields, or items to choose from. A UI
-         *     that doesn't know a kind of block leaves it out.
+         * @description A part of a PluginView, by what it is: a text, a notice, facts, fields, items to choose from, a table,
+         *     or a group of blocks. A UI that doesn't know a kind of block leaves it out.
          */
-        ViewBlock: components["schemas"]["ViewBlockTextBlock"] | components["schemas"]["ViewBlockNoticeBlock"] | components["schemas"]["ViewBlockFactsBlock"] | components["schemas"]["ViewBlockFieldsBlock"] | components["schemas"]["ViewBlockItemsBlock"];
+        ViewBlock: components["schemas"]["ViewBlockTextBlock"] | components["schemas"]["ViewBlockNoticeBlock"] | components["schemas"]["ViewBlockFactsBlock"] | components["schemas"]["ViewBlockFieldsBlock"] | components["schemas"]["ViewBlockItemsBlock"] | components["schemas"]["ViewBlockTableBlock"] | components["schemas"]["ViewBlockGroupBlock"];
         /** @description Facts, more than the view's head shows, such as everything known about a torrent. */
         ViewBlockFactsBlock: {
             /** @enum {string} */
@@ -1708,6 +1760,20 @@ export interface components {
             type: "fields";
             /** @description The fields, in order; one that doesn't apply is left out */
             fields: components["schemas"]["SettingDefinition"][];
+        };
+        /**
+         * @description Blocks with a title of their own, such as a torrent's peers, which a UI may show on a tab of their own, or under
+         *     their title. Worded as `groups.&lt;key&gt;.title`.
+         */
+        ViewBlockGroupBlock: {
+            /** @enum {string} */
+            type: "group";
+            /** @description What it is, unique in its view, to word it by */
+            key: string;
+            /** @description Its title, in English */
+            title: string;
+            /** @description What it holds, in order; a group in a group is drawn as a block of it */
+            blocks: components["schemas"]["ViewBlock"][];
         };
         /**
          * @description Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold
@@ -1744,6 +1810,26 @@ export interface components {
             arguments?: {
                 [key: string]: string;
             };
+        };
+        /**
+         * @description Rows of the same facts, such as a torrent's peers, each a row with a cell for each column, which a UI shows as a
+         *     table where there's room, or else a row below another, each with its columns' titles. Worded as
+         *     `tables.&lt;key&gt;.title` and `.empty`, a column's title as `tables.&lt;key&gt;.columns.&lt;column&gt;.title`
+         *     and a text in it as `.values.&lt;text&gt;`, as a fact's is.
+         */
+        ViewBlockTableBlock: {
+            /** @enum {string} */
+            type: "table";
+            /** @description What it is, to word it by */
+            key: string;
+            /** @description What its rows are, in English, such as `Peers` */
+            title: string;
+            /** @description Its columns, in order */
+            columns: components["schemas"]["TableColumn"][];
+            /** @description Its rows, in order */
+            rows: components["schemas"]["TableRow"][];
+            /** @description What to say while there are no rows, in English, such as that no peer is connected yet, or `null`. */
+            empty?: null | string;
         };
         /** @description A text, in English; a plugin's catalog words it as string? TextBlock.Key, with IReadOnlyDictionary&lt;string, string&gt; TextBlock.Arguments. */
         ViewBlockTextBlock: {
@@ -1916,6 +2002,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InspectedLink"];
+                };
+            };
+        };
+    };
+    GetJobView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
                 };
             };
         };

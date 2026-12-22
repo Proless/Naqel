@@ -307,6 +307,38 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_running_job_shows_what_its_engine_sees_now_each_time_its_asked()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:watched")) { Destination = ToDownloads }, Token);
+        Assert.Equal("idle-naqel.testplugin", job.Engine);
+        Assert.True(Assert.Single(await naqel.Engines.ListAsync(Token), engine => engine.Name == job.Engine).Capabilities.JobViews);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.State == JobState.Transferring, "the job runs");
+
+        // Its blocks, a group with a table in it, and its facts, new each time
+        var view = (await naqel.Jobs.GetViewAsync(job.Id, Token)).View!;
+        var group = Assert.IsType<GroupBlock>(Assert.Single(view.Blocks));
+        Assert.Equal(("peers", "Peers"), (group.Key, group.Title));
+        var table = Assert.IsType<TableBlock>(Assert.Single(group.Blocks));
+        Assert.Equal(("peers", "No peers yet"), (table.Key, table.Empty));
+        Assert.Equal([("address", FactKind.Text), ("progress", FactKind.Percent)], table.Columns.Select(column => (column.Key, column.Kind)));
+        var row = Assert.Single(table.Rows);
+        Assert.Equal(("one", "10.0.0.1:6881", null, 0.5), (row.Id, row.Cells[0].Text, row.Cells[0].Number, row.Cells[1].Number));
+        Assert.Equal(EngineFact.NumberOf("asked", "Asked", FactKind.Count, 1), Assert.Single(view.Facts));
+        Assert.Equal(2, Assert.Single((await naqel.Jobs.GetViewAsync(job.Id, Token)).View!.Facts).Number);
+
+        // Naqel's own engine has none to show, and a job that isn't there is not found
+        var file = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/a.txt", "content"))) { Destination = ToDownloads }, Token);
+        Assert.Null((await naqel.Jobs.GetViewAsync(file.Id, Token)).View);
+        var missing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.GetViewAsync("nothing", Token));
+        Assert.Equal((NaqelErrorCode.NotFound, "jobs.notFound"), (missing.Code, missing.Key));
+        await naqel.Jobs.RemoveAsync(job.Id, cancellationToken: Token);
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Jobs.GetViewAsync(job.Id, Token)));
+    }
+
+    [Fact]
     public async Task Plugins_speak_the_language_naqels_settings_choose_from_when_it_starts_and_as_it_changes()
     {
         InstallTestPlugin();

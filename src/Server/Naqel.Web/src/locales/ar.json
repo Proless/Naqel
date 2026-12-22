@@ -217,7 +217,10 @@
       "pause": "إيقاف مؤقت",
       "retry": "إعادة المحاولة",
       "resume": "استئناف",
-      "remove": "إزالة"
+      "remove": "إزالة",
+      "overview": "نظرة عامة",
+      "views": "ما تعرضه",
+      "viewStale": "ليست محدّثة: {reason}"
     },
     "uploadLink": {
       "empty": "أدخل رابطًا.",
@@ -818,6 +821,10 @@
       "none": "لا شيء",
       "open": "افتح {name}",
       "close": "أغلق {name}"
+    },
+    "table": {
+      "empty": "لا شيء لعرضه الآن.",
+      "unknown": "غير معروف"
     }
   },
   "builtIn": {

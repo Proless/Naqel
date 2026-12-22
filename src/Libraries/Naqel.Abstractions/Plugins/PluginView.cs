@@ -7,7 +7,7 @@ namespace Naqel.Plugins;
 /// they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
 /// it is kept by key, and handed back to the plugin when it's asked again, as <see cref="RefreshOn"/> says, or used,
 /// as the settings of a job added with it. An engine shows one for a link before a job is added for it
-/// (<see cref="ITransferEngine.InspectAsync"/>).
+/// (<see cref="ITransferEngine.InspectAsync"/>), and one for a job while it runs (<see cref="IEngineJob.GetViewAsync"/>).
 /// </summary>
 public sealed record PluginView
 {
@@ -34,8 +34,8 @@ public sealed record PluginView
 }
 
 /// <summary>
-/// A part of a <see cref="PluginView"/>, by what it is: a text, a notice, facts, fields, or items to choose from. A UI
-/// that doesn't know a kind of block leaves it out.
+/// A part of a <see cref="PluginView"/>, by what it is: a text, a notice, facts, fields, items to choose from, a table,
+/// or a group of blocks. A UI that doesn't know a kind of block leaves it out.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(TextBlock), "text")]
@@ -43,6 +43,8 @@ public sealed record PluginView
 [JsonDerivedType(typeof(FactsBlock), "facts")]
 [JsonDerivedType(typeof(FieldsBlock), "fields")]
 [JsonDerivedType(typeof(ItemsBlock), "items")]
+[JsonDerivedType(typeof(TableBlock), "table")]
+[JsonDerivedType(typeof(GroupBlock), "group")]
 public abstract record ViewBlock;
 
 /// <summary>
@@ -128,3 +130,55 @@ public sealed record ViewItem(string Id, string Title)
     /// <summary>Whether it's chosen to begin with, for one that holds none.</summary>
     public bool Chosen { get; init; } = true;
 }
+
+/// <summary>
+/// Rows of the same facts, such as a torrent's peers, each a row with a cell for each column, which a UI shows as a
+/// table where there's room, or else a row below another, each with its columns' titles. Worded as
+/// <c>tables.&lt;key&gt;.title</c> and <c>.empty</c>, a column's title as <c>tables.&lt;key&gt;.columns.&lt;column&gt;.title</c>
+/// and a text in it as <c>.values.&lt;text&gt;</c>, as a fact's is.
+/// </summary>
+/// <param name="Key">What it is, to word it by</param>
+/// <param name="Title">What its rows are, in English, such as <c>Peers</c></param>
+/// <param name="Columns">Its columns, in order</param>
+/// <param name="Rows">Its rows, in order</param>
+public sealed record TableBlock(string Key, string Title, IReadOnlyList<TableColumn> Columns, IReadOnlyList<TableRow> Rows) : ViewBlock
+{
+    /// <summary>What to say while there are no rows, in English, such as that no peer is connected yet, or <c>null</c>.</summary>
+    public string? Empty { get; init; }
+}
+
+/// <summary>A column of a <see cref="TableBlock"/>: what's in it, and of what kind, which says how a UI shows it.</summary>
+/// <param name="Key">What it is, unique in its table</param>
+/// <param name="Title">Its title, in English</param>
+/// <param name="Kind">What its cells are, as a fact's kind</param>
+public sealed record TableColumn(string Key, string Title, FactKind Kind);
+
+/// <summary>A row of a <see cref="TableBlock"/>.</summary>
+/// <param name="Id">What it's about, unique in its table, such as a peer's address</param>
+/// <param name="Cells">A cell for each column, in the columns' order</param>
+public sealed record TableRow(string Id, IReadOnlyList<TableCell> Cells);
+
+/// <summary>A cell of a <see cref="TableRow"/>: a number, or for a column of <see cref="FactKind.Text"/> a text; empty for neither.</summary>
+public sealed record TableCell
+{
+    /// <summary>Its number, for every kind of column but <see cref="FactKind.Text"/>.</summary>
+    public double? Number { get; init; }
+
+    /// <summary>Its text, for a column of <see cref="FactKind.Text"/>.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>A cell of a number.</summary>
+    public static TableCell NumberOf(double number) => new() { Number = number };
+
+    /// <summary>A cell of a text.</summary>
+    public static TableCell TextOf(string? text) => new() { Text = text };
+}
+
+/// <summary>
+/// Blocks with a title of their own, such as a torrent's peers, which a UI may show on a tab of their own, or under
+/// their title. Worded as <c>groups.&lt;key&gt;.title</c>.
+/// </summary>
+/// <param name="Key">What it is, unique in its view, to word it by</param>
+/// <param name="Title">Its title, in English</param>
+/// <param name="Blocks">What it holds, in order; a group in a group is drawn as a block of it</param>
+public sealed record GroupBlock(string Key, string Title, IReadOnlyList<ViewBlock> Blocks) : ViewBlock;

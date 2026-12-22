@@ -172,6 +172,37 @@
         }
       }
     },
+    "/api/v1/jobs/{jobId}/view": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "What a job is doing now, as its engine shows it, such as a torrent's peers and trackers.",
+        "operationId": "GetJobView",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{jobId}/pause": {
       "post": {
         "tags": [
@@ -1751,6 +1782,10 @@
           "anyLink": {
             "type": "boolean",
             "description": "The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such\nas a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't."
+          },
+          "jobViews": {
+            "type": "boolean",
+            "description": "Its jobs show what they're doing as views of their own (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken)), such as a\ntorrent's peers and trackers, which the UIs ask for again and again while they show them."
           }
         },
         "description": "What an engine can do with its jobs, so the manager and the UI offer only that."
@@ -1876,7 +1911,8 @@
           "Bytes",
           "Rate",
           "Ratio",
-          "Duration"
+          "Duration",
+          "Percent"
         ],
         "description": "What a fact's value is, so it reads as values of its kind do everywhere."
       },
@@ -2381,6 +2417,26 @@
           "Failed"
         ],
         "description": "Where a job stands. An engine reports the states that describe its work; the manager adds\nJobState.Queued and JobState.Finishing, which no engine reports."
+      },
+      "JobView": {
+        "required": [
+          "view"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The engine's view of the job, or `null` where it shows none, as for an engine without views\n            or a job it doesn't run now",
+                "$ref": "#/components/schemas/PluginView"
+              }
+            ]
+          }
+        },
+        "description": "What a job is doing now, as its engine shows it."
       },
       "LocationInfo": {
         "required": [
@@ -2983,7 +3039,7 @@
             "description": "The keys of what's chosen in it that change what it shows, such as a choice to take a video's whole playlist:\nthe UIs ask the plugin again, with everything chosen, when one of them changes."
           }
         },
-        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a job added with it. An engine shows one for a link before a job is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken))."
+        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a job added with it. An engine shows one for a link before a job is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken))."
       },
       "ReadOnlyMemoryOfbyte": {
         "type": "string"
@@ -3270,6 +3326,71 @@
         },
         "description": "A kind of storage a location can be."
       },
+      "TableCell": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Its number, for every kind of column but FactKind.Text.",
+            "format": "double"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its text, for a column of FactKind.Text."
+          }
+        },
+        "description": "A cell of a TableRow: a number, or for a column of FactKind.Text a text; empty for neither."
+      },
+      "TableColumn": {
+        "required": [
+          "key",
+          "title",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "What it is, unique in its table"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title, in English"
+          },
+          "kind": {
+            "description": "What its cells are, as a fact's kind",
+            "$ref": "#/components/schemas/FactKind"
+          }
+        },
+        "description": "A column of a TableBlock: what's in it, and of what kind, which says how a UI shows it."
+      },
+      "TableRow": {
+        "required": [
+          "id",
+          "cells"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What it's about, unique in its table, such as a peer's address"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TableCell"
+            },
+            "description": "A cell for each column, in the columns' order"
+          }
+        },
+        "description": "A row of a TableBlock."
+      },
       "TestLocationRequest": {
         "required": [
           "kind"
@@ -3396,9 +3517,15 @@
           },
           {
             "$ref": "#/components/schemas/ViewBlockItemsBlock"
+          },
+          {
+            "$ref": "#/components/schemas/ViewBlockTableBlock"
+          },
+          {
+            "$ref": "#/components/schemas/ViewBlockGroupBlock"
           }
         ],
-        "description": "A part of a PluginView, by what it is: a text, a notice, facts, fields, or items to choose from. A UI\nthat doesn't know a kind of block leaves it out.",
+        "description": "A part of a PluginView, by what it is: a text, a notice, facts, fields, items to choose from, a table,\nor a group of blocks. A UI that doesn't know a kind of block leaves it out.",
         "discriminator": {
           "propertyName": "type",
           "mapping": {
@@ -3406,7 +3533,9 @@
             "notice": "#/components/schemas/ViewBlockNoticeBlock",
             "facts": "#/components/schemas/ViewBlockFactsBlock",
             "fields": "#/components/schemas/ViewBlockFieldsBlock",
-            "items": "#/components/schemas/ViewBlockItemsBlock"
+            "items": "#/components/schemas/ViewBlockItemsBlock",
+            "table": "#/components/schemas/ViewBlockTableBlock",
+            "group": "#/components/schemas/ViewBlockGroupBlock"
           }
         }
       },
@@ -3453,6 +3582,38 @@
           }
         },
         "description": "Fields to fill in, drawn and checked as settings are: for a link's job, each has the key of one of the engine's\nIReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, with the choices and the default that fit the link."
+      },
+      "ViewBlockGroupBlock": {
+        "required": [
+          "key",
+          "title",
+          "blocks",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "group"
+            ],
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "What it is, unique in its view, to word it by"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title, in English"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewBlock"
+            },
+            "description": "What it holds, in order; a group in a group is drawn as a block of it"
+          }
+        },
+        "description": "Blocks with a title of their own, such as a torrent's peers, which a UI may show on a tab of their own, or under\ntheir title. Worded as `groups.&lt;key&gt;.title`."
       },
       "ViewBlockItemsBlock": {
         "required": [
@@ -3530,6 +3691,53 @@
           }
         },
         "description": "Something to know before going on, such as that a torrent's files can't be listed yet, of a tone that says how much\nit matters; worded as a TextBlock is."
+      },
+      "ViewBlockTableBlock": {
+        "required": [
+          "key",
+          "title",
+          "columns",
+          "rows",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "table"
+            ],
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "What it is, to word it by"
+          },
+          "title": {
+            "type": "string",
+            "description": "What its rows are, in English, such as `Peers`"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TableColumn"
+            },
+            "description": "Its columns, in order"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TableRow"
+            },
+            "description": "Its rows, in order"
+          },
+          "empty": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to say while there are no rows, in English, such as that no peer is connected yet, or `null`."
+          }
+        },
+        "description": "Rows of the same facts, such as a torrent's peers, each a row with a cell for each column, which a UI shows as a\ntable where there's room, or else a row below another, each with its columns' titles. Worded as\n`tables.&lt;key&gt;.title` and `.empty`, a column's title as `tables.&lt;key&gt;.columns.&lt;column&gt;.title`\nand a text in it as `.values.&lt;text&gt;`, as a fact's is."
       },
       "ViewBlockTextBlock": {
         "required": [

@@ -384,6 +384,30 @@ public sealed class JobManager : IAsyncDisposable
     }, cancellationToken);
 
     /// <summary>
+    /// What a job is doing now, as its engine shows it (<see cref="IEngineJob.GetViewAsync"/>); <c>null</c> when its
+    /// engine shows none, or it isn't with its engine, as one queued or done before Naqel started.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">There's no such job</exception>
+    public async Task<PluginView?> GetViewAsync(string jobId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(jobId);
+        IEngineJob? engineJob;
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfNotRunning();
+            var job = _jobs.Find(job => job.Info.Id == jobId) ?? throw new KeyNotFoundException($"There's no job {jobId}");
+            engineJob = job.Engine is { Capabilities.JobViews: true } ? job.EngineJob : null;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+        // Asked again and again, so not while holding up everything else
+        return engineJob == null ? null : await engineJob.GetViewAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Changes a job's own limits, also while it runs.
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such job</exception>

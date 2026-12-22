@@ -17,7 +17,37 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
 
     // Every fact the engine and its jobs give, with a text fact's values, which its catalogs word
     private static readonly (string Key, string[] Values)[] Facts =
-        [("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", []), ("size", []), ("files", [])];
+        [("port", []), ("dht", ["Off"]), ("seeds", []), ("peers", []), ("ratio", []), ("uploaded", []), ("uploading", []), ("size", []), ("files", []),
+        ("infoHash", []), ("pieces", []), ("pieceSize", []), ("has", []), ("createdBy", []), ("comment", [])];
+
+    // The words of its views besides their facts: its groups, and its tables' titles, columns and states
+    private static readonly (string Key, string English)[] ViewTexts =
+    [
+        ("groups.peers.title", "Peers"),
+        ("groups.trackers.title", "Trackers"),
+        ("groups.torrent.title", "Torrent"),
+        ("tables.peers.title", "Peers"),
+        ("tables.peers.empty", "No peer is connected now."),
+        ("tables.peers.columns.address.title", "Address"),
+        ("tables.peers.columns.client.title", "Client"),
+        ("tables.peers.columns.progress.title", "Has"),
+        ("tables.peers.columns.downloading.title", "Downloading"),
+        ("tables.peers.columns.uploading.title", "Uploading"),
+        ("tables.trackers.title", "Trackers"),
+        ("tables.trackers.empty", "It has no trackers: its peers come from the DHT and other peers."),
+        ("tables.trackers.columns.address.title", "Address"),
+        ("tables.trackers.columns.status.title", "Status"),
+        ("tables.trackers.columns.seeds.title", "Seeds"),
+        ("tables.trackers.columns.peers.title", "Peers"),
+        ("tables.trackers.columns.message.title", "Message"),
+        ("tables.trackers.columns.status.values.Waiting", "Waiting"),
+        ("tables.trackers.columns.status.values.Connecting", "Connecting"),
+        ("tables.trackers.columns.status.values.Working", "Working"),
+        ("tables.trackers.columns.status.values.Offline", "Offline"),
+        ("tables.trackers.columns.status.values.Failing", "Failing"),
+        ("notices.noMetadata.title", "Its files aren't known yet"),
+        ("notices.noMetadata.text", "No peer sent what the torrent holds in time. Added, it downloads all of its files."),
+    ];
 
     // An album: a folder of two files, and a file beside it, each of whole pieces, so none shares a piece with another
     private static readonly (string Path, int Length)[] Album = [("disc/one.bin", 64 * 1024), ("disc/two.bin", 32 * 1024), ("cover.jpg", 16 * 1024)];
@@ -93,7 +123,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal(BitTorrentEngine.EngineName, engine.Name);
         Assert.True(engine.Capabilities.Seeding);
         // Everything it says, in Arabic and German
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], texts: [("notices.noMetadata.title", "Its files aren't known yet"), ("notices.noMetadata.text", "No peer sent what the torrent holds in time. Added, it downloads all of its files.")], facts: Facts);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], texts: ViewTexts, facts: Facts);
     }
 
     [Fact]
@@ -380,6 +410,50 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal((NoticeTone.Warning, "notices.noMetadata"), (notice.Tone, notice.Key));
     }
 
+    [Fact]
+    public async Task A_running_torrent_shows_its_peers_trackers_and_itself_as_they_are_now()
+    {
+        _swarm = await Swarm.StartAsync(_temp);
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 1 });
+        await manager.StartAsync(Token);
+        Assert.True(manager.Engines.Single().Capabilities.JobViews);
+        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
+        await UntilAsync(manager, job.Id, JobState.Seeding);
+
+        // The seed it downloaded from, whose address the tracker gave, and the tracker, which works
+        var view = (await manager.GetViewAsync(job.Id, Token))!;
+        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token))
+        {
+            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            while (Table(view, "peers").Rows.Count == 0 || Table(view, "trackers").Rows.Single().Cells[1].Text != "Working")
+            {
+                await Task.Delay(100, timeout.Token);
+                view = (await manager.GetViewAsync(job.Id, Token))!;
+            }
+        }
+        Assert.Equal(["peers", "trackers", "torrent"], view.Blocks.Cast<GroupBlock>().Select(group => group.Key));
+        var peers = Table(view, "peers");
+        Assert.Equal(["address", "client", "progress", "downloading", "uploading"], peers.Columns.Select(column => column.Key));
+        Assert.Equal([FactKind.Text, FactKind.Text, FactKind.Percent, FactKind.Rate, FactKind.Rate], peers.Columns.Select(column => column.Kind));
+        // The seed, perhaps twice for a while, as each of the two connected to the other
+        Assert.All(peers.Rows, seed =>
+        {
+            Assert.StartsWith("127.0.0.1:", seed.Id, StringComparison.Ordinal);
+            Assert.Equal((seed.Id, 1.0), (seed.Cells[0].Text, seed.Cells[2].Number));
+        });
+        var tracker = Table(view, "trackers").Rows.Single();
+        Assert.Equal(Swarm.Announce.ToString(), tracker.Cells[0].Text);
+        // The torrent's own facts, one of each kind its catalogs word
+        var facts = Assert.IsType<FactsBlock>(Assert.Single(((GroupBlock)view.Blocks[2]).Blocks)).Facts.ToDictionary(fact => fact.Key);
+        Assert.Equal(Swarm.InfoHash, facts["infoHash"].Text);
+        Assert.Equal((64.0, 16.0 * 1024, 1.0), (facts["pieces"].Number, facts["pieceSize"].Number, facts["has"].Number));
+        Assert.All(facts.Keys, key => Assert.Contains(key, Facts.Select(known => known.Key)));
+
+        // Removed, it has none
+        await manager.RemoveAsync(job.Id, cancellationToken: Token);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => manager.GetViewAsync(job.Id, Token));
+    }
+
     // DHT, port forwarding and local peer discovery off, so the tests' swarm is all it knows
     private JobManager Manager(BitTorrentOptions options, StorageLocations? locations = null, bool localFiles = true)
     {
@@ -391,6 +465,9 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         var engine = new BitTorrentEngine(options with { Port = Swarm.FreePort(), Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
         return new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Engines = { engine } });
     }
+
+    private static TableBlock Table(PluginView view, string key) =>
+        view.Blocks.OfType<GroupBlock>().SelectMany(group => group.Blocks).OfType<TableBlock>().Single(table => table.Key == key);
 
     // The files a transfer chooses, as BitTorrent's setting
     private static Dictionary<string, IReadOnlyDictionary<string, string>> Files(string places) =>

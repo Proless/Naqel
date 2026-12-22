@@ -43,6 +43,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | connection | One of the links to a server a transfer moves its parts over at once. | thread, stream | `MaxConnections` | اتصال | Verbindung | |
 | speed limit | The most bytes per second a transfer, or all of them together, may move. | throttle, bandwidth | `MaxBytesPerSecond` | حد السرعة | Geschwindigkeitsbegrenzung | |
 | label | A word a transfer is tagged with, to find it again. | tag, category | `Labels` | وسم | Label | |
+| Overview | The first tab of a transfer's details, with all it has of its own, beside the tabs of what its engine shows of it now, such as a torrent's *Peers*. | General, Summary, Info | `overview` | نظرة عامة | Übersicht | |
 
 ## A transfer's states
 
@@ -94,6 +95,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | torrent file | A `.torrent` file that says what a torrent holds. | | | ملف تورنت | Torrent-Datei | |
 | peer | Another computer sharing the same torrent. | client, node | `Peers` | قرين (pl. أقران) | Peer | |
 | seed | A peer that has all of a torrent, and only shares it. | seeder, host | `Seeds` | بذرة (pl. بذور) | Seed | |
+| tracker | A server that tells a torrent's peers about each other; a torrent's details list its trackers and whether each works. | announcer | `trackers` | متتبع (pl. متتبعات) | Tracker | |
+| info hash | What a torrent is known by, the same for every peer, in its details. | hash, ID | `infoHash` | بصمة المعلومات | Info-Hash | Keep it as BitTorrent clients call it. |
 | yt-dlp | The engine, and its plugin, that downloads videos and their sound from sites such as YouTube, with the program yt-dlp, which it fetches itself. | Video, YouTube, media | `ytdlp`, `Naqel.Plugin.YtDlp` | yt-dlp | yt-dlp | A name: don't translate it, and keep it in lower case. |
 | playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |
 | quality | Which of a video's formats is downloaded: the best, up to a height such as 1080p, or audio only. | resolution, format | `quality` | الجودة | Qualität | |

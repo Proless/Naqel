@@ -13,10 +13,15 @@ import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
 import { factTitle, factValue } from '../../lib/facts'
-import { translatePluginMessage, translateSetting } from '../../i18n/plugins'
+import { translatePlugin, translatePluginMessage, translateSetting } from '../../i18n/plugins'
 import { chosenOf } from '../../lib/settings'
+import { tabsOf } from '../../lib/views'
+import { useJobView } from '../../composables/useJobView'
+import PluginBlocks from '../views/PluginBlocks.vue'
 
-// A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their parts
+// A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their
+// parts; and what its engine shows of it as it is now, for one that has views, such as a torrent's peers and trackers,
+// a tab for each of its groups beside the overview, asked for again while it's open
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ job: JobInfo | null }>()
 const emit = defineEmits<{ remove: []; show: [jobId: string] }>()
@@ -45,6 +50,25 @@ watch(
 )
 
 const name = computed(() => (props.job ? jobName(props.job) : ''))
+const pluginId = computed(() => (props.job ? engines.pluginOf(props.job.engine) : null))
+
+// The engine's view of it, its groups as tabs, a tab that goes, as the view changes, back to the overview
+const hasViews = computed(() => engines.all.find((each) => each.name === props.job?.engine)?.capabilities.jobViews === true)
+const { view: liveView, error: viewError } = useJobView(
+  computed(() => props.job?.id ?? null),
+  computed(() => open.value && hasViews.value),
+)
+const tabs = computed(() => tabsOf(liveView.value))
+const tab = ref('overview')
+const tabItems = computed(() => [
+  { label: t('transfers.details.overview'), value: 'overview' },
+  ...tabs.value.groups.map((group) => ({ label: translatePlugin(pluginId.value, `groups.${group.key}.title`, group.title), value: `group:${group.key}` })),
+])
+const shownGroup = computed(() => tabs.value.groups.find((group) => `group:${group.key}` === tab.value) ?? null)
+watch([open, () => props.job?.id], () => (tab.value = 'overview'))
+watch(shownGroup, (group) => {
+  if (!group && tab.value !== 'overview') tab.value = 'overview'
+})
 // Its own settings, in its engine's plugin's words, as its engine defines them (one it no longer does, as kept)
 const chosenSettings = computed(() => {
   const job = props.job
@@ -98,166 +122,186 @@ async function copy(): Promise<void> {
   <USlideover v-model:open="open" :title="name" :description="job ? stateText(job.state) : undefined" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-xl' }">
     <template #body>
       <div v-if="job" class="details" data-testid="details">
-        <section class="details__section">
-          <div class="details__status">
-            <StatusMarker :tone="stateTone(job.state)" :label="stateText(job.state)" :turning="stateTone(job.state) === 'accent'" size="sm" />
-            <span class="tabular details__muted">
-              {{
-                job.progress.total === null
-                  ? bytes(job.progress.transferred)
-                  : t('transfers.row.sizeOf', { transferred: bytes(job.progress.transferred), total: bytes(job.progress.total) })
-              }}
-              <template v-if="job.state === 'Transferring' && job.progress.rate > 0">
-                · {{ rate(job.progress.rate) }}<template v-if="remaining(job.progress.transferred, job.progress.total, job.progress.rate)">
-                  · {{ t('duration.left', { duration: remaining(job.progress.transferred, job.progress.total, job.progress.rate) }) }}</template
-                ></template
-              >
-            </span>
-          </div>
-          <ProgressLine
-            v-if="!isDone(job.state)"
-            :value="share === null && isRunning(job.state) ? null : Math.floor(share ?? 0)"
-            :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
-            :label="name"
-          />
-          <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="translatePluginMessage(engines.pluginOf(job.engine), job.error.key, job.error.message, job.error.arguments)" :description="t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })" />
-          <UAlert
-            v-if="job.data.handOverProblem"
-            color="warning"
-            variant="subtle"
-            icon="i-lucide-triangle-alert"
-            :title="t('transfers.details.handOverProblem')"
-            :description="job.data.handOverProblem"
-            data-testid="hand-over-problem"
-          />
+        <UTabs
+          v-if="tabs.groups.length > 0"
+          v-model="tab"
+          :items="tabItems"
+          :content="false"
+          size="sm"
+          variant="link"
+          :ui="{ trigger: 'px-2 sm:px-3', label: 'font-medium' }"
+          :aria-label="t('transfers.details.views')"
+          data-testid="details-tabs"
+        />
+        <section v-if="shownGroup" class="details__section" :data-group="shownGroup.key">
+          <PluginBlocks :blocks="shownGroup.blocks" :plugin-id="pluginId" :alone="shownGroup.blocks.length === 1" />
+          <p v-if="viewError" class="details__muted" data-testid="view-error">{{ t('transfers.details.viewStale', { reason: viewError }) }}</p>
         </section>
+        <template v-else>
+          <section class="details__section">
+            <div class="details__status">
+              <StatusMarker :tone="stateTone(job.state)" :label="stateText(job.state)" :turning="stateTone(job.state) === 'accent'" size="sm" />
+              <span class="tabular details__muted">
+                {{
+                  job.progress.total === null
+                    ? bytes(job.progress.transferred)
+                    : t('transfers.row.sizeOf', { transferred: bytes(job.progress.transferred), total: bytes(job.progress.total) })
+                }}
+                <template v-if="job.state === 'Transferring' && job.progress.rate > 0">
+                  · {{ rate(job.progress.rate) }}<template v-if="remaining(job.progress.transferred, job.progress.total, job.progress.rate)">
+                    · {{ t('duration.left', { duration: remaining(job.progress.transferred, job.progress.total, job.progress.rate) }) }}</template
+                  ></template
+                >
+              </span>
+            </div>
+            <ProgressLine
+              v-if="!isDone(job.state)"
+              :value="share === null && isRunning(job.state) ? null : Math.floor(share ?? 0)"
+              :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
+              :label="name"
+            />
+            <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="translatePluginMessage(engines.pluginOf(job.engine), job.error.key, job.error.message, job.error.arguments)" :description="t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })" />
+            <UAlert
+              v-if="job.data.handOverProblem"
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-triangle-alert"
+              :title="t('transfers.details.handOverProblem')"
+              :description="job.data.handOverProblem"
+              data-testid="hand-over-problem"
+            />
+          </section>
 
-        <dl class="details__facts">
-          <div class="details__fact details__fact--wide">
-            <dt>{{ t('transfers.details.from') }}</dt>
-            <dd class="details__link">
-              <bdi class="numeric">{{ job.reference }}</bdi>
-              <AppButton kind="quiet" icon="i-lucide-copy" size="xs" :aria-label="t('transfers.details.copyLink')" @click="copy" />
-            </dd>
-          </div>
-          <div class="details__fact details__fact--wide">
-            <dt>{{ t('transfers.details.to') }}</dt>
-            <dd><bdi class="numeric">{{ job.destination }}</bdi></dd>
-          </div>
-          <div class="details__fact">
-            <dt>{{ t('transfers.details.direction') }}</dt>
-            <dd>{{ ways[direction(job)].label }}</dd>
-          </div>
-          <!-- Naqel's own engine writes each file as the transfer says; another, such as BitTorrent, its own way -->
-          <template v-if="job.engine === 'naqel'">
-            <div class="details__fact">
-              <dt>{{ t('transfers.details.whenThere') }}</dt>
-              <dd data-testid="write-mode">{{ writeModeText }}</dd>
+          <dl class="details__facts">
+            <div class="details__fact details__fact--wide">
+              <dt>{{ t('transfers.details.from') }}</dt>
+              <dd class="details__link">
+                <bdi class="numeric">{{ job.reference }}</bdi>
+                <AppButton kind="quiet" icon="i-lucide-copy" size="xs" :aria-label="t('transfers.details.copyLink')" @click="copy" />
+              </dd>
             </div>
-          </template>
-          <div class="details__fact">
-            <dt>{{ t('transfers.details.added') }}</dt>
-            <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
-          </div>
-          <template v-if="job.completed">
-            <div class="details__fact">
-              <dt>{{ t('transfers.details.completed') }}</dt>
-              <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
+            <div class="details__fact details__fact--wide">
+              <dt>{{ t('transfers.details.to') }}</dt>
+              <dd><bdi class="numeric">{{ job.destination }}</bdi></dd>
             </div>
-          </template>
-          <div class="details__fact">
-            <dt>{{ t('transfers.details.engine') }}</dt>
-            <dd>{{ engines.titleOf(job.engine) }}</dd>
-          </div>
-          <!-- What it chose for itself in New, such as a video's quality -->
-          <template v-for="setting in chosenSettings" :key="setting.key">
             <div class="details__fact">
-              <dt>{{ setting.title }}</dt>
-              <dd :data-setting="setting.key">{{ setting.value }}</dd>
+              <dt>{{ t('transfers.details.direction') }}</dt>
+              <dd>{{ ways[direction(job)].label }}</dd>
             </div>
-          </template>
-          <!-- What its engine says about it, such as a torrent's peers and ratio -->
-          <template v-for="fact in job.progress.facts" :key="fact.key">
-            <div class="details__fact">
-              <dt>{{ factTitle(fact, engines.pluginOf(job.engine)) }}</dt>
-              <dd class="tabular" :data-fact="fact.key">{{ factValue(fact, engines.pluginOf(job.engine)) }}</dd>
-            </div>
-          </template>
-          <template
-            v-for="link in [
-              { key: 'continuedAs', testid: 'continued-as', jobs: continuedAs },
-              { key: 'continues', testid: 'continues', jobs: continuedFrom },
-            ]"
-            :key="link.key"
-          >
-            <template v-if="link.jobs.length > 0">
-              <div class="details__fact details__fact--wide">
-                <dt>{{ t(`transfers.details.${link.key}`) }}</dt>
-                <dd class="details__linked" :data-testid="link.testid">
-                  <template v-for="other in link.jobs" :key="other.id">
-                    <AppButton kind="accent-link" v-if="other.job" class="p-0" @click="emit('show', other.id)">{{ jobName(other.job) }}</AppButton>
-                    <span v-else class="details__gone">{{ t('transfers.details.removed') }}</span>
-                  </template>
-                </dd>
+            <!-- Naqel's own engine writes each file as the transfer says; another, such as BitTorrent, its own way -->
+            <template v-if="job.engine === 'naqel'">
+              <div class="details__fact">
+                <dt>{{ t('transfers.details.whenThere') }}</dt>
+                <dd data-testid="write-mode">{{ writeModeText }}</dd>
               </div>
             </template>
-          </template>
-        </dl>
-
-        <section class="details__section">
-          <h3 class="details__heading">{{ t('transfers.details.limits') }}</h3>
-          <form class="details__limits" @submit.prevent="save('limits')">
-            <UFormField :label="t('transfers.details.speedLimit')">
-              <UInputNumber v-model="speed" :min="0" :placeholder="t('transfers.details.none')" class="w-full" />
-            </UFormField>
-            <UFormField :label="t('transfers.details.connections')">
-              <UInputNumber v-model="connections" :min="1" :max="32" :placeholder="t('transfers.details.default')" class="w-full" />
-            </UFormField>
-            <AppButton kind="secondary" type="submit" :loading="saving === 'limits'" class="details__apply">{{ t('transfers.details.applyLimits') }}</AppButton>
-          </form>
-        </section>
-
-        <section class="details__section">
-          <h3 class="details__heading">{{ t('transfers.details.labels') }}</h3>
-          <!-- Not a form: Enter adds a label to the field, and only Save saves them -->
-          <div class="details__row">
-            <UInputTags v-model="labels" dir="auto" :placeholder="t('transfers.details.addLabel')" :aria-label="t('transfers.details.labels')" class="flex-1" />
-            <AppButton kind="secondary" :loading="saving === 'labels'" @click="save('labels')">{{ t('transfers.details.save') }}</AppButton>
-          </div>
-        </section>
-
-        <section v-if="job.progress.files.length" class="details__section">
-          <h3 class="details__heading">{{ t('transfers.details.files', { count: job.progress.files.length }) }}</h3>
-          <ul class="details__files">
-            <li v-for="file in job.progress.files" :key="file.path + file.name" class="details__file">
-              <div class="details__file-head">
-                <bdi class="details__file-name">{{ file.path ? `${file.path}/${file.name}` : file.name }}</bdi>
-                <span class="tabular details__muted">{{ file.length === null ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
+            <div class="details__fact">
+              <dt>{{ t('transfers.details.added') }}</dt>
+              <dd>{{ absoluteTime(new Date(job.added)) }}</dd>
+            </div>
+            <template v-if="job.completed">
+              <div class="details__fact">
+                <dt>{{ t('transfers.details.completed') }}</dt>
+                <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
               </div>
-              <ProgressLine
-                v-if="!file.done"
-                :value="Math.floor(percent(file.transferred, file.length) ?? 0)"
-                :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
-                :label="file.name"
-              />
-              <ol v-if="file.parts.length > 1" class="details__parts" :aria-label="t('transfers.details.parts', { name: file.name })">
-                <li v-for="(part, index) in file.parts" :key="part.start" class="tabular">
-                  {{
-                    part.length === null
-                      ? t('transfers.details.part', { number: index + 1, from: bytes(part.start), state: t(`partStates.${part.state}`), transferred: bytes(part.transferred) })
-                      : t('transfers.details.partTo', {
-                          number: index + 1,
-                          from: bytes(part.start),
-                          to: bytes(part.start + part.length),
-                          state: t(`partStates.${part.state}`),
-                          transferred: bytes(part.transferred),
-                        })
-                  }}
-                </li>
-              </ol>
-            </li>
-          </ul>
-        </section>
+            </template>
+            <div class="details__fact">
+              <dt>{{ t('transfers.details.engine') }}</dt>
+              <dd>{{ engines.titleOf(job.engine) }}</dd>
+            </div>
+            <!-- What it chose for itself in New, such as a video's quality -->
+            <template v-for="setting in chosenSettings" :key="setting.key">
+              <div class="details__fact">
+                <dt>{{ setting.title }}</dt>
+                <dd :data-setting="setting.key">{{ setting.value }}</dd>
+              </div>
+            </template>
+            <!-- What its engine says about it, such as a torrent's peers and ratio -->
+            <template v-for="fact in job.progress.facts" :key="fact.key">
+              <div class="details__fact">
+                <dt>{{ factTitle(fact, engines.pluginOf(job.engine)) }}</dt>
+                <dd class="tabular" :data-fact="fact.key">{{ factValue(fact, engines.pluginOf(job.engine)) }}</dd>
+              </div>
+            </template>
+            <template
+              v-for="link in [
+                { key: 'continuedAs', testid: 'continued-as', jobs: continuedAs },
+                { key: 'continues', testid: 'continues', jobs: continuedFrom },
+              ]"
+              :key="link.key"
+            >
+              <template v-if="link.jobs.length > 0">
+                <div class="details__fact details__fact--wide">
+                  <dt>{{ t(`transfers.details.${link.key}`) }}</dt>
+                  <dd class="details__linked" :data-testid="link.testid">
+                    <template v-for="other in link.jobs" :key="other.id">
+                      <AppButton kind="accent-link" v-if="other.job" class="p-0" @click="emit('show', other.id)">{{ jobName(other.job) }}</AppButton>
+                      <span v-else class="details__gone">{{ t('transfers.details.removed') }}</span>
+                    </template>
+                  </dd>
+                </div>
+              </template>
+            </template>
+          </dl>
+
+          <!-- What its engine shows of it in no group, with its own -->
+          <PluginBlocks v-if="tabs.rest.length > 0" :blocks="tabs.rest" :plugin-id="pluginId" />
+
+          <section class="details__section">
+            <h3 class="details__heading">{{ t('transfers.details.limits') }}</h3>
+            <form class="details__limits" @submit.prevent="save('limits')">
+              <UFormField :label="t('transfers.details.speedLimit')">
+                <UInputNumber v-model="speed" :min="0" :placeholder="t('transfers.details.none')" class="w-full" />
+              </UFormField>
+              <UFormField :label="t('transfers.details.connections')">
+                <UInputNumber v-model="connections" :min="1" :max="32" :placeholder="t('transfers.details.default')" class="w-full" />
+              </UFormField>
+              <AppButton kind="secondary" type="submit" :loading="saving === 'limits'" class="details__apply">{{ t('transfers.details.applyLimits') }}</AppButton>
+            </form>
+          </section>
+
+          <section class="details__section">
+            <h3 class="details__heading">{{ t('transfers.details.labels') }}</h3>
+            <!-- Not a form: Enter adds a label to the field, and only Save saves them -->
+            <div class="details__row">
+              <UInputTags v-model="labels" dir="auto" :placeholder="t('transfers.details.addLabel')" :aria-label="t('transfers.details.labels')" class="flex-1" />
+              <AppButton kind="secondary" :loading="saving === 'labels'" @click="save('labels')">{{ t('transfers.details.save') }}</AppButton>
+            </div>
+          </section>
+
+          <section v-if="job.progress.files.length" class="details__section">
+            <h3 class="details__heading">{{ t('transfers.details.files', { count: job.progress.files.length }) }}</h3>
+            <ul class="details__files">
+              <li v-for="file in job.progress.files" :key="file.path + file.name" class="details__file">
+                <div class="details__file-head">
+                  <bdi class="details__file-name">{{ file.path ? `${file.path}/${file.name}` : file.name }}</bdi>
+                  <span class="tabular details__muted">{{ file.length === null ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
+                </div>
+                <ProgressLine
+                  v-if="!file.done"
+                  :value="Math.floor(percent(file.transferred, file.length) ?? 0)"
+                  :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
+                  :label="file.name"
+                />
+                <ol v-if="file.parts.length > 1" class="details__parts" :aria-label="t('transfers.details.parts', { name: file.name })">
+                  <li v-for="(part, index) in file.parts" :key="part.start" class="tabular">
+                    {{
+                      part.length === null
+                        ? t('transfers.details.part', { number: index + 1, from: bytes(part.start), state: t(`partStates.${part.state}`), transferred: bytes(part.transferred) })
+                        : t('transfers.details.partTo', {
+                            number: index + 1,
+                            from: bytes(part.start),
+                            to: bytes(part.start + part.length),
+                            state: t(`partStates.${part.state}`),
+                            transferred: bytes(part.transferred),
+                          })
+                    }}
+                  </li>
+                </ol>
+              </li>
+            </ul>
+          </section>
+        </template>
       </div>
     </template>
     <template #footer>

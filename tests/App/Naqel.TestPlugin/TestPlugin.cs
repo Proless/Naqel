@@ -7,7 +7,7 @@ namespace Naqel.TestPlugin;
 
 /// <summary>
 /// Registers a site resolver for <c>greeting:name</c> links, whose content is the <c>greeting</c> setting, an
-/// observer that writes the events it sees into the plugin's data folder, an engine that takes no jobs, and a list of
+/// observer that writes the events it sees into the plugin's data folder, an engine whose jobs do nothing, and a list of
 /// greeters, each a greeting of its own, signed with a secret when its style is <c>signed</c>, which refuses one that
 /// shouts. With the setting <c>fail</c> set to <c>true</c>, it fails while registering. Its greeting is in a group of
 /// its own, <c>words</c>, and it refuses one that shouts too; it can say it (the action <c>say</c>, which fails for
@@ -64,8 +64,9 @@ public sealed class TestPlugin : INaqelPlugin
 }
 
 /// <summary>
-/// An engine that's there, to be listed, and takes no jobs: it handles only <c>idle:</c> links, and refuses them, but
-/// can be chosen for any link, with a setting of a job's own, its pace. It says one fact about itself, that it's idle.
+/// An engine that's there, to be listed, whose jobs do nothing: it handles only <c>idle:</c> links, as jobs that run
+/// until they're removed, with a view of their own (<see cref="IdleJob"/>), and refuses any other, but can be chosen for
+/// any link, with a setting of a job's own, its pace. It says one fact about itself, that it's idle.
 /// Named after its plugin, as the tests install this plugin under other ids too, and engines' names are unique.
 /// </summary>
 public sealed class IdleEngine(string pluginId) : ITransferEngine
@@ -74,7 +75,9 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
 
     public string Title => "Idle";
 
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true, AnyLink = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, AnyLink = true, JobViews = true };
+
+    private IEngineHost? _host;
 
     public IReadOnlyList<SettingDefinition> JobSettings { get; } =
         [
@@ -125,15 +128,77 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
         });
     }
 
-    public Task StartAsync(IEngineHost host, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)
+    {
+        _host = host;
+        return Task.CompletedTask;
+    }
 
-    public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken) => throw new NotSupportedException("The idle engine takes no jobs");
+    /// <summary>Takes only its own links, as jobs that run until they're removed, doing nothing.</summary>
+    public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken) =>
+        CanHandle(request.Reference)
+            ? Task.FromResult<IEngineJob>(new IdleJob(_host!, request))
+            : throw new NotSupportedException("The idle engine takes no jobs but its own");
 
     public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) => Task.FromResult<IEngineJob?>(null);
 
     public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public ValueTask DisposeAsync() => default;
+}
+
+/// <summary>
+/// A job of the idle engine: it runs, doing nothing, until it's paused or removed, and shows a view of its peers, a
+/// table of one, and how often it was asked for it, which counts up, as a live view's does.
+/// </summary>
+public sealed class IdleJob : IEngineJob
+{
+    private readonly IEngineHost _host;
+    private readonly JobRequest _request;
+    private int _asked;
+
+    public IdleJob(IEngineHost host, JobRequest request)
+    {
+        _host = host;
+        _request = request;
+        Report(JobState.Transferring);
+    }
+
+    public string Id => _request.JobId;
+
+    public JobSnapshot Snapshot { get; private set; } = JobSnapshot.Empty;
+
+    public Task PauseAsync(CancellationToken cancellationToken) => Report(JobState.Paused);
+
+    public Task ResumeAsync(CancellationToken cancellationToken) => Report(JobState.Transferring);
+
+    public Task RemoveAsync(bool deleteData, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<PluginView?> GetViewAsync(CancellationToken cancellationToken) => Task.FromResult<PluginView?>(new PluginView
+    {
+        Facts = [EngineFact.NumberOf("asked", "Asked", FactKind.Count, Interlocked.Increment(ref _asked))],
+        Blocks =
+        [
+            new GroupBlock("peers", "Peers",
+            [
+                new TableBlock("peers", "Peers",
+                    [new TableColumn("address", "Address", FactKind.Text), new TableColumn("progress", "Progress", FactKind.Percent)],
+                    [new TableRow("one", [TableCell.TextOf("10.0.0.1:6881"), TableCell.NumberOf(0.5)])])
+                {
+                    Empty = "No peers yet"
+                }
+            ])
+        ]
+    });
+
+    private Task Report(JobState state)
+    {
+        Snapshot = JobSnapshot.Empty with { State = state };
+        _host.Report(_request.JobId, Snapshot);
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>
