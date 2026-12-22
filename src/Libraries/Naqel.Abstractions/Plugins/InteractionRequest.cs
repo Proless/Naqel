@@ -1,44 +1,29 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// Something a plugin asks the user, described as data so both UIs can show it without code of the plugin's own.
+/// Something a plugin asks the user, such as a password for a protected link or which quality to download: a question
+/// and a view, which every UI draws as it draws a view, with fields to fill in and buttons to answer with.
 /// </summary>
-/// <param name="Kind">What is asked</param>
-/// <param name="Title">The question, to show</param>
-public sealed record InteractionRequest(InteractionKind Kind, string Title)
+/// <param name="Key">Its key in the plugin's catalogs, such as <c>questions.quality</c>, under which the UIs word it in
+/// their language: <c>&lt;key&gt;.title</c>, its fields as <c>&lt;key&gt;.fields.&lt;field&gt;.…</c> and its buttons as
+/// <c>&lt;key&gt;.actions.&lt;action&gt;.title</c></param>
+/// <param name="Title">The question, in English, shown where a language has no <c>&lt;key&gt;.title</c></param>
+/// <param name="View">What it's about and how to answer it: a title, a picture and facts, such as a video's, its blocks,
+/// such as a text, a captcha's picture or its fields, and its buttons (<see cref="ActionsBlock"/>, at least one, not in
+/// a group), each an answer, which the UIs show as the question's answers, the one pressed being
+/// <see cref="InteractionAnswer.Action"/>. A button with a <see cref="ViewAction.Url"/> opens its page instead, such as a
+/// service's sign-in page.</param>
+public sealed record InteractionRequest(string Key, string Title, PluginView View)
 {
-    /// <summary>More about it, to show.</summary>
-    public string? Message { get; init; }
-
-    /// <summary>The answers to choose from, for <see cref="InteractionKind.Choice"/>.</summary>
-    public IReadOnlyList<string> Choices { get; init; } = [];
-
-    /// <summary>
-    /// Names to show for some of <see cref="Choices"/>, by choice, such as <c>Audio only</c> for <c>audio</c>; a choice
-    /// without one is shown as it is. English: with a <see cref="Key"/>, the plugin's catalogs word them as
-    /// <c>&lt;key&gt;.choices.&lt;choice&gt;</c>.
-    /// </summary>
-    public IReadOnlyDictionary<string, string> ChoiceTitles { get; init; } = new Dictionary<string, string>();
-
-    /// <summary>The page to open, for <see cref="InteractionKind.OpenUrl"/>.</summary>
-    public Uri? Url { get; init; }
-
-    /// <summary>The image to show, for <see cref="InteractionKind.Captcha"/>.</summary>
-    public ReadOnlyMemory<byte> Image { get; init; }
-
-    /// <summary>The image's media type, such as <c>image/png</c>.</summary>
-    public string? ImageType { get; init; }
+    /// <summary>The arguments of its title, by name, as its English has them.</summary>
+    public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
 
     /// <summary>The job it's about, if any; that job needs attention until the user answers.</summary>
     public string? JobId { get; init; }
 
     /// <summary>
-    /// Its message's key in the plugin's catalogs, whose <c>&lt;key&gt;.title</c> and <c>&lt;key&gt;.message</c>
-    /// the UIs show in their language; <see cref="Title"/> and <see cref="Message"/> are its English, shown where a
-    /// language has none. <c>null</c> shows the English everywhere.
+    /// Its buttons that answer it: those of its view's <see cref="ActionsBlock"/>s, but those that open a page.
     /// </summary>
-    public string? Key { get; init; }
-
-    /// <summary>The arguments of its messages, by name, as their English has them.</summary>
-    public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
+    public IEnumerable<ViewAction> Answers =>
+        View.Blocks.OfType<ActionsBlock>().SelectMany(block => block.Actions).Where(action => action.Url == null);
 }

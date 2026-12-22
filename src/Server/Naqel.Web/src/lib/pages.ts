@@ -1,16 +1,11 @@
 import type { Complete } from '../api/client'
 import type { components } from '../api/schema'
-import { translatePlugin, translateSetting } from '../i18n/plugins'
+import { translatePlugin } from '../i18n/plugins'
 import type { PluginInfo } from './plugins'
-import { draftOf, isChanged, settingError, valuesOf, type SettingDefinition, type SettingDraft } from './settings'
-import { blocksOf, itemsBlocks, knownBlocks, type PluginView, type ViewAction, type ViewBlock } from './views'
 
 export type PluginPage = Complete<components['schemas']['PluginPage']>
 export type PageIcon = components['schemas']['PageIcon']
 export type PageAnswer = Complete<components['schemas']['PageAnswer']>
-
-/** The kinds a page's view draws: all a link's view does, and buttons. */
-export const pageBlocks = [...knownBlocks, 'actions'] as const
 
 /** Each icon a page may have, as one of those the UI bundles. */
 export const pageIcons: Record<PageIcon, string> = {
@@ -37,6 +32,11 @@ export interface PageEntry {
   to: string
 }
 
+/** The key under which a page's fields and buttons are worded: `pages.<page>`. */
+export function pagePrefix(key: string): string {
+  return `pages.${key}`
+}
+
 /** Where a plugin's page is: /pages/<plugin>/<page>. */
 export function pagePath(pluginId: string, key: string): string {
   return `/pages/${encodeURIComponent(pluginId)}/${encodeURIComponent(key)}`
@@ -58,40 +58,4 @@ export function pagesOf(plugins: readonly PluginInfo[], locale: string): PageEnt
         to: pagePath(plugin.id, page.key),
       })),
     )
-}
-
-/** A button's title in its plugin's words: its page's `pages.<page>.actions.<key>.title`. */
-export function actionTitle(pluginId: string | null, page: string, action: ViewAction): string {
-  return translatePlugin(pluginId, `pages.${page}.actions.${action.key}.title`, action.title)
-}
-
-/** How a button looks, by its kind. */
-export const actionLooks = { Primary: 'primary', Secondary: 'secondary', Danger: 'danger' } as const
-
-/** The button that Enter in a field presses: the first primary one of the view's, in groups too, or none. */
-export function defaultAction(view: PluginView | null | undefined): ViewAction | undefined {
-  const every = (blocks: readonly ViewBlock[]): ViewAction[] =>
-    blocks.flatMap((block) => (block.type === 'actions' ? block.actions : block.type === 'group' ? every(block.blocks) : []))
-  return every(blocksOf(view, pageBlocks)).find((action) => action.kind === 'Primary')
-}
-
-/**
- * The fields of a page's view, in its plugin's words (`pages.<page>.fields.<key>`), each from its default, or what was
- * typed in it before where it's still there and that can be.
- */
-export function pageDrafts(definitions: readonly SettingDefinition[], pluginId: string | null, page: string, before: readonly SettingDraft[] = []): SettingDraft[] {
-  return definitions.map((definition) => {
-    const draft = draftOf(translateSetting(definition, pluginId, `pages.${page}.fields`))
-    const typed = before.find((each) => each.definition.key === definition.key)
-    const kept = typed && isChanged(typed) ? { ...draft, value: typed.value } : draft
-    return settingError(kept) && !settingError(draft) ? draft : kept
-  })
-}
-
-/** What's sent with a page's button: what's typed in the fields that show, and what's chosen of each block of items, by key. */
-export function pageValues(drafts: readonly SettingDraft[], view: PluginView | null | undefined, chosen: Readonly<Record<string, readonly string[]>>): Record<string, string> {
-  return {
-    ...valuesOf([...drafts]),
-    ...Object.fromEntries(itemsBlocks(view).map((block) => [block.key, (chosen[block.key] ?? []).join(',')])),
-  }
 }

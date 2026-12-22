@@ -252,19 +252,37 @@ static async Task AnswerAsync(INaqel naqel, InteractionInfo question, bool inter
     }
     else
     {
+        // The question and what it's about, the pages its buttons open, each of its fields in turn, and which button
+        // answers it where it has several; nothing typed declines it
         Console.WriteLine();
-        Console.WriteLine(request.Title + (request.Message is { } message ? $" ({message})" : ""));
-        if (request.Url is { } url)
+        Console.WriteLine(request.Title + (request.View.Title is { } about ? $" ({about})" : ""));
+        foreach (var page in request.View.Blocks.OfType<ActionsBlock>().SelectMany(block => block.Actions).Where(button => button.Url != null))
         {
-            Console.WriteLine($"Open {url}");
+            Console.WriteLine($"{page.Title}: {page.Url}");
         }
-        if (request.Choices.Count > 0)
+        var values = new Dictionary<string, string>();
+        var answers = request.Answers.ToList();
+        string? Ask(string what)
         {
-            Console.WriteLine("Choices: " + string.Join(", ", request.Choices));
+            Console.WriteLine(what);
+            Console.Write("> ");
+            return Console.ReadLine() is { Length: > 0 } text ? text : null;
         }
-        Console.Write("> ");
-        var text = Console.ReadLine();
-        answer = string.IsNullOrEmpty(text) ? InteractionAnswer.Declined : new InteractionAnswer(text);
+        answer = InteractionAnswer.Declined;
+        foreach (var field in request.View.Blocks.OfType<FieldsBlock>().SelectMany(block => block.Fields))
+        {
+            if (Ask(field.Title + (field.Choices.Count > 0 ? ": " + string.Join(", ", field.Choices) : "")) is not { } value)
+            {
+                answers.Clear();
+                break;
+            }
+            values[field.Key] = value;
+        }
+        var button = answers.Count > 1 ? Ask("Answer with: " + string.Join(", ", answers.Select(each => each.Key))) : answers.FirstOrDefault()?.Key;
+        if (answers.Any(each => each.Key == button))
+        {
+            answer = new InteractionAnswer(button) { Values = values };
+        }
     }
     try
     {

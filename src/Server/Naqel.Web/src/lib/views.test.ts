@@ -1,11 +1,24 @@
-import { describe, expect, it } from 'vitest'
-import { blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, fieldsOf, itemsBlocks, itemsValue, leavesOf, tabsOf, type ItemsBlock, type PluginView, type ViewItem } from './views'
+import { afterEach, describe, expect, it } from 'vitest'
+import { pluginMessages } from '../i18n/plugins'
+import type { SettingDefinition } from './settings'
+import {
+  actionLink, actionTitle, blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, defaultAction, fieldsOf, itemsBlocks, itemsValue, leavesOf, tabsOf, viewDrafts, viewValues,
+  type ItemsBlock, type PluginView, type ViewAction, type ViewItem,
+} from './views'
 
 const size = (number: number) => ({ key: 'size', title: 'Size', kind: 'Bytes' as const, number, text: null })
 const item = (id: string, bytes: number, children: ViewItem[] = [], chosen = true): ViewItem => ({ id, title: id, facts: [size(bytes)], children, chosen })
 // An album: a folder of two files, one not chosen at first, and a file beside it
 const album: ItemsBlock = { type: 'items', key: 'files', title: 'Files', items: [item('disc', 96, [item('0', 64), item('1', 32, [], false)]), item('2', 16)] }
 const view = (blocks: unknown[]): PluginView => ({ title: null, image: '', imageType: null, facts: [], blocks: blocks as PluginView['blocks'], refreshOn: [] })
+const button = (key: string, kind: ViewAction['kind'], url: string | null = null): ViewAction => ({ key, title: key, kind, url })
+const setting = (key: string, more: Partial<SettingDefinition> = {}): SettingDefinition => ({
+  key, title: key, kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null, ...more,
+})
+
+afterEach(() => {
+  pluginMessages.value = {}
+})
 
 describe("a plugin's items to choose from", () => {
   it('chooses the items that hold none, as they are chosen at first', () => {
@@ -75,5 +88,61 @@ describe("a running transfer's view", () => {
     const { groups, rest } = tabsOf(view([{ type: 'fields', fields: [{ key: 'pace' }] }, album, { type: 'group', key: 'peers', title: 'Peers', blocks: [peers, album] }]))
     expect(rest).toEqual([])
     expect(groups[0]!.blocks).toEqual([peers])
+  })
+})
+
+describe("a view's buttons, a page's or a question's", () => {
+  it('are worded under the key its words are', () => {
+    pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.actions.download.title': 'Herunterladen', 'questions.quality.actions.download.title': 'Laden' } }
+    expect(actionTitle('Naqel.Plugin.YtDlp', 'pages.search', button('download', 'Secondary'))).toBe('Herunterladen')
+    expect(actionTitle('Naqel.Plugin.YtDlp', 'questions.quality', button('download', 'Secondary'))).toBe('Laden')
+    expect(actionTitle('Naqel.Plugin.YtDlp', 'pages.other', button('download', 'Secondary'))).toBe('download')
+  })
+
+  it('press the first primary one for Enter, in a group too, but one that opens a page', () => {
+    const search = button('search', 'Primary')
+    expect(defaultAction(view([{ type: 'actions', actions: [button('clear', 'Secondary')] }]))).toBeUndefined()
+    expect(
+      defaultAction(view([{ type: 'actions', actions: [button('clear', 'Secondary'), button('site', 'Primary', 'https://example.test/')] }, { type: 'group', key: 'find', title: 'Find', blocks: [{ type: 'actions', actions: [search] }] }])),
+    ).toEqual(search)
+    expect(defaultAction(null)).toBeUndefined()
+  })
+
+  it('open only web pages', () => {
+    expect(actionLink(button('site', 'Secondary', 'https://example.test/sign-in'))).toBe('https://example.test/sign-in')
+    expect(actionLink(button('site', 'Secondary', 'HTTP://example.test/'))).toBe('HTTP://example.test/')
+    expect(actionLink(button('site', 'Secondary', 'javascript:alert(1)'))).toBeNull()
+    expect(actionLink(button('site', 'Secondary', 'file:///etc/passwd'))).toBeNull()
+    expect(actionLink(button('search', 'Primary'))).toBeNull()
+  })
+})
+
+describe("a view's fields, a page's or a question's", () => {
+  it('are in its words, and keep what was typed when the page answers again, where it can still be', () => {
+    pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.fields.query.title': 'Suchen nach' } }
+    const first = viewDrafts([setting('query'), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.YtDlp', 'pages.search')
+    expect(first.map((draft) => [draft.definition.title, draft.value])).toEqual([
+      ['Suchen nach', ''],
+      ['count', '20'],
+    ])
+
+    first[0]!.value = 'cats'
+    first[1]!.value = '30'
+    const again = viewDrafts([setting('query', { default: 'dogs' }), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.YtDlp', 'pages.search', first)
+    expect(again.map((draft) => draft.value)).toEqual(['cats', '30'])
+    // What wasn't typed follows the page, and what can't be any more doesn't stay
+    const later = viewDrafts([setting('query', { default: 'dogs' }), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.YtDlp', 'pages.search', [
+      { ...first[0]!, value: '' },
+      { ...first[1]!, value: 'many' },
+    ])
+    expect(later.map((draft) => draft.value)).toEqual(['dogs', '20'])
+  })
+
+  it("are sent with what's chosen of its items, every block's, even all of it", () => {
+    const drafts = viewDrafts([setting('query'), setting('empty')], null, 'pages.search')
+    drafts[0]!.value = 'cats'
+    const items = view([{ type: 'items', key: 'videos', title: 'Videos', items: [{ id: '1', title: 'One', facts: [], children: [], chosen: true }] }])
+    expect(viewValues(drafts, items, { videos: ['1'] })).toEqual({ query: 'cats', videos: '1' })
+    expect(viewValues(drafts, items, {})).toEqual({ query: 'cats', videos: '' })
   })
 })

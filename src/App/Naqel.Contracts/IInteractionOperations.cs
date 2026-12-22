@@ -14,9 +14,11 @@ public interface IInteractionOperations
     Task<IReadOnlyList<InteractionInfo>> ListAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Answers a waiting question, or declines it with <see cref="InteractionAnswer.Declined"/>.
+    /// Answers a waiting question with one of its buttons and what's typed and chosen in its view, or declines it with
+    /// <see cref="InteractionAnswer.Declined"/>.
     /// </summary>
-    /// <exception cref="NaqelException">The question isn't waiting any more (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    /// <exception cref="NaqelException">The question isn't waiting any more (<see cref="NaqelErrorCode.NotFound"/>), or
+    /// has no such button (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
     Task AnswerAsync(string interactionId, InteractionAnswer answer, CancellationToken cancellationToken = default);
 }
 

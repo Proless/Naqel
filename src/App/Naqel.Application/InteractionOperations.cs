@@ -12,6 +12,12 @@ internal sealed class InteractionOperations(NaqelApp app) : IInteractionOperatio
     public Task AnswerAsync(string interactionId, InteractionAnswer answer, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(answer);
+        // An answer is one of its buttons, or none, declining it
+        if (answer.Action is { } action && app.Manager.Interactions.Pending.FirstOrDefault(pending => pending.Id == interactionId) is { } question
+            && !question.Request.Answers.Any(button => button.Key == action))
+        {
+            return Task.FromException(Errors.Invalid("questions.noButton", ("id", interactionId), ("button", action)));
+        }
         return app.Manager.Interactions.Answer(interactionId, answer)
             ? Task.CompletedTask
             : Task.FromException(Errors.NotFound("questions.notWaiting", ("id", interactionId)));

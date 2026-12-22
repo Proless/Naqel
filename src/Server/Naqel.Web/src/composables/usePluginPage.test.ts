@@ -32,7 +32,7 @@ vi.mock('../api/client', () => {
               facts: [],
               blocks: [
                 { type: 'fields', fields: [{ key: 'query', title: 'Search for', kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null }] },
-                { type: 'actions', actions: [{ key: 'search', title: 'Search', kind: 'Primary' }] },
+                { type: 'actions', actions: [{ key: 'search', title: 'Search', kind: 'Primary', url: null }] },
               ],
               refreshOn: [],
             },
@@ -52,7 +52,7 @@ async function settle(): Promise<void> {
   await nextTick()
 }
 
-const search = { key: 'search', title: 'Search', kind: 'Primary' as const }
+const search = { key: 'search', title: 'Search', kind: 'Primary' as const, url: null }
 
 describe("a plugin's page", () => {
   let scope = effectScope()
@@ -105,7 +105,7 @@ describe("a plugin's page", () => {
   it("keeps what's shown when a row's button only hands links over, and says what the plugin says", async () => {
     await settle()
     server.answer = { links: ['https://www.youtube.com/watch?v=f0'], message: 'Handed over' }
-    await shown.press({ key: 'download', title: 'Download', kind: 'Secondary' }, 'https://www.youtube.com/watch?v=f0')
+    await shown.press({ key: 'download', title: 'Download', kind: 'Secondary', url: null }, 'https://www.youtube.com/watch?v=f0')
     expect(server.asked[1]).toMatchObject({ action: 'download', row: 'https://www.youtube.com/watch?v=f0' })
     expect([shown.view.value?.title, shown.links.value]).toEqual(['search 1', ['https://www.youtube.com/watch?v=f0']])
     expect(server.toasts).toEqual([{ color: 'success', icon: 'i-lucide-circle-check', title: 'Handed over' }])

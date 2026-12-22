@@ -101,9 +101,19 @@
   "questions": {
     "quality": {
       "title": "Qualität wählen",
-      "choices": {
-        "best": "Beste",
-        "audio": "Nur Ton"
+      "fields": {
+        "quality": {
+          "title": "Qualität",
+          "choices": {
+            "best": "Beste",
+            "audio": "Nur Ton"
+          }
+        }
+      },
+      "actions": {
+        "download": {
+          "title": "Herunterladen"
+        }
       }
     }
   },

@@ -197,11 +197,11 @@ public sealed class ServerTests : IAsyncLifetime
         var job = (await added.ReadAsync<JobInfo>())!;
 
         var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.JobId == job.Id, "the question was asked");
-        Assert.Equal(InteractionKind.Secret, asked.Interaction.Request.Kind);
+        Assert.Equal("password", Assert.Single(Assert.IsType<FieldsBlock>(asked.Interaction.Request.View.Blocks[0]).Fields).Key);
         Assert.Equal([asked.Interaction.Id], (await api.GetAsync<List<InteractionInfo>>("interactions")).Select(question => question.Id));
         await JobInStateAsync(api, job.Id, JobState.NeedsAttention);
 
-        using (var answered = await api.PostAsync($"interactions/{asked.Interaction.Id}/answer", new InteractionAnswer("open sesame")))
+        using (var answered = await api.PostAsync($"interactions/{asked.Interaction.Id}/answer", ProtectedResolver.Answer("open sesame")))
         {
             Assert.Equal(HttpStatusCode.NoContent, answered.StatusCode);
         }

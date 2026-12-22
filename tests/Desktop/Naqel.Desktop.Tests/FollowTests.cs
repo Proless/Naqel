@@ -184,7 +184,7 @@ public sealed class FollowTests : IAsyncLifetime
             {
                 throw new NaqelException(NaqelErrorCode.Failed, "The connection to the server was lost");
             }
-            yield return new InteractionAsked { Interaction = new InteractionInfo("q1", new InteractionRequest(InteractionKind.Choice, "Which quality?"), DateTimeOffset.UnixEpoch) };
+            yield return new InteractionAsked { Interaction = new InteractionInfo("q1", new InteractionRequest("questions.quality", "Which quality?", new PluginView()), DateTimeOffset.UnixEpoch) };
             await Task.Delay(Timeout.Infinite, cancellationToken);
         }
     }

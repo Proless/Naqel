@@ -101,9 +101,19 @@
   "questions": {
     "quality": {
       "title": "اختيار الجودة",
-      "choices": {
-        "best": "الأفضل",
-        "audio": "الصوت فقط"
+      "fields": {
+        "quality": {
+          "title": "الجودة",
+          "choices": {
+            "best": "الأفضل",
+            "audio": "الصوت فقط"
+          }
+        }
+      },
+      "actions": {
+        "download": {
+          "title": "تنزيل"
+        }
       }
     }
   },

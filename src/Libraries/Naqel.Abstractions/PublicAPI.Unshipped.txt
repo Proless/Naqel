@@ -138,8 +138,6 @@ Naqel.Plugins.JobRequest.Settings.get -> System.Collections.Generic.IReadOnlyDic
 Naqel.Plugins.JobRequest.Settings.init -> void
 Naqel.Plugins.IEngineHost.TryLocate(System.Uri! reference, out Naqel.Storage.IStorage? storage, out string? path) -> bool
 Naqel.Plugins.ITransferEngine.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
-Naqel.Plugins.InteractionRequest.ChoiceTitles.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-Naqel.Plugins.InteractionRequest.ChoiceTitles.init -> void
 Naqel.Plugins.JobInfo.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Plugins.JobInfo.Settings.init -> void
 Naqel.Plugins.FactKind.Duration = 5 -> Naqel.Plugins.FactKind
@@ -474,3 +472,17 @@ Naqel.Plugins.PluginPage.Live.get -> bool
 Naqel.Plugins.PluginPage.Live.init -> void
 Naqel.Plugins.PageRequest.Row.init -> void
 Naqel.Plugins.IPluginRegistry.AddPage(Naqel.Plugins.PluginPage! page, System.Func<Naqel.Plugins.PageRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task<Naqel.Plugins.PageAnswer!>!>! show) -> void
+Naqel.Plugins.InteractionAnswer.Deconstruct(out string? Action) -> void
+Naqel.Plugins.InteractionAnswer.Action.get -> string?
+Naqel.Plugins.InteractionAnswer.Action.init -> void
+Naqel.Plugins.InteractionRequest.Deconstruct(out string! Key, out string! Title, out Naqel.Plugins.PluginView! View) -> void
+Naqel.Plugins.InteractionRequest.Key.get -> string!
+Naqel.Plugins.InteractionRequest.View.get -> Naqel.Plugins.PluginView!
+Naqel.Plugins.InteractionRequest.View.init -> void
+Naqel.Plugins.InteractionAnswer.InteractionAnswer(string? Action) -> void
+Naqel.Plugins.InteractionRequest.InteractionRequest(string! Key, string! Title, Naqel.Plugins.PluginView! View) -> void
+Naqel.Plugins.InteractionAnswer.Values.init -> void
+Naqel.Plugins.InteractionAnswer.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.InteractionRequest.Answers.get -> System.Collections.Generic.IEnumerable<Naqel.Plugins.ViewAction!>!
+Naqel.Plugins.ViewAction.Url.get -> System.Uri?
+Naqel.Plugins.ViewAction.Url.init -> void

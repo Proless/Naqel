@@ -3,18 +3,18 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { translatePlugin } from '../../i18n/plugins'
 import { valueOf } from '../../lib/facts'
-import { actionLooks, actionTitle } from '../../lib/pages'
-import type { TableBlock, TableCell, TableColumn, TableRow, ViewAction } from '../../lib/views'
+import { actionLooks, actionTitle, type TableBlock, type TableCell, type TableColumn, type TableRow, type ViewAction } from '../../lib/views'
 
 // A plugin's table, such as a torrent's peers: a table where its sheet has room, and below that a row below another,
 // its first cell the row's head and each other with its column's title. Numbers read as facts of their kind do, at the
 // end of their cells; a text in its plugin's words where it has them. Its title shows unless it's alone in its group,
-// whose title says it. A row's picture, such as a found video's, is at the start of its head; on a page (`page`), its
-// buttons are at its end, each named for screen readers with the row's head, as there's one on every row.
+// whose title says it. A row's picture, such as a found video's, is at the start of its head; in a page's view
+// (`prefix`, the key its words are under), its buttons are at its end, each named for screen readers with the row's
+// head, as there's one on every row.
 // Parts: part-view-table
 const props = withDefaults(
-  defineProps<{ block: TableBlock; pluginId: string | null; titled?: boolean; page?: string | null; pressing?: { action: string; row: string | null } | null }>(),
-  { titled: false, page: null, pressing: null },
+  defineProps<{ block: TableBlock; pluginId: string | null; titled?: boolean; prefix?: string | null; pressing?: { action: string; row: string | null } | null }>(),
+  { titled: false, prefix: null, pressing: null },
 )
 const emit = defineEmits<{ press: [action: ViewAction, row: string] }>()
 const { t } = useI18n()
@@ -26,12 +26,12 @@ const columns = computed(() =>
 )
 const empty = computed(() => (props.block.empty ? translatePlugin(props.pluginId, `${key.value}.empty`, props.block.empty) : t('views.table.empty')))
 
-const actions = computed(() => (props.page === null ? [] : props.block.actions))
+const actions = computed(() => (props.prefix === null ? [] : props.block.actions))
 const imageOf = (row: TableRow) => (row.image && row.imageType ? `data:${row.imageType};base64,${String(row.image)}` : null)
 const pictured = computed(() => props.block.rows.some((row) => imageOf(row) !== null))
 // What a row is about to someone who can't see it: its head
 const rowName = (row: TableRow) => row.cells[0]?.text ?? row.id
-const actionLabel = (action: ViewAction, row: TableRow) => t('views.table.rowAction', { action: actionTitle(props.pluginId, props.page!, action), row: rowName(row) })
+const actionLabel = (action: ViewAction, row: TableRow) => t('views.table.rowAction', { action: actionTitle(props.pluginId, props.prefix!, action), row: rowName(row) })
 
 const known = (cell: TableCell | undefined) => cell != null && (cell.number != null || (cell.text != null && cell.text !== ''))
 const cellText = (column: TableColumn, cell: TableCell) => valueOf(column.kind, cell.number, cell.text, props.pluginId, `${key.value}.columns.${column.key}.values`)
@@ -86,7 +86,7 @@ const cellText = (column: TableColumn, cell: TableCell) => valueOf(column.kind, 
                 :data-action="action.key"
                 @click="emit('press', action, row.id)"
               >
-                {{ actionTitle(pluginId, page!, action) }}
+                {{ actionTitle(pluginId, prefix!, action) }}
               </AppButton>
             </span>
           </td>

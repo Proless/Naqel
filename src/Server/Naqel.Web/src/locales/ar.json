@@ -719,15 +719,8 @@
   "questions": {
     "for": "لـ {name}",
     "image": "الصورة",
-    "fromPage": "الصق الرمز من الصفحة",
-    "typeOrChoose": "أدخل إجابة أو اختر واحدة.",
-    "answer": "الإجابة",
-    "chooseOne": "اختر واحدة",
     "later": "لاحقًا",
-    "no": "لا",
     "decline": "رفض",
-    "yes": "نعم",
-    "send": "إجابة",
     "alreadyAnswered": "تمت الإجابة عن هذا السؤال بالفعل"
   },
   "errors": {
@@ -741,7 +734,8 @@
       "fellBehind": "تأخّر الاتصال. أعد تحميل الصفحة."
     },
     "questions": {
-      "notWaiting": "لم يعد السؤال {id} بحاجة إلى إجابة"
+      "notWaiting": "لم يعد السؤال {id} بحاجة إلى إجابة",
+      "noButton": "لا يوجد في السؤال {id} زر {button}"
     },
     "jobs": {
       "notFound": "عملية النقل {id} غير موجودة",

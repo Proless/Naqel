@@ -22,7 +22,10 @@ public sealed class YtDlpPluginTests : IDisposable
 
     private static readonly (string Key, string English)[] Texts =
     [
-        ("questions.quality.title", "Choose a quality"), ("questions.quality.choices.best", "Best"), ("questions.quality.choices.audio", "Audio only"),
+        // The quality question's view
+        ("questions.quality.title", "Choose a quality"), ("questions.quality.fields.quality.title", "Quality"),
+        ("questions.quality.fields.quality.choices.best", "Best"), ("questions.quality.fields.quality.choices.audio", "Audio only"),
+        ("questions.quality.actions.download.title", "Download"),
         ("errors.noQuality", "No quality was chosen for the video"),
         // The search page's view
         ("pages.search.fields.query.title", "Search for"), ("pages.search.actions.search.title", "Search"), ("pages.search.actions.download.title", "Download"),

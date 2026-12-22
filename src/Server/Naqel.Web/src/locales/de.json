@@ -719,15 +719,8 @@
   "questions": {
     "for": "Für {name}",
     "image": "Bild",
-    "fromPage": "Fügen Sie den Code von der Seite ein",
-    "typeOrChoose": "Geben Sie eine Antwort ein oder wählen Sie eine.",
-    "answer": "Antwort",
-    "chooseOne": "Eine wählen",
     "later": "Später",
-    "no": "Nein",
     "decline": "Ablehnen",
-    "yes": "Ja",
-    "send": "Antworten",
     "alreadyAnswered": "Diese Frage wurde bereits beantwortet"
   },
   "errors": {
@@ -741,7 +734,8 @@
       "fellBehind": "Die Verbindung ist zurückgefallen. Laden Sie die Seite neu."
     },
     "questions": {
-      "notWaiting": "Frage {id} benötigt keine Antwort mehr"
+      "notWaiting": "Frage {id} benötigt keine Antwort mehr",
+      "noButton": "Frage {id} hat keine Schaltfläche {button}"
     },
     "jobs": {
       "notFound": "Übertragung {id} existiert nicht",

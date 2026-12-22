@@ -84,10 +84,10 @@ public sealed class InteractionTests : IAsyncDisposable
         await StateAsync(manager, job.Id, JobState.NeedsAttention);
 
         var question = Assert.Single(manager.Interactions.Pending);
-        Assert.Equal(job.Id, question.Request.JobId);
-        Assert.Equal(InteractionKind.Secret, question.Request.Kind);
+        Assert.Equal((job.Id, "questions.password"), (question.Request.JobId, question.Request.Key));
+        Assert.Equal(["open"], question.Request.Answers.Select(button => button.Key));
 
-        Assert.True(manager.Interactions.Answer(question.Id, new InteractionAnswer("open sesame")));
+        Assert.True(manager.Interactions.Answer(question.Id, ProtectedResolver.Answer("open sesame")));
         await StateAsync(manager, job.Id, JobState.Completed);
 
         Assert.Empty(manager.Interactions.Pending);
@@ -99,11 +99,36 @@ public sealed class InteractionTests : IAsyncDisposable
     public async Task A_host_can_answer_as_soon_as_a_question_is_asked()
     {
         var manager = await StartAsync();
-        manager.Interactions.Asked += question => manager.Interactions.Answer(question.Id, new InteractionAnswer("open sesame"));
+        manager.Interactions.Asked += question => manager.Interactions.Answer(question.Id, ProtectedResolver.Answer("open sesame"));
 
         var job = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
 
         await StateAsync(manager, job.Id, JobState.Completed);
+    }
+
+    [Fact]
+    public async Task A_question_needs_a_key_and_a_button_that_answers_it()
+    {
+        var manager = await StartAsync();
+        var page = new ViewAction("page", "Open the page") { Url = new Uri("https://cloud.test/") };
+        PluginView Buttons(params ViewAction[] buttons) => new() { Blocks = [new ActionsBlock(buttons)] };
+
+        // Asked, a question refused or not would wait for an answer that never comes
+        Task<InteractionAnswer> Ask(string key, PluginView view) =>
+            manager.Interactions.General.AskAsync(new InteractionRequest(key, "Sure?", view), Token).WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        // None, only one that opens a page, or one in a group, answers nothing
+        foreach (var view in new[] { new PluginView(), Buttons(page), new PluginView { Blocks = [new GroupBlock("more", "More", Buttons(new ViewAction("yes", "Yes")).Blocks)] } })
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => Ask("questions.sure", view));
+        }
+        await Assert.ThrowsAsync<ArgumentException>(() => Ask(" ", Buttons(new ViewAction("yes", "Yes"))));
+        Assert.Empty(manager.Interactions.Pending);
+
+        var asking = Ask("questions.sure", Buttons(page, new ViewAction("yes", "Yes")));
+        Assert.Equal(["yes"], Assert.Single(manager.Interactions.Pending).Request.Answers.Select(button => button.Key));
+        manager.Interactions.Answer(manager.Interactions.Pending[0].Id, new InteractionAnswer("yes"));
+        Assert.Equal("yes", (await asking).Action);
     }
 
     [Fact]
@@ -165,9 +190,9 @@ public sealed class InteractionTests : IAsyncDisposable
         });
         manager.Interactions.Asked += question =>
         {
-            Assert.Equal(InteractionKind.OpenUrl, question.Request.Kind);
+            Assert.Equal(("questions.signIn", "Sign in to Cloud"), (question.Request.Key, question.Request.Title));
             Assert.Null(question.Request.JobId);
-            manager.Interactions.Answer(question.Id, new InteractionAnswer("code-alice"));
+            manager.Interactions.Answer(question.Id, FakeAccountProvider.Answer("code-alice"));
         };
 
         var account = await manager.Accounts.SignInAsync("cloud", Token);
@@ -189,7 +214,7 @@ public sealed class InteractionTests : IAsyncDisposable
             options.AccountProviders.Add(provider);
             options.Secrets = secrets;
         });
-        manager.Interactions.Asked += question => manager.Interactions.Answer(question.Id, new InteractionAnswer("code-bob"));
+        manager.Interactions.Asked += question => manager.Interactions.Answer(question.Id, FakeAccountProvider.Answer("code-bob"));
         await manager.Accounts.SignInAsync("cloud", Token);
         await manager.DisposeAsync();
 

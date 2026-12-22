@@ -14,18 +14,29 @@ public sealed class ProtectedResolver(string password) : ISourceResolver
 
     public int Asked => Volatile.Read(ref _asked);
 
+    /// <summary>The answer that opens the link with <paramref name="typed"/>.</summary>
+    public static InteractionAnswer Answer(string typed) => new("open") { Values = new Dictionary<string, string> { ["password"] = typed } };
+
     public bool CanResolve(Uri reference) => reference.Scheme == "protected";
 
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var job = context.Get<JobContext>() ?? throw new InvalidOperationException("Resolved outside a job");
         Interlocked.Increment(ref _asked);
-        var answer = await job.Interaction.AskAsync(new InteractionRequest(InteractionKind.Secret, $"The password for {reference.AbsolutePath}"), cancellationToken);
+        var answer = await job.Interaction.AskAsync(new InteractionRequest("questions.password", "This link needs a password", new PluginView
+        {
+            Title = reference.AbsolutePath,
+            Blocks =
+            [
+                new FieldsBlock([new SettingDefinition("password", "Password", SettingKind.Secret) { Required = true }]),
+                new ActionsBlock([new ViewAction("open", "Open") { Kind = ActionKind.Primary }])
+            ]
+        }), cancellationToken);
         if (answer.IsDeclined)
         {
             throw new TransferException("No password, no file", TransferErrorKind.AccessDenied, side: TransferSide.Source);
         }
-        if (answer.Value != password)
+        if (answer.Values.GetValueOrDefault("password") != password)
         {
             throw new TransferException("Wrong password", TransferErrorKind.Unauthorized, side: TransferSide.Source);
         }

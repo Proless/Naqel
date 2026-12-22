@@ -3,7 +3,6 @@ Naqel.Plugins.JobError.Key.init -> void
 Naqel.Plugins.JobError.Arguments.init -> void
 Naqel.Plugins.JobError.Key.get -> string?
 Naqel.Plugins.JobError.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-Naqel.Plugins.InteractionRequest.Key.get -> string?
 Naqel.Plugins.InteractionRequest.Key.init -> void
 Naqel.Plugins.InteractionRequest.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Plugins.InteractionRequest.Arguments.init -> void
@@ -103,40 +102,15 @@ Naqel.Plugins.ITransferEngine.SetLimitsAsync(Naqel.Plugins.EngineLimits! limits,
 Naqel.Plugins.ITransferEngine.StartAsync(Naqel.Plugins.IEngineHost! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Plugins.InteractionAnswer
 Naqel.Plugins.InteractionAnswer.<Clone>$() -> Naqel.Plugins.InteractionAnswer!
-Naqel.Plugins.InteractionAnswer.Deconstruct(out string? Value) -> void
 Naqel.Plugins.InteractionAnswer.Equals(Naqel.Plugins.InteractionAnswer? other) -> bool
-Naqel.Plugins.InteractionAnswer.InteractionAnswer(string? Value) -> void
 Naqel.Plugins.InteractionAnswer.IsDeclined.get -> bool
-Naqel.Plugins.InteractionAnswer.Value.get -> string?
-Naqel.Plugins.InteractionAnswer.Value.init -> void
-Naqel.Plugins.InteractionKind
-Naqel.Plugins.InteractionKind.Captcha = 5 -> Naqel.Plugins.InteractionKind
-Naqel.Plugins.InteractionKind.Choice = 2 -> Naqel.Plugins.InteractionKind
-Naqel.Plugins.InteractionKind.Confirm = 3 -> Naqel.Plugins.InteractionKind
-Naqel.Plugins.InteractionKind.OpenUrl = 4 -> Naqel.Plugins.InteractionKind
-Naqel.Plugins.InteractionKind.Secret = 1 -> Naqel.Plugins.InteractionKind
-Naqel.Plugins.InteractionKind.Text = 0 -> Naqel.Plugins.InteractionKind
 Naqel.Plugins.InteractionRequest
 Naqel.Plugins.InteractionRequest.<Clone>$() -> Naqel.Plugins.InteractionRequest!
-Naqel.Plugins.InteractionRequest.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Naqel.Plugins.InteractionRequest.Choices.init -> void
-Naqel.Plugins.InteractionRequest.Deconstruct(out Naqel.Plugins.InteractionKind Kind, out string! Title) -> void
 Naqel.Plugins.InteractionRequest.Equals(Naqel.Plugins.InteractionRequest? other) -> bool
-Naqel.Plugins.InteractionRequest.Image.get -> System.ReadOnlyMemory<byte>
-Naqel.Plugins.InteractionRequest.Image.init -> void
-Naqel.Plugins.InteractionRequest.ImageType.get -> string?
-Naqel.Plugins.InteractionRequest.ImageType.init -> void
-Naqel.Plugins.InteractionRequest.InteractionRequest(Naqel.Plugins.InteractionKind Kind, string! Title) -> void
 Naqel.Plugins.InteractionRequest.JobId.get -> string?
 Naqel.Plugins.InteractionRequest.JobId.init -> void
-Naqel.Plugins.InteractionRequest.Kind.get -> Naqel.Plugins.InteractionKind
-Naqel.Plugins.InteractionRequest.Kind.init -> void
-Naqel.Plugins.InteractionRequest.Message.get -> string?
-Naqel.Plugins.InteractionRequest.Message.init -> void
 Naqel.Plugins.InteractionRequest.Title.get -> string!
 Naqel.Plugins.InteractionRequest.Title.init -> void
-Naqel.Plugins.InteractionRequest.Url.get -> System.Uri?
-Naqel.Plugins.InteractionRequest.Url.init -> void
 Naqel.Plugins.JobContext
 Naqel.Plugins.JobContext.<Clone>$() -> Naqel.Plugins.JobContext!
 Naqel.Plugins.JobContext.Deconstruct(out string! JobId, out Naqel.Plugins.IInteraction! Interaction) -> void

@@ -49,14 +49,47 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s ques
     {
       id: 'q-sign-in',
       asked: new Date().toISOString(),
-      request: { kind: 'OpenUrl', title: 'Sign in to Example Video', message: 'Open the page, sign in, and paste the code it shows.', choices: [], url: 'https://video.example.test/device', image: '', imageType: null, jobId: null },
+      pluginId: null,
+      request: {
+        key: 'questions.signIn',
+        title: 'Sign in to Example Video',
+        arguments: {},
+        jobId: null,
+        view: {
+          title: null,
+          image: '',
+          imageType: null,
+          facts: [],
+          refreshOn: [],
+          blocks: [
+            { type: 'text', text: 'Open the page, sign in, and paste the code it shows.', key: null, arguments: {} },
+            {
+              type: 'fields',
+              fields: [{ key: 'code', title: 'Code from the page', kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: true, multiline: false, group: null }],
+            },
+            {
+              type: 'actions',
+              actions: [
+                { key: 'page', title: 'Open the sign-in page', kind: 'Secondary', url: 'https://video.example.test/device' },
+                { key: 'signIn', title: 'Sign in', kind: 'Primary', url: null },
+              ],
+            },
+          ],
+        },
+      },
     },
   ]
   await page.reload()
   const dialog = page.getByRole('dialog', { name: 'Sign in to Example Video' })
   await expect(dialog).toBeVisible()
-  await dialog.getByLabel('Paste the code from the page').fill('ABCD-1234')
-  await dialog.getByRole('button', { name: 'Answer' }).click()
+  // A button with a web page opens it in a tab of its own, and answers nothing
+  const signInPage = dialog.getByRole('link', { name: 'Open the sign-in page' })
+  await expect(signInPage).toHaveAttribute('href', 'https://video.example.test/device')
+  await expect(signInPage).toHaveAttribute('target', '_blank')
+  await dialog.getByLabel('Code from the page').fill('ABCD-1234')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/question-sign-in.png` })
+  await dialog.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  expect(answers).toEqual([{ value: 'ABCD-1234' }])
+  expect(answers).toEqual([{ action: 'signIn', values: { code: 'ABCD-1234' } }])
 })
