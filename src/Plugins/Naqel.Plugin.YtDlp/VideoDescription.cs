@@ -158,6 +158,23 @@ public sealed class VideoDescription
     }
 
     /// <summary>
+    /// The quality to choose when a job asks for one (<see cref="VideoQuality.Ask"/>), of those it has, the best first,
+    /// each with how big it is, as <paramref name="quality"/>, the engine's setting, is.
+    /// </summary>
+    public SettingDefinition QualityToAsk(SettingDefinition quality)
+    {
+        ArgumentNullException.ThrowIfNull(quality);
+        return quality with
+        {
+            Choices = Qualities,
+            Default = Qualities[0],
+            Required = true,
+            ChoiceTitles = VideoQuality.OwnChoiceTitles.Where(title => Qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
+            ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<EngineFact>>() : FactsOf(Qualities, Sounds.FirstOrDefault())
+        };
+    }
+
+    /// <summary>
     /// The videos of a playlist yt-dlp listed flat (<c>--flat-playlist</c>), each by its place in it, from 1, with its
     /// title, or its id where it has none, and how long it is.
     /// </summary>

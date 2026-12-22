@@ -17,6 +17,6 @@ internal static class InteractionEndpoints
 
         interactions.MapPost("/{interactionId}/answer", (string interactionId, InteractionAnswer answer, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Interactions.AnswerAsync(interactionId, answer, cancellationToken)))
-            .WithName("AnswerInteraction").WithSummary("Answers a waiting question; a null value declines it.");
+            .WithName("AnswerInteraction").WithSummary("Answers a waiting question with the button pressed and what's typed; a null action declines it.");
     }
 }

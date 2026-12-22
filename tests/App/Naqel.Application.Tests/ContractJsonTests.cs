@@ -121,12 +121,13 @@ public sealed class ContractJsonTests
             Capabilities = new EngineCapabilities { AnyLink = true },
             JobSettings = [new SettingDefinition("quality", "Quality", SettingKind.Choice) { Choices = ["best", "720"] }]
         });
-        var question = RoundTrip(new InteractionRequest(InteractionKind.Choice, "Choose a quality") { Choices = ["best", "audio"], ChoiceTitles = new Dictionary<string, string> { ["audio"] = "Audio only" } });
+        var answer = RoundTrip(new InteractionAnswer("download") { Values = new Dictionary<string, string> { ["quality"] = "720p" } });
 
         Assert.Equal(("ytdlp", "720"), (request.Engine, request.Settings["ytdlp"]["quality"]));
         Assert.True(engine.Capabilities.AnyLink);
         Assert.Equal(["best", "720"], Assert.Single(engine.JobSettings).Choices);
-        Assert.Equal("Audio only", question.ChoiceTitles["audio"]);
+        Assert.Equal(("download", "720p"), (answer.Action, answer.Values["quality"]));
+        Assert.True(RoundTrip(InteractionAnswer.Declined).IsDeclined);
         Assert.Empty(RoundTrip(new AddJobRequest(new Uri("https://example.com/a"))).Settings);
     }
 
@@ -143,12 +144,18 @@ public sealed class ContractJsonTests
     public void Every_event_comes_back_as_the_kind_it_is()
     {
         var time = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
-        var question = new InteractionInfo("q1", new InteractionRequest(InteractionKind.Captcha, "Solve it")
+        var question = new InteractionInfo("q1", new InteractionRequest("questions.captcha", "Solve it for {site}", new PluginView
         {
             Image = new byte[] { 1, 2, 3 },
             ImageType = "image/png",
+            Blocks =
+            [
+                new FieldsBlock([new SettingDefinition("text", "Text", SettingKind.Text)]),
+                new ActionsBlock([new ViewAction("page", "Open the site") { Url = new Uri("https://example.com/") }, new ViewAction("send", "Send") { Kind = ActionKind.Primary }])
+            ]
+        })
+        {
             JobId = "job-1",
-            Key = "questions.captcha",
             Arguments = new Dictionary<string, string> { ["site"] = "example.com" }
         }, time) { PluginId = "Example.Plugin" };
         NaqelEvent[] events =
@@ -174,8 +181,11 @@ public sealed class ContractJsonTests
         Assert.Equal("job-1", changed.Job.Id);
         Assert.Equal(10, Assert.Single(Assert.IsType<JobsProgressed>(back[1]).Jobs).Progress.Total);
         var asked = Assert.IsType<InteractionAsked>(back[2]).Interaction;
-        Assert.Equal([1, 2, 3], asked.Request.Image.ToArray());
+        Assert.Equal([1, 2, 3], asked.Request.View.Image.ToArray());
         Assert.Equal("job-1", asked.Request.JobId);
+        Assert.Equal("text", Assert.Single(Assert.IsType<FieldsBlock>(asked.Request.View.Blocks[0]).Fields).Key);
+        Assert.Equal([("page", new Uri("https://example.com/")), ("send", null)], Assert.IsType<ActionsBlock>(asked.Request.View.Blocks[1]).Actions.Select(button => (button.Key, button.Url)));
+        Assert.Equal(["send"], asked.Request.Answers.Select(button => button.Key));
         Assert.Equal(("questions.captcha", "example.com", "Example.Plugin"), (asked.Request.Key, asked.Request.Arguments["site"], asked.PluginId));
         Assert.Equal([new PluginSource("Feed", "feed") { Enabled = false }], Assert.IsType<SettingsChanged>(back[9]).Settings.PluginSources);
         Assert.Equal(("plain", ColorScheme.Dark), (Assert.IsType<SettingsChanged>(back[9]).Settings.Design, Assert.IsType<SettingsChanged>(back[9]).Settings.Scheme));

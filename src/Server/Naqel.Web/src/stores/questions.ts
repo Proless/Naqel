@@ -32,9 +32,9 @@ export const useQuestions = defineStore('questions', () => {
         waiting.value = waiting.value.filter((question) => question.id !== event.interactionId)
       }
     },
-    /** Answers a question; null declines it. */
-    async answer(id: string, value: string | null): Promise<void> {
-      await api.POST('/api/v1/interactions/{interactionId}/answer', { params: { path: { interactionId: id } }, body: { value } })
+    /** Answers a question with one of its buttons and what's typed and chosen in it; null declines it. */
+    async answer(id: string, action: string | null, values: Record<string, string> = {}): Promise<void> {
+      await api.POST('/api/v1/interactions/{interactionId}/answer', { params: { path: { interactionId: id } }, body: { action, values } })
       waiting.value = waiting.value.filter((question) => question.id !== id)
     },
   }

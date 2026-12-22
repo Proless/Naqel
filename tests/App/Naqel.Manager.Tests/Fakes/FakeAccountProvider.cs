@@ -16,10 +16,26 @@ public sealed class FakeAccountProvider(string service = "cloud") : IAccountProv
 
     public List<AccountInfo> SignedOut { get; } = [];
 
+    /// <summary>The answer that signs in with the address the sign-in page ended on, with its <paramref name="code"/>.</summary>
+    public static InteractionAnswer Answer(string code) => new("signIn") { Values = new Dictionary<string, string> { ["address"] = code } };
+
     public async Task<AccountInfo> SignInAsync(IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
     {
-        var answer = await interaction.AskAsync(new InteractionRequest(InteractionKind.OpenUrl, "Sign in to Cloud") { Url = new Uri("https://cloud.test/authorize") }, cancellationToken);
-        if (answer.Value is not { } code || !code.StartsWith("code-", StringComparison.Ordinal))
+        // Its page to open, and what it ended on to paste
+        var answer = await interaction.AskAsync(new InteractionRequest("questions.signIn", "Sign in to Cloud", new PluginView
+        {
+            Blocks =
+            [
+                new TextBlock("Sign in on Cloud's page, then paste the address it ends on here."),
+                new FieldsBlock([new SettingDefinition("address", "Address", SettingKind.Text) { Required = true }]),
+                new ActionsBlock(
+                [
+                    new ViewAction("page", "Open the page") { Url = new Uri("https://cloud.test/authorize") },
+                    new ViewAction("signIn", "Sign in") { Kind = ActionKind.Primary }
+                ])
+            ]
+        }), cancellationToken);
+        if (answer.Action != "signIn" || answer.Values.GetValueOrDefault("address") is not { } code || !code.StartsWith("code-", StringComparison.Ordinal))
         {
             throw new TransferException("Signing in was canceled", TransferErrorKind.Unauthorized);
         }

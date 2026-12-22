@@ -626,7 +626,7 @@
         "tags": [
           "Interactions"
         ],
-        "summary": "Answers a waiting question; a null value declines it.",
+        "summary": "Answers a waiting question with the button pressed and what's typed; a null action declines it.",
         "operationId": "AnswerInteraction",
         "parameters": [
           {
@@ -2028,23 +2028,30 @@
       },
       "InteractionAnswer": {
         "required": [
-          "value"
+          "action"
         ],
         "type": "object",
         "properties": {
-          "value": {
+          "action": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The answer: the text, the choice, `yes` or `no`, or what a page handed back; `null`\n            when the user declined"
+            "description": "The key of the button pressed; `null` when the user declined"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What's typed in the view's fields, by key, and the ids chosen of each block of items, separated by commas, as a\npage's request has them; a secret as it's typed."
           },
           "isDeclined": {
             "type": "boolean",
             "description": "Whether the user declined to answer."
           }
         },
-        "description": "The user's answer to an InteractionRequest."
+        "description": "The user's answer to an InteractionRequest: the button pressed, and what's typed and chosen in its view."
       },
       "InteractionInfo": {
         "required": [
@@ -2077,71 +2084,32 @@
         },
         "description": "A question waiting for the user's answer."
       },
-      "InteractionKind": {
-        "enum": [
-          "Text",
-          "Secret",
-          "Choice",
-          "Confirm",
-          "OpenUrl",
-          "Captcha"
-        ],
-        "description": "What a plugin asks the user, which decides how the UIs show it."
-      },
       "InteractionRequest": {
         "required": [
-          "kind",
-          "title"
+          "key",
+          "title",
+          "view"
         ],
         "type": "object",
         "properties": {
-          "kind": {
-            "description": "What is asked",
-            "$ref": "#/components/schemas/InteractionKind"
+          "key": {
+            "type": "string",
+            "description": "Its key in the plugin's catalogs, such as `questions.quality`, under which the UIs word it in\n            their language: `&lt;key&gt;.title`, its fields as `&lt;key&gt;.fields.&lt;field&gt;.…` and its buttons as\n            `&lt;key&gt;.actions.&lt;action&gt;.title`"
           },
           "title": {
             "type": "string",
-            "description": "The question, to show"
+            "description": "The question, in English, shown where a language has no `&lt;key&gt;.title`"
           },
-          "message": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "More about it, to show."
+          "view": {
+            "description": "What it's about and how to answer it: a title, a picture and facts, such as a video's, its blocks,\n            such as a text, a captcha's picture or its fields, and its buttons (ActionsBlock, at least one, not in\n            a group), each an answer, which the UIs show as the question's answers, the one pressed being\n            string? InteractionAnswer.Action. A button with a Uri? ViewAction.Url opens its page instead, such as a\n            service's sign-in page.",
+            "$ref": "#/components/schemas/PluginView"
           },
-          "choices": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The answers to choose from, for InteractionKind.Choice."
-          },
-          "choiceTitles": {
+          "arguments": {
             "type": "object",
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Names to show for some of IReadOnlyList&lt;string&gt; InteractionRequest.Choices, by choice, such as `Audio only` for `audio`; a choice\nwithout one is shown as it is. English: with a string? InteractionRequest.Key, the plugin's catalogs word them as\n`&lt;key&gt;.choices.&lt;choice&gt;`."
-          },
-          "url": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The page to open, for InteractionKind.OpenUrl.",
-            "format": "uri"
-          },
-          "image": {
-            "description": "The image to show, for InteractionKind.Captcha.",
-            "$ref": "#/components/schemas/ReadOnlyMemoryOfbyte"
-          },
-          "imageType": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The image's media type, such as `image/png`."
+            "description": "The arguments of its title, by name, as its English has them."
           },
           "jobId": {
             "type": [
@@ -2150,22 +2118,18 @@
             ],
             "description": "The job it's about, if any; that job needs attention until the user answers."
           },
-          "key": {
+          "answers": {
             "type": [
               "null",
-              "string"
+              "array"
             ],
-            "description": "Its message's key in the plugin's catalogs, whose `&lt;key&gt;.title` and `&lt;key&gt;.message`\nthe UIs show in their language; string InteractionRequest.Title and string? InteractionRequest.Message are its English, shown where a\nlanguage has none. `null` shows the English everywhere."
-          },
-          "arguments": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
+            "items": {
+              "$ref": "#/components/schemas/ViewAction"
             },
-            "description": "The arguments of its messages, by name, as their English has them."
+            "description": "Its buttons that answer it: those of its view's ActionsBlocks, but those that open a page."
           }
         },
-        "description": "Something a plugin asks the user, described as data so both UIs can show it without code of the plugin's own."
+        "description": "Something a plugin asks the user, such as a password for a protected link or which quality to download: a question\nand a view, which every UI draws as it draws a view, with fields to fill in and buttons to answer with."
       },
       "IReadOnlySetOfstring": {
         "type": "array",
@@ -3688,7 +3652,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "What it does, unique in its page, such as `search`"
+            "description": "What it does, unique in its page or question, such as `search`"
           },
           "title": {
             "type": "string",
@@ -3697,9 +3661,17 @@
           "kind": {
             "description": "How much it stands out, and whether what it does can't be undone.",
             "$ref": "#/components/schemas/ActionKind"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A web page (http or https) the button opens in the browser instead, such as a service's sign-in page or a found\nvideo's own: it neither asks the page again nor answers the question.",
+            "format": "uri"
           }
         },
-        "description": "A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`."
+        "description": "A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`, or its question's\n`&lt;key&gt;.actions.&lt;key&gt;.title`."
       },
       "ViewBlock": {
         "required": [
@@ -3767,7 +3739,7 @@
             "description": "The buttons, in order; the first ActionKind.Primary one is also what pressing\n            Enter in a field does"
           }
         },
-        "description": "Buttons, such as a search's: pressing one asks the page again with what's typed in its fields\n(string? PageRequest.Action). Only a page's: a UI leaves them out of a link's view and a job's, which nothing\nwould answer."
+        "description": "Buttons, such as a search's: pressing one asks the page again with what's typed in its fields\n(string? PageRequest.Action), or answers a question (string? InteractionAnswer.Action). Only a page's and a\nquestion's: a UI leaves them out of a link's view and a job's, which nothing would answer."
       },
       "ViewBlockFactsBlock": {
         "required": [

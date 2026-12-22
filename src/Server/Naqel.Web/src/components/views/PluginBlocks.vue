@@ -8,19 +8,20 @@ import ViewItems from './ViewItems.vue'
 import ViewTable from './ViewTable.vue'
 
 // A plugin's view's blocks (`blocksOf`, those this UI draws), in order, each drawn as what it is: a text, a notice,
-// facts, items to choose from, a table, a group under its title, a page's buttons; the fields where the first block of
-// fields is, or last without one, through the slot, as whoever shows the view keeps what's typed in them, with the
-// buttons that follow them beside them where there's room, as a search's. A block alone in its group goes without a
-// title of its own (`alone`), as the group's says what it is. On a page (`page`, its key, which words its buttons), its
-// buttons and its tables' rows' are pressed (`press`), one at a time (`pressing`).
+// facts, items to choose from, a table, a group under its title, buttons; the fields where the first block of fields
+// is, or last without one, through the slot, as whoever shows the view keeps what's typed in them, with the buttons
+// that follow them beside them where there's room, as a search's. A block alone in its group goes without a title of
+// its own (`alone`), as the group's says what it is. In a page's view (`prefix`, the key its buttons' words are
+// under), its buttons and its tables' rows' are pressed (`press`), one at a time (`pressing`); a question's buttons are
+// its dialog's, which draws its other blocks without any.
 // Parts: part-view-blocks, part-view-facts, part-view-group, part-view-form
 type Pressing = { action: string; row: string | null } | null
 const props = withDefaults(
-  defineProps<{ blocks: readonly ViewBlock[]; pluginId: string | null; chosen?: Record<string, string[]>; alone?: boolean; page?: string | null; pressing?: Pressing }>(),
+  defineProps<{ blocks: readonly ViewBlock[]; pluginId: string | null; chosen?: Record<string, string[]>; alone?: boolean; prefix?: string | null; pressing?: Pressing }>(),
   {
     chosen: () => ({}),
     alone: false,
-    page: null,
+    prefix: null,
     pressing: null,
   },
 )
@@ -28,10 +29,10 @@ const emit = defineEmits<{ choose: [key: string, chosen: string[]]; press: [acti
 defineSlots<{ fields(): unknown }>()
 
 const firstFields = computed(() => props.blocks.findIndex((block) => block.type === 'fields'))
-// The buttons right after the first fields, which go with them, on a page
+// The buttons right after the first fields, which go with them, in a view with buttons
 const formActions = computed(() => {
   const next = firstFields.value < 0 ? undefined : props.blocks[firstFields.value + 1]
-  return props.page !== null && next?.type === 'actions' ? (next as ActionsBlock) : null
+  return props.prefix !== null && next?.type === 'actions' ? (next as ActionsBlock) : null
 })
 const groupTitle = (block: GroupBlock) => translatePlugin(props.pluginId, `groups.${block.key}.title`, block.title)
 const textOf = (block: TextBlock) => translatePluginMessage(props.pluginId, block.key, block.text, block.arguments)
@@ -68,14 +69,14 @@ const tones = {
       </dl>
       <div v-else-if="block.type === 'fields' && index === firstFields && formActions" class="view-blocks__form part-view-form">
         <div class="view-blocks__form-fields"><slot name="fields" /></div>
-        <ViewActions :actions="formActions.actions" :plugin-id="pluginId" :page="page!" :pressing="pressing" @press="emit('press', $event, null)" />
+        <ViewActions :actions="formActions.actions" :plugin-id="pluginId" :prefix="prefix!" :pressing="pressing" @press="emit('press', $event, null)" />
       </div>
       <slot v-else-if="block.type === 'fields' && index === firstFields" name="fields" />
       <ViewActions
-        v-else-if="block.type === 'actions' && page !== null && !(formActions && index === firstFields + 1)"
+        v-else-if="block.type === 'actions' && prefix !== null && !(formActions && index === firstFields + 1)"
         :actions="block.actions"
         :plugin-id="pluginId"
-        :page="page"
+        :prefix="prefix"
         :pressing="pressing"
         @press="emit('press', $event, null)"
       />
@@ -91,7 +92,7 @@ const tones = {
         :block="block"
         :plugin-id="pluginId"
         :titled="!alone"
-        :page="page"
+        :prefix="prefix"
         :pressing="pressing"
         @press="(action, row) => emit('press', action, row)"
       />
@@ -102,7 +103,7 @@ const tones = {
           :plugin-id="pluginId"
           :chosen="chosen"
           :alone="block.blocks.length === 1"
-          :page="page"
+          :prefix="prefix"
           :pressing="pressing"
           @choose="(key, chosen) => emit('choose', key, chosen)"
           @press="(action, row) => emit('press', action, row)"

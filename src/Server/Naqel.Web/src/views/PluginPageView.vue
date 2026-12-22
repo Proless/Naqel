@@ -9,9 +9,9 @@ import NewTransferDialog from '../components/transfers/NewTransferDialog.vue'
 import PluginBlocks from '../components/views/PluginBlocks.vue'
 import { usePluginPage } from '../composables/usePluginPage'
 import { wideFields } from '../lib/field-layout'
-import { defaultAction, pageBlocks } from '../lib/pages'
+import { pagePrefix } from '../lib/pages'
 import { shownDrafts } from '../lib/settings'
-import { blocksOf } from '../lib/views'
+import { blocksOf, defaultAction, interactiveBlocks } from '../lib/views'
 import { usePlugins } from '../stores/plugins'
 
 // A plugin's page, such as yt-dlp's search: its title and what it's for, and below them on a sheet the view its plugin
@@ -70,7 +70,7 @@ watch(links, (now) => {
         <AppButton kind="secondary" @click="show">{{ t('common.tryAgain') }}</AppButton>
       </div>
       <form v-else-if="view" class="plugin-page__view" novalidate @submit.prevent @keydown.enter="enter">
-        <PluginBlocks :blocks="blocksOf(view, pageBlocks)" :plugin-id="pluginId" :chosen="chosen" :page="key" :pressing="pressing" @choose="choose" @press="press">
+        <PluginBlocks :blocks="blocksOf(view, interactiveBlocks)" :plugin-id="pluginId" :chosen="chosen" :prefix="pagePrefix(key)" :pressing="pressing" @choose="choose" @press="press">
           <template #fields>
             <FieldGroup v-if="fields.length > 0" layout="grid">
               <SettingField

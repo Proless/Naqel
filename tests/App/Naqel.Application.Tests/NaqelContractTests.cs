@@ -958,17 +958,24 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("protected:secret.bin")) { Destination = ToDownloads }, Token);
 
         var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.JobId == job.Id, "the question was asked");
-        Assert.Equal(InteractionKind.Secret, asked.Interaction.Request.Kind);
+        // Its view, with a field for the password and a button to answer with
+        var view = asked.Interaction.Request.View;
+        Assert.Equal(("questions.password", "secret.bin"), (asked.Interaction.Request.Key, view.Title));
+        Assert.Equal(SettingKind.Secret, Assert.Single(Assert.IsType<FieldsBlock>(view.Blocks[0]).Fields).Kind);
         Assert.Equal([asked.Interaction.Id], (await naqel.Interactions.ListAsync(Token)).Select(question => question.Id));
         await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.State == JobState.NeedsAttention, "the job needs attention");
 
-        await naqel.Interactions.AnswerAsync(asked.Interaction.Id, new InteractionAnswer("open sesame"), Token);
+        // Only a button it has answers it
+        var wrong = await Assert.ThrowsAsync<NaqelException>(() => naqel.Interactions.AnswerAsync(asked.Interaction.Id, new InteractionAnswer("close"), Token));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "questions.noButton"), (wrong.Code, wrong.Key));
+        Assert.Single(await naqel.Interactions.ListAsync(Token));
+        await naqel.Interactions.AnswerAsync(asked.Interaction.Id, ProtectedResolver.Answer("open sesame"), Token);
 
         await events.WaitForAsync<InteractionEnded>(e => e.InteractionId == asked.Interaction.Id, "the question ended");
         await CompletedAsync(naqel, job.Id);
         Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(Downloads, "secret.bin")));
         Assert.Empty(await naqel.Interactions.ListAsync(Token));
-        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Interactions.AnswerAsync(asked.Interaction.Id, new InteractionAnswer("again"), Token)));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Interactions.AnswerAsync(asked.Interaction.Id, ProtectedResolver.Answer("again"), Token)));
     }
 
     [Fact]
@@ -980,11 +987,11 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal([new ServiceInfo("cloud", "Cloud") { PluginId = "test.cloud" }], await naqel.Accounts.ListServicesAsync(Token));
 
         var signingIn = naqel.Accounts.SignInAsync("cloud", Token);
-        var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.Kind == InteractionKind.OpenUrl, "the sign-in page was offered");
+        var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.Key == "questions.signIn", "the sign-in page was offered");
         // Worded from the catalogs of the plugin whose service it signs in to
         Assert.Equal("test.cloud", asked.Interaction.PluginId);
         Assert.Equal("test.cloud", Assert.Single(await naqel.Interactions.ListAsync(Token)).PluginId);
-        await naqel.Interactions.AnswerAsync(asked.Interaction.Id, new InteractionAnswer("code-alice"), Token);
+        await naqel.Interactions.AnswerAsync(asked.Interaction.Id, FakeAccountProvider.Answer("code-alice"), Token);
         var account = await signingIn;
 
         Assert.Equal("alice", account.Id);

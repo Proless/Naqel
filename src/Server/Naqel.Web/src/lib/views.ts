@@ -1,5 +1,7 @@
 import type { Complete } from '../api/client'
 import type { components } from '../api/schema'
+import { translatePlugin, translateSetting } from '../i18n/plugins'
+import { draftOf, isChanged, settingError, valuesOf, type SettingDefinition, type SettingDraft } from './settings'
 
 /**
  * What a plugin shows, as data: a head (a title, a picture, facts) and blocks below it, which say what they are and
@@ -21,8 +23,11 @@ export type GroupBlock = Complete<components['schemas']['ViewBlockGroupBlock']>
 export type ActionsBlock = Complete<components['schemas']['ViewBlockActionsBlock']>
 export type ViewAction = Complete<components['schemas']['ViewAction']>
 
-/** The kinds of block this UI draws in a link's view; a page's has buttons too (`pageBlocks`). */
+/** The kinds of block this UI draws in a link's view; a page's and a question's have buttons too (`interactiveBlocks`). */
 export const knownBlocks = ['text', 'notice', 'facts', 'fields', 'items', 'table', 'group'] as const
+
+/** The kinds a view with buttons draws, a page's or a question's: all a link's view does, and buttons. */
+export const interactiveBlocks = [...knownBlocks, 'actions'] as const
 
 /** The kinds a running transfer's view draws: it's to look at, so nothing to fill in or choose. */
 export const lookingBlocks = ['text', 'notice', 'facts', 'table', 'group'] as const
@@ -109,4 +114,48 @@ export function chosenSize(block: ItemsBlock, chosen: readonly string[]): number
 /** What's sent for a block: the ids chosen, or nothing while all are, as that's what's done without a choice. */
 export function itemsValue(block: ItemsBlock, chosen: readonly string[]): string | undefined {
   return chosen.length === leavesOf(block.items).length ? undefined : chosen.join(',')
+}
+
+/**
+ * A button's title in its plugin's words, under the key its view's words are (`prefix`): a page's `pages.<page>`, or a
+ * question's key, then `.actions.<key>.title`.
+ */
+export function actionTitle(pluginId: string | null, prefix: string, action: ViewAction): string {
+  return translatePlugin(pluginId, `${prefix}.actions.${action.key}.title`, action.title)
+}
+
+/** How a button looks, by its kind. */
+export const actionLooks = { Primary: 'primary', Secondary: 'secondary', Danger: 'danger' } as const
+
+/** The page a button opens instead of being pressed, if it's a web page; anything else isn't opened. */
+export function actionLink(action: ViewAction): string | null {
+  return action.url && /^https?:\/\//i.test(action.url) ? action.url : null
+}
+
+/** The button that Enter in a field presses: the first primary one of the view's, in groups too, that opens no page. */
+export function defaultAction(view: PluginView | null | undefined): ViewAction | undefined {
+  const every = (blocks: readonly ViewBlock[]): ViewAction[] =>
+    blocks.flatMap((block) => (block.type === 'actions' ? block.actions : block.type === 'group' ? every(block.blocks) : []))
+  return every(blocksOf(view, interactiveBlocks)).find((action) => action.kind === 'Primary' && !action.url)
+}
+
+/**
+ * The fields of a view with buttons, in its plugin's words (`<prefix>.fields.<key>`), each from its default, or what
+ * was typed in it before where it's still there and that can be.
+ */
+export function viewDrafts(definitions: readonly SettingDefinition[], pluginId: string | null, prefix: string, before: readonly SettingDraft[] = []): SettingDraft[] {
+  return definitions.map((definition) => {
+    const draft = draftOf(translateSetting(definition, pluginId, `${prefix}.fields`))
+    const typed = before.find((each) => each.definition.key === definition.key)
+    const kept = typed && isChanged(typed) ? { ...draft, value: typed.value } : draft
+    return settingError(kept) && !settingError(draft) ? draft : kept
+  })
+}
+
+/** What's sent with a button: what's typed in the fields that show, and what's chosen of each block of items, by key. */
+export function viewValues(drafts: readonly SettingDraft[], view: PluginView | null | undefined, chosen: Readonly<Record<string, readonly string[]>>): Record<string, string> {
+  return {
+    ...valuesOf([...drafts]),
+    ...Object.fromEntries(itemsBlocks(view).map((block) => [block.key, (chosen[block.key] ?? []).join(',')])),
+  }
 }

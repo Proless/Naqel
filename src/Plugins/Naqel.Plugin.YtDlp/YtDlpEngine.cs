@@ -320,7 +320,7 @@ public sealed class YtDlpEngine : ITransferEngine
     }
 
     // Naqel gets the picture, not the browser, which asks nothing of other hosts; without one the rest is still there
-    private async Task<(ReadOnlyMemory<byte> Image, string? Type)> ThumbnailAsync(Uri address, CancellationToken cancellationToken)
+    internal async Task<(ReadOnlyMemory<byte> Image, string? Type)> ThumbnailAsync(Uri address, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ThumbnailTimeout);

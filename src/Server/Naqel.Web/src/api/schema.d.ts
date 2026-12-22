@@ -306,7 +306,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answers a waiting question; a null value declines it. */
+        /** Answers a waiting question with the button pressed and what's typed; a null action declines it. */
         post: operations["AnswerInteraction"];
         delete?: never;
         options?: never;
@@ -990,13 +990,17 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** @description The user's answer to an InteractionRequest. */
+        /** @description The user's answer to an InteractionRequest: the button pressed, and what's typed and chosen in its view. */
         InteractionAnswer: {
+            /** @description The key of the button pressed; `null` when the user declined */
+            action: null | string;
             /**
-             * @description The answer: the text, the choice, `yes` or `no`, or what a page handed back; `null`
-             *                 when the user declined
+             * @description What's typed in the view's fields, by key, and the ids chosen of each block of items, separated by commas, as a
+             *     page's request has them; a secret as it's typed.
              */
-            value: null | string;
+            values?: {
+                [key: string]: string;
+            };
             /** @description Whether the user declined to answer. */
             isDeclined?: boolean;
         };
@@ -1018,49 +1022,34 @@ export interface components {
             pluginId?: null | string;
         };
         /**
-         * @description What a plugin asks the user, which decides how the UIs show it.
-         * @enum {unknown}
+         * @description Something a plugin asks the user, such as a password for a protected link or which quality to download: a question
+         *     and a view, which every UI draws as it draws a view, with fields to fill in and buttons to answer with.
          */
-        InteractionKind: "Text" | "Secret" | "Choice" | "Confirm" | "OpenUrl" | "Captcha";
-        /** @description Something a plugin asks the user, described as data so both UIs can show it without code of the plugin's own. */
         InteractionRequest: {
-            /** @description What is asked */
-            kind: components["schemas"]["InteractionKind"];
-            /** @description The question, to show */
+            /**
+             * @description Its key in the plugin's catalogs, such as `questions.quality`, under which the UIs word it in
+             *                 their language: `&lt;key&gt;.title`, its fields as `&lt;key&gt;.fields.&lt;field&gt;.…` and its buttons as
+             *                 `&lt;key&gt;.actions.&lt;action&gt;.title`
+             */
+            key: string;
+            /** @description The question, in English, shown where a language has no `&lt;key&gt;.title` */
             title: string;
-            /** @description More about it, to show. */
-            message?: null | string;
-            /** @description The answers to choose from, for InteractionKind.Choice. */
-            choices?: string[];
             /**
-             * @description Names to show for some of IReadOnlyList&lt;string&gt; InteractionRequest.Choices, by choice, such as `Audio only` for `audio`; a choice
-             *     without one is shown as it is. English: with a string? InteractionRequest.Key, the plugin's catalogs word them as
-             *     `&lt;key&gt;.choices.&lt;choice&gt;`.
+             * @description What it's about and how to answer it: a title, a picture and facts, such as a video's, its blocks,
+             *                 such as a text, a captcha's picture or its fields, and its buttons (ActionsBlock, at least one, not in
+             *                 a group), each an answer, which the UIs show as the question's answers, the one pressed being
+             *                 string? InteractionAnswer.Action. A button with a Uri? ViewAction.Url opens its page instead, such as a
+             *                 service's sign-in page.
              */
-            choiceTitles?: {
-                [key: string]: string;
-            };
-            /**
-             * Format: uri
-             * @description The page to open, for InteractionKind.OpenUrl.
-             */
-            url?: null | string;
-            /** @description The image to show, for InteractionKind.Captcha. */
-            image?: components["schemas"]["ReadOnlyMemoryOfbyte"];
-            /** @description The image's media type, such as `image/png`. */
-            imageType?: null | string;
-            /** @description The job it's about, if any; that job needs attention until the user answers. */
-            jobId?: null | string;
-            /**
-             * @description Its message's key in the plugin's catalogs, whose `&lt;key&gt;.title` and `&lt;key&gt;.message`
-             *     the UIs show in their language; string InteractionRequest.Title and string? InteractionRequest.Message are its English, shown where a
-             *     language has none. `null` shows the English everywhere.
-             */
-            key?: null | string;
-            /** @description The arguments of its messages, by name, as their English has them. */
+            view: components["schemas"]["PluginView"];
+            /** @description The arguments of its title, by name, as its English has them. */
             arguments?: {
                 [key: string]: string;
             };
+            /** @description The job it's about, if any; that job needs attention until the user answers. */
+            jobId?: null | string;
+            /** @description Its buttons that answer it: those of its view's ActionsBlocks, but those that open a page. */
+            answers?: null | components["schemas"]["ViewAction"][];
         };
         IReadOnlySetOfstring: string[];
         /** @description Why a job failed, in the same terms as a failed transfer, whatever engine ran it. */
@@ -1826,14 +1815,23 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** @description A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`. */
+        /**
+         * @description A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`, or its question's
+         *     `&lt;key&gt;.actions.&lt;key&gt;.title`.
+         */
         ViewAction: {
-            /** @description What it does, unique in its page, such as `search` */
+            /** @description What it does, unique in its page or question, such as `search` */
             key: string;
             /** @description What it says, in English, such as `Search` */
             title: string;
             /** @description How much it stands out, and whether what it does can't be undone. */
             kind?: components["schemas"]["ActionKind"];
+            /**
+             * Format: uri
+             * @description A web page (http or https) the button opens in the browser instead, such as a service's sign-in page or a found
+             *     video's own: it neither asks the page again nor answers the question.
+             */
+            url?: null | string;
         };
         /**
          * @description A part of a PluginView, by what it is: a text, a notice, facts, fields, items to choose from, a table,
@@ -1842,8 +1840,8 @@ export interface components {
         ViewBlock: components["schemas"]["ViewBlockTextBlock"] | components["schemas"]["ViewBlockNoticeBlock"] | components["schemas"]["ViewBlockFactsBlock"] | components["schemas"]["ViewBlockFieldsBlock"] | components["schemas"]["ViewBlockItemsBlock"] | components["schemas"]["ViewBlockTableBlock"] | components["schemas"]["ViewBlockGroupBlock"] | components["schemas"]["ViewBlockActionsBlock"];
         /**
          * @description Buttons, such as a search's: pressing one asks the page again with what's typed in its fields
-         *     (string? PageRequest.Action). Only a page's: a UI leaves them out of a link's view and a job's, which nothing
-         *     would answer.
+         *     (string? PageRequest.Action), or answers a question (string? InteractionAnswer.Action). Only a page's and a
+         *     question's: a UI leaves them out of a link's view and a job's, which nothing would answer.
          */
         ViewBlockActionsBlock: {
             /** @enum {string} */

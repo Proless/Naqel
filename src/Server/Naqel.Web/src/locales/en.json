@@ -719,15 +719,8 @@
   "questions": {
     "for": "For {name}",
     "image": "Image",
-    "fromPage": "Paste the code from the page",
-    "typeOrChoose": "Enter or choose an answer.",
-    "answer": "Answer",
-    "chooseOne": "Choose one",
     "later": "Later",
-    "no": "No",
     "decline": "Decline",
-    "yes": "Yes",
-    "send": "Answer",
     "alreadyAnswered": "This question was already answered"
   },
   "errors": {
@@ -741,7 +734,8 @@
       "fellBehind": "The connection fell behind. Reload the page."
     },
     "questions": {
-      "notWaiting": "Question {id} no longer needs an answer"
+      "notWaiting": "Question {id} no longer needs an answer",
+      "noButton": "Question {id} has no button {button}"
     },
     "jobs": {
       "notFound": "Transfer {id} doesn't exist",

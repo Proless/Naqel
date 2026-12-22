@@ -103,6 +103,11 @@ public sealed class Interactions
     private async Task<InteractionAnswer> AskAsync(InteractionRequest request, string? service, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Key, nameof(request));
+        if (!request.Answers.Any())
+        {
+            throw new ArgumentException($"The question {request.Key} has no button to answer it with", nameof(request));
+        }
         var waiting = new Waiting(new PendingInteraction(Guid.NewGuid().ToString("N"), request, _time.GetUtcNow()) { Service = service });
         lock (_lock)
         {

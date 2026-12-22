@@ -4,9 +4,9 @@ import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, dataOf, NaqelError } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
 import { itemsChoices } from '../lib/inspections'
-import { actionTitle, pageDrafts, pageValues, type PageAnswer } from '../lib/pages'
+import { pagePrefix, type PageAnswer } from '../lib/pages'
 import type { SettingDraft } from '../lib/settings'
-import { fieldsOf, type PluginView, type ViewAction } from '../lib/views'
+import { actionTitle, fieldsOf, viewDrafts, viewValues, type PluginView, type ViewAction } from '../lib/views'
 
 /** How often a live page is asked for again while it's shown. */
 export const PAGE_VIEW_MS = 2000
@@ -46,7 +46,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     return dataOf(
       await api.POST('/api/v1/plugins/{pluginId}/pages/{page}', {
         params: { path: { pluginId: pluginId.value, page: page.value } },
-        body: { values: pageValues(drafts.value, view.value, chosen.value), action, row },
+        body: { values: viewValues(drafts.value, view.value, chosen.value), action, row },
         signal,
       }),
     )
@@ -55,7 +55,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
   function take(answer: PageAnswer): void {
     if (answer.view) {
       view.value = answer.view
-      drafts.value = pageDrafts(fieldsOf(answer.view), pluginId.value, page.value, drafts.value)
+      drafts.value = viewDrafts(fieldsOf(answer.view), pluginId.value, pagePrefix(page.value), drafts.value)
       chosen.value = itemsChoices(answer.view, chosen.value)
     }
     if (answer.links.length > 0) links.value = [...answer.links]
@@ -107,7 +107,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
       toast.add({
         color: 'error',
         icon: 'i-lucide-circle-x',
-        title: actionTitle(pluginId.value, page.value, action),
+        title: actionTitle(pluginId.value, pagePrefix(page.value), action),
         description: failure instanceof NaqelError ? failure.message : String(failure),
       })
     } finally {
@@ -161,7 +161,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
   // The page can answer before its plugin's translations are here, and the language can change: its fields are worded
   // anew, keeping what's typed
   watch(pluginMessages, () => {
-    if (view.value) drafts.value = pageDrafts(fieldsOf(view.value), pluginId.value, page.value, drafts.value)
+    if (view.value) drafts.value = viewDrafts(fieldsOf(view.value), pluginId.value, pagePrefix(page.value), drafts.value)
   })
 
   onScopeDispose(halt)

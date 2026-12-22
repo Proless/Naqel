@@ -228,9 +228,57 @@ test('the toolbar searches, sorts and changes the density', async ({ page, reque
 })
 
 test("a plugin's questions are asked, answered and declined", async ({ page }) => {
+  const field = (key: string, title: string, kind: string, more: object = {}) => ({
+    key, title, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: true, multiline: false, group: null, ...more,
+  })
+  const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  const asked = new Date().toISOString()
   const questions = [
-    { id: 'q1', request: { kind: 'Secret', title: 'This link needs a password', message: 'The file is protected.', choices: [], url: null, image: '', imageType: null, jobId: null }, asked: new Date().toISOString() },
-    { id: 'q2', request: { kind: 'Choice', title: 'Which quality?', message: null, choices: ['1080p', '720p'], url: null, image: '', imageType: null, jobId: null }, asked: new Date().toISOString() },
+    {
+      id: 'q1',
+      asked,
+      pluginId: null,
+      request: {
+        key: 'questions.password',
+        title: 'This link needs a password',
+        arguments: {},
+        jobId: null,
+        view: {
+          title: 'secret.bin',
+          image: '',
+          imageType: null,
+          facts: [],
+          refreshOn: [],
+          blocks: [
+            { type: 'text', text: 'The file is protected.', key: null, arguments: {} },
+            { type: 'fields', fields: [field('password', 'Password', 'Secret')] },
+            { type: 'actions', actions: [{ key: 'open', title: 'Open', kind: 'Primary', url: null }] },
+          ],
+        },
+      },
+    },
+    {
+      id: 'q2',
+      asked,
+      pluginId: null,
+      request: {
+        key: 'questions.quality',
+        title: 'Which quality?',
+        arguments: {},
+        jobId: null,
+        view: {
+          title: 'A clip',
+          image: picture,
+          imageType: 'image/png',
+          facts: [],
+          refreshOn: [],
+          blocks: [
+            { type: 'fields', fields: [field('quality', 'Quality', 'Choice', { choices: ['1080p', '720p'], default: '1080p' })] },
+            { type: 'actions', actions: [{ key: 'download', title: 'Download', kind: 'Primary', url: null }] },
+          ],
+        },
+      },
+    },
   ]
   const answers: { id: string; body: unknown }[] = []
   await page.route('**/api/v1/interactions', (route) => route.fulfill({ json: questions }))
@@ -240,22 +288,33 @@ test("a plugin's questions are asked, answered and declined", async ({ page }) =
   })
   await page.goto('/transfers')
 
+  // A question is its view: what it's about, its text and fields, and its buttons the answers, after Later and Decline
   const secret = page.getByRole('dialog', { name: 'This link needs a password' })
   await expect(secret).toBeVisible()
+  await expect(secret).toContainText('secret.bin')
   await expect(secret).toContainText('The file is protected.')
-  await secret.getByLabel('Answer').fill('open sesame')
+  // A button answers only once its fields are right
+  await secret.getByRole('button', { name: 'Open' }).click()
+  await expect(secret).toContainText('Enter a value.')
+  expect(answers).toEqual([])
+  await secret.getByRole('textbox', { name: 'Password' }).fill('open sesame')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/question.png` })
-  await secret.getByRole('button', { name: 'Answer' }).click()
+  // Enter presses the primary button
+  await secret.getByRole('textbox', { name: 'Password' }).press('Enter')
 
   const choice = page.getByRole('dialog', { name: 'Which quality?' })
   await expect(choice).toBeVisible()
-  await expect(choice.getByRole('radio', { name: '1080p' })).toBeChecked()
+  await expect(choice.locator('img')).toBeVisible()
+  await expect(choice).toContainText('A clip')
+  await expect(choice.getByRole('combobox')).toContainText('1080p')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/question-view.png` })
   await choice.getByRole('button', { name: 'Decline' }).click()
   await expect(choice).toHaveCount(0)
 
   expect(answers).toEqual([
-    { id: 'q1', body: { value: 'open sesame' } },
-    { id: 'q2', body: { value: null } },
+    { id: 'q1', body: { action: 'open', values: { password: 'open sesame' } } },
+    { id: 'q2', body: { action: null, values: {} } },
   ])
 })

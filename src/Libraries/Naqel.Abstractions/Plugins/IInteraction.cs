@@ -14,5 +14,6 @@ public interface IInteraction
     /// Asks the user, and waits for the answer.
     /// </summary>
     /// <returns>The answer, which may be that the user declined</returns>
+    /// <exception cref="ArgumentException">It has no key, or no button that answers it</exception>
     Task<InteractionAnswer> AskAsync(InteractionRequest request, CancellationToken cancellationToken);
 }
