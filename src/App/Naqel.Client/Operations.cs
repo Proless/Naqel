@@ -126,6 +126,9 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task<PluginActionResult> RunActionAsync(string pluginId, string action, RunPluginActionRequest request, CancellationToken cancellationToken = default) =>
         api.SendAsync<PluginActionResult>(HttpMethod.Post, $"plugins/{Segment(pluginId)}/actions/{Segment(action)}", request, cancellationToken);
 
+    public Task<PageAnswer> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<PageAnswer>(HttpMethod.Post, $"plugins/{Segment(pluginId)}/pages/{Segment(page)}", request, cancellationToken);
+
     public Task<IReadOnlyList<PluginEntryInfo>> ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<PluginEntryInfo>>($"plugins/{Segment(pluginId)}/entries", cancellationToken);
 

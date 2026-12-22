@@ -2,13 +2,20 @@
 import NavMenu from '../nav/NavMenu.vue'
 import Wordmark from './Wordmark.vue'
 import { useI18n } from 'vue-i18n'
+import { onMounted } from 'vue'
 import { useSections } from '../../composables/useSections'
+import { usePlugins } from '../../stores/plugins'
 
-// The side bar (9d): the wordmark, the sections in groups over the design's ornament, and the settings and About at
-// its foot; of a fixed width, and a drawer on smaller screens. Its own colours in both schemes (--color-nav-…), so
+// The side bar (9d): the wordmark, the sections in groups over the design's ornament, the plugins' pages among them, and
+// the settings and About at its foot; of a fixed width, and a drawer on smaller screens. Its own colours in both schemes (--color-nav-…), so
 // Nuxt UI's are set anew inside it. A design decorates it as part-nav, part-nav-brand and part-nav-ornament.
 const { sections, more } = useSections()
 const { t } = useI18n()
+const plugins = usePlugins()
+// The plugins' pages are among the sections
+onMounted(() => {
+  if (!plugins.loaded) void plugins.load().catch(() => undefined)
+})
 </script>
 
 <template>

@@ -11,13 +11,15 @@ test('the side bar groups the sections, with the settings and About at its foot,
   const sections = sidebar(page)
   await expect(sections.getByText('Main', { exact: true })).toBeVisible()
   await expect(sections.getByText('Management', { exact: true })).toBeVisible()
-  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Locations', 'Plugins', 'Accounts', 'Access'])
+  // The plugins' pages under Main, after the transfers
+  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', 'Plugins', 'Accounts', 'Access'])
   await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link')).toHaveText(['Settings', 'About'])
   // It doesn't fold to its icons
   await expect(page.getByRole('button', { name: /Collapse|Expand/ })).toHaveCount(0)
   expect(Math.round((await page.locator('[id$="-sidebar-sections"]').boundingBox())!.width)).toBe(224)
 
   for (const [name, path, title, shows] of [
+    ['Search videos', '/pages/Naqel.Plugin.YtDlp/search', 'Search videos', 'plugin-page'],
     ['Locations', '/locations', 'Locations', 'locations'],
     ['Plugins', '/plugins', 'Plugins', 'plugins'],
     ['Accounts', '/accounts', 'Accounts', 'services'],

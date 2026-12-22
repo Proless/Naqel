@@ -9,7 +9,7 @@
 		<!-- Its own version, raised when it changes; released on its own -->
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>yt-dlp</Title>
-		<Description>Downloads videos and their sound from YouTube, Vimeo and many other sites with yt-dlp, which it gets and keeps up to date by itself.</Description>
+		<Description>Downloads videos and their sound from YouTube, Vimeo and many other sites with yt-dlp, which it gets and keeps up to date by itself, and searches YouTube for them.</Description>
 		<PackageTags>video youtube yt-dlp audio</PackageTags>
 	</PropertyGroup>
 

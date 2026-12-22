@@ -3,12 +3,14 @@ import { computed, ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import { currentLocale, t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
+import { pagesOf } from '../lib/pages'
 import { restartNeeded, withSettingsPages, type PluginEntry, type PluginInfo, type PluginPackage } from '../lib/plugins'
 import type { SettingValue } from '../lib/settings'
 import type { PluginSource } from '../lib/server-settings'
 
 /**
- * The server's plugins: those installed, listed when they're first needed and again when the events say they changed,
+ * The server's plugins: those installed, listed when they're first needed, as the side bar lists their pages, and again
+ * when the events say they changed,
  * the updates the catalog has for them, and what the catalog found. Installing, updating, removing and turning plugins off and on take effect at once.
  */
 export const usePlugins = defineStore('plugins', () => {
@@ -46,6 +48,8 @@ export const usePlugins = defineStore('plugins', () => {
     restartNeeded: computed(() => restartNeeded(all.value)),
     /** Those with a page of their own in Settings, by name. */
     withSettings: computed(() => withSettingsPages(all.value, currentLocale())),
+    /** The pages of those loaded, for the side bar, by their plugins' names. */
+    pages: computed(() => pagesOf(all.value, currentLocale())),
     loaded,
     found,
     updates,

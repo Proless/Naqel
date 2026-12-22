@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Naqel.Contracts;
+using Naqel.Plugins;
 
 namespace Naqel.Server.Api;
 
@@ -53,6 +54,9 @@ internal static class PluginEndpoints
         plugins.MapPost("/{pluginId}/actions/{action}", (string pluginId, string action, RunPluginActionRequest request, INaqel naqel, CancellationToken cancellationToken) =>
             naqel.Plugins.RunActionAsync(pluginId, action, request, cancellationToken))
             .WithName("RunPluginAction").WithSummary("Runs one of a plugin's actions, such as sending a test notification, with the values typed, saved or not, and says what happened.");
+        plugins.MapPost("/{pluginId}/pages/{page}", (string pluginId, string page, PageRequest request, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Plugins.ShowPageAsync(pluginId, page, request, cancellationToken))
+            .WithName("ShowPluginPage").WithSummary("Shows one of a plugin's pages, such as a search, with what's typed in it, or does what one of its buttons says, and answers its view, links to add, or what happened.");
 
         plugins.MapGet("/{pluginId}/entries", (string pluginId, INaqel naqel, CancellationToken cancellationToken) => naqel.Plugins.ListEntriesAsync(pluginId, cancellationToken))
             .WithName("ListPluginEntries").WithSummary("A plugin's entries, of each kind it keeps a list of, such as webhooks, in the order they were added; secret values aren't returned, only which are set.");

@@ -373,3 +373,104 @@ Naqel.Plugins.TableBlock.Empty.init -> void
 Naqel.Plugins.EngineCapabilities.JobViews.init -> void
 Naqel.Plugins.EngineCapabilities.JobViews.get -> bool
 Naqel.Plugins.IEngineJob.GetViewAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.PluginView?>!
+Naqel.Plugins.PageAnswer
+override Naqel.Plugins.PageAnswer.ToString() -> string!
+static Naqel.Plugins.PageAnswer.operator !=(Naqel.Plugins.PageAnswer? left, Naqel.Plugins.PageAnswer? right) -> bool
+static Naqel.Plugins.PageAnswer.operator ==(Naqel.Plugins.PageAnswer? left, Naqel.Plugins.PageAnswer? right) -> bool
+override Naqel.Plugins.PageAnswer.GetHashCode() -> int
+override Naqel.Plugins.PageAnswer.Equals(object? obj) -> bool
+Naqel.Plugins.PageAnswer.Equals(Naqel.Plugins.PageAnswer? other) -> bool
+Naqel.Plugins.PageAnswer.<Clone>$() -> Naqel.Plugins.PageAnswer!
+Naqel.Plugins.PageAnswer.PageAnswer() -> void
+Naqel.Plugins.PluginPage.Title.get -> string!
+Naqel.Plugins.PluginPage.Title.init -> void
+Naqel.Plugins.PluginPage.Key.get -> string!
+Naqel.Plugins.PluginPage.Key.init -> void
+Naqel.Plugins.PluginPage.Icon.get -> Naqel.Plugins.PageIcon
+Naqel.Plugins.PluginPage.Icon.init -> void
+Naqel.Plugins.PageIcon.Page = 0 -> Naqel.Plugins.PageIcon
+Naqel.Plugins.PluginPage
+override Naqel.Plugins.PluginPage.ToString() -> string!
+Naqel.Plugins.PageIcon.Search = 1 -> Naqel.Plugins.PageIcon
+static Naqel.Plugins.PluginPage.operator !=(Naqel.Plugins.PluginPage? left, Naqel.Plugins.PluginPage? right) -> bool
+Naqel.Plugins.PageRequest
+static Naqel.Plugins.PluginPage.operator ==(Naqel.Plugins.PluginPage? left, Naqel.Plugins.PluginPage? right) -> bool
+override Naqel.Plugins.PageRequest.ToString() -> string!
+static Naqel.Plugins.PageRequest.operator !=(Naqel.Plugins.PageRequest? left, Naqel.Plugins.PageRequest? right) -> bool
+Naqel.Plugins.PageIcon.Video = 2 -> Naqel.Plugins.PageIcon
+override Naqel.Plugins.PluginPage.GetHashCode() -> int
+static Naqel.Plugins.PageRequest.operator ==(Naqel.Plugins.PageRequest? left, Naqel.Plugins.PageRequest? right) -> bool
+Naqel.Plugins.PageIcon
+Naqel.Plugins.PageIcon.Music = 3 -> Naqel.Plugins.PageIcon
+override Naqel.Plugins.PluginPage.Equals(object? obj) -> bool
+Naqel.Plugins.PageIcon.Feed = 4 -> Naqel.Plugins.PageIcon
+override Naqel.Plugins.PageRequest.GetHashCode() -> int
+override Naqel.Plugins.PageRequest.Equals(object? obj) -> bool
+Naqel.Plugins.PageRequest.Equals(Naqel.Plugins.PageRequest? other) -> bool
+Naqel.Plugins.PageRequest.<Clone>$() -> Naqel.Plugins.PageRequest!
+Naqel.Plugins.PageRequest.PageRequest() -> void
+Naqel.Plugins.PluginPage.Equals(Naqel.Plugins.PluginPage? other) -> bool
+Naqel.Plugins.PluginPage.<Clone>$() -> Naqel.Plugins.PluginPage!
+Naqel.Plugins.PageIcon.Download = 6 -> Naqel.Plugins.PageIcon
+Naqel.Plugins.PluginPage.Deconstruct(out string! Key, out string! Title, out Naqel.Plugins.PageIcon Icon) -> void
+Naqel.Plugins.PageIcon.Calendar = 9 -> Naqel.Plugins.PageIcon
+Naqel.Plugins.PageIcon.List = 5 -> Naqel.Plugins.PageIcon
+Naqel.Plugins.PageIcon.Star = 7 -> Naqel.Plugins.PageIcon
+Naqel.Plugins.PageIcon.Globe = 8 -> Naqel.Plugins.PageIcon
+Naqel.Plugins.ActionsBlock.Actions.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewAction!>!
+Naqel.Plugins.ViewAction
+Naqel.Plugins.ViewAction.Key.get -> string!
+override Naqel.Plugins.ViewAction.ToString() -> string!
+static Naqel.Plugins.ViewAction.operator !=(Naqel.Plugins.ViewAction? left, Naqel.Plugins.ViewAction? right) -> bool
+Naqel.Plugins.ViewAction.Key.init -> void
+Naqel.Plugins.ActionsBlock.Actions.init -> void
+static Naqel.Plugins.ViewAction.operator ==(Naqel.Plugins.ViewAction? left, Naqel.Plugins.ViewAction? right) -> bool
+override Naqel.Plugins.ViewAction.GetHashCode() -> int
+override Naqel.Plugins.ViewAction.Equals(object? obj) -> bool
+Naqel.Plugins.ViewAction.Equals(Naqel.Plugins.ViewAction? other) -> bool
+Naqel.Plugins.ViewAction.<Clone>$() -> Naqel.Plugins.ViewAction!
+Naqel.Plugins.ViewAction.Deconstruct(out string! Key, out string! Title) -> void
+Naqel.Plugins.ViewAction.Title.get -> string!
+Naqel.Plugins.ViewAction.Title.init -> void
+Naqel.Plugins.ActionsBlock
+override Naqel.Plugins.ActionsBlock.ToString() -> string!
+static Naqel.Plugins.ActionsBlock.operator !=(Naqel.Plugins.ActionsBlock? left, Naqel.Plugins.ActionsBlock? right) -> bool
+static Naqel.Plugins.ActionsBlock.operator ==(Naqel.Plugins.ActionsBlock? left, Naqel.Plugins.ActionsBlock? right) -> bool
+override Naqel.Plugins.ActionsBlock.GetHashCode() -> int
+override Naqel.Plugins.ActionsBlock.Equals(object? obj) -> bool
+override sealed Naqel.Plugins.ActionsBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.ActionKind.Secondary = 0 -> Naqel.Plugins.ActionKind
+Naqel.Plugins.ActionKind.Danger = 2 -> Naqel.Plugins.ActionKind
+Naqel.Plugins.ActionKind.Primary = 1 -> Naqel.Plugins.ActionKind
+Naqel.Plugins.ActionKind
+Naqel.Plugins.ActionsBlock.Equals(Naqel.Plugins.ActionsBlock? other) -> bool
+override Naqel.Plugins.ActionsBlock.<Clone>$() -> Naqel.Plugins.ActionsBlock!
+Naqel.Plugins.ActionsBlock.Deconstruct(out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewAction!>! Actions) -> void
+Naqel.Plugins.ViewAction.ViewAction(string! Key, string! Title) -> void
+Naqel.Plugins.ViewAction.Kind.get -> Naqel.Plugins.ActionKind
+Naqel.Plugins.ViewAction.Kind.init -> void
+Naqel.Plugins.ActionsBlock.ActionsBlock(System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewAction!>! Actions) -> void
+Naqel.Plugins.TableRow.Image.get -> System.ReadOnlyMemory<byte>
+Naqel.Plugins.TableRow.Image.init -> void
+Naqel.Plugins.TableRow.ImageType.init -> void
+Naqel.Plugins.TableBlock.Actions.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewAction!>!
+Naqel.Plugins.TableRow.ImageType.get -> string?
+Naqel.Plugins.TableBlock.Actions.init -> void
+Naqel.Plugins.PageAnswer.View.get -> Naqel.Plugins.PluginView?
+Naqel.Plugins.PageAnswer.View.init -> void
+Naqel.Plugins.PageAnswer.Links.get -> System.Collections.Generic.IReadOnlyList<System.Uri!>!
+Naqel.Plugins.PageAnswer.Links.init -> void
+Naqel.Plugins.PageAnswer.Message.get -> string?
+Naqel.Plugins.PageAnswer.Message.init -> void
+Naqel.Plugins.PageRequest.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.PageRequest.Values.init -> void
+Naqel.Plugins.PageRequest.Action.init -> void
+Naqel.Plugins.PageRequest.Action.get -> string?
+Naqel.Plugins.PageRequest.Row.get -> string?
+Naqel.Plugins.PluginPage.PluginPage(string! Key, string! Title, Naqel.Plugins.PageIcon Icon) -> void
+Naqel.Plugins.PluginPage.Description.get -> string?
+Naqel.Plugins.PluginPage.Description.init -> void
+Naqel.Plugins.PluginPage.Live.get -> bool
+Naqel.Plugins.PluginPage.Live.init -> void
+Naqel.Plugins.PageRequest.Row.init -> void
+Naqel.Plugins.IPluginRegistry.AddPage(Naqel.Plugins.PluginPage! page, System.Func<Naqel.Plugins.PageRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task<Naqel.Plugins.PageAnswer!>!>! show) -> void

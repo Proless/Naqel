@@ -1,6 +1,6 @@
 {
   "name": "yt-dlp",
-  "description": "ينزّل الفيديوهات وصوتها من يوتيوب وفيميو ومواقع كثيرة أخرى باستخدام yt-dlp، الذي يجلبه ويبقيه محدّثًا بنفسه.",
+  "description": "ينزّل الفيديوهات وصوتها من يوتيوب وفيميو ومواقع كثيرة أخرى باستخدام yt-dlp، الذي يجلبه ويبقيه محدّثًا بنفسه، ويبحث عنها في يوتيوب.",
   "engines": {
     "ytdlp": {
       "title": "yt-dlp"
@@ -93,7 +93,10 @@
   },
   "messages": {
     "notADomain": "{domain} ليس نطاقًا، مثل youtube.com",
-    "updated": "yt-dlp {version} جاهز"
+    "updated": "yt-dlp {version} جاهز",
+    "noQuery": "اكتب ما تريد البحث عنه",
+    "notAVideo": "هذا ليس رابط فيديو",
+    "noSuchButton": "ليس في الصفحة زر {button}"
   },
   "questions": {
     "quality": {
@@ -106,5 +109,47 @@
   },
   "errors": {
     "noQuality": "لم تُختر جودة للفيديو"
+  },
+  "pages": {
+    "search": {
+      "title": "البحث عن فيديوهات",
+      "description": "إيجاد فيديوهات على يوتيوب وتنزيل ما تختاره منها.",
+      "fields": {
+        "query": {
+          "title": "البحث عن"
+        }
+      },
+      "actions": {
+        "search": {
+          "title": "بحث"
+        },
+        "download": {
+          "title": "تنزيل"
+        }
+      }
+    }
+  },
+  "tables": {
+    "results": {
+      "title": "الفيديوهات التي وُجدت",
+      "empty": "لم يُعثر على أي فيديو.",
+      "columns": {
+        "title": {
+          "title": "الفيديو"
+        },
+        "channel": {
+          "title": "القناة"
+        },
+        "duration": {
+          "title": "المدة"
+        },
+        "views": {
+          "title": "المشاهدات"
+        }
+      }
+    }
+  },
+  "texts": {
+    "searchFirst": "يبحث yt-dlp في يوتيوب، ويجلب ناقل صور الفيديوهات التي يجدها. «تنزيل» يسلّم الفيديو إلى «جديد»."
   }
 }

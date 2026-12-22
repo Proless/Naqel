@@ -4,8 +4,8 @@ namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
 /// yt-dlp for the Naqel app: an engine that downloads videos, or only their sound, with yt-dlp, from the sites in its
-/// list and from any other page the user chooses it for; yt-dlp, Deno and ffmpeg come into the plugin's folder on first
-/// use, and yt-dlp is kept up to date.
+/// list and from any other page the user chooses it for, and a page that searches YouTube for videos to download; yt-dlp,
+/// Deno and ffmpeg come into the plugin's folder on first use, and yt-dlp is kept up to date.
 /// </summary>
 public sealed class YtDlpPlugin : INaqelPlugin
 {
@@ -83,7 +83,9 @@ public sealed class YtDlpPlugin : INaqelPlugin
             var version = await tools.UpdateAsync(cancellationToken).ConfigureAwait(false);
             return localizer.Format("updated", "yt-dlp {version} is ready", new Dictionary<string, object?> { ["version"] = version });
         });
-        registry.AddEngine(new YtDlpEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work"), Client));
+        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work"), Client);
+        registry.AddEngine(engine);
+        registry.AddPage(SearchPage.Page, new SearchPage(engine, localizer).ShowAsync);
     }
 
     /// <summary>

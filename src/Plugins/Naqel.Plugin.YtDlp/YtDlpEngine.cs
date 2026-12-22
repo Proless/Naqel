@@ -47,6 +47,9 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <summary>The most videos of a playlist listed to choose from; a longer one is downloaded whole.</summary>
     public const int MostListed = 1000;
 
+    /// <summary>The most videos a search finds.</summary>
+    public const int MostFound = 20;
+
     // A site may never answer, and a picture is only a picture
     private static readonly TimeSpan DescribeTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan ThumbnailTimeout = TimeSpan.FromSeconds(10);
@@ -246,7 +249,46 @@ public sealed class YtDlpEngine : ITransferEngine
 
     /// <summary>Has yt-dlp describe a link: a video, or a playlist by its first video.</summary>
     /// <exception cref="TransferException">yt-dlp can't read it, saying why</exception>
-    internal async Task<VideoDescription> DescribeAsync(Uri reference, bool wholePlaylist, CancellationToken cancellationToken)
+    internal Task<VideoDescription> DescribeAsync(Uri reference, bool wholePlaylist, CancellationToken cancellationToken) =>
+        // With -v it also says whether a video is in a playlist the link names
+        ReadAsync([.. CommonArguments(wholePlaylist), "-v", "--playlist-items", "1", "--dump-single-json", "--", reference.AbsoluteUri],
+            (described, output) => new VideoDescription(described, output.InPlaylist), cancellationToken);
+
+    // A playlist's videos, each by its place in it, from a quick list that has no formats: their titles and how long they are
+    internal async Task<IReadOnlyList<ViewItem>> ListAsync(Uri reference, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadAsync([.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", reference.AbsoluteUri],
+                (listed, _) => VideoDescription.VideosOf(listed), cancellationToken).ConfigureAwait(false);
+        }
+        catch (TransferException)
+        {
+            // Without the list, the playlist is downloaded whole
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Has yt-dlp search YouTube: the first <see cref="MostFound"/> videos it finds, from a quick list that has no formats,
+    /// each with its picture, which Naqel fetches; the first time, it gets the programs too, and goes on with that when the
+    /// caller stops waiting.
+    /// </summary>
+    /// <exception cref="TransferException">yt-dlp can't search, saying why</exception>
+    internal async Task<IReadOnlyList<FoundVideo>> SearchAsync(string query, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(query);
+        await Tools.EnsureAsync(KeepUpToDate, _stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
+        var found = await ReadAsync([.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", $"ytsearch{MostFound}:{query.Trim()}"],
+            (results, _) => VideoDescription.FoundOf(results), cancellationToken).ConfigureAwait(false);
+        return await Task.WhenAll(found.Select(async video => video.Thumbnail is { } thumbnail
+            && await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) is { Type: { } type } picture
+                ? video with { Image = picture.Image, ImageType = type }
+                : video)).ConfigureAwait(false);
+    }
+
+    // Runs yt-dlp for what it says as JSON, three at once at most, and reads that
+    private async Task<T> ReadAsync<T>(IReadOnlyList<string> arguments, Func<JsonElement, YtDlpOutput, T> read, CancellationToken cancellationToken)
     {
         await _inspecting.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -255,15 +297,13 @@ public sealed class YtDlpEngine : ITransferEngine
             timeout.CancelAfter(DescribeTimeout);
             var json = new StringBuilder();
             var output = new YtDlpOutput();
-            // With -v it also says whether a video is in a playlist the link names
-            var exit = await Runner.RunAsync(Tools.YtDlp, [.. CommonArguments(wholePlaylist), "-v", "--playlist-items", "1", "--dump-single-json", "--", reference.AbsoluteUri],
-                line => json.AppendLine(line), output.TakeError, timeout.Token).ConfigureAwait(false);
+            var exit = await Runner.RunAsync(Tools.YtDlp, arguments, line => json.AppendLine(line), output.TakeError, timeout.Token).ConfigureAwait(false);
             if (exit != 0)
             {
                 throw output.Failure(exit);
             }
-            using var described = JsonDocument.Parse(json.ToString());
-            return new VideoDescription(described.RootElement, output.InPlaylist);
+            using var document = JsonDocument.Parse(json.ToString());
+            return read(document.RootElement, output);
         }
         catch (JsonException ex)
         {
@@ -272,36 +312,6 @@ public sealed class YtDlpEngine : ITransferEngine
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new TransferException("The site took too long to answer", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Source, innerException: ex);
-        }
-        finally
-        {
-            _inspecting.Release();
-        }
-    }
-
-    // A playlist's videos, each by its place in it, from a quick list that has no formats: their titles and how long they are
-    internal async Task<IReadOnlyList<ViewItem>> ListAsync(Uri reference, CancellationToken cancellationToken)
-    {
-        await _inspecting.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
-            timeout.CancelAfter(DescribeTimeout);
-            var json = new StringBuilder();
-            var output = new YtDlpOutput();
-            var exit = await Runner.RunAsync(Tools.YtDlp, [.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", reference.AbsoluteUri],
-                line => json.AppendLine(line), output.TakeError, timeout.Token).ConfigureAwait(false);
-            if (exit != 0)
-            {
-                return [];
-            }
-            using var listed = JsonDocument.Parse(json.ToString());
-            return VideoDescription.VideosOf(listed.RootElement);
-        }
-        catch (Exception ex) when (ex is JsonException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
-        {
-            // Without the list, the playlist is downloaded whole
-            return [];
         }
         finally
         {

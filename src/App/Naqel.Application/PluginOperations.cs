@@ -17,6 +17,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             EntryKinds = plugin.EntryKinds,
             SettingGroups = plugin.SettingGroups,
             Actions = plugin.Actions,
+            Pages = plugin.Pages,
             HasSettings = plugin.SettingDefinitions.Count > 0 || plugin.EntryKinds.Count > 0 || plugin.Actions.Count > 0
         }));
         plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
@@ -249,6 +250,32 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
 #pragma warning restore CA1031
         {
             throw ErrorMessages.Create(NaqelErrorCode.Failed, "plugins.actionFailed", ("reason", ex.Message));
+        }
+    });
+
+    public Task<PageAnswer> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Values);
+        var plugin = Loaded(pluginId);
+        if (!plugin.Pages.Any(known => known.Key == page))
+        {
+            throw Errors.NotFound("plugins.noPage", ("id", pluginId), ("page", page));
+        }
+        try
+        {
+            return await plugin.ShowPageAsync(page, request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ArgumentException ex)
+        {
+            throw Errors.Invalid("plugins.pageFailed", ("reason", ex.Message));
+        }
+#pragma warning disable CA1031 // Whatever a plugin's page throws, the user is told why it failed
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "plugins.pageFailed", ("reason", ex.Message));
         }
     });
 

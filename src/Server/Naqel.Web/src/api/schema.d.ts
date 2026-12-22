@@ -570,6 +570,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{pluginId}/pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shows one of a plugin's pages, such as a search, with what's typed in it, or does what one of its buttons says, and answers its view, links to add, or what happened. */
+        post: operations["ShowPluginPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plugins/{pluginId}/entries": {
         parameters: {
             query?: never;
@@ -785,6 +802,11 @@ export interface components {
             /** @description The account's name, to show, such as an email address */
             name: string;
         };
+        /**
+         * @description How a ViewAction stands out.
+         * @enum {unknown}
+         */
+        ActionKind: "Secondary" | "Primary" | "Danger";
         /** @description A job to add. */
         AddJobRequest: {
             /**
@@ -1363,6 +1385,39 @@ export interface components {
          * @enum {unknown}
          */
         NoticeTone: "Info" | "Warning" | "Danger";
+        /** @description What a PluginPage answers. */
+        PageAnswer: {
+            view?: null | components["schemas"]["PluginView"];
+            /**
+             * @description Links for the user to add, such as a video found: a UI opens its New with them, where the user chooses where they
+             *     go, rather than adding them itself.
+             */
+            links?: string[];
+            /** @description What happened, in Naqel's language, such as `Saved`, or `null` for nothing to say. */
+            message?: null | string;
+        };
+        /**
+         * @description The icon beside a PluginPage's title, one of those every UI has.
+         * @enum {unknown}
+         */
+        PageIcon: "Page" | "Search" | "Video" | "Music" | "Feed" | "List" | "Download" | "Star" | "Globe" | "Calendar";
+        /** @description What a PluginPage is asked: to show itself, or to do what one of its view's buttons says. */
+        PageRequest: {
+            /**
+             * @description What's typed in the view's fields, by key; empty when it's first shown, as the plugin's view starts from its
+             *     fields' defaults.
+             */
+            values?: {
+                [key: string]: string;
+            };
+            /** @description The key of the button pressed (string ViewAction.Key), or `null` to show the page as it is now. */
+            action?: null | string;
+            /**
+             * @description For a button of a table's rows (IReadOnlyList&lt;ViewAction&gt; TableBlock.Actions), the row's id (string TableRow.Id), or
+             *     `null`.
+             */
+            row?: null | string;
+        };
         /**
          * @description What one part of a transfer is doing.
          * @enum {unknown}
@@ -1460,6 +1515,11 @@ export interface components {
              *     notification, which `RunActionAsync` runs.
              */
             actions?: components["schemas"]["PluginAction"][];
+            /**
+             * @description A loaded plugin's pages of its own, such as a search, which the UIs list with their sections and
+             *     `ShowPageAsync` shows.
+             */
+            pages?: components["schemas"]["PluginPage"][];
             /** @description Whether a loaded plugin has settings, lists or actions of its own, for the UIs to give it a page in the settings. */
             hasSettings?: boolean;
         };
@@ -1479,6 +1539,28 @@ export interface components {
             source?: string;
             /** @description Whether it's built for this Naqel, so it can be installed. */
             compatible?: boolean;
+        };
+        /**
+         * @description A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a
+         *     PluginView the plugin answers, and its fields and buttons go back to the plugin, which answers with the
+         *     view as it is then, or with links for the user to add. Its title and description are English: the plugin's catalogs
+         *     word them as `pages.&lt;key&gt;.title` and `.description`, and its view's fields and buttons as
+         *     `pages.&lt;key&gt;.fields.&lt;field&gt;.…` and `pages.&lt;key&gt;.actions.&lt;action&gt;.title`.
+         */
+        PluginPage: {
+            /** @description The page's stable key, unique in its plugin, such as `search` */
+            key: string;
+            /** @description What it's called, as its section is, such as `Search videos` */
+            title: string;
+            /** @description The icon beside its title */
+            icon: components["schemas"]["PageIcon"];
+            /** @description What it's for, shown under its title, or `null`. */
+            description?: null | string;
+            /**
+             * @description Whether what it shows changes by itself, such as a feed's new items: while it's open and in sight, a UI asks for
+             *     it again every few seconds, with what's typed in it.
+             */
+            live?: boolean;
         };
         /** @description A place the catalog finds plugins: a NuGet feed or a folder of packages. */
         PluginSource: {
@@ -1507,7 +1589,8 @@ export interface components {
          *     they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
          *     it is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,
          *     as the settings of a job added with it. An engine shows one for a link before a job is added for it
-         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken)).
+         *     (Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken));
+         *     a plugin's page is one (PluginPage).
          */
         PluginView: {
             /** @description What it's about, such as a video's title, or `null` where it doesn't say. */
@@ -1691,6 +1774,10 @@ export interface components {
             id: string;
             /** @description A cell for each column, in the columns' order */
             cells: components["schemas"]["TableCell"][];
+            /** @description A small picture at its start, such as a video's thumbnail, as bytes, or empty for none. */
+            image?: components["schemas"]["ReadOnlyMemoryOfbyte"];
+            /** @description The picture's media type, such as `image/jpeg`, or `null` for none. */
+            imageType?: null | string;
         };
         /** @description A location's settings to try before they're kept. */
         TestLocationRequest: {
@@ -1739,11 +1826,34 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`. */
+        ViewAction: {
+            /** @description What it does, unique in its page, such as `search` */
+            key: string;
+            /** @description What it says, in English, such as `Search` */
+            title: string;
+            /** @description How much it stands out, and whether what it does can't be undone. */
+            kind?: components["schemas"]["ActionKind"];
+        };
         /**
          * @description A part of a PluginView, by what it is: a text, a notice, facts, fields, items to choose from, a table,
-         *     or a group of blocks. A UI that doesn't know a kind of block leaves it out.
+         *     a group of blocks, or buttons. A UI that doesn't know a kind of block leaves it out.
          */
-        ViewBlock: components["schemas"]["ViewBlockTextBlock"] | components["schemas"]["ViewBlockNoticeBlock"] | components["schemas"]["ViewBlockFactsBlock"] | components["schemas"]["ViewBlockFieldsBlock"] | components["schemas"]["ViewBlockItemsBlock"] | components["schemas"]["ViewBlockTableBlock"] | components["schemas"]["ViewBlockGroupBlock"];
+        ViewBlock: components["schemas"]["ViewBlockTextBlock"] | components["schemas"]["ViewBlockNoticeBlock"] | components["schemas"]["ViewBlockFactsBlock"] | components["schemas"]["ViewBlockFieldsBlock"] | components["schemas"]["ViewBlockItemsBlock"] | components["schemas"]["ViewBlockTableBlock"] | components["schemas"]["ViewBlockGroupBlock"] | components["schemas"]["ViewBlockActionsBlock"];
+        /**
+         * @description Buttons, such as a search's: pressing one asks the page again with what's typed in its fields
+         *     (string? PageRequest.Action). Only a page's: a UI leaves them out of a link's view and a job's, which nothing
+         *     would answer.
+         */
+        ViewBlockActionsBlock: {
+            /** @enum {string} */
+            type: "actions";
+            /**
+             * @description The buttons, in order; the first ActionKind.Primary one is also what pressing
+             *                 Enter in a field does
+             */
+            actions: components["schemas"]["ViewAction"][];
+        };
         /** @description Facts, more than the view's head shows, such as everything known about a torrent. */
         ViewBlockFactsBlock: {
             /** @enum {string} */
@@ -1830,6 +1940,11 @@ export interface components {
             rows: components["schemas"]["TableRow"][];
             /** @description What to say while there are no rows, in English, such as that no peer is connected yet, or `null`. */
             empty?: null | string;
+            /**
+             * @description Buttons on each row, such as a found video's `Download`, each pressed with the row's id as the request's
+             *     string? PageRequest.Row; only a page's, as an ActionsBlock's are.
+             */
+            actions?: components["schemas"]["ViewAction"][];
         };
         /** @description A text, in English; a plugin's catalog words it as string? TextBlock.Key, with IReadOnlyDictionary&lt;string, string&gt; TextBlock.Arguments. */
         ViewBlockTextBlock: {
@@ -2706,6 +2821,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginActionResult"];
+                };
+            };
+        };
+    };
+    ShowPluginPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+                page: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAnswer"];
                 };
             };
         };

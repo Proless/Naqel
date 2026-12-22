@@ -91,6 +91,7 @@ declare module 'vue' {
     UTabs: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tabs.vue')['default']
     UTextarea: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Textarea.vue')['default']
     UTooltip: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tooltip.vue')['default']
+    ViewActions: typeof import('./src/components/views/ViewActions.vue')['default']
     ViewItems: typeof import('./src/components/views/ViewItems.vue')['default']
     ViewTable: typeof import('./src/components/views/ViewTable.vue')['default']
     Wordmark: typeof import('./src/components/layout/Wordmark.vue')['default']

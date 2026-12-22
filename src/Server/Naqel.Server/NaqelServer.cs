@@ -106,15 +106,19 @@ internal static class NaqelServer
                 document.Info.Description = "Everything the user can do with a Naqel Server.";
                 return Task.CompletedTask;
             });
-            // Sets, such as a job's labels, are written as arrays, links as strings, and the values of a plugin's
-            // settings, the only Dictionary the API reads, may be null, for a setting's default, which the description
-            // can't tell from the type alone; and each kind of a type of several, such as a view's blocks, always says
-            // which it is
+            // Sets, such as a job's labels, are written as arrays, links as strings, in lists too, and the values of a
+            // plugin's settings, the only Dictionary the API reads, may be null, for a setting's default, which the
+            // description can't tell from the type alone; and each kind of a type of several, such as a view's blocks,
+            // always says which it is
             options.AddSchemaTransformer((schema, context, _) =>
             {
                 if (context.JsonTypeInfo.Type == typeof(IReadOnlySet<string>))
                 {
                     schema.Type = Microsoft.OpenApi.JsonSchemaType.Array;
+                    schema.Items = new Microsoft.OpenApi.OpenApiSchema { Type = Microsoft.OpenApi.JsonSchemaType.String };
+                }
+                else if (context.JsonTypeInfo.Type == typeof(IReadOnlyList<Uri>))
+                {
                     schema.Items = new Microsoft.OpenApi.OpenApiSchema { Type = Microsoft.OpenApi.JsonSchemaType.String };
                 }
                 else if (context.JsonTypeInfo.Type == typeof(Uri))

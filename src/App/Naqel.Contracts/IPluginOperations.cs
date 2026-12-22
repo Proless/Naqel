@@ -120,6 +120,20 @@ public interface IPluginOperations
     Task RemoveEntryAsync(string pluginId, string entryId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Asks one of a loaded plugin's pages (<see cref="PluginInfo.Pages"/>) to show itself, with what's typed in its
+    /// fields, or to do what one of its buttons says, and answers its view as it is then, links for the user to add, or
+    /// what happened.
+    /// </summary>
+    /// <param name="pluginId">The plugin's id</param>
+    /// <param name="page">The page's key</param>
+    /// <param name="request">What's typed, and the button pressed and on which row, if any</param>
+    /// <param name="cancellationToken">Stops it</param>
+    /// <exception cref="NaqelException">The plugin isn't loaded, or has no such page (<see cref="NaqelErrorCode.NotFound"/>);
+    /// the plugin refuses what's typed (<see cref="NaqelErrorCode.InvalidArgument"/>); it failed, which the message says
+    /// (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<PageAnswer> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The loaded plugins' translations into a language, for the UIs to translate what the plugins say:
     /// each plugin's catalog for it, by plugin id, its messages by key, such as <c>settings.port.title</c>. A plugin
     /// without one isn't there, and shows in its English.
@@ -180,6 +194,12 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// notification, which <c>RunActionAsync</c> runs.
     /// </summary>
     public IReadOnlyList<PluginAction> Actions { get; init; } = [];
+
+    /// <summary>
+    /// A loaded plugin's pages of its own, such as a search, which the UIs list with their sections and
+    /// <c>ShowPageAsync</c> shows.
+    /// </summary>
+    public IReadOnlyList<PluginPage> Pages { get; init; } = [];
 
     /// <summary>
     /// Whether a loaded plugin has settings, lists or actions of its own, for the UIs to give it a page in the settings.

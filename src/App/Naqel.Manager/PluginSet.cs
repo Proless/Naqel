@@ -212,6 +212,19 @@ public sealed class PluginSet
             ArgumentNullException.ThrowIfNull(kind.Settings);
             pluginEntries.Define(kind, check);
         }
+
+        public void AddPage(PluginPage page, Func<PageRequest, CancellationToken, Task<PageAnswer>> show)
+        {
+            ArgumentNullException.ThrowIfNull(page);
+            ArgumentException.ThrowIfNullOrEmpty(page.Key);
+            ArgumentException.ThrowIfNullOrEmpty(page.Title);
+            ArgumentNullException.ThrowIfNull(show);
+            if (Registrations.PageList.Exists(known => known.Page.Key == page.Key))
+            {
+                throw new ArgumentException($"The page {page.Key} is added already", nameof(page));
+            }
+            Registrations.PageList.Add((page, show));
+        }
     }
 }
 
@@ -236,6 +249,8 @@ public sealed class PluginRegistrations
 
     internal List<(PluginAction Action, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Run)> ActionList { get; } = [];
 
+    internal List<(PluginPage Page, Func<PageRequest, CancellationToken, Task<PageAnswer>> Show)> PageList { get; } = [];
+
     /// <summary>Its source resolvers, in the order it registered them.</summary>
     public IReadOnlyList<ISourceResolver> SourceResolvers => [.. Sources.Select(entry => entry.Resolver)];
 
@@ -259,4 +274,7 @@ public sealed class PluginRegistrations
 
     /// <summary>What the user can have it do from its settings and its entries', in the order it added them.</summary>
     public IReadOnlyList<PluginAction> Actions => [.. ActionList.Select(entry => entry.Action)];
+
+    /// <summary>Its pages, in the order it added them.</summary>
+    public IReadOnlyList<PluginPage> Pages => [.. PageList.Select(entry => entry.Page)];
 }

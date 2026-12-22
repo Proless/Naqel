@@ -11,7 +11,8 @@ namespace Naqel.TestPlugin;
 /// greeters, each a greeting of its own, signed with a secret when its style is <c>signed</c>, which refuses one that
 /// shouts. With the setting <c>fail</c> set to <c>true</c>, it fails while registering. Its greeting is in a group of
 /// its own, <c>words</c>, and it refuses one that shouts too; it can say it (the action <c>say</c>, which fails for
-/// <c>silence</c>), and a greeter can try its words (<c>try</c>).
+/// <c>silence</c>), and a greeter can try its words (<c>try</c>). Its page, <c>echo</c>, says words back
+/// (<see cref="EchoPage"/>).
 /// </summary>
 public sealed class TestPlugin : INaqelPlugin
 {
@@ -60,6 +61,46 @@ public sealed class TestPlugin : INaqelPlugin
         registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer), ResolverRole.Site);
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id));
+        registry.AddPage(new PluginPage("echo", "Echo", PageIcon.Search) { Description = "Says words back" }, EchoPage.ShowAsync);
+    }
+}
+
+/// <summary>
+/// A page that says words back: a field for them and buttons to say them, as a table of a row for each, or to fail; a
+/// row's <c>add</c> hands over a <c>greeting:</c> link of its word. It refuses to say nothing.
+/// </summary>
+public static class EchoPage
+{
+    public static Task<PageAnswer> ShowAsync(PageRequest request, CancellationToken cancellationToken)
+    {
+        var text = request.Values.GetValueOrDefault("text", "hello");
+        return request.Action switch
+        {
+            null => Task.FromResult(new PageAnswer { View = ViewOf(text, said: false) }),
+            "say" when text.Trim().Length == 0 => throw new ArgumentException("Say something"),
+            "say" => Task.FromResult(new PageAnswer { View = ViewOf(text, said: true) }),
+            "add" => Task.FromResult(new PageAnswer { Links = [new Uri($"greeting:{request.Row}")], Message = $"Handed over {request.Row}" }),
+            "fail" => throw new InvalidOperationException("It failed on purpose"),
+            _ => throw new ArgumentException($"No button {request.Action}")
+        };
+    }
+
+    private static PluginView ViewOf(string text, bool said)
+    {
+        List<ViewBlock> blocks =
+        [
+            new FieldsBlock([new SettingDefinition("text", "Text", SettingKind.Text) { Default = text }]),
+            new ActionsBlock([new ViewAction("say", "Say") { Kind = ActionKind.Primary }, new ViewAction("fail", "Fail")])
+        ];
+        if (said)
+        {
+            blocks.Add(new TableBlock("said", "Said", [new TableColumn("word", "Word", FactKind.Text), new TableColumn("length", "Length", FactKind.Count)],
+                [.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => new TableRow(word, [TableCell.TextOf(word), TableCell.NumberOf(word.Length)]))])
+            {
+                Actions = [new ViewAction("add", "Add")]
+            });
+        }
+        return new PluginView { Blocks = blocks };
     }
 }
 
