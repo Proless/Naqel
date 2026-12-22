@@ -48,6 +48,8 @@ internal static partial class ErrorMessages
         ["plugins.settingsRefused"] = "Not saved: {reason}",
         ["plugins.noAction"] = "Plugin {id} has no action {action}",
         ["plugins.actionFailed"] = "Failed: {reason}",
+        ["plugins.noPage"] = "Plugin {id} has no page {page}",
+        ["plugins.pageFailed"] = "Failed: {reason}",
         ["plugins.inUse"] =
             "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again.",
         ["settings.needed"] = "{title} is required",

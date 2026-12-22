@@ -57,6 +57,8 @@
   --form-width: 400px; /* a form on a page of its own, such as signing in */
   --picker-height: 14rem; /* a list to pick from inside a dialog */
   --thumbnail-width: 128px; /* a picture of what a link is, such as a video's */
+  --row-thumbnail-width: 96px; /* a picture at a table row's start, such as a found video's */
+  --view-fields-min-width: 280px; /* a view's fields, with their buttons beside them where there's room */
   --section-header-width: 224px; /* a section's title beside what it holds */
   --fact-min-width: 128px; /* the narrowest fact in a grid of them */
   --card-wide-min-width: 320px; /* the narrowest card with a text and a button */

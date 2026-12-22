@@ -202,3 +202,6 @@ Naqel.Contracts.JobView.<Clone>$() -> Naqel.Contracts.JobView!
 Naqel.Contracts.JobView.Deconstruct(out Naqel.Plugins.PluginView? View) -> void
 Naqel.Contracts.IJobOperations.GetViewAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.JobView!>!
 Naqel.Contracts.JobView.JobView(Naqel.Plugins.PluginView? View) -> void
+Naqel.Contracts.IPluginOperations.ShowPageAsync(string! pluginId, string! page, Naqel.Plugins.PageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.PageAnswer!>!
+Naqel.Contracts.PluginInfo.Pages.init -> void
+Naqel.Contracts.PluginInfo.Pages.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginPage!>!

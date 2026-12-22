@@ -89,6 +89,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Direct | Naqel's own engine: links, files and copies it moves itself. | Naqel, HTTP | `naqel` | مباشر | Direkt | A name: keep it short. |
 | plugin | Something installed into Naqel that adds protocols, sites, kinds of storage, services or engines. | extension, add-on, module | `PluginInfo` | إضافة | Plugin | |
 | plugin source | A NuGet feed or folder plugins are installed from. What it offers is *Available plugins*, found with *Search plugins*. | repository, registry, catalog | `PluginSources`, `PluginCatalog` | مصدر الإضافات | Plugin-Quelle | |
+| page (of a plugin) | A plugin's page of its own in the side bar, under *Main*, such as yt-dlp's *Search videos*, with buttons that ask the plugin, and links it hands to *New*. | screen, panel, tab, app | `PluginPage` | صفحة | Seite | |
 | built-in | What comes with Naqel: the plugins it ships with and their folder. | comes with Naqel, bundled | `BuiltIn` | مدمج | Integriert | |
 | torrent | What BitTorrent downloads, from a magnet link or a torrent file. | | | تورنت | Torrent | |
 | magnet link | A link to a torrent, starting `magnet:`. | magnet URI | | رابط مغناطيسي | Magnet-Link | |
@@ -98,6 +99,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | tracker | A server that tells a torrent's peers about each other; a torrent's details list its trackers and whether each works. | announcer | `trackers` | متتبع (pl. متتبعات) | Tracker | |
 | info hash | What a torrent is known by, the same for every peer, in its details. | hash, ID | `infoHash` | بصمة المعلومات | Info-Hash | Keep it as BitTorrent clients call it. |
 | yt-dlp | The engine, and its plugin, that downloads videos and their sound from sites such as YouTube, with the program yt-dlp, which it fetches itself. | Video, YouTube, media | `ytdlp`, `Naqel.Plugin.YtDlp` | yt-dlp | yt-dlp | A name: don't translate it, and keep it in lower case. |
+| Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
 | playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |
 | quality | Which of a video's formats is downloaded: the best, up to a height such as 1080p, or audio only. | resolution, format | `quality` | الجودة | Qualität | |
 | format | One of the files a site offers for a video, of its picture, its sound or both, which *Pick the formats* chooses between. | stream, codec | `videoFormat`, `audioFormat` | صيغة | Format | |

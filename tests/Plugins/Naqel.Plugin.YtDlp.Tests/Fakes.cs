@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Naqel.Plugins;
 
 namespace Naqel.Plugin.YtDlp.Tests;
 
@@ -47,6 +48,19 @@ internal sealed class FakeYtDlp : IToolRunner
           {"format_id": "303", "ext": "webm", "vcodec": "vp9", "acodec": "none", "height": 1080, "fps": 59.94, "filesize": 50000000}],
          "subtitles": {"en": [{"ext": "vtt", "name": "English"}], "de": [{"ext": "vtt"}], "live_chat": [{"ext": "json"}], "x-house": [{"ext": "vtt", "name": "House style"}], ".*": [{"ext": "vtt"}]},
          "automatic_captions": {"en-orig": [{"ext": "vtt", "name": "English (Original)"}], "fr": [{"ext": "vtt", "name": "French"}]}}
+        """;
+
+    /// <summary>
+    /// What a search finds, as yt-dlp's quick list has it: a video with all there is to say of it and its pictures, one by
+    /// its id alone, the first again, and one that's neither a link nor an id.
+    /// </summary>
+    public string Search { get; set; } = """
+        {"_type": "playlist", "id": "QUERY", "title": "QUERY", "entries": [
+         {"_type": "url", "ie_key": "Youtube", "id": "f0", "url": "https://www.youtube.com/watch?v=f0", "title": "First find", "channel": "A channel", "duration": 212, "view_count": 1234,
+          "thumbnails": [{"url": "https://pictures.test/f0/small.jpg", "width": 168}, {"url": "https://pictures.test/f0/large.jpg", "width": 336}, {"url": "https://pictures.test/f0/fits.jpg", "width": 246}]},
+         {"_type": "url", "id": "f 1", "title": "Second find", "uploader": "Someone", "duration": null},
+         {"_type": "url", "id": "f0", "url": "https://www.youtube.com/watch?v=f0", "title": "First find"},
+         {"_type": "url", "title": "Nowhere"}]}
         """;
 
     /// <summary>yt-dlp's error, which makes every download, and every look at a link, fail with it.</summary>
@@ -97,6 +111,11 @@ internal sealed class FakeYtDlp : IToolRunner
         // The playlist where it's asked for, or where the link is one rather than a video in one
         var isPlaylist = arguments[^1].Contains("/playlist", StringComparison.Ordinal);
         var whole = Playlist != null && (isPlaylist || arguments.Contains("--yes-playlist"));
+        if (arguments.Contains("--flat-playlist") && arguments[^1].StartsWith("ytsearch", StringComparison.Ordinal))
+        {
+            output(Search.Replace("QUERY", arguments[^1][(arguments[^1].IndexOf(':', StringComparison.Ordinal) + 1)..], StringComparison.Ordinal));
+            return 0;
+        }
         if (arguments.Contains("--flat-playlist"))
         {
             // Every video, with no formats
@@ -288,7 +307,20 @@ internal sealed class FakeReleases : HttpMessageHandler
 /// </summary>
 internal sealed class FakePictures : HttpMessageHandler
 {
-    public List<Uri> Requests { get; } = [];
+    private readonly Lock _lock = new();
+    private readonly List<Uri> _requests = [];
+
+    /// <summary>The pictures asked for, some at once.</summary>
+    public IReadOnlyList<Uri> Requests
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _requests];
+            }
+        }
+    }
 
     public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
@@ -298,11 +330,24 @@ internal sealed class FakePictures : HttpMessageHandler
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        Requests.Add(request.RequestUri!);
+        lock (_lock)
+        {
+            _requests.Add(request.RequestUri!);
+        }
         var response = new HttpResponseMessage(Status) { Content = new ByteArrayContent(Content ?? Encoding.UTF8.GetBytes(request.RequestUri!.AbsolutePath)) };
         response.Content.Headers.ContentType = new(Type);
         return Task.FromResult(response);
     }
+}
+
+/// <summary>Naqel's language as the tests have it: a message by its key where they give one, or else its English, each {argument} put in.</summary>
+internal sealed class Localizer : IPluginLocalizer
+{
+    public Dictionary<string, string> Messages { get; } = [];
+
+    public string Format(string key, string english, IReadOnlyDictionary<string, object?>? arguments = null) =>
+        (arguments ?? new Dictionary<string, object?>()).Aggregate(Messages.GetValueOrDefault(key, english),
+            (text, argument) => text.Replace($"{{{argument.Key}}}", argument.Value?.ToString(), StringComparison.Ordinal));
 }
 
 /// <summary>A clock the test moves.</summary>

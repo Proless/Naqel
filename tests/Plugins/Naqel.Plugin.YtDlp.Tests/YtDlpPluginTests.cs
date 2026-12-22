@@ -5,8 +5,8 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.YtDlp.Tests;
 
 /// <summary>
-/// The Video plugin loaded from its build output as the host loads it: its settings, its action, its engine and its
-/// translations.
+/// The Video plugin loaded from its build output as the host loads it: its settings, its action, its engine, its search
+/// page and its translations.
 /// </summary>
 public sealed class YtDlpPluginTests : IDisposable
 {
@@ -15,12 +15,20 @@ public sealed class YtDlpPluginTests : IDisposable
 
     // What it says besides its settings: its messages, and its question and error by their keys
     private static readonly (string Key, string English)[] Messages =
-        [("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready")];
+    [
+        ("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready"),
+        ("noQuery", "Type what to search for"), ("notAVideo", "That isn't a video's link"), ("noSuchButton", "The page has no button {button}")
+    ];
 
     private static readonly (string Key, string English)[] Texts =
     [
         ("questions.quality.title", "Choose a quality"), ("questions.quality.choices.best", "Best"), ("questions.quality.choices.audio", "Audio only"),
-        ("errors.noQuality", "No quality was chosen for the video")
+        ("errors.noQuality", "No quality was chosen for the video"),
+        // The search page's view
+        ("pages.search.fields.query.title", "Search for"), ("pages.search.actions.search.title", "Search"), ("pages.search.actions.download.title", "Download"),
+        ("texts.searchFirst", "yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download hands a video to New."),
+        ("tables.results.title", "Videos found"), ("tables.results.empty", "No video was found."), ("tables.results.columns.title.title", "Video"),
+        ("tables.results.columns.channel.title", "Channel"), ("tables.results.columns.duration.title", "Duration"), ("tables.results.columns.views.title", "Views")
     ];
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelYtDlpPluginTests", Guid.NewGuid().ToString("N"));
@@ -51,7 +59,7 @@ public sealed class YtDlpPluginTests : IDisposable
     }
 
     [Fact]
-    public async Task It_loads_from_its_folder_with_its_engine_settings_and_action_and_says_all_of_it_in_arabic_and_german()
+    public async Task It_loads_from_its_folder_with_its_engine_settings_action_and_page_and_says_all_of_it_in_arabic_and_german()
     {
         var plugin = await LoadAsync();
 
@@ -60,6 +68,7 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal(("best", "true"), (plugin.Settings.GetValue(YtDlpPlugin.QualitySetting), plugin.Settings.GetValue(YtDlpPlugin.AutoUpdateSetting)));
         Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions[1].Choices);
         Assert.Equal(YtDlpPlugin.UpdateAction, Assert.Single(plugin.Actions).Key);
+        Assert.Equal(SearchPage.Page, Assert.Single(plugin.Pages));
 
         var engine = Assert.Single(plugin.Registrations.Engines);
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));

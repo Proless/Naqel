@@ -780,6 +780,8 @@
       "settingsRefused": "Not saved: {reason}",
       "noAction": "Plugin {id} has no action {action}",
       "actionFailed": "Failed: {reason}",
+      "noPage": "Plugin {id} has no page {page}",
+      "pageFailed": "Failed: {reason}",
       "entryName": "Enter a name",
       "entryRefused": "Not saved: {reason}"
     },
@@ -824,7 +826,9 @@
     },
     "table": {
       "empty": "Nothing to show now.",
-      "unknown": "Not known"
+      "unknown": "Not known",
+      "actions": "Actions",
+      "rowAction": "{action}: {row}"
     }
   },
   "builtIn": {

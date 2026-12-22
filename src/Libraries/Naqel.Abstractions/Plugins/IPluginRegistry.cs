@@ -104,4 +104,13 @@ public interface IPluginRegistry
     /// throws an <see cref="ArgumentException"/> that says, in Naqel's language, what's wrong, such as a URL that isn't
     /// one; <c>null</c> for no check beyond the settings' own</param>
     void AddEntryKind(EntryKind kind, Action<IReadOnlyDictionary<string, string>>? check = null);
+
+    /// <summary>
+    /// Adds a page of the plugin's own, which the UIs list with their sections, such as a search.
+    /// </summary>
+    /// <param name="page">The page</param>
+    /// <param name="show">Answers what it's asked (<see cref="PageRequest"/>): to show the page, with what's typed in
+    /// its fields, or to do what one of its buttons says; it throws an exception that says, in Naqel's language, what
+    /// went wrong, an <see cref="ArgumentException"/> for what's typed that it refuses</param>
+    void AddPage(PluginPage page, Func<PageRequest, CancellationToken, Task<PageAnswer>> show);
 }

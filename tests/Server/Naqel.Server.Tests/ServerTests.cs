@@ -245,7 +245,7 @@ public sealed class ServerTests : IAsyncLifetime
         _servers.Add(server);
         var browser = server.CreateClient();
 
-        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings", "/settings/plugins/Naqel.Plugin.Http" })
+        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings", "/settings/plugins/Naqel.Plugin.Http", "/pages/Naqel.Plugin.YtDlp/search" })
         {
             using var response = await browser.GetAsync(new Uri(page, UriKind.Relative), Token);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -284,7 +284,7 @@ public sealed class ServerTests : IAsyncLifetime
             "GetInfo", "ListJobs", "GetJob", "GetJobView", "AddJob", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels",
             "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationSpace", "RemoveLocation", "BrowseLocation", "ListInteractions", "AnswerInteraction",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
-            "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "ListEngines",
+            "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ShowPluginPage", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "ListEngines",
             "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey",
             "CreateSignInLink"
         ];

@@ -78,6 +78,24 @@ public sealed class LoadedPlugin
     }
 
     /// <summary>
+    /// Its pages, which the UIs list with their sections.
+    /// </summary>
+    public IReadOnlyList<PluginPage> Pages => Registrations.Pages;
+
+    /// <summary>
+    /// Asks one of its <see cref="Pages"/> to show itself, or to do what one of its buttons says.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">It has no such page</exception>
+    /// <exception cref="Exception">The page failed, and says why</exception>
+    public Task<PageAnswer> ShowPageAsync(string page, PageRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(request);
+        var show = Registrations.PageList.FirstOrDefault(known => known.Page.Key == page).Show ?? throw new KeyNotFoundException($"No page {page}");
+        return show(request, cancellationToken);
+    }
+
+    /// <summary>
     /// The entries the user added to its lists, as it reads them.
     /// </summary>
     public IPluginEntries Entries { get; }

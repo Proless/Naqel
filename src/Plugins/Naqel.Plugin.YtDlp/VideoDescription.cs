@@ -63,23 +63,7 @@ public sealed class VideoDescription
     /// <summary>
     /// The address of a small picture of it: the smallest that's wide enough, or else the one yt-dlp names.
     /// </summary>
-    public Uri? Thumbnail
-    {
-        get
-        {
-            foreach (var element in IsPlaylist ? [_root, _video] : new[] { _video })
-            {
-                var fitting = element.TryGetProperty("thumbnails", out var thumbnails) && thumbnails.ValueKind == JsonValueKind.Array
-                    ? thumbnails.EnumerateArray().Where(each => Number(each, "width") >= 320).OrderBy(each => Number(each, "width")).Select(each => Text(each, "url")).FirstOrDefault()
-                    : null;
-                if (Uri.TryCreate(fitting ?? Text(element, "thumbnail"), UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp))
-                {
-                    return url;
-                }
-            }
-            return null;
-        }
-    }
+    public Uri? Thumbnail => (IsPlaylist ? [_root, _video] : new[] { _video }).Select(element => ThumbnailOf(element, 320)).FirstOrDefault(url => url != null);
 
     /// <summary>How long it is and whose, or how many videos a playlist has, as far as yt-dlp says.</summary>
     public IReadOnlyList<EngineFact> Facts
@@ -192,6 +176,52 @@ public sealed class VideoDescription
                 })
         ];
     }
+
+    /// <summary>
+    /// The videos a search found, from yt-dlp's quick list of them, each by its link, the page's or else YouTube's for its
+    /// id, with its title, channel, length, views and the address of a picture, as far as the list says; the same video
+    /// once.
+    /// </summary>
+    internal static IReadOnlyList<FoundVideo> FoundOf(JsonElement results)
+    {
+        if (results.ValueKind != JsonValueKind.Object || !results.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+        return
+        [
+            .. entries.EnumerateArray().Where(entry => entry.ValueKind == JsonValueKind.Object)
+                .Select(entry => (entry, link: WebLink(Text(entry, "url")) ?? (Text(entry, "id") is { } id ? new Uri("https://www.youtube.com/watch?v=" + Uri.EscapeDataString(id)) : null)))
+                .Where(each => each.link != null)
+                .Select(each => new FoundVideo(each.link!, Text(each.entry, "title") ?? each.link!.AbsoluteUri)
+                {
+                    Channel = Text(each.entry, "channel") ?? Text(each.entry, "uploader"),
+                    Duration = Number(each.entry, "duration") is > 0 and var duration ? duration : null,
+                    Views = Number(each.entry, "view_count") is >= 0 and var views ? views : null,
+                    Thumbnail = ThumbnailOf(each.entry, FoundVideo.ThumbnailWidth)
+                })
+                .DistinctBy(video => video.Link.AbsoluteUri, StringComparer.Ordinal)
+        ];
+    }
+
+    // The address of an element's picture: the smallest of its thumbnails at least so wide, else the one yt-dlp names,
+    // else the last it lists, which it likes best; only on the web
+    private static Uri? ThumbnailOf(JsonElement element, double width)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+        var thumbnails = element.TryGetProperty("thumbnails", out var listed) && listed.ValueKind == JsonValueKind.Array
+            ? [.. listed.EnumerateArray().Where(each => each.ValueKind == JsonValueKind.Object)]
+            : new List<JsonElement>();
+        var fitting = thumbnails.Where(each => Number(each, "width") >= width).OrderBy(each => Number(each, "width")).Select(each => Text(each, "url")).FirstOrDefault();
+        return WebLink(fitting ?? Text(element, "thumbnail") ?? thumbnails.Select(each => Text(each, "url")).LastOrDefault(url => url != null));
+    }
+
+    // An address of http or https, or null
+    private static Uri? WebLink(string? address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp) ? url : null;
 
     // The quality it has that downloads what the setting's would: the highest up to it, or else the smallest
     private string Nearest(string quality)

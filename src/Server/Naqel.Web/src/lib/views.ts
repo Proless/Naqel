@@ -18,8 +18,10 @@ export type TableColumn = Complete<components['schemas']['TableColumn']>
 export type TableRow = Complete<components['schemas']['TableRow']>
 export type TableCell = Complete<components['schemas']['TableCell']>
 export type GroupBlock = Complete<components['schemas']['ViewBlockGroupBlock']>
+export type ActionsBlock = Complete<components['schemas']['ViewBlockActionsBlock']>
+export type ViewAction = Complete<components['schemas']['ViewAction']>
 
-/** The kinds of block this UI draws. */
+/** The kinds of block this UI draws in a link's view; a page's has buttons too (`pageBlocks`). */
 export const knownBlocks = ['text', 'notice', 'facts', 'fields', 'items', 'table', 'group'] as const
 
 /** The kinds a running transfer's view draws: it's to look at, so nothing to fill in or choose. */

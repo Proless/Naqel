@@ -1257,6 +1257,42 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_plugins_page_shows_its_view_answers_its_buttons_with_what_is_typed_and_hands_over_links()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        const string Plugin = "Naqel.TestPlugin";
+        var page = Assert.Single(Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == Plugin).Pages);
+        Assert.Equal(("echo", "Echo", PageIcon.Search, "Says words back", false), (page.Key, page.Title, page.Icon, page.Description, page.Live));
+
+        // Shown first, from its fields' defaults: a field and its buttons
+        var shown = await naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest(), Token);
+        Assert.Equal(("text", "hello"), (Assert.Single(Assert.IsType<FieldsBlock>(shown.View!.Blocks[0]).Fields).Key, ((FieldsBlock)shown.View.Blocks[0]).Fields[0].Default));
+        var buttons = Assert.IsType<ActionsBlock>(shown.View.Blocks[1]).Actions;
+        Assert.Equal([("say", ActionKind.Primary), ("fail", ActionKind.Secondary)], buttons.Select(button => (button.Key, button.Kind)));
+        Assert.Empty(shown.Links);
+
+        // A button, with what's typed: a row for each word, each with a button of its own
+        var said = await naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "say", Values = new Dictionary<string, string> { ["text"] = "good morning" } }, Token);
+        var table = Assert.IsType<TableBlock>(said.View!.Blocks[2]);
+        Assert.Equal([("good", 4.0), ("morning", 7.0)], table.Rows.Select(row => (row.Id, row.Cells[1].Number!.Value)));
+        Assert.Equal("add", Assert.Single(table.Actions).Key);
+        // A row's button, which hands over a link, keeping what's shown
+        var added = await naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "add", Row = "morning" }, Token);
+        Assert.Equal((null, "Handed over morning"), (added.View, added.Message));
+        Assert.Equal([new Uri("greeting:morning")], added.Links);
+
+        // What it refuses and what fails say why, and what isn't there isn't found
+        var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "say", Values = new Dictionary<string, string> { ["text"] = " " } }, Token));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "plugins.pageFailed", "Failed: Say something"), (refused.Code, refused.Key, refused.Message));
+        var failed = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "fail" }, Token));
+        Assert.Equal((NaqelErrorCode.Failed, "plugins.pageFailed", "Failed: It failed on purpose"), (failed.Code, failed.Key, failed.Message));
+        var missing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.ShowPageAsync(Plugin, "nothing", new PageRequest(), Token));
+        Assert.Equal((NaqelErrorCode.NotFound, "plugins.noPage"), (missing.Code, missing.Key));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.ShowPageAsync("Not.Loaded", "echo", new PageRequest(), Token)));
+    }
+
+    [Fact]
     public async Task A_plugins_actions_run_with_the_values_typed_and_the_secrets_kept_and_say_what_happened()
     {
         InstallTestPlugin();

@@ -1,16 +1,19 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NavGroup } from '../lib/nav'
+import { usePlugins } from '../stores/plugins'
 import { useServer } from '../stores/server'
 import { useTransfers } from '../stores/transfers'
 
 /**
- * The side bar's sections, in groups (9d): the transfers, and managing the places they use, the plugins, the accounts and, on a server, who may use it; and at its foot the
- * settings and what Naqel is. Counts are the transfers under way.
+ * The side bar's sections, in groups (9d): the transfers and the plugins' pages, such as yt-dlp's search; managing the
+ * places they use, the plugins, the accounts and, on a server, who may use it; and at its foot the settings and what
+ * Naqel is. Counts are the transfers under way.
  */
 export function useSections() {
   const server = useServer()
   const transfers = useTransfers()
+  const plugins = usePlugins()
   const { t } = useI18n()
 
   const sections = computed<NavGroup[]>(() => [
@@ -24,6 +27,7 @@ export function useSections() {
           count: transfers.counts.active,
           busy: transfers.activity.transferring,
         },
+        ...plugins.pages.map((page) => ({ label: page.title, icon: page.icon, to: page.to })),
       ],
     },
     {

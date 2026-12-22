@@ -14,8 +14,10 @@ async function untranslated(request: APIRequestContext): Promise<string[]> {
   const strings = (value: unknown): string[] =>
     typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []
   const data = await Promise.all(['/api/v1/locations', '/api/v1/storage-kinds', '/api/v1/plugins', '/api/v1/plugins/sources', '/api/v1/plugins/Naqel.Plugin.BitTorrent/settings', '/api/v1/engines', '/api/v1/accounts', '/api/v1/accounts/services', '/api/info'].map(get))
+  // A plugin's page, as it's shown first
+  const pages = (await (await request.post('/api/v1/plugins/Naqel.Plugin.YtDlp/pages/search', { data: { values: {} } })).json()) as unknown
   const libraries = [...webLibraries, ...appLibraries, ...desktopLibraries].flatMap((library) => [library.name, library.licence])
-  return [...data.flatMap(strings), ...galleryJobs().flatMap(strings), ...libraries]
+  return [...data.flatMap(strings), ...strings(pages), ...galleryJobs().flatMap(strings), ...libraries]
 }
 
 // Whether text is the server's data as the UI shows it: whole, a link's host, a long name shortened in its middle, or
@@ -31,11 +33,13 @@ function shown(text: string, data: Set<string>): boolean {
 }
 
 test('every word on every page comes from the catalog', async ({ page, request }) => {
+  // It opens every page, one after another
+  test.slow()
   const data = new Set((await untranslated(request)).map((text) => text.trim()).filter(Boolean))
   await page.addInitScript(() => localStorage.setItem('naqel-pseudo', 'on'))
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
   const found: string[] = []
-  for (const path of ['/transfers', '/locations', '/plugins', '/accounts', '/access', '/settings', '/settings/plugins', '/settings/plugins/Naqel.Plugin.BitTorrent', '/settings/appearance', '/settings/language', '/about']) {
+  for (const path of ['/transfers', '/locations', '/plugins', '/accounts', '/access', '/settings', '/settings/plugins', '/settings/plugins/Naqel.Plugin.BitTorrent', '/settings/appearance', '/settings/language', '/about', '/pages/Naqel.Plugin.YtDlp/search']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.locator('body')).toContainText('⟦')

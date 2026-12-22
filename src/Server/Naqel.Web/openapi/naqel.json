@@ -1133,6 +1133,55 @@
         }
       }
     },
+    "/api/v1/plugins/{pluginId}/pages/{page}": {
+      "post": {
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Shows one of a plugin's pages, such as a search, with what's typed in it, or does what one of its buttons says, and answers its view, links to add, or what happened.",
+        "operationId": "ShowPluginPage",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plugins/{pluginId}/entries": {
       "get": {
         "tags": [
@@ -1592,6 +1641,14 @@
           }
         },
         "description": "An account the user signed in to."
+      },
+      "ActionKind": {
+        "enum": [
+          "Secondary",
+          "Primary",
+          "Danger"
+        ],
+        "description": "How a ViewAction stands out."
       },
       "AddJobRequest": {
         "required": [
@@ -2688,6 +2745,79 @@
         ],
         "description": "How much a NoticeBlock matters."
       },
+      "PageAnswer": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The page's view as it is now, or `null` to keep what's shown, as after a button that only hands over links;\na page that's shown for the first time answers one.",
+                "$ref": "#/components/schemas/PluginView"
+              }
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Links for the user to add, such as a video found: a UI opens its New with them, where the user chooses where they\ngo, rather than adding them itself."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What happened, in Naqel's language, such as `Saved`, or `null` for nothing to say."
+          }
+        },
+        "description": "What a PluginPage answers."
+      },
+      "PageIcon": {
+        "enum": [
+          "Page",
+          "Search",
+          "Video",
+          "Music",
+          "Feed",
+          "List",
+          "Download",
+          "Star",
+          "Globe",
+          "Calendar"
+        ],
+        "description": "The icon beside a PluginPage's title, one of those every UI has."
+      },
+      "PageRequest": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What's typed in the view's fields, by key; empty when it's first shown, as the plugin's view starts from its\nfields' defaults."
+          },
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the button pressed (string ViewAction.Key), or `null` to show the page as it is now."
+          },
+          "row": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For a button of a table's rows (IReadOnlyList&lt;ViewAction&gt; TableBlock.Actions), the row's id (string TableRow.Id), or\n`null`."
+          }
+        },
+        "description": "What a PluginPage is asked: to show itself, or to do what one of its view's buttons says."
+      },
       "PartState": {
         "enum": [
           "Waiting",
@@ -2909,6 +3039,13 @@
             },
             "description": "What the user can have a loaded plugin do from its settings and its entries', such as sending a test\nnotification, which `RunActionAsync` runs."
           },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginPage"
+            },
+            "description": "A loaded plugin's pages of its own, such as a search, which the UIs list with their sections and\n`ShowPageAsync` shows."
+          },
           "hasSettings": {
             "type": "boolean",
             "description": "Whether a loaded plugin has settings, lists or actions of its own, for the UIs to give it a page in the settings."
@@ -2960,6 +3097,40 @@
           }
         },
         "description": "A plugin package in the catalog."
+      },
+      "PluginPage": {
+        "required": [
+          "key",
+          "title",
+          "icon"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The page's stable key, unique in its plugin, such as `search`"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it's called, as its section is, such as `Search videos`"
+          },
+          "icon": {
+            "description": "The icon beside its title",
+            "$ref": "#/components/schemas/PageIcon"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it's for, shown under its title, or `null`."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether what it shows changes by itself, such as a feed's new items: while it's open and in sight, a UI asks for\nit again every few seconds, with what's typed in it."
+          }
+        },
+        "description": "A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a\nPluginView the plugin answers, and its fields and buttons go back to the plugin, which answers with the\nview as it is then, or with links for the user to add. Its title and description are English: the plugin's catalogs\nword them as `pages.&lt;key&gt;.title` and `.description`, and its view's fields and buttons as\n`pages.&lt;key&gt;.fields.&lt;field&gt;.…` and `pages.&lt;key&gt;.actions.&lt;action&gt;.title`."
       },
       "PluginSource": {
         "required": [
@@ -3039,7 +3210,7 @@
             "description": "The keys of what's chosen in it that change what it shows, such as a choice to take a video's whole playlist:\nthe UIs ask the plugin again, with everything chosen, when one of them changes."
           }
         },
-        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a job added with it. An engine shows one for a link before a job is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken))."
+        "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a job added with it. An engine shows one for a link before a job is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken));\na plugin's page is one (PluginPage)."
       },
       "ReadOnlyMemoryOfbyte": {
         "type": "string"
@@ -3387,6 +3558,17 @@
               "$ref": "#/components/schemas/TableCell"
             },
             "description": "A cell for each column, in the columns' order"
+          },
+          "image": {
+            "description": "A small picture at its start, such as a video's thumbnail, as bytes, or empty for none.",
+            "$ref": "#/components/schemas/ReadOnlyMemoryOfbyte"
+          },
+          "imageType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The picture's media type, such as `image/jpeg`, or `null` for none."
           }
         },
         "description": "A row of a TableBlock."
@@ -3497,6 +3679,28 @@
         },
         "description": "What an entry of a plugin's list becomes."
       },
+      "ViewAction": {
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "What it does, unique in its page, such as `search`"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it says, in English, such as `Search`"
+          },
+          "kind": {
+            "description": "How much it stands out, and whether what it does can't be undone.",
+            "$ref": "#/components/schemas/ActionKind"
+          }
+        },
+        "description": "A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`."
+      },
       "ViewBlock": {
         "required": [
           "type"
@@ -3523,9 +3727,12 @@
           },
           {
             "$ref": "#/components/schemas/ViewBlockGroupBlock"
+          },
+          {
+            "$ref": "#/components/schemas/ViewBlockActionsBlock"
           }
         ],
-        "description": "A part of a PluginView, by what it is: a text, a notice, facts, fields, items to choose from, a table,\nor a group of blocks. A UI that doesn't know a kind of block leaves it out.",
+        "description": "A part of a PluginView, by what it is: a text, a notice, facts, fields, items to choose from, a table,\na group of blocks, or buttons. A UI that doesn't know a kind of block leaves it out.",
         "discriminator": {
           "propertyName": "type",
           "mapping": {
@@ -3535,9 +3742,32 @@
             "fields": "#/components/schemas/ViewBlockFieldsBlock",
             "items": "#/components/schemas/ViewBlockItemsBlock",
             "table": "#/components/schemas/ViewBlockTableBlock",
-            "group": "#/components/schemas/ViewBlockGroupBlock"
+            "group": "#/components/schemas/ViewBlockGroupBlock",
+            "actions": "#/components/schemas/ViewBlockActionsBlock"
           }
         }
+      },
+      "ViewBlockActionsBlock": {
+        "required": [
+          "actions",
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "actions"
+            ],
+            "type": "string"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewAction"
+            },
+            "description": "The buttons, in order; the first ActionKind.Primary one is also what pressing\n            Enter in a field does"
+          }
+        },
+        "description": "Buttons, such as a search's: pressing one asks the page again with what's typed in its fields\n(string? PageRequest.Action). Only a page's: a UI leaves them out of a link's view and a job's, which nothing\nwould answer."
       },
       "ViewBlockFactsBlock": {
         "required": [
@@ -3735,6 +3965,13 @@
               "string"
             ],
             "description": "What to say while there are no rows, in English, such as that no peer is connected yet, or `null`."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewAction"
+            },
+            "description": "Buttons on each row, such as a found video's `Download`, each pressed with the row's id as the request's\nstring? PageRequest.Row; only a page's, as an ActionsBlock's are."
           }
         },
         "description": "Rows of the same facts, such as a torrent's peers, each a row with a cell for each column, which a UI shows as a\ntable where there's room, or else a row below another, each with its columns' titles. Worded as\n`tables.&lt;key&gt;.title` and `.empty`, a column's title as `tables.&lt;key&gt;.columns.&lt;column&gt;.title`\nand a text in it as `.values.&lt;text&gt;`, as a fact's is."

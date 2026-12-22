@@ -18,6 +18,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   hasSettings: false,
   settingGroups: [],
   actions: [],
+  pages: [],
   ...more,
 })
 const found = (version: string, compatible = true): PluginPackage => ({

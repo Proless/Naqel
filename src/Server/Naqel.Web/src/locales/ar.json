@@ -780,6 +780,8 @@
       "settingsRefused": "لم تُحفظ: {reason}",
       "noAction": "ليس للإضافة {id} إجراء {action}",
       "actionFailed": "تعذّر: {reason}",
+      "noPage": "ليس للإضافة {id} صفحة {page}",
+      "pageFailed": "تعذّر: {reason}",
       "entryName": "أدخل اسمًا",
       "entryRefused": "لم يُحفظ: {reason}"
     },
@@ -824,7 +826,9 @@
     },
     "table": {
       "empty": "لا شيء لعرضه الآن.",
-      "unknown": "غير معروف"
+      "unknown": "غير معروف",
+      "actions": "الإجراءات",
+      "rowAction": "{action}: {row}"
     }
   },
   "builtIn": {

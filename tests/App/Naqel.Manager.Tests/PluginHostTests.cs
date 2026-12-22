@@ -232,6 +232,39 @@ public sealed class PluginHostTests : IAsyncDisposable
         }
     }
 
+    [Fact]
+    public async Task A_plugins_pages_are_its_own_each_of_a_key_and_a_title_of_its_own()
+    {
+        var host = Host();
+        host.AddBuiltIn("naqel.paged", registry =>
+        {
+            registry.AddPage(new PluginPage("search", "Search", PageIcon.Search), (request, _) =>
+                Task.FromResult(new PageAnswer { Message = $"{request.Action}:{request.Values.GetValueOrDefault("query")}" }));
+            registry.AddPage(new PluginPage("feeds", "Feeds", PageIcon.Feed) { Live = true }, (_, _) => Task.FromResult(new PageAnswer()));
+        });
+        var plugin = Assert.Single((await host.LoadAsync(Token)).Plugins);
+        Assert.Equal([("search", false), ("feeds", true)], plugin.Pages.Select(page => (page.Key, page.Live)));
+        var answer = await plugin.ShowPageAsync("search", new PageRequest { Action = "find", Values = new Dictionary<string, string> { ["query"] = "cats" } }, Token);
+        Assert.Equal("find:cats", answer.Message);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => plugin.ShowPageAsync("nothing", new PageRequest(), Token));
+
+        foreach (var register in new Action<IPluginRegistry>[]
+        {
+            registry => registry.AddPage(new PluginPage("", "Untitled key", PageIcon.Page), (_, _) => Task.FromResult(new PageAnswer())),
+            registry => registry.AddPage(new PluginPage("blank", "", PageIcon.Page), (_, _) => Task.FromResult(new PageAnswer())),
+            registry =>
+            {
+                registry.AddPage(new PluginPage("search", "Search", PageIcon.Search), (_, _) => Task.FromResult(new PageAnswer()));
+                registry.AddPage(new PluginPage("search", "Again", PageIcon.Search), (_, _) => Task.FromResult(new PageAnswer()));
+            },
+        })
+        {
+            var refusing = Host();
+            refusing.AddBuiltIn("naqel.refused", register);
+            await Assert.ThrowsAsync<ArgumentException>(() => refusing.LoadAsync(Token));
+        }
+    }
+
     private sealed class RecordingSettingsStore : ISettingsStore
     {
         private readonly MemorySettingsStore _inner = new();

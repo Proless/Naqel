@@ -7,7 +7,8 @@ namespace Naqel.Plugins;
 /// they are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in
 /// it is kept by key, and handed back to the plugin when it's asked again, as <see cref="RefreshOn"/> says, or used,
 /// as the settings of a job added with it. An engine shows one for a link before a job is added for it
-/// (<see cref="ITransferEngine.InspectAsync"/>), and one for a job while it runs (<see cref="IEngineJob.GetViewAsync"/>).
+/// (<see cref="ITransferEngine.InspectAsync"/>), and one for a job while it runs (<see cref="IEngineJob.GetViewAsync"/>);
+/// a plugin's page is one (<see cref="PluginPage"/>).
 /// </summary>
 public sealed record PluginView
 {
@@ -35,7 +36,7 @@ public sealed record PluginView
 
 /// <summary>
 /// A part of a <see cref="PluginView"/>, by what it is: a text, a notice, facts, fields, items to choose from, a table,
-/// or a group of blocks. A UI that doesn't know a kind of block leaves it out.
+/// a group of blocks, or buttons. A UI that doesn't know a kind of block leaves it out.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(TextBlock), "text")]
@@ -45,6 +46,7 @@ public sealed record PluginView
 [JsonDerivedType(typeof(ItemsBlock), "items")]
 [JsonDerivedType(typeof(TableBlock), "table")]
 [JsonDerivedType(typeof(GroupBlock), "group")]
+[JsonDerivedType(typeof(ActionsBlock), "actions")]
 public abstract record ViewBlock;
 
 /// <summary>
@@ -145,6 +147,12 @@ public sealed record TableBlock(string Key, string Title, IReadOnlyList<TableCol
 {
     /// <summary>What to say while there are no rows, in English, such as that no peer is connected yet, or <c>null</c>.</summary>
     public string? Empty { get; init; }
+
+    /// <summary>
+    /// Buttons on each row, such as a found video's <c>Download</c>, each pressed with the row's id as the request's
+    /// <see cref="PageRequest.Row"/>; only a page's, as an <see cref="ActionsBlock"/>'s are.
+    /// </summary>
+    public IReadOnlyList<ViewAction> Actions { get; init; } = [];
 }
 
 /// <summary>A column of a <see cref="TableBlock"/>: what's in it, and of what kind, which says how a UI shows it.</summary>
@@ -156,7 +164,14 @@ public sealed record TableColumn(string Key, string Title, FactKind Kind);
 /// <summary>A row of a <see cref="TableBlock"/>.</summary>
 /// <param name="Id">What it's about, unique in its table, such as a peer's address</param>
 /// <param name="Cells">A cell for each column, in the columns' order</param>
-public sealed record TableRow(string Id, IReadOnlyList<TableCell> Cells);
+public sealed record TableRow(string Id, IReadOnlyList<TableCell> Cells)
+{
+    /// <summary>A small picture at its start, such as a video's thumbnail, as bytes, or empty for none.</summary>
+    public ReadOnlyMemory<byte> Image { get; init; }
+
+    /// <summary>The picture's media type, such as <c>image/jpeg</c>, or <c>null</c> for none.</summary>
+    public string? ImageType { get; init; }
+}
 
 /// <summary>A cell of a <see cref="TableRow"/>: a number, or for a column of <see cref="FactKind.Text"/> a text; empty for neither.</summary>
 public sealed record TableCell
@@ -182,3 +197,38 @@ public sealed record TableCell
 /// <param name="Title">Its title, in English</param>
 /// <param name="Blocks">What it holds, in order; a group in a group is drawn as a block of it</param>
 public sealed record GroupBlock(string Key, string Title, IReadOnlyList<ViewBlock> Blocks) : ViewBlock;
+
+/// <summary>
+/// Buttons, such as a search's: pressing one asks the page again with what's typed in its fields
+/// (<see cref="PageRequest.Action"/>). Only a page's: a UI leaves them out of a link's view and a job's, which nothing
+/// would answer.
+/// </summary>
+/// <param name="Actions">The buttons, in order; the first <see cref="ActionKind.Primary"/> one is also what pressing
+/// Enter in a field does</param>
+public sealed record ActionsBlock(IReadOnlyList<ViewAction> Actions) : ViewBlock;
+
+/// <summary>
+/// A button of a view, worded as its page's <c>pages.&lt;page&gt;.actions.&lt;key&gt;.title</c>.
+/// </summary>
+/// <param name="Key">What it does, unique in its page, such as <c>search</c></param>
+/// <param name="Title">What it says, in English, such as <c>Search</c></param>
+public sealed record ViewAction(string Key, string Title)
+{
+    /// <summary>How much it stands out, and whether what it does can't be undone.</summary>
+    public ActionKind Kind { get; init; }
+}
+
+/// <summary>
+/// How a <see cref="ViewAction"/> stands out.
+/// </summary>
+public enum ActionKind
+{
+    /// <summary>As most buttons do.</summary>
+    Secondary,
+
+    /// <summary>The main thing to do, such as searching: one of a block.</summary>
+    Primary,
+
+    /// <summary>What can't be undone, such as removing something.</summary>
+    Danger
+}

@@ -780,6 +780,8 @@
       "settingsRefused": "Nicht gespeichert: {reason}",
       "noAction": "Das Plugin {id} hat keine Aktion {action}",
       "actionFailed": "Fehlgeschlagen: {reason}",
+      "noPage": "Das Plugin {id} hat keine Seite {page}",
+      "pageFailed": "Fehlgeschlagen: {reason}",
       "entryName": "Geben Sie einen Namen ein",
       "entryRefused": "Nicht gespeichert: {reason}"
     },
@@ -824,7 +826,9 @@
     },
     "table": {
       "empty": "Gerade gibt es nichts anzuzeigen.",
-      "unknown": "Unbekannt"
+      "unknown": "Unbekannt",
+      "actions": "Aktionen",
+      "rowAction": "{action}: {row}"
     }
   },
   "builtIn": {

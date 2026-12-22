@@ -1,6 +1,6 @@
 {
   "name": "yt-dlp",
-  "description": "Lädt Videos und ihren Ton von YouTube, Vimeo und vielen anderen Seiten mit yt-dlp herunter, das es selbst holt und aktuell hält.",
+  "description": "Lädt Videos und ihren Ton von YouTube, Vimeo und vielen anderen Seiten mit yt-dlp herunter, das es selbst holt und aktuell hält, und durchsucht YouTube nach ihnen.",
   "engines": {
     "ytdlp": {
       "title": "yt-dlp"
@@ -93,7 +93,10 @@
   },
   "messages": {
     "notADomain": "{domain} ist keine Domain, wie etwa youtube.com",
-    "updated": "yt-dlp {version} ist bereit"
+    "updated": "yt-dlp {version} ist bereit",
+    "noQuery": "Geben Sie ein, wonach gesucht werden soll",
+    "notAVideo": "Das ist kein Link zu einem Video",
+    "noSuchButton": "Die Seite hat keine Schaltfläche {button}"
   },
   "questions": {
     "quality": {
@@ -106,5 +109,47 @@
   },
   "errors": {
     "noQuality": "Für das Video wurde keine Qualität gewählt"
+  },
+  "pages": {
+    "search": {
+      "title": "Videos suchen",
+      "description": "Videos auf YouTube finden und die gewählten herunterladen.",
+      "fields": {
+        "query": {
+          "title": "Suchen nach"
+        }
+      },
+      "actions": {
+        "search": {
+          "title": "Suchen"
+        },
+        "download": {
+          "title": "Herunterladen"
+        }
+      }
+    }
+  },
+  "tables": {
+    "results": {
+      "title": "Gefundene Videos",
+      "empty": "Es wurde kein Video gefunden.",
+      "columns": {
+        "title": {
+          "title": "Video"
+        },
+        "channel": {
+          "title": "Kanal"
+        },
+        "duration": {
+          "title": "Dauer"
+        },
+        "views": {
+          "title": "Aufrufe"
+        }
+      }
+    }
+  },
+  "texts": {
+    "searchFirst": "yt-dlp durchsucht YouTube, und Naqel holt die Bilder der gefundenen Videos. „Herunterladen“ übergibt ein Video an „Neu“."
   }
 }

@@ -2,7 +2,7 @@ namespace Naqel.Manager.Tests.Fakes;
 
 /// <summary>
 /// Checks a plugin's translations against the conventions for plugin translations, from what it registered (its settings
-/// and their groups, kinds of storage and of entry, with their settings' choices, actions, and services): the keys each of its languages needs, and those it may have besides (its name and its engines' titles, which are often names that stay as they are).
+/// and their groups, kinds of storage and of entry, with their settings' choices, actions, pages and services): the keys each of its languages needs, and those it may have besides (its name and its engines' titles, which are often names that stay as they are).
 /// </summary>
 public static class PluginTranslationAssert
 {
@@ -29,6 +29,10 @@ public static class PluginTranslationAssert
         foreach (var action in plugin.Actions)
         {
             Described(needed, action.EntryKind is { } kind ? $"entryKinds.{kind}.actions.{action.Key}" : $"actions.{action.Key}", action.Description);
+        }
+        foreach (var page in plugin.Pages)
+        {
+            Described(needed, $"pages.{page.Key}", page.Description);
         }
         foreach (var kind in plugin.Registrations.StorageKinds)
         {
