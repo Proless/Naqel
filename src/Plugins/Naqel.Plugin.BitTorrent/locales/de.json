@@ -44,12 +44,50 @@
     "uploaded": { "title": "Hochgeladen" },
     "uploading": { "title": "Lädt hoch" },
     "size": { "title": "Größe" },
-    "files": { "title": "Dateien" }
+    "files": { "title": "Dateien" },
+    "infoHash": { "title": "Info-Hash" },
+    "pieces": { "title": "Teile" },
+    "pieceSize": { "title": "Teilgröße" },
+    "has": { "title": "Vorhanden" },
+    "createdBy": { "title": "Erstellt mit" },
+    "comment": { "title": "Kommentar" }
   },
   "notices": {
     "noMetadata": {
       "title": "Seine Dateien sind noch nicht bekannt",
       "text": "Kein Peer hat rechtzeitig gesendet, was der Torrent enthält. Hinzugefügt, lädt er alle seine Dateien herunter."
+    }
+  },
+  "groups": {
+    "peers": { "title": "Peers" },
+    "trackers": { "title": "Tracker" },
+    "torrent": { "title": "Torrent" }
+  },
+  "tables": {
+    "peers": {
+      "title": "Peers",
+      "empty": "Gerade ist kein Peer verbunden.",
+      "columns": {
+        "address": { "title": "Adresse" },
+        "client": { "title": "Client" },
+        "progress": { "title": "Hat" },
+        "downloading": { "title": "Lädt herunter" },
+        "uploading": { "title": "Lädt hoch" }
+      }
+    },
+    "trackers": {
+      "title": "Tracker",
+      "empty": "Er hat keine Tracker: Seine Peers kommen aus dem DHT und von anderen Peers.",
+      "columns": {
+        "address": { "title": "Adresse" },
+        "status": {
+          "title": "Status",
+          "values": { "Waiting": "Wartet", "Connecting": "Verbindet", "Working": "Funktioniert", "Offline": "Nicht erreichbar", "Failing": "Fehlerhaft" }
+        },
+        "seeds": { "title": "Seeds" },
+        "peers": { "title": "Peers" },
+        "message": { "title": "Meldung" }
+      }
     }
   }
 }

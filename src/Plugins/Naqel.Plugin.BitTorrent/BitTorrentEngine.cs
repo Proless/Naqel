@@ -56,7 +56,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     public string Title => "BitTorrent";
 
     /// <inheritdoc />
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, Seeding = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, Seeding = true, JobViews = true };
 
     /// <inheritdoc />
     /// <remarks>How it runs: its port, and the DHT's nodes while it's on.</remarks>

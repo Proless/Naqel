@@ -13,23 +13,52 @@ export type FactsBlock = Complete<components['schemas']['ViewBlockFactsBlock']>
 export type FieldsBlock = Complete<components['schemas']['ViewBlockFieldsBlock']>
 export type ItemsBlock = Complete<components['schemas']['ViewBlockItemsBlock']>
 export type ViewItem = Complete<components['schemas']['ViewItem']>
+export type TableBlock = Complete<components['schemas']['ViewBlockTableBlock']>
+export type TableColumn = Complete<components['schemas']['TableColumn']>
+export type TableRow = Complete<components['schemas']['TableRow']>
+export type TableCell = Complete<components['schemas']['TableCell']>
+export type GroupBlock = Complete<components['schemas']['ViewBlockGroupBlock']>
 
 /** The kinds of block this UI draws. */
-export const knownBlocks = ['text', 'notice', 'facts', 'fields', 'items'] as const
+export const knownBlocks = ['text', 'notice', 'facts', 'fields', 'items', 'table', 'group'] as const
 
-/** The blocks this UI draws, in order. */
-export function blocksOf(view: PluginView | null | undefined): ViewBlock[] {
-  return (view?.blocks ?? []).filter((block) => (knownBlocks as readonly string[]).includes(block.type))
+/** The kinds a running transfer's view draws: it's to look at, so nothing to fill in or choose. */
+export const lookingBlocks = ['text', 'notice', 'facts', 'table', 'group'] as const
+
+/** The blocks this UI draws of these kinds, in order, in groups too. */
+export function blocksOf(view: PluginView | null | undefined, kinds: readonly string[] = knownBlocks): ViewBlock[] {
+  return shown(view?.blocks ?? [], kinds)
 }
 
-/** The fields the view asks for, from all its blocks of fields, in order. */
+function shown(blocks: readonly ViewBlock[], kinds: readonly string[]): ViewBlock[] {
+  return blocks.filter((block) => kinds.includes(block.type)).map((block) => (block.type === 'group' ? { ...block, blocks: shown(block.blocks, kinds) } : block))
+}
+
+// Every block, those in groups where they are
+function everyBlock(blocks: readonly ViewBlock[]): ViewBlock[] {
+  return blocks.flatMap((block) => (block.type === 'group' ? [block, ...everyBlock(block.blocks)] : [block]))
+}
+
+/** The fields the view asks for, from all its blocks of fields, in groups too, in order. */
 export function fieldsOf(view: PluginView | null | undefined): FieldsBlock['fields'] {
-  return blocksOf(view).flatMap((block) => (block.type === 'fields' ? block.fields : []))
+  return everyBlock(blocksOf(view)).flatMap((block) => (block.type === 'fields' ? block.fields : []))
 }
 
-/** The view's blocks of items to choose from. */
+/** The view's blocks of items to choose from, in groups too. */
 export function itemsBlocks(view: PluginView | null | undefined): ItemsBlock[] {
-  return blocksOf(view).filter((block): block is ItemsBlock => block.type === 'items')
+  return everyBlock(blocksOf(view)).filter((block): block is ItemsBlock => block.type === 'items')
+}
+
+/**
+ * A running transfer's view as tabs: a tab for each of its groups, such as a torrent's peers, and the blocks in none,
+ * which go with the transfer's own.
+ */
+export function tabsOf(view: PluginView | null | undefined): { groups: GroupBlock[]; rest: ViewBlock[] } {
+  const blocks = blocksOf(view, lookingBlocks)
+  return {
+    groups: blocks.filter((block): block is GroupBlock => block.type === 'group'),
+    rest: blocks.filter((block) => block.type !== 'group'),
+  }
 }
 
 /** The items that hold none, under these, in order: what's chosen. */

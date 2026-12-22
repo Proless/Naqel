@@ -56,6 +56,18 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         return new InspectedLink(engine.Name, await engine.InspectAsync(request.Reference, request.Settings, cancellationToken).ConfigureAwait(false));
     });
 
+    public Task<JobView> GetViewAsync(string jobId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        try
+        {
+            return new JobView(await app.Manager.GetViewAsync(jobId, cancellationToken).ConfigureAwait(false));
+        }
+        catch (KeyNotFoundException)
+        {
+            throw Errors.NotFound("jobs.notFound", ("id", jobId));
+        }
+    });
+
     public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.PauseAsync(jobId, cancellationToken));
 

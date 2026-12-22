@@ -31,6 +31,7 @@ The guidelines and the mockup above are where the web UI's design started; the w
   - **An item's options** are a line of chips, each a small control with its name in it, as a video's quality on its card.
   - **A page's section** has its title beside its sheet, and short sections stand beside each other, as in *About* and *Accounts*. Beside the settings' menu, which takes that room, the title is above.
   - **Facts** are a grid of a small term over its value, as in a transfer's details; a link takes the whole width.
+  - **A plugin's table,** such as a torrent's peers, is a table where its sheet has room, numbers at the end of their cells, and on a phone a row below another, each value under its column's title; a running transfer's groups, such as *Peers* and *Trackers*, are tabs of its details beside *Overview*.
   - **Lists stay lists:** transfers, locations and plugins are rows, as their states and sizes are compared down the page; the catalog, which is picked from, has two columns.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
 - **Fonts:** Reem Kufi for titles and the figures that matter, Readex Pro for text and Martian Mono for links and numbers. All three are bundled with the UI by the design's folder, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.

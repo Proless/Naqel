@@ -286,3 +286,90 @@ Naqel.Plugins.ViewItem.Children.get -> System.Collections.Generic.IReadOnlyList<
 Naqel.Plugins.ViewItem.Children.init -> void
 Naqel.Plugins.ViewItem.Chosen.get -> bool
 Naqel.Plugins.ViewItem.Chosen.init -> void
+Naqel.Plugins.FactKind.Percent = 6 -> Naqel.Plugins.FactKind
+Naqel.Plugins.TableBlock.Key.get -> string!
+Naqel.Plugins.TableBlock.Key.init -> void
+Naqel.Plugins.TableBlock.Columns.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableColumn!>!
+Naqel.Plugins.TableBlock.Columns.init -> void
+Naqel.Plugins.TableBlock.Rows.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableRow!>!
+Naqel.Plugins.TableBlock.Rows.init -> void
+Naqel.Plugins.TableBlock.Title.get -> string!
+Naqel.Plugins.TableBlock.Title.init -> void
+Naqel.Plugins.TableColumn.Key.get -> string!
+Naqel.Plugins.TableColumn.Title.get -> string!
+Naqel.Plugins.TableColumn.Key.init -> void
+Naqel.Plugins.TableColumn.Title.init -> void
+Naqel.Plugins.TableColumn.Kind.get -> Naqel.Plugins.FactKind
+Naqel.Plugins.TableColumn.Kind.init -> void
+Naqel.Plugins.TableColumn
+override Naqel.Plugins.TableColumn.ToString() -> string!
+static Naqel.Plugins.TableColumn.operator !=(Naqel.Plugins.TableColumn? left, Naqel.Plugins.TableColumn? right) -> bool
+static Naqel.Plugins.TableColumn.operator ==(Naqel.Plugins.TableColumn? left, Naqel.Plugins.TableColumn? right) -> bool
+override Naqel.Plugins.TableColumn.GetHashCode() -> int
+override Naqel.Plugins.TableColumn.Equals(object? obj) -> bool
+Naqel.Plugins.TableColumn.Equals(Naqel.Plugins.TableColumn? other) -> bool
+Naqel.Plugins.TableColumn.<Clone>$() -> Naqel.Plugins.TableColumn!
+Naqel.Plugins.TableColumn.Deconstruct(out string! Key, out string! Title, out Naqel.Plugins.FactKind Kind) -> void
+Naqel.Plugins.TableRow.Id.get -> string!
+Naqel.Plugins.TableRow.Id.init -> void
+Naqel.Plugins.TableRow.Cells.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableCell!>!
+Naqel.Plugins.TableRow.Cells.init -> void
+Naqel.Plugins.TableRow
+Naqel.Plugins.GroupBlock.Key.get -> string!
+override Naqel.Plugins.TableRow.ToString() -> string!
+Naqel.Plugins.GroupBlock.Key.init -> void
+static Naqel.Plugins.TableRow.operator !=(Naqel.Plugins.TableRow? left, Naqel.Plugins.TableRow? right) -> bool
+static Naqel.Plugins.TableRow.operator ==(Naqel.Plugins.TableRow? left, Naqel.Plugins.TableRow? right) -> bool
+Naqel.Plugins.TableCell
+Naqel.Plugins.GroupBlock
+override Naqel.Plugins.TableCell.ToString() -> string!
+override Naqel.Plugins.GroupBlock.ToString() -> string!
+static Naqel.Plugins.TableCell.operator !=(Naqel.Plugins.TableCell? left, Naqel.Plugins.TableCell? right) -> bool
+static Naqel.Plugins.GroupBlock.operator !=(Naqel.Plugins.GroupBlock? left, Naqel.Plugins.GroupBlock? right) -> bool
+static Naqel.Plugins.TableCell.operator ==(Naqel.Plugins.TableCell? left, Naqel.Plugins.TableCell? right) -> bool
+static Naqel.Plugins.GroupBlock.operator ==(Naqel.Plugins.GroupBlock? left, Naqel.Plugins.GroupBlock? right) -> bool
+override Naqel.Plugins.GroupBlock.GetHashCode() -> int
+override Naqel.Plugins.TableCell.GetHashCode() -> int
+override Naqel.Plugins.GroupBlock.Equals(object? obj) -> bool
+override sealed Naqel.Plugins.GroupBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.GroupBlock.Equals(Naqel.Plugins.GroupBlock? other) -> bool
+override Naqel.Plugins.GroupBlock.<Clone>$() -> Naqel.Plugins.GroupBlock!
+override Naqel.Plugins.TableRow.GetHashCode() -> int
+Naqel.Plugins.GroupBlock.Deconstruct(out string! Key, out string! Title, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewBlock!>! Blocks) -> void
+override Naqel.Plugins.TableRow.Equals(object? obj) -> bool
+Naqel.Plugins.TableRow.Equals(Naqel.Plugins.TableRow? other) -> bool
+Naqel.Plugins.TableRow.<Clone>$() -> Naqel.Plugins.TableRow!
+Naqel.Plugins.GroupBlock.Blocks.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewBlock!>!
+Naqel.Plugins.TableBlock
+Naqel.Plugins.GroupBlock.Blocks.init -> void
+override Naqel.Plugins.TableBlock.ToString() -> string!
+static Naqel.Plugins.TableBlock.operator !=(Naqel.Plugins.TableBlock? left, Naqel.Plugins.TableBlock? right) -> bool
+Naqel.Plugins.GroupBlock.Title.get -> string!
+Naqel.Plugins.GroupBlock.Title.init -> void
+override Naqel.Plugins.TableCell.Equals(object? obj) -> bool
+Naqel.Plugins.TableCell.Equals(Naqel.Plugins.TableCell? other) -> bool
+Naqel.Plugins.TableCell.<Clone>$() -> Naqel.Plugins.TableCell!
+Naqel.Plugins.TableCell.TableCell() -> void
+static Naqel.Plugins.TableBlock.operator ==(Naqel.Plugins.TableBlock? left, Naqel.Plugins.TableBlock? right) -> bool
+Naqel.Plugins.TableRow.Deconstruct(out string! Id, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableCell!>! Cells) -> void
+override Naqel.Plugins.TableBlock.GetHashCode() -> int
+override Naqel.Plugins.TableBlock.Equals(object? obj) -> bool
+override sealed Naqel.Plugins.TableBlock.Equals(Naqel.Plugins.ViewBlock? other) -> bool
+Naqel.Plugins.TableBlock.Equals(Naqel.Plugins.TableBlock? other) -> bool
+override Naqel.Plugins.TableBlock.<Clone>$() -> Naqel.Plugins.TableBlock!
+Naqel.Plugins.TableBlock.Deconstruct(out string! Key, out string! Title, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableColumn!>! Columns, out System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableRow!>! Rows) -> void
+Naqel.Plugins.GroupBlock.GroupBlock(string! Key, string! Title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ViewBlock!>! Blocks) -> void
+Naqel.Plugins.TableCell.Number.get -> double?
+Naqel.Plugins.TableCell.Text.get -> string?
+Naqel.Plugins.TableCell.Number.init -> void
+Naqel.Plugins.TableCell.Text.init -> void
+static Naqel.Plugins.TableCell.NumberOf(double number) -> Naqel.Plugins.TableCell!
+static Naqel.Plugins.TableCell.TextOf(string? text) -> Naqel.Plugins.TableCell!
+Naqel.Plugins.TableBlock.TableBlock(string! Key, string! Title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableColumn!>! Columns, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableRow!>! Rows) -> void
+Naqel.Plugins.TableRow.TableRow(string! Id, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.TableCell!>! Cells) -> void
+Naqel.Plugins.TableColumn.TableColumn(string! Key, string! Title, Naqel.Plugins.FactKind Kind) -> void
+Naqel.Plugins.TableBlock.Empty.get -> string?
+Naqel.Plugins.TableBlock.Empty.init -> void
+Naqel.Plugins.EngineCapabilities.JobViews.init -> void
+Naqel.Plugins.EngineCapabilities.JobViews.get -> bool
+Naqel.Plugins.IEngineJob.GetViewAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.PluginView?>!

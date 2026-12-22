@@ -25,4 +25,10 @@ public sealed record EngineCapabilities
     /// as a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't.
     /// </summary>
     public bool AnyLink { get; init; }
+
+    /// <summary>
+    /// Its jobs show what they're doing as views of their own (<see cref="IEngineJob.GetViewAsync"/>), such as a
+    /// torrent's peers and trackers, which the UIs ask for again and again while they show them.
+    /// </summary>
+    public bool JobViews { get; init; }
 }

@@ -45,5 +45,8 @@ public enum FactKind
     Ratio,
 
     /// <summary>How long something is, in seconds, such as a video.</summary>
-    Duration
+    Duration,
+
+    /// <summary>A share of a whole, from 0 to 1, such as how much of a torrent a peer has; shown as a percentage.</summary>
+    Percent
 }

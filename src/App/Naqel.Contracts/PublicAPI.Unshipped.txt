@@ -189,3 +189,16 @@ Naqel.Contracts.InspectedLink.Deconstruct(out string! Engine, out Naqel.Plugins.
 Naqel.Contracts.InspectedLink.View.get -> Naqel.Plugins.PluginView?
 Naqel.Contracts.InspectedLink.View.init -> void
 Naqel.Contracts.InspectedLink.InspectedLink(string! Engine, Naqel.Plugins.PluginView? View) -> void
+Naqel.Contracts.JobView.View.get -> Naqel.Plugins.PluginView?
+Naqel.Contracts.JobView.View.init -> void
+Naqel.Contracts.JobView
+override Naqel.Contracts.JobView.ToString() -> string!
+static Naqel.Contracts.JobView.operator !=(Naqel.Contracts.JobView? left, Naqel.Contracts.JobView? right) -> bool
+static Naqel.Contracts.JobView.operator ==(Naqel.Contracts.JobView? left, Naqel.Contracts.JobView? right) -> bool
+override Naqel.Contracts.JobView.GetHashCode() -> int
+override Naqel.Contracts.JobView.Equals(object? obj) -> bool
+Naqel.Contracts.JobView.Equals(Naqel.Contracts.JobView? other) -> bool
+Naqel.Contracts.JobView.<Clone>$() -> Naqel.Contracts.JobView!
+Naqel.Contracts.JobView.Deconstruct(out Naqel.Plugins.PluginView? View) -> void
+Naqel.Contracts.IJobOperations.GetViewAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.JobView!>!
+Naqel.Contracts.JobView.JobView(Naqel.Plugins.PluginView? View) -> void

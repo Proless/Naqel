@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, fieldsOf, itemsValue, leavesOf, type ItemsBlock, type PluginView, type ViewItem } from './views'
+import { blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, fieldsOf, itemsBlocks, itemsValue, leavesOf, tabsOf, type ItemsBlock, type PluginView, type ViewItem } from './views'
 
 const size = (number: number) => ({ key: 'size', title: 'Size', kind: 'Bytes' as const, number, text: null })
 const item = (id: string, bytes: number, children: ViewItem[] = [], chosen = true): ViewItem => ({ id, title: id, facts: [size(bytes)], children, chosen })
@@ -49,5 +49,31 @@ describe("a plugin's view", () => {
     expect(blocksOf(shown).map((block) => block.type)).toEqual(['fields', 'items', 'fields'])
     expect(fieldsOf(shown).map((field) => field.key)).toEqual(['pace', 'rate'])
     expect(blocksOf(null)).toEqual([])
+  })
+
+  it('takes the fields and items in its groups too', () => {
+    const grouped = view([{ type: 'group', key: 'more', title: 'More', blocks: [{ type: 'fields', fields: [{ key: 'pace' }] }, album, { type: 'chart' }] }])
+    expect(fieldsOf(grouped).map((field) => field.key)).toEqual(['pace'])
+    expect(itemsBlocks(grouped)).toEqual([album])
+    const group = blocksOf(grouped)[0]!
+    expect(group.type === 'group' && group.blocks.map((block) => block.type)).toEqual(['fields', 'items'])
+  })
+})
+
+describe("a running transfer's view", () => {
+  const peers = { type: 'table', key: 'peers', title: 'Peers', columns: [], rows: [], empty: null }
+  const facts = { type: 'facts', facts: [] }
+
+  it('is a tab for each group, and the blocks in none with the transfer', () => {
+    const { groups, rest } = tabsOf(view([{ type: 'group', key: 'peers', title: 'Peers', blocks: [peers] }, facts, { type: 'group', key: 'torrent', title: 'Torrent', blocks: [facts] }]))
+    expect(groups.map((group) => group.key)).toEqual(['peers', 'torrent'])
+    expect(rest).toEqual([facts])
+    expect(tabsOf(null)).toEqual({ groups: [], rest: [] })
+  })
+
+  it('is only to look at: it leaves out fields and items, in its groups too', () => {
+    const { groups, rest } = tabsOf(view([{ type: 'fields', fields: [{ key: 'pace' }] }, album, { type: 'group', key: 'peers', title: 'Peers', blocks: [peers, album] }]))
+    expect(rest).toEqual([])
+    expect(groups[0]!.blocks).toEqual([peers])
   })
 })

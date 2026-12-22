@@ -100,6 +100,10 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
 
     public Task RemoveAsync(bool deleteData, CancellationToken cancellationToken) => _engine.RemoveAsync(this, deleteData);
 
+    /// <summary>Its peers, its trackers and the torrent itself, as they are now (<see cref="TorrentView"/>).</summary>
+    public async Task<PluginView?> GetViewAsync(CancellationToken cancellationToken) =>
+        TorrentView.Of(Manager, await Manager.GetPeersAsync().ConfigureAwait(false));
+
     public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(limits);

@@ -75,7 +75,7 @@ const engines = [
     name: 'bittorrent',
     title: 'BitTorrent',
     pluginId: 'Naqel.Plugin.BitTorrent',
-    capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: true },
+    capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: true, jobViews: true },
     facts: [
       { key: 'port', title: 'Port', kind: 'Text', text: '6881' },
       { key: 'dht', title: 'DHT nodes', kind: 'Count', number: 212 },
@@ -117,6 +117,130 @@ test("every engine's transfers are in one list, each with what its engine says a
   await page.goto('/transfers/bittorrent')
   await expect(page).toHaveURL(/\/transfers$/)
   await expect(page.locator('[data-job]')).toHaveCount(3)
+})
+
+// What BitTorrent shows of a running torrent each time it's asked: its peers, its trackers and itself
+const column = (key: string, title: string, kind = 'Text') => ({ key, title, kind })
+const text = (value: string) => ({ text: value })
+const number = (value: number) => ({ number: value })
+const peer = (address: string, client: string, has: number, downloading: number, uploading: number) => ({
+  id: address,
+  cells: [text(address), text(client), number(has), number(downloading), number(uploading)],
+})
+const trackerRow = (address: string, status: string, seeds: number | null, peers: number | null, message: string | null) => ({
+  id: address,
+  cells: [text(address), text(status), seeds === null ? {} : number(seeds), peers === null ? {} : number(peers), message === null ? {} : text(message)],
+})
+const table = (key: string, title: string, columns: object[], rows: object[], empty: string) => ({ type: 'table', key, title, columns, rows, empty })
+const torrentView = (peers: object[]) => ({
+  title: null,
+  image: '',
+  imageType: null,
+  facts: [],
+  refreshOn: [],
+  blocks: [
+    {
+      type: 'group',
+      key: 'peers',
+      title: 'Peers',
+      blocks: [
+        table('peers', 'Peers', [column('address', 'Address'), column('client', 'Client'), column('progress', 'Has', 'Percent'), column('downloading', 'Downloading', 'Rate'), column('uploading', 'Uploading', 'Rate')], peers, 'No peer is connected now.'),
+      ],
+    },
+    {
+      type: 'group',
+      key: 'trackers',
+      title: 'Trackers',
+      blocks: [
+        table(
+          'trackers',
+          'Trackers',
+          [column('address', 'Address'), column('status', 'Status'), column('seeds', 'Seeds', 'Count'), column('peers', 'Peers', 'Count'), column('message', 'Message')],
+          [trackerRow('udp://tracker.example.org:1337/announce', 'Working', 4, 12, null), trackerRow('https://gone.example.net/announce', 'Failing', null, null, 'Connection refused')],
+          'It has no trackers: its peers come from the DHT and other peers.',
+        ),
+      ],
+    },
+    {
+      type: 'group',
+      key: 'torrent',
+      title: 'Torrent',
+      blocks: [
+        {
+          type: 'facts',
+          facts: [
+            { key: 'infoHash', title: 'Info hash', kind: 'Text', text: 'c9e15763f722f23e98a29decdfae341b98d53056' },
+            { key: 'pieces', title: 'Pieces', kind: 'Count', number: 5341 },
+            { key: 'pieceSize', title: 'Piece size', kind: 'Bytes', number: 262144 },
+            { key: 'has', title: 'Has', kind: 'Percent', number: 0.2857 },
+          ],
+        },
+      ],
+    },
+  ],
+})
+const seed = peer('203.0.113.7:51413', 'qBittorrent 4.6.2', 1, 1.5e6, 0)
+const leech = peer('[2001:db8::42]:6881', 'Transmission 4.0.5', 0.4237, 6e5, 2.2e5)
+
+test("a running torrent's details show its peers, trackers and itself as its engine sees them, asked for again while they're open", async ({ page }) => {
+  const asked: string[] = []
+  await page.route('**/api/v1/jobs/*/view', (route) => {
+    asked.push(new URL(route.request().url()).pathname)
+    // A peer more from the second time on, as one connected meanwhile
+    return route.fulfill({ json: { view: torrentView(asked.length === 1 ? [seed] : [seed, leech]) } })
+  })
+  await page.goto('/transfers')
+  await page.locator('[data-job="t1"]').getByRole('button', { name: 'film.mkv', exact: true }).click()
+  const details = page.getByTestId('details')
+  // A tab for each of its engine's groups, beside the transfer's own
+  const tabs = details.getByTestId('details-tabs')
+  await expect(tabs.getByRole('tab')).toHaveText(['Overview', 'Peers', 'Trackers', 'Torrent'])
+  await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+  await expect(details.locator('[data-fact="peers"]')).toHaveText('12')
+  expect(asked[0]).toBe('/api/v1/jobs/t1/view')
+
+  await tabs.getByRole('tab', { name: 'Peers' }).click()
+  const peers = details.locator('[data-table="peers"]')
+  await expect(peers.getByRole('columnheader')).toHaveText(['Address', 'Client', 'Has', 'Downloading', 'Uploading'])
+  const first = peers.locator('[data-row="203.0.113.7:51413"]')
+  await expect(first.locator('[data-column="progress"]')).toHaveText('100%')
+  await expect(first.locator('[data-column="downloading"]')).toHaveText('1.5 MB/s')
+  // It's asked again, and shows what's new
+  await expect(peers.locator('[data-row]')).toHaveCount(2)
+  await expect(peers.locator('[data-row="[2001:db8::42]:6881"] [data-column="progress"]')).toHaveText('42.3%')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/transfer-peers.png` })
+
+  await tabs.getByRole('tab', { name: 'Trackers' }).click()
+  const trackers = details.locator('[data-table="trackers"]')
+  await expect(trackers.locator('tbody [data-column="status"]')).toHaveText(['Working', 'Failing'])
+  // What a tracker doesn't say isn't known
+  await expect(trackers.locator('[data-row="https://gone.example.net/announce"] [data-column="seeds"]')).toContainText('Not known')
+  await expect(trackers.locator('[data-row="https://gone.example.net/announce"] [data-column="message"]')).toHaveText('Connection refused')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/transfer-trackers.png` })
+
+  await tabs.getByRole('tab', { name: 'Torrent' }).click()
+  await expect(details.locator('[data-group="torrent"]')).toContainText('Piece size')
+  await expect(details.locator('[data-group="torrent"]')).toContainText('28.5%')
+
+  // On a phone, a peer below another, each value with its column's title
+  await page.setViewportSize({ width: 375, height: 812 })
+  await tabs.getByRole('tab', { name: 'Peers' }).click()
+  await expect(peers.getByRole('columnheader').first()).toBeHidden()
+  await expect(first.locator('[data-column="address"]')).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/transfer-peers-phone.png` })
+
+  // Closed, it's asked for no more; and a transfer whose engine has no views has no tabs, and asks for none
+  await page.keyboard.press('Escape')
+  await expect(details).toHaveCount(0)
+  const before = asked.length
+  await page.locator('[data-job="h1"]').getByRole('button', { name: 'file.iso', exact: true }).click()
+  await expect(details).toContainText('Direct')
+  await expect(details.getByTestId('details-tabs')).toHaveCount(0)
+  await page.waitForTimeout(2500)
+  expect(asked.length).toBe(before)
 })
 
 type Inspect = { reference: string; engine?: string; settings: Record<string, string> }

@@ -217,7 +217,10 @@
       "pause": "Pause",
       "retry": "Retry",
       "resume": "Resume",
-      "remove": "Remove"
+      "remove": "Remove",
+      "overview": "Overview",
+      "views": "What it shows",
+      "viewStale": "Not up to date: {reason}"
     },
     "uploadLink": {
       "empty": "Enter a link.",
@@ -818,6 +821,10 @@
       "none": "None",
       "open": "Open {name}",
       "close": "Close {name}"
+    },
+    "table": {
+      "empty": "Nothing to show now.",
+      "unknown": "Not known"
     }
   },
   "builtIn": {

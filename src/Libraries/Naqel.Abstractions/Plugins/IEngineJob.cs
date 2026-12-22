@@ -37,4 +37,13 @@ public interface IEngineJob
     /// Changes the job's own limits, also while it runs.
     /// </summary>
     Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What the job is doing now, in more detail than its snapshot, as a view of its own, such as a torrent's peers and
+    /// trackers; <c>null</c> for none, as unless the engine says otherwise. While a UI shows it, it asks again every few
+    /// seconds, so it answers quickly, from what the engine knows. It's to look at: a UI leaves out its fields and items
+    /// to choose from, as what's chosen in it isn't kept. Its engine says it has views
+    /// (<see cref="EngineCapabilities.JobViews"/>).
+    /// </summary>
+    Task<PluginView?> GetViewAsync(CancellationToken cancellationToken) => Task.FromResult<PluginView?>(null);
 }

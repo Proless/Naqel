@@ -217,7 +217,10 @@
       "pause": "Pausieren",
       "retry": "Erneut versuchen",
       "resume": "Fortsetzen",
-      "remove": "Entfernen"
+      "remove": "Entfernen",
+      "overview": "Übersicht",
+      "views": "Was sie zeigt",
+      "viewStale": "Nicht aktuell: {reason}"
     },
     "uploadLink": {
       "empty": "Geben Sie einen Link ein.",
@@ -818,6 +821,10 @@
       "none": "Keine",
       "open": "{name} öffnen",
       "close": "{name} schließen"
+    },
+    "table": {
+      "empty": "Gerade gibt es nichts anzuzeigen.",
+      "unknown": "Unbekannt"
     }
   },
   "builtIn": {

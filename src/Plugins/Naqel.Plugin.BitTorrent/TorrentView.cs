@@ -1,0 +1,125 @@
+using System.Globalization;
+using MonoTorrent;
+using MonoTorrent.Client;
+using MonoTorrent.Trackers;
+using Naqel.Plugins;
+
+namespace Naqel.Plugin.BitTorrent;
+
+/// <summary>
+/// A torrent's job as a view while it runs, in groups a UI may show on tabs of their own: the peers it's connected to,
+/// the fastest first, its trackers with what they said, and the torrent itself.
+/// </summary>
+internal static class TorrentView
+{
+    /// <summary>The most peers shown, of the fastest; a swarm can have hundreds.</summary>
+    public const int MostPeers = 100;
+
+    /// <summary>A tracker's state, as its column says it, translated as <c>tables.trackers.columns.status.values.&lt;state&gt;</c>.</summary>
+    public static readonly IReadOnlyDictionary<TrackerState, string> States = new Dictionary<TrackerState, string>
+    {
+        [TrackerState.Unknown] = "Waiting",
+        [TrackerState.Connecting] = "Connecting",
+        [TrackerState.Ok] = "Working",
+        [TrackerState.Offline] = "Offline",
+        [TrackerState.InvalidResponse] = "Failing"
+    };
+
+    public static PluginView Of(TorrentManager manager, IReadOnlyList<PeerId> peers) => new()
+    {
+        Blocks =
+        [
+            new GroupBlock("peers", "Peers", [PeersOf(peers)]),
+            new GroupBlock("trackers", "Trackers", [TrackersOf(manager)]),
+            new GroupBlock("torrent", "Torrent", [new FactsBlock(FactsOf(manager))])
+        ]
+    };
+
+    private static TableBlock PeersOf(IReadOnlyList<PeerId> peers) => new(
+        "peers",
+        "Peers",
+        [
+            new TableColumn("address", "Address", FactKind.Text),
+            new TableColumn("client", "Client", FactKind.Text),
+            new TableColumn("progress", "Has", FactKind.Percent),
+            new TableColumn("downloading", "Downloading", FactKind.Rate),
+            new TableColumn("uploading", "Uploading", FactKind.Rate)
+        ],
+        [
+            .. peers
+                .Where(peer => peer.IsConnected)
+                .DistinctBy(peer => AddressOf(peer.Uri))
+                .OrderByDescending(peer => peer.Monitor.DownloadRate + peer.Monitor.UploadRate)
+                .ThenBy(peer => peer.Uri.ToString(), StringComparer.Ordinal)
+                .Take(MostPeers)
+                .Select(peer => new TableRow(AddressOf(peer.Uri),
+                [
+                    TableCell.TextOf(AddressOf(peer.Uri)),
+                    TableCell.TextOf(peer.ClientApp.ToString()),
+                    TableCell.NumberOf(peer.BitField.PercentComplete / 100),
+                    TableCell.NumberOf(peer.Monitor.DownloadRate),
+                    TableCell.NumberOf(peer.Monitor.UploadRate)
+                ]))
+        ])
+    {
+        Empty = "No peer is connected now."
+    };
+
+    private static TableBlock TrackersOf(TorrentManager manager) => new(
+        "trackers",
+        "Trackers",
+        [
+            new TableColumn("address", "Address", FactKind.Text),
+            new TableColumn("status", "Status", FactKind.Text),
+            new TableColumn("seeds", "Seeds", FactKind.Count),
+            new TableColumn("peers", "Peers", FactKind.Count),
+            new TableColumn("message", "Message", FactKind.Text)
+        ],
+        [
+            .. manager.TrackerManager.Tiers.SelectMany(tier => tier.Trackers.Select(tracker =>
+            {
+                // What the tier's tracker last said of the swarm, for the one it uses
+                ScrapeInfo? scrape = tier.ActiveTracker == tracker && tier.ScrapeInfo.Count > 0 ? tier.ScrapeInfo.Values.First() : null;
+                return new TableRow(tracker.Uri.ToString(),
+                [
+                    TableCell.TextOf(tracker.Uri.ToString()),
+                    TableCell.TextOf(States.GetValueOrDefault(tracker.Status, "Waiting")),
+                    CountOf(scrape?.Complete),
+                    CountOf(scrape?.Incomplete),
+                    TableCell.TextOf(Said(tracker.FailureMessage) ?? Said(tracker.WarningMessage))
+                ]);
+            })).DistinctBy(row => row.Id)
+        ])
+    {
+        Empty = "It has no trackers: its peers come from the DHT and other peers."
+    };
+
+    // A tracker's count, which it leaves out as less than none
+    private static TableCell CountOf(int? count) => count >= 0 ? TableCell.NumberOf(count.Value) : new TableCell();
+
+    // The torrent's own, once its metadata is there
+    private static List<EngineFact> FactsOf(TorrentManager manager)
+    {
+        List<EngineFact> facts = [EngineFact.TextOf("infoHash", "Info hash", BitTorrentEngine.IdOf(manager))];
+        if (manager.Torrent is { } torrent)
+        {
+            facts.Add(EngineFact.NumberOf("pieces", "Pieces", FactKind.Count, torrent.PieceCount));
+            facts.Add(EngineFact.NumberOf("pieceSize", "Piece size", FactKind.Bytes, torrent.PieceLength));
+            facts.Add(EngineFact.NumberOf("has", "Has", FactKind.Percent, manager.Bitfield.PercentComplete / 100));
+            if (Said(torrent.CreatedBy) is { } createdBy)
+            {
+                facts.Add(EngineFact.TextOf("createdBy", "Created by", createdBy));
+            }
+            if (Said(torrent.Comment) is { } comment)
+            {
+                facts.Add(EngineFact.TextOf("comment", "Comment", comment));
+            }
+        }
+        return facts;
+    }
+
+    // A peer's address, as an IP address and a port
+    private static string AddressOf(Uri peer) => string.Create(CultureInfo.InvariantCulture, $"{peer.Host}:{peer.Port}");
+
+    private static string? Said(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
+}

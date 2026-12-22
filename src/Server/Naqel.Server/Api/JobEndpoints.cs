@@ -28,6 +28,9 @@ internal static class JobEndpoints
         jobs.MapPost("/inspect", (InspectLinkRequest request, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.InspectAsync(request, cancellationToken))
             .WithName("InspectLink").WithSummary("Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it has.");
 
+        jobs.MapGet("/{jobId}/view", (string jobId, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.GetViewAsync(jobId, cancellationToken))
+            .WithName("GetJobView").WithSummary("What a job is doing now, as its engine shows it, such as a torrent's peers and trackers.");
+
         jobs.MapPost("/{jobId}/pause", (string jobId, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Jobs.PauseAsync(jobId, cancellationToken)))
             .WithName("PauseJob").WithSummary("Pauses a job, so it continues where it stopped when resumed.");
