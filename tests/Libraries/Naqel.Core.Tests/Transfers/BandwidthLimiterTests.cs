@@ -81,10 +81,11 @@ public sealed class BandwidthLimiterTests
     {
         var limiter = new BandwidthLimiter(1_000);
         var first = limiter.WaitAsync(5_000, Token);
-        var second = limiter.WaitAsync(5_000, Token);
+        var second = limiter.WaitAsync(35_000, Token);
 
         var watch = Stopwatch.StartNew();
-        // About ten seconds of waiting between them, at a hundred times the rate: a tenth of a second
+        // About 5 and 40 seconds of waiting, at a hundred times the rate: 0.05 and 0.4 seconds, so far apart that a
+        // busy machine, slow to wake the first, can't change their order
         limiter.BytesPerSecond = 100_000;
         var done = await Task.WhenAny(first, second);
         Assert.Same(first, done);

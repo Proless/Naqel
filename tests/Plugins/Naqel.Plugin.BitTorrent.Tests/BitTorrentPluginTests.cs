@@ -417,15 +417,18 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 1 });
         await manager.StartAsync(Token);
         Assert.True(manager.Engines.Single().Capabilities.JobViews);
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
-        await UntilAsync(manager, job.Id, JobState.Seeding);
+        // Slow, so the seed is still connected while it downloads: two seeds part, having nothing to trade
+        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), limits: new JobLimits { MaxBytesPerSecond = 64_000 }, cancellationToken: Token);
+        await EventuallyAsync(() => manager.Find(job.Id)?.Progress.Transferred > 0, "it transfers");
 
-        // The seed it downloaded from, whose address the tracker gave, and the tracker, which works
+        // The seed it downloads from, whose address the tracker gave, once it has said what it has, and the tracker,
+        // which works
         var view = (await manager.GetViewAsync(job.Id, Token))!;
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(60));
-            while (Table(view, "peers").Rows.Count == 0 || Table(view, "trackers").Rows.Single().Cells[1].Text != "Working")
+            while (Table(view, "peers").Rows.Count == 0 || Table(view, "peers").Rows.Any(peer => peer.Cells[2].Number != 1)
+                || Table(view, "trackers").Rows.Single().Cells[1].Text != "Working")
             {
                 await Task.Delay(100, timeout.Token);
                 view = (await manager.GetViewAsync(job.Id, Token))!;
@@ -439,11 +442,15 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.All(peers.Rows, seed =>
         {
             Assert.StartsWith("127.0.0.1:", seed.Id, StringComparison.Ordinal);
-            Assert.Equal((seed.Id, 1.0), (seed.Cells[0].Text, seed.Cells[2].Number));
+            Assert.Equal(seed.Id, seed.Cells[0].Text);
         });
         var tracker = Table(view, "trackers").Rows.Single();
         Assert.Equal(Swarm.Announce.ToString(), tracker.Cells[0].Text);
-        // The torrent's own facts, one of each kind its catalogs word
+
+        // The torrent's own facts once it's all here, one of each kind its catalogs word
+        await manager.SetJobLimitsAsync(job.Id, JobLimits.None, Token);
+        await UntilAsync(manager, job.Id, JobState.Seeding);
+        view = (await manager.GetViewAsync(job.Id, Token))!;
         var facts = Assert.IsType<FactsBlock>(Assert.Single(((GroupBlock)view.Blocks[2]).Blocks)).Facts.ToDictionary(fact => fact.Key);
         Assert.Equal(Swarm.InfoHash, facts["infoHash"].Text);
         Assert.Equal((64.0, 16.0 * 1024, 1.0), (facts["pieces"].Number, facts["pieceSize"].Number, facts["has"].Number));

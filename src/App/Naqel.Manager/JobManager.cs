@@ -1022,7 +1022,8 @@ public sealed class JobManager : IAsyncDisposable
                 _lock.Release();
             }
         }
-        catch (OperationCanceledException) when (finishing.IsCancellationRequested)
+        // Shutting down cancels finishing a moment after the saves see it, as CancelAsync tells linked sources later
+        catch (OperationCanceledException) when (finishing.IsCancellationRequested || _shutdown.IsCancellationRequested)
         {
             // Removed, or shutting down: a step that didn't finish runs again on the next start
         }
