@@ -12,6 +12,12 @@ public sealed class NaqelEngineOptions
     public IList<ISourceResolver> SourceResolvers { get; } = new List<ISourceResolver>();
 
     /// <summary>
+    /// Those of <see cref="SourceResolvers"/> whose links the engine shows before a job is added, with the files to
+    /// choose from: sites' and formats', as a protocol's resolver knows no more of a link than its address.
+    /// </summary>
+    public IList<ISourceResolver> ShownResolvers { get; } = new List<ISourceResolver>();
+
+    /// <summary>
     /// The resolvers that turn a job's destination into targets, in order.
     /// </summary>
     public IList<ITargetResolver> TargetResolvers { get; } = new List<ITargetResolver>();

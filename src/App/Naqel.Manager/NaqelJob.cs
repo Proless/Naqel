@@ -196,14 +196,23 @@ internal sealed class NaqelJob : IEngineJob
             var context = Context;
             var sources = Tracked(_engine.SourceResolvers);
             var targets = Tracked(_engine.TargetResolvers);
+            var chosen = LinkFiles.ChosenOf(_request.Settings);
             await foreach (var item in Resolve.SourcesAsync(_request.Reference, sources, context, cancellationToken: token).ConfigureAwait(false))
             {
+                if (chosen?.Contains(LinkFiles.IdOf(item)) == false)
+                {
+                    continue;
+                }
                 Use(item.Source);
                 // A single file needs its name before its target is known, such as to go into a folder of a storage; a
                 // resolver that didn't describe it, to save a request, leaves that to this one request
                 items.Add(item.Path.Length == 0 && item.Info?.Name is not { Length: > 0 }
                     ? new ResolvedSource(item.Source, item.Path, await item.Source.GetInfoAsync(token).ConfigureAwait(false))
                     : item);
+            }
+            if (items.Count == 0 && chosen != null)
+            {
+                throw new TransferException("None of the files chosen is there any more", TransferErrorKind.NotFound, side: TransferSide.Source);
             }
             var files = items.Select(item => done.TryGetValue(item.Path, out var finished)
                 ? new JobFile(item.Path, NameOf(item), finished.Length, finished.Length ?? 0, Done: true, finished.Location)

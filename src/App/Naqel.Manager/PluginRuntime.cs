@@ -116,7 +116,8 @@ public sealed class PluginRuntime
         // Its resolvers go first, so no job starts with them while the jobs that use it are counted
         _engine.SetResolvers(
             [.. _host.Current.SourceResolvers.Except(registrations.SourceResolvers), .. _ownSources],
-            [.. _host.Current.TargetResolvers.Except(registrations.TargetResolvers), .. _ownTargets]);
+            [.. _host.Current.TargetResolvers.Except(registrations.TargetResolvers), .. _ownTargets],
+            _host.Current.ShownResolvers.Except(registrations.SourceResolvers));
         var removed = new List<ITransferEngine>();
         try
         {
@@ -161,6 +162,6 @@ public sealed class PluginRuntime
     private void UseCurrentResolvers()
     {
         var current = _host.Current;
-        _engine.SetResolvers([.. current.SourceResolvers, .. _ownSources], [.. current.TargetResolvers, .. _ownTargets]);
+        _engine.SetResolvers([.. current.SourceResolvers, .. _ownSources], [.. current.TargetResolvers, .. _ownTargets], current.ShownResolvers);
     }
 }

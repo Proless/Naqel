@@ -69,12 +69,13 @@ watch([open, () => props.job?.id], () => (tab.value = 'overview'))
 watch(shownGroup, (group) => {
   if (!group && tab.value !== 'overview') tab.value = 'overview'
 })
-// Its own settings, in its engine's plugin's words, as its engine defines them (one it no longer does, as kept)
+// Its own settings, in its engine's plugin's words, as its engine defines them (one it no longer does, as kept), but for
+// the files chosen, which are those listed below
 const chosenSettings = computed(() => {
   const job = props.job
   if (!job) return []
   const engine = engines.all.find((each) => each.name === job.engine)
-  return Object.entries(job.settings).map(([key, value]) => {
+  return Object.entries(job.settings).filter(([key]) => key !== 'files').map(([key, value]) => {
     const definition = engine?.jobSettings.find((each) => each.key === key)
     if (!definition) return { key, title: key, value }
     const translated = translateSetting(definition, engine!.pluginId, 'jobSettings')

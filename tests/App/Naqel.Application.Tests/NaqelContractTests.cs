@@ -293,7 +293,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal((idle, "/page"), (again.Engine, again.View!.Title));
         Assert.Equal(["slow"], Assert.Single(Assert.IsType<FieldsBlock>(again.View.Blocks[0]).Fields).Choices);
 
-        // Naqel's own has nothing to say before a job runs
+        // Naqel's own has nothing to say of a location's file, which the UIs list themselves
         Assert.Equal(new InspectedLink("naqel", null), await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("location://downloads/file.iso")), Token));
 
         // What can't be looked at says why, as adding it does
@@ -304,6 +304,42 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal("jobs.noSuchEngine", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Engine = "nothing" }, Token)));
         Assert.Equal("settings.unknown", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Settings = new Dictionary<string, string> { ["speed"] = "1" } }, Token)));
         Assert.Empty(await naqel.Jobs.ListAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_sites_link_shows_its_files_and_its_job_moves_only_those_chosen()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        // One file: what it's called and how big it is, with nothing to choose
+        var one = (await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("greeting:world")), Token)).View!;
+        Assert.Equal(("world.txt", 0), (one.Title, one.Blocks.Count));
+        Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5), Assert.Single(one.Facts));
+
+        // A folder: its files as a tree, each chosen as something without a comma, whatever its name has
+        var everyone = new Uri("greeting:everyone");
+        var found = await naqel.Jobs.InspectAsync(new InspectLinkRequest(everyone), Token);
+        Assert.Equal(("naqel", "everyone"), (found.Engine, found.View!.Title));
+        Assert.Equal([EngineFact.NumberOf("size", "Size", FactKind.Bytes, 12), EngineFact.NumberOf("files", "Files", FactKind.Count, 2)], found.View.Facts);
+        var files = Assert.IsType<ItemsBlock>(Assert.Single(found.View.Blocks));
+        Assert.Equal("files", files.Key);
+        var folder = Assert.Single(files.Items);
+        Assert.Equal(["good, bye.txt", "hello.txt"], folder.Children.Select(file => file.Title));
+        Assert.All(folder.Children, file => Assert.DoesNotContain(',', file.Id));
+        Assert.Contains(Assert.Single(await naqel.Engines.ListAsync(Token), engine => engine.Name == "naqel").JobSettings, setting => setting is { Key: "files", Multiple: true });
+
+        AddJobRequest Choosing(string chosen) => new(everyone) { Destination = ToDownloads, Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["naqel"] = new Dictionary<string, string> { ["files"] = chosen } } };
+        var chosen = await naqel.Jobs.AddAsync(Choosing(folder.Children[0].Id), Token);
+        await CompletedAsync(naqel, chosen.Id);
+        Assert.Equal("everyone/good, bye.txt", Assert.Single((await naqel.Jobs.GetAsync(chosen.Id, Token)).Progress.Files).Path);
+        Assert.Equal(["good, bye.txt"], Directory.GetFiles(Path.Combine(Downloads, "everyone")).Select(Path.GetFileName));
+
+        // One whose files are all gone fails, saying so, rather than completing with nothing
+        var gone = await naqel.Jobs.AddAsync(Choosing("0123456789ab"), Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(gone.Id, Token).Result.State == JobState.Failed, "the job failed");
+        Assert.Equal(TransferErrorKind.NotFound, (await naqel.Jobs.GetAsync(gone.Id, Token)).Error!.Kind);
     }
 
     [Fact]

@@ -841,6 +841,25 @@
           }
         }
       }
+    },
+    "jobSettings": {
+      "files": {
+        "title": "Dateien"
+      }
+    },
+    "facts": {
+      "size": {
+        "title": "Größe"
+      },
+      "files": {
+        "title": "Dateien"
+      }
+    },
+    "notices": {
+      "tooManyFiles": {
+        "title": "Zu viele Dateien zum Auswählen",
+        "text": "Nach dem Hinzufügen werden alle heruntergeladen."
+      }
     }
   }
 }

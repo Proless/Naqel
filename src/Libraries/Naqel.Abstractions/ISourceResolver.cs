@@ -14,6 +14,9 @@ namespace Naqel;
 /// <c>gdrive:</c> or <c>dropbox:</c>.</item>
 /// <item>Yield a <see cref="ResolvedSource"/> for content to transfer and a <see cref="ResolvedReference"/> for a
 /// reference to resolve further, as they are found, so a large folder starts transferring before it's fully listed.</item>
+/// <item>A reference can be resolved only to show what it holds, such as in the Naqel app before a transfer is added,
+/// and again to transfer it: say what's known of each source, its name and length, and leave what costs something, such
+/// as using up a download, to the source.</item>
 /// <item>Fail with a <see cref="TransferException"/> whose <see cref="TransferException.Kind"/> says why, such as
 /// <see cref="TransferErrorKind.NotFound"/> or <see cref="TransferErrorKind.Unauthorized"/>.</item>
 /// <item>Choices for one resolution, such as a quality or an account, come in <c>context</c>: read your own options

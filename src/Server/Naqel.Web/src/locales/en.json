@@ -841,6 +841,25 @@
           }
         }
       }
+    },
+    "jobSettings": {
+      "files": {
+        "title": "Files"
+      }
+    },
+    "facts": {
+      "size": {
+        "title": "Size"
+      },
+      "files": {
+        "title": "Files"
+      }
+    },
+    "notices": {
+      "tooManyFiles": {
+        "title": "Too many files to choose from",
+        "text": "Added, it downloads all of them."
+      }
     }
   }
 }

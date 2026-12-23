@@ -245,6 +245,7 @@ public sealed class IdleJob : IEngineJob
 /// <summary>
 /// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
 /// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, and
+/// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>,
 /// <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
 /// greeter's name to its words, and its signature.
 /// </summary>
@@ -258,6 +259,14 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         if (reference.AbsolutePath == "forever")
         {
             yield return new ResolvedSource(StreamSource.From(new EndlessStream(), "forever.txt"), "", new SourceInfo { Name = "forever.txt" });
+            yield break;
+        }
+        if (reference.AbsolutePath == "everyone")
+        {
+            foreach (var (file, words) in new[] { ("hello.txt", "Hello"), ("good, bye.txt", "Goodbye") })
+            {
+                yield return new ResolvedSource(StreamSource.From(new MemoryStream(Encoding.UTF8.GetBytes(words)), file, words.Length), $"everyone/{file}", new SourceInfo { Name = file, Length = words.Length });
+            }
             yield break;
         }
         var text = reference.AbsolutePath == "localized"
