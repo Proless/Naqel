@@ -172,48 +172,52 @@ internal sealed class Swarm : IAsyncDisposable
         _stopping.Dispose();
     }
 
-    // Every announce learns of the seed, while it seeds, and the others that announced, in the compact form: four bytes
-    // of address, two of port
     private async Task AnswerAsync()
     {
         while (!_stopping.IsCancellationRequested)
         {
-            HttpListenerContext context;
             try
             {
-                context = await _tracker.GetContextAsync();
+                await AnswerAsync(await _tracker.GetContextAsync());
             }
-            catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+            // Stopping ends the wait for a request, and an answer on its way
+            catch (Exception ex) when (_stopping.IsCancellationRequested && ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
             {
                 return;
             }
-            if (context.Request.Url?.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal) == true)
-            {
-                var torrent = await File.ReadAllBytesAsync(TorrentFile);
-                context.Response.ContentType = "application/x-bittorrent";
-                context.Response.ContentLength64 = torrent.Length;
-                await context.Response.OutputStream.WriteAsync(torrent);
-                context.Response.Close();
-                continue;
-            }
-            if (int.TryParse(context.Request.QueryString["port"], out var port))
-            {
-                if (context.Request.QueryString["event"] == "stopped")
-                {
-                    _announced.TryRemove(port, out _);
-                }
-                else
-                {
-                    _announced[port] = true;
-                }
-            }
-            var ports = _announced.Keys.Where(known => known != _seedPort).Concat(_seeding ? [_seedPort] : []).ToList();
-            var peers = ports.SelectMany(known => new byte[] { 127, 0, 0, 1, (byte)(known >> 8), (byte)known }).ToArray();
-            var answer = Concat(Encoding.ASCII.GetBytes($"d8:intervali5e5:peers{peers.Length}:"), peers, "e"u8.ToArray());
-            context.Response.ContentType = "text/plain";
-            await context.Response.OutputStream.WriteAsync(answer);
-            context.Response.Close();
         }
+    }
+
+    // Every announce learns of the seed, while it seeds, and the others that announced, in the compact form: four bytes
+    // of address, two of port
+    private async Task AnswerAsync(HttpListenerContext context)
+    {
+        if (context.Request.Url?.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal) == true)
+        {
+            var torrent = await File.ReadAllBytesAsync(TorrentFile);
+            context.Response.ContentType = "application/x-bittorrent";
+            context.Response.ContentLength64 = torrent.Length;
+            await context.Response.OutputStream.WriteAsync(torrent);
+            context.Response.Close();
+            return;
+        }
+        if (int.TryParse(context.Request.QueryString["port"], out var port))
+        {
+            if (context.Request.QueryString["event"] == "stopped")
+            {
+                _announced.TryRemove(port, out _);
+            }
+            else
+            {
+                _announced[port] = true;
+            }
+        }
+        var ports = _announced.Keys.Where(known => known != _seedPort).Concat(_seeding ? [_seedPort] : []).ToList();
+        var peers = ports.SelectMany(known => new byte[] { 127, 0, 0, 1, (byte)(known >> 8), (byte)known }).ToArray();
+        var answer = Concat(Encoding.ASCII.GetBytes($"d8:intervali5e5:peers{peers.Length}:"), peers, "e"u8.ToArray());
+        context.Response.ContentType = "text/plain";
+        await context.Response.OutputStream.WriteAsync(answer);
+        context.Response.Close();
     }
 
     // A single-file torrent, its dictionaries' keys in order as bencoding wants them
