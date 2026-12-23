@@ -394,25 +394,78 @@ test('the engine chosen in its segment looks at every link again, and is the one
   await expect(engine.getByRole('tab', { name: 'Automatic' })).toHaveAttribute('aria-selected', 'true')
   await expect(dialog).toContainText('Each link goes to the engine for what it links to.')
   await expect.poll(() => inspected.length).toBe(1)
-  await expect(dialog.locator('[data-link]')).toHaveCount(0)
+  await expect(dialog.locator('[data-link]')).toContainText('This looks like a web page.')
   await engine.getByRole('tab', { name: 'BitTorrent' }).click()
   await expect(dialog).toContainText("It takes only the links it knows; the others aren't added, saying why.")
   // yt-dlp takes a page of any site, and finds its video
   await engine.getByRole('tab', { name: 'yt-dlp' }).click()
-  await expect(dialog).toContainText("It takes every link, also pages of sites it doesn't list.")
+  await expect(dialog).toContainText("It takes every link, also pages of sites it doesn't know.")
   await expect(dialog.locator('[data-link]')).toContainText('Me at the zoo')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-engine.png` })
 
   // Back on Automatic, what was found and chosen for yt-dlp is gone, and nothing of it is sent
   await engine.getByRole('tab', { name: 'Automatic' }).click()
-  await expect(dialog.locator('[data-link]')).toHaveCount(0)
+  await expect(dialog.locator('[data-link]')).not.toContainText('Me at the zoo')
   await engine.getByRole('tab', { name: 'yt-dlp' }).click()
   await dialog.locator('[data-link]').getByRole('combobox', { name: 'Quality' }).click()
   await page.getByRole('option', { name: 'Audio only' }).click()
   await dialog.getByRole('button', { name: 'Add download' }).click()
   await expect(dialog).toHaveCount(0)
   expect(posted).toEqual([expect.objectContaining({ reference: link, engine: 'ytdlp', settings: { ytdlp: { quality: 'audio', audioFile: 'original', playlist: 'false' } } })])
+})
+
+test('a link that may be a web page can be looked at for videos, and is the page itself where there are none', async ({ page }) => {
+  const posted: { reference: string; engine?: string; settings?: unknown }[] = []
+  const inspected: Inspect[] = []
+  await page.route('**/api/v1/jobs', (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: jobs })
+    posted.push(route.request().postDataJSON())
+    return route.fulfill({ status: 201, json: video })
+  })
+  await page.route('**/api/v1/jobs/inspect', (route) => {
+    const asked = route.request().postDataJSON() as Inspect
+    inspected.push(asked)
+    if (asked.engine !== 'ytdlp') return route.fulfill({ json: { engine: 'naqel', view: null } })
+    return asked.reference.includes('plain')
+      ? route.fulfill({ status: 400, json: { code: 'UnsupportedLink', detail: 'Unsupported URL' } })
+      : route.fulfill({ json: { engine: 'ytdlp', view: inspectVideo(false) } })
+  })
+  const story = 'https://news.example.test/a-story'
+  const plain = 'https://plain.example.test/about.html'
+  const file = 'https://example.test/file.iso'
+  await page.goto('/transfers')
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  await dialog.getByRole('combobox', { name: 'Save to' }).click()
+  await page.getByRole('option', { name: /downloads/ }).click()
+  await dialog.getByLabel('Links').fill([story, plain, file].join('\n'))
+
+  // A card for each that may be a page, not for the file; nothing looks at them until it's asked to
+  const card = (link: string) => dialog.locator(`[data-link="${link}"]`)
+  await expect(card(story)).toContainText('This looks like a web page. Added as it is, only the page itself is saved.')
+  await expect(dialog.locator('[data-link]')).toHaveCount(2)
+  expect(inspected.every((asked) => asked.engine === undefined)).toBe(true)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-web-page.png` })
+
+  await card(story).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
+  await expect(card(story)).toContainText('Me at the zoo')
+  await card(plain).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
+  await expect(card(plain)).toContainText('yt-dlp found nothing there: Unsupported URL')
+  await expect(card(plain)).toContainText('Direct')
+  // The page itself after all, and the video again
+  await card(story).getByRole('button', { name: 'Download the page itself' }).click()
+  await expect(card(story)).toContainText('This looks like a web page.')
+  await card(story).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
+  await expect(card(story).getByRole('combobox', { name: 'Quality' })).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-web-page-found.png` })
+
+  await dialog.getByRole('button', { name: 'Add 3 downloads' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(posted.map(({ reference, engine }) => [reference, engine])).toEqual([[story, 'ytdlp'], [plain, undefined], [file, undefined]])
+  expect(posted[0]!.settings).toHaveProperty('ytdlp')
 })
 
 test("what an engine says about itself is on its plugin's row, and Direct, Naqel's own, says nothing", async ({ page }) => {

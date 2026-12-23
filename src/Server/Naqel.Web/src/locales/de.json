@@ -283,12 +283,16 @@
       "engine": "Engine",
       "automatic": "Automatisch",
       "automaticHelp": "Jeder Link geht an die Engine für das, worauf er verweist.",
-      "engineHelp": "Sie nimmt jeden Link, auch Seiten von Websites, die nicht in ihrer Liste stehen.",
+      "engineHelp": "Sie nimmt jeden Link, auch Seiten von Websites, die sie nicht kennt.",
       "asSetting": "Wie in den Einstellungen",
       "on": "Ein",
       "off": "Aus",
       "engineOwnLinks": "Sie nimmt nur die Links, die sie kennt; die anderen werden nicht hinzugefügt, mit dem Grund.",
       "inspecting": "Der Link wird geprüft …",
+      "mayBePage": "Das sieht nach einer Webseite aus. So hinzugefügt, wird nur die Seite selbst gespeichert.",
+      "lookWith": "Mit {engine} nach Videos suchen",
+      "foundNothing": "{engine} hat dort nichts gefunden: {reason}",
+      "pageItself": "Die Seite selbst herunterladen",
       "chooseSome": "Wählen Sie für {link} mindestens eines unter {what}."
     },
     "toolbar": {

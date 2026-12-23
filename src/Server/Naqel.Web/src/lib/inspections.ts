@@ -48,3 +48,20 @@ export function inspectionValues(drafts: readonly SettingDraft[], view?: PluginV
   })
   return Object.fromEntries([...fields, ...items])
 }
+
+// What the address of a web page ends in, where it ends in anything
+const pageExtensions = new Set(['htm', 'html', 'xhtml', 'shtml', 'php', 'asp', 'aspx', 'jsp', 'cfm'])
+
+/**
+ * Whether a link may be to a web page rather than to a file, from its address alone: one that ends in no file's extension,
+ * or in a page's. Nothing is asked of its site.
+ */
+export function mayBePage(link: string): boolean {
+  try {
+    const { protocol, pathname } = new URL(link)
+    const extension = /\.([a-z0-9]{1,8})$/i.exec(pathname.slice(pathname.lastIndexOf('/') + 1))?.[1]
+    return (protocol === 'http:' || protocol === 'https:') && (extension === undefined || pageExtensions.has(extension.toLowerCase()))
+  } catch {
+    return false
+  }
+}

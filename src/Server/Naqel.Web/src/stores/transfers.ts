@@ -47,10 +47,10 @@ export const useTransfers = defineStore('transfers', () => {
    * Adds each transfer, from what it reads to where it goes, as the options say, with its own settings where it has any;
    * says for each whether it was added, or why not.
    */
-  async function addEach(transfers: { reference: string; destination: string; settings?: EngineSettings }[], options: AddOptions = {}): Promise<({ reference: string } & Added)[]> {
+  async function addEach(transfers: { reference: string; destination: string; settings?: EngineSettings; engine?: string }[], options: AddOptions = {}): Promise<({ reference: string } & Added)[]> {
     const results: ({ reference: string } & Added)[] = []
-    for (const { reference, destination, settings } of transfers) {
-      results.push({ reference, ...(await addOne(reference, destination, settings, options)) })
+    for (const { reference, destination, settings, engine } of transfers) {
+      results.push({ reference, ...(await addOne(reference, destination, settings, engine ? { ...options, engine } : options)) })
     }
     return results
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inspectionDrafts, inspectionValues, itemsChoices, nothingChosen } from './inspections'
+import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen } from './inspections'
 import type { PluginView } from './views'
 import type { SettingDefinition } from './settings'
 
@@ -8,6 +8,14 @@ const setting = (key: string, kind: SettingDefinition['kind'], more: Partial<Set
 })
 const quality = (choices: string[], value: string | null = 'best') => setting('quality', 'Choice', { choices, default: value })
 const subtitles = setting('subtitles', 'Choice', { choices: ['de', 'en'], multiple: true, shownWhen: { key: 'quality', values: ['best'] } })
+
+describe('a link that may be to a web page', () => {
+  it("ends in no file's extension, or in a page's", () => {
+    const links = ['https://example.test/news/a-story', 'https://example.test', 'http://example.test/watch.php?v=1', 'https://example.test/Video.HTML#t=1', 'https://example.test/v1.2/story/']
+    expect(links.filter((link) => !mayBePage(link))).toEqual([])
+    expect(['https://example.test/file.iso', 'https://example.test/film.mp4?token=1', 'magnet:?xt=urn:btih:abc', 'location://downloads/story', 'not a link'].filter(mayBePage)).toEqual([])
+  })
+})
 
 describe("the form for a link's transfer", () => {
   it('sends what shows, and nothing that does not apply or is not chosen', () => {

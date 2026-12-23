@@ -11,9 +11,10 @@ import SettingField from '../settings/SettingField.vue'
 import PluginBlocks from '../views/PluginBlocks.vue'
 
 // A link in New as its engine sees it: what it is, such as a video's picture, title and length, and the engine's view of
-// it below, such as what to choose of it, its fields a line of chips; that it's being looked at, or why it couldn't be
-const props = defineProps<{ state: InspectedLinkState }>()
-const emit = defineEmits<{ look: [] }>()
+// it below, such as what to choose of it, its fields a line of chips; that it's being looked at, or why it couldn't be. One
+// that may be a web page no engine knows says so, with the engine that can look for videos on it (offer)
+const props = defineProps<{ state: InspectedLinkState; offer: string | null }>()
+const emit = defineEmits<{ look: []; ask: [engine: string | null] }>()
 const engines = useEngines()
 const { t } = useI18n()
 provideFieldLayout('chips')
@@ -55,6 +56,13 @@ function chooseItems(key: string, chosen: string[]): void {
       <div v-if="state.error" class="link-card__error">
         <p role="alert">{{ state.error }}</p>
         <AppButton kind="link" class="p-0" @click="emit('look')">{{ t('common.tryAgain') }}</AppButton>
+      </div>
+      <div v-if="offer" class="link-card__offer" data-testid="offer">
+        <p>{{ state.nothing ? t('transfers.adding.foundNothing', { engine: engines.titleOf(state.nothing.engine), reason: state.nothing.reason }) : t('transfers.adding.mayBePage') }}</p>
+        <AppButton v-if="!state.nothing" kind="link" icon="i-lucide-search" class="p-0" @click="emit('ask', offer)">{{ t('transfers.adding.lookWith', { engine: engines.titleOf(offer) }) }}</AppButton>
+      </div>
+      <div v-else-if="state.asked && view" class="link-card__offer">
+        <AppButton kind="link" class="p-0" @click="emit('ask', null)">{{ t('transfers.adding.pageItself') }}</AppButton>
       </div>
       <PluginBlocks v-if="view || fields.length > 0" :blocks="blocksOf(view)" :plugin-id="pluginId" :chosen="state.chosen" @choose="chooseItems">
         <template #fields>
@@ -128,6 +136,14 @@ function chooseItems(key: string, chosen: string[]): void {
 }
 .link-card__error {
   color: var(--color-danger);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.link-card__offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }

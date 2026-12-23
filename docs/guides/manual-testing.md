@@ -118,7 +118,10 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | In *Settings* › *Plugins* › *yt-dlp*, set *Quality* to *Ask each time*, and add another video | A question shows the video, its picture and how long it is, and asks which quality, with the video's heights, *Best* and *Audio only*, each with its size; *Download* downloads it. Declining it fails the transfer, saying no quality was chosen |
 | In *New*, paste a YouTube link to a video with several qualities and subtitles | After a moment, a card with its thumbnail, title, length and channel, engine *yt-dlp*, and *Quality* with only the heights it has, each with its size. *Audio only* offers *Save audio as* instead of *Save as* and *Subtitles*; *Pick the formats* lists its formats. Choose a height, *Save as* › *mkv* and two subtitles: the file has them, to turn on in a player, and the transfer's details show what was chosen |
 | Paste several links at once, a video's, a file's and a video's that's private or gone | A card for each video, the one that can't be read saying why with *Try again*, and none for the file. All of them can be added |
-| Paste a link to a page of a site not in *Domains*, such as a news article with a video, choose the engine *yt-dlp* and *Quality* › *Audio only* | The card shows only once *yt-dlp* is chosen. It saves the sound only; its details show *Quality: Audio only*. With *Automatic* the same link goes to *Direct*, which downloads the page; with *BitTorrent* it isn't added, saying BitTorrent doesn't take it |
+| Paste a link to a video on a less known site, such as [arte.tv](https://www.arte.tv/en/) or [media.ccc.de](https://media.ccc.de) | It goes to *yt-dlp* by itself |
+| Paste a link to a file in Google Drive or Dropbox | It doesn't; choosing the engine *yt-dlp*, or adding the domain to *More domains*, sends it there |
+| Paste a link to a web page with a video of a site yt-dlp doesn't know, such as a blog, and press *Look for videos with yt-dlp* on its card | The card becomes the video's, or says that nothing was found, and the page itself is downloaded |
+| Paste a link to a web page, choose the engine *yt-dlp* and *Quality* › *Audio only* | It saves the sound only; its details show *Quality: Audio only*. With *Automatic* the same link goes to *Direct*, which downloads the page; with *BitTorrent* it isn't added, saying BitTorrent doesn't take it |
 | Paste a link to a YouTube video in a short playlist (`https://www.youtube.com/watch?v=…&list=…`), and turn on *Whole playlist* on its card | The card becomes the playlist's, with how many videos it has. Every video downloads in one transfer, each listed in its details, into a folder of the playlist's name; removing it with its files deletes the folder |
 | On the playlist's card, leave some of its *Videos* out | Only those chosen download, into the playlist's folder |
 | Download a video into a WebDAV or SFTP location | It's saved there; downloading it again keeps both, as `name (1).ext` |
@@ -126,7 +129,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Download a playlist that has a private or deleted video | The others are saved as each finishes; then the transfer fails, saying how many of how many are missing and why. *Retry* asks only for those |
 | Set the overall speed limit while two videos download | Each goes on, after a moment, at half of it, and the one left at all of it |
 | Press *Update yt-dlp* in yt-dlp's settings | It says the version that's ready |
-| Add `not a domain` to *Domains* and save | It's refused, saying it isn't a domain |
+| Add `not a domain` to *Excluded domains* and save | It's refused, saying it isn't a domain |
 
 ### Files, locations and plugins (both)
 

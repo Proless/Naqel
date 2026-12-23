@@ -283,12 +283,16 @@
       "engine": "Engine",
       "automatic": "Automatic",
       "automaticHelp": "Each link goes to the engine for what it links to.",
-      "engineHelp": "It takes every link, also pages of sites it doesn't list.",
+      "engineHelp": "It takes every link, also pages of sites it doesn't know.",
       "asSetting": "As in the settings",
       "on": "On",
       "off": "Off",
       "engineOwnLinks": "It takes only the links it knows; the others aren't added, saying why.",
       "inspecting": "Looking at the link…",
+      "mayBePage": "This looks like a web page. Added as it is, only the page itself is saved.",
+      "lookWith": "Look for videos with {engine}",
+      "foundNothing": "{engine} found nothing there: {reason}",
+      "pageItself": "Download the page itself",
       "chooseSome": "Choose at least one in {what} for {link}."
     },
     "toolbar": {

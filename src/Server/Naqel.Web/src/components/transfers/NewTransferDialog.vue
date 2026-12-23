@@ -119,7 +119,7 @@ const problems = ref<{ link: string; error: string; code?: NaqelErrorCode }[]>([
 const parsed = computed(() => parseLinks(text.value))
 // Each link's engine looks at it as it's typed, and asks for its transfer with a form of its own, such as a video's
 // qualities; one it has nothing to say about, such as a file's, shows nothing
-const { shown: cards, look, settingsOf, unchosen } = useLinkInspections(
+const { shown: cards, look, offerOf, ask, askedOf, settingsOf, unchosen } = useLinkInspections(
   computed(() => parsed.value.links),
   computed(() => (engine.value === AUTOMATIC ? undefined : engine.value)),
   computed(() => open.value && tab.value === 'links'),
@@ -239,7 +239,7 @@ async function addLinks(): Promise<void> {
   try {
     const target = destination.value
     const results = await transfers.addEach(
-      parsed.value.links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link) })),
+      parsed.value.links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link), engine: askedOf(link) })),
       { writeMode: writeMode.value, engine: engine.value === AUTOMATIC ? undefined : engine.value },
     )
     const added = results.filter((result) => !result.error).length
@@ -361,7 +361,7 @@ async function addFiles(): Promise<void> {
           </div>
         </div>
         <template v-if="tab === 'links'">
-          <LinkCard v-for="state in cards" :key="state.link" :state="state" @look="look(state.link)" />
+          <LinkCard v-for="state in cards" :key="state.link" :state="state" :offer="offerOf(state)" @look="look(state.link)" @ask="ask(state.link, $event)" />
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>
