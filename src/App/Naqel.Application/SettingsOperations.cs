@@ -14,13 +14,13 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             throw Errors.Invalid("settings.maxActiveJobs");
         }
+        if (settings.MaxActiveJobsPerHost < 0 || settings.MaxBytesPerSecond < 0)
+        {
+            throw Errors.Invalid("settings.negativeLimit");
+        }
         if (settings.ConnectionsPerJob <= 0)
         {
             throw Errors.Invalid("settings.connections");
-        }
-        if (settings.MaxBytesPerSecond < 0)
-        {
-            throw Errors.Invalid("settings.negativeLimit");
         }
         if (settings.DefaultDestination is { } destination)
         {
@@ -63,6 +63,10 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         if (settings.MaxActiveJobs != before.MaxActiveJobs)
         {
             await app.Manager.SetMaxActiveJobsAsync(settings.MaxActiveJobs, cancellationToken).ConfigureAwait(false);
+        }
+        if (settings.MaxActiveJobsPerHost != before.MaxActiveJobsPerHost)
+        {
+            await app.Manager.SetMaxActiveJobsPerHostAsync(settings.MaxActiveJobsPerHost, cancellationToken).ConfigureAwait(false);
         }
         if (settings.MaxBytesPerSecond != before.MaxBytesPerSecond)
         {

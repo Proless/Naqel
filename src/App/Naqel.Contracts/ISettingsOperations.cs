@@ -28,6 +28,13 @@ public sealed record NaqelSettings
     /// <summary>How many jobs may transfer at once.</summary>
     public int MaxActiveJobs { get; init; } = 3;
 
+    /// <summary>
+    /// How many jobs may transfer at once from one site, or 0 for no limit but <see cref="MaxActiveJobs"/>, for sites
+    /// that let only so many run at once; the others wait, while jobs from other sites go on. A site's plugin can have a
+    /// limit of its own.
+    /// </summary>
+    public int MaxActiveJobsPerHost { get; init; }
+
     /// <summary>How many connections a new job uses at most, unless it says otherwise.</summary>
     public int ConnectionsPerJob { get; init; } = 4;
 

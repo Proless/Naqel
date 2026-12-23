@@ -56,6 +56,13 @@ public interface ITransferEngine : IAsyncDisposable
     bool CanHandle(Uri reference);
 
     /// <summary>
+    /// Where a job for <paramref name="reference"/> gets its content from, for how many run at once from there, or
+    /// <c>null</c> for the host in the link, as unless an engine says otherwise. Asked whenever a queued job may start, so
+    /// it's quick, without a request.
+    /// </summary>
+    JobHost? HostOf(Uri reference) => null;
+
+    /// <summary>
     /// Looks at a link before a job is added for it, with whatever the engine needs for that, such as a request to its
     /// site, and shows what's there and how a job for it can download it, such as the qualities a video has or a
     /// torrent's files to choose from. The UIs ask as links are typed, show the view on the link's card, and add the job

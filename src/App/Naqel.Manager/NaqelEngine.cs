@@ -107,6 +107,10 @@ public sealed class NaqelEngine : ITransferEngine
     public bool CanHandle(Uri reference) => reference != null && SourceResolvers.Any(resolver => resolver.CanResolve(reference));
 
     /// <inheritdoc />
+    public JobHost? HostOf(Uri reference) =>
+        (Array.Find(_sources, resolver => resolver.CanResolve(reference)) as ISiteHost)?.HostOf(reference);
+
+    /// <inheritdoc />
     /// <remarks>
     /// A site's link shows what resolving it says, a file's name and size or a folder's files, and asks nothing more of
     /// the files themselves. There's no job yet, so its resolver has no <see cref="JobContext"/> to ask the user through.

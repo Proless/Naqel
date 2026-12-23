@@ -343,6 +343,25 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_sites_plugin_says_how_many_jobs_run_at_once_from_it_and_others_pass_those_that_wait()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var forever = new AddJobRequest(new Uri("greeting:forever")) { Destination = ToDownloads };
+
+        var running = await naqel.Jobs.AddAsync(forever, Token);
+        var waiting = await naqel.Jobs.AddAsync(forever, Token);
+        var other = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
+
+        await CompletedAsync(naqel, other.Id);
+        Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(waiting.Id, Token)).State);
+        await naqel.Jobs.PauseAsync(running.Id, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(waiting.Id, Token).Result.State == JobState.Transferring, "the next one runs");
+        await naqel.Jobs.PauseAsync(waiting.Id, Token);
+    }
+
+    [Fact]
     public async Task A_job_asked_to_come_back_later_waits_saying_until_when_and_why_and_resuming_tries_it_at_once()
     {
         InstallTestPlugin();
@@ -518,6 +537,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var missing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.RemoveAsync("nowhere", Token));
         var invalid = await Assert.ThrowsAsync<NaqelException>(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 0 }, Token));
 
+        Assert.Equal("settings.negativeLimit", await KeyOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobsPerHost = -1 }, Token)));
+
         // The same in-process and through the server's API, with the English for anyone without the catalog
         Assert.Equal((NaqelErrorCode.NotFound, "locations.notFound", "nowhere"), (missing.Code, missing.Key, missing.Arguments["name"]));
         Assert.Equal("Location nowhere doesn't exist", missing.Message);
@@ -555,6 +576,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var settings = new NaqelSettings
         {
             MaxActiveJobs = 5,
+            MaxActiveJobsPerHost = 2,
             MaxBytesPerSecond = 1_000_000,
             DefaultDestination = ToDownloads,
             PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],

@@ -637,6 +637,8 @@
       "title": "Übertragungen",
       "loading": "Einstellungen werden geladen",
       "atOnce": "Gleichzeitige Übertragungen",
+      "perSite": "Gleichzeitige Übertragungen pro Website",
+      "perSiteDescription": "Für Websites, die nur wenige gleichzeitig erlauben. Die übrigen warten, während Übertragungen von anderen Websites weiterlaufen.",
       "connections": "Verbindungen pro Übertragung",
       "speedLimit": "Geschwindigkeitsbegrenzung (KB/s)",
       "none": "Unbegrenzt",
@@ -650,7 +652,7 @@
       "save": "Speichern",
       "saved": "Einstellungen gespeichert",
       "atLeastOne": "Geben Sie mindestens 1 ein.",
-      "wholeKBs": "Geben Sie eine ganze Zahl ein, oder lassen Sie das Feld für unbegrenzt leer."
+      "wholeNumber": "Geben Sie eine ganze Zahl ein, oder lassen Sie das Feld für unbegrenzt leer."
     },
     "plugins": {
       "title": "Plugins"

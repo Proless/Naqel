@@ -107,6 +107,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | subtitles | A video's text in a language, put into its file. | captions, subs | `subtitles` | الترجمة | Untertitel | |
 | look at (a link) | What an engine does with a link in *New*, before its transfer is added, to show what's there and what it can download. | inspect, probe, query, scan | `InspectAsync`, `PluginView` | يفحص | prüfen | |
 | domain | A site's address without `https://` or a path, such as youtube.com; its subdomains go with it. | host, site, URL | `sites` | نطاق | Domain | |
+| site | Where a link's content comes from on the web, by its host, such as files.example.com, or as its plugin says; the settings limit how many transfers run at once from one. | host, server, provider | `JobHost` | موقع ويب | Website | Arabic says *موقع ويب*, as *موقع* alone is a location. |
 | Automatic | In *New*, each link going to the engine for it, rather than one chosen. | default, auto | | تلقائي | Automatisch | |
 
 ## Accounts and access

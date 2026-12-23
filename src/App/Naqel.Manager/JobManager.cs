@@ -14,6 +14,8 @@ namespace Naqel.Manager;
 /// <item>Call <see cref="StartAsync"/> once before anything else; it starts the engines and brings back the jobs
 /// the store kept. Jobs that were transferring wait in the queue again; paused, failed and completed jobs stay so.</item>
 /// <item>Commands such as adding or pausing a job run one at a time, in the order they're called.</item>
+/// <item>Only so many jobs run at once from one host, where the settings or a site's plugin say so
+/// (<see cref="JobHost"/>); jobs from other hosts pass those that wait for it.</item>
 /// <item>A job that's asked to come back later (<see cref="JobError.RetryDelay"/>, from <see cref="ShortestWait"/> on)
 /// waits in the queue without holding a place, and is then tried again, but not for longer than
 /// <see cref="LongestWait"/> without moving anything.</item>
@@ -58,6 +60,7 @@ public sealed class JobManager : IAsyncDisposable
     // Completed jobs whose finished files may continue with another engine, in the order they completed (HandOver)
     private ObserverQueue? _handOver;
     private int _maxActiveJobs;
+    private int _maxActiveJobsPerHost;
     private bool _started;
     private bool _disposed;
 
@@ -84,6 +87,7 @@ public sealed class JobManager : IAsyncDisposable
         _engines = [.. options.Engines];
         _completionSteps = [.. options.CompletionSteps];
         _maxActiveJobs = options.MaxActiveJobs;
+        _maxActiveJobsPerHost = options.MaxActiveJobsPerHost;
         _interactions = new Interactions(options.TimeProvider, jobId => _reports.Writer.TryWrite(new AttentionChange(jobId)));
         _waits = _time.CreateTimer(_ => _reports.Writer.TryWrite(new WaitOver()), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _accounts = new Accounts(options.Secrets, _interactions);
@@ -128,6 +132,11 @@ public sealed class JobManager : IAsyncDisposable
     /// How many jobs may transfer at once.
     /// </summary>
     public int MaxActiveJobs => Volatile.Read(ref _maxActiveJobs);
+
+    /// <summary>
+    /// How many jobs may transfer at once from one host, 0 for no limit.
+    /// </summary>
+    public int MaxActiveJobsPerHost => Volatile.Read(ref _maxActiveJobsPerHost);
 
     /// <summary>
     /// The storage locations jobs save to and read from; they can be added and removed at any time.
@@ -470,14 +479,29 @@ public sealed class JobManager : IAsyncDisposable
     /// <summary>
     /// Changes how many jobs may transfer at once. More start queued jobs at once; fewer let running jobs finish.
     /// </summary>
-    public async Task SetMaxActiveJobsAsync(int maxActiveJobs, CancellationToken cancellationToken = default)
+    public Task SetMaxActiveJobsAsync(int maxActiveJobs, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxActiveJobs);
+        return SetMaximumAsync(() => Volatile.Write(ref _maxActiveJobs, maxActiveJobs), cancellationToken);
+    }
+
+    /// <summary>
+    /// Changes how many jobs may transfer at once from one host, 0 for no limit, as
+    /// <see cref="SetMaxActiveJobsAsync"/> does for all of them.
+    /// </summary>
+    public Task SetMaxActiveJobsPerHostAsync(int maxActiveJobsPerHost, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxActiveJobsPerHost);
+        return SetMaximumAsync(() => Volatile.Write(ref _maxActiveJobsPerHost, maxActiveJobsPerHost), cancellationToken);
+    }
+
+    private async Task SetMaximumAsync(Action set, CancellationToken cancellationToken)
+    {
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             ThrowIfNotRunning();
-            Volatile.Write(ref _maxActiveJobs, maxActiveJobs);
+            set();
             await ScheduleAsync().ConfigureAwait(false);
         }
         finally
@@ -795,22 +819,34 @@ public sealed class JobManager : IAsyncDisposable
         return true;
     }
 
-    // Starts queued jobs, in the order they were added, while fewer than allowed transfer; those that wait for a time
-    // are passed over until it comes
+    // Starts queued jobs, in the order they were added, while fewer than allowed transfer; those that wait for a time,
+    // or for another from their host to end, are passed over until then
     private async Task ScheduleAsync()
     {
         var now = Now;
         var active = _jobs.Count(job => IsActive(job.Info.State));
+        Dictionary<string, int>? activeByHost = null;
         foreach (var job in _jobs.Where(job => job.Info.State == JobState.Queued && !(job.Info.WaitsUntil > now)).ToList())
         {
             if (active >= MaxActiveJobs || _shutdown.IsCancellationRequested)
             {
                 break;
             }
+            activeByHost ??= _jobs.Where(running => IsActive(running.Info.State)).Select(running => HostOf(running)?.Name).OfType<string>()
+                .CountBy(name => name, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+            var host = HostOf(job);
+            if (host != null && (host.MaxActiveJobs ?? MaxActiveJobsPerHost) is > 0 and var most && activeByHost.GetValueOrDefault(host.Name) >= most)
+            {
+                continue;
+            }
             await StartJobAsync(job).ConfigureAwait(false);
             if (IsActive(job.Info.State))
             {
                 active++;
+                if (host != null)
+                {
+                    activeByHost[host.Name] = activeByHost.GetValueOrDefault(host.Name) + 1;
+                }
             }
         }
         if (!_shutdown.IsCancellationRequested)
@@ -819,6 +855,31 @@ public sealed class JobManager : IAsyncDisposable
             // Rounded up, as a timer that goes off a moment early would find the job still waiting
             _waits.Change(next is { } until ? until - now + TimeSpan.FromMilliseconds(1) : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
+    }
+
+    // Where a job's content comes from, as its engine says, or else the host in its link; none for this side's own files
+    // and a link without one, such as a magnet link
+    private static JobHost? HostOf(ManagedJob job)
+    {
+        var reference = job.Info.Reference;
+        try
+        {
+            if (job.Engine?.HostOf(reference) is { Name.Length: > 0 } host)
+            {
+                return host;
+            }
+        }
+#pragma warning disable CA1031 // A plugin that can't say mustn't stop the queue
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            // The link's own, then
+        }
+        if (!reference.IsAbsoluteUri || reference.IsFile || reference.Scheme == StorageLocations.Scheme || reference.IdnHost is not { Length: > 0 } name)
+        {
+            return null;
+        }
+        return new JobHost(name.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? name[4..] : name);
     }
 
     private async Task StartJobAsync(ManagedJob job)

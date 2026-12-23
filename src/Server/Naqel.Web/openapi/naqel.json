@@ -2637,6 +2637,11 @@
             "description": "How many jobs may transfer at once.",
             "format": "int32"
           },
+          "maxActiveJobsPerHost": {
+            "type": "integer",
+            "description": "How many jobs may transfer at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveJobs, for sites\nthat let only so many run at once; the others wait, while jobs from other sites go on. A site's plugin can have a\nlimit of its own.",
+            "format": "int32"
+          },
           "connectionsPerJob": {
             "type": "integer",
             "description": "How many connections a new job uses at most, unless it says otherwise.",

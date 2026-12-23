@@ -244,13 +244,15 @@ public sealed class IdleJob : IEngineJob
 
 /// <summary>
 /// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
-/// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, and
+/// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, one at once, and
 /// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>,
 /// <c>greeting:later</c> to one that asks to come back in an hour, <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
 /// greeter's name to its words, and its signature.
 /// </summary>
-public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer) : ISourceResolver
+public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer) : ISourceResolver, ISiteHost
 {
+    public JobHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new JobHost("forever") { MaxActiveJobs = 1 } : null;
+
     public bool CanResolve(Uri reference) => reference.Scheme == "greeting";
 
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)

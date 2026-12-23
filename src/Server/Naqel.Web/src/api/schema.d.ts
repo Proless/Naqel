@@ -1326,6 +1326,13 @@ export interface components {
             maxActiveJobs?: number;
             /**
              * Format: int32
+             * @description How many jobs may transfer at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveJobs, for sites
+             *     that let only so many run at once; the others wait, while jobs from other sites go on. A site's plugin can have a
+             *     limit of its own.
+             */
+            maxActiveJobsPerHost?: number;
+            /**
+             * Format: int32
              * @description How many connections a new job uses at most, unless it says otherwise.
              */
             connectionsPerJob?: number;

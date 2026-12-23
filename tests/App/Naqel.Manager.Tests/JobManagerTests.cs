@@ -464,6 +464,69 @@ public sealed class JobManagerTests : IAsyncDisposable
 
     #endregion
 
+    #region Jobs from one host
+
+    private static List<int> RunningOf(JobManager manager) =>
+        [.. manager.Jobs.Select((job, index) => (job, index)).Where(entry => entry.job.State != JobState.Queued).Select(entry => entry.index)];
+
+    [Fact]
+    public async Task Only_so_many_jobs_run_at_once_from_one_host_while_those_from_others_pass_them()
+    {
+        var engine = new FakeEngine();
+        var options = Options(engine);
+        options.MaxActiveJobs = 3;
+        options.MaxActiveJobsPerHost = 1;
+        var manager = await StartAsync(options);
+
+        // The same host however it's written, and jobs without one, which have nothing in common
+        var jobs = new List<JobInfo>();
+        foreach (var link in new[] { "fake://a.test/1", "fake://www.A.test/2", "fake://b.test/1", "fake:none", "fake:other", "fake://c.test/1", "fake://c.test/2" })
+        {
+            jobs.Add(await manager.AddAsync(new Uri(link), Destination, cancellationToken: Token));
+        }
+        Assert.Equal([0, 2, 3], RunningOf(manager));
+
+        // The next one that may starts, not the next in line
+        engine.Job(jobs[2].Id).Complete();
+        await StateAsync(manager, jobs[4].Id, JobState.Preparing);
+        Assert.Equal(JobState.Queued, manager.Find(jobs[1].Id)!.State);
+        engine.Job(jobs[0].Id).Complete();
+        await StateAsync(manager, jobs[1].Id, JobState.Preparing);
+
+        // Of two that could start at once, only one may
+        await manager.SetMaxActiveJobsAsync(10, Token);
+        Assert.Equal((JobState.Preparing, JobState.Queued), (manager.Find(jobs[5].Id)!.State, manager.Find(jobs[6].Id)!.State));
+
+        // Without the limit, only the number of all of them counts
+        await manager.SetMaxActiveJobsPerHostAsync(0, Token);
+        Assert.Equal(JobState.Preparing, manager.Find(jobs[6].Id)!.State);
+        Assert.Equal(0, manager.MaxActiveJobsPerHost);
+    }
+
+    [Fact]
+    public async Task An_engine_says_where_its_jobs_come_from_and_how_many_run_from_there()
+    {
+        // A service that fetches a file host's files, which lets two run at once; one it can't say anything of is the link's
+        var engine = new FakeEngine
+        {
+            Hosts = reference => reference.Host == "broken.test" ? throw new InvalidOperationException("No idea")
+                : reference.Host.StartsWith("hoster", StringComparison.Ordinal) ? new JobHost("service.test") { MaxActiveJobs = 2 } : null
+        };
+        var options = Options(engine);
+        options.MaxActiveJobs = 10;
+        options.MaxActiveJobsPerHost = 1;
+        var manager = await StartAsync(options);
+
+        foreach (var link in new[] { "fake://hoster1.test/1", "fake://hoster2.test/1", "fake://hoster1.test/2", "fake://broken.test/1", "fake://broken.test/2", "fake://else.test/1" })
+        {
+            await manager.AddAsync(new Uri(link), Destination, cancellationToken: Token);
+        }
+
+        Assert.Equal([0, 1, 3, 5], RunningOf(manager));
+    }
+
+    #endregion
+
     #region Waiting to be tried again
 
     private static readonly TimeSpan TenMinutes = TimeSpan.FromMinutes(10);

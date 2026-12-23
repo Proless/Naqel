@@ -637,6 +637,8 @@
       "title": "Transfers",
       "loading": "Loading settings",
       "atOnce": "Simultaneous transfers",
+      "perSite": "Simultaneous transfers per site",
+      "perSiteDescription": "For sites that allow only a few at once. The others wait, while transfers from other sites go on.",
       "connections": "Connections per transfer",
       "speedLimit": "Speed limit (KB/s)",
       "none": "Unlimited",
@@ -650,7 +652,7 @@
       "save": "Save",
       "saved": "Settings saved",
       "atLeastOne": "Enter at least 1.",
-      "wholeKBs": "Enter a whole number, or leave empty for unlimited."
+      "wholeNumber": "Enter a whole number, or leave empty for unlimited."
     },
     "plugins": {
       "title": "Plugins"

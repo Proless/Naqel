@@ -3,6 +3,7 @@ import { transferErrors, transferFields, same, sourceErrors, sourceNameFor, sour
 
 const settings: NaqelSettings = {
   maxActiveJobs: 3,
+  maxActiveJobsPerHost: 0,
   connectionsPerJob: 4,
   maxBytesPerSecond: 0,
   defaultDestination: null,
@@ -26,8 +27,9 @@ describe("Naqel's settings", () => {
   it('need at least one download and one connection, and a limit that is a whole number', () => {
     const fields = transferFields(settings)
     expect(transferErrors(fields)).toEqual({})
-    expect(transferErrors({ ...fields, maxActiveJobs: 0, connectionsPerJob: null, speedLimit: -1 })).toEqual({
+    expect(transferErrors({ ...fields, maxActiveJobs: 0, connectionsPerJob: null, maxActiveJobsPerHost: 1.5, speedLimit: -1 })).toEqual({
       maxActiveJobs: 'Enter at least 1.',
+      maxActiveJobsPerHost: 'Enter a whole number, or leave empty for unlimited.',
       connectionsPerJob: 'Enter at least 1.',
       speedLimit: 'Enter a whole number, or leave empty for unlimited.',
     })
@@ -35,10 +37,11 @@ describe("Naqel's settings", () => {
   })
 
   it('send the fields with the rest kept as it was', () => {
-    const fields = { maxActiveJobs: 5, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, handOverToEngines: false }
+    const fields = { maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, handOverToEngines: false }
     expect(withTransfers(settings, fields)).toEqual({
       ...settings,
       maxActiveJobs: 5,
+      maxActiveJobsPerHost: 2,
       connectionsPerJob: 8,
       maxBytesPerSecond: 500_000,
       defaultDestination: 'location://films/',
@@ -46,6 +49,8 @@ describe("Naqel's settings", () => {
       handOverToEngines: false,
     })
     expect(withTransfers(settings, { ...fields, speedLimit: null }).maxBytesPerSecond).toBe(0)
+    expect(withTransfers(settings, { ...fields, maxActiveJobsPerHost: null }).maxActiveJobsPerHost).toBe(0)
+    expect(transferFields(settings).maxActiveJobsPerHost).toBeNull()
     expect(same(transferFields(withTransfers(settings, fields)), fields)).toBe(true)
   })
 
