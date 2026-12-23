@@ -486,3 +486,7 @@ Naqel.Plugins.InteractionAnswer.Values.get -> System.Collections.Generic.IReadOn
 Naqel.Plugins.InteractionRequest.Answers.get -> System.Collections.Generic.IEnumerable<Naqel.Plugins.ViewAction!>!
 Naqel.Plugins.ViewAction.Url.get -> System.Uri?
 Naqel.Plugins.ViewAction.Url.init -> void
+Naqel.Plugins.JobError.RetryDelay.init -> void
+Naqel.Plugins.JobError.RetryDelay.get -> System.TimeSpan?
+Naqel.Plugins.JobInfo.WaitsUntil.get -> System.DateTimeOffset?
+Naqel.Plugins.JobInfo.WaitsUntil.init -> void

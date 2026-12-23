@@ -14,6 +14,8 @@ import {
   sourceOf,
   stateText,
   stateTone,
+  statusText,
+  waitsUntil,
 } from './format'
 
 // Numbers follow the user's language: 1.5 in English, 1,5 in German
@@ -105,6 +107,13 @@ describe('formats', () => {
     expect(stateTone('NeedsAttention')).toBe('warning')
     expect(stateTone('Queued')).toBe('neutral')
     expect(stateTone('Paused')).toBe('neutral')
+  })
+
+  it('says that a queued job asked to come back later waits, and until when', () => {
+    expect(statusText({ state: 'Queued', waitsUntil: null })).toBe('Queued')
+    expect(waitsUntil({ waitsUntil: null })).toBeNull()
+    expect(statusText({ state: 'Queued', waitsUntil: '2026-01-02T03:04:05+00:00' })).toBe('Waiting')
+    expect(waitsUntil({ waitsUntil: '2026-01-02T03:04:05+00:00' })).toEqual(new Date(Date.UTC(2026, 0, 2, 3, 4, 5)))
   })
 
   it('splits a share into its number and its percent sign, in the language\'s order', () => {

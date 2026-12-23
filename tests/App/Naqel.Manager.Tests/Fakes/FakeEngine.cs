@@ -143,8 +143,9 @@ public sealed class FakeJob(FakeEngine engine, JobRequest request, string id) : 
         Files = [new JobFile("", name, 1_000, 1_000, Done: true, Location: "/downloads/" + name)]
     });
 
-    public void Fail(TransferErrorKind kind = TransferErrorKind.Network) =>
-        Report(_snapshot with { State = JobState.Failed, Error = new JobError(kind, "It broke", IsTransient: true) });
+    /// <summary>Fails, asked to come back after <paramref name="retryDelay"/>, if any.</summary>
+    public void Fail(TransferErrorKind kind = TransferErrorKind.Network, TimeSpan? retryDelay = null) =>
+        Report(_snapshot with { State = JobState.Failed, Error = new JobError(kind, "It broke", IsTransient: true) { RetryDelay = retryDelay } });
 
     /// <summary>When set, pausing waits for it before it reports, as an engine does that stops a run first.</summary>
     public Task? PauseGate { get; set; }

@@ -520,6 +520,7 @@ internal sealed class PartRunner
     private bool CanRetry(TransferException error, bool checkRepeatable)
     {
         return error.IsTransient &&
+               !(error.RetryDelay > _options.Retry.MaxRequestedDelay) &&
                error.Kind != TransferErrorKind.SourceChanged &&
                (!checkRepeatable || _state.Info?.IsRepeatable != false);
     }

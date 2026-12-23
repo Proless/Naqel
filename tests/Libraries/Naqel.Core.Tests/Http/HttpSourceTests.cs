@@ -394,6 +394,27 @@ public sealed class HttpSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_transfer_asked_to_wait_longer_than_it_may_fails_at_once_saying_how_long()
+    {
+        var server = new FakeHttpServer();
+        var asked = 0;
+        server.Intercept = _ =>
+        {
+            asked++;
+            var limited = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            limited.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(1));
+            return limited;
+        };
+        var retry = new RetryPolicy { MaxRetries = 3, InitialDelay = TimeSpan.Zero, MaxRequestedDelay = TimeSpan.FromSeconds(30) };
+
+        var ex = await Assert.ThrowsAsync<TransferFailedException>(() => RunAsync(Source(server), new MemoryTarget(), Options with { Retry = retry }))
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal((TransferErrorKind.RateLimited, TimeSpan.FromHours(1), 1), (ex.Kind, ex.RetryDelay, asked));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RetryPolicy { MaxRequestedDelay = TimeSpan.FromSeconds(-1) });
+    }
+
+    [Fact]
     public async Task A_request_that_gets_no_response_has_no_status()
     {
         var server = new FakeHttpServer { Intercept = _ => throw new HttpRequestException("Connection refused") };

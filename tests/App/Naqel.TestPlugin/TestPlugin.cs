@@ -246,7 +246,7 @@ public sealed class IdleJob : IEngineJob
 /// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
 /// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, and
 /// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>,
-/// <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
+/// <c>greeting:later</c> to one that asks to come back in an hour, <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
 /// greeter's name to its words, and its signature.
 /// </summary>
 public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer) : ISourceResolver
@@ -259,6 +259,11 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         if (reference.AbsolutePath == "forever")
         {
             yield return new ResolvedSource(StreamSource.From(new EndlessStream(), "forever.txt"), "", new SourceInfo { Name = "forever.txt" });
+            yield break;
+        }
+        if (reference.AbsolutePath == "later")
+        {
+            yield return new ResolvedSource(new BusySource(), "", new SourceInfo { Name = "later.txt" });
             yield break;
         }
         if (reference.AbsolutePath == "everyone")
@@ -279,6 +284,19 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         var name = reference.AbsolutePath + ".txt";
         yield return new ResolvedSource(StreamSource.From(new MemoryStream(content), name, content.Length), "", new SourceInfo { Name = name, Length = content.Length });
     }
+}
+
+/// <summary>
+/// Content that can't be had now, but in an hour, as from a file host whose limit is used up.
+/// </summary>
+public sealed class BusySource : ITransferSource
+{
+    public Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken) => throw Later();
+
+    public Task<SourceRead> OpenReadAsync(ReadRequest request, CancellationToken cancellationToken) => throw Later();
+
+    private static TransferException Later() =>
+        new("Come back later", TransferErrorKind.RateLimited, isTransient: true, side: TransferSide.Source, retryDelay: TimeSpan.FromHours(1));
 }
 
 /// <summary>

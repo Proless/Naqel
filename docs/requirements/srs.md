@@ -123,6 +123,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-JOB-08 | Jobs, their labels, data and engines' state must survive a restart, and unfinished jobs continue. | Must | Done | `NaqelContractTests`, `DatabaseTests`, `NaqelEngineTests` |
 | FR-JOB-09 | Plugins should be able to follow every job's events, add completion steps and keep data on jobs. | Should | Done | `JobManagerTests` |
 | FR-JOB-10 | A job must say what it does with a file that's there already: keep both, the new one under another name such as `a (1).txt`, replace it, or fail, as chosen when it's added or else as the setting says (keep both unless the user says otherwise), kept with the job through a restart and passed on to a job its file continues as; removed with its data, it deletes the file it wrote, also under another name. | Must | Done | `NaqelEngineTests`, `NaqelContractTests`, `JobManagerTests`, `FileStorageTests`, `WebDavStorageTests`, `SftpStorageTests`; e2e `actions.spec.ts`, `settings.spec.ts` |
+| FR-JOB-11 | A transfer the other side asks to come back later, by half a minute or more, such as a server's `Retry-After` or a file host's limit, should wait in the queue without holding a place, saying until when and why, and then be tried again by itself, or at once when the user says so; it should fail once it has only waited for a week. | Should | Done | `JobManagerTests`, `HttpSourceTests`, `NaqelContractTests`; e2e `gallery.spec.ts` |
 
 ### 3.3 Storage locations
 

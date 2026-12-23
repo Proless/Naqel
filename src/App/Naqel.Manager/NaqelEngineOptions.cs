@@ -23,7 +23,9 @@ public sealed class NaqelEngineOptions
     public IList<ITargetResolver> TargetResolvers { get; } = new List<ITargetResolver>();
 
     /// <summary>
-    /// The settings of every transfer, such as connections and retries; a job's limits apply on top.
+    /// The settings of every transfer, such as connections and retries; a job's limits apply on top. A transfer asked to
+    /// wait longer than the manager lets a job hold its place for fails, and the job waits in the queue
+    /// (<see cref="JobManager.ShortestWait"/>).
     /// </summary>
-    public TransferOptions TransferOptions { get; set; } = new();
+    public TransferOptions TransferOptions { get; set; } = new() { Retry = RetryPolicy.Default with { MaxRequestedDelay = JobManager.ShortestWait } };
 }

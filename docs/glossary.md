@@ -50,6 +50,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
 | queued | Waiting for its turn, as only so many run at once. | pending, scheduled | `Queued` | في قائمة الانتظار | In der Warteschlange | |
+| waiting | Queued to be tried again at a time, as the other side asked to come back later, such as a file host whose limit is used up; it holds no place meanwhile, and *Retry now* tries it at once. | blocked, throttled, delayed | `WaitsUntil` | قيد الانتظار | Wartet | |
 | preparing | Finding out what the link holds. | starting, resolving | `Preparing` | قيد التحضير | Wird vorbereitet | |
 | checking | Checking what's saved against what was expected. | verifying, validating | `Checking` | قيد التحقق | Wird geprüft | |
 | transferring | Moving bytes. | downloading, running | `Transferring` | قيد النقل | Wird übertragen | *Downloading* is wrong for uploads and copies. |

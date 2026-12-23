@@ -32,7 +32,8 @@ public sealed class ContractJsonTests
         Settings = new Dictionary<string, string> { ["quality"] = "720" },
         Labels = new HashSet<string>(["video"]),
         Data = new Dictionary<string, string> { ["k"] = "v" },
-        Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" } }
+        Error = new JobError(TransferErrorKind.Network, "It broke", IsTransient: true) { Key = "errors.broke", Arguments = new Dictionary<string, string> { ["host"] = "a.test" }, RetryDelay = TimeSpan.FromMinutes(90) },
+        WaitsUntil = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero)
     };
 
     // A record compares its lists by reference, so a file is compared apart from its parts

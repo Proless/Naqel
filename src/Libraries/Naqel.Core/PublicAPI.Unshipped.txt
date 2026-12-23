@@ -11,3 +11,5 @@ Naqel.Storage.StorageResolveOptions.<Clone>$() -> Naqel.Storage.StorageResolveOp
 Naqel.Storage.StorageResolveOptions.StorageResolveOptions() -> void
 Naqel.Storage.StorageResolveOptions.Mode.get -> Naqel.Storage.WriteMode?
 Naqel.Storage.StorageResolveOptions.Mode.init -> void
+Naqel.RetryPolicy.MaxRequestedDelay.init -> void
+Naqel.RetryPolicy.MaxRequestedDelay.get -> System.TimeSpan?

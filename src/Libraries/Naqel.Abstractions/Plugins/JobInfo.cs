@@ -52,6 +52,16 @@ public sealed record JobInfo
     /// <summary>When the job completed, or <c>null</c>.</summary>
     public DateTimeOffset? Completed { get; init; }
 
-    /// <summary>Why the job failed, when its state is <see cref="JobState.Failed"/>.</summary>
+    /// <summary>
+    /// Why the job failed, when its state is <see cref="JobState.Failed"/>, or why it waits, when it has a time to wait
+    /// for (<see cref="WaitsUntil"/>).
+    /// </summary>
     public JobError? Error { get; init; }
+
+    /// <summary>
+    /// When a <see cref="JobState.Queued"/> job is tried again, as the other side asked it to come back later
+    /// (<see cref="JobError.RetryDelay"/>); it holds no place meanwhile, and resuming it tries it at once. <c>null</c>
+    /// for a job that waits only for its turn. A job isn't kept waiting through a restart, but tried again.
+    /// </summary>
+    public DateTimeOffset? WaitsUntil { get; init; }
 }

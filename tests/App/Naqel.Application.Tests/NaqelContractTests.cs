@@ -343,6 +343,28 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_job_asked_to_come_back_later_waits_saying_until_when_and_why_and_resuming_tries_it_at_once()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:later")) { Destination = ToDownloads }, Token);
+        async Task<JobInfo> WaitingAsync(DateTimeOffset after)
+        {
+            await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.WaitsUntil > after, "the job waits");
+            return await naqel.Jobs.GetAsync(job.Id, Token);
+        }
+
+        var waiting = await WaitingAsync(DateTimeOffset.MinValue);
+        Assert.Equal((JobState.Queued, "Come back later", TimeSpan.FromHours(1)), (waiting.State, waiting.Error!.Message, waiting.Error.RetryDelay));
+        Assert.InRange(waiting.WaitsUntil!.Value, DateTimeOffset.UtcNow.AddMinutes(50), DateTimeOffset.UtcNow.AddMinutes(70));
+
+        await naqel.Jobs.ResumeAsync(job.Id, Token);
+        await WaitingAsync(waiting.WaitsUntil.Value);
+    }
+
+    [Fact]
     public async Task A_running_job_shows_what_its_engine_sees_now_each_time_its_asked()
     {
         InstallTestPlugin();

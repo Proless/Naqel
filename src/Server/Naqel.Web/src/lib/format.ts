@@ -150,6 +150,16 @@ export function stateText(state: JobState): string {
   return t(`states.${state}`)
 }
 
+/** When a job that was asked to come back later is tried again, or null for one that isn't waiting for a time. */
+export function waitsUntil(job: Pick<JobInfo, 'waitsUntil'>): Date | null {
+  return job.waitsUntil ? new Date(job.waitsUntil) : null
+}
+
+/** Where a job stands, as the UI says it: its state, or that it waits to be tried again. */
+export function statusText(job: Pick<JobInfo, 'state' | 'waitsUntil'>): string {
+  return waitsUntil(job) ? t('states.Waiting') : stateText(job.state)
+}
+
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 
 /** The colour of a job's state: what it means for the user, never decoration. */

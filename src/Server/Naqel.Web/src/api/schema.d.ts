@@ -1066,6 +1066,12 @@ export interface components {
              *     everywhere.
              */
             key?: null | string;
+            /**
+             * @description How long to wait before trying again, when the other side says so, such as until a file host's limit resets. From
+             *     half a minute on, the job doesn't fail: it goes back to the queue, where it waits that long without holding a
+             *     place (DateTimeOffset? JobInfo.WaitsUntil), and is then tried again. An engine deals with shorter ones itself.
+             */
+            retryDelay?: null | string;
             /** @description The arguments of its message, by name, as its English has them. */
             arguments?: {
                 [key: string]: string;
@@ -1154,6 +1160,13 @@ export interface components {
              */
             completed?: null | string;
             error?: null | components["schemas"]["JobError"];
+            /**
+             * Format: date-time
+             * @description When a JobState.Queued job is tried again, as the other side asked it to come back later
+             *     (TimeSpan? JobError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`
+             *     for a job that waits only for its turn. A job isn't kept waiting through a restart, but tried again.
+             */
+            waitsUntil?: null | string;
         };
         /** @description Limits for one job, which can change while it runs. */
         JobLimits: {

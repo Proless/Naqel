@@ -28,6 +28,12 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     /// <summary>How many questions about the job wait for the user; while any do, the job needs attention.</summary>
     public int Attention { get; set; }
 
+    /// <summary>When the job was first asked to come back later without having moved anything since, if it was.</summary>
+    public DateTimeOffset? WaitingSince { get; set; }
+
+    /// <summary>How much the job had moved when it was, which more than starts the time anew.</summary>
+    public long TransferredWhenWaiting { get; set; }
+
     /// <summary>Stops the completion steps, when they run.</summary>
     public CancellationTokenSource? Finishing { get; set; }
 

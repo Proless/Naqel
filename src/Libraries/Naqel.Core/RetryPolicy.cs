@@ -62,6 +62,24 @@ public sealed record RetryPolicy
     } = TimeSpan.FromSeconds(30);
 
     /// <summary>
+    /// The longest delay the other side may ask for (<see cref="TransferException.RetryDelay"/>): asked for a longer
+    /// one, the transfer fails at once instead of waiting, for a caller that waits by itself, such as a queue that lets
+    /// other transfers go on meanwhile. <c>null</c>, the default, waits however long it's asked to.
+    /// </summary>
+    public TimeSpan? MaxRequestedDelay
+    {
+        get;
+        init
+        {
+            if (value is TimeSpan delay)
+            {
+                ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero, nameof(MaxRequestedDelay));
+            }
+            field = value;
+        }
+    }
+
+    /// <summary>
     /// How much longer each delay is than the one before. 1 keeps the delay constant.
     /// </summary>
     public double BackoffFactor
