@@ -12,7 +12,9 @@ namespace Naqel.Manager;
 /// <list type="bullet">
 /// <item>A link to a site shows its files before its job is added (<see cref="InspectAsync"/>), from what its resolver
 /// says while resolving it, and the job moves only those chosen.</item>
-/// <item>A job moves its files one after another; each file uses parallel parts as the transfer options allow.</item>
+/// <item>A job moves its files one after another; each file uses parallel parts as the transfer options allow. One that's
+/// gone at its source doesn't keep the others from moving: the job fails once they have, and trying it again asks only
+/// for what's missing. One its resolver could only place, not name, takes its name from its source.</item>
 /// <item>What a job needs to continue lives in the manager's engine state: which files are done, and the current
 /// file's checkpoint. Pausing, a failure or a restart therefore continue where the job stopped.</item>
 /// <item>The engine's limit is one <see cref="BandwidthLimiter"/> all its jobs share; a job's own limits apply to its

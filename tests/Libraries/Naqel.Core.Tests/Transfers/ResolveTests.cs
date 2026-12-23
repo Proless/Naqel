@@ -51,13 +51,15 @@ public sealed class ResolveTests
         var shortener = new FakeResolver("short", _ => [new ResolvedReference(new Uri("album:1"))]);
         var album = new FakeResolver("album", reference => reference.AbsoluteUri == "album:1"
             ? [new ResolvedSource(Song1, "01.mp3"), new ResolvedSource(Song2, "02.mp3"), new ResolvedReference(new Uri("album:art"), "art")]
-            : [new ResolvedSource(Cover, "cover.jpg", new SourceInfo { Length = 1 })]);
+            : [new ResolvedSource(Cover, "cover.jpg", new SourceInfo { Length = 1 }) { NameIsPlaceholder = true }]);
 
         var all = await AllAsync(new Uri("short:x"), shortener, album);
 
         Assert.Equal(["01.mp3", "02.mp3", "art/cover.jpg"], all.Select(item => item.Path));
         Assert.Equal([Song1, Song2, Cover], all.Select(item => (MemorySource)item.Source));
         Assert.Equal(1, all[2].Info!.Length);
+        // What's said of a source stays with it as it's placed
+        Assert.Equal([false, false, true], all.Select(item => item.NameIsPlaceholder));
     }
 
     [Fact]

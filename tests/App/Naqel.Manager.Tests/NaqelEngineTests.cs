@@ -229,6 +229,69 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_file_thats_gone_at_its_source_doesnt_keep_the_others_from_moving_and_only_it_is_tried_again()
+    {
+        var first = Slow("a.bin", 1_000, delayMs: 0);
+        var gone = Slow("b.bin", 1_000, delayMs: 0);
+        var last = Slow("c.bin", 1_000, delayMs: 0);
+        gone.Failure = new TransferException("The host has no such file", TransferErrorKind.NotFound, side: TransferSide.Source);
+        var manager = await StartAsync();
+
+        var job = await manager.AddAsync(new Uri("slow:folder/"), Output, cancellationToken: Token);
+        var failed = await StateAsync(manager, job.Id, JobState.Failed);
+
+        Assert.Equal((TransferErrorKind.NotFound, "b.bin: The host has no such file"), (failed.Error!.Kind, failed.Error.Message));
+        Assert.Equal([true, false, true], failed.Progress.Files.Select(file => file.Done));
+        Assert.Equal(["a.bin", "c.bin"], FilesIn(Path.Combine(_temp, "out")));
+
+        gone.Failure = null;
+        await manager.ResumeAsync(job.Id, Token);
+        await StateAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(["a.bin", "b.bin", "c.bin"], FilesIn(Path.Combine(_temp, "out")));
+        Assert.Equal((1, 1), (first.Reads.Count, last.Reads.Count));
+    }
+
+    [Theory]
+    [InlineData(TransferErrorKind.AccessDenied)]
+    [InlineData(TransferErrorKind.QuotaExceeded)]
+    public async Task A_failure_thats_about_more_than_one_file_stops_the_job_there(TransferErrorKind kind)
+    {
+        Slow("a.bin", 1_000, delayMs: 0).Failure = new TransferException("Not with this account", kind, side: TransferSide.Source);
+        var next = Slow("b.bin", 1_000, delayMs: 0);
+        var manager = await StartAsync();
+
+        var job = await manager.AddAsync(new Uri("slow:folder/"), Output, cancellationToken: Token);
+        var failed = await StateAsync(manager, job.Id, JobState.Failed);
+
+        Assert.Equal((kind, "Not with this account"), (failed.Error!.Kind, failed.Error.Message));
+        Assert.Empty(next.Reads);
+    }
+
+    [Fact]
+    public async Task A_folders_file_without_a_name_takes_its_sources_also_after_a_restart_and_is_deleted_by_it()
+    {
+        var root = Location("media");
+        Slow("a.bin", 1_000, delayMs: 0);
+        var source = Slow("film.mkv", 200_000);
+        _slow.Unnamed.UnionWith(["a.bin", "film.mkv"]);
+        var manager = await StartAsync();
+
+        var job = await manager.AddAsync(new Uri("slow:folder/"), StorageLocations.UriOf("media"), cancellationToken: Token);
+        var running = await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some of the second arrived");
+        Assert.Equal(["links/a.bin", "links/film.mkv"], running.Progress.Files.Select(file => file.Path));
+        Assert.Equal(200_000, running.Progress.Files[1].Length);
+        await manager.DisposeAsync();
+        manager = await StartAsync();
+        var done = await StateAsync(manager, job.Id, JobState.Completed);
+
+        Assert.Equal(["links/a.bin", "links/film.mkv"], done.Progress.Files.Select(file => file.Path));
+        Assert.Equal(source.Content, File.ReadAllBytes(Path.Combine(root, "links", "film.mkv")));
+        Assert.True(source.Reads[^1].Start >= 19_000, $"Continued from {source.Reads[^1].Start}");
+        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        Assert.Empty(FilesIn(Path.Combine(root, "links")));
+    }
+
+    [Fact]
     public async Task A_missing_source_fails_the_job_with_its_kind_of_error()
     {
         var manager = await StartAsync();

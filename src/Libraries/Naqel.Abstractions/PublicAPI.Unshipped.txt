@@ -507,3 +507,5 @@ Naqel.Plugins.JobHost.JobHost(string! Name) -> void
 Naqel.Plugins.JobHost.MaxActiveJobs.get -> int?
 Naqel.Plugins.JobHost.MaxActiveJobs.init -> void
 Naqel.Plugins.ITransferEngine.HostOf(System.Uri! reference) -> Naqel.Plugins.JobHost?
+Naqel.ResolvedSource.NameIsPlaceholder.get -> bool
+Naqel.ResolvedSource.NameIsPlaceholder.init -> void
