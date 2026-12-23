@@ -20,7 +20,7 @@ export const servers = {
 
 /** Where screenshots for people to look at go, as well as the failures'. */
 /** The plugins that come with Naqel with a page of their own in Settings, by name: all but WebDAV and SFTP, which have nothing to set. */
-export const pluginPages = ['BitTorrent', 'Gotify', 'HTTP', 'ntfy', 'Webhook', 'yt-dlp']
+export const pluginPages = ['BitTorrent', 'Gotify', 'HTTP', 'ntfy', 'Real-Debrid', 'Webhook', 'yt-dlp']
 
 export const screenshots = `${process.env.NAQEL_RESULTS ?? 'test-results'}/screenshots`
 

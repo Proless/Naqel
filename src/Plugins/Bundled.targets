@@ -14,6 +14,7 @@
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Gotify/Naqel.Plugin.Gotify.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Webhook/Naqel.Plugin.Webhook.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.YtDlp/Naqel.Plugin.YtDlp.csproj" />
+		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.RealDebrid/Naqel.Plugin.RealDebrid.csproj" />
 		<!-- Built before the host, but not part of it: its assemblies reach the host only in its package -->
 		<ProjectReference Include="@(BundledPlugin)" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
 	</ItemGroup>

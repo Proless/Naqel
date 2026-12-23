@@ -46,6 +46,7 @@ COPY src/Plugins/Naqel.Plugin.Ntfy/*.csproj src/Plugins/Naqel.Plugin.Ntfy/
 COPY src/Plugins/Naqel.Plugin.Gotify/*.csproj src/Plugins/Naqel.Plugin.Gotify/
 COPY src/Plugins/Naqel.Plugin.Webhook/*.csproj src/Plugins/Naqel.Plugin.Webhook/
 COPY src/Plugins/Naqel.Plugin.YtDlp/*.csproj src/Plugins/Naqel.Plugin.YtDlp/
+COPY src/Plugins/Naqel.Plugin.RealDebrid/*.csproj src/Plugins/Naqel.Plugin.RealDebrid/
 COPY src/Plugins/Bundled.targets src/Plugins/
 RUN case "$TARGETARCH" in arm64) echo linux-arm64 ;; *) echo linux-x64 ;; esac > /rid \
     && dotnet restore src/Server/Naqel.Server/Naqel.Server.csproj -r "$(cat /rid)"

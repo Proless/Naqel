@@ -64,7 +64,7 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
-| Open *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook and yt-dlp, all loaded and switched on |
+| Open *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid, all loaded and switched on |
 | Open *Locations* | `downloads`, marked *Default*: your Downloads folder on the desktop, `/downloads` on the server |
 | Look at the side bar | *Main*: Transfers, with a count; *Management*: Locations, Plugins, Accounts, and Access on the server only; *Settings* and *About* at the foot |
 | Open *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
@@ -93,6 +93,22 @@ Links to try with:
 | Turn off *Open downloaded torrent files* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
 | Pause a torrent, quit Naqel (or restart the container), start it again, resume | It continues where it was, not from the start |
 | On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
+
+### File hosts through Real-Debrid (both)
+
+This needs a Real-Debrid account, best a premium one, and a link to a file at a host it supports, such as one you uploaded yourself.
+
+| Do | Expect |
+|---|---|
+| In *Accounts*, press *Sign in* for Real-Debrid | A question with a code, whose *Open the page* opens Real-Debrid with it filled in. Once you allow it there, the question closes by itself within seconds, and the account is listed by its user name |
+| In *Settings* › *Plugins* › *Real-Debrid*, press *Check the account* | It says whose it is and until when it's premium |
+| Paste a file host's link into *New* | A card with the file's name and size, engine *Direct*. On a server, Real-Debrid refuses the address instead, saying to turn on *Remote traffic*; with that on there's no card, and the link can be added |
+| Add it | It downloads from Real-Debrid under the file's own name, over several connections. Pausing and resuming it, also after a restart, goes on where it was |
+| Paste a folder's link into *New*, and leave some files out | Its files with their sizes, and only those chosen are saved, in a folder of its name |
+| Add a link whose file is gone | It fails, saying the file isn't available at its host anymore |
+| Set *Simultaneous transfers* to 1 and add two links | One runs, the other is queued, while a transfer from elsewhere starts beside them |
+| Add the host's domain to *Excluded domains* | Its links no longer go through Real-Debrid |
+| Sign out | The same |
 
 ### Videos with yt-dlp (both)
 

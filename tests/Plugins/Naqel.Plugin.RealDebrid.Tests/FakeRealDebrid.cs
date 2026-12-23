@@ -1,0 +1,239 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+namespace Naqel.Plugin.RealDebrid.Tests;
+
+/// <summary>
+/// Real-Debrid as a handler: its API, its sign-in for open-source apps and the servers it hands files out from, answering
+/// as the real one does (https://api.real-debrid.com, and what it answered when asked on 2026-12-23), for the file hosts'
+/// links a test gives it. Each file handed out is at another server, with an ETag of its own.
+/// </summary>
+public sealed class FakeRealDebrid : HttpMessageHandler
+{
+    private readonly ConcurrentQueue<(string Path, IReadOnlyDictionary<string, string> Form, string? Token)> _asked = [];
+    private readonly ConcurrentQueue<(Uri Link, long From, string? Authorization)> _reads = [];
+    private int _handedOut;
+    private int _tokens;
+    private int _open;
+
+    /// <summary>The files the hosts have, by their links.</summary>
+    public ConcurrentDictionary<string, (string Name, byte[] Content)> Files { get; } = [];
+
+    /// <summary>The hosts' folders, by their links, each with its files' links.</summary>
+    public Dictionary<string, string[]> Folders { get; } = [];
+
+    /// <summary>The link containers, by their links, each with the links in it.</summary>
+    public Dictionary<string, string[]> Containers { get; } = [];
+
+    /// <summary>The number of the error a link is refused with when it's to be fetched.</summary>
+    public ConcurrentDictionary<string, int> Refusals { get; } = [];
+
+    /// <summary>The number of the error every request with a token is refused with, by the token's account.</summary>
+    public ConcurrentDictionary<string, int> AccountRefusals { get; } = [];
+
+    /// <summary>Whether Naqel runs on an address Real-Debrid refuses, but for remote traffic.</summary>
+    public bool RefusesAddress { get; set; }
+
+    /// <summary>How many connections it lets a file be read over.</summary>
+    public int Chunks { get; set; } = 8;
+
+    /// <summary>How long each 1,000 bytes of a file take.</summary>
+    public TimeSpan Delay { get; set; }
+
+    /// <summary>Whether the user allowed the code on its page.</summary>
+    public bool Allowed { get; set; }
+
+    /// <summary>Whose account the user allows the code for: its id is the name's length.</summary>
+    public string User { get; set; } = "alice";
+
+    /// <summary>The access tokens that are good.</summary>
+    public ConcurrentDictionary<string, string> Tokens { get; } = [];
+
+    /// <summary>Whether the lists of hosts can be had.</summary>
+    public bool Down { get; set; }
+
+    /// <summary>What was asked of the API, in order: the path, the form and the token.</summary>
+    public IReadOnlyList<(string Path, IReadOnlyDictionary<string, string> Form, string? Token)> Asked => [.. _asked];
+
+    /// <summary>What was read of the files handed out: the link, from which byte, and whether the account's token was sent along.</summary>
+    public IReadOnlyList<(Uri Link, long From, string? Authorization)> Reads => [.. _reads];
+
+    /// <summary>The most connections a file was read over at once.</summary>
+    public int MostAtOnce { get; private set; }
+
+    public int CountOf(string path) => Asked.Count(asked => asked.Path == path);
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.RequestUri!.Host.EndsWith(".download.test", StringComparison.Ordinal))
+        {
+            return Read(request);
+        }
+        var form = request.Content == null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+        var fields = (form.Length > 0 ? form : request.RequestUri.Query.TrimStart('?')).Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(field => field.Split('=', 2)).ToDictionary(field => WebUtility.UrlDecode(field[0]), field => WebUtility.UrlDecode(field[1]));
+        var token = request.Headers.Authorization?.Parameter;
+        var path = request.RequestUri.AbsolutePath.Replace("/rest/1.0/", "", StringComparison.Ordinal).Replace("/oauth/v2/", "oauth/", StringComparison.Ordinal);
+        _asked.Enqueue((path, fields, token));
+        var response = Answer(path, fields, token);
+        response.RequestMessage = request;
+        return response;
+    }
+
+    private HttpResponseMessage Answer(string path, Dictionary<string, string> form, string? token)
+    {
+        switch (path)
+        {
+            case "hosts/regex":
+                return Down ? Error(503, 25) : Json(new[]
+                {
+                    @"/(http|https):\/\/(\w+\.)?hoster\.test\/([^( |""|'|>|<|\r\n\|\r|\n|:|$)]+)/", @"/\/\/(\w+\.)?noscheme\.test\/dl([^( |""|$)]+)/", "/(unreadable/", "no slashes"
+                });
+            case "hosts/regexFolder":
+                return Down ? Error(503, 25) : Json(new[] { @"/(http|https):\/\/(\w+\.)?hoster\.test\/folder\/([^( |""|$)]+)/" });
+            case "oauth/device/code":
+                return Json(new { device_code = "DEVICE", user_code = "ABCD1234", interval = 5, expires_in = 900, verification_url = "https://real-debrid.com/device", direct_verification_url = "https://real-debrid.com/authorize?client_id=X245A4XAIBGVM&device_id=DEVICE" });
+            case "oauth/device/credentials":
+                return Json(new { client_id = Allowed ? "app-of-" + User : null, client_secret = Allowed ? "secret" : null });
+            case "oauth/token":
+                if (form["code"] == "revoked")
+                {
+                    return Error(403, 9);
+                }
+                var access = $"access-{Interlocked.Increment(ref _tokens)}";
+                Tokens[access] = form["client_id"]["app-of-".Length..];
+                return Json(new { access_token = access, expires_in = 3600, token_type = "Bearer", refresh_token = $"refresh-{access}" });
+        }
+
+        var link = form.GetValueOrDefault("link") ?? "";
+        // It looks at the address before the token for this one
+        if (path == "unrestrict/check" && RefusesAddress)
+        {
+            return Error(403, 22, "ip_not_allowed_192.0.2.1");
+        }
+        if (token == null || !Tokens.TryGetValue(token, out var user))
+        {
+            return Error(401, 8, "bad_token");
+        }
+        if (path != "user" && AccountRefusals.TryGetValue(user, out var refused))
+        {
+            return Error(403, refused);
+        }
+        switch (path)
+        {
+            case "user":
+                return Json(new { id = user.Length, username = user, type = user == "free" ? "free" : "premium", expiration = "2027-03-04T10:20:30.000Z", points = 0 });
+            case "disable_access_token":
+                Tokens.TryRemove(token, out _);
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            case "unrestrict/check":
+                return Files.TryGetValue(link, out var known)
+                    ? Json(new { host = "hoster.test", link, filename = known.Name, filesize = known.Content.Length, supported = 1 })
+                    : Error(503, 24, "unavailable_file");
+            case "unrestrict/folder":
+                return Json(Folders.GetValueOrDefault(link) ?? []);
+            case "unrestrict/containerLink":
+                return Json(Containers.GetValueOrDefault(link) ?? []);
+            case "unrestrict/link":
+                if (RefusesAddress && form.GetValueOrDefault("remote") != "1")
+                {
+                    return Error(403, 22, "ip_not_allowed_192.0.2.1");
+                }
+                if (Refusals.TryGetValue(link, out var code))
+                {
+                    return Error(503, code);
+                }
+                if (!Files.TryGetValue(link, out var file))
+                {
+                    return Error(503, 24, "unavailable_file");
+                }
+                return Json(new
+                {
+                    id = "ID", filename = file.Name, mimeType = "application/octet-stream", filesize = file.Content.Length, link, host = "hoster.test", chunks = Chunks, crc = 1,
+                    download = $"https://s{Interlocked.Increment(ref _handedOut)}.download.test/d?of={Uri.EscapeDataString(link)}", streamable = 0
+                });
+            default:
+                return Error(404, 3, "unknown_ressource");
+        }
+    }
+
+    // A file at one of its servers: ranges, and an ETag that's the server's own
+    private HttpResponseMessage Read(HttpRequestMessage request)
+    {
+        var content = Files[Uri.UnescapeDataString(request.RequestUri!.Query["?of=".Length..])].Content;
+        var range = request.Headers.Range?.Ranges.Single();
+        var from = range?.From ?? 0;
+        var to = Math.Min(range?.To ?? content.Length - 1, content.Length - 1);
+        _reads.Enqueue((request.RequestUri, from, request.Headers.Authorization?.ToString()));
+        lock (_reads)
+        {
+            MostAtOnce = Math.Max(MostAtOnce, ++_open);
+        }
+        var response = new HttpResponseMessage(range == null ? HttpStatusCode.OK : HttpStatusCode.PartialContent)
+        {
+            RequestMessage = request,
+            Content = new StreamContent(new SlowStream(new MemoryStream(content, (int)from, (int)(to - from + 1), writable: false), Delay, Closed))
+        };
+        response.Content.Headers.ContentLength = to - from + 1;
+        if (range != null)
+        {
+            response.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, to, content.Length);
+        }
+        response.Headers.AcceptRanges.Add("bytes");
+        response.Headers.ETag = new EntityTagHeaderValue($"\"{request.RequestUri.Host}\"");
+        return response;
+    }
+
+    private void Closed()
+    {
+        lock (_reads)
+        {
+            _open--;
+        }
+    }
+
+    private static HttpResponseMessage Json(object body) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+
+    private static HttpResponseMessage Error(int status, int code, string error = "refused_for_a_test") =>
+        new((HttpStatusCode)status) { Content = new StringContent(JsonSerializer.Serialize(new { error, error_code = code }), Encoding.UTF8, "application/json") };
+
+    private sealed class SlowStream(Stream inner, TimeSpan delay, Action closed) : Stream
+    {
+        private Action? _closed = closed;
+
+        protected override void Dispose(bool disposing)
+        {
+            Interlocked.Exchange(ref _closed, null)?.Invoke();
+            base.Dispose(disposing);
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay, cancellationToken);
+            }
+            return await inner.ReadAsync(buffer[..Math.Min(buffer.Length, 1_000)], cancellationToken);
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer, offset, count).GetAwaiter().GetResult();
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+}

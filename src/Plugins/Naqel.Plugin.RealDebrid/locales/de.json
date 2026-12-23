@@ -1,0 +1,64 @@
+{
+  "name": "Real-Debrid",
+  "description": "Lädt Links zu Filehostern wie 1fichier und Rapidgator und deren Ordner über Ihr Real-Debrid-Konto herunter.",
+  "services": {
+    "real-debrid": { "title": "Real-Debrid" }
+  },
+  "settings": {
+    "atOnce": {
+      "title": "Gleichzeitige Übertragungen",
+      "description": "Wie viele gleichzeitig über Real-Debrid laufen. Leer: wie in den Einstellungen von Naqel."
+    },
+    "remote": {
+      "title": "Remote-Traffic",
+      "description": "Für Naqel auf einem Server oder hinter einem VPN, deren Adressen Real-Debrid sonst ablehnt. Er zählt zum Remote-Traffic Ihres Kontos."
+    },
+    "excluded": {
+      "title": "Ausgenommene Domains",
+      "description": "Links zu diesen Domains und ihren Subdomains werden nicht über Real-Debrid heruntergeladen, eine pro Zeile."
+    }
+  },
+  "actions": {
+    "check": {
+      "title": "Konto prüfen",
+      "description": "Fragt Real-Debrid, ob es das Konto annimmt und bis wann es Premium ist."
+    }
+  },
+  "questions": {
+    "signIn": {
+      "title": "Bei Real-Debrid anmelden",
+      "text": "Öffnen Sie die Seite von Real-Debrid, melden Sie sich dort an, falls nötig, und erlauben Sie den Code {code}. Diese Frage schließt sich dann von selbst.",
+      "notYet": {
+        "title": "Noch nicht erlaubt",
+        "text": "Real-Debrid hat Ihre Antwort noch nicht."
+      },
+      "actions": {
+        "page": { "title": "Seite öffnen" },
+        "check": { "title": "Ich habe ihn erlaubt" }
+      }
+    }
+  },
+  "messages": {
+    "atLeastOne": "Mindestens eine Übertragung muss laufen dürfen",
+    "notSignedIn": "Melden Sie sich zuerst unter Konten bei Real-Debrid an",
+    "signInAgain": "Real-Debrid nimmt das Konto nicht mehr an. Melden Sie es unter Konten ab und dann wieder an",
+    "signInCanceled": "Die Anmeldung bei Real-Debrid wurde abgebrochen",
+    "signInExpired": "Der Code ist abgelaufen, bevor er eingegeben wurde. Melden Sie sich erneut an",
+    "premium": "{name} ist Premium bis {date}",
+    "free": "{name} ist nicht Premium, daher lädt Real-Debrid nur wenig herunter",
+    "needsPremium": "Real-Debrid lädt das nur für Premium-Konten herunter",
+    "locked": "Real-Debrid hat das Konto gesperrt oder noch nicht aktiviert",
+    "address": "Real-Debrid lehnt die Adresse dieses Computers ab, wie bei Servern und VPNs. Schalten Sie in den Einstellungen des Plugins den Remote-Traffic ein",
+    "addressRemote": "Real-Debrid lehnt die Adresse dieses Computers ab, auch mit Remote-Traffic",
+    "gone": "Die Datei ist bei {host} nicht mehr verfügbar",
+    "blocked": "Real-Debrid bietet diese Datei nicht an",
+    "unsupported": "Real-Debrid unterstützt {host} nicht",
+    "down": "Real-Debrid erreicht {host} gerade nicht",
+    "limit": "Das Limit von Real-Debrid für {host} ist aufgebraucht",
+    "fairUse": "Das Fair-Use-Limit von Real-Debrid ist aufgebraucht",
+    "busy": "Real-Debrid wurde zu viel auf einmal gefragt",
+    "empty": "Real-Debrid hat darin keine Links gefunden",
+    "refused": "Real-Debrid hat abgelehnt: {reason}",
+    "unreachable": "Real-Debrid ist nicht erreichbar: {reason}"
+  }
+}

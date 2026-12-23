@@ -100,6 +100,9 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | tracker | A server that tells a torrent's peers about each other; a torrent's details list its trackers and whether each works. | announcer | `trackers` | متتبع (pl. متتبعات) | Tracker | |
 | info hash | What a torrent is known by, the same for every peer, in its details. | hash, ID | `infoHash` | بصمة المعلومات | Info-Hash | Keep it as BitTorrent clients call it. |
 | yt-dlp | The engine, and its plugin, that downloads videos and their sound from sites such as YouTube, with the program yt-dlp, which it fetches itself. | Video, YouTube, media | `ytdlp`, `Naqel.Plugin.YtDlp` | yt-dlp | yt-dlp | A name: don't translate it, and keep it in lower case. |
+| Real-Debrid | The service, and its plugin, that downloads files from file hosts through the user's account there. | debrid, RD | `real-debrid`, `Naqel.Plugin.RealDebrid` | Real-Debrid | Real-Debrid | A name: don't translate it. |
+| file host | A site that keeps files for others to download, such as 1fichier. | hoster, one-click host, provider | `Hosters` | موقع استضافة ملفات | Filehoster | German says *Filehoster*. |
+| remote traffic | What Real-Debrid calls downloads to a server or a VPN, which it counts apart. | server mode, proxy | `remote` | حركة البيانات عن بُعد | Remote-Traffic | As Real-Debrid calls it. |
 | Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
 | playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |
 | quality | Which of a video's formats is downloaded: the best, up to a height such as 1080p, or audio only. | resolution, format | `quality` | الجودة | Qualität | |

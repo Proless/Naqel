@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The Real-Debrid plugin: its build output loaded as the host loads it, and signing in and downloading with it under a
+		real manager against a fake Real-Debrid, so nothing leaves the machine
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="xunit.v3" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\ManualTime.cs" Link="Fakes\ManualTime.cs" />
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginTranslationAssert.cs" Link="Fakes\PluginTranslationAssert.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
+		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.RealDebrid\Naqel.Plugin.RealDebrid.csproj" />
+	</ItemGroup>
+
+	<!-- The plugin's build output, as a folder the plugin host loads -->
+	<Target Name="CopyPlugin" AfterTargets="Build">
+		<ItemGroup>
+			<PluginFiles Include="..\..\..\src\Plugins\Naqel.Plugin.RealDebrid\bin\$(Configuration)\net10.0\**\*.*" />
+		</ItemGroup>
+		<Copy SourceFiles="@(PluginFiles)" DestinationFolder="$(OutDir)realdebrid-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
+	</Target>
+
+</Project>
