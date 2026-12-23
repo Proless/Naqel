@@ -40,6 +40,8 @@ namespace Naqel.Data.Migrations
                     Completed = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
                     Progress = table.Column<string>(type: "TEXT", nullable: false),
                     Limits = table.Column<string>(type: "TEXT", nullable: false),
+                    WriteMode = table.Column<string>(type: "TEXT", nullable: false),
+                    Settings = table.Column<string>(type: "TEXT", nullable: false),
                     Labels = table.Column<string>(type: "TEXT", nullable: false),
                     Data = table.Column<string>(type: "TEXT", nullable: false),
                     Error = table.Column<string>(type: "TEXT", nullable: true)
@@ -57,13 +59,30 @@ namespace Naqel.Data.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     Name = table.Column<string>(type: "TEXT", nullable: false),
                     Kind = table.Column<string>(type: "TEXT", nullable: false),
-                    Mode = table.Column<string>(type: "TEXT", nullable: false),
                     Settings = table.Column<string>(type: "TEXT", nullable: false),
                     Secrets = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Locations", x => x.Position);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PluginEntries",
+                columns: table => new
+                {
+                    Position = table.Column<long>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    PluginId = table.Column<string>(type: "TEXT", nullable: false),
+                    Id = table.Column<string>(type: "TEXT", nullable: true),
+                    Kind = table.Column<string>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", nullable: false),
+                    Settings = table.Column<string>(type: "TEXT", nullable: false),
+                    Secrets = table.Column<string>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PluginEntries", x => x.Position);
                 });
 
             migrationBuilder.CreateTable(
@@ -104,6 +123,12 @@ namespace Naqel.Data.Migrations
                 table: "Locations",
                 column: "Name",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PluginEntries_PluginId_Id",
+                table: "PluginEntries",
+                columns: new[] { "PluginId", "Id" },
+                unique: true);
         }
 
         /// <inheritdoc />
@@ -117,6 +142,9 @@ namespace Naqel.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "Locations");
+
+            migrationBuilder.DropTable(
+                name: "PluginEntries");
 
             migrationBuilder.DropTable(
                 name: "Secrets");

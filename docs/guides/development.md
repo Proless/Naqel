@@ -104,12 +104,15 @@ The server's build writes its OpenAPI description to `src/Server/Naqel.Web/opena
 
 ### The database
 
-The schema is EF Core migrations in `src/App/Naqel.Data/Migrations`:
+The schema is one EF Core migration, `Initial`, in `src/App/Naqel.Data/Migrations`. While Naqel is in development it isn't added to but made anew after a schema change, so there's never code for older databases:
 
 ```bash
 dotnet tool restore
-dotnet ef migrations add <Name> --project src/App/Naqel.Data --framework net10.0 --output-dir Migrations
+rm src/App/Naqel.Data/Migrations/*.cs
+dotnet ef migrations add Initial --project src/App/Naqel.Data --framework net10.0 --output-dir Migrations
 ```
+
+A database made before then no longer opens: delete `naqel.db` from the data folder, and Naqel makes a new one.
 
 ### Line endings
 

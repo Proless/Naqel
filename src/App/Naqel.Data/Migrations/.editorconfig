@@ -1,0 +1,3 @@
+# Written by dotnet ef, and run once
+[*.cs]
+dotnet_diagnostic.CA1861.severity = none

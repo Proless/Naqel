@@ -11,7 +11,7 @@ using Naqel.Data;
 namespace Naqel.Data.Migrations
 {
     [DbContext(typeof(NaqelDbContext))]
-    [Migration("20261121193752_Initial")]
+    [Migration("20261223071840_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -86,7 +86,15 @@ namespace Naqel.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WriteMode")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -108,10 +116,6 @@ namespace Naqel.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Mode")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -129,6 +133,42 @@ namespace Naqel.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Locations", (string)null);
+                });
+
+            modelBuilder.Entity("Naqel.Data.PluginEntryRow", b =>
+                {
+                    b.Property<long>("Position")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PluginId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Secrets")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Position");
+
+                    b.HasIndex("PluginId", "Id")
+                        .IsUnique();
+
+                    b.ToTable("PluginEntries", (string)null);
                 });
 
             modelBuilder.Entity("Naqel.Data.SecretRow", b =>
