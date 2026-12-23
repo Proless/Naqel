@@ -357,7 +357,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Signs in to a service; answers come in while it waits, through the interactions. */
+        /** Signs in to a service; answers come in while it waits, through the interactions. It goes on when the request ends, and an event tells once the account is there. */
         post: operations["SignIn"];
         delete?: never;
         options?: never;

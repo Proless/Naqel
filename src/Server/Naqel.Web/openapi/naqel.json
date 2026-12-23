@@ -708,7 +708,7 @@
         "tags": [
           "Accounts"
         ],
-        "summary": "Signs in to a service; answers come in while it waits, through the interactions.",
+        "summary": "Signs in to a service; answers come in while it waits, through the interactions. It goes on when the request ends, and an event tells once the account is there.",
         "operationId": "SignIn",
         "parameters": [
           {

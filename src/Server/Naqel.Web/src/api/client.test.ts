@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
-import { errorOf, serverMessage } from './client'
+import { errorOf, serverMessage, wasCutOff } from './client'
 
 const problem = (body: object, status = 404) =>
   new Response(JSON.stringify(body), { status, statusText: 'Not Found', headers: { 'content-type': 'application/problem+json' } })
+
+describe('a request that was cut off', () => {
+  it("is one the server didn't answer: no connection, or a proxy that gave up on it", async () => {
+    expect(wasCutOff(new TypeError('Failed to fetch'))).toBe(true)
+    expect(wasCutOff(await errorOf(new Response('<html>', { status: 504, statusText: 'Gateway Time-out' })))).toBe(true)
+    expect(wasCutOff(await errorOf(problem({ code: 'Failed', detail: 'Signing in was canceled' }, 500)))).toBe(false)
+  })
+})
 
 describe("the server's errors", () => {
   it('are worded from the catalog where the server names their message', async () => {

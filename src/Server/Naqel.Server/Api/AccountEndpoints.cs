@@ -17,9 +17,12 @@ internal static class AccountEndpoints
         accounts.MapGet("/services", (INaqel naqel, CancellationToken cancellationToken) => naqel.Accounts.ListServicesAsync(cancellationToken))
             .WithName("ListServices").WithSummary("The services an account can sign in to.");
 
-        // Signing in may ask the user, so the request lasts until the questions are answered through the API
-        accounts.MapPost("/{service}", (string service, INaqel naqel, CancellationToken cancellationToken) => naqel.Accounts.SignInAsync(service, cancellationToken))
-            .WithName("SignIn").WithSummary("Signs in to a service; answers come in while it waits, through the interactions.");
+        // Signing in may ask the user, so the request lasts until the questions are answered through the API. That can take
+        // minutes, on the service's own page, and a proxy in front ends a request that's quiet for long: the sign-in goes on
+        // without it, until its question is answered or declined
+        accounts.MapPost("/{service}", (string service, INaqel naqel, IHostApplicationLifetime lifetime, CancellationToken cancellationToken) =>
+                naqel.Accounts.SignInAsync(service, lifetime.ApplicationStopping).WaitAsync(cancellationToken))
+            .WithName("SignIn").WithSummary("Signs in to a service; answers come in while it waits, through the interactions. It goes on when the request ends, and an event tells once the account is there.");
 
         accounts.MapDelete("/{service}/{accountId}", (string service, string accountId, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Accounts.SignOutAsync(service, accountId, cancellationToken)))
