@@ -4,21 +4,6 @@ Naqel (ناقل, "carrier") is a download and upload manager with two implementa
 
 One UI for everything: the Vue web UI, on Nuxt UI, is the server's UI and the desktop app's; build UI features there only. What's built and what's next: the phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases) and the status column of [docs/requirements/srs.md](docs/requirements/srs.md).
 
-## Where things are
-
-| Path | What |
-|---|---|
-| `src/Libraries` | `Naqel.Abstractions` (the contracts, the plugins' too), `Naqel.Core`, `Naqel.Http`, `Naqel.WebDav`, `Naqel.Sftp`, `Compat` (polyfills): the NuGet packages |
-| `src/App` | The app's core: `Naqel.Manager`, `Naqel.Contracts`, `Naqel.Application`, `Naqel.Data`, `Naqel.Client` |
-| `src/Desktop` | `Naqel.Desktop` (assembly `Naqel`): the web UI in an Avalonia window, tray, system integration |
-| `src/Server` | `Naqel.Server` (ASP.NET Core), `Naqel.Web` (Vue web UI) |
-| `src/Plugins` | `Naqel.Plugin.Http`, `Naqel.Plugin.BitTorrent`, `Naqel.Plugin.WebDav`, `Naqel.Plugin.Sftp`, `Naqel.Plugin.Ntfy`, `Naqel.Plugin.Gotify`, `Naqel.Plugin.Webhook` (sharing `Notifications/`), `Naqel.Plugin.YtDlp` (video) |
-| `tests` | The same groups as `src`; the web UI's tests live with it |
-| `samples` | `Naqel.Samples` (the libraries), `Naqel.ConsoleHost` (the app from the console) |
-| `build` | `dotnet.sh` (the SDK in Docker), `sdk.Dockerfile`, `Sync-PublicApi.ps1`, `check-links.py`, `release.py` (the parts, their versions and release tags) |
-| `deploy/docker` | The server's `Dockerfile`, `compose.yaml`, `smoke-test.sh`, `e2e-web.sh` |
-| `docs` | `requirements/srs.md`, `architecture/` (`app.md`, `libraries.md`), `guides/` (development, testing, deployment, releasing), `glossary.md` (the words the UIs use) |
-
 Each area has a `README.md` for people and a `CLAUDE.md` with its own rules, which applies when working there: read it before changing code in that area.
 
 ## This machine
@@ -55,10 +40,6 @@ Every other command is in [development](docs/guides/development.md) and [testing
 ### The name
 
 - [ ] Look into the name clash with the courier company Naqel Express before investing in branding.
-
-### The app
-
-The phases in [docs/architecture/app.md](docs/architecture/app.md#8-phases); 12 (languages) and 13 (video) are done, and of 14 WebDAV (14a), SFTP and notifications (14b); the browser extension comes much later (16).
 
 ### Libraries
 
