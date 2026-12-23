@@ -18,6 +18,7 @@ import { translatePlugin, translatePluginMessage, translateSetting } from '../..
 import { chosenOf } from '../../lib/settings'
 import { tabsOf } from '../../lib/views'
 import { useJobView } from '../../composables/useJobView'
+import { useSignIn } from '../../composables/useSignIn'
 import PluginBlocks from '../views/PluginBlocks.vue'
 
 // A transfer in full: its link, where it goes, when, why it failed, its limits and labels, and its files with their
@@ -25,13 +26,14 @@ import PluginBlocks from '../views/PluginBlocks.vue'
 // a tab for each of its groups beside the overview, asked for again while it's open
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ job: JobInfo | null }>()
-const emit = defineEmits<{ remove: []; show: [jobId: string] }>()
+const emit = defineEmits<{ remove: []; show: [jobId: string]; signIn: [] }>()
 const transfers = useTransfers()
 const engines = useEngines()
 const plugins = usePlugins()
 const toast = useToast()
 const { t } = useI18n()
 const { dir } = useLanguage()
+const { serviceFor } = useSignIn()
 
 const speed = ref<number | null>(null)
 const connections = ref<number | null>(null)
@@ -330,6 +332,7 @@ async function copy(): Promise<void> {
     </template>
     <template #footer>
       <div v-if="job" class="details__actions">
+        <AppButton v-if="serviceFor(job)" icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" @click="emit('signIn')">{{ t('transfers.row.signIn') }}</AppButton>
         <AppButton kind="secondary" v-if="canPause(job.state)" icon="i-lucide-pause" @click="transfers.pause(job.id)">{{ t('transfers.details.pause') }}</AppButton>
         <AppButton kind="secondary" v-else-if="canResume(job.state)" :icon="job.state === 'Failed' ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="transfers.resume(job.id)">
           {{ job.state === 'Failed' ? t('transfers.details.retry') : t('transfers.details.resume') }}

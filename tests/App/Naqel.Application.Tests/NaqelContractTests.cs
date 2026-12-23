@@ -543,7 +543,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri("relative", UriKind.Relative)) { Destination = ToDownloads }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/b.txt", "b"))) { Destination = new Uri("location://nowhere/") }, Token)));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Interactions.AnswerAsync("missing", new InteractionAnswer("x"), Token)));
-        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Accounts.SignInAsync("nobody", Token)));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Accounts.SignInAsync("nobody", cancellationToken: Token)));
     }
 
     [Theory]
@@ -1103,7 +1103,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await Eventually.Async(() => naqel.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "nobody.txt" }], "the job runs without an account");
         Assert.Equal([new ServiceInfo("cloud", "Cloud") { PluginId = "test.cloud" }], await naqel.Accounts.ListServicesAsync(Token));
 
-        var signingIn = naqel.Accounts.SignInAsync("cloud", Token);
+        var signingIn = naqel.Accounts.SignInAsync("cloud", cancellationToken: Token);
         var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.Key == "questions.signIn", "the sign-in page was offered");
         // Worded from the catalogs of the plugin whose service it signs in to
         Assert.Equal("test.cloud", asked.Interaction.PluginId);
@@ -1124,6 +1124,61 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await again.Accounts.SignOutAsync("cloud", "alice", Token);
         Assert.Empty(await again.Accounts.ListAsync(Token));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => again.Accounts.SignOutAsync("cloud", "alice", Token)));
+    }
+
+    [Fact]
+    public async Task A_link_that_needs_an_account_says_at_which_service_which_is_signed_in_to_for_it()
+    {
+        var cloud = new FakeAccountProvider();
+        var naqel = await StartAsync(builtIns:
+        [
+            new BuiltInPlugin("test.members", registry =>
+            {
+                registry.AddEngine(new MembersEngine("members"));
+                registry.AddAccountProvider(cloud);
+            }),
+            new BuiltInPlugin("test.nobody", registry => registry.AddEngine(new MembersEngine("nobody")))
+        ]);
+        await using var events = new EventRecorder(naqel);
+        var link = new Uri("members:clip?token=a b");
+
+        var needed = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(link), Token));
+        Assert.Equal((NaqelErrorCode.SignInNeeded, "For members only", "cloud"), (needed.Code, needed.Message, needed.Service));
+        // One whose plugin signs in to nothing has nowhere to send the user
+        var nowhere = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("nobody:clip")), Token));
+        Assert.Equal((NaqelErrorCode.Failed, null), (nowhere.Code, nowhere.Service));
+
+        foreach (var reference in new[] { link, null })
+        {
+            var signingIn = naqel.Accounts.SignInAsync("cloud", reference, Token);
+            await Eventually.Async(() => naqel.Interactions.ListAsync(Token).Result.Count == 1, "it asks");
+            await naqel.Interactions.AnswerAsync((await naqel.Interactions.ListAsync(Token))[0].Id, FakeAccountProvider.Answer("code-alice"), Token);
+            await signingIn;
+        }
+        Assert.Equal([link, null], cloud.SignedInFor);
+    }
+
+    // Takes the links of its scheme, and says each is for members
+    private sealed class MembersEngine(string scheme) : ITransferEngine
+    {
+        public string Name => scheme;
+
+        public EngineCapabilities Capabilities { get; } = new();
+
+        public bool CanHandle(Uri reference) => reference.Scheme == scheme;
+
+        public Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
+            throw new TransferException("For members only", TransferErrorKind.Unauthorized, side: TransferSide.Source);
+
+        public Task StartAsync(IEngineHost host, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => default;
     }
 
     #endregion

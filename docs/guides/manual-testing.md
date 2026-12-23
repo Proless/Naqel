@@ -128,6 +128,9 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Pause a video halfway and resume it; remove a completed one with *Also delete* | It continues where it was; the file goes, after a restart too |
 | Download a playlist that has a private or deleted video | The others are saved as each finishes; then the transfer fails, saying how many of how many are missing and why. *Retry* asks only for those |
 | Set the overall speed limit while two videos download | Each goes on, after a moment, at half of it, and the one left at all of it |
+| On a server YouTube turns away, or with a video for members only, paste its link into *New* | The card says that it wants a sign-in, with *Sign in*, whose question names the site. With the cookies of an account you could do without, exported as it says, the card becomes the video's, and it downloads. The same from a failed transfer's *Sign in and retry* |
+| Sign in to *Video sites (yt-dlp)* in *Accounts* with cookies of another site, or with a user name and password for youtube.com | It asks again, saying that none of the cookies are for the site, or that yt-dlp takes no password there |
+| In the desktop app, with Firefox signed in to a site, sign in with *A browser on this computer* | The site's videos for members download; after signing out in Firefox, and ten minutes, they no longer do |
 | Press *Update yt-dlp* in yt-dlp's settings | It says the version that's ready |
 | Add `not a domain` to *Excluded domains* and save | It's refused, saying it isn't a domain |
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { screenshots, servers, settled } from './servers'
 
-// The one service in the image, Real-Debrid, can't be signed in to without the internet, so the accounts, the services
+// The accounts of a service, such as Real-Debrid, can't be signed in to without the internet, so the accounts, the services
 // and a sign-in's question are served by intercepting the API, and what the page sends is checked
 test.use({ baseURL: servers.open })
 

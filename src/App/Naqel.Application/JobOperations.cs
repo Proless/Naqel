@@ -83,7 +83,14 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         }
         var engine = EngineFor(request.Reference, request.Engine);
         CheckSettings(engine, request.Settings);
-        return new InspectedLink(engine.Name, await engine.InspectAsync(request.Reference, request.Settings, cancellationToken).ConfigureAwait(false));
+        try
+        {
+            return new InspectedLink(engine.Name, await engine.InspectAsync(request.Reference, request.Settings, cancellationToken).ConfigureAwait(false));
+        }
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized && ServiceOf(engine) is { } service)
+        {
+            throw new NaqelException(NaqelErrorCode.SignInNeeded, ex.Message, ex) { Service = service };
+        }
     });
 
     public Task<JobView> GetViewAsync(string jobId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
@@ -124,6 +131,10 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
             SettingRules.Check(definition, settings.GetValueOrDefault(definition.Key));
         }
     }
+
+    // The service an engine's links may need an account at: the one its plugin signs in to
+    private string? ServiceOf(ITransferEngine engine) =>
+        app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Registrations.Engines.Contains(engine))?.Registrations.AccountProviders is [var provider] ? provider.Service : null;
 
     private ITransferEngine EngineFor(Uri reference, string? name)
     {

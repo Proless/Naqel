@@ -2,7 +2,8 @@
 """Renews the sites that come with the yt-dlp plugin, which a fresh Naqel knows until it has yt-dlp itself.
 
 Gets the newest yt-dlp from its GitHub releases, checked against their checksums, has it say the sites it knows as the
-plugin does, and writes them to src/Plugins/Naqel.Plugin.YtDlp/Sites/sites.json, a line for each. Linux on x64.
+plugin does, with those it can sign in to with a password, and writes them to
+src/Plugins/Naqel.Plugin.YtDlp/Sites/sites.json, a line for each. Linux on x64.
 
     python3 build/update-ytdlp-sites.py            # the newest release
     python3 build/update-ytdlp-sites.py ./yt-dlp   # one that's here
@@ -47,10 +48,15 @@ def main() -> None:
             return subprocess.run([program, "--ignore-config", *arguments], check=True, capture_output=True, text=True).stdout
 
         version = run("--version").strip()
-        sites = json.loads(run("--plugin-dirs", str(folder / "sites"), "--dump-single-json", "--", "naqel:sites"))["sites"]
-    lines = ",\n".join(json.dumps(site, ensure_ascii=False) for site in sorted(sites, key=lambda site: site["name"]))
-    (SITES / "sites.json").write_text(f'{{"version": {json.dumps(version)}, "sites": [\n{lines}\n]}}\n', newline="\n")
-    print(f"{len(sites)} sites of yt-dlp {version}")
+        said = json.loads(run("--plugin-dirs", str(folder / "sites"), "--dump-single-json", "--", "naqel:sites"))
+    sites, logins = said["sites"], said["logins"]
+
+    def lines(entries: list) -> str:
+        return ",\n".join(json.dumps(entry, ensure_ascii=False) for entry in entries)
+
+    (SITES / "sites.json").write_text(f'{{"version": {json.dumps(version)}, "sites": [\n{lines(sorted(sites, key=lambda site: site["name"]))}\n], '
+                                      f'"logins": [\n{lines(logins)}\n]}}\n', newline="\n")
+    print(f"{len(sites)} sites of yt-dlp {version}, {len(logins)} of them to sign in to with a password")
 
 
 if __name__ == "__main__":

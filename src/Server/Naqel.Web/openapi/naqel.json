@@ -720,6 +720,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInFor"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -3422,6 +3432,23 @@
           }
         },
         "description": "A setting and its value."
+      },
+      "SignInFor": {
+        "required": [
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The link it's for, such as a transfer's that failed for want of an account, or `null`",
+            "format": "uri"
+          }
+        },
+        "description": "What an account is signed in to for."
       },
       "SignInLink": {
         "required": [

@@ -4,7 +4,7 @@ namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
 /// yt-dlp for the Naqel app: an engine that downloads videos, or only their sound, with yt-dlp, from every site yt-dlp
-/// knows, but for those the user leaves out, and from any other page the user chooses it for, and a page that searches YouTube for videos to download; yt-dlp,
+/// knows, but for those the user leaves out, signed in to those that want it, and from any other page the user chooses it for, and a page that searches YouTube for videos to download; yt-dlp,
 /// Deno and ffmpeg come into the plugin's folder on first use, and yt-dlp is kept up to date.
 /// </summary>
 public sealed class YtDlpPlugin : INaqelPlugin
@@ -74,15 +74,14 @@ public sealed class YtDlpPlugin : INaqelPlugin
             {
                 if (Uri.CheckHostName(site) != UriHostNameType.Dns)
                 {
-                    throw new ArgumentException(localizer.Format("notADomain", "{domain} isn't a domain, such as youtube.com",
-                        new Dictionary<string, object?> { ["domain"] = site }));
+                    throw new ArgumentException(NotADomain(localizer, site));
                 }
             }
         });
 
         var runner = new ProcessToolRunner();
         var tools = new YtDlpTools(Path.Combine(context.DataDirectory, "tools"), Client, runner);
-        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work"), Client);
+        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, context.DataDirectory, Client, context.Accounts, localizer, Browsers.OfThisComputer);
         registry.AddAction(new PluginAction(UpdateAction, "Update yt-dlp")
         {
             Description = "Get the newest yt-dlp, and Deno and ffmpeg with it, now."
@@ -92,8 +91,13 @@ public sealed class YtDlpPlugin : INaqelPlugin
             return localizer.Format("updated", "yt-dlp {version} is ready", new Dictionary<string, object?> { ["version"] = version });
         });
         registry.AddEngine(engine);
+        registry.AddAccountProvider(engine.SignIns);
         registry.AddPage(SearchPage.Page, new SearchPage(engine, localizer).ShowAsync);
     }
+
+    /// <summary>What to say to one that isn't a domain, in Naqel's language.</summary>
+    internal static string NotADomain(IPluginLocalizer localizer, string domain) =>
+        localizer.Format("notADomain", "{domain} isn't a domain, such as youtube.com", new Dictionary<string, object?> { ["domain"] = domain });
 
     /// <summary>
     /// The domains in a setting's value: one per line, in lower case, without spaces, a leading <c>www.</c> or a

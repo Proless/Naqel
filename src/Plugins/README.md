@@ -46,7 +46,15 @@ A video of a playlist that can't be had, such as a private one, doesn't keep the
 
 *Connections* is how many pieces of a stream (HLS or DASH) are downloaded at once; a video in one piece comes over one connection. The overall speed limit is shared by the videos that download; a limit that changes has yt-dlp start again where it was.
 
-Some sites, YouTube among them, refuse servers they take for bots, or videos that need signing in; yt-dlp's message says so.
+**Signing in to a site:** some videos are for members only, or for those old enough, and some sites, YouTube among them, turn away servers they take for bots. The link's card in *New*, or the failed transfer, says so then, with *Sign in*, which goes on with it once you're signed in; *Accounts* has it too, as *Video sites (yt-dlp)*, an account for each site. Sign in with:
+
+| With | How |
+|---|---|
+| Cookies | Those of a browser that's signed in to the site, exported by an extension as `cookies.txt` or JSON, or copied from a request's `Cookie` header. Sign in in a private window, export them there and close it without signing out, as a browser that stays open changes them ([yt-dlp's words on YouTube's](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)) |
+| User name and password | For about 80 sites yt-dlp can sign in to itself, such as Vimeo, not for YouTube |
+| A browser on this computer | Where Naqel runs on the computer with the browser, as the desktop app does: the site's cookies are read from it, again every ten minutes while they're used. On Linux from Firefox, Chrome, Chromium, Brave, Edge, Opera and Vivaldi; on Windows only from Firefox, as the others let no other program read theirs |
+
+Naqel keeps them encrypted. yt-dlp gets them from files only Naqel's user can read, which are deleted as soon as it's done, and sends each only to its own site, so a link that leads to another site's video works too. The cookies a site renews are kept. Signing out forgets them here; the browser stays signed in. **A site can block an account that downloads a lot**, so use one you could do without.
 
 *Search videos*, the plugin's page in the side bar, searches YouTube with yt-dlp for what you type, and lists the first 20 videos it finds, each with its picture, channel, length and views. *Download* on a video opens *New* with its link, where you choose where it goes and how, as for any link; the page stays as it was. The first search fetches the programs.
 

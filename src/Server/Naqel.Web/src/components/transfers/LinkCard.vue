@@ -12,9 +12,10 @@ import PluginBlocks from '../views/PluginBlocks.vue'
 
 // A link in New as its engine sees it: what it is, such as a video's picture, title and length, and the engine's view of
 // it below, such as what to choose of it, its fields a line of chips; that it's being looked at, or why it couldn't be. One
-// that may be a web page no engine knows says so, with the engine that can look for videos on it (offer)
-const props = defineProps<{ state: InspectedLinkState; offer: string | null }>()
-const emit = defineEmits<{ look: []; ask: [engine: string | null] }>()
+// that may be a web page no engine knows says so, with the engine that can look for videos on it (offer), and one that
+// can't be read without an account has the sign-in to it beside why
+const props = defineProps<{ state: InspectedLinkState; offer: string | null; signingIn: boolean }>()
+const emit = defineEmits<{ look: []; ask: [engine: string | null]; signIn: [service: string] }>()
 const engines = useEngines()
 const { t } = useI18n()
 provideFieldLayout('chips')
@@ -55,7 +56,10 @@ function chooseItems(key: string, chosen: string[]): void {
       </header>
       <div v-if="state.error" class="link-card__error">
         <p role="alert">{{ state.error }}</p>
-        <AppButton kind="link" class="p-0" @click="emit('look')">{{ t('common.tryAgain') }}</AppButton>
+        <div class="link-card__again">
+          <AppButton v-if="state.signInTo" kind="secondary" size="sm" icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn" @click="emit('signIn', state.signInTo)">{{ t('accounts.signIn') }}</AppButton>
+          <AppButton kind="link" class="p-0" @click="emit('look')">{{ t('common.tryAgain') }}</AppButton>
+        </div>
       </div>
       <div v-if="offer" class="link-card__offer" data-testid="offer">
         <p>{{ state.nothing ? t('transfers.adding.foundNothing', { engine: engines.titleOf(state.nothing.engine), reason: state.nothing.reason }) : t('transfers.adding.mayBePage') }}</p>
@@ -138,6 +142,13 @@ function chooseItems(key: string, chosen: string[]): void {
   color: var(--color-danger);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
+}
+.link-card__again {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-1);
 }
 .link-card__offer {
   display: flex;

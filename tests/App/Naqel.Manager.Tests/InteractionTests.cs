@@ -195,7 +195,7 @@ public sealed class InteractionTests : IAsyncDisposable
             manager.Interactions.Answer(question.Id, FakeAccountProvider.Answer("code-alice"));
         };
 
-        var account = await manager.Accounts.SignInAsync("cloud", Token);
+        var account = await manager.Accounts.SignInAsync("cloud", cancellationToken: Token);
 
         Assert.Equal(new AccountInfo("cloud", "alice", "alice@cloud.test"), account);
         Assert.Equal([account], manager.Accounts.OfService("cloud"));
@@ -215,7 +215,7 @@ public sealed class InteractionTests : IAsyncDisposable
             options.Secrets = secrets;
         });
         manager.Interactions.Asked += question => manager.Interactions.Answer(question.Id, FakeAccountProvider.Answer("code-bob"));
-        await manager.Accounts.SignInAsync("cloud", Token);
+        await manager.Accounts.SignInAsync("cloud", cancellationToken: Token);
         await manager.DisposeAsync();
 
         var restarted = await StartAsync(options =>
@@ -231,6 +231,6 @@ public sealed class InteractionTests : IAsyncDisposable
         Assert.Single(provider.SignedOut);
         Assert.Null(await secrets.GetAsync("naqel.account:cloud:bob", "refresh", Token));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => restarted.Accounts.GetTokenAsync("cloud", "bob", refresh: false, Token));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => restarted.Accounts.SignInAsync("unknown", Token));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => restarted.Accounts.SignInAsync("unknown", cancellationToken: Token));
     }
 }

@@ -6,6 +6,11 @@
       "title": "yt-dlp"
     }
   },
+  "services": {
+    "ytdlp": {
+      "title": "Videowebsites (yt-dlp)"
+    }
+  },
   "settings": {
     "excluded": {
       "title": "Ausgenommene Domains",
@@ -100,7 +105,17 @@
     "updated": "yt-dlp {version} ist bereit",
     "noQuery": "Geben Sie ein, wonach gesucht werden soll",
     "notAVideo": "Das ist kein Link zu einem Video",
-    "noSuchButton": "Die Seite hat keine Schaltfläche {button}"
+    "noSuchButton": "Die Seite hat keine Schaltfläche {button}",
+    "signInCanceled": "Die Anmeldung wurde abgebrochen",
+    "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
+    "signInAgain": "{reason} Die Anmeldung bei der Website ist vielleicht abgelaufen: Melden Sie sich unter „Konten“ neu an und versuchen Sie es dann erneut.",
+    "noPasswordSignIn": "yt-dlp kann sich bei {site} nicht mit einem Passwort anmelden. Verwenden Sie stattdessen die Cookies.",
+    "noPassword": "Geben Sie den Benutzernamen und das Passwort ein",
+    "noBrowser": "Wählen Sie einen Browser",
+    "notInBrowser": "{browser} hat keine Cookies für {site}. Melden Sie sich zuerst dort bei der Website an.",
+    "noCookies": "Das sind keine Cookies. Fügen Sie ein, was eine Erweiterung als cookies.txt oder JSON exportiert hat, oder den Cookie-Header einer Anfrage.",
+    "otherCookies": "Keines dieser Cookies ist für {site}",
+    "oldCookies": "Diese Cookies für {site} sind abgelaufen. Melden Sie sich erneut bei der Website an und exportieren Sie sie neu."
   },
   "questions": {
     "quality": {
@@ -119,11 +134,57 @@
           "title": "Herunterladen"
         }
       }
+    },
+    "signIn": {
+      "title": "Bei einer Videowebsite anmelden",
+      "text": "Eine Website kann ein Konto sperren, das viel herunterlädt. Verwenden Sie also eines, auf das Sie verzichten könnten. Für Cookies: Melden Sie sich in einem privaten Fenster bei der Website an, exportieren Sie sie dort mit einer Erweiterung, und schließen Sie das Fenster, ohne sich abzumelden.",
+      "problem": {
+        "title": "Noch nicht angemeldet",
+        "text": "{problem}"
+      },
+      "fields": {
+        "site": {
+          "title": "Website",
+          "description": "Ihre Domain, etwa youtube.com."
+        },
+        "method": {
+          "title": "Anmelden mit",
+          "choices": {
+            "browser": "Browser auf diesem Computer",
+            "cookies": "Cookies",
+            "password": "Benutzername und Passwort"
+          }
+        },
+        "browser": {
+          "title": "Browser",
+          "description": "In dem Sie bei der Website angemeldet sind."
+        },
+        "cookies": {
+          "title": "Cookies",
+          "description": "Als cookies.txt oder JSON, oder der Cookie-Header einer Anfrage."
+        },
+        "user": {
+          "title": "Benutzername"
+        },
+        "password": {
+          "title": "Passwort"
+        }
+      },
+      "actions": {
+        "help": {
+          "title": "So erhalten Sie Cookies"
+        },
+        "signIn": {
+          "title": "Anmelden"
+        }
+      }
     }
   },
   "errors": {
     "noQuality": "Für das Video wurde keine Qualität gewählt",
-    "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht heruntergeladen: {reason}"
+    "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht heruntergeladen: {reason}",
+    "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
+    "signInAgain": "{reason} Die Anmeldung bei der Website ist vielleicht abgelaufen: Melden Sie sich unter „Konten“ neu an und versuchen Sie es dann erneut."
   },
   "pages": {
     "search": {

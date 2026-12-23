@@ -18,7 +18,7 @@ public sealed class RealDebridAccountTests
     public async Task Signing_in_shows_a_code_and_ends_by_itself_once_its_allowed()
     {
         await using var run = await StartAsync();
-        var signingIn = run.Manager.Accounts.SignInAsync("real-debrid", Token);
+        var signingIn = run.Manager.Accounts.SignInAsync("real-debrid", cancellationToken: Token);
 
         var view = (await AskedAsync(run)).Request.View;
         var text = Assert.Single(view.Blocks.OfType<TextBlock>());
@@ -46,7 +46,7 @@ public sealed class RealDebridAccountTests
     public async Task Saying_its_allowed_before_it_is_asks_again_and_declining_ends_it()
     {
         await using var run = await StartAsync();
-        var signingIn = run.Manager.Accounts.SignInAsync("real-debrid", Token);
+        var signingIn = run.Manager.Accounts.SignInAsync("real-debrid", cancellationToken: Token);
         var first = await AskedAsync(run);
 
         Assert.True(run.Manager.Interactions.Answer(first.Id, new InteractionAnswer("check")));
@@ -65,7 +65,7 @@ public sealed class RealDebridAccountTests
     public async Task A_code_nobody_allows_expires()
     {
         await using var run = await StartAsync();
-        var signingIn = run.Manager.Accounts.SignInAsync("real-debrid", Token);
+        var signingIn = run.Manager.Accounts.SignInAsync("real-debrid", cancellationToken: Token);
         await AskedAsync(run);
 
         await UntilAsync(() =>

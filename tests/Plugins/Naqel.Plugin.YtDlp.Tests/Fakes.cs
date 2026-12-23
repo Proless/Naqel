@@ -27,6 +27,9 @@ internal sealed class FakeYtDlp : IToolRunner
     /// <summary>The sites it says it knows, as JSON, or something else.</summary>
     public string Sites { get; set; } = """[{"name": "new", "patterns": ["https?://(?:www\\.)?new\\.test/(?P<id>\\d+)"]}]""";
 
+    /// <summary>The sites it says it signs in to with a password, as JSON.</summary>
+    public string Logins { get; set; } = """[{"machine": "new", "hosts": ["www.new.test", "short.test"]}]""";
+
     public string Title { get; set; } = "A clip";
 
     /// <summary>The videos of the playlist the link is in, by title, if it's in one.</summary>
@@ -87,6 +90,21 @@ internal sealed class FakeYtDlp : IToolRunner
 
     public int Stopped { get; private set; }
 
+    /// <summary>What each run was given to sign in with, but those that only read a browser: its file of cookies and of passwords.</summary>
+    public List<(string? Cookies, string? Passwords)> SignedIn { get; } = [];
+
+    /// <summary>The files those were in, and where a browser's cookies went.</summary>
+    public List<string> SecretFiles { get; } = [];
+
+    /// <summary>The cookies a run ends with, from those it was given, as sites renew them.</summary>
+    public Func<string, string>? Renew { get; set; }
+
+    /// <summary>The cookies each browser has, of any site, as a <c>cookies.txt</c>; one it can't read has none here.</summary>
+    public Dictionary<string, string> Browsers { get; } = [];
+
+    /// <summary>How often a browser's cookies were read.</summary>
+    public int BrowsersRead => Calls.Count(call => call.Contains("--cookies-from-browser"));
+
     public IReadOnlyList<IReadOnlyList<string>> Calls
     {
         get
@@ -128,6 +146,27 @@ internal sealed class FakeYtDlp : IToolRunner
             output(Version);
             return 0;
         }
+        if (arguments.Contains("--cookies-from-browser"))
+        {
+            Assert.Equal("naqel:nothing", arguments[^1]);
+            Assert.True(File.Exists(Path.Combine(ValueOf(arguments, "--plugin-dirs"), "naqel", "yt_dlp_plugins", "extractor", "naqel_sites.py")));
+            var browser = ValueOf(arguments, "--cookies-from-browser");
+            if (!Browsers.TryGetValue(browser, out var has))
+            {
+                errors($"ERROR: could not find {browser} cookies database");
+                return 1;
+            }
+            lock (_lock)
+            {
+                SecretFiles.Add(ValueOf(arguments, "--cookies"));
+            }
+            await File.WriteAllTextAsync(ValueOf(arguments, "--cookies"), has, cancellationToken);
+            return 0;
+        }
+        if (arguments[^1] != YtDlpSites.Link)
+        {
+            await SignInAsync(arguments, cancellationToken);
+        }
         if (Error != null)
         {
             errors("WARNING: [youtube] something to say");
@@ -138,7 +177,7 @@ internal sealed class FakeYtDlp : IToolRunner
         {
             // Through the plugin it's run with, which is where yt-dlp looks for one
             Assert.True(File.Exists(Path.Combine(ValueOf(arguments, "--plugin-dirs"), "naqel", "yt_dlp_plugins", "extractor", "naqel_sites.py")));
-            output($"{{\"_type\": \"playlist\", \"entries\": [], \"sites\": {Sites}}}");
+            output($"{{\"_type\": \"playlist\", \"entries\": [], \"sites\": {Sites}, \"logins\": {Logins}}}");
             return 0;
         }
         // The playlist where it's asked for, or where the link is one rather than a video in one
@@ -237,6 +276,32 @@ internal sealed class FakeYtDlp : IToolRunner
         await File.WriteAllBytesAsync(file, Content, cancellationToken);
         output(FileLine(file));
         return 0;
+    }
+
+    // Reads what it signs in with, and has the cookies as they are once it's done
+    private async Task SignInAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        var cookies = arguments.Contains("--cookies") ? ValueOf(arguments, "--cookies") : null;
+        var passwords = arguments.Contains("--netrc") ? ValueOf(arguments, "--netrc-location") : null;
+        foreach (var file in new[] { cookies, passwords }.OfType<string>())
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(Path.GetDirectoryName(file)!));
+            }
+        }
+        var given = cookies == null ? null : await File.ReadAllTextAsync(cookies, cancellationToken);
+        var typed = passwords == null ? null : await File.ReadAllTextAsync(passwords, cancellationToken);
+        lock (_lock)
+        {
+            SignedIn.Add((given, typed));
+            SecretFiles.AddRange(new[] { cookies, passwords }.OfType<string>());
+        }
+        if (given != null && Renew is { } renew)
+        {
+            await File.WriteAllTextAsync(cookies!, renew(given), cancellationToken);
+        }
     }
 
     private async Task HoldAsync(CancellationToken cancellationToken)
@@ -443,4 +508,15 @@ internal static class Wait
     }
 
     public static string Text(long number) => number.ToString(CultureInfo.InvariantCulture);
+}
+
+/// <summary>The accounts of a manager that's there only after the engine, as in the app.</summary>
+internal sealed class LateAccounts : IAccounts
+{
+    public IAccounts? Accounts { get; set; }
+
+    public IReadOnlyList<AccountInfo> OfService(string service) => Accounts?.OfService(service) ?? [];
+
+    public Task<string> GetTokenAsync(string service, string accountId, bool refresh, CancellationToken cancellationToken) =>
+        Accounts!.GetTokenAsync(service, accountId, refresh, cancellationToken);
 }

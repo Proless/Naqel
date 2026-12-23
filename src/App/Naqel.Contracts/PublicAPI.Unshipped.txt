@@ -207,3 +207,9 @@ Naqel.Contracts.PluginInfo.Pages.init -> void
 Naqel.Contracts.PluginInfo.Pages.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginPage!>!
 Naqel.Contracts.NaqelSettings.MaxActiveJobsPerHost.init -> void
 Naqel.Contracts.NaqelSettings.MaxActiveJobsPerHost.get -> int
+Naqel.Contracts.NaqelErrorCode.Unauthorized = 9 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.FellBehind = 8 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelErrorCode.SignInNeeded = 7 -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.IAccountOperations.SignInAsync(string! service, System.Uri? reference = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!
+Naqel.Contracts.NaqelException.Service.get -> string?
+Naqel.Contracts.NaqelException.Service.init -> void

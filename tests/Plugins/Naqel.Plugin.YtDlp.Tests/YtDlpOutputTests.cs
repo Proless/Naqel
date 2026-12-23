@@ -120,6 +120,21 @@ public sealed class YtDlpOutputTests
         Assert.Equal((error, kind, transient), (failure.Message, failure.Kind, failure.IsTransient));
     }
 
+    [Theory]
+    [InlineData("[youtube] abc: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ  for how to",
+        "[youtube] abc: Sign in to confirm you’re not a bot. This helps protect our community.")]
+    [InlineData("[site] 1: Members first. Use --username and --password, --netrc-cmd, or --netrc (site) to provide account credentials", "[site] 1: Members first.")]
+    [InlineData("[site] 1: This video is only available for registered users", "[site] 1: This video is only available for registered users")]
+    public void One_that_wants_a_sign_in_says_so_without_yt_dlps_own_options(string error, string message)
+    {
+        var output = new YtDlpOutput();
+        output.TakeError("ERROR: " + error);
+
+        var failure = output.Failure(1);
+
+        Assert.Equal((message, TransferErrorKind.Unauthorized, false), (failure.Message, failure.Kind, failure.IsTransient));
+    }
+
     [Fact]
     public void Without_an_error_it_says_how_yt_dlp_exited()
     {

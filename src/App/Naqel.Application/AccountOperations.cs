@@ -13,9 +13,9 @@ internal sealed class AccountOperations(NaqelApp app) : IAccountOperations
             PluginId = app.PluginIdOf(registrations => registrations.AccountProviders.Contains(provider))
         })]);
 
-    public Task<AccountInfo> SignInAsync(string service, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    public Task<AccountInfo> SignInAsync(string service, Uri? reference = null, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
-        var account = await app.Manager.Accounts.SignInAsync(service, cancellationToken).ConfigureAwait(false);
+        var account = await app.Manager.Accounts.SignInAsync(service, reference, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new AccountsChanged { Time = app.Now });
         return account;
     });

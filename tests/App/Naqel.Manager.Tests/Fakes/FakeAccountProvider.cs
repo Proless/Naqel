@@ -16,11 +16,15 @@ public sealed class FakeAccountProvider(string service = "cloud") : IAccountProv
 
     public List<AccountInfo> SignedOut { get; } = [];
 
+    /// <summary>The links it was to sign in for, <c>null</c> where for none.</summary>
+    public List<Uri?> SignedInFor { get; } = [];
+
     /// <summary>The answer that signs in with the address the sign-in page ended on, with its <paramref name="code"/>.</summary>
     public static InteractionAnswer Answer(string code) => new("signIn") { Values = new Dictionary<string, string> { ["address"] = code } };
 
-    public async Task<AccountInfo> SignInAsync(IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
+    public async Task<AccountInfo> SignInAsync(Uri? reference, IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
     {
+        SignedInFor.Add(reference);
         // Its page to open, and what it ended on to paste
         var answer = await interaction.AskAsync(new InteractionRequest("questions.signIn", "Sign in to Cloud", new PluginView
         {

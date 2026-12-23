@@ -44,6 +44,12 @@ public sealed class NaqelException : Exception
 
     /// <summary>The values the message names, such as the location's name, by their names in the message.</summary>
     public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// The service to sign in to (<see cref="ServiceInfo.Service"/>), with <see cref="NaqelErrorCode.SignInNeeded"/>,
+    /// after which it can be tried again; <c>null</c> otherwise.
+    /// </summary>
+    public string? Service { get; init; }
 }
 
 /// <summary>
@@ -71,6 +77,12 @@ public enum NaqelErrorCode
 
     /// <summary>Nothing handles the link, such as one of a protocol no plugin offers.</summary>
     UnsupportedLink,
+
+    /// <summary>
+    /// What it's about needs an account at the service <see cref="NaqelException.Service"/> names, such as a video for
+    /// members only, or the account's sign-in ended (<see cref="IAccountOperations.SignInAsync"/>).
+    /// </summary>
+    SignInNeeded,
 
     /// <summary>The events weren't read fast enough, and some were lost.</summary>
     FellBehind,

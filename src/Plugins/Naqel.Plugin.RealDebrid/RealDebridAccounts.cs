@@ -34,7 +34,7 @@ internal sealed class RealDebridAccounts(HttpClient client, Hosters hosters, Tex
     public string Title => "Real-Debrid";
 
     /// <inheritdoc />
-    public async Task<AccountInfo> SignInAsync(IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
+    public async Task<AccountInfo> SignInAsync(Uri? reference, IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(interaction);
         ArgumentNullException.ThrowIfNull(secrets);

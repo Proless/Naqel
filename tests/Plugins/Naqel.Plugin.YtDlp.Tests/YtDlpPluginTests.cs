@@ -17,7 +17,18 @@ public sealed class YtDlpPluginTests : IDisposable
     private static readonly (string Key, string English)[] Messages =
     [
         ("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready"),
-        ("noQuery", "Type what to search for"), ("notAVideo", "That isn't a video's link"), ("noSuchButton", "The page has no button {button}")
+        ("noQuery", "Type what to search for"), ("notAVideo", "That isn't a video's link"), ("noSuchButton", "The page has no button {button}"),
+        // Signing in to a site
+        ("signInCanceled", "Signing in was canceled"),
+        ("signIn", "{reason} Sign in to the site under Accounts, then retry."),
+        ("signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry."),
+        ("noPasswordSignIn", "yt-dlp can't sign in to {site} with a password. Use its cookies instead."),
+        ("noPassword", "Enter the user name and the password"),
+        ("noBrowser", "Choose a browser"),
+        ("notInBrowser", "{browser} has no cookies for {site}. Sign in to the site there first."),
+        ("noCookies", "Those aren't cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request."),
+        ("otherCookies", "None of these cookies are for {site}"),
+        ("oldCookies", "These cookies for {site} have expired. Sign in to the site again, and export them anew.")
     ];
 
     private static readonly (string Key, string English)[] Texts =
@@ -27,6 +38,26 @@ public sealed class YtDlpPluginTests : IDisposable
         ("questions.quality.fields.quality.choices.best", "Best"), ("questions.quality.fields.quality.choices.audio", "Audio only"),
         ("questions.quality.actions.download.title", "Download"),
         ("errors.noQuality", "No quality was chosen for the video"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
+        ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry."),
+        // The question that signs in to a site
+        ("questions.signIn.title", "Sign in to a video site"),
+        ("questions.signIn.text", "A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out."),
+        ("questions.signIn.problem.title", "Not signed in yet"),
+        ("questions.signIn.problem.text", "{problem}"),
+        ("questions.signIn.fields.site.title", "Site"),
+        ("questions.signIn.fields.site.description", "Its domain, such as youtube.com."),
+        ("questions.signIn.fields.method.title", "Sign in with"),
+        ("questions.signIn.fields.method.choices.browser", "A browser on this computer"),
+        ("questions.signIn.fields.method.choices.cookies", "Cookies"),
+        ("questions.signIn.fields.method.choices.password", "User name and password"),
+        ("questions.signIn.fields.browser.title", "Browser"),
+        ("questions.signIn.fields.browser.description", "Where you're signed in to the site."),
+        ("questions.signIn.fields.cookies.title", "Cookies"),
+        ("questions.signIn.fields.cookies.description", "As cookies.txt or JSON, or the Cookie header of a request."),
+        ("questions.signIn.fields.user.title", "User name"),
+        ("questions.signIn.fields.password.title", "Password"),
+        ("questions.signIn.actions.help.title", "How to get cookies"),
+        ("questions.signIn.actions.signIn.title", "Sign in"),
         // The search page's view
         ("pages.search.fields.query.title", "Search for"), ("pages.search.actions.search.title", "Search"), ("pages.search.actions.download.title", "Download"),
         ("texts.searchFirst", "yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download hands a video to New."),
@@ -72,6 +103,7 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions[2].Choices);
         Assert.Equal(YtDlpPlugin.UpdateAction, Assert.Single(plugin.Actions).Key);
         Assert.Equal(SearchPage.Page, Assert.Single(plugin.Pages));
+        Assert.Equal((SiteSignIns.ServiceName, "Video sites (yt-dlp)"), (Assert.Single(plugin.Registrations.AccountProviders).Service, plugin.Registrations.AccountProviders[0].Title));
 
         var engine = Assert.Single(plugin.Registrations.Engines);
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));

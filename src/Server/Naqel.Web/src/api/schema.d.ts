@@ -1737,6 +1737,14 @@ export interface components {
             /** @description Whether it's set, rather than at its default. */
             isSet?: boolean;
         };
+        /** @description What an account is signed in to for. */
+        SignInFor: {
+            /**
+             * Format: uri
+             * @description The link it's for, such as a transfer's that failed for want of an account, or `null`
+             */
+            reference: null | string;
+        };
         /** @description A link that signs a browser in once. */
         SignInLink: {
             /** @description The link's path on the server, to open within a minute */
@@ -2544,7 +2552,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInFor"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

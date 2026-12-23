@@ -184,3 +184,8 @@ export function outcome(event: NaqelEvent): { job: JobInfo; failed: boolean } | 
   }
   return null
 }
+
+/** Whether a transfer failed because its source wants an account, or refused the one it has */
+export function needsSignIn(job: JobInfo): boolean {
+  return job.state === 'Failed' && job.error?.kind === 'Unauthorized'
+}

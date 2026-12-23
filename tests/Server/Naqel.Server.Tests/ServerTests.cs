@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -221,7 +222,7 @@ public sealed class ServerTests : IAsyncLifetime
 
         // As a proxy in front ends it, while the user is on the service's page
         using var request = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var signingIn = api.PostAsync(new Uri("accounts/cloud", UriKind.Relative), content: null, request.Token);
+        var signingIn = api.PostAsJsonAsync(new Uri("accounts/cloud", UriKind.Relative), new { reference = (Uri?)null }, request.Token);
         var asked = await events.WaitForAsync<InteractionAsked>(_ => true, "the question was asked");
         await request.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signingIn);

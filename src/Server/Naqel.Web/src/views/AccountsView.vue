@@ -1,20 +1,17 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref } from 'vue'
-import { NaqelError, wasCutOff } from '../api/client'
+import { NaqelError } from '../api/client'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
-import { useQuestions } from '../stores/questions'
+import { useSignIn } from '../composables/useSignIn'
 import { useAccounts, type AccountInfo, type ServiceInfo } from '../stores/accounts'
 
 // The accounts the plugins sign in with: those signed in to, to sign out of, and the services
 // the plugins can sign in to. Signing in asks its questions in the questions' dialog, and lasts until they're answered.
 const accounts = useAccounts()
-const questions = useQuestions()
-const toast = useToast()
 const { t } = useI18n()
 
 const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure.message : String(failure))
@@ -38,21 +35,7 @@ function signedInText(service: ServiceInfo): string {
   return t('accounts.signedInCount', { count })
 }
 
-const signingIn = ref(new Set<string>())
-async function signIn(service: ServiceInfo): Promise<void> {
-  signingIn.value.add(service.service)
-  try {
-    const account = await accounts.signIn(service.service)
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('accounts.signedInTo', { service: service.title, account: account.name }) })
-  } catch (failure) {
-    // The user can take longer on the service's page than a proxy lets a quiet request last: signing in goes on while its
-    // question waits, and the account is listed once it's there
-    if (wasCutOff(failure) && questions.waiting.some((question) => question.request.jobId === null && question.pluginId === service.pluginId)) return
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('accounts.signInFailed', { service: service.title }), description: messageOf(failure) })
-  } finally {
-    signingIn.value.delete(service.service)
-  }
-}
+const { signingIn, signIn } = useSignIn()
 
 const leaving = ref<AccountInfo | null>(null)
 const leaveOpen = ref(false)
@@ -102,7 +85,7 @@ function askSignOut(account: AccountInfo): void {
           <ItemRow v-for="service in accounts.services" :key="service.service" icon="i-lucide-key-round" :title="accounts.titleOf(service.service)" :data-service="service.service">
             <span>{{ signedInText(service) }}</span>
             <template #actions>
-              <AppButton icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn.has(service.service)" :aria-label="t('accounts.signInTo', { service: service.title })" @click="signIn(service)">{{ t('accounts.signIn') }}</AppButton>
+              <AppButton icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn.has(service.service)" :aria-label="t('accounts.signInTo', { service: accounts.titleOf(service.service) })" @click="signIn(service.service)">{{ t('accounts.signIn') }}</AppButton>
             </template>
           </ItemRow>
           <template #empty>

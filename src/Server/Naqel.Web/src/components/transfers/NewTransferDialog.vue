@@ -12,6 +12,7 @@ import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
 import type { LocationInfo } from '../../lib/locations'
 import { useLinkInspections } from '../../composables/useLinkInspections'
+import { useSignIn } from '../../composables/useSignIn'
 import { useDesktop } from '../../stores/desktop'
 import { useEngines } from '../../stores/engines'
 import { useTransfers } from '../../stores/transfers'
@@ -124,6 +125,12 @@ const { shown: cards, look, offerOf, ask, askedOf, settingsOf, unchosen } = useL
   computed(() => (engine.value === AUTOMATIC ? undefined : engine.value)),
   computed(() => open.value && tab.value === 'links'),
 )
+
+// One that needs an account is signed in to from its card; every card that waited for that account is looked at again
+const { signingIn, signIn } = useSignIn()
+async function signInFor(link: string, service: string): Promise<void> {
+  if (await signIn(service, link)) cards.value.filter((card) => card.signInTo === service).forEach((card) => look(card.link))
+}
 
 // Files: picked from a location, or from the computer in the desktop app, kept across folders and sources
 const COMPUTER = '__computer__'
@@ -361,7 +368,7 @@ async function addFiles(): Promise<void> {
           </div>
         </div>
         <template v-if="tab === 'links'">
-          <LinkCard v-for="state in cards" :key="state.link" :state="state" :offer="offerOf(state)" @look="look(state.link)" @ask="ask(state.link, $event)" />
+          <LinkCard v-for="state in cards" :key="state.link" :state="state" :offer="offerOf(state)" :signing-in="signingIn.has(state.signInTo ?? '')" @look="look(state.link)" @ask="ask(state.link, $event)" @sign-in="signInFor(state.link, $event)" />
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>

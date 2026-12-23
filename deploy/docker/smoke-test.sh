@@ -66,8 +66,8 @@ status="$(plugins)"
 [ "$status" = "$loaded" ] || fail "the plugins that come with the image aren't loaded after a restart: $status"
 kinds="$(curl "${api[@]}" "$base/api/v1/storage-kinds" | json 'sorted(k["kind"] for k in v)')"
 [ "$kinds" = "['folder', 'sftp', 'webdav']" ] || fail "the kinds of storage aren't a folder, SFTP and WebDAV: $kinds"
-services="$(curl "${api[@]}" "$base/api/v1/accounts/services" | json '[s["service"] for s in v]')"
-[ "$services" = "['real-debrid']" ] || fail "Real-Debrid isn't the service to sign in to: $services"
+services="$(curl "${api[@]}" "$base/api/v1/accounts/services" | json 'sorted(s["service"] for s in v)')"
+[ "$services" = "['real-debrid', 'ytdlp']" ] || fail "Real-Debrid and yt-dlp's sites aren't the services to sign in to: $services"
 echo "HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid were loaded and /downloads the default location from the first start, and after a restart"
 
 # A magnet link goes to BitTorrent, into the default location; it's removed before it finds any peers

@@ -846,7 +846,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     private YtDlpEngine Engine()
     {
         var tools = new YtDlpTools(Path.Combine(_temp, "plugin", "tools"), new HttpClient(new FakeReleases(ToolPlatform.Current)), _ytDlp, sources: FakeReleases.Sources);
-        var engine = new YtDlpEngine(key => _settings.GetValueOrDefault(key), tools, _ytDlp, Work, new HttpClient(_pictures)) { SharingDelay = TimeSpan.FromMilliseconds(50) };
+        var engine = new YtDlpEngine(key => _settings.GetValueOrDefault(key), tools, _ytDlp, Path.Combine(_temp, "plugin"), new HttpClient(_pictures), new LateAccounts(), new Localizer(), new Browsers(new Dictionary<string, IReadOnlyList<string>>())) { SharingDelay = TimeSpan.FromMilliseconds(50) };
         _engines.Add(engine);
         return engine;
     }

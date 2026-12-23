@@ -118,6 +118,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
+| cookies | What a browser keeps of being signed in to a site, which yt-dlp signs in with; exported by an extension or read from a browser. | session, token | `SiteCookie` | ملفات تعريف الارتباط | Cookies | |
+| Video sites (yt-dlp) | The service of yt-dlp's plugin, with an account for each site the user signed in to. | logins | `ytdlp` (`SiteSignIns`) | مواقع الفيديو (yt-dlp) | Videowebsites (yt-dlp) | |
 | service | A site or cloud a plugin reaches, which may need an account, such as a cloud drive. | provider, site | `ServiceInfo` | خدمة | Dienst | |
 | account | The user's sign-in at a service, kept by Naqel. | login, credentials, profile | `AccountInfo` | حساب | Konto | |
 | sign in, sign out | Start and end using a service, or Naqel's server with its password. | log in, log out, login | `SignInAsync` | تسجيل الدخول، تسجيل الخروج | Anmelden, Abmelden | The verb is two words; *sign-in* is the noun. |

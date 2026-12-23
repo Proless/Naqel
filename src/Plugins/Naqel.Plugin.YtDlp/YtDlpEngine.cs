@@ -54,11 +54,13 @@ public sealed class YtDlpEngine : ITransferEngine
     private static readonly TimeSpan DescribeTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan ThumbnailTimeout = TimeSpan.FromSeconds(10);
     private const int MaxThumbnail = 2_000_000;
+    private static readonly Uri YouTube = new("https://www.youtube.com/");
 
     // Each look at a link is a process of its own
     private readonly SemaphoreSlim _inspecting = new(3);
     private readonly CancellationTokenSource _stopping = new();
     private readonly HttpClient _http;
+    private readonly IPluginLocalizer _localizer;
     private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<YtDlpJob, bool> _downloading = new();
     private readonly Func<string, string?> _setting;
@@ -74,21 +76,30 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <param name="setting">The plugin's setting by key, read anew each time, as it may change</param>
     /// <param name="tools">The programs, which the engine disposes of with itself</param>
     /// <param name="runner">What runs them</param>
-    /// <param name="directory">The folder it downloads into, a folder for each job</param>
+    /// <param name="directory">The plugin's folder: it downloads into <c>work</c> there, a folder for each job</param>
     /// <param name="http">Gets a video's thumbnail</param>
-    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory, HttpClient http)
+    /// <param name="accounts">The user's accounts, for the sites signed in to (<see cref="SignIns"/>)</param>
+    /// <param name="localizer">Words what it says of a link before there's a job</param>
+    /// <param name="browsers">The browsers whose cookies it can sign in with</param>
+    /// <param name="time">The clock; the system's unless given</param>
+    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory, HttpClient http, IAccounts accounts, IPluginLocalizer localizer, Browsers browsers, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(setting);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentException.ThrowIfNullOrEmpty(directory);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(localizer);
+        ArgumentNullException.ThrowIfNull(browsers);
+        _localizer = localizer;
         _setting = setting;
         _http = http;
         Tools = tools;
         Sites = new YtDlpSites(runner, Path.GetDirectoryName(tools.YtDlp)!);
         Runner = runner;
-        Directory = directory;
+        Directory = Path.Combine(directory, "work");
+        SignIns = new SiteSignIns(this, accounts, browsers, localizer, Path.Combine(directory, "sign-ins"), time ?? TimeProvider.System);
     }
 
     /// <inheritdoc />
@@ -142,6 +153,9 @@ public sealed class YtDlpEngine : ITransferEngine
 
     /// <summary>The sites yt-dlp knows.</summary>
     public YtDlpSites Sites { get; }
+
+    /// <summary>The sites the user signed in to.</summary>
+    public SiteSignIns SignIns { get; }
 
     /// <summary>The programs it runs.</summary>
     public YtDlpTools Tools { get; }
@@ -217,7 +231,7 @@ public sealed class YtDlpEngine : ITransferEngine
         ArgumentNullException.ThrowIfNull(settings);
         await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
         var whole = IsWholePlaylist(settings);
-        var description = await DescribeAsync(reference, whole, cancellationToken).ConfigureAwait(false);
+        var description = await WordedAsync(reference, () => DescribeAsync(reference, whole, cancellationToken)).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
         List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(JobSettings, Quality))];
         // A playlist's videos, to choose from; a long one is downloaded whole
@@ -248,6 +262,7 @@ public sealed class YtDlpEngine : ITransferEngine
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
+        SignIns.CleanUp();
         return Task.CompletedTask;
     }
 
@@ -388,12 +403,46 @@ public sealed class YtDlpEngine : ITransferEngine
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
         await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
-        var found = await ReadAsync([.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", $"ytsearch{MostFound}:{query.Trim()}"],
-            (results, _) => VideoDescription.FoundOf(results), cancellationToken).ConfigureAwait(false);
+        var found = await WordedAsync(YouTube, () => ReadAsync([.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", $"ytsearch{MostFound}:{query.Trim()}"],
+            (results, _) => VideoDescription.FoundOf(results), cancellationToken)).ConfigureAwait(false);
         return await Task.WhenAll(found.Select(async video => video.Thumbnail is { } thumbnail
             && await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) is { Type: { } type } picture
                 ? video with { Image = picture.Image, ImageType = type }
                 : video)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// What to say where a site wants a sign-in, after what yt-dlp said, <c>{reason}</c>: another one where the user signed in
+    /// to it already. Its key, among the messages before there's a job and the errors of one, and its English.
+    /// </summary>
+    internal (string Key, string English) SignInError(Uri reference) => SignIns.IsSignedInTo(reference)
+        ? ("signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry.")
+        : ("signIn", "{reason} Sign in to the site under Accounts, then retry.");
+
+    // What a site that wants a sign-in said, in Naqel's language, as there's no job to keep it by its key
+    private async Task<T> WordedAsync<T>(Uri reference, Func<Task<T>> ask)
+    {
+        try
+        {
+            return await ask().ConfigureAwait(false);
+        }
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized)
+        {
+            var (key, english) = SignInError(reference);
+            throw new TransferException(_localizer.Format(key, english, new Dictionary<string, object?> { ["reason"] = ex.Message }), ex.Kind, side: ex.Side, innerException: ex);
+        }
+    }
+
+    /// <summary>
+    /// Runs yt-dlp signed in wherever the user is (<see cref="SignIns"/>), and keeps the cookies the sites renewed.
+    /// </summary>
+    /// <returns>Its exit code</returns>
+    internal async Task<int> RunAsync(IReadOnlyList<string> arguments, Action<string> output, Action<string> errors, CancellationToken cancellationToken)
+    {
+        using var signedIn = await SignIns.ForRunAsync(cancellationToken).ConfigureAwait(false);
+        var exit = await Runner.RunAsync(Tools.YtDlp, [.. signedIn.Arguments, .. arguments], output, errors, cancellationToken).ConfigureAwait(false);
+        await signedIn.EndedAsync(CancellationToken.None).ConfigureAwait(false);
+        return exit;
     }
 
     // Runs yt-dlp for what it says as JSON, three at once at most, and reads that
@@ -406,7 +455,7 @@ public sealed class YtDlpEngine : ITransferEngine
             timeout.CancelAfter(DescribeTimeout);
             var json = new StringBuilder();
             var output = new YtDlpOutput();
-            var exit = await Runner.RunAsync(Tools.YtDlp, arguments, line => json.AppendLine(line), output.TakeError, timeout.Token).ConfigureAwait(false);
+            var exit = await RunAsync(arguments, line => json.AppendLine(line), output.TakeError, timeout.Token).ConfigureAwait(false);
             if (exit != 0)
             {
                 throw output.Failure(exit);
