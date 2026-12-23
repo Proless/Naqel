@@ -498,6 +498,12 @@ public sealed class JobManager : IAsyncDisposable
         return SetMaximumAsync(() => Volatile.Write(ref _maxActiveJobsPerHost, maxActiveJobsPerHost), cancellationToken);
     }
 
+    /// <summary>
+    /// Starts the queued jobs that may start now, such as after a plugin's setting for how many run at once from its host
+    /// changed, which the queue otherwise sees only once a job ends.
+    /// </summary>
+    public Task CheckQueueAsync(CancellationToken cancellationToken = default) => SetMaximumAsync(() => { }, cancellationToken);
+
     private async Task SetMaximumAsync(Action set, CancellationToken cancellationToken)
     {
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);

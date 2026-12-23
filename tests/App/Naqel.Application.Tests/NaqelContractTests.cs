@@ -384,6 +384,13 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(waiting.Id, Token)).State);
         await naqel.Jobs.PauseAsync(running.Id, Token);
         await Eventually.Async(() => naqel.Jobs.GetAsync(waiting.Id, Token).Result.State == JobState.Transferring, "the next one runs");
+
+        // The plugin's setting lifts its limit, at once
+        await naqel.Jobs.ResumeAsync(running.Id, Token);
+        Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(running.Id, Token)).State);
+        await naqel.Plugins.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = "all at once" }, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(running.Id, Token).Result.State == JobState.Transferring, "both run");
+        await naqel.Jobs.PauseAsync(running.Id, Token);
         await naqel.Jobs.PauseAsync(waiting.Id, Token);
     }
 

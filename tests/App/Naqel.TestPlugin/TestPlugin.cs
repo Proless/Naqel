@@ -245,7 +245,8 @@ public sealed class IdleJob : IEngineJob
 
 /// <summary>
 /// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
-/// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, one at once, and
+/// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, one at once unless the
+/// greeting is <c>all at once</c>, and
 /// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>,
 /// <c>greeting:whoami</c> to one that never ends either, called after the accounts at <c>cloud</c>,
 /// <c>greeting:later</c> to one that asks to come back in an hour, <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
@@ -253,7 +254,7 @@ public sealed class IdleJob : IEngineJob
 /// </summary>
 public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer, IAccounts accounts) : ISourceResolver, ISiteHost
 {
-    public JobHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new JobHost("forever") { MaxActiveJobs = 1 } : null;
+    public JobHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new JobHost("forever") { MaxActiveJobs = settings.GetValue("greeting") == "all at once" ? null : 1 } : null;
 
     public bool CanResolve(Uri reference) => reference.Scheme == "greeting";
 
