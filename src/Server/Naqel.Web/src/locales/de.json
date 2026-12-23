@@ -199,6 +199,7 @@
       "to": "Nach",
       "whenThere": "Wenn die Datei existiert",
       "added": "Hinzugefügt",
+      "addedBy": "Hinzugefügt von",
       "completed": "Abgeschlossen",
       "engine": "Engine",
       "copyLink": "Link kopieren",

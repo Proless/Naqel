@@ -12,6 +12,7 @@ import { useTransfers } from '../../stores/transfers'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
+import { usePlugins } from '../../stores/plugins'
 import { factTitle, factValue } from '../../lib/facts'
 import { translatePlugin, translatePluginMessage, translateSetting } from '../../i18n/plugins'
 import { chosenOf } from '../../lib/settings'
@@ -27,6 +28,7 @@ const props = defineProps<{ job: JobInfo | null }>()
 const emit = defineEmits<{ remove: []; show: [jobId: string] }>()
 const transfers = useTransfers()
 const engines = useEngines()
+const plugins = usePlugins()
 const toast = useToast()
 const { t } = useI18n()
 const { dir } = useLanguage()
@@ -218,6 +220,13 @@ async function copy(): Promise<void> {
               <div class="details__fact">
                 <dt>{{ t('transfers.details.completed') }}</dt>
                 <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
+              </div>
+            </template>
+            <!-- A plugin that added it itself, rather than the user -->
+            <template v-if="job.data.addedBy">
+              <div class="details__fact">
+                <dt>{{ t('transfers.details.addedBy') }}</dt>
+                <dd data-testid="added-by">{{ plugins.nameOf(job.data.addedBy) }}</dd>
               </div>
             </template>
             <div class="details__fact">

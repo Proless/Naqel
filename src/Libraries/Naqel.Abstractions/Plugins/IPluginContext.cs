@@ -2,7 +2,7 @@ namespace Naqel.Plugins;
 
 /// <summary>
 /// What a plugin gets while it registers: what it is, its settings and the entries of its lists, the user's accounts, a
-/// folder of its own, Naqel's version and language, and its own messages in that language.
+/// way to add jobs, a folder of its own, Naqel's version and language, and its own messages in that language.
 /// </summary>
 public interface IPluginContext
 {
@@ -25,6 +25,11 @@ public interface IPluginContext
     /// The user's accounts for the services account providers sign in to, and their tokens.
     /// </summary>
     IAccounts Accounts { get; }
+
+    /// <summary>
+    /// Adds jobs, for a plugin that has some of its own, such as a feed's new episodes.
+    /// </summary>
+    IJobs Jobs { get; }
 
     /// <summary>
     /// A folder of the plugin's own for data it keeps, such as a cache, which stays when the plugin is updated.

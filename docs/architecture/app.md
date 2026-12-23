@@ -247,7 +247,7 @@ Plugins can take part in a job's life without being an engine or a resolver. Tha
 - **Job events:** every change to a job is published, and plugins can subscribe: added, started, a new state, needs attention, completed, failed, removed. Observers run outside the job's own work, so a slow or failing observer never delays or fails a job.
 - **Completion steps:** steps that run after a job's content is complete and before the job counts as completed. The manager uses one itself, to move the result of an engine that writes only to its own folders into the job's storage location. A step can fail the job, or add to its data.
 - **Job data:** jobs carry labels and plugin data, kept in the job store, that plugins can set and read, so a feature can remember what it did with a job.
-- **Operations for plugins:** a plugin can use the operations of `Naqel.Contracts`, such as adding a job or copying a file to a storage location, through the plugin host, the same way the UI does.
+- **Adding jobs:** a plugin adds jobs of its own through `IPluginContext.Jobs` (`IJobs.AddAsync` with a `JobToAdd`), such as a feed's new episodes or links another program hands over: they go the way the user's do, through the same checks and with the settings' defaults, and keep the plugin's id in their data (`addedBy`), which their details show. What can't be added is refused in the plugin contracts' terms, a `TransferException` or an `ArgumentException`. Links a plugin only found, such as on its page, go to *New* instead.
 
 ### 6.5 Plugins (in Naqel.Abstractions)
 
@@ -257,7 +257,7 @@ Phase 3 built it as follows:
 public interface INaqelPlugin
 {
     void Register(IPluginRegistry registry, IPluginContext context);   // the context has the manifest, settings, the entries of its lists,
-                                                                       // accounts, a data folder, Naqel's environment (version, language)
+                                                                       // accounts, the jobs to add to, a data folder, Naqel's environment (version, language)
                                                                        // and the plugin's localizer
 }
 

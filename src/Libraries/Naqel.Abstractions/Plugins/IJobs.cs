@@ -1,0 +1,50 @@
+using Naqel.Storage;
+
+namespace Naqel.Plugins;
+
+/// <summary>
+/// The jobs, for a plugin that adds some itself, such as a feed's new episodes, or links another program hands over.
+/// </summary>
+/// <remarks>
+/// A job a plugin adds runs as one the user adds does, and says which plugin added it. A plugin adds only what the user
+/// had it do, such as with a setting: links it only found, such as on its page, go to New, where the user chooses
+/// (<see cref="PageAnswer.Links"/>).
+/// </remarks>
+public interface IJobs
+{
+    /// <summary>
+    /// Adds a job, which waits in the queue until it may start.
+    /// </summary>
+    /// <returns>The job, as it was added</returns>
+    /// <exception cref="TransferException">Nothing handles its link (<see cref="TransferErrorKind.Unsupported"/>)</exception>
+    /// <exception cref="ArgumentException">Its destination isn't one Naqel saves to, there's no default one, or a setting
+    /// can't have its value</exception>
+    /// <exception cref="InvalidOperationException">Naqel is still starting, as while the plugin registers</exception>
+    Task<JobInfo> AddAsync(JobToAdd job, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// A job for a plugin to add (<see cref="IJobs.AddAsync"/>); what it doesn't say is as the user's settings say.
+/// </summary>
+/// <param name="Reference">What to transfer, such as a link</param>
+public sealed record JobToAdd(Uri Reference)
+{
+    /// <summary>Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for the default location.</summary>
+    public Uri? Destination { get; init; }
+
+    /// <summary>Labels for the job.</summary>
+    public IReadOnlyList<string> Labels { get; init; } = [];
+
+    /// <summary>What its writes do when a file is there already, or <c>null</c> for the user's setting.</summary>
+    public WriteMode? WriteMode { get; init; }
+
+    /// <summary>The name of the engine to run it, or <c>null</c> for the first that handles it.</summary>
+    public string? Engine { get; init; }
+
+    /// <summary>
+    /// The job's own settings (<see cref="ITransferEngine.JobSettings"/>) for each engine that may run it, by the engine's
+    /// name, such as a video's quality.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Settings { get; init; } =
+        new Dictionary<string, IReadOnlyDictionary<string, string>>();
+}

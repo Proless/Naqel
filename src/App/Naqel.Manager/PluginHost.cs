@@ -28,6 +28,7 @@ public sealed class PluginHost
     private readonly PluginHostOptions _options;
     private readonly List<(PluginManifest Manifest, Action<IPluginRegistry> Register)> _builtIn = [];
     private readonly AccountsProxy _accounts = new();
+    private volatile Func<string, JobToAdd, CancellationToken, Task<JobInfo>>? _addJob;
     private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PluginEntries> _entries = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
@@ -84,6 +85,12 @@ public sealed class PluginHost
     /// for an account while it registers gets none.
     /// </summary>
     public void Bind(IAccounts accounts) => _accounts.Bind(accounts ?? throw new ArgumentNullException(nameof(accounts)));
+
+    /// <summary>
+    /// Lets the plugins add jobs (<see cref="IPluginContext.Jobs"/>) through <paramref name="add"/>, which gets the
+    /// plugin's id and the job. Until then, a plugin that adds one is refused.
+    /// </summary>
+    public void Bind(Func<string, JobToAdd, CancellationToken, Task<JobInfo>> add) => _addJob = add ?? throw new ArgumentNullException(nameof(add));
 
     /// <summary>
     /// Loads the installed plugins and what the host built in, once, as Naqel starts.
@@ -388,7 +395,7 @@ public sealed class PluginHost
         var translations = PluginTranslations.Read(directory);
         try
         {
-            plugin.Register(registry, new Context(manifest, settings, entries, _accounts, data, _options.Environment, new PluginLocalizer(translations, _options.Environment)));
+            plugin.Register(registry, new Context(manifest, settings, entries, _accounts, new Jobs(this, manifest.Id), data, _options.Environment, new PluginLocalizer(translations, _options.Environment)));
         }
 #pragma warning disable CA1031 // A plugin's failure is reported, whatever it is, and the others still load
         catch (Exception ex)
@@ -468,10 +475,19 @@ public sealed class PluginHost
         _entries.Remove(pluginId);
     }
 
-    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, string DataDirectory,
+    private sealed record Context(PluginManifest Manifest, IPluginSettings Settings, IPluginEntries Entries, IAccounts Accounts, IJobs Jobs, string DataDirectory,
         IAppEnvironment Environment, IPluginLocalizer Localizer) : IPluginContext;
 
     // The accounts exist once the manager does, which needs the plugins first
+    private sealed class Jobs(PluginHost host, string pluginId) : IJobs
+    {
+        public Task<JobInfo> AddAsync(JobToAdd job, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            return (host._addJob ?? throw new InvalidOperationException("Naqel is still starting"))(pluginId, job, cancellationToken);
+        }
+    }
+
     private sealed class AccountsProxy : IAccounts
     {
         private volatile IAccounts? _accounts;

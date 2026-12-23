@@ -215,6 +215,7 @@ public sealed class JobManager : IAsyncDisposable
     /// chosen for any link (<see cref="EngineCapabilities.AnyLink"/>), or <c>null</c> for the first that handles it</param>
     /// <param name="engineSettings">The job's own settings (<see cref="ITransferEngine.JobSettings"/>) for each engine
     /// that may run it, by the engine's name; the job keeps those of the engine that runs it</param>
+    /// <param name="data">What to keep with the job from the start (<see cref="JobInfo.Data"/>), if anything</param>
     /// <param name="cancellationToken">Stops adding</param>
     /// <returns>The job, as it was added</returns>
     /// <exception cref="TransferException">No engine handles <paramref name="reference"/>, or the one named doesn't
@@ -223,7 +224,8 @@ public sealed class JobManager : IAsyncDisposable
     /// the engine's or can't have its value</exception>
     public async Task<JobInfo> AddAsync(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, string? engine = null,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? engineSettings = null, CancellationToken cancellationToken = default)
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? engineSettings = null, IReadOnlyDictionary<string, string>? data = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(destination);
@@ -233,7 +235,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             throw new ArgumentException(problem, nameof(engineSettings));
         }
-        return await AddAsync(runner, reference, destination, cancellationToken, labels, limits, writeMode, settings).ConfigureAwait(false);
+        return await AddAsync(runner, reference, destination, cancellationToken, labels, limits, writeMode, settings, data).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -283,7 +285,7 @@ public sealed class JobManager : IAsyncDisposable
     // Adds a job for one engine, such as the one a finished file is handed over to (HandOver)
     internal async Task<JobInfo> AddAsync(ITransferEngine engine, Uri reference, Uri destination, CancellationToken cancellationToken,
         IEnumerable<string>? labels = null, JobLimits? limits = null, WriteMode writeMode = WriteMode.KeepBoth,
-        IReadOnlyDictionary<string, string>? settings = null)
+        IReadOnlyDictionary<string, string>? settings = null, IReadOnlyDictionary<string, string>? data = null)
     {
         if (engine.CannotSaveTo(destination) is { } why)
         {
@@ -304,6 +306,7 @@ public sealed class JobManager : IAsyncDisposable
                 WriteMode = writeMode,
                 Settings = new Dictionary<string, string>(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal),
                 Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal),
+                Data = new Dictionary<string, string>(data ?? new Dictionary<string, string>(), StringComparer.Ordinal),
                 Added = Now
             };
             var job = new ManagedJob(info, engine, engineJobId: null);

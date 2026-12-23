@@ -58,8 +58,9 @@ public sealed class TestPlugin : INaqelPlugin
         });
         registry.AddAction(new PluginAction("try", "Try it") { EntryKind = "greeter" }, (values, _) =>
             Task.FromResult($"{values["words"]}{(values.TryGetValue("signature", out var signature) ? $" ({signature.Length} signed)" : "")}"));
-        registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer), ResolverRole.Site);
+        registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer, context.Accounts), ResolverRole.Site);
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
+        registry.AddObserver(new Repeater(context.Jobs, Path.Combine(context.DataDirectory, "refused.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id));
         registry.AddPage(new PluginPage("echo", "Echo", PageIcon.Search) { Description = "Says words back" }, EchoPage.ShowAsync);
     }
@@ -246,10 +247,11 @@ public sealed class IdleJob : IEngineJob
 /// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
 /// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, one at once, and
 /// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>,
+/// <c>greeting:whoami</c> to one that never ends either, called after the accounts at <c>cloud</c>,
 /// <c>greeting:later</c> to one that asks to come back in an hour, <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
 /// greeter's name to its words, and its signature.
 /// </summary>
-public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer) : ISourceResolver, ISiteHost
+public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries greeters, IAppEnvironment environment, IPluginLocalizer localizer, IAccounts accounts) : ISourceResolver, ISiteHost
 {
     public JobHost? HostOf(Uri reference) => reference.AbsolutePath == "forever" ? new JobHost("forever") { MaxActiveJobs = 1 } : null;
 
@@ -258,9 +260,10 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await Task.Yield();
-        if (reference.AbsolutePath == "forever")
+        if (reference.AbsolutePath is "forever" or "whoami")
         {
-            yield return new ResolvedSource(StreamSource.From(new EndlessStream(), "forever.txt"), "", new SourceInfo { Name = "forever.txt" });
+            var called = reference.AbsolutePath == "forever" ? "forever.txt" : string.Join("+", accounts.OfService("cloud").Select(account => account.Id).DefaultIfEmpty("nobody")) + ".txt";
+            yield return new ResolvedSource(StreamSource.From(new EndlessStream(), called), "", new SourceInfo { Name = called });
             yield break;
         }
         if (reference.AbsolutePath == "later")
@@ -337,6 +340,38 @@ public sealed class EndlessStream : Stream
     public override void SetLength(long value) => throw new NotSupportedException();
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+/// <summary>
+/// Adds a job of its own once one labelled <c>repeat</c> completes, <c>greeting:repeated</c>, labelled <c>repeated</c>,
+/// to where the first one went, and three that are refused, whose failures it writes on a line of its own each.
+/// </summary>
+public sealed class Repeater(IJobs jobs, string path) : IJobObserver
+{
+    public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
+    {
+        if (jobEvent.Kind != JobEventKind.Completed || !jobEvent.Job.Labels.Contains("repeat"))
+        {
+            return;
+        }
+        await jobs.AddAsync(new JobToAdd(new Uri("greeting:repeated")) { Destination = jobEvent.Job.Destination, Labels = ["repeated"] }, cancellationToken);
+        foreach (var wrong in new[]
+        {
+            new JobToAdd(new Uri("nothing:handles")) { Destination = jobEvent.Job.Destination },
+            new JobToAdd(new Uri("greeting:nowhere")),
+            new JobToAdd(new Uri("greeting:wrong")) { Destination = new Uri("location://missing/") }
+        })
+        {
+            try
+            {
+                await jobs.AddAsync(wrong, cancellationToken);
+            }
+            catch (Exception ex) when (ex is TransferException or ArgumentException)
+            {
+                await File.AppendAllTextAsync(path, $"{ex.GetType().Name}: {ex.Message}{Environment.NewLine}", cancellationToken);
+            }
+        }
+    }
 }
 
 /// <summary>

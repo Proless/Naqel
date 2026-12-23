@@ -13,7 +13,7 @@ const torrentFacts = [
   { key: 'uploaded', title: 'Uploaded', kind: 'Bytes', number: 588e6 },
 ]
 const torrent = job('t1', 'Transferring', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', settings: { files: '0,2' } })
-const video = job('v1', 'Transferring', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Me at the zoo.webm', 2e5, 5e5, 1e5, { engine: 'ytdlp', settings: { quality: '720p', subtitles: 'de,en', playlist: 'true' } })
+const video = job('v1', 'Transferring', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Me at the zoo.webm', 2e5, 5e5, 1e5, { engine: 'ytdlp', data: { addedBy: 'Naqel.Plugin.YtDlp' }, settings: { quality: '720p', subtitles: 'de,en', playlist: 'true' } })
 const jobs = [
   { ...torrent, progress: { ...torrent.progress, facts: torrentFacts } },
   job('h1', 'Transferring', 'https://example.test/file.iso', 'file.iso', 100e6, 800e6, 5e6),
@@ -269,6 +269,8 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
   await expect(page.getByTestId('details').locator('[data-setting="quality"]')).toHaveText('720p')
   await expect(page.getByTestId('details').locator('[data-setting="subtitles"]')).toHaveText('de, en')
   await expect(page.getByTestId('details').locator('[data-setting="playlist"]')).toHaveText('On')
+  // And the plugin that added it, by its name
+  await expect(page.getByTestId('details').getByTestId('added-by')).toHaveText('yt-dlp')
   await page.keyboard.press('Escape')
 
   const first = 'https://www.youtube.com/watch?v=one&list=zoo'

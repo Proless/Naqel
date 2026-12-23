@@ -199,6 +199,7 @@
       "to": "To",
       "whenThere": "If the file exists",
       "added": "Added",
+      "addedBy": "Added by",
       "completed": "Completed",
       "engine": "Engine",
       "copyLink": "Copy link",

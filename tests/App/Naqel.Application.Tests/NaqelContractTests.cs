@@ -343,6 +343,32 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_plugin_adds_jobs_of_its_own_which_say_so_and_hears_why_one_cant_be_added()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        await naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = null, WriteMode = WriteMode.Overwrite }, Token);
+
+        var first = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads, Labels = ["repeat"] }, Token);
+        await CompletedAsync(naqel, first.Id);
+
+        await Eventually.Async(() => naqel.Jobs.ListAsync(Token).Result.Count == 2, "the plugin added a job");
+        var added = (await naqel.Jobs.ListAsync(Token))[1];
+        await CompletedAsync(naqel, added.Id);
+        Assert.Equal(("greeting:repeated", ToDownloads, WriteMode.Overwrite), (added.Reference.OriginalString, added.Destination, added.WriteMode));
+        Assert.Equal(["repeated"], added.Labels);
+        Assert.Equal("Naqel.TestPlugin", added.Data["addedBy"]);
+        Assert.False(first.Data.ContainsKey("addedBy"));
+        Assert.True(File.Exists(Path.Combine(Downloads, "repeated.txt")));
+
+        var refused = Path.Combine(Data, "plugin-data", "Naqel.TestPlugin", "refused.txt");
+        await Eventually.Async(() => File.Exists(refused) && File.ReadAllLines(refused).Length == 3, "the refused ones said why");
+        Assert.Equal(["TransferException", "ArgumentException", "ArgumentException"], File.ReadAllLines(refused).Select(line => line.Split(':')[0]));
+        Assert.Contains("Location missing doesn't exist", File.ReadAllLines(refused)[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_sites_plugin_says_how_many_jobs_run_at_once_from_it_and_others_pass_those_that_wait()
     {
         InstallTestPlugin();
@@ -1061,9 +1087,13 @@ public abstract class NaqelContractTests : IAsyncLifetime
     [Fact]
     public async Task An_account_signed_in_through_the_contracts_is_kept_encrypted_across_a_restart()
     {
+        InstallTestPlugin();
         var cloud = new BuiltInPlugin("test.cloud", registry => registry.AddAccountProvider(new FakeAccountProvider()));
         var naqel = await StartAsync(builtIns: cloud);
         await using var events = new EventRecorder(naqel);
+        await FolderAsync(naqel, "downloads", Downloads);
+        var running = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:whoami")) { Destination = ToDownloads }, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "nobody.txt" }], "the job runs without an account");
         Assert.Equal([new ServiceInfo("cloud", "Cloud") { PluginId = "test.cloud" }], await naqel.Accounts.ListServicesAsync(Token));
 
         var signingIn = naqel.Accounts.SignInAsync("cloud", Token);
@@ -1081,6 +1111,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         var again = await StartAsync(builtIns: cloud);
         Assert.Equal([account], await again.Accounts.ListAsync(Token));
+        // A job that goes on as Naqel starts has the accounts its plugin needs
+        await Eventually.Async(() => again.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "alice.txt" }], "the job runs with the account");
+        await again.Jobs.PauseAsync(running.Id, Token);
         await again.Accounts.SignOutAsync("cloud", "alice", Token);
         Assert.Empty(await again.Accounts.ListAsync(Token));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => again.Accounts.SignOutAsync("cloud", "alice", Token)));

@@ -509,3 +509,28 @@ Naqel.Plugins.JobHost.MaxActiveJobs.init -> void
 Naqel.Plugins.ITransferEngine.HostOf(System.Uri! reference) -> Naqel.Plugins.JobHost?
 Naqel.ResolvedSource.NameIsPlaceholder.get -> bool
 Naqel.ResolvedSource.NameIsPlaceholder.init -> void
+Naqel.Plugins.IJobs
+Naqel.Plugins.IJobs.AddAsync(Naqel.Plugins.JobToAdd! job, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.JobInfo!>!
+Naqel.Plugins.IPluginContext.Jobs.get -> Naqel.Plugins.IJobs!
+Naqel.Plugins.JobToAdd
+Naqel.Plugins.JobToAdd.JobToAdd(System.Uri! Reference) -> void
+Naqel.Plugins.JobToAdd.Reference.get -> System.Uri!
+Naqel.Plugins.JobToAdd.Reference.init -> void
+Naqel.Plugins.JobToAdd.Destination.get -> System.Uri?
+Naqel.Plugins.JobToAdd.Destination.init -> void
+Naqel.Plugins.JobToAdd.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.JobToAdd.Labels.init -> void
+Naqel.Plugins.JobToAdd.WriteMode.get -> Naqel.Storage.WriteMode?
+Naqel.Plugins.JobToAdd.WriteMode.init -> void
+Naqel.Plugins.JobToAdd.Engine.get -> string?
+Naqel.Plugins.JobToAdd.Engine.init -> void
+Naqel.Plugins.JobToAdd.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
+Naqel.Plugins.JobToAdd.Settings.init -> void
+Naqel.Plugins.JobToAdd.Deconstruct(out System.Uri! Reference) -> void
+Naqel.Plugins.JobToAdd.Equals(Naqel.Plugins.JobToAdd? other) -> bool
+Naqel.Plugins.JobToAdd.<Clone>$() -> Naqel.Plugins.JobToAdd!
+override Naqel.Plugins.JobToAdd.Equals(object? obj) -> bool
+override Naqel.Plugins.JobToAdd.GetHashCode() -> int
+override Naqel.Plugins.JobToAdd.ToString() -> string!
+static Naqel.Plugins.JobToAdd.operator !=(Naqel.Plugins.JobToAdd? left, Naqel.Plugins.JobToAdd? right) -> bool
+static Naqel.Plugins.JobToAdd.operator ==(Naqel.Plugins.JobToAdd? left, Naqel.Plugins.JobToAdd? right) -> bool

@@ -290,9 +290,11 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         // An observer that fails, such as a plugin's notifications, fails nothing else, but says why where warnings go
         _manager.ObserverFailed += (observer, jobEvent, exception) => System.Diagnostics.Trace.TraceWarning(
             $"{observer.GetType().FullName} failed on transfer {jobEvent.Job.Id} ({jobEvent.Kind}): {exception.Message}");
+        // Before the jobs that go on start, as a plugin may need an account for them, such as to take their links at all
+        _host.Bind(_manager.Accounts);
+        _host.Bind(((JobOperations)Jobs).AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         RefreshEngines();
-        _host.Bind(_manager.Accounts);
         _runtime = new PluginRuntime(_host, _manager, engine);
         await MakeDefaultLocationAsync(cancellationToken).ConfigureAwait(false);
         if (_settings.MaxBytesPerSecond > 0)
