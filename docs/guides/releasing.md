@@ -27,9 +27,10 @@ The suffix, such as `preview`, is everyone's: `VersionSuffix` in `src/Directory.
    dotnet run --project tests/Libraries/Naqel.Soak -c Release -f net48 -- --minutes 10
    ```
 
-3. See what's to release with `python3 build/release.py pending`; each part's version was raised with its first change after its release. Give the libraries' and `Naqel.Abstractions`' sections in `CHANGELOG.md` the release date. While releases are previews, which aren't tagged `latest`, put the app's version in the image's name in `deploy/docker/compose.yaml`, `README.md` and `docs/guides/deployment.md`.
-4. For each part released with a public API list (the libraries and `Naqel.Abstractions`), move every line of its project's `PublicAPI.Unshipped.txt` into its `PublicAPI.Shipped.txt`, below the `#nullable enable` line, so later changes to that API show up as changes.
-5. Commit, push `main`, then tag each part to release and push its tag, the contracts first:
+3. For the yt-dlp plugin, renew the sites that come with it, `python3 build/update-ytdlp-sites.py` (Linux on x64), and run its tests.
+4. See what's to release with `python3 build/release.py pending`; each part's version was raised with its first change after its release. Give the libraries' and `Naqel.Abstractions`' sections in `CHANGELOG.md` the release date. While releases are previews, which aren't tagged `latest`, put the app's version in the image's name in `deploy/docker/compose.yaml`, `README.md` and `docs/guides/deployment.md`.
+5. For each part released with a public API list (the libraries and `Naqel.Abstractions`), move every line of its project's `PublicAPI.Unshipped.txt` into its `PublicAPI.Shipped.txt`, below the `#nullable enable` line, so later changes to that API show up as changes.
+6. Commit, push `main`, then tag each part to release and push its tag, the contracts first:
 
    ```bash
    git tag abstractions/v1.0.0-preview && git push origin abstractions/v1.0.0-preview
@@ -37,5 +38,5 @@ The suffix, such as `preview`, is everyone's: `VersionSuffix` in `src/Directory.
    git tag v0.1.4-preview && git push origin v0.1.4-preview
    ```
 
-6. For each tag, CI builds and tests everything, checks that the tag matches its part's version, and publishes that part only. Packages on nuget.org can be unlisted but never deleted, and publishing a version nuget.org has already fails, so a broken release is fixed with a new version.
-7. The app's image is tagged with the version, such as `0.1.0-preview`, and also `latest` unless the version is a prerelease. After the first release, check on the repository's Packages page that `naqel` is public and linked to the repository; the image's source label links it, so it takes the repository's visibility.
+7. For each tag, CI builds and tests everything, checks that the tag matches its part's version, and publishes that part only. Packages on nuget.org can be unlisted but never deleted, and publishing a version nuget.org has already fails, so a broken release is fixed with a new version.
+8. The app's image is tagged with the version, such as `0.1.0-preview`, and also `latest` unless the version is a prerelease. After the first release, check on the repository's Packages page that `naqel` is public and linked to the repository; the image's source label links it, so it takes the repository's visibility.

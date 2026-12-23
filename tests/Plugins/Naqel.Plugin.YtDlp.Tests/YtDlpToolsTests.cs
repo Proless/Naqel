@@ -47,7 +47,7 @@ public sealed class YtDlpToolsTests : IDisposable
         }
         // Nothing half done is left
         Assert.Empty(Directory.GetFiles(_directory, "*.download").Concat(Directory.GetFiles(_directory, "*.partial", SearchOption.AllDirectories)));
-        Assert.Equal("2026.12.12", tools.Version);
+        Assert.Equal(_ytDlp.Version, tools.Version);
         Assert.Equal(["--version"], Assert.Single(_ytDlp.Calls));
         Assert.Equal(
             ["yt-dlp/SHA2-256SUMS", "yt-dlp/yt-dlp_linux", "deno/deno-x86_64-unknown-linux-gnu.zip.sha256sum", "deno/deno-x86_64-unknown-linux-gnu.zip",
@@ -125,7 +125,7 @@ public sealed class YtDlpToolsTests : IDisposable
 
         // Nothing new: only the checksums are asked for
         var asked = releases.Requests.Count;
-        Assert.Equal("2026.12.12", await tools.UpdateAsync(Token));
+        Assert.Equal(_ytDlp.Version, await tools.UpdateAsync(Token));
         Assert.Equal(["yt-dlp/SHA2-256SUMS", "deno/deno-x86_64-unknown-linux-gnu.zip.sha256sum", "ffmpeg/checksums.sha256"],
             releases.Requests.Skip(asked).Select(request => request.AbsolutePath.TrimStart('/')));
 

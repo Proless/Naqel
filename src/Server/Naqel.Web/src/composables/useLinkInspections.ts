@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, reactive, watch, type Ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
-import { inspectionDrafts, inspectionValues, itemsChoices, nothingChosen } from '../lib/inspections'
+import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen } from '../lib/inspections'
 import type { SettingDraft } from '../lib/settings'
 import { fieldsOf, type ItemsBlock, type PluginView } from '../lib/views'
 import { useEngines } from '../stores/engines'
@@ -21,6 +21,10 @@ export interface InspectedLinkState {
   /** What's chosen of each of the view's blocks of items, by key. */
   chosen: Record<string, string[]>
   error: string | null
+  /** The engine the user had look at it, one that takes any link, instead of the one that takes it. */
+  asked: string | null
+  /** Why that one found nothing, after which the link is again the other's. */
+  nothing: { engine: string; reason: string } | null
 }
 
 // Not at each key, and as many at once as an engine looks at; a hundred links pasted take their turns
@@ -29,7 +33,8 @@ const SLOW_MS = 300
 const AT_ONCE = 3
 
 /**
- * Has the engines look at the links in New as they're typed, each once: the engine chosen, or the one that takes each.
+ * Has the engines look at the links in New as they're typed, each once: the engine chosen, or the one that takes each. A
+ * link to what may be a web page, which no engine knows, can be looked at by one that takes any link, once the user says so.
  * Looking stops for a link that's gone, and for all of them once New closes or another engine is chosen.
  */
 export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | undefined>, active: Ref<boolean>) {
@@ -90,7 +95,7 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
     if (!state) return
     try {
       const found = dataOf(
-        await api.POST('/api/v1/jobs/inspect', { body: { reference: link, engine: engine.value, settings: valuesOf(state) }, signal: stop.signal }),
+        await api.POST('/api/v1/jobs/inspect', { body: { reference: link, engine: engine.value ?? state.asked ?? undefined, settings: valuesOf(state) }, signal: stop.signal }),
       )
       if (stop.signal.aborted) return
       state.engine = found.engine
@@ -98,7 +103,14 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
       draft(state)
     } catch (failure) {
       if (stop.signal.aborted) return
-      state.error = failure instanceof Error ? failure.message : String(failure)
+      const reason = failure instanceof Error ? failure.message : String(failure)
+      if (state.asked) {
+        // It goes on as it was before
+        state.nothing = { engine: state.asked, reason }
+        state.asked = null
+      } else {
+        state.error = reason
+      }
     }
     state.looking = false
     state.slow = false
@@ -107,9 +119,22 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
   function sync(): void {
     for (const link of links.value) {
       if (byLink.has(link)) continue
-      byLink.set(link, { link, looking: true, slow: false, engine: null, view: null, drafts: [], chosen: {}, error: null })
+      byLink.set(link, { link, looking: true, slow: false, engine: null, view: null, drafts: [], chosen: {}, error: null, asked: null, nothing: null })
       look(link)
     }
+  }
+
+  // The engine that can look at a link for videos, where the one that takes it knows nothing of what may be a web page
+  function offerOf(state: InspectedLinkState): string | null {
+    const direct = engine.value === undefined && !state.looking && !state.error && !state.view && engines.all.some((each) => each.name === state.engine && each.pluginId === null)
+    return direct && mayBePage(state.link) ? (engines.all.find((each) => each.capabilities.anyLink)?.name ?? null) : null
+  }
+
+  function ask(link: string, name: string | null): void {
+    const state = byLink.get(link)
+    if (!state) return
+    Object.assign(state, { asked: name, nothing: null, view: null, drafts: [], chosen: {} })
+    look(link)
   }
 
   // New can open with links before the engines and the plugins' translations are here, and the language can change
@@ -130,10 +155,15 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
     /** The links there's something to show of, in their order: what was found, what to choose, why not, or that it takes a while */
     shown: computed(() => links.value.flatMap((link) => {
       const state = byLink.get(link)
-      return state && (state.view || state.drafts.length > 0 || state.error || state.slow) ? [state] : []
+      return state && (state.view || state.drafts.length > 0 || state.error || state.slow || state.asked || offerOf(state)) ? [state] : []
     })),
     /** Has a link looked at again, with what's chosen for it now */
     look,
+    offerOf,
+    /** Has an engine that takes any link look at one, or, for null, the one that takes it again */
+    ask,
+    /** The engine the user had look at a link, which its transfer is for then */
+    askedOf: (link: string): string | undefined => byLink.get(link)?.asked ?? undefined,
     /** The first link with a block of items of which nothing is chosen, which can't be added so */
     unchosen: (): { link: string; block: ItemsBlock; pluginId: string | null } | undefined => {
       for (const link of links.value) {

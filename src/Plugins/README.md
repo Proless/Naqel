@@ -11,7 +11,7 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 | `Naqel.Plugin.Gotify` | A notification to each Gotify server you add when a transfer completes or fails, each with its URL, an app token, and a switch for each, and a test notification from its dialog |
 | `Naqel.Plugin.Webhook` | Webhooks, as many as you add: each gets the transfers that complete or fail, as its switches say, as JSON in a POST request to its URL, with no authentication, a bearer token, basic authentication or a header of your choice, and a test from each ([what it sends](#webhooks)) |
 | `Naqel.Plugin.BitTorrent` | BitTorrent, as an engine on MonoTorrent 3.0.2: `magnet:` links and `.torrent` files saved into folder locations, seeding until a ratio, with settings for seeding, the ratio, and the network, the port, DHT, port forwarding and local peer discovery. In *New*, a torrent shows its name, size and files, a tree of its folders to choose those to download; a magnet link's once a peer has sent what it holds, within 30 seconds, or else it says that all of it will be downloaded. A transfer counts, completes and seeds by the files chosen. Its details show, as they are now, its peers (their clients, how much each has, and the speeds), its trackers (whether each works, the seeds and peers it counts, and why one fails) and the torrent (its info hash, pieces and how much of it is here) |
-| `Naqel.Plugin.YtDlp` | *yt-dlp*: videos and their sound from YouTube, Vimeo and the many other sites yt-dlp knows, as an engine on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which it fetches and keeps up to date itself, in a quality of your choice, a video or a whole playlist, into any location, and a page that searches YouTube ([how](#yt-dlp)) |
+| `Naqel.Plugin.YtDlp` | *yt-dlp*: videos and their sound from YouTube, Vimeo and more than 1,600 other sites, all that yt-dlp knows, as an engine on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which it fetches and keeps up to date itself, in a quality of your choice, a video or a whole playlist, into any location, and a page that searches YouTube ([how](#yt-dlp)) |
 | `Naqel.Plugin.RealDebrid` | *Real-Debrid*: links to the file hosts it supports, their folders and link containers, downloaded through your Real-Debrid account ([how](#real-debrid)) |
 
 ## yt-dlp
@@ -20,9 +20,12 @@ The *yt-dlp* engine runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for the link
 
 | Setting | What |
 |---|---|
-| Domains | Links to these domains and their subdomains go to yt-dlp, one per line; it starts with popular sites, such as youtube.com, vimeo.com and twitch.tv. For a page of another site, choose the engine yt-dlp in *New* |
+| Excluded domains | Links to every site yt-dlp knows go to it by themselves, but not to these domains and their subdomains, one per line. It starts with cloud drives, such as drive.google.com and dropbox.com, whose links are of files of any kind |
+| More domains | Links to these domains go to yt-dlp too, one per line, such as a site it doesn't know whose pages have videos; one here wins over an excluded one |
 | Quality | Best, up to 2160p, 1440p, 1080p, 720p or 480p, audio only, or ask each time with the video's own formats; *New* can choose another for the transfers it adds, which their details show |
 | Keep yt-dlp up to date | Looks for a new yt-dlp once a day |
+
+**Which links go to it:** those of every site yt-dlp knows, which it says itself, anew with each new version; a list of them comes with the plugin for a Naqel that doesn't have yt-dlp yet. Sites yt-dlp marks as broken, those it knows only to refuse, and plain files, such as a picture or an archive, aren't among them. For a link that looks like a web page of any other site, *New* offers *Look for videos with yt-dlp*, which finds a video built into many pages; where it finds none, the page itself is downloaded. The engine yt-dlp can also be chosen in *New* for all its links. Films protected against copying (DRM), such as Netflix', can't be downloaded, and yt-dlp says so.
 
 In *New*, yt-dlp looks at each link it takes as it's typed, and shows what it found on a card: the video's title, thumbnail, length and channel, and what it can download:
 

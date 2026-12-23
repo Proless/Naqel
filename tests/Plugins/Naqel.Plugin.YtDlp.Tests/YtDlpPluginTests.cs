@@ -66,10 +66,10 @@ public sealed class YtDlpPluginTests : IDisposable
     {
         var plugin = await LoadAsync();
 
-        Assert.Equal([YtDlpPlugin.SitesSetting, YtDlpPlugin.QualitySetting, YtDlpPlugin.AutoUpdateSetting], plugin.SettingDefinitions.Select(setting => setting.Key));
-        Assert.Equal(string.Join('\n', YtDlpPlugin.DefaultSites), plugin.Settings.GetValue(YtDlpPlugin.SitesSetting));
+        Assert.Equal([YtDlpPlugin.ExcludedSetting, YtDlpPlugin.SitesSetting, YtDlpPlugin.QualitySetting, YtDlpPlugin.AutoUpdateSetting], plugin.SettingDefinitions.Select(setting => setting.Key));
+        Assert.Equal((string.Join('\n', YtDlpPlugin.DefaultExcluded), null), (plugin.Settings.GetValue(YtDlpPlugin.ExcludedSetting), plugin.Settings.GetValue(YtDlpPlugin.SitesSetting)));
         Assert.Equal(("best", "true"), (plugin.Settings.GetValue(YtDlpPlugin.QualitySetting), plugin.Settings.GetValue(YtDlpPlugin.AutoUpdateSetting)));
-        Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions[1].Choices);
+        Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions[2].Choices);
         Assert.Equal(YtDlpPlugin.UpdateAction, Assert.Single(plugin.Actions).Key);
         Assert.Equal(SearchPage.Page, Assert.Single(plugin.Pages));
 
@@ -80,7 +80,9 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal(["quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos"], engine.JobSettings.Select(setting => setting.Key));
         Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos"],
             engine.JobSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
-        Assert.True(engine.CanHandle(new Uri("https://www.youtube.com/watch?v=abc")));
+        // The sites come with it, before yt-dlp is there to say them
+        Assert.True(engine.CanHandle(new Uri("https://www.arte.tv/en/videos/088501-000-A/mexico/")));
+        Assert.False(engine.CanHandle(new Uri("https://drive.google.com/file/d/0ByeS4oOUV-49Zzh4R1J6R09zazQ/view")));
 
         Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages, Texts, ("version", []), ("duration", []), ("videos", []), ("channel", []));
     }
@@ -93,6 +95,7 @@ public sealed class YtDlpPluginTests : IDisposable
         plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.SitesSetting] = "youtube.com\nhttps://www.videos.test/\nexample.co.uk" });
         var refused = Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.SitesSetting] = "youtube.com\nnot*a*domain" }));
         Assert.Equal("not*a*domain isn't a domain, such as youtube.com", refused.Message);
+        Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.ExcludedSetting] = "not*a*domain" }));
     }
 
     private async Task<LoadedPlugin> LoadAsync()

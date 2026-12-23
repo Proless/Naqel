@@ -50,29 +50,77 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("https://www.youtube.com/watch?v=abc", true)]
-    [InlineData("https://youtube.com/shorts/abc", true)]
-    [InlineData("https://m.youtube.com/watch?v=abc", true)]
-    [InlineData("http://youtu.be/abc", true)]
+    [InlineData("https://www.youtube.com/watch?v=jNQXAC9IVRw", true)]
+    [InlineData("https://m.youtube.com/watch?v=jNQXAC9IVRw", true)]
+    [InlineData("http://youtu.be/jNQXAC9IVRw", true)]
     [InlineData("https://artist.bandcamp.com/track/song", true)]
-    [InlineData("https://notyoutube.com/watch?v=abc", false)]
+    [InlineData("https://x.com/someone/status/1234567890", true)]
+    [InlineData("https://notyoutube.com/watch?v=jNQXAC9IVRw", false)]
     [InlineData("https://example.test/film.mp4", false)]
-    [InlineData("ftp://youtube.com/abc", false)]
+    [InlineData("https://releases.ubuntu.com/24.04/ubuntu-24.04-desktop-amd64.iso", false)]
+    [InlineData("https://www.dropbox.com/s/nelirfsxnmcfbfh/clip.mp4?dl=0", false)]
+    [InlineData("https://app.box.com/s/mlnhfzicq48gwf2p4okhwm8yhjk1ot2a/file/510727257538", false)]
+    [InlineData("ftp://youtube.com/watch?v=jNQXAC9IVRw", false)]
     [InlineData("location://downloads/youtube.com", false)]
-    public void It_takes_links_to_the_domains_in_its_list_and_their_subdomains(string link, bool takes)
+    [InlineData("magnet:?xt=urn:btih:abc", false)]
+    public void It_takes_links_to_the_sites_yt_dlp_knows_but_not_to_cloud_drives(string link, bool takes)
     {
         Assert.Equal(takes, Engine().CanHandle(new Uri(link)));
     }
 
     [Fact]
-    public void The_list_is_the_users_once_changed()
+    public void Domains_left_out_dont_go_to_it_and_more_ones_do()
     {
-        _settings[YtDlpPlugin.SitesSetting] = "example.test\nwww.videos.test";
+        _settings[YtDlpPlugin.ExcludedSetting] = "youtube.com\nwww.vimeo.com";
+        _settings[YtDlpPlugin.SitesSetting] = "example.test\nplayer.vimeo.com\ndropbox.com";
         var engine = Engine();
 
-        Assert.True(engine.CanHandle(new Uri("https://example.test/film")));
-        Assert.True(engine.CanHandle(new Uri("https://cdn.videos.test/film")));
         Assert.False(engine.CanHandle(Clip));
+        Assert.False(engine.CanHandle(new Uri("https://vimeo.com/76979871")));
+        // One added wins over one left out
+        Assert.True(engine.CanHandle(new Uri("https://player.vimeo.com/video/76979871")));
+        Assert.True(engine.CanHandle(new Uri("https://cdn.example.test/film")));
+        Assert.True(engine.CanHandle(new Uri("https://www.dropbox.com/s/nelirfsxnmcfbfh/clip.mp4?dl=0")));
+        Assert.True(engine.CanHandle(new Uri("https://www.arte.tv/en/videos/088501-000-A/mexico/")));
+    }
+
+    [Fact]
+    public async Task A_new_yt_dlp_says_the_sites_it_knows_once_with_the_first_transfer_or_as_its_updated()
+    {
+        var added = new Uri("https://new.test/42");
+        await using var manager = await ManagerAsync();
+        var engine = _engines.Single();
+        Assert.False(engine.CanHandle(added));
+        _ytDlp.Version = "2099.01.01";
+
+        foreach (var link in new[] { Clip, new Uri("https://www.youtube.com/watch?v=second") })
+        {
+            await UntilAsync(manager, (await manager.AddAsync(link, Downloads, engine: YtDlpEngine.EngineName, cancellationToken: Token)).Id, JobState.Completed);
+        }
+
+        await Wait.UntilAsync(() => engine.CanHandle(added), () => "the new site is known");
+        Assert.Equal((1, "2099.01.01"), (_ytDlp.SitesAsked, engine.Sites.Version));
+        Assert.False(engine.CanHandle(Clip));
+
+        _ytDlp.Version = "2099.02.02";
+        _ytDlp.Sites = """[{"name": "newer", "patterns": ["https://newer\\.test/"]}]""";
+        Assert.Equal("2099.02.02", await engine.UpdateAsync(Token));
+        Assert.True(engine.CanHandle(new Uri("https://newer.test/")));
+    }
+
+    [Fact]
+    public async Task One_that_cant_say_its_sites_is_asked_once_not_with_every_transfer()
+    {
+        await using var manager = await ManagerAsync();
+        _ytDlp.Version = "2099.01.01";
+        _ytDlp.Sites = "[]";
+
+        await UntilAsync(manager, (await manager.AddAsync(Clip, Downloads, cancellationToken: Token)).Id, JobState.Completed);
+        await Wait.UntilAsync(() => _ytDlp.SitesAsked > 0, () => "it's asked for its sites");
+        await UntilAsync(manager, (await manager.AddAsync(new Uri("https://www.youtube.com/watch?v=second"), Downloads, cancellationToken: Token)).Id, JobState.Completed);
+
+        Assert.Equal(1, _ytDlp.SitesAsked);
+        Assert.True(_engines.Single().CanHandle(Clip));
     }
 
     [Fact]
@@ -106,7 +154,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Equal("4", FakeYtDlp.ValueOf(arguments, "--concurrent-fragments"));
         Assert.Equal(["--", Clip.AbsoluteUri], arguments.TakeLast(2));
         // And says its version
-        Assert.Equal("2026.12.12", Assert.Single(engine.Facts, fact => fact.Key == "version").Text);
+        Assert.Equal(_ytDlp.Version, Assert.Single(engine.Facts, fact => fact.Key == "version").Text);
     }
 
     [Fact]
