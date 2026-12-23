@@ -19,7 +19,13 @@ internal sealed class FakeYtDlp : IToolRunner
     private readonly Lock _lock = new();
     private readonly List<IReadOnlyList<string>> _calls = [];
 
-    public string Version { get; set; } = "2026.12.12";
+    /// <summary>The version whose sites come with the plugin, so it isn't asked for them unless a test changes it.</summary>
+    public static string Known { get; } = new YtDlpSites(new ProcessToolRunner(), Path.GetTempPath()).Version;
+
+    public string Version { get; set; } = Known;
+
+    /// <summary>The sites it says it knows, as JSON, or something else.</summary>
+    public string Sites { get; set; } = """[{"name": "new", "patterns": ["https?://(?:www\\.)?new\\.test/(?P<id>\\d+)"]}]""";
 
     public string Title { get; set; } = "A clip";
 
@@ -95,6 +101,9 @@ internal sealed class FakeYtDlp : IToolRunner
     /// <summary>The downloads it ran, not asking its version or describing a video.</summary>
     public IReadOnlyList<IReadOnlyList<string>> Downloads => [.. Calls.Where(call => !call.Contains("--version") && !call.Contains("--dump-single-json"))];
 
+    /// <summary>How often it was asked for the sites it knows.</summary>
+    public int SitesAsked => Calls.Count(call => call[^1] == YtDlpSites.Link);
+
     /// <summary>What each download was told it has already, as its archive said it when it ran.</summary>
     public List<string[]> Archives { get; } = [];
 
@@ -124,6 +133,13 @@ internal sealed class FakeYtDlp : IToolRunner
             errors("WARNING: [youtube] something to say");
             errors("ERROR: " + Error);
             return 1;
+        }
+        if (arguments[^1] == YtDlpSites.Link)
+        {
+            // Through the plugin it's run with, which is where yt-dlp looks for one
+            Assert.True(File.Exists(Path.Combine(ValueOf(arguments, "--plugin-dirs"), "naqel", "yt_dlp_plugins", "extractor", "naqel_sites.py")));
+            output($"{{\"_type\": \"playlist\", \"entries\": [], \"sites\": {Sites}}}");
+            return 0;
         }
         // The playlist where it's asked for, or where the link is one rather than a video in one
         var isPlaylist = arguments[^1].Contains("/playlist", StringComparison.Ordinal);

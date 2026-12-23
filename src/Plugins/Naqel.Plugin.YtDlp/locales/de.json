@@ -1,15 +1,19 @@
 {
   "name": "yt-dlp",
-  "description": "Lädt Videos und ihren Ton von YouTube, Vimeo und vielen anderen Seiten mit yt-dlp herunter, das es selbst holt und aktuell hält, und durchsucht YouTube nach ihnen.",
+  "description": "Lädt Videos und ihren Ton von YouTube, Vimeo und mehr als 1.600 anderen Websites mit yt-dlp herunter, das es selbst holt und aktuell hält, und durchsucht YouTube nach ihnen.",
   "engines": {
     "ytdlp": {
       "title": "yt-dlp"
     }
   },
   "settings": {
+    "excluded": {
+      "title": "Ausgenommene Domains",
+      "description": "Links zu jeder Website, die yt-dlp kennt, gehen an yt-dlp, aber nicht die zu diesen Domains und ihren Subdomains, eine pro Zeile."
+    },
     "sites": {
-      "title": "Domains",
-      "description": "Links zu diesen Domains und ihren Subdomains sind Videos, eine pro Zeile. Für eine Seite anderswo wählen Sie in „Neu“ die Engine yt-dlp."
+      "title": "Weitere Domains",
+      "description": "Auch Links zu diesen Domains gehen an yt-dlp, eine pro Zeile, etwa zu einer Website, die es nicht kennt und auf deren Seiten Videos sind."
     },
     "quality": {
       "title": "Qualität",

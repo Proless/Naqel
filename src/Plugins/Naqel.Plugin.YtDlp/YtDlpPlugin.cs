@@ -3,14 +3,17 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
-/// yt-dlp for the Naqel app: an engine that downloads videos, or only their sound, with yt-dlp, from the sites in its
-/// list and from any other page the user chooses it for, and a page that searches YouTube for videos to download; yt-dlp,
+/// yt-dlp for the Naqel app: an engine that downloads videos, or only their sound, with yt-dlp, from every site yt-dlp
+/// knows, but for those the user leaves out, and from any other page the user chooses it for, and a page that searches YouTube for videos to download; yt-dlp,
 /// Deno and ffmpeg come into the plugin's folder on first use, and yt-dlp is kept up to date.
 /// </summary>
 public sealed class YtDlpPlugin : INaqelPlugin
 {
-    /// <summary>The setting for the domains whose links are videos, one per line.</summary>
+    /// <summary>The setting for the domains whose links go to yt-dlp besides those of the sites it knows, one per line.</summary>
     public const string SitesSetting = "sites";
+
+    /// <summary>The setting for the domains whose links don't go to yt-dlp, though it knows their sites, one per line.</summary>
+    public const string ExcludedSetting = "excluded";
 
     /// <summary>The setting for which of a video's formats to download, unless a transfer says another.</summary>
     public const string QualitySetting = "quality";
@@ -21,12 +24,11 @@ public sealed class YtDlpPlugin : INaqelPlugin
     /// <summary>The action that gets the newest programs now.</summary>
     public const string UpdateAction = "update";
 
-    /// <summary>The domains whose links are videos, unless the user changes the list.</summary>
-    public static IReadOnlyList<string> DefaultSites { get; } =
-    [
-        "youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "dailymotion.com", "tiktok.com", "bilibili.com", "nicovideo.jp",
-        "rumble.com", "odysee.com", "streamable.com", "ted.com", "soundcloud.com", "bandcamp.com", "mixcloud.com"
-    ];
+    /// <summary>
+    /// The domains left out unless the user changes the list: cloud drives, whose links are of files of any kind, though
+    /// yt-dlp knows how to look for a video there.
+    /// </summary>
+    public static IReadOnlyList<string> DefaultExcluded { get; } = ["drive.google.com", "docs.google.com", "dropbox.com", "box.com", "sharepoint.com"];
 
     // GitHub's releases redirect to their files; a big file takes a while
     private static readonly HttpClient Client = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
@@ -43,10 +45,15 @@ public sealed class YtDlpPlugin : INaqelPlugin
         var localizer = context.Localizer;
         registry.AddSettings(
         [
-            new SettingDefinition(SitesSetting, "Domains", SettingKind.Text)
+            new SettingDefinition(ExcludedSetting, "Excluded domains", SettingKind.Text)
             {
-                Description = "Links to these domains and their subdomains are videos, one per line. For a page elsewhere, choose the yt-dlp engine in New.",
-                Default = string.Join('\n', DefaultSites),
+                Description = "Links to every site yt-dlp knows go to it, but not to these domains and their subdomains, one per line.",
+                Default = string.Join('\n', DefaultExcluded),
+                Multiline = true
+            },
+            new SettingDefinition(SitesSetting, "More domains", SettingKind.Text)
+            {
+                Description = "Links to these domains go to yt-dlp too, one per line, such as a site it doesn't know whose pages have videos.",
                 Multiline = true
             },
             new SettingDefinition(QualitySetting, "Quality", SettingKind.Choice)
@@ -63,7 +70,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
             }
         ], values =>
         {
-            foreach (var site in SitesOf(values.GetValueOrDefault(SitesSetting)))
+            foreach (var site in SitesOf(values.GetValueOrDefault(SitesSetting)).Concat(SitesOf(values.GetValueOrDefault(ExcludedSetting))))
             {
                 if (Uri.CheckHostName(site) != UriHostNameType.Dns)
                 {
@@ -75,21 +82,21 @@ public sealed class YtDlpPlugin : INaqelPlugin
 
         var runner = new ProcessToolRunner();
         var tools = new YtDlpTools(Path.Combine(context.DataDirectory, "tools"), Client, runner);
+        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work"), Client);
         registry.AddAction(new PluginAction(UpdateAction, "Update yt-dlp")
         {
             Description = "Get the newest yt-dlp, and Deno and ffmpeg with it, now."
         }, async (_, cancellationToken) =>
         {
-            var version = await tools.UpdateAsync(cancellationToken).ConfigureAwait(false);
+            var version = await engine.UpdateAsync(cancellationToken).ConfigureAwait(false);
             return localizer.Format("updated", "yt-dlp {version} is ready", new Dictionary<string, object?> { ["version"] = version });
         });
-        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, Path.Combine(context.DataDirectory, "work"), Client);
         registry.AddEngine(engine);
         registry.AddPage(SearchPage.Page, new SearchPage(engine, localizer).ShowAsync);
     }
 
     /// <summary>
-    /// The domains in the setting's value: one per line, in lower case, without spaces, a leading <c>www.</c> or a
+    /// The domains in a setting's value: one per line, in lower case, without spaces, a leading <c>www.</c> or a
     /// scheme, as one may paste them.
     /// </summary>
     public static IReadOnlyList<string> SitesOf(string? value) =>

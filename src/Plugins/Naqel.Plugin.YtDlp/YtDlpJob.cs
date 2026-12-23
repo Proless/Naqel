@@ -193,7 +193,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         try
         {
             Report(JobState.Preparing);
-            await _engine.Tools.EnsureAsync(_engine.KeepUpToDate, cancellationToken).ConfigureAwait(false);
+            await _engine.ReadyAsync(cancellationToken).ConfigureAwait(false);
             var quality = await QualityAsync(cancellationToken).ConfigureAwait(false);
             Report(JobState.Transferring);
             var done = await DownloadAsync(quality, cancellationToken).ConfigureAwait(false);

@@ -6,8 +6,8 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
-/// Videos with yt-dlp: links to the sites in the plugin's list, and any page the user chooses the engine for, which
-/// yt-dlp knows thousands of. A job is one video, or a whole playlist where its transfer says so, downloaded into a
+/// Videos with yt-dlp: links to the sites it knows (<see cref="YtDlpSites"/>), but for the domains the user leaves out,
+/// to those the user adds, and any page the user chooses the engine for. A job is one video, or a whole playlist where its transfer says so, downloaded into a
 /// folder of the engine's own in the quality its transfer or the plugin's setting says, or asked; then moved into a folder
 /// location, or copied into any other location through its storage.
 /// </summary>
@@ -65,6 +65,7 @@ public sealed class YtDlpEngine : ITransferEngine
     private long _limit;
     private long _sharedLimit;
     private int _sharing;
+    private string? _sitesAsked;
     private IEngineHost? _host;
 
     /// <summary>
@@ -85,6 +86,7 @@ public sealed class YtDlpEngine : ITransferEngine
         _setting = setting;
         _http = http;
         Tools = tools;
+        Sites = new YtDlpSites(runner, Path.GetDirectoryName(tools.YtDlp)!);
         Runner = runner;
         Directory = directory;
     }
@@ -138,6 +140,9 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <summary>How long after the jobs that download changed their shares of the engine's limit do.</summary>
     public TimeSpan SharingDelay { get; init; } = TimeSpan.FromSeconds(3);
 
+    /// <summary>The sites yt-dlp knows.</summary>
+    public YtDlpSites Sites { get; }
+
     /// <summary>The programs it runs.</summary>
     public YtDlpTools Tools { get; }
 
@@ -154,12 +159,52 @@ public sealed class YtDlpEngine : ITransferEngine
     internal bool KeepUpToDate => !bool.TryParse(_setting(YtDlpPlugin.AutoUpdateSetting), out var update) || update;
 
     /// <inheritdoc />
-    /// <remarks>A link to a site in the plugin's list, or to one of its subdomains, such as <c>m.youtube.com</c>.</remarks>
+    /// <remarks>
+    /// A web link to a site yt-dlp knows, unless the plugin's settings leave its domain out, or to a domain they add; a
+    /// domain stands for its subdomains too, as <c>youtube.com</c> does for <c>m.youtube.com</c>.
+    /// </remarks>
     public bool CanHandle(Uri reference) =>
         reference is { IsAbsoluteUri: true } && (reference.Scheme == Uri.UriSchemeHttps || reference.Scheme == Uri.UriSchemeHttp)
-        && YtDlpPlugin.SitesOf(_setting(YtDlpPlugin.SitesSetting) ?? string.Join('\n', YtDlpPlugin.DefaultSites)).Any(site =>
-            reference.IdnHost.Equals(site, StringComparison.OrdinalIgnoreCase)
-            || reference.IdnHost.EndsWith("." + site, StringComparison.OrdinalIgnoreCase));
+        && (IsIn(reference, _setting(YtDlpPlugin.SitesSetting))
+            || !IsIn(reference, _setting(YtDlpPlugin.ExcludedSetting) ?? string.Join('\n', YtDlpPlugin.DefaultExcluded)) && Sites.Know(reference));
+
+    private static bool IsIn(Uri reference, string? domains) => YtDlpPlugin.SitesOf(domains).Any(domain =>
+        reference.IdnHost.Equals(domain, StringComparison.OrdinalIgnoreCase) || reference.IdnHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Gets the programs that aren't there, and a new yt-dlp once a day while it's kept up to date; and has a new one say
+    /// the sites it knows, beside what waits for the programs.
+    /// </summary>
+    /// <exception cref="TransferException">A program couldn't be downloaded</exception>
+    internal async Task ReadyAsync(CancellationToken cancellationToken)
+    {
+        await Tools.EnsureAsync(KeepUpToDate, cancellationToken).ConfigureAwait(false);
+        // Once for each version, also for one that can't say them
+        if (Tools.Version is { } version && Interlocked.Exchange(ref _sitesAsked, version) != version)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Sites.KeepUpAsync(Tools.YtDlp, version, _stopping.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Naqel stops, or the plugin goes
+                }
+            }, CancellationToken.None);
+        }
+    }
+
+    /// <summary>Gets the newest of each program now, with the sites yt-dlp knows then.</summary>
+    /// <returns>yt-dlp's version</returns>
+    /// <exception cref="TransferException">A program couldn't be downloaded</exception>
+    public async Task<string> UpdateAsync(CancellationToken cancellationToken)
+    {
+        var version = await Tools.UpdateAsync(cancellationToken).ConfigureAwait(false);
+        await Sites.KeepUpAsync(Tools.YtDlp, version, cancellationToken).ConfigureAwait(false);
+        return version;
+    }
 
     /// <inheritdoc />
     /// <remarks>
@@ -170,7 +215,7 @@ public sealed class YtDlpEngine : ITransferEngine
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(settings);
-        await Tools.EnsureAsync(KeepUpToDate, _stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
+        await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
         var whole = IsWholePlaylist(settings);
         var description = await DescribeAsync(reference, whole, cancellationToken).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
@@ -342,7 +387,7 @@ public sealed class YtDlpEngine : ITransferEngine
     internal async Task<IReadOnlyList<FoundVideo>> SearchAsync(string query, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
-        await Tools.EnsureAsync(KeepUpToDate, _stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
+        await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
         var found = await ReadAsync([.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", $"ytsearch{MostFound}:{query.Trim()}"],
             (results, _) => VideoDescription.FoundOf(results), cancellationToken).ConfigureAwait(false);
         return await Task.WhenAll(found.Select(async video => video.Thumbnail is { } thumbnail

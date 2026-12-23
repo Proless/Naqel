@@ -9,12 +9,22 @@
 		<!-- Its own version, raised when it changes; released on its own -->
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>yt-dlp</Title>
-		<Description>Downloads videos and their sound from YouTube, Vimeo and many other sites with yt-dlp, which it gets and keeps up to date by itself, and searches YouTube for them.</Description>
+		<Description>Downloads videos and their sound from YouTube, Vimeo and more than 1,600 other sites with yt-dlp, which it gets and keeps up to date by itself, and searches YouTube for them.</Description>
 		<PackageTags>video youtube yt-dlp audio</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<PackageReference Include="SharpCompress" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- What has yt-dlp say the sites it knows, and those it said last, which do until yt-dlp is there; renewed with build/update-ytdlp-sites.py -->
+		<EmbeddedResource Include="Sites\naqel_sites.py" LogicalName="naqel_sites.py" />
+		<EmbeddedResource Include="Sites\sites.json" LogicalName="sites.json" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="Naqel.Plugin.YtDlp.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>
