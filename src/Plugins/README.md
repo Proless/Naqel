@@ -37,7 +37,13 @@ In *New*, yt-dlp looks at each link it takes as it's typed, and shows what it fo
 
 A playlist's choices are its first video's, as looking at each would take long; a video that doesn't have a height downloads the next one below. A link yt-dlp can't read says why on its card, and can be added all the same. The first look fetches the programs. A transfer's details show what it chose.
 
-A transfer downloads into a work folder in the plugin's data folder (`work/`), and is then moved into a folder location, or a folder of the computer in the desktop app, or copied into another location, such as WebDAV or SFTP, keeping, replacing or failing on a file that's there as the transfer says. Pausing stops yt-dlp, and resuming carries on from what it downloaded. Removing a transfer with its files deletes the videos it saved, and a playlist's folder once it's empty. Without *Whole playlist*, a link to a video in a playlist downloads only that video. Some sites, YouTube among them, refuse servers they take for bots, or videos that need signing in; yt-dlp's message says so.
+A transfer downloads into a work folder in the plugin's data folder (`work/`), and each video, once it's whole, is moved into a folder location, or a folder of the computer in the desktop app, or copied into another location, such as WebDAV or SFTP, keeping, replacing or failing on a file that's there as the transfer says. Pausing stops yt-dlp, and resuming carries on from what it downloaded. Removing a transfer with its files deletes the videos it saved, and a playlist's folder once it's empty. Without *Whole playlist*, a link to a video in a playlist downloads only that video.
+
+A video of a playlist that can't be had, such as a private one, doesn't keep the others from being saved: the transfer fails once they are, saying how many are missing and why, and *Retry* asks only for those. A site that says it's asked too much has the transfer wait 20 minutes, and then go on.
+
+*Connections* is how many pieces of a stream (HLS or DASH) are downloaded at once; a video in one piece comes over one connection. The overall speed limit is shared by the videos that download; a limit that changes has yt-dlp start again where it was.
+
+Some sites, YouTube among them, refuse servers they take for bots, or videos that need signing in; yt-dlp's message says so.
 
 *Search videos*, the plugin's page in the side bar, searches YouTube with yt-dlp for what you type, and lists the first 20 videos it finds, each with its picture, channel, length and views. *Download* on a video opens *New* with its link, where you choose where it goes and how, as for any link; the page stays as it was. The first search fetches the programs.
 

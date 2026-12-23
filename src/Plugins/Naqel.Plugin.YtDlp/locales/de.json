@@ -118,7 +118,8 @@
     }
   },
   "errors": {
-    "noQuality": "Für das Video wurde keine Qualität gewählt"
+    "noQuality": "Für das Video wurde keine Qualität gewählt",
+    "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht heruntergeladen: {reason}"
   },
   "pages": {
     "search": {

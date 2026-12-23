@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 
 namespace Naqel.Plugin.YtDlp;
 
@@ -7,35 +8,41 @@ namespace Naqel.Plugin.YtDlp;
 /// many a playlist has, the progress of each of their formats (a video can be a picture and a sound downloaded one after
 /// the other), and the files it ended with; and the errors it writes.
 /// </summary>
-public sealed class YtDlpOutput
+/// <param name="before">How many of a playlist's videos earlier runs saved, which yt-dlp passes over without a word</param>
+public sealed class YtDlpOutput(int before = 0)
 {
-    /// <summary>The start of the line with a video's size, how many videos its playlist has, and its title.</summary>
+    /// <summary>The start of the line with what a video is, as JSON: its id, title and size, and how many its playlist has.</summary>
     public const string VideoPrefix = "[naqel-video] ";
 
     /// <summary>The start of a progress line.</summary>
     public const string ProgressPrefix = "[naqel-progress] ";
 
-    /// <summary>The start of the line with a file yt-dlp ended with.</summary>
+    /// <summary>The start of the line with a file yt-dlp ended with, as JSON: its path and its video's id.</summary>
     public const string FilePrefix = "[naqel-file] ";
+
+    /// <summary>How long a transfer waits when a site says it's asked too much, before it's tried again.</summary>
+    public static readonly TimeSpan RateLimitDelay = TimeSpan.FromMinutes(20);
+
+    private static readonly string[] RateLimitWords = ["HTTP Error 429", "rate-limit", "rate limit"];
 
     private readonly Lock _lock = new();
     private long _doneBefore;
     private long _downloaded;
     private long? _partTotal;
-    private readonly List<(string? Title, long? Size, long Start)> _videos = [];
+    private readonly List<(string? Id, string? Title, long? Size, long Start)> _videos = [];
     private int _count;
     private double _rate;
-    private readonly List<string> _files = [];
-    private string? _error;
+    private readonly List<YtDlpFile> _files = [];
+    private readonly List<string> _errors = [];
     private bool _inPlaylist;
 
     /// <summary>yt-dlp's arguments that print these lines, the progress twice a second at most.</summary>
     public static IReadOnlyList<string> Arguments { get; } =
     [
         "--newline", "--progress", "--progress-delta", "0.5", "--no-simulate",
-        "--print", "video:" + VideoPrefix + "%(filesize,filesize_approx)s %(playlist_count,n_entries|0)s %(title)s",
+        "--print", "video:" + VideoPrefix + "%(.{extractor_key,id,title,filesize,filesize_approx,n_entries,playlist_count})j",
         "--progress-template", "download:" + ProgressPrefix + "%(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s",
-        "--print", "after_move:" + FilePrefix + "%(filepath)s"
+        "--print", "after_move:" + FilePrefix + "%(.{filepath,extractor_key,id})j"
     ];
 
     /// <summary>The bytes downloaded so far, of every format.</summary>
@@ -51,8 +58,8 @@ public sealed class YtDlpOutput
     }
 
     /// <summary>
-    /// The size of every video, as yt-dlp knows or guesses them, or <c>null</c>: until each of a playlist's videos has
-    /// started, as yt-dlp says a video's size only then.
+    /// The size of every video this run downloads, as yt-dlp knows or guesses them, or <c>null</c>: until each of a
+    /// playlist's videos has started or failed, as yt-dlp says a video's size only then.
     /// </summary>
     public long? Total
     {
@@ -60,7 +67,7 @@ public sealed class YtDlpOutput
         {
             lock (_lock)
             {
-                if (_videos.Count == 0 || _videos.Count < _count || _videos.Any(video => video.Size == null))
+                if (_videos.Count == 0 || before + _videos.Count + _errors.Count < _count || _videos.Any(video => video.Size == null))
                 {
                     return null;
                 }
@@ -70,15 +77,15 @@ public sealed class YtDlpOutput
         }
     }
 
-    /// <summary>The videos started so far, in order, each with its title, its size, and the bytes of it downloaded.</summary>
-    public IReadOnlyList<(string? Title, long? Size, long Transferred)> Videos
+    /// <summary>The videos started so far, in order, each with its id (<see cref="YtDlpFile.Id"/>), its title, its size, and the bytes of it downloaded.</summary>
+    public IReadOnlyList<(string? Id, string? Title, long? Size, long Transferred)> Videos
     {
         get
         {
             lock (_lock)
             {
                 var transferred = _doneBefore + _downloaded;
-                return [.. _videos.Select((video, i) => (video.Title, video.Size, (i + 1 < _videos.Count ? _videos[i + 1].Start : transferred) - video.Start))];
+                return [.. _videos.Select((video, i) => (video.Id, video.Title, video.Size, (i + 1 < _videos.Count ? _videos[i + 1].Start : transferred) - video.Start))];
             }
         }
     }
@@ -91,6 +98,18 @@ public sealed class YtDlpOutput
             lock (_lock)
             {
                 return _count > 0 || _videos.Count > 1;
+            }
+        }
+    }
+
+    /// <summary>How many videos it was asked for of a playlist, earlier runs' included, or 0 for a video in none.</summary>
+    public int Count
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _count;
             }
         }
     }
@@ -120,7 +139,7 @@ public sealed class YtDlpOutput
     }
 
     /// <summary>The files yt-dlp ended with so far, one for each video.</summary>
-    public IReadOnlyList<string> Files
+    public IReadOnlyList<YtDlpFile> Files
     {
         get
         {
@@ -146,14 +165,14 @@ public sealed class YtDlpOutput
         }
     }
 
-    /// <summary>The last error yt-dlp wrote, without its <c>ERROR:</c>.</summary>
-    public string? Error
+    /// <summary>The errors yt-dlp wrote, without their <c>ERROR:</c>: one, or one for each of a playlist's videos it couldn't get.</summary>
+    public IReadOnlyList<string> Errors
     {
         get
         {
             lock (_lock)
             {
-                return _error;
+                return [.. _errors];
             }
         }
     }
@@ -186,15 +205,23 @@ public sealed class YtDlpOutput
             }
             if (line.StartsWith(VideoPrefix, StringComparison.Ordinal))
             {
-                var parts = line[VideoPrefix.Length..].Split(' ', 3);
-                var title = parts.Length > 2 && parts[2].Trim() is { Length: > 0 } text ? text : null;
-                _count = parts.Length > 1 && NumberOf(parts[1]) is { } count ? (int)Math.Min(count, int.MaxValue) : 0;
-                _videos.Add((title, NumberOf(parts[0]), _doneBefore + _downloaded));
+                if (Read(line[VideoPrefix.Length..]) is not { } video)
+                {
+                    return false;
+                }
+                // Those asked for, where only some of a playlist's are
+                _count = (int)Math.Min(NumberOf(video, "n_entries") ?? NumberOf(video, "playlist_count") ?? 0, int.MaxValue);
+                _videos.Add((IdOf(video), TextOf(video, "title")?.Trim() is { Length: > 0 } title ? title : null,
+                    NumberOf(video, "filesize") ?? NumberOf(video, "filesize_approx"), _doneBefore + _downloaded));
                 return true;
             }
             if (line.StartsWith(FilePrefix, StringComparison.Ordinal))
             {
-                _files.Add(line[FilePrefix.Length..].Trim());
+                if (Read(line[FilePrefix.Length..]) is not { } file || TextOf(file, "filepath") is not { } path)
+                {
+                    return false;
+                }
+                _files.Add(new YtDlpFile(path, IdOf(file)));
                 _rate = 0;
                 return true;
             }
@@ -202,7 +229,7 @@ public sealed class YtDlpOutput
         }
     }
 
-    /// <summary>Takes in a line of yt-dlp's errors, keeping the last error, and whether the link is in a playlist.</summary>
+    /// <summary>Takes in a line of yt-dlp's errors, keeping each error, and whether the link is in a playlist.</summary>
     public void TakeError(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -210,7 +237,7 @@ public sealed class YtDlpOutput
         {
             lock (_lock)
             {
-                _error = line["ERROR:".Length..].Trim();
+                _errors.Add(line["ERROR:".Length..].Trim());
             }
         }
         // "Downloading just the video … because of --no-playlist", or "Downloading playlist … - add --no-playlist to
@@ -225,32 +252,69 @@ public sealed class YtDlpOutput
     }
 
     /// <summary>
-    /// What went wrong, from yt-dlp's error, as the kind of error Naqel knows: an address no extractor takes, a video
-    /// that's gone or needs signing in, too many requests, or the network.
+    /// What went wrong, from yt-dlp's last error, or one that says it was asked too much, as the kind of error Naqel knows: an address no extractor takes, a video
+    /// that's gone or needs signing in, too many requests, which are tried again after a while, or the network.
     /// </summary>
     /// <param name="exitCode">How yt-dlp exited</param>
     public TransferException Failure(int exitCode)
     {
-        var error = Error;
+        var errors = Errors;
+        // Once a site says that, a playlist's other videos fail with whatever it says next
+        var error = errors.FirstOrDefault(IsRateLimit) ?? (errors is [.., var last] ? last : null);
         var message = error ?? $"yt-dlp failed (it exited with {exitCode.ToString(CultureInfo.InvariantCulture)})";
         var (kind, transient) = error switch
         {
             null => (TransferErrorKind.Unknown, false),
             _ when Has("Unsupported URL") => (TransferErrorKind.Unsupported, false),
-            _ when Has("HTTP Error 429") || Has("rate-limit") || Has("rate limit") => (TransferErrorKind.RateLimited, true),
+            _ when IsRateLimit(error) => (TransferErrorKind.RateLimited, true),
             _ when Has("Sign in") || Has("login") || Has("log in") || Has("private") || Has("members-only") => (TransferErrorKind.Unauthorized, false),
             _ when Has("unavailable") || Has("HTTP Error 404") || Has("does not exist") || Has("removed") => (TransferErrorKind.NotFound, false),
             _ when Has("timed out") => (TransferErrorKind.Timeout, true),
             _ when Has("Unable to download") || Has("Connection") || Has("network") || Has("HTTP Error 5") => (TransferErrorKind.Network, true),
             _ => (TransferErrorKind.Protocol, false)
         };
-        return new TransferException(message, kind, isTransient: transient, side: TransferSide.Source);
+        // Sites say no time, or up to an hour; asking on makes it longer
+        return new TransferException(message, kind, isTransient: transient, side: TransferSide.Source, retryDelay: kind == TransferErrorKind.RateLimited ? RateLimitDelay : null);
 
         bool Has(string text) => error.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsRateLimit(string error) =>
+        RateLimitWords.Any(text => error.Contains(text, StringComparison.OrdinalIgnoreCase));
+
+    private static JsonElement? Read(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // As yt-dlp's archive of what it downloaded names a video
+    private static string? IdOf(JsonElement video) =>
+        TextOf(video, "extractor_key") is { Length: > 0 } extractor && TextOf(video, "id") is { Length: > 0 } id ? $"{extractor.ToLowerInvariant()} {id}" : null;
+
+    private static string? TextOf(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static long? NumberOf(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && number >= 0 ? (long)number : null;
 
     private static long? NumberOf(string text) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number >= 0 && !double.IsInfinity(number)
             ? (long)number
             : null;
 }
+
+/// <summary>
+/// A file yt-dlp ended with.
+/// </summary>
+/// <param name="Path">Where it is</param>
+/// <param name="Id">The id of the video it's of, as yt-dlp's archive of what it downloaded has it, such as
+/// <c>youtube jNQXAC9IVRw</c>; <c>null</c> where it has none</param>
+public sealed record YtDlpFile(string Path, string? Id);

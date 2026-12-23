@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Naqel.Plugins;
 
 namespace Naqel.Plugin.YtDlp.Tests;
@@ -10,8 +11,8 @@ namespace Naqel.Plugin.YtDlp.Tests;
 /// <summary>
 /// yt-dlp as the tests have it: says its version, describes a video of three heights, and downloads it into the folder
 /// it's given in two formats, a picture and a sound, printing what Naqel asks it to; or, asked for the playlist the link
-/// is in, each of <see cref="Playlist"/>'s videos into a folder of the playlist's name; or fails as told, or waits
-/// halfway until it's let go or stopped.
+/// is in, each of <see cref="Playlist"/>'s videos into a folder of the playlist's name, but for those its archive has; or
+/// fails as told, with everything or some of a playlist's videos, or waits halfway until it's let go or stopped.
 /// </summary>
 internal sealed class FakeYtDlp : IToolRunner
 {
@@ -66,6 +67,12 @@ internal sealed class FakeYtDlp : IToolRunner
     /// <summary>yt-dlp's error, which makes every download, and every look at a link, fail with it.</summary>
     public string? Error { get; set; }
 
+    /// <summary>The videos of the playlist it can't get, by their places in it from 0, each with its error.</summary>
+    public Dictionary<int, string> Broken { get; } = [];
+
+    /// <summary>The place in the playlist, from 0, of the video <see cref="Hold"/> holds.</summary>
+    public int HoldAt { get; set; }
+
     /// <summary>Holds a download halfway until it's set, or the download is stopped.</summary>
     public TaskCompletionSource? Hold { get; set; }
 
@@ -87,6 +94,16 @@ internal sealed class FakeYtDlp : IToolRunner
 
     /// <summary>The downloads it ran, not asking its version or describing a video.</summary>
     public IReadOnlyList<IReadOnlyList<string>> Downloads => [.. Calls.Where(call => !call.Contains("--version") && !call.Contains("--dump-single-json"))];
+
+    /// <summary>What each download was told it has already, as its archive said it when it ran.</summary>
+    public List<string[]> Archives { get; } = [];
+
+    /// <summary>The line it says a video with, as Naqel asks for it.</summary>
+    public static string VideoLine(string? title, long? size, int? count = null, string id = "abc123") => "[naqel-video] " + JsonSerializer.Serialize(
+        new { extractor_key = "Fake", id, title, filesize = (long?)null, filesize_approx = (double?)size, n_entries = count, playlist_count = count });
+
+    /// <summary>The line it says a file with.</summary>
+    public static string FileLine(string path, string id = "abc123") => "[naqel-file] " + JsonSerializer.Serialize(new { filepath = path, extractor_key = "Fake", id });
 
     public static string ValueOf(IReadOnlyList<string> arguments, string option) => arguments[arguments.ToList().IndexOf(option) + 1];
 
@@ -144,6 +161,11 @@ internal sealed class FakeYtDlp : IToolRunner
         }
 
         var folder = ValueOf(arguments, "-P");
+        var archive = await File.ReadAllLinesAsync(ValueOf(arguments, "--download-archive"), cancellationToken);
+        lock (_lock)
+        {
+            Archives.Add(archive);
+        }
         var extension = arguments.Contains("--extract-audio") ? "m4a" : "mp4";
         if (whole)
         {
@@ -155,46 +177,71 @@ internal sealed class FakeYtDlp : IToolRunner
             var places = arguments.Contains("--playlist-items")
                 ? ValueOf(arguments, "--playlist-items").Split(',').Select(place => int.Parse(place, CultureInfo.InvariantCulture) - 1).ToHashSet()
                 : [.. Enumerable.Range(0, Playlist!.Count)];
+            var failed = false;
             for (var i = 0; i < Playlist!.Count; i++)
             {
-                if (!places.Contains(i))
+                var id = $"v{i.ToString(CultureInfo.InvariantCulture)}";
+                if (!places.Contains(i) || archive.Contains("fake " + id))
                 {
                     continue;
                 }
+                if (Broken.TryGetValue(i, out var broken))
+                {
+                    errors($"ERROR: [fake] {id}: {broken}");
+                    failed = true;
+                    continue;
+                }
                 var path = Path.Combine(folder, PlaylistTitle, $"{Playlist[i]} [v{i.ToString(CultureInfo.InvariantCulture)}].{extension}");
-                output($"[naqel-video] {Content.Length} {Playlist.Count} {Playlist[i]}");
+                output(VideoLine(Playlist[i], Content.Length, places.Count, id));
                 output($"[naqel-progress] 1024 {Content.Length} NA NA");
+                if (i == HoldAt)
+                {
+                    await HoldAsync(cancellationToken);
+                }
                 output($"[naqel-progress] {Content.Length} {Content.Length} NA 2000");
                 await File.WriteAllBytesAsync(path, Content, cancellationToken);
-                output("[naqel-file] " + path);
+                output(FileLine(path, id));
             }
-            return 0;
+            return failed ? 1 : 0;
         }
         var file = Path.Combine(folder, $"{Title} [abc123].{extension}");
         var picture = Content.Length * 2 / 3;
         var sound = Content.Length - picture;
-        output($"[naqel-video] {Content.Length} 0 {Title}");
+        if (archive.Contains("fake abc123"))
+        {
+            return 0;
+        }
+        output(VideoLine(Title, Content.Length));
         output($"[naqel-progress] 1024 {picture} NA NA");
         output($"[naqel-progress] {picture / 2} {picture} NA 1500.5");
-        if (Hold is { } hold)
-        {
-            Halfway.TrySetResult();
-            try
-            {
-                await hold.Task.WaitAsync(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                Stopped++;
-                throw;
-            }
-        }
+        await HoldAsync(cancellationToken);
         output($"[naqel-progress] {picture} {picture} NA 2000");
         output($"[naqel-progress] 1024 NA {sound} NA");
         output($"[naqel-progress] {sound} {sound} NA 2000");
         await File.WriteAllBytesAsync(file, Content, cancellationToken);
-        output("[naqel-file] " + file);
+        output(FileLine(file));
         return 0;
+    }
+
+    private async Task HoldAsync(CancellationToken cancellationToken)
+    {
+        if (Hold is not { } hold)
+        {
+            return;
+        }
+        Halfway.TrySetResult();
+        try
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            lock (_lock)
+            {
+                Stopped++;
+            }
+            throw;
+        }
     }
 }
 

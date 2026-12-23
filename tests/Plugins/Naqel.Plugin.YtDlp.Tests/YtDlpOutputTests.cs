@@ -1,4 +1,6 @@
 
+using static Naqel.Plugin.YtDlp.Tests.FakeYtDlp;
+
 namespace Naqel.Plugin.YtDlp.Tests;
 
 /// <summary>
@@ -11,7 +13,7 @@ public sealed class YtDlpOutputTests
     {
         var output = new YtDlpOutput();
 
-        Assert.True(output.Take("[naqel-video] 475961 0 Me at the zoo"));
+        Assert.True(output.Take(VideoLine("Me at the zoo", 475961)));
         Assert.Equal(("Me at the zoo", (long?)475961), (output.Title, output.Total));
         Assert.True(output.Take("[naqel-progress] 1024 223779 NA NA"));
         Assert.Equal((1024L, 0.0), (output.Transferred, output.Rate));
@@ -29,8 +31,8 @@ public sealed class YtDlpOutputTests
         Assert.Equal(475961, output.Transferred);
         Assert.Equal(475961, output.Total);
 
-        Assert.True(output.Take("[naqel-file] /downloads/work/Me at the zoo [jNQXAC9IVRw].webm"));
-        Assert.Equal(["/downloads/work/Me at the zoo [jNQXAC9IVRw].webm"], output.Files);
+        Assert.True(output.Take(FileLine("/downloads/work/Me at the zoo [jNQXAC9IVRw].webm", "jNQXAC9IVRw")));
+        Assert.Equal([new YtDlpFile("/downloads/work/Me at the zoo [jNQXAC9IVRw].webm", "fake jNQXAC9IVRw")], output.Files);
         Assert.Equal(0, output.Rate);
         Assert.False(output.Take("[Merger] Merging formats into ..."));
     }
@@ -39,12 +41,16 @@ public sealed class YtDlpOutputTests
     public void A_size_yt_dlp_doesnt_know_or_got_wrong_is_none()
     {
         var output = new YtDlpOutput();
-        output.Take("[naqel-video] NA 0 A title with  spaces ");
-        Assert.Equal(("A title with  spaces", (long?)null), (output.Title, output.Total));
+        output.Take(VideoLine("A title with  spaces and \"quotes\" ", null));
+        Assert.Equal(("A title with  spaces and \"quotes\"", (long?)null), (output.Title, output.Total));
 
-        output.Take("[naqel-video] 100 0 Small");
+        output.Take(VideoLine("Small", 100));
         output.Take("[naqel-progress] 150 150 NA NA");
         Assert.Null(output.Total);
+
+        Assert.False(output.Take("[naqel-video] not what it was asked for"));
+        Assert.False(output.Take("[naqel-file] []"));
+        Assert.Empty(output.Files);
     }
 
     [Fact]
@@ -52,20 +58,47 @@ public sealed class YtDlpOutputTests
     {
         var output = new YtDlpOutput();
 
-        output.Take("[naqel-video] 1000 2 First one");
+        output.Take(VideoLine("First one", 1000, 2, "a"));
         output.Take("[naqel-progress] 1000 1000 NA 50");
-        output.Take("[naqel-file] /work/A list/First one [a].mp4");
+        output.Take(FileLine("/work/A list/First one [a].mp4", "a"));
         Assert.Null(output.Total);
-        Assert.Equal([("First one", (long?)1000, 1000L)], output.Videos);
+        Assert.Equal([("fake a", "First one", (long?)1000, 1000L)], output.Videos);
 
-        output.Take("[naqel-video] 500 2 Second one");
+        output.Take(VideoLine("Second one", 500, 2, "b"));
         output.Take("[naqel-progress] 200 500 NA 50");
         Assert.Equal(("Second one", (long?)1500, 1200L), (output.Title, output.Total, output.Transferred));
-        Assert.Equal([("First one", (long?)1000, 1000L), ("Second one", (long?)500, 200L)], output.Videos);
+        Assert.Equal([("fake a", "First one", (long?)1000, 1000L), ("fake b", "Second one", (long?)500, 200L)], output.Videos);
         output.Take("[naqel-progress] 500 500 NA 50");
-        output.Take("[naqel-file] /work/A list/Second one [b].mp4");
-        Assert.Equal(["/work/A list/First one [a].mp4", "/work/A list/Second one [b].mp4"], output.Files);
+        output.Take(FileLine("/work/A list/Second one [b].mp4", "b"));
+        Assert.Equal(["/work/A list/First one [a].mp4", "/work/A list/Second one [b].mp4"], output.Files.Select(file => file.Path));
         Assert.Equal(1500, output.Transferred);
+    }
+
+    [Fact]
+    public void A_playlists_size_is_known_once_whats_left_has_started_counting_whats_saved_and_what_cant_be_had()
+    {
+        var output = new YtDlpOutput(before: 1);
+
+        output.TakeError("ERROR: [fake] b: Private video");
+        output.Take(VideoLine("Third one", 700, 4, "c"));
+        Assert.Equal((4, (long?)null), (output.Count, output.Total));
+        output.Take(VideoLine("Fourth one", 300, 4, "d"));
+
+        Assert.Equal(1000, output.Total);
+        Assert.Equal(["[fake] b: Private video"], output.Errors);
+    }
+
+    [Fact]
+    public void Being_asked_too_much_counts_before_what_a_site_says_next_and_is_tried_again_later()
+    {
+        var output = new YtDlpOutput();
+        output.TakeError("ERROR: [youtube] a: The current session has been rate-limited by YouTube for up to an hour.");
+        output.TakeError("ERROR: [youtube] b: Video unavailable");
+
+        var failure = output.Failure(1);
+
+        Assert.Equal((TransferErrorKind.RateLimited, YtDlpOutput.RateLimitDelay), (failure.Kind, failure.RetryDelay));
+        Assert.Contains("up to an hour", failure.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -104,7 +137,7 @@ public sealed class YtDlpOutputTests
 
         output.TakeError(line);
 
-        Assert.Equal((inPlaylist, (string?)null), (output.InPlaylist, output.Error));
+        Assert.Equal((inPlaylist, 0), (output.InPlaylist, output.Errors.Count));
     }
 
     [Theory]

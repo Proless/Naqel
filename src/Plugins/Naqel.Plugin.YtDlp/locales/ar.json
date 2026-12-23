@@ -118,7 +118,8 @@
     }
   },
   "errors": {
-    "noQuality": "لم تُختر جودة للفيديو"
+    "noQuality": "لم تُختر جودة للفيديو",
+    "missing": "تعذّر تنزيل {count, plural, one {فيديو واحد} two {فيديوهين} few {# فيديوهات} many {# فيديو} other {# فيديو}} من أصل {total}: {reason}"
   },
   "pages": {
     "search": {

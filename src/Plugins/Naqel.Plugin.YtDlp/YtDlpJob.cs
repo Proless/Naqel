@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading.Channels;
 using Naqel.Files;
 using Naqel.Plugins;
 using Naqel.Storage;
@@ -8,18 +10,20 @@ namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
 /// One video, or a whole playlist, as a job: gets the programs, finds out the quality, runs yt-dlp in the job's own
-/// folder, and puts the files it made where the job goes, a playlist's in a folder of its name. Each run is a task of its
-/// own, which pausing stops.
+/// folder, and puts each file it made where the job goes as soon as it's whole, a playlist's in a folder of its name. Each
+/// run is a task of its own, which pausing stops.
 /// </summary>
+/// <remarks>
+/// What's saved is kept in the engine state, and yt-dlp is told to pass over it, so a playlist goes on with the videos
+/// it's missing, after a pause, a restart, or a video that couldn't be had: that one doesn't keep the others from being
+/// saved, and the job fails once they are, saying how many are missing.
+/// </remarks>
 internal sealed class YtDlpJob : IEngineJob, IDisposable
 {
     /// <summary>The engine state's key for the quality the user chose when asked, so a job doesn't ask again.</summary>
     public const string ChosenQualityKey = "quality";
 
-    /// <summary>
-    /// The engine state's key for where the files were saved, as a JSON list: each one's path on disk or in its
-    /// location's storage.
-    /// </summary>
+    /// <summary>The engine state's key for the files saved so far, as a JSON list (<see cref="SavedFile"/>).</summary>
     public const string SavedKey = "saved";
 
     /// <summary>The key of the question about the quality, in the plugin's catalogs.</summary>
@@ -31,6 +35,15 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     /// <summary>The key of the error when the user didn't choose a quality, in the plugin's catalogs.</summary>
     public const string NoQualityKey = "errors.noQuality";
 
+    /// <summary>The key of the error when some of a playlist's videos couldn't be downloaded, in the plugin's catalogs.</summary>
+    public const string MissingKey = "errors.missing";
+
+    // More open connections than this only make sites suspicious
+    private const int MostConnections = 16;
+
+    // As Naqel's setting has it, for a job that doesn't say
+    private const int DefaultConnections = 4;
+
     private readonly YtDlpEngine _engine;
     private readonly JobRequest _request;
     private readonly Lock _lock = new();
@@ -38,7 +51,10 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     private JobLimits _limits;
     private CancellationTokenSource? _stopping;
     private Task _running = Task.CompletedTask;
-    private IReadOnlyList<string>? _saved;
+    private IReadOnlyList<SavedFile>? _saved;
+    // Stops the yt-dlp that runs now, to run it anew with other limits
+    private CancellationTokenSource? _download;
+    private (long BytesPerSecond, int Connections) _runningLimits;
 
     public YtDlpJob(YtDlpEngine engine, JobRequest request)
     {
@@ -87,27 +103,34 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         DeleteFolder();
         if (deleteData)
         {
-            var saved = _saved ?? (await Host.State.GetAsync(Id, SavedKey, cancellationToken).ConfigureAwait(false) is { } json
-                ? JsonSerializer.Deserialize<string[]>(json) ?? []
-                : []);
-            await DeleteSavedAsync(saved, cancellationToken).ConfigureAwait(false);
+            await DeleteSavedAsync(await SavedAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         }
     }
 
-    public async Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken)
+    public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(limits);
-        bool running;
         lock (_lock)
         {
             _limits = limits;
-            running = _stopping != null;
         }
-        // yt-dlp takes its limit when it starts, and continues where it stopped
-        if (running)
+        ApplyLimits();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Has a yt-dlp that runs with other limits than the job has now, its own or its share of the engine's, run anew with
+    /// those: yt-dlp takes them only when it starts, and goes on where it stopped.
+    /// </summary>
+    public void ApplyLimits()
+    {
+        lock (_lock)
         {
-            await StopAsync().ConfigureAwait(false);
-            Start();
+            if (_download != null && LimitsNow() != _runningLimits)
+            {
+                // Not here, under the lock, which what stops takes too
+                _ = _download.CancelAsync();
+            }
         }
     }
 
@@ -173,39 +196,19 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             await _engine.Tools.EnsureAsync(_engine.KeepUpToDate, cancellationToken).ConfigureAwait(false);
             var quality = await QualityAsync(cancellationToken).ConfigureAwait(false);
             Report(JobState.Transferring);
-            var files = await DownloadAsync(quality, cancellationToken).ConfigureAwait(false);
-            var saved = new List<string>();
-            var done = new List<JobFile>();
-            try
-            {
-                foreach (var file in files)
-                {
-                    var length = new FileInfo(file).Length;
-                    var (path, location) = await SaveAsync(file, files.Count == 1, cancellationToken).ConfigureAwait(false);
-                    saved.Add(path);
-                    var name = Path.GetFileName(location.TrimEnd('/', '\\'));
-                    var within = Path.GetRelativePath(Folder, file).Replace('\\', '/');
-                    done.Add(new JobFile(within.Contains('/') ? within : "", name, length, length, Done: true, location));
-                }
-            }
-            finally
-            {
-                // What was saved before a file that couldn't be is the job's, to delete with it
-                _saved = saved;
-                await Host.State.SetAsync(Id, SavedKey, JsonSerializer.Serialize(saved), CancellationToken.None).ConfigureAwait(false);
-            }
+            var done = await DownloadAsync(quality, cancellationToken).ConfigureAwait(false);
             DeleteFolder();
             JobSnapshot snapshot;
             lock (_lock)
             {
-                var total = done.Sum(file => file.Length ?? 0);
+                var total = done.Sum(file => file.Length);
                 snapshot = _snapshot = new JobSnapshot
                 {
                     State = JobState.Completed,
                     Transferred = total,
                     Total = total,
                     ContentComplete = true,
-                    Files = done
+                    Files = [.. done.Select(file => file.Shown)]
                 };
                 _stopping?.Dispose();
                 _stopping = null;
@@ -226,9 +229,12 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                     _stopping = null;
                 }
             }
-            Report(JobState.Failed, ex is ChoiceDeclinedException
-                ? new JobError(TransferErrorKind.Unknown, ex.Message, IsTransient: false) { Key = NoQualityKey }
-                : JobError.From(ex));
+            Report(JobState.Failed, ex switch
+            {
+                ChoiceDeclinedException => new JobError(TransferErrorKind.Unknown, ex.Message, IsTransient: false) { Key = NoQualityKey },
+                SomeMissingException missing => JobError.From(ex) with { Key = MissingKey, Arguments = missing.Arguments },
+                _ => JobError.From(ex)
+            });
         }
     }
 
@@ -270,65 +276,186 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         return value;
     }
 
-    // Runs yt-dlp into the job's folder, reporting as it goes, and answers the files it made, a playlist's in a folder of
-    // its name (or its id); a video that isn't in one, at the top
-    private async Task<IReadOnlyList<string>> DownloadAsync(string quality, CancellationToken cancellationToken)
+    // Runs yt-dlp into the job's folder, reporting as it goes and saving each file as it's whole, and answers all that's
+    // saved, a playlist's in a folder of its name (or its id); a video that isn't in one, at the top
+    private async Task<IReadOnlyList<SavedFile>> DownloadAsync(string quality, CancellationToken cancellationToken)
     {
+        var choices = DownloadChoices.From(quality, _request.Settings).Arguments;
         Directory.CreateDirectory(Folder);
-        JobLimits limits;
-        lock (_lock)
+        using var _ = _engine.Downloading(this);
+        while (true)
         {
-            limits = _limits;
+            var before = await SavedAsync(cancellationToken).ConfigureAwait(false);
+            var output = new YtDlpOutput(before.Count);
+            using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            (long BytesPerSecond, int Connections) limits;
+            lock (_lock)
+            {
+                _download = run;
+                limits = _runningLimits = LimitsNow();
+            }
+            // Saving goes on beside yt-dlp, which is at the next video meanwhile
+            var files = Channel.CreateUnbounded<YtDlpFile>();
+            var saving = SaveEachAsync(files.Reader, output, before, run, cancellationToken);
+            var taken = 0;
+            try
+            {
+                var arguments = await ArgumentsAsync(choices, before, limits, cancellationToken).ConfigureAwait(false);
+                var exit = await _engine.Runner.RunAsync(_engine.Tools.YtDlp, arguments, line =>
+                {
+                    if (!output.Take(line))
+                    {
+                        return;
+                    }
+                    ReportProgress(output, before);
+                    foreach (var file in output.Files.Skip(taken))
+                    {
+                        taken++;
+                        files.Writer.TryWrite(file);
+                    }
+                }, output.TakeError, run.Token).ConfigureAwait(false);
+                files.Writer.Complete();
+                await saving.ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                var saved = await SavedAsync(cancellationToken).ConfigureAwait(false);
+                if (exit != 0)
+                {
+                    throw Failure(output, exit, saved.Count);
+                }
+                return saved.Count > 0
+                    ? saved
+                    : throw new TransferException("yt-dlp said it was done, but didn't say which file it made", TransferErrorKind.Protocol, side: TransferSide.Engine);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // A file that couldn't be saved stopped yt-dlp, which this throws; or its limits changed, so it goes on with those
+                files.Writer.TryComplete();
+                await saving.ConfigureAwait(false);
+            }
+            finally
+            {
+                files.Writer.TryComplete();
+                lock (_lock)
+                {
+                    _download = null;
+                }
+                await saving.ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).ConfigureAwait(false);
+            }
         }
+    }
+
+    // How fast it may download now, its own limit or its share of the engine's, whichever is lower, and over how many
+    // connections; read under the lock
+    private (long BytesPerSecond, int Connections) LimitsNow()
+    {
+        var share = _engine.Share;
+        var rate = _limits.MaxBytesPerSecond;
+        return (rate > 0 && share > 0 ? Math.Min(rate, share) : Math.Max(rate, share), Math.Clamp(_limits.MaxConnections ?? DefaultConnections, 1, MostConnections));
+    }
+
+    private async Task<IReadOnlyList<string>> ArgumentsAsync(IReadOnlyList<string> choices, IReadOnlyList<SavedFile> before, (long BytesPerSecond, int Connections) limits, CancellationToken cancellationToken)
+    {
+        // What's saved is passed over, by yt-dlp's own archive of what it downloaded, made anew from what really was
+        var archive = Path.Combine(Folder, ".saved");
+        await File.WriteAllLinesAsync(archive, before.Select(file => file.Id).OfType<string>().Distinct(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
         // With file names every system and storage takes
-        List<string> arguments = [.. _engine.CommonArguments(Playlist), "--windows-filenames", .. DownloadChoices.From(quality, _request.Settings).Arguments];
-        if (limits.MaxBytesPerSecond > 0)
+        List<string> arguments = [.. _engine.CommonArguments(Playlist), "--windows-filenames", .. choices, "--download-archive", archive];
+        // A stream's pieces, several at once; a file in one piece is read over one connection whatever this says
+        arguments.AddRange(["--concurrent-fragments", limits.Connections.ToString(CultureInfo.InvariantCulture)]);
+        if (limits.BytesPerSecond > 0)
         {
-            arguments.AddRange(["--limit-rate", limits.MaxBytesPerSecond.ToString(CultureInfo.InvariantCulture)]);
+            // yt-dlp limits each connection
+            arguments.AddRange(["--limit-rate", Math.Max(1, limits.BytesPerSecond / limits.Connections).ToString(CultureInfo.InvariantCulture)]);
         }
         arguments.AddRange(["--continue", "--no-mtime", "-P", Folder, "-o", "%(playlist_title,playlist_id|.)s/%(title).200B [%(id)s].%(ext)s"]);
         arguments.AddRange(YtDlpOutput.Arguments);
         arguments.AddRange(["--", _request.Reference.AbsoluteUri]);
-
-        var output = new YtDlpOutput();
-        var exit = await _engine.Runner.RunAsync(_engine.Tools.YtDlp, arguments, line =>
-        {
-            if (output.Take(line))
-            {
-                ReportProgress(output);
-            }
-        }, output.TakeError, cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (exit != 0)
-        {
-            throw output.Failure(exit);
-        }
-        ReportProgress(output);
-        var files = output.Files.Where(File.Exists).Distinct(StringComparer.Ordinal).ToList();
-        return files.Count > 0
-            ? files
-            : throw new TransferException("yt-dlp said it was done, but didn't say which file it made", TransferErrorKind.Protocol, side: TransferSide.Engine);
+        return arguments;
     }
 
-    private void ReportProgress(YtDlpOutput output)
+    // Saves each file yt-dlp ends with, one after another, keeping each once it's there; one that can't be saved stops yt-dlp
+    private async Task SaveEachAsync(ChannelReader<YtDlpFile> files, YtDlpOutput output, IReadOnlyList<SavedFile> before, CancellationTokenSource run, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await foreach (var file in files.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!File.Exists(file.Path))
+                {
+                    continue;
+                }
+                var length = new FileInfo(file.Path).Length;
+                var (path, location) = await SaveAsync(file.Path, only: !Playlist && !output.IsPlaylist, cancellationToken).ConfigureAwait(false);
+                var within = Path.GetRelativePath(Folder, file.Path).Replace('\\', '/');
+                var saved = new SavedFile(file.Id, path, location, within.Contains('/') ? within : "", length);
+                IReadOnlyList<SavedFile> all = [.. await SavedAsync(CancellationToken.None).ConfigureAwait(false), saved];
+                lock (_lock)
+                {
+                    _saved = all;
+                }
+                await Host.State.SetAsync(Id, SavedKey, JsonSerializer.Serialize(all), CancellationToken.None).ConfigureAwait(false);
+                ReportProgress(output, before);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await run.CancelAsync().ConfigureAwait(false);
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            // Paused: what isn't saved yet is still in the job's folder, where yt-dlp finds it again
+        }
+    }
+
+    // What's saved so far, by this run and those before, also before a restart
+    private async Task<IReadOnlyList<SavedFile>> SavedAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            if (_saved is { } known)
+            {
+                return known;
+            }
+        }
+        var saved = await Host.State.GetAsync(Id, SavedKey, cancellationToken).ConfigureAwait(false) is { } json ? JsonSerializer.Deserialize<List<SavedFile>>(json) ?? [] : [];
+        lock (_lock)
+        {
+            return _saved ??= saved;
+        }
+    }
+
+    // What went wrong: with a video what yt-dlp says, with a playlist how many of its videos are missing, and why
+    private static TransferException Failure(YtDlpOutput output, int exit, int saved)
+    {
+        var failure = output.Failure(exit);
+        // It says how many there are only with one it could look at
+        var total = Math.Max(output.Count, saved + output.Errors.Count);
+        return total > 1 && total > saved ? new SomeMissingException(total - saved, total, failure) : failure;
+    }
+
+    private void ReportProgress(YtDlpOutput output, IReadOnlyList<SavedFile> before)
     {
         JobSnapshot snapshot;
         lock (_lock)
         {
-            // A video by its title; a playlist's each, the ones before the last started done
+            // What's saved, then what this run is at: a video by its title; of a playlist's each, the ones before the last
+            // started downloaded, if not yet saved
+            var saved = _saved ?? [];
+            var ids = saved.Select(file => file.Id).ToHashSet(StringComparer.Ordinal);
             var videos = output.Videos;
-            IReadOnlyList<JobFile> files = Playlist || output.IsPlaylist
-                ? [.. videos.Select((video, i) => new JobFile("", video.Title ?? "", video.Size, video.Transferred, Done: i + 1 < videos.Count))]
-                : (output.Title ?? (_snapshot.Files.Count > 0 ? _snapshot.Files[0].Name : null)) is { } name
-                    ? [new JobFile("", name, output.Total, output.Transferred, Done: false)]
-                    : [];
+            List<JobFile> files = [.. saved.Select(file => file.Shown)];
+            files.AddRange(videos.Select((video, i) => (video, i)).Where(entry => entry.video.Id == null || !ids.Contains(entry.video.Id))
+                .Select(entry => new JobFile("", entry.video.Title ?? "", entry.video.Size, entry.video.Transferred, Done: false)));
+            var earlier = before.Sum(file => file.Length);
             snapshot = _snapshot = _snapshot with
             {
                 State = JobState.Transferring,
-                Transferred = output.Transferred,
-                Total = output.Total,
+                Transferred = earlier + output.Transferred,
+                Total = output.Total + earlier,
                 Rate = output.Rate,
-                Files = files
+                // Until yt-dlp says what it's at again, what it was at before
+                Files = videos.Count > 0 || saved.Count > 0 ? files : _snapshot.Files
             };
         }
         Host.Report(Id, snapshot);
@@ -395,11 +522,11 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     }
 
     // Each file it saved, and on disk the folders made for them that are empty then, such as a playlist's
-    private async Task DeleteSavedAsync(IReadOnlyList<string> saved, CancellationToken cancellationToken)
+    private async Task DeleteSavedAsync(IReadOnlyList<SavedFile> saved, CancellationToken cancellationToken)
     {
         if (Host.LocalPath(_request.Destination) is { } local)
         {
-            foreach (var path in saved)
+            foreach (var path in saved.Select(file => file.Path))
             {
                 File.Delete(path);
                 DeleteEmptyFolders(Path.GetDirectoryName(path), local);
@@ -407,7 +534,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         }
         else if (Host.TryLocate(_request.Destination, out var storage, out _) && storage is IStorageDelete deletes)
         {
-            foreach (var path in saved)
+            foreach (var path in saved.Select(file => file.Path))
             {
                 if (await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { } item)
                 {
@@ -445,6 +572,28 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         catch (UnauthorizedAccessException)
         {
         }
+    }
+
+    /// <summary>
+    /// A file that's saved: the video it's of (<see cref="YtDlpFile.Id"/>), its path on disk or in its location's storage,
+    /// where that is, to show, its path within the job, empty for a video in no playlist, and its length.
+    /// </summary>
+    private sealed record SavedFile(string? Id, string Path, string Location, string Within, long Length)
+    {
+        [JsonIgnore]
+        public JobFile Shown => new(Within, System.IO.Path.GetFileName(Location.TrimEnd('/', '\\')), Length, Length, Done: true, Location);
+    }
+
+    // Some of a playlist's videos couldn't be had; the others are saved
+    private sealed class SomeMissingException(int count, int total, TransferException why)
+        : TransferException($"{count} of {total} videos couldn't be downloaded: {why.Message}", why.Kind, why.IsTransient, why.Side, why.RetryDelay, why)
+    {
+        public IReadOnlyDictionary<string, string> Arguments { get; } = new Dictionary<string, string>
+        {
+            ["count"] = count.ToString(CultureInfo.InvariantCulture),
+            ["total"] = total.ToString(CultureInfo.InvariantCulture),
+            ["reason"] = why.Message
+        };
     }
 
     // The user didn't choose a quality when asked

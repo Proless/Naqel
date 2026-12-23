@@ -26,7 +26,7 @@ public sealed class YtDlpPluginTests : IDisposable
         ("questions.quality.title", "Choose a quality"), ("questions.quality.fields.quality.title", "Quality"),
         ("questions.quality.fields.quality.choices.best", "Best"), ("questions.quality.fields.quality.choices.audio", "Audio only"),
         ("questions.quality.actions.download.title", "Download"),
-        ("errors.noQuality", "No quality was chosen for the video"),
+        ("errors.noQuality", "No quality was chosen for the video"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
         // The search page's view
         ("pages.search.fields.query.title", "Search for"), ("pages.search.actions.search.title", "Search"), ("pages.search.actions.download.title", "Download"),
         ("texts.searchFirst", "yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download hands a video to New."),
@@ -75,7 +75,7 @@ public sealed class YtDlpPluginTests : IDisposable
 
         var engine = Assert.Single(plugin.Registrations.Engines);
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
-        Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
+        Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
         // A transfer's own: those whose choices depend on the video have none here
         Assert.Equal(["quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos"], engine.JobSettings.Select(setting => setting.Key));
         Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos"],
