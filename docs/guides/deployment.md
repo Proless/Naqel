@@ -74,6 +74,7 @@ location / {
 - **Upgrading:** pull or build the new image and recreate the container with the same volumes. The database migrates by itself on start.
 - **Backing up:** stop the container and copy the `/data` volume. Everything is in it: the database, plugins and their data, keys, access.
 - **Videos:** the yt-dlp plugin fetches yt-dlp, Deno and ffmpeg from GitHub into its data folder (`/data/plugin-data/Naqel.Plugin.YtDlp/tools`), about 500 MB, on the first look at a video in *New* or the first video transfer, so the server needs to reach `github.com` then, and once a day to keep yt-dlp up to date. A backup can leave that folder out; it's fetched again. Videos download into `work` beside it before they're saved, so `/data` needs room for the largest video too.
+- **Real-Debrid on a server:** it refuses the addresses of most servers and VPNs. Turn on *Remote traffic* in *Settings* › *Plugins* › *Real-Debrid*, which counts against the account's remote traffic; *New* then shows no name or size for a link, as Real-Debrid checks none for such an address. The server needs to reach `api.real-debrid.com` and the servers it hands files out from.
 - **A forgotten password:** start the container with a new `NAQEL_PASSWORD`, which replaces it and keeps the API keys; or stop it and delete `server-access.json` from `/data`, which also forgets the API keys.
 
 ## Without Docker

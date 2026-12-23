@@ -250,7 +250,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-15 | It should offer designs to choose from, each in light and dark, chosen once for every browser and the desktop app's window, and shown on the sign-in page too. | Should | Done | `AccessTests` (before signing in); e2e `settings.spec.ts` (the appearance), `sign-in.spec.ts` (before signing in), `gallery.spec.ts`, `transfers.spec.ts`; `contract.test.ts`, `parts.test.ts`, `appearance.test.ts`, `roles.test.ts`; `NaqelContractTests` |
 | FR-WEB-16 | It should give each loaded plugin with settings or lists of its own a page in the settings, below the plugins', reached from its row among the plugins too. | Should | Done | e2e `settings.spec.ts`, `plugins.spec.ts`, `notification-plugins.spec.ts`; `plugins.test.ts`; `NaqelContractTests` |
 
-### 3.11 Engines and later apps
+### 3.11 Engines, sites and later apps
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
@@ -273,6 +273,9 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-ENG-17 | A torrent's details should show its connected peers, with their clients, how much each has and its speeds; its trackers, with their state, the seeds and peers they count and why one fails; and the torrent's info hash, pieces and how much of it is here. | Should | Done | `BitTorrentPluginTests`; e2e `engines.spec.ts` |
 | FR-ENG-18 | yt-dlp should have a page that searches YouTube, listing the videos it finds, each with its picture, channel, length and views, and a *Download* that hands its link to *New*. | Should | Done | `SearchPageTests`, `YtDlpPluginTests`; e2e `pages.spec.ts` |
 | FR-ENG-19 | For a link of a site a plugin resolves, such as a file host's folder, *New* should show what it holds before it's added, a file's name and size, or its files as a tree of their folders to choose from, without using up a download; the transfer should move only those chosen, however the site lists them next time. | Should | Done | `NaqelContractTests` |
+| FR-SITE-01 | Links to the file hosts Real-Debrid supports, to their folders and to link containers should be downloadable through the user's Real-Debrid account, by a plugin that comes with Naqel, going on where they stopped, also after a restart, and leaving links to domains the user excludes alone. | Should | Done | `RealDebridDownloadTests`, `RealDebridPluginTests`; `smoke-test.sh`; with a real account *by hand* ([manual testing](../guides/manual-testing.md)) |
+| FR-SITE-02 | The user should sign in to Real-Debrid with a code they allow on its page, never giving Naqel their password, and see whose the account is and until when it's premium. | Should | Done | `RealDebridAccountTests`; with a real account *by hand* |
+| FR-SITE-03 | A limit of Real-Debrid's that's used up, or a file host that's down, should have a transfer wait and be tried again, and one on a server, whose address Real-Debrid refuses, should say what to change. | Should | Done | `RealDebridDownloadTests` |
 | FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 15) | — |
 | FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 16, much later) | — |
 

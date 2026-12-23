@@ -12,6 +12,7 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 | `Naqel.Plugin.Webhook` | Webhooks, as many as you add: each gets the transfers that complete or fail, as its switches say, as JSON in a POST request to its URL, with no authentication, a bearer token, basic authentication or a header of your choice, and a test from each ([what it sends](#webhooks)) |
 | `Naqel.Plugin.BitTorrent` | BitTorrent, as an engine on MonoTorrent 3.0.2: `magnet:` links and `.torrent` files saved into folder locations, seeding until a ratio, with settings for seeding, the ratio, and the network, the port, DHT, port forwarding and local peer discovery. In *New*, a torrent shows its name, size and files, a tree of its folders to choose those to download; a magnet link's once a peer has sent what it holds, within 30 seconds, or else it says that all of it will be downloaded. A transfer counts, completes and seeds by the files chosen. Its details show, as they are now, its peers (their clients, how much each has, and the speeds), its trackers (whether each works, the seeds and peers it counts, and why one fails) and the torrent (its info hash, pieces and how much of it is here) |
 | `Naqel.Plugin.YtDlp` | *yt-dlp*: videos and their sound from YouTube, Vimeo and the many other sites yt-dlp knows, as an engine on [yt-dlp](https://github.com/yt-dlp/yt-dlp), which it fetches and keeps up to date itself, in a quality of your choice, a video or a whole playlist, into any location, and a page that searches YouTube ([how](#yt-dlp)) |
+| `Naqel.Plugin.RealDebrid` | *Real-Debrid*: links to the file hosts it supports, their folders and link containers, downloaded through your Real-Debrid account ([how](#real-debrid)) |
 
 ## yt-dlp
 
@@ -39,6 +40,24 @@ A playlist's choices are its first video's, as looking at each would take long; 
 A transfer downloads into a work folder in the plugin's data folder (`work/`), and is then moved into a folder location, or a folder of the computer in the desktop app, or copied into another location, such as WebDAV or SFTP, keeping, replacing or failing on a file that's there as the transfer says. Pausing stops yt-dlp, and resuming carries on from what it downloaded. Removing a transfer with its files deletes the videos it saved, and a playlist's folder once it's empty. Without *Whole playlist*, a link to a video in a playlist downloads only that video. Some sites, YouTube among them, refuse servers they take for bots, or videos that need signing in; yt-dlp's message says so.
 
 *Search videos*, the plugin's page in the side bar, searches YouTube with yt-dlp for what you type, and lists the first 20 videos it finds, each with its picture, channel, length and views. *Download* on a video opens *New* with its link, where you choose where it goes and how, as for any link; the page stays as it was. The first search fetches the programs.
+
+## Real-Debrid
+
+[Real-Debrid](https://real-debrid.com) fetches files from many file hosts, such as 1fichier and Rapidgator, for its own subscribers, and hands them out at full speed. Sign in to it in *Accounts*: Naqel shows a code, which you allow on Real-Debrid's page, on any device, so it never sees your password. From then on, links to the hosts Real-Debrid lists go through your account; without one, the plugin takes none.
+
+- **A file:** *New* shows its name and size before anything is fetched. It downloads over as many connections as Real-Debrid allows for its host, and goes on where it stopped, though Real-Debrid hands out a new link each time.
+- **A folder:** *New* lists its files to choose from, and they're saved into a folder of its name. One that's gone doesn't keep the others from being saved; the transfer then fails, naming it.
+- **A link container:** a web link to a `.dlc`, `.ccf` or `.rsdf` file is read by Real-Debrid, and its links are downloaded as a folder's are.
+- **A limit that's used up, or a host that's down:** the transfer waits, saying why, and is tried again by itself: every hour for a limit, after 15 minutes for a host.
+- **Several accounts:** the first is used, and the next where it can't be, such as once its limit is used up.
+
+| Setting | What |
+|---|---|
+| Simultaneous transfers | How many run at once through Real-Debrid, whatever their hosts; empty for as Naqel's settings say |
+| Remote traffic | For Naqel on a server or behind a VPN, whose addresses Real-Debrid refuses otherwise. It counts against the account's remote traffic. Real-Debrid checks no links for such an address, so *New* shows no names or sizes, and each file gets its name once it's fetched |
+| Excluded domains | Links to these domains and their subdomains don't go through Real-Debrid, one per line, such as a cloud drive's you'd rather download from directly |
+
+*Check the account* says whose it is and until when it's premium. Links that need a password at their host, and Real-Debrid's own torrents, aren't supported.
 
 ## Webhooks
 

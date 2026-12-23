@@ -1,0 +1,64 @@
+{
+  "name": "Real-Debrid",
+  "description": "ينزّل روابط مواقع استضافة الملفات، مثل 1fichier وRapidgator، ومجلداتها عبر حسابك في Real-Debrid.",
+  "services": {
+    "real-debrid": { "title": "Real-Debrid" }
+  },
+  "settings": {
+    "atOnce": {
+      "title": "عمليات النقل المتزامنة",
+      "description": "عدد ما يعمل منها في الوقت نفسه عبر Real-Debrid. إن تُرك فارغًا فكما في إعدادات Naqel."
+    },
+    "remote": {
+      "title": "حركة البيانات عن بُعد",
+      "description": "لتشغيل Naqel على خادم أو خلف VPN، إذ يرفض Real-Debrid عناوينها دون ذلك. تُحتسب من حصة حسابك لحركة البيانات عن بُعد."
+    },
+    "excluded": {
+      "title": "النطاقات المستثناة",
+      "description": "لا تُنزَّل روابط هذه النطاقات ونطاقاتها الفرعية عبر Real-Debrid، نطاق واحد في كل سطر."
+    }
+  },
+  "actions": {
+    "check": {
+      "title": "فحص الحساب",
+      "description": "يسأل Real-Debrid هل يقبل الحساب، وحتى متى هو مميز."
+    }
+  },
+  "questions": {
+    "signIn": {
+      "title": "تسجيل الدخول إلى Real-Debrid",
+      "text": "افتح صفحة Real-Debrid، وسجّل الدخول فيها إن طُلب ذلك، واسمح بالرمز {code}. يُغلق هذا السؤال بعدها من تلقاء نفسه.",
+      "notYet": {
+        "title": "لم يُسمح به بعد",
+        "text": "لم تصل إجابتك إلى Real-Debrid بعد."
+      },
+      "actions": {
+        "page": { "title": "فتح الصفحة" },
+        "check": { "title": "سمحتُ به" }
+      }
+    }
+  },
+  "messages": {
+    "atLeastOne": "يجب السماح بتشغيل عملية نقل واحدة على الأقل",
+    "notSignedIn": "سجّل الدخول إلى Real-Debrid في الحسابات أولًا",
+    "signInAgain": "لم يعد Real-Debrid يقبل الحساب. سجّل الخروج منه في الحسابات، ثم سجّل الدخول من جديد",
+    "signInCanceled": "أُلغي تسجيل الدخول إلى Real-Debrid",
+    "signInExpired": "انتهت صلاحية الرمز قبل إدخاله. سجّل الدخول من جديد",
+    "premium": "{name} حساب مميز حتى {date}",
+    "free": "{name} ليس حسابًا مميزًا، لذا لا ينزّل Real-Debrid له إلا القليل",
+    "needsPremium": "لا ينزّل Real-Debrid هذا إلا للحسابات المميزة",
+    "locked": "قفل Real-Debrid الحساب أو لم يفعّله بعد",
+    "address": "يرفض Real-Debrid عنوان هذا الحاسوب، كما يفعل مع الخوادم وشبكات VPN. فعّل حركة البيانات عن بُعد في إعدادات الإضافة",
+    "addressRemote": "يرفض Real-Debrid عنوان هذا الحاسوب، حتى مع حركة البيانات عن بُعد",
+    "gone": "لم يعد الملف متاحًا على {host}",
+    "blocked": "لا يوفّر Real-Debrid هذا الملف",
+    "unsupported": "لا يدعم Real-Debrid الموقع {host}",
+    "down": "لا يستطيع Real-Debrid الوصول إلى {host} الآن",
+    "limit": "استُنفد حد Real-Debrid للموقع {host}",
+    "fairUse": "استُنفد حد الاستخدام العادل في Real-Debrid",
+    "busy": "طُلب من Real-Debrid الكثير دفعة واحدة",
+    "empty": "لم يجد Real-Debrid روابط في هذا",
+    "refused": "رفض Real-Debrid الطلب: {reason}",
+    "unreachable": "تعذّر الوصول إلى Real-Debrid: {reason}"
+  }
+}

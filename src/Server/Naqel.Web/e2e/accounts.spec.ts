@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { screenshots, servers, settled } from './servers'
 
-// No plugin in the image signs in to a service, so the accounts, the services and a sign-in's question are served by
-// intercepting the API, and what the page sends is checked
+// The one service in the image, Real-Debrid, can't be signed in to without the internet, so the accounts, the services
+// and a sign-in's question are served by intercepting the API, and what the page sends is checked
 test.use({ baseURL: servers.open })
 
 test('accounts are listed, signed in to and signed out of, and a sign-in\'s question opens on their page', async ({ page }) => {
