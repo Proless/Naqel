@@ -60,7 +60,11 @@ public sealed class YtDlpEngine : ITransferEngine
     private readonly CancellationTokenSource _stopping = new();
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<YtDlpJob, bool> _downloading = new();
     private readonly Func<string, string?> _setting;
+    private long _limit;
+    private long _sharedLimit;
+    private int _sharing;
     private IEngineHost? _host;
 
     /// <summary>
@@ -92,7 +96,7 @@ public sealed class YtDlpEngine : ITransferEngine
     public string Title => "yt-dlp";
 
     /// <inheritdoc />
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, DeleteData = true, AnyLink = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AnyLink = true };
 
     /// <inheritdoc />
     /// <remarks>Which qualities, formats and subtitles there are to choose from depends on the video (<see cref="InspectAsync"/>).</remarks>
@@ -130,6 +134,9 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <inheritdoc />
     /// <remarks>yt-dlp's version, once it's there.</remarks>
     public IReadOnlyList<EngineFact> Facts => Tools.Version is { } version ? [EngineFact.TextOf("version", "yt-dlp", version)] : [];
+
+    /// <summary>How long after the jobs that download changed their shares of the engine's limit do.</summary>
+    public TimeSpan SharingDelay { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>The programs it runs.</summary>
     public YtDlpTools Tools { get; }
@@ -218,8 +225,65 @@ public sealed class YtDlpEngine : ITransferEngine
     }
 
     /// <inheritdoc />
-    /// <remarks>yt-dlp limits each job on its own, so there's nothing to do for all of them.</remarks>
-    public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken) => Task.CompletedTask;
+    /// <remarks>
+    /// Each yt-dlp limits only itself, so the jobs that download share the limit evenly (<see cref="Share"/>), and a share
+    /// that changes has their yt-dlps run anew with it.
+    /// </remarks>
+    public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        Volatile.Write(ref _limit, limits.MaxBytesPerSecond);
+        ShareAnew();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>What one of the jobs that download now may use of the engine's limit, in bytes per second, or 0 for no limit.</summary>
+    internal long Share => Volatile.Read(ref _limit) is > 0 and var limit ? Math.Max(1, limit / Math.Max(1, _downloading.Count)) : 0;
+
+    /// <summary>Counts a job among those that download, which share the engine's limit, until it's disposed of.</summary>
+    internal IDisposable Downloading(YtDlpJob job)
+    {
+        _downloading[job] = true;
+        ShareAnew();
+        return new Download(this, job);
+    }
+
+    // A little later, as one job ending has the next one start, which leaves the shares as they were
+    private void ShareAnew()
+    {
+        if (Volatile.Read(ref _limit) == 0 && Volatile.Read(ref _sharedLimit) == 0 || Interlocked.Exchange(ref _sharing, 1) == 1)
+        {
+            return;
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(SharingDelay, _stopping.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            Volatile.Write(ref _sharing, 0);
+            Volatile.Write(ref _sharedLimit, Volatile.Read(ref _limit));
+            foreach (var job in _downloading.Keys)
+            {
+                job.ApplyLimits();
+            }
+        });
+    }
+
+    private sealed class Download(YtDlpEngine engine, YtDlpJob job) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (engine._downloading.TryRemove(job, out _))
+            {
+                engine.ShareAnew();
+            }
+        }
+    }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

@@ -103,6 +103,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Contains("--ignore-config", arguments);
         Assert.Contains("--no-playlist", arguments);
         Assert.DoesNotContain("--limit-rate", arguments);
+        Assert.Equal("4", FakeYtDlp.ValueOf(arguments, "--concurrent-fragments"));
         Assert.Equal(["--", Clip.AbsoluteUri], arguments.TakeLast(2));
         // And says its version
         Assert.Equal("2026.12.12", Assert.Single(engine.Facts, fact => fact.Key == "version").Text);
@@ -127,12 +128,73 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Equal(JobState.Paused, manager.Find(job.Id)!.State);
 
         _ytDlp.Hold.SetResult();
-        await manager.SetJobLimitsAsync(job.Id, new JobLimits { MaxBytesPerSecond = 64_000 }, Token);
+        await manager.SetJobLimitsAsync(job.Id, new JobLimits { MaxBytesPerSecond = 64_000, MaxConnections = 2 }, Token);
         await manager.ResumeAsync(job.Id, Token);
         await UntilAsync(manager, job.Id, JobState.Completed);
         Assert.Equal(2, _ytDlp.Downloads.Count);
-        Assert.Equal("64000", FakeYtDlp.ValueOf(_ytDlp.Downloads[^1], "--limit-rate"));
+        // yt-dlp limits each connection, so each gets its part
+        Assert.Equal(("2", "32000"), (FakeYtDlp.ValueOf(_ytDlp.Downloads[^1], "--concurrent-fragments"), FakeYtDlp.ValueOf(_ytDlp.Downloads[^1], "--limit-rate")));
         Assert.Contains("--continue", _ytDlp.Downloads[^1]);
+    }
+
+    [Fact]
+    public async Task A_running_transfers_limits_change_by_running_yt_dlp_anew_where_it_stopped()
+    {
+        _ytDlp.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var manager = await ManagerAsync();
+        var job = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
+        await _ytDlp.Halfway.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        await manager.SetJobLimitsAsync(job.Id, new JobLimits { MaxBytesPerSecond = 8_000, MaxConnections = 8 }, Token);
+        await Wait.UntilAsync(() => _ytDlp.Downloads.Count == 2, () => "it runs again");
+        Assert.Equal((1, "1000"), (_ytDlp.Stopped, FakeYtDlp.ValueOf(_ytDlp.Downloads[1], "--limit-rate")));
+        Assert.Equal(JobState.Transferring, manager.Find(job.Id)!.State);
+
+        // The same again changes nothing
+        await manager.SetJobLimitsAsync(job.Id, new JobLimits { MaxBytesPerSecond = 8_000, MaxConnections = 8 }, Token);
+        _ytDlp.Hold.SetResult();
+        await UntilAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(2, _ytDlp.Downloads.Count);
+    }
+
+    [Fact]
+    public async Task The_overall_limit_is_shared_by_the_transfers_that_download_and_shared_anew_as_they_change()
+    {
+        _ytDlp.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var manager = await ManagerAsync();
+        var limits = new JobLimits { MaxConnections = 1 };
+        string[] Rates(Uri link) => [.. _ytDlp.Downloads.Where(call => call[^1] == link.AbsoluteUri).Select(call => call.Contains("--limit-rate") ? FakeYtDlp.ValueOf(call, "--limit-rate") : "none")];
+        var other = new Uri("https://www.youtube.com/watch?v=other");
+        await manager.AddAsync(Clip, Downloads, limits: limits, cancellationToken: Token);
+        var second = await manager.AddAsync(other, Downloads, limits: limits with { MaxBytesPerSecond = 20_000 }, cancellationToken: Token);
+        await Wait.UntilAsync(() => _ytDlp.Downloads.Count == 2, () => "both download");
+
+        // Half for each, but no more than its own
+        await manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = 100_000 }, Token);
+        await Wait.UntilAsync(() => Rates(Clip).Length == 2, () => "it's shared");
+        Assert.Equal(["none", "50000"], Rates(Clip));
+        Assert.Equal(["20000"], Rates(other));
+
+        // All of it for the one left
+        await manager.PauseAsync(second.Id, Token);
+        await Wait.UntilAsync(() => Rates(Clip).Length == 3, () => "it's shared anew");
+        await manager.SetEngineLimitsAsync(EngineLimits.None, Token);
+        await Wait.UntilAsync(() => Rates(Clip).Length == 4, () => "the limit is lifted");
+        Assert.Equal(["none", "50000", "100000", "none"], Rates(Clip));
+        Assert.True(manager.Engines.Single().Capabilities.EngineLimits);
+    }
+
+    [Fact]
+    public async Task A_site_that_says_its_asked_too_much_has_the_transfer_wait()
+    {
+        _ytDlp.Error = "[youtube] abc123: Unable to download webpage: HTTP Error 429: Too Many Requests";
+        await using var manager = await ManagerAsync();
+        var job = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
+
+        var waiting = await UntilAsync(manager, job.Id, JobState.Queued, info => info.WaitsUntil != null);
+
+        Assert.Equal((TransferErrorKind.RateLimited, _ytDlp.Error), (waiting.Error!.Kind, waiting.Error.Message));
+        Assert.InRange(waiting.WaitsUntil!.Value - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(15), YtDlpOutput.RateLimitDelay);
     }
 
     [Theory]
@@ -333,6 +395,87 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         await manager.RemoveAsync(job.Id, deleteData: true, Token);
         Assert.False(Directory.Exists(folder));
         Assert.True(Directory.Exists(DownloadsFolder));
+    }
+
+    [Fact]
+    public async Task A_video_of_a_playlist_that_cant_be_had_is_named_once_the_others_are_saved_and_only_it_is_tried_again()
+    {
+        _ytDlp.Playlist = ["One", "Two", "Three"];
+        _ytDlp.Broken[1] = "Private video";
+        await using var manager = await ManagerAsync();
+        var job = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), Downloads, cancellationToken: Token);
+        var failed = await UntilAsync(manager, job.Id, JobState.Failed);
+
+        var folder = Path.Combine(DownloadsFolder, FakeYtDlp.PlaylistTitle);
+        Assert.Equal(["One [v0].mp4", "Three [v2].mp4"], NamesIn(folder));
+        Assert.Equal("1 of 3 videos couldn't be downloaded: [fake] v1: Private video", failed.Error!.Message);
+        Assert.Equal((TransferErrorKind.Unauthorized, "errors.missing", "1", "3", "[fake] v1: Private video"),
+            (failed.Error.Kind, failed.Error.Key, failed.Error.Arguments["count"], failed.Error.Arguments["total"], failed.Error.Arguments["reason"]));
+        Assert.Equal([true, true], failed.Progress.Files.Select(file => file.Done));
+
+        // Still not there, it says the same, having asked for nothing else
+        await manager.ResumeAsync(job.Id, Token);
+        await Wait.UntilAsync(() => _ytDlp.Downloads.Count == 2 && manager.Find(job.Id)!.State == JobState.Failed, () => "it failed again");
+        Assert.Equal(failed.Error.Message, manager.Find(job.Id)!.Error!.Message);
+        Assert.Equal(["fake v0", "fake v2"], _ytDlp.Archives[1]);
+
+        // Once it is, the job is whole, and goes with all its files
+        _ytDlp.Broken.Clear();
+        await manager.ResumeAsync(job.Id, Token);
+        var done = await UntilAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(["One [v0].mp4", "Three [v2].mp4", "Two [v1].mp4"], done.Progress.Files.Select(file => file.Name).Order(StringComparer.Ordinal));
+        Assert.Equal((long?)(_ytDlp.Content.Length * 3), done.Progress.Total);
+        Assert.False(Directory.Exists(Path.Combine(Work, job.Id)));
+        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        Assert.False(Directory.Exists(folder));
+    }
+
+    [Fact]
+    public async Task A_playlists_videos_are_saved_as_they_finish_and_a_restart_goes_on_with_the_rest()
+    {
+        _ytDlp.Playlist = ["One", "Two"];
+        _ytDlp.HoldAt = 1;
+        _ytDlp.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var folder = Path.Combine(CloudFolder, FakeYtDlp.PlaylistTitle);
+        string id;
+        await using (var manager = await ManagerAsync())
+        {
+            id = (await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), new Uri("location://cloud/"), cancellationToken: Token)).Id;
+            var running = await UntilAsync(manager, id, JobState.Transferring, info => info.Progress.Files is [{ Done: true }, { Done: false }]);
+            Assert.Equal(["One [v0].mp4"], NamesIn(folder));
+            Assert.Equal(("One [v0].mp4", "Two"), (running.Progress.Files[0].Name, running.Progress.Files[1].Name));
+            Assert.Equal(_ytDlp.Content.Length + 1024, running.Progress.Transferred);
+            Assert.Equal((long?)(_ytDlp.Content.Length * 2), running.Progress.Total);
+        }
+
+        _ytDlp.Hold.SetResult();
+        await using (var manager = await ManagerAsync())
+        {
+            var done = await UntilAsync(manager, id, JobState.Completed);
+            Assert.Equal(["fake v0"], _ytDlp.Archives[^1]);
+            Assert.Equal(["One [v0].mp4", "Two [v1].mp4"], NamesIn(folder));
+            Assert.Equal(["One [v0].mp4", "Two [v1].mp4"], done.Progress.Files.Select(file => file.Name));
+            await manager.RemoveAsync(id, deleteData: true, Token);
+            Assert.Empty(NamesIn(folder));
+        }
+    }
+
+    [Fact]
+    public async Task A_playlists_video_that_cant_be_saved_stops_the_rest()
+    {
+        _ytDlp.Playlist = ["One", "Two"];
+        _ytDlp.HoldAt = 1;
+        _ytDlp.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var folder = Path.Combine(DownloadsFolder, FakeYtDlp.PlaylistTitle);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "One [v0].mp4"), "earlier", Token);
+        await using var manager = await ManagerAsync();
+
+        var job = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), Downloads, writeMode: WriteMode.Fail, cancellationToken: Token);
+        var failed = await UntilAsync(manager, job.Id, JobState.Failed);
+
+        Assert.Equal((TransferErrorKind.AlreadyExists, 1), (failed.Error!.Kind, _ytDlp.Stopped));
+        Assert.Equal("earlier", await File.ReadAllTextAsync(Path.Combine(folder, "One [v0].mp4"), Token));
     }
 
     [Fact]
@@ -641,6 +784,9 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Single(_pictures.Requests);
     }
 
+    private static IEnumerable<string?> NamesIn(string folder) =>
+        Directory.Exists(folder) ? Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal) : [];
+
     // The quality question's answer that downloads a quality, or one with none
     private static InteractionAnswer Download(string? quality) => new("download")
     {
@@ -652,7 +798,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     private YtDlpEngine Engine()
     {
         var tools = new YtDlpTools(Path.Combine(_temp, "plugin", "tools"), new HttpClient(new FakeReleases(ToolPlatform.Current)), _ytDlp, sources: FakeReleases.Sources);
-        var engine = new YtDlpEngine(key => _settings.GetValueOrDefault(key), tools, _ytDlp, Work, new HttpClient(_pictures));
+        var engine = new YtDlpEngine(key => _settings.GetValueOrDefault(key), tools, _ytDlp, Work, new HttpClient(_pictures)) { SharingDelay = TimeSpan.FromMilliseconds(50) };
         _engines.Add(engine);
         return engine;
     }

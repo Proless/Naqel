@@ -123,6 +123,8 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | On the playlist's card, leave some of its *Videos* out | Only those chosen download, into the playlist's folder |
 | Download a video into a WebDAV or SFTP location | It's saved there; downloading it again keeps both, as `name (1).ext` |
 | Pause a video halfway and resume it; remove a completed one with *Also delete* | It continues where it was; the file goes, after a restart too |
+| Download a playlist that has a private or deleted video | The others are saved as each finishes; then the transfer fails, saying how many of how many are missing and why. *Retry* asks only for those |
+| Set the overall speed limit while two videos download | Each goes on, after a moment, at half of it, and the one left at all of it |
 | Press *Update yt-dlp* in yt-dlp's settings | It says the version that's ready |
 | Add `not a domain` to *Domains* and save | It's refused, saying it isn't a domain |
 
