@@ -72,7 +72,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
     {
         Service.User = name;
         Service.Allowed = true;
-        var signingIn = Manager.Accounts.SignInAsync("real-debrid", Token);
+        var signingIn = Manager.Accounts.SignInAsync("real-debrid", cancellationToken: Token);
         await AdvanceUntilAsync(() => signingIn.IsCompleted, "signed in");
         Service.Allowed = false;
         return await signingIn;

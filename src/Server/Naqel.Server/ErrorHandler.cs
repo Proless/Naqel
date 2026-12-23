@@ -21,12 +21,15 @@ internal sealed class ErrorHandler(IProblemDetailsService problems) : IException
     /// <summary>The values the message names, by their names in it.</summary>
     public const string ArgumentsKey = "arguments";
 
+    /// <summary>The service to sign in to, where that's what's needed.</summary>
+    public const string ServiceKey = "service";
+
     public static int StatusOf(NaqelErrorCode code) => code switch
     {
         NaqelErrorCode.NotFound => StatusCodes.Status404NotFound,
         NaqelErrorCode.AlreadyExists or NaqelErrorCode.InvalidState => StatusCodes.Status409Conflict,
         NaqelErrorCode.InvalidArgument => StatusCodes.Status400BadRequest,
-        NaqelErrorCode.NotSupported or NaqelErrorCode.UnsupportedLink => StatusCodes.Status422UnprocessableEntity,
+        NaqelErrorCode.NotSupported or NaqelErrorCode.UnsupportedLink or NaqelErrorCode.SignInNeeded => StatusCodes.Status422UnprocessableEntity,
         NaqelErrorCode.Unauthorized => StatusCodes.Status401Unauthorized,
         _ => StatusCodes.Status500InternalServerError
     };
@@ -58,6 +61,10 @@ internal sealed class ErrorHandler(IProblemDetailsService problems) : IException
         {
             details.Extensions[MessageKey] = key;
             details.Extensions[ArgumentsKey] = naqel.Arguments;
+        }
+        if (naqel.Service is { } service)
+        {
+            details.Extensions[ServiceKey] = service;
         }
         return await problems.TryWriteAsync(new ProblemDetailsContext
         {

@@ -7,17 +7,20 @@ using System.Text.RegularExpressions;
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
-/// The sites yt-dlp knows, by the patterns of their links, so a link to any of them goes to it by itself. yt-dlp says
-/// them, without the network: the list that comes with the plugin does until yt-dlp is there, and from then on the one
-/// of the yt-dlp that's there, asked for anew whenever that changes.
+/// The sites yt-dlp knows, by the patterns of their links, so a link to any of them goes to it by itself, and those it
+/// can sign in to with a password. yt-dlp says them, without the network: the list that comes with the plugin does until
+/// yt-dlp is there, and from then on the one of the yt-dlp that's there, asked for anew whenever that changes.
 /// </summary>
 /// <param name="runner">Runs yt-dlp</param>
 /// <param name="directory">The folder the list is kept in, with what has yt-dlp say it</param>
-[SuppressMessage("Design", "CA1001", Justification = "The lock never creates a wait handle, so it holds nothing to release")]
+[SuppressMessage("Design", "CA1001", Justification = "The locks never create a wait handle, so they hold nothing to release")]
 public sealed class YtDlpSites(IToolRunner runner, string directory)
 {
     /// <summary>The link that has yt-dlp say its sites, through the plugin of its own it's run with.</summary>
     public const string Link = "naqel:sites";
+
+    /// <summary>The link that has yt-dlp do nothing, through the same plugin, such as when it's only to read a browser's cookies.</summary>
+    public const string NothingLink = "naqel:nothing";
 
     // What a site hands out as it is, such as a picture or an archive, is a download, not a page with a video
     private static readonly HashSet<string> Files = new(StringComparer.OrdinalIgnoreCase)
@@ -30,6 +33,7 @@ public sealed class YtDlpSites(IToolRunner runner, string directory)
 
     private readonly string _list = Path.Combine(directory, "sites.json");
     private readonly SemaphoreSlim _listing = new(1, 1);
+    private readonly SemaphoreSlim _writing = new(1, 1);
     private volatile Known? _known;
 
     /// <summary>The version of the yt-dlp whose sites these are.</summary>
@@ -49,6 +53,51 @@ public sealed class YtDlpSites(IToolRunner runner, string directory)
     }
 
     /// <summary>
+    /// The names yt-dlp looks up a user name and a password by for <paramref name="site"/>, a domain such as
+    /// <c>vimeo.com</c>, or none where it can't sign in there with them.
+    /// </summary>
+    public IReadOnlyList<string> LoginsFor(string site)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        return [.. Current.Logins.Where(login => login.Hosts.Any(host => IsWithin(host, site) || IsWithin(site, WithoutWww(host)))).Select(login => login.Machine)];
+    }
+
+    /// <summary>Whether <paramref name="host"/> is <paramref name="domain"/> or a subdomain of it.</summary>
+    public static bool IsWithin(string host, string domain)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(domain);
+        return host.Equals(domain, StringComparison.OrdinalIgnoreCase) || domain.Length > 0 && host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The folder yt-dlp is given as <c>--plugin-dirs</c>, for a link of Naqel's own (<see cref="Link"/>,
+    /// <see cref="NothingLink"/>), with the plugin of yt-dlp's that answers it.
+    /// </summary>
+    internal async Task<string> PluginsAsync(CancellationToken cancellationToken)
+    {
+        // yt-dlp looks for its plugins in this folder of a folder of theirs
+        var plugins = Path.Combine(directory, "sites");
+        var module = Path.Combine(plugins, "naqel", "yt_dlp_plugins", "extractor", "naqel_sites.py");
+        var content = Resource("naqel_sites.py");
+        await _writing.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // Not again while it's as it should be, as another yt-dlp may be reading it
+            if (!File.Exists(module) || await File.ReadAllTextAsync(module, cancellationToken).ConfigureAwait(false) != content)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(module)!);
+                await File.WriteAllTextAsync(module, content, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _writing.Release();
+        }
+        return plugins;
+    }
+
+    /// <summary>
     /// Has yt-dlp say its sites, where those known are another version's. One that can't say them leaves those known.
     /// </summary>
     /// <param name="ytDlp">yt-dlp's path</param>
@@ -63,12 +112,7 @@ public sealed class YtDlpSites(IToolRunner runner, string directory)
             {
                 return;
             }
-            // yt-dlp looks for its plugins in this folder of a folder of theirs
-            var plugins = Path.Combine(directory, "sites");
-            var module = Path.Combine(plugins, "naqel", "yt_dlp_plugins", "extractor", "naqel_sites.py");
-            Directory.CreateDirectory(Path.GetDirectoryName(module)!);
-            await File.WriteAllTextAsync(module, Resource("naqel_sites.py"), cancellationToken).ConfigureAwait(false);
-
+            var plugins = await PluginsAsync(cancellationToken).ConfigureAwait(false);
             var said = new StringBuilder();
             var errors = new YtDlpOutput();
             var exit = await runner.RunAsync(ytDlp, ["--ignore-config", "--plugin-dirs", plugins, "--dump-single-json", "--", Link], line => said.AppendLine(line), errors.TakeError, cancellationToken).ConfigureAwait(false);
@@ -76,7 +120,7 @@ public sealed class YtDlpSites(IToolRunner runner, string directory)
             {
                 throw errors.Failure(exit);
             }
-            var list = (JsonSerializer.Deserialize<SiteList>(said.ToString(), Json) ?? new SiteList("", [])) with { Version = version };
+            var list = (JsonSerializer.Deserialize<SiteList>(said.ToString(), Json) ?? new SiteList("", [], [])) with { Version = version };
             if (list.Sites.Count == 0)
             {
                 throw new TransferException("yt-dlp named no site", TransferErrorKind.Protocol, side: TransferSide.Engine);
@@ -98,7 +142,7 @@ public sealed class YtDlpSites(IToolRunner runner, string directory)
     {
         try
         {
-            if (File.Exists(_list) && JsonSerializer.Deserialize<SiteList>(File.ReadAllText(_list), Json) is { Sites.Count: > 0 } list)
+            if (File.Exists(_list) && JsonSerializer.Deserialize<SiteList>(File.ReadAllText(_list), Json) is { Sites.Count: > 0, Logins: not null } list)
             {
                 return Known.Of(list);
             }
@@ -129,11 +173,16 @@ public sealed class YtDlpSites(IToolRunner runner, string directory)
         return reader.ReadToEnd();
     }
 
-    private sealed record SiteList(string Version, IReadOnlyList<Site> Sites);
+    private static string WithoutWww(string host) => host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
+
+    private sealed record SiteList(string Version, IReadOnlyList<Site> Sites, IReadOnlyList<Login>? Logins);
 
     private sealed record Site(string Name, IReadOnlyList<string> Patterns);
 
-    private sealed record Known(string Version, int Count, IReadOnlyList<Regex> Patterns)
+    // A site yt-dlp signs in to with a password: the name it looks it up by, and the hosts of its test links
+    private sealed record Login(string Machine, IReadOnlyList<string> Hosts);
+
+    private sealed record Known(string Version, int Count, IReadOnlyList<Regex> Patterns, IReadOnlyList<Login> Logins)
     {
         public static Known Of(SiteList list)
         {
@@ -153,7 +202,7 @@ public sealed class YtDlpSites(IToolRunner runner, string directory)
                     }
                 }
             }
-            return new Known(list.Version, list.Sites.Count, patterns);
+            return new Known(list.Version, list.Sites.Count, patterns, list.Logins ?? []);
         }
     }
 }

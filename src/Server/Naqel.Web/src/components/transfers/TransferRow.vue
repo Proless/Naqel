@@ -34,13 +34,14 @@ import {
 // One transfer, as a line of a list with a gutter: its number in the gutter (where its check box shows on hover), its
 // file, which way it goes, its state as a marker in words and colour, turning while it's at work, what it's doing, how
 // far it got as a line, and what can be done with it. A design decorates it as part-list-row and part-list-number.
-const props = defineProps<{ job: JobInfo; number: number; now: Date; selected: boolean; selecting: boolean; compact: boolean; asking: boolean }>()
+const props = defineProps<{ job: JobInfo; number: number; now: Date; selected: boolean; selecting: boolean; compact: boolean; asking: boolean; needsAccount: boolean }>()
 const emit = defineEmits<{
   select: [selected: boolean]
   open: []
   pause: []
   resume: []
   answer: []
+  signIn: []
   copy: []
   remove: [deleteData: boolean]
 }>()
@@ -140,6 +141,7 @@ const menu = computed<DropdownMenuItem[][]>(() => [
   [
     { label: t('transfers.row.details'), icon: dir.value === 'rtl' ? 'i-lucide-panel-left-open' : 'i-lucide-panel-right-open', onSelect: () => emit('open') },
     { label: t('transfers.row.copyLink'), icon: 'i-lucide-copy', onSelect: () => emit('copy') },
+    ...(props.needsAccount ? [{ label: t('transfers.row.signIn'), icon: 'i-lucide-log-in', onSelect: () => emit('signIn') }] : []),
     ...(waiting.value ? [{ label: t('transfers.row.retryNow'), icon: 'i-lucide-rotate-ccw', onSelect: () => emit('resume') }] : []),
   ],
   [
@@ -210,6 +212,8 @@ function onClick(event: MouseEvent): void {
             · <bdi class="numeric">{{ job.destination }}</bdi>
           </template>
         </p>
+        <!-- One that failed for want of an account is a sign-in away from going on -->
+        <AppButton v-if="needsAccount" kind="secondary" size="sm" icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" class="row__sign-in" @click="emit('signIn')">{{ t('transfers.row.signIn') }}</AppButton>
         <ProgressLine v-if="bar" class="row__bar" :value="barValue" :state="bar" :label="name" />
       </template>
     </div>
@@ -346,6 +350,10 @@ function onClick(event: MouseEvent): void {
 }
 .row:not(.row--compact) .row__meta--error {
   white-space: normal;
+}
+.row__sign-in {
+  align-self: flex-start;
+  margin-block: var(--space-1);
 }
 .row__bar {
   margin-top: var(--space-1);

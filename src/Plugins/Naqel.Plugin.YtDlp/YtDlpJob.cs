@@ -233,9 +233,21 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             {
                 ChoiceDeclinedException => new JobError(TransferErrorKind.Unknown, ex.Message, IsTransient: false) { Key = NoQualityKey },
                 SomeMissingException missing => JobError.From(ex) with { Key = MissingKey, Arguments = missing.Arguments },
+                TransferException { Kind: TransferErrorKind.Unauthorized } => SignInNeeded(ex),
                 _ => JobError.From(ex)
             });
         }
+    }
+
+    private JobError SignInNeeded(Exception exception)
+    {
+        var (key, english) = _engine.SignInError(_request.Reference);
+        return JobError.From(exception) with
+        {
+            Message = english.Replace("{reason}", exception.Message, StringComparison.Ordinal),
+            Key = "errors." + key,
+            Arguments = new Dictionary<string, string> { ["reason"] = exception.Message }
+        };
     }
 
     // The job's own quality, or else the plugin's; for asking, the one chosen when the job asked before, or else asks now
@@ -301,7 +313,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             try
             {
                 var arguments = await ArgumentsAsync(choices, before, limits, cancellationToken).ConfigureAwait(false);
-                var exit = await _engine.Runner.RunAsync(_engine.Tools.YtDlp, arguments, line =>
+                var exit = await _engine.RunAsync(arguments, line =>
                 {
                     if (!output.Take(line))
                     {

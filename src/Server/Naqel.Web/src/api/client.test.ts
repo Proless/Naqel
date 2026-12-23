@@ -28,6 +28,13 @@ describe("the server's errors", () => {
     expect((await errorOf(problem({ code: 'Failed', detail: 'Newer words', key: 'locations.fromTheFuture' }))).message).toBe('Newer words')
   })
 
+  it('name the service to sign in to, where one needs an account', async () => {
+    const error = await errorOf(problem({ code: 'SignInNeeded', detail: 'For members only', service: 'cloud' }, 422))
+
+    expect([error.code, error.message, error.service]).toEqual(['SignInNeeded', 'For members only', 'cloud'])
+    expect((await errorOf(problem({ code: 'Failed', detail: 'Something else' }))).service).toBeNull()
+  })
+
   it("are worded in the UI's language, counting with its plurals, though the server says numbers as text", async () => {
     i18n.global.locale.value = 'ar'
     try {

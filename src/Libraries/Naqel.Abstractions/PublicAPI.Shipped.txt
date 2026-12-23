@@ -40,7 +40,6 @@ Naqel.Plugins.EngineLimits.MaxBytesPerSecond.init -> void
 Naqel.Plugins.IAccountProvider
 Naqel.Plugins.IAccountProvider.GetTokenAsync(Naqel.Plugins.AccountInfo! account, Naqel.Plugins.IAccountSecrets! secrets, bool refresh, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string!>!
 Naqel.Plugins.IAccountProvider.Service.get -> string!
-Naqel.Plugins.IAccountProvider.SignInAsync(Naqel.Plugins.IInteraction! interaction, System.Func<string!, Naqel.Plugins.IAccountSecrets!>! secrets, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!
 Naqel.Plugins.IAccountProvider.SignOutAsync(Naqel.Plugins.AccountInfo! account, Naqel.Plugins.IAccountSecrets! secrets, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Plugins.IAccountProvider.Title.get -> string!
 Naqel.Plugins.IAccountSecrets

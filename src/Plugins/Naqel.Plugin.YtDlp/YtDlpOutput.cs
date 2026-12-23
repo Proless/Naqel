@@ -25,6 +25,10 @@ public sealed class YtDlpOutput(int before = 0)
 
     private static readonly string[] RateLimitWords = ["HTTP Error 429", "rate-limit", "rate limit"];
 
+    // How a site says it wants a sign-in, or yt-dlp for it: by its options, which aren't Naqel's
+    private static readonly string[] SignInWords = ["Use --cookies", "Use --username", "Sign in", "login", "log in", "logged in", "logged-in", "registered users", "private", "members-only"];
+    private static readonly string[] OptionHints = ["Use --cookies", "Use --username"];
+
     private readonly Lock _lock = new();
     private long _doneBefore;
     private long _downloaded;
@@ -261,13 +265,14 @@ public sealed class YtDlpOutput(int before = 0)
         var errors = Errors;
         // Once a site says that, a playlist's other videos fail with whatever it says next
         var error = errors.FirstOrDefault(IsRateLimit) ?? (errors is [.., var last] ? last : null);
-        var message = error ?? $"yt-dlp failed (it exited with {exitCode.ToString(CultureInfo.InvariantCulture)})";
+        var message = error == null ? null : WithoutHints(error);
+        message ??= $"yt-dlp failed (it exited with {exitCode.ToString(CultureInfo.InvariantCulture)})";
         var (kind, transient) = error switch
         {
             null => (TransferErrorKind.Unknown, false),
             _ when Has("Unsupported URL") => (TransferErrorKind.Unsupported, false),
             _ when IsRateLimit(error) => (TransferErrorKind.RateLimited, true),
-            _ when Has("Sign in") || Has("login") || Has("log in") || Has("private") || Has("members-only") => (TransferErrorKind.Unauthorized, false),
+            _ when SignInWords.Any(Has) => (TransferErrorKind.Unauthorized, false),
             _ when Has("unavailable") || Has("HTTP Error 404") || Has("does not exist") || Has("removed") => (TransferErrorKind.NotFound, false),
             _ when Has("timed out") => (TransferErrorKind.Timeout, true),
             _ when Has("Unable to download") || Has("Connection") || Has("network") || Has("HTTP Error 5") => (TransferErrorKind.Network, true),
@@ -277,6 +282,14 @@ public sealed class YtDlpOutput(int before = 0)
         return new TransferException(message, kind, isTransient: transient, side: TransferSide.Source, retryDelay: kind == TransferErrorKind.RateLimited ? RateLimitDelay : null);
 
         bool Has(string text) => error.Contains(text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // What yt-dlp says to do on its command line, which is always last, isn't for the user of Naqel
+    private static string WithoutHints(string error)
+    {
+        var hint = OptionHints.Select(text => error.IndexOf(text, StringComparison.Ordinal)).Where(at => at > 0).DefaultIfEmpty(error.Length).Min();
+        var said = error[..hint].TrimEnd(' ', '.', ';');
+        return hint == error.Length ? error : said + ".";
     }
 
     private static bool IsRateLimit(string error) =>

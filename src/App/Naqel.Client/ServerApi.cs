@@ -84,15 +84,16 @@ internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
                     && Enum.TryParse<NaqelErrorCode>(code.GetString(), out var parsed))
                 {
                     var detail = problem.TryGetProperty("detail", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
+                    var service = problem.TryGetProperty("service", out var named) && named.ValueKind == JsonValueKind.String ? named.GetString() : null;
                     // The message's key and arguments, where the server's error has them, so a UI can word it
                     if (problem.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String)
                     {
                         var arguments = problem.TryGetProperty("arguments", out var values) && values.ValueKind == JsonValueKind.Object
                             ? values.EnumerateObject().ToDictionary(value => value.Name, value => value.Value.GetString() ?? "", StringComparer.Ordinal)
                             : [];
-                        return new NaqelException(parsed, detail ?? what) { Key = key.GetString(), Arguments = arguments };
+                        return new NaqelException(parsed, detail ?? what) { Key = key.GetString(), Arguments = arguments, Service = service };
                     }
-                    return new NaqelException(parsed, detail ?? what);
+                    return new NaqelException(parsed, detail ?? what) { Service = service };
                 }
             }
             catch (JsonException)

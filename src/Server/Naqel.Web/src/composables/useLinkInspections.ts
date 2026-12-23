@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, reactive, watch, type Ref } from 'vue'
-import { api, dataOf } from '../api/client'
+import { api, dataOf, NaqelError } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
 import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen } from '../lib/inspections'
 import type { SettingDraft } from '../lib/settings'
@@ -21,6 +21,8 @@ export interface InspectedLinkState {
   /** What's chosen of each of the view's blocks of items, by key. */
   chosen: Record<string, string[]>
   error: string | null
+  /** The service to sign in to before it can be read */
+  signInTo: string | null
   /** The engine the user had look at it, one that takes any link, instead of the one that takes it. */
   asked: string | null
   /** Why that one found nothing, after which the link is again the other's. */
@@ -60,6 +62,7 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
     state.looking = true
     state.slow = false
     state.error = null
+    state.signInTo = null
     setTimeout(() => {
       if (state.looking && running.get(link) === stop) state.slow = true
     }, SLOW_MS)
@@ -104,7 +107,8 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
     } catch (failure) {
       if (stop.signal.aborted) return
       const reason = failure instanceof Error ? failure.message : String(failure)
-      if (state.asked) {
+      state.signInTo = failure instanceof NaqelError ? failure.service : null
+      if (state.asked && !state.signInTo) {
         // It goes on as it was before
         state.nothing = { engine: state.asked, reason }
         state.asked = null
@@ -119,7 +123,7 @@ export function useLinkInspections(links: Ref<string[]>, engine: Ref<string | un
   function sync(): void {
     for (const link of links.value) {
       if (byLink.has(link)) continue
-      byLink.set(link, { link, looking: true, slow: false, engine: null, view: null, drafts: [], chosen: {}, error: null, asked: null, nothing: null })
+      byLink.set(link, { link, looking: true, slow: false, engine: null, view: null, drafts: [], chosen: {}, error: null, signInTo: null, asked: null, nothing: null })
       look(link)
     }
   }

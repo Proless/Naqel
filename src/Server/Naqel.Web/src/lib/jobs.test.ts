@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo, JobSnapshot, JobState } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, direction, locationsOf, matches, outcome, shows, totalSize, writeModes } from './jobs'
+import { activity, apply, counts, direction, locationsOf, matches, needsSignIn, outcome, shows, totalSize, writeModes } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
   ({ state: 'Transferring', transferred, total, rate, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
@@ -22,6 +22,12 @@ describe('the jobs the UI shows', () => {
 
     expect(counts(jobs)).toEqual({ all: 5, active: 2, completed: 2, failed: 1 })
     expect(jobs.filter((j) => matches('active', j.state)).map((j) => j.id)).toEqual(['a', 'e'])
+  })
+
+  it('says which failed for want of an account', () => {
+    const failed = (kind: string, state: JobState = 'Failed') => ({ ...job('a', state), error: { kind, message: 'Why', isTransient: false } }) as unknown as JobInfo
+
+    expect([failed('Unauthorized'), failed('NotFound'), failed('Unauthorized', 'Queued'), job('b', 'Failed')].map(needsSignIn)).toEqual([true, false, false, false])
   })
 
   it('sums what moves now: how many, how fast, how far where it is known', () => {

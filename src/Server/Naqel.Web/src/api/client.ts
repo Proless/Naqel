@@ -31,6 +31,7 @@ export type NaqelErrorCode =
   | 'InvalidState'
   | 'NotSupported'
   | 'UnsupportedLink'
+  | 'SignInNeeded'
   | 'FellBehind'
   | 'Unauthorized'
   | 'TooManyRequests'
@@ -46,6 +47,8 @@ export class NaqelError extends Error {
     readonly status: number,
     readonly key: string | null = null,
     readonly args: Record<string, string> = {},
+    /** The service to sign in to, with SignInNeeded */
+    readonly service: string | null = null,
   ) {
     super(message)
     this.name = 'NaqelError'
@@ -69,13 +72,17 @@ export async function errorOf(response: Response): Promise<NaqelError> {
   let message = t('errors.serverAnswered', { status: response.status, text: response.statusText })
   let key: string | null = null
   let args: Record<string, string> = {}
+  let service: string | null = null
   try {
-    const problem = (await response.clone().json()) as { code?: string; detail?: string; key?: string; arguments?: Record<string, string> }
+    const problem = (await response.clone().json()) as { code?: string; detail?: string; key?: string; arguments?: Record<string, string>; service?: string }
     if (typeof problem.code === 'string') {
       code = problem.code as NaqelErrorCode
     }
     if (typeof problem.detail === 'string') {
       message = problem.detail
+    }
+    if (typeof problem.service === 'string') {
+      service = problem.service
     }
     if (typeof problem.key === 'string') {
       key = problem.key
@@ -85,7 +92,7 @@ export async function errorOf(response: Response): Promise<NaqelError> {
   } catch {
     // Not problem details
   }
-  return new NaqelError(code, message, response.status, key, args)
+  return new NaqelError(code, message, response.status, key, args, service)
 }
 
 /**

@@ -71,8 +71,22 @@ public sealed class YtDlpSitesTests : IDisposable
             Assert.True(known.Know(new Uri("https://www.new.test/42")));
             Assert.False(known.Know(new Uri("https://www.new.test/about")));
             Assert.False(known.Know(new Uri("https://www.youtube.com/watch?v=jNQXAC9IVRw")));
+            Assert.Equal(["new"], known.LoginsFor("new.test"));
+            Assert.Empty(known.LoginsFor("vimeo.com"));
         }
     }
+
+    [Theory]
+    [InlineData("vimeo.com", "vimeo")]
+    [InlineData("player.vimeo.com", "vimeo")]
+    [InlineData("account.hidive.com", "hidive")]
+    [InlineData("nebula.tv", "watchnebula")]
+    [InlineData("tumblr.com", "tumblr")]
+    // Only with cookies, as YouTube has it
+    [InlineData("youtube.com", null)]
+    [InlineData("notvimeo.com", null)]
+    public void It_knows_where_yt_dlp_signs_in_with_a_password(string site, string? machine) =>
+        Assert.Equal(machine == null ? [] : [machine], Sites().LoginsFor(site));
 
     [Theory]
     [InlineData("not a list", null)]

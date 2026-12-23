@@ -534,3 +534,4 @@ override Naqel.Plugins.JobToAdd.GetHashCode() -> int
 override Naqel.Plugins.JobToAdd.ToString() -> string!
 static Naqel.Plugins.JobToAdd.operator !=(Naqel.Plugins.JobToAdd? left, Naqel.Plugins.JobToAdd? right) -> bool
 static Naqel.Plugins.JobToAdd.operator ==(Naqel.Plugins.JobToAdd? left, Naqel.Plugins.JobToAdd? right) -> bool
+Naqel.Plugins.IAccountProvider.SignInAsync(System.Uri? reference, Naqel.Plugins.IInteraction! interaction, System.Func<string!, Naqel.Plugins.IAccountSecrets!>! secrets, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!

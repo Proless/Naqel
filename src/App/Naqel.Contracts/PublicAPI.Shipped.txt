@@ -42,7 +42,6 @@ Naqel.Contracts.AddLocationRequest.Settings.init -> void
 Naqel.Contracts.IAccountOperations
 Naqel.Contracts.IAccountOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.AccountInfo!>!>!
 Naqel.Contracts.IAccountOperations.ListServicesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.ServiceInfo!>!>!
-Naqel.Contracts.IAccountOperations.SignInAsync(string! service, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!
 Naqel.Contracts.IAccountOperations.SignOutAsync(string! service, string! accountId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Naqel.Contracts.IInteractionOperations
 Naqel.Contracts.IInteractionOperations.AnswerAsync(string! interactionId, Naqel.Plugins.InteractionAnswer! answer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -147,12 +146,10 @@ Naqel.Contracts.NaqelContract
 Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.AlreadyExists = 2 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.Failed = 0 -> Naqel.Contracts.NaqelErrorCode
-Naqel.Contracts.NaqelErrorCode.FellBehind = 7 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.InvalidArgument = 3 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.InvalidState = 4 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.NotFound = 1 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.NotSupported = 5 -> Naqel.Contracts.NaqelErrorCode
-Naqel.Contracts.NaqelErrorCode.Unauthorized = 8 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelErrorCode.UnsupportedLink = 6 -> Naqel.Contracts.NaqelErrorCode
 Naqel.Contracts.NaqelEvent
 Naqel.Contracts.NaqelEvent.NaqelEvent() -> void

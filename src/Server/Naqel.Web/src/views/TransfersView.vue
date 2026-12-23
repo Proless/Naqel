@@ -15,7 +15,9 @@ import PageHeader from '../components/layout/PageHeader.vue'
 import { arrange, canPause, canResume, type JobSort } from '../lib/actions'
 import { copyText } from '../lib/clipboard'
 import { bytes } from '../lib/format'
-import { directions, goes, jobFilters, matches, totalSize, type Direction, type JobFilter, type TransferFilter } from '../lib/jobs'
+import { directions, goes, jobFilters, matches, needsSignIn, totalSize, type Direction, type JobFilter, type TransferFilter } from '../lib/jobs'
+import { useSignIn } from '../composables/useSignIn'
+import { useAccounts } from '../stores/accounts'
 import { useDesktop } from '../stores/desktop'
 import { useTransfers } from '../stores/transfers'
 import { useLocations } from '../stores/locations'
@@ -175,6 +177,21 @@ function openDetails(job: JobInfo): void {
   detailsOpen.value = true
 }
 
+// One that failed for want of an account goes on once it's signed in to; the services say which has one
+const accounts = useAccounts()
+const { signIn, serviceFor } = useSignIn()
+watch(
+  () => transfers.all.some(needsSignIn),
+  (some) => {
+    if (some && !accounts.loaded) void accounts.load().catch(() => undefined)
+  },
+  { immediate: true },
+)
+async function signInFor(job: JobInfo): Promise<void> {
+  const service = serviceFor(job)
+  if (service && (await signIn(service, job.reference))) await resume([job])
+}
+
 function answer(job: JobInfo): void {
   const question = questions.forJob(job.id)
   if (question) questions.ask(question.id)
@@ -234,6 +251,7 @@ function answer(job: JobInfo): void {
     @pause="(job) => pause([job])"
     @resume="(job) => resume([job])"
     @answer="answer"
+    @sign-in="signInFor"
     @copy="copy"
     @remove="(job, deleteData) => askRemove([job], deleteData)"
   >
@@ -269,7 +287,7 @@ function answer(job: JobInfo): void {
 
   <NewTransferDialog v-model:open="adding" :links="pasted" />
   <RemoveDialog v-model:open="removeOpen" :jobs="removing" :key="removeDeleting ? 'delete' : 'keep'" :delete-data="removeDeleting" @remove="remove" />
-  <TransferDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" @show="(id) => (detailsId = id)" />
+  <TransferDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" @sign-in="details && signInFor(details)" @show="(id) => (detailsId = id)" />
 </template>
 
 <style scoped>

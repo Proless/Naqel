@@ -33,7 +33,8 @@ public interface IJobOperations
     /// </summary>
     /// <returns>The engine, and what it found, if it has anything to say before a job runs</returns>
     /// <exception cref="NaqelException">Nothing handles the link, or its engine can't read it
-    /// (<see cref="NaqelErrorCode.UnsupportedLink"/>, or as the engine says)</exception>
+    /// (<see cref="NaqelErrorCode.UnsupportedLink"/>, or as the engine says), such as for want of an account at the
+    /// service its plugin signs in to (<see cref="NaqelErrorCode.SignInNeeded"/>)</exception>
     Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
