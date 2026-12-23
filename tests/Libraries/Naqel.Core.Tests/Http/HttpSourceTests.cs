@@ -401,7 +401,7 @@ public sealed class HttpSourceTests : IDisposable
         server.Intercept = _ =>
         {
             asked++;
-            var limited = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            var limited = new HttpResponseMessage((HttpStatusCode)429);
             limited.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(1));
             return limited;
         };
