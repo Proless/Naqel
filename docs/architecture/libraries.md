@@ -488,6 +488,7 @@ public sealed record RetryPolicy
     public TimeSpan MaxDelay { get; init; }
     public double BackoffFactor { get; init; }
     public bool Jitter { get; init; } = true;                // ±20%
+    public TimeSpan? MaxRequestedDelay { get; init; }        // asked to wait longer, fail at once; null waits however long
     public TimeSpan GetDelay(int retry, TimeSpan? retryAfter = null);
 }
 ```

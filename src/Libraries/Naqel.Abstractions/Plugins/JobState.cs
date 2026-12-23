@@ -6,7 +6,10 @@ namespace Naqel.Plugins;
 /// </summary>
 public enum JobState
 {
-    /// <summary>Waiting for its turn; the manager starts it when fewer jobs run than it allows.</summary>
+    /// <summary>
+    /// Waiting for its turn; the manager starts it when fewer jobs run than it allows, and not before the time it was
+    /// asked to come back at, if any (<see cref="JobInfo.WaitsUntil"/>).
+    /// </summary>
     Queued,
 
     /// <summary>Finding out what to transfer, such as resolving a link into files or getting a torrent's metadata.</summary>

@@ -19,6 +19,8 @@ public sealed class PluginSet
             .OrderBy(entry => entry.Role).ThenBy(entry => entry.index).ThenBy(entry => entry.order).Select(entry => entry.Resolver)];
         TargetResolvers = [.. plugins.SelectMany((plugin, index) => plugin.Registrations.Targets.Select((entry, order) => (entry.Role, index, order, entry.Resolver)))
             .OrderBy(entry => entry.Role).ThenBy(entry => entry.index).ThenBy(entry => entry.order).Select(entry => entry.Resolver)];
+        ShownResolvers = [.. plugins.SelectMany(plugin => plugin.Registrations.Sources)
+            .Where(entry => entry.Role != ResolverRole.Protocol && entry.Resolver is not StorageLocations).Select(entry => entry.Resolver)];
         Engines = [.. plugins.SelectMany(plugin => plugin.Registrations.Engines)];
         Observers = [.. plugins.SelectMany(plugin => plugin.Registrations.Observers)];
         CompletionSteps = [.. plugins.SelectMany(plugin => plugin.Registrations.CompletionSteps)];
@@ -53,6 +55,12 @@ public sealed class PluginSet
     /// </summary>
     public IReadOnlyList<ITargetResolver> TargetResolvers { get; }
 
+    /// <summary>
+    /// The source resolvers whose links are shown before they're added: sites' and formats', but Naqel's own
+    /// locations', whose files the UIs list themselves.
+    /// </summary>
+    public IReadOnlyList<ISourceResolver> ShownResolvers { get; }
+
     /// <summary>The engines plugins brought, which go before Naqel's own.</summary>
     public IReadOnlyList<ITransferEngine> Engines { get; }
 
@@ -77,6 +85,10 @@ public sealed class PluginSet
         foreach (var resolver in SourceResolvers)
         {
             options.SourceResolvers.Add(resolver);
+        }
+        foreach (var resolver in ShownResolvers)
+        {
+            options.ShownResolvers.Add(resolver);
         }
         foreach (var resolver in TargetResolvers)
         {

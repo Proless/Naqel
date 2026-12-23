@@ -464,6 +464,197 @@ public sealed class JobManagerTests : IAsyncDisposable
 
     #endregion
 
+    #region Jobs from one host
+
+    private static List<int> RunningOf(JobManager manager) =>
+        [.. manager.Jobs.Select((job, index) => (job, index)).Where(entry => entry.job.State != JobState.Queued).Select(entry => entry.index)];
+
+    [Fact]
+    public async Task Only_so_many_jobs_run_at_once_from_one_host_while_those_from_others_pass_them()
+    {
+        var engine = new FakeEngine();
+        var options = Options(engine);
+        options.MaxActiveJobs = 3;
+        options.MaxActiveJobsPerHost = 1;
+        var manager = await StartAsync(options);
+
+        // The same host however it's written, and jobs without one, which have nothing in common
+        var jobs = new List<JobInfo>();
+        foreach (var link in new[] { "fake://a.test/1", "fake://www.A.test/2", "fake://b.test/1", "fake:none", "fake:other", "fake://c.test/1", "fake://c.test/2" })
+        {
+            jobs.Add(await manager.AddAsync(new Uri(link), Destination, cancellationToken: Token));
+        }
+        Assert.Equal([0, 2, 3], RunningOf(manager));
+
+        // The next one that may starts, not the next in line
+        engine.Job(jobs[2].Id).Complete();
+        await StateAsync(manager, jobs[4].Id, JobState.Preparing);
+        Assert.Equal(JobState.Queued, manager.Find(jobs[1].Id)!.State);
+        engine.Job(jobs[0].Id).Complete();
+        await StateAsync(manager, jobs[1].Id, JobState.Preparing);
+
+        // Of two that could start at once, only one may
+        await manager.SetMaxActiveJobsAsync(10, Token);
+        Assert.Equal((JobState.Preparing, JobState.Queued), (manager.Find(jobs[5].Id)!.State, manager.Find(jobs[6].Id)!.State));
+
+        // Without the limit, only the number of all of them counts
+        await manager.SetMaxActiveJobsPerHostAsync(0, Token);
+        Assert.Equal(JobState.Preparing, manager.Find(jobs[6].Id)!.State);
+        Assert.Equal(0, manager.MaxActiveJobsPerHost);
+    }
+
+    [Fact]
+    public async Task An_engine_says_where_its_jobs_come_from_and_how_many_run_from_there()
+    {
+        // A service that fetches a file host's files, which lets two run at once; one it can't say anything of is the link's
+        var engine = new FakeEngine
+        {
+            Hosts = reference => reference.Host == "broken.test" ? throw new InvalidOperationException("No idea")
+                : reference.Host.StartsWith("hoster", StringComparison.Ordinal) ? new JobHost("service.test") { MaxActiveJobs = 2 } : null
+        };
+        var options = Options(engine);
+        options.MaxActiveJobs = 10;
+        options.MaxActiveJobsPerHost = 1;
+        var manager = await StartAsync(options);
+
+        foreach (var link in new[] { "fake://hoster1.test/1", "fake://hoster2.test/1", "fake://hoster1.test/2", "fake://broken.test/1", "fake://broken.test/2", "fake://else.test/1" })
+        {
+            await manager.AddAsync(new Uri(link), Destination, cancellationToken: Token);
+        }
+
+        Assert.Equal([0, 1, 3, 5], RunningOf(manager));
+    }
+
+    #endregion
+
+    #region Waiting to be tried again
+
+    private static readonly TimeSpan TenMinutes = TimeSpan.FromMinutes(10);
+
+    [Fact]
+    public async Task A_job_asked_to_come_back_later_waits_without_a_place_and_is_tried_again_then()
+    {
+        var engine = new FakeEngine();
+        var time = new ManualTime();
+        var observer = new RecordingObserver();
+        var options = Options(engine);
+        options.MaxActiveJobs = 1;
+        options.TimeProvider = time;
+        options.Observers.Add(observer);
+        var manager = await StartAsync(options);
+        var limited = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        var next = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+
+        engine.Job(limited.Id).Fail(TransferErrorKind.QuotaExceeded, TenMinutes);
+
+        // Its place goes to the next one, while it waits, saying why and until when
+        await StateAsync(manager, next.Id, JobState.Preparing);
+        var waiting = manager.Find(limited.Id)!;
+        Assert.Equal((JobState.Queued, time.GetUtcNow() + TenMinutes, TransferErrorKind.QuotaExceeded), (waiting.State, waiting.WaitsUntil!.Value, waiting.Error!.Kind));
+        engine.Job(next.Id).Complete();
+        await StateAsync(manager, next.Id, JobState.Completed);
+        time.Advance(TenMinutes - TimeSpan.FromSeconds(1));
+        var third = await manager.AddAsync(Link(3), Destination, cancellationToken: Token);
+        Assert.Equal((JobState.Queued, JobState.Preparing), (manager.Find(limited.Id)!.State, manager.Find(third.Id)!.State));
+        engine.Job(third.Id).Complete();
+        await StateAsync(manager, third.Id, JobState.Completed);
+
+        // Nothing else happens then but the time coming
+        time.Advance(TimeSpan.FromSeconds(2));
+
+        await StateAsync(manager, limited.Id, JobState.Transferring);
+        Assert.Equal((null, null), (manager.Find(limited.Id)!.WaitsUntil, manager.Find(limited.Id)!.Error));
+        Assert.Equal(1, engine.Job(limited.Id).Resumes);
+        Assert.DoesNotContain(JobEventKind.Failed, observer.Kinds(limited.Id));
+    }
+
+    [Fact]
+    public async Task A_waiting_job_is_tried_at_once_when_resumed_and_waits_for_the_user_when_paused()
+    {
+        var engine = new FakeEngine();
+        var options = Options(engine);
+        options.TimeProvider = new ManualTime();
+        var manager = await StartAsync(options);
+        var job = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+
+        engine.Job(job.Id).Fail(retryDelay: TenMinutes);
+        await EventuallyAsync(() => manager.Find(job.Id)!.WaitsUntil != null, "the job waits");
+        await manager.ResumeAsync(job.Id, Token);
+        await StateAsync(manager, job.Id, JobState.Transferring);
+        Assert.Equal((null, null), (manager.Find(job.Id)!.WaitsUntil, manager.Find(job.Id)!.Error));
+
+        engine.Job(job.Id).Fail(retryDelay: TenMinutes);
+        await EventuallyAsync(() => manager.Find(job.Id)!.WaitsUntil != null, "the job waits again");
+        await manager.PauseAsync(job.Id, Token);
+        var paused = manager.Find(job.Id)!;
+        Assert.Equal((JobState.Paused, null, null), (paused.State, paused.WaitsUntil, paused.Error));
+    }
+
+    [Fact]
+    public async Task A_job_fails_when_asked_for_a_moment_or_for_too_long_and_after_a_week_of_only_waiting()
+    {
+        var engine = new FakeEngine();
+        var time = new ManualTime();
+        var options = Options(engine);
+        options.TimeProvider = time;
+        var manager = await StartAsync(options);
+
+        foreach (var (delay, n) in new[] { (JobManager.ShortestWait - TimeSpan.FromSeconds(1), 1), (JobManager.LongestWait + TimeSpan.FromSeconds(1), 2), (TimeSpan.MaxValue, 3) })
+        {
+            var failing = await manager.AddAsync(Link(n), Destination, cancellationToken: Token);
+            engine.Job(failing.Id).Fail(retryDelay: delay);
+            await StateAsync(manager, failing.Id, JobState.Failed);
+            Assert.Null(manager.Find(failing.Id)!.WaitsUntil);
+        }
+
+        // Three days three times are more than a week, unless something moved between
+        var job = await manager.AddAsync(Link(4), Destination, cancellationToken: Token);
+        var days = TimeSpan.FromDays(3);
+        async Task WaitAsync()
+        {
+            engine.Job(job.Id).Fail(retryDelay: days);
+            await EventuallyAsync(() => manager.Find(job.Id)!.WaitsUntil != null, "the job waits");
+            time.Advance(days + TimeSpan.FromSeconds(1));
+            await StateAsync(manager, job.Id, JobState.Transferring);
+        }
+        await WaitAsync();
+        await WaitAsync();
+        engine.Job(job.Id).Transfer(100);
+        await EventuallyAsync(() => manager.Find(job.Id)!.Progress.Transferred == 100, "some bytes arrived");
+        await WaitAsync();
+        await WaitAsync();
+        engine.Job(job.Id).Fail(retryDelay: days);
+        await StateAsync(manager, job.Id, JobState.Failed);
+    }
+
+    [Fact]
+    public async Task A_step_that_fails_fails_its_job_even_asked_to_come_back_later_and_a_restart_tries_waiting_jobs()
+    {
+        var engine = new FakeEngine();
+        var store = new MemoryJobStore();
+        var step = new RecordingStep("share") { Failure = new TransferException("The share is busy", TransferErrorKind.RateLimited, retryDelay: TenMinutes) };
+        var options = Options(engine);
+        options.Store = store;
+        options.CompletionSteps.Add(step);
+        var manager = await StartAsync(options);
+        var complete = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        var waiting = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+
+        engine.Job(complete.Id).Complete();
+        await StateAsync(manager, complete.Id, JobState.Failed);
+        engine.Job(waiting.Id).Fail(retryDelay: TenMinutes);
+        await EventuallyAsync(() => manager.Find(waiting.Id)!.WaitsUntil != null, "the job waits");
+        await manager.DisposeAsync();
+
+        var again = Options(engine);
+        again.Store = store;
+        manager = await StartAsync(again);
+        await StateAsync(manager, waiting.Id, JobState.Transferring);
+        Assert.Equal((null, null), (manager.Find(waiting.Id)!.WaitsUntil, manager.Find(waiting.Id)!.Error));
+    }
+
+    #endregion
+
     #region Completion steps
 
     [Fact]

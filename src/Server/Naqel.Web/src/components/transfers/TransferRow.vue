@@ -27,6 +27,8 @@ import {
   sourceOf,
   stateText,
   stateTone,
+  statusText,
+  waitsUntil,
 } from '../../lib/format'
 
 // One transfer, as a line of a list with a gutter: its number in the gutter (where its check box shows on hover), its
@@ -68,12 +70,22 @@ const size = computed(() =>
 // Finished is never in the future, though the clock the list keeps moves on only every half minute
 const completed = computed(() => (props.job.completed ? new Date(Math.min(Date.parse(props.job.completed), props.now.getTime())) : null))
 
+// When one that was asked to come back later is tried again, never in the past, as the clock moves on only now and then
+const waiting = computed(() => {
+  const until = waitsUntil(props.job)
+  return until && new Date(Math.max(until.getTime(), props.now.getTime()))
+})
+
 /** What the job is doing, in a few words, by state */
 const meta = computed(() => {
   const parts: string[] = []
   const p = progress.value
   switch (state.value) {
     case 'Queued':
+      if (waiting.value) {
+        parts.push(source.value, t('transfers.row.retries', { when: relativeTime(waiting.value, props.now) }), failure.value)
+        break
+      }
       parts.push(t('transfers.row.queued'))
       if (p.total !== null) parts.push(bytes(p.total))
       break
@@ -128,6 +140,7 @@ const menu = computed<DropdownMenuItem[][]>(() => [
   [
     { label: t('transfers.row.details'), icon: dir.value === 'rtl' ? 'i-lucide-panel-left-open' : 'i-lucide-panel-right-open', onSelect: () => emit('open') },
     { label: t('transfers.row.copyLink'), icon: 'i-lucide-copy', onSelect: () => emit('copy') },
+    ...(waiting.value ? [{ label: t('transfers.row.retryNow'), icon: 'i-lucide-rotate-ccw', onSelect: () => emit('resume') }] : []),
   ],
   [
     { label: t('transfers.row.remove'), icon: 'i-lucide-list-x', onSelect: () => emit('remove', false) },
@@ -180,7 +193,7 @@ function onClick(event: MouseEvent): void {
         <UTooltip :text="way.label">
           <span class="row__way" role="img" :aria-label="way.label"><UIcon :name="way.icon" aria-hidden="true" /></span>
         </UTooltip>
-        <StatusMarker :tone="tone" :label="stateText(state)" :turning="tone === 'accent'" size="sm" />
+        <StatusMarker :tone="tone" :label="statusText(job)" :turning="tone === 'accent'" size="sm" />
         <p v-if="compact" class="row__meta row__meta--inline tabular" :class="{ 'row__meta--error': state === 'Failed' }">
           {{ state === 'Failed' ? failure : meta }}
         </p>

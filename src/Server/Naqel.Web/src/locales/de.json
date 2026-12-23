@@ -49,6 +49,7 @@
   },
   "states": {
     "Queued": "In der Warteschlange",
+    "Waiting": "Wartet",
     "Preparing": "Wird vorbereitet",
     "Checking": "Wird geprüft",
     "Transferring": "Wird übertragen",
@@ -163,6 +164,7 @@
     "linkCopied": "Link kopiert",
     "row": {
       "queued": "In der Warteschlange",
+      "retries": "Erneuter Versuch {when}",
       "working": "{state}…",
       "sizeOf": "{transferred} von {total}",
       "asking": "Wartet auf Ihre Antwort",
@@ -177,6 +179,7 @@
       "answer": "Antworten",
       "pause": "Pausieren",
       "retry": "Erneut versuchen",
+      "retryNow": "Jetzt erneut versuchen",
       "resume": "Fortsetzen",
       "details": "Details",
       "copyLink": "Link kopieren",
@@ -189,12 +192,14 @@
       "failed": "Die Änderungen konnten nicht übernommen werden",
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (vorübergehend)",
+      "nextTry": "Nächster Versuch: {time}",
       "handOverProblem": "Konnte nicht mit einer anderen Engine fortgesetzt werden",
       "direction": "Typ",
       "from": "Von",
       "to": "Nach",
       "whenThere": "Wenn die Datei existiert",
       "added": "Hinzugefügt",
+      "addedBy": "Hinzugefügt von",
       "completed": "Abgeschlossen",
       "engine": "Engine",
       "copyLink": "Link kopieren",
@@ -216,6 +221,7 @@
       "partTo": "Teil {number, number}: {from} bis {to} · {state} · {transferred}",
       "pause": "Pausieren",
       "retry": "Erneut versuchen",
+      "retryNow": "Jetzt erneut versuchen",
       "resume": "Fortsetzen",
       "remove": "Entfernen",
       "overview": "Übersicht",
@@ -632,6 +638,8 @@
       "title": "Übertragungen",
       "loading": "Einstellungen werden geladen",
       "atOnce": "Gleichzeitige Übertragungen",
+      "perSite": "Gleichzeitige Übertragungen pro Website",
+      "perSiteDescription": "Für Websites, die nur wenige gleichzeitig erlauben. Die übrigen warten, während Übertragungen von anderen Websites weiterlaufen.",
       "connections": "Verbindungen pro Übertragung",
       "speedLimit": "Geschwindigkeitsbegrenzung (KB/s)",
       "none": "Unbegrenzt",
@@ -645,7 +653,7 @@
       "save": "Speichern",
       "saved": "Einstellungen gespeichert",
       "atLeastOne": "Geben Sie mindestens 1 ein.",
-      "wholeKBs": "Geben Sie eine ganze Zahl ein, oder lassen Sie das Feld für unbegrenzt leer."
+      "wholeNumber": "Geben Sie eine ganze Zahl ein, oder lassen Sie das Feld für unbegrenzt leer."
     },
     "plugins": {
       "title": "Plugins"
@@ -840,6 +848,25 @@
             "description": "Der vollständige Pfad des Ordners auf diesem Computer"
           }
         }
+      }
+    },
+    "jobSettings": {
+      "files": {
+        "title": "Dateien"
+      }
+    },
+    "facts": {
+      "size": {
+        "title": "Größe"
+      },
+      "files": {
+        "title": "Dateien"
+      }
+    },
+    "notices": {
+      "tooManyFiles": {
+        "title": "Zu viele Dateien zum Auswählen",
+        "text": "Nach dem Hinzufügen werden alle heruntergeladen."
       }
     }
   }

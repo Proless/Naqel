@@ -11,7 +11,36 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     public Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
         app.Manager.Find(jobId) is { } job ? Task.FromResult(job) : Task.FromException<JobInfo>(Errors.NotFound("jobs.notFound", ("id", jobId)));
 
-    public Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    public Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default) => AddAsync(request, addedBy: null, cancellationToken);
+
+    /// <summary>
+    /// Adds a job a plugin adds itself, as the user's are, with what's wrong in the plugin contracts' terms.
+    /// </summary>
+    internal async Task<JobInfo> AddForPluginAsync(string pluginId, JobToAdd job, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await AddAsync(new AddJobRequest(job.Reference)
+            {
+                Destination = job.Destination,
+                Labels = job.Labels,
+                WriteMode = job.WriteMode,
+                Engine = job.Engine,
+                Settings = job.Settings
+            }, pluginId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (NaqelException ex)
+        {
+            throw ex.Code switch
+            {
+                NaqelErrorCode.UnsupportedLink => new TransferException(ex.Message, TransferErrorKind.Unsupported, innerException: ex),
+                NaqelErrorCode.InvalidArgument => new ArgumentException(ex.Message, nameof(job), ex),
+                _ => new InvalidOperationException(ex.Message, ex)
+            };
+        }
+    }
+
+    private Task<JobInfo> AddAsync(AddJobRequest request, string? addedBy, CancellationToken cancellationToken) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Reference is not { IsAbsoluteUri: true })
@@ -40,7 +69,8 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             CheckSettings(engine, settings);
         }
-        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, writeMode, engine.Name, request.Settings, cancellationToken)
+        var data = addedBy == null ? null : new Dictionary<string, string> { [JobData.AddedBy] = addedBy };
+        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, writeMode, engine.Name, request.Settings, data, cancellationToken)
             .ConfigureAwait(false);
     });
 

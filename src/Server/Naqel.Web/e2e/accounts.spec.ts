@@ -10,7 +10,7 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s ques
     route.fulfill({ json: [{ service: 'cloud', id: 'u-1', name: 'sam@example.test' }] }),
   )
   await page.route('**/api/v1/accounts/services', (route) =>
-    route.fulfill({ json: [{ service: 'cloud', title: 'Example Cloud' }, { service: 'video', title: 'Example Video' }] }),
+    route.fulfill({ json: [{ service: 'cloud', title: 'Example Cloud', pluginId: null }, { service: 'video', title: 'Example Video', pluginId: null }] }),
   )
   await page.route('**/api/v1/accounts/video', (route) => route.fulfill({ json: { service: 'video', id: 'v-9', name: 'Sam' } }))
   const signedOut: string[] = []
@@ -43,6 +43,11 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s ques
   await confirm.getByRole('button', { name: 'Sign out' }).click()
   await expect(confirm).toHaveCount(0)
   expect(signedOut).toEqual(['DELETE /api/v1/accounts/cloud/u-1'])
+
+  // One cut off by a proxy, with no question waiting for it, failed
+  await page.route('**/api/v1/accounts/video', (route) => route.fulfill({ status: 504, body: '<html>' }))
+  await page.getByRole('button', { name: 'Sign in to Example Video' }).click()
+  await expect(page.locator('[data-slot="title"]', { hasText: "Couldn't sign in to Example Video" })).toBeVisible()
 
   // A sign-in's question, which belongs to no download, opens on this page too
   waiting = [
@@ -82,6 +87,12 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s ques
   await page.reload()
   const dialog = page.getByRole('dialog', { name: 'Sign in to Example Video' })
   await expect(dialog).toBeVisible()
+  // While its question waits, the sign-in goes on
+  await dialog.getByRole('button', { name: 'Later' }).click()
+  await page.getByRole('button', { name: 'Sign in to Example Video' }).click()
+  await expect(page.getByRole('button', { name: 'Sign in to Example Video' })).toBeEnabled()
+  await expect(page.locator('[data-slot="title"]', { hasText: "Couldn't sign in to Example Video" })).toHaveCount(0)
+  await page.reload()
   // A button with a web page opens it in a tab of its own, and answers nothing
   const signInPage = dialog.getByRole('link', { name: 'Open the sign-in page' })
   await expect(signInPage).toHaveAttribute('href', 'https://video.example.test/device')

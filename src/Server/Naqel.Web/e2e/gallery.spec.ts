@@ -25,6 +25,10 @@ for (const [design, theme] of looks) {
     await expect(row('g4')).toContainText('Queued · 820 MB')
     await expect(row('g4').getByRole('progressbar')).toHaveCount(0)
     await expect(row('g4')).toContainText('—')
+    // One asked to come back later says when it's tried again, and why it waits
+    await expect(row('g10')).toContainText('Waiting')
+    await expect(row('g10')).toContainText("files.example.net · Retries in 25 minutes · This host's limit is reached.")
+    await expect(row('g10').getByRole('progressbar')).toHaveCount(0)
     await expect(row('g5')).toContainText('Needs your answer')
     await expect(row('g6')).toContainText('Paused at 42%')
     await expect(row('g7')).toContainText('2 MB · completed 3 minutes ago · location://downloads/')
@@ -55,6 +59,7 @@ for (const design of ['kufic', 'plain'] as const) {
     const row = (id: string) => page.locator(`[data-job="${id}"]`)
     await expect(row('g4')).toContainText('في قائمة الانتظار')
     await expect(row('g6')).toContainText('متوقف مؤقتًا')
+    await expect(row('g10')).toContainText('خلال 25 دقيقة')
     // Kept whole between FSI and PDI, so it reads location://downloads/ and not /location://downloads
     expect(await row('g7').locator('bdi').textContent()).toBe('location://downloads/')
     await expect(page.getByTestId('activity')).toContainText('قيد التشغيل')
@@ -81,6 +86,7 @@ for (const design of ['kufic', 'plain'] as const) {
     await expect(row('g1')).toContainText('1,2 GB von 5,8 GB · 12,4 MB/s · noch 6 Min. 10 Sek.')
     await expect(row('g4')).toContainText('In der Warteschlange · 820 MB')
     await expect(row('g5')).toContainText('Benötigt Aufmerksamkeit')
+    await expect(row('g10')).toContainText('Erneuter Versuch in 25 Minuten')
     await expect(page.getByTestId('activity')).toContainText('5 laufen · 46,8 MB/s')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 

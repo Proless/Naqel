@@ -33,6 +33,10 @@ export const galleryJobs = (now = Date.now()) => [
   job('g2', 'Transferring', 'https://download.blender.org/release/blender-4.3-linux-x64.tar.xz', 'blender-4.3-linux-x64.tar.xz', 214e6, 336e6, 4.4e6),
   job('g3', 'Preparing', 'https://cdn.example.org/stream/live-capture-without-a-length.ts', 'live-capture-without-a-length.ts', 0, null),
   job('g4', 'Queued', 'https://data.example.org/dataset-2026-q3.parquet', 'dataset-2026-q3.parquet', 0, 820e6),
+  job('g10', 'Queued', 'https://files.example.net/file/holiday-photos.zip', 'holiday-photos.zip', 90e6, 740e6, 0, {
+    waitsUntil: new Date(now + 25 * 60_000).toISOString(),
+    error: { kind: 'QuotaExceeded', message: "This host's limit is reached.", isTransient: true, retryDelay: '00:25:00', key: null, arguments: {} },
+  }),
   job('g5', 'NeedsAttention', 'https://files.example.net/protected/report.pdf', 'report.pdf', 0, 12e6),
   job('g6', 'Paused', 'https://media.example.org/conference-talk-recording.mp4', 'conference-talk-recording.mp4', 412e6, 980e6),
   job('g7', 'Completed', 'location://inbox/hello.bin', 'hello.bin', 2e6, 2e6, 0, { completed: new Date(now - 180_000).toISOString() }),

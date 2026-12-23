@@ -7,11 +7,12 @@ import { useLanguage } from '../../composables/useLanguage'
 import { NaqelError, type JobInfo } from '../../api/client'
 import { canPause, canResume } from '../../lib/actions'
 import { copyText } from '../../lib/clipboard'
-import { absoluteTime, bytes, isDone, isRunning, jobName, percent, rate, remaining, stateText, stateTone } from '../../lib/format'
+import { absoluteTime, bytes, isDone, isRunning, jobName, percent, rate, remaining, stateTone, statusText, waitsUntil } from '../../lib/format'
 import { useTransfers } from '../../stores/transfers'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
+import { usePlugins } from '../../stores/plugins'
 import { factTitle, factValue } from '../../lib/facts'
 import { translatePlugin, translatePluginMessage, translateSetting } from '../../i18n/plugins'
 import { chosenOf } from '../../lib/settings'
@@ -27,6 +28,7 @@ const props = defineProps<{ job: JobInfo | null }>()
 const emit = defineEmits<{ remove: []; show: [jobId: string] }>()
 const transfers = useTransfers()
 const engines = useEngines()
+const plugins = usePlugins()
 const toast = useToast()
 const { t } = useI18n()
 const { dir } = useLanguage()
@@ -50,6 +52,7 @@ watch(
 )
 
 const name = computed(() => (props.job ? jobName(props.job) : ''))
+const waiting = computed(() => (props.job ? waitsUntil(props.job) : null))
 const pluginId = computed(() => (props.job ? engines.pluginOf(props.job.engine) : null))
 
 // The engine's view of it, its groups as tabs, a tab that goes, as the view changes, back to the overview
@@ -69,12 +72,13 @@ watch([open, () => props.job?.id], () => (tab.value = 'overview'))
 watch(shownGroup, (group) => {
   if (!group && tab.value !== 'overview') tab.value = 'overview'
 })
-// Its own settings, in its engine's plugin's words, as its engine defines them (one it no longer does, as kept)
+// Its own settings, in its engine's plugin's words, as its engine defines them (one it no longer does, as kept), but for
+// the files chosen, which are those listed below
 const chosenSettings = computed(() => {
   const job = props.job
   if (!job) return []
   const engine = engines.all.find((each) => each.name === job.engine)
-  return Object.entries(job.settings).map(([key, value]) => {
+  return Object.entries(job.settings).filter(([key]) => key !== 'files').map(([key, value]) => {
     const definition = engine?.jobSettings.find((each) => each.key === key)
     if (!definition) return { key, title: key, value }
     const translated = translateSetting(definition, engine!.pluginId, 'jobSettings')
@@ -119,7 +123,7 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="name" :description="job ? stateText(job.state) : undefined" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-xl' }">
+  <USlideover v-model:open="open" :title="name" :description="job ? statusText(job) : undefined" :side="dir === 'rtl' ? 'left' : 'right'" :ui="{ content: 'sm:max-w-xl' }">
     <template #body>
       <div v-if="job" class="details" data-testid="details">
         <UTabs
@@ -140,7 +144,7 @@ async function copy(): Promise<void> {
         <template v-else>
           <section class="details__section">
             <div class="details__status">
-              <StatusMarker :tone="stateTone(job.state)" :label="stateText(job.state)" :turning="stateTone(job.state) === 'accent'" size="sm" />
+              <StatusMarker :tone="stateTone(job.state)" :label="statusText(job)" :turning="stateTone(job.state) === 'accent'" size="sm" />
               <span class="tabular details__muted">
                 {{
                   job.progress.total === null
@@ -160,7 +164,20 @@ async function copy(): Promise<void> {
               :state="job.state === 'Failed' ? 'failed' : isRunning(job.state) ? 'moving' : 'paused'"
               :label="name"
             />
-            <UAlert v-if="job.error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="translatePluginMessage(engines.pluginOf(job.engine), job.error.key, job.error.message, job.error.arguments)" :description="t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })" />
+            <!-- Why it failed, or why it waits and until when -->
+            <UAlert
+              v-if="job.error"
+              :color="waiting ? 'warning' : 'error'"
+              variant="subtle"
+              :icon="waiting ? 'i-lucide-clock' : 'i-lucide-circle-x'"
+              :title="translatePluginMessage(engines.pluginOf(job.engine), job.error.key, job.error.message, job.error.arguments)"
+              :description="
+                waiting
+                  ? t('transfers.details.nextTry', { time: absoluteTime(waiting) })
+                  : t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })
+              "
+              data-testid="job-error"
+            />
             <UAlert
               v-if="job.data.handOverProblem"
               color="warning"
@@ -203,6 +220,13 @@ async function copy(): Promise<void> {
               <div class="details__fact">
                 <dt>{{ t('transfers.details.completed') }}</dt>
                 <dd>{{ absoluteTime(new Date(job.completed)) }}</dd>
+              </div>
+            </template>
+            <!-- A plugin that added it itself, rather than the user -->
+            <template v-if="job.data.addedBy">
+              <div class="details__fact">
+                <dt>{{ t('transfers.details.addedBy') }}</dt>
+                <dd data-testid="added-by">{{ plugins.nameOf(job.data.addedBy) }}</dd>
               </div>
             </template>
             <div class="details__fact">
@@ -310,6 +334,7 @@ async function copy(): Promise<void> {
         <AppButton kind="secondary" v-else-if="canResume(job.state)" :icon="job.state === 'Failed' ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="transfers.resume(job.id)">
           {{ job.state === 'Failed' ? t('transfers.details.retry') : t('transfers.details.resume') }}
         </AppButton>
+        <AppButton kind="secondary" v-if="waiting" icon="i-lucide-rotate-ccw" @click="transfers.resume(job.id)">{{ t('transfers.details.retryNow') }}</AppButton>
         <AppButton kind="danger-quiet" icon="i-lucide-trash-2" class="ms-auto" @click="emit('remove')">{{ t('transfers.details.remove') }}</AppButton>
       </div>
     </template>

@@ -70,6 +70,20 @@ public sealed class JobManagerOptions
     } = 3;
 
     /// <summary>
+    /// How many jobs may transfer at once from one host (<see cref="JobHost"/>), 0 for no limit but
+    /// <see cref="MaxActiveJobs"/>; the others wait in the queue, while jobs from other hosts go on.
+    /// </summary>
+    public int MaxActiveJobsPerHost
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+        }
+    }
+
+    /// <summary>
     /// The clock for the jobs' times.
     /// </summary>
     public TimeProvider TimeProvider { get; set; } = TimeProvider.System;

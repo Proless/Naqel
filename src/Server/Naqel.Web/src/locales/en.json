@@ -49,6 +49,7 @@
   },
   "states": {
     "Queued": "Queued",
+    "Waiting": "Waiting",
     "Preparing": "Preparing",
     "Checking": "Checking",
     "Transferring": "Transferring",
@@ -163,6 +164,7 @@
     "linkCopied": "Link copied",
     "row": {
       "queued": "Queued",
+      "retries": "Retries {when}",
       "working": "{state}…",
       "sizeOf": "{transferred} of {total}",
       "asking": "Needs your answer",
@@ -177,6 +179,7 @@
       "answer": "Answer",
       "pause": "Pause",
       "retry": "Retry",
+      "retryNow": "Retry now",
       "resume": "Resume",
       "details": "Details",
       "copyLink": "Copy link",
@@ -189,12 +192,14 @@
       "failed": "Couldn't apply the changes",
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (temporary)",
+      "nextTry": "Next try: {time}",
       "handOverProblem": "Couldn't continue with another engine",
       "direction": "Type",
       "from": "From",
       "to": "To",
       "whenThere": "If the file exists",
       "added": "Added",
+      "addedBy": "Added by",
       "completed": "Completed",
       "engine": "Engine",
       "copyLink": "Copy link",
@@ -216,6 +221,7 @@
       "partTo": "Part {number, number}: {from} to {to} · {state} · {transferred}",
       "pause": "Pause",
       "retry": "Retry",
+      "retryNow": "Retry now",
       "resume": "Resume",
       "remove": "Remove",
       "overview": "Overview",
@@ -632,6 +638,8 @@
       "title": "Transfers",
       "loading": "Loading settings",
       "atOnce": "Simultaneous transfers",
+      "perSite": "Simultaneous transfers per site",
+      "perSiteDescription": "For sites that allow only a few at once. The others wait, while transfers from other sites go on.",
       "connections": "Connections per transfer",
       "speedLimit": "Speed limit (KB/s)",
       "none": "Unlimited",
@@ -645,7 +653,7 @@
       "save": "Save",
       "saved": "Settings saved",
       "atLeastOne": "Enter at least 1.",
-      "wholeKBs": "Enter a whole number, or leave empty for unlimited."
+      "wholeNumber": "Enter a whole number, or leave empty for unlimited."
     },
     "plugins": {
       "title": "Plugins"
@@ -840,6 +848,25 @@
             "description": "The folder's full path on this computer"
           }
         }
+      }
+    },
+    "jobSettings": {
+      "files": {
+        "title": "Files"
+      }
+    },
+    "facts": {
+      "size": {
+        "title": "Size"
+      },
+      "files": {
+        "title": "Files"
+      }
+    },
+    "notices": {
+      "tooManyFiles": {
+        "title": "Too many files to choose from",
+        "text": "Added, it downloads all of them."
       }
     }
   }

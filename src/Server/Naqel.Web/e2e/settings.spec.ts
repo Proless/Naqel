@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { ensureLocations, pluginPages, screenshots, servers, setAppearance, settled, showIn } from './servers'
 
-type Settings = { maxActiveJobs: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; handOverToEngines: boolean; pluginSources: Source[] }
+type Settings = { maxActiveJobs: number; maxActiveJobsPerHost: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; handOverToEngines: boolean; pluginSources: Source[] }
 type Source = { name: string; address: string; enabled: boolean; builtIn: boolean }
 
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as Settings
@@ -115,7 +115,7 @@ test.describe("Naqel's settings", () => {
     await page.goto('/settings')
     await expect(page).toHaveTitle('Settings – Naqel')
     const section = page.getByTestId('transfers')
-    const atOnce = section.getByLabel('Simultaneous transfers')
+    const atOnce = section.getByLabel('Simultaneous transfers', { exact: true })
     await expect(atOnce).toHaveValue(String(before.maxActiveJobs))
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
@@ -124,6 +124,8 @@ test.describe("Naqel's settings", () => {
     await expect(section.getByLabel('Connections per transfer')).toHaveValue('6')
 
     await atOnce.fill('5')
+    await expect(section.getByLabel('Simultaneous transfers per site')).toHaveValue('')
+    await section.getByLabel('Simultaneous transfers per site').fill('2')
     await section.getByLabel('Speed limit (KB/s)').fill('750')
     await section.getByRole('combobox', { name: 'Default location' }).click()
     await page.getByRole('option', { name: /e2e-out/ }).click()
@@ -136,7 +138,7 @@ test.describe("Naqel's settings", () => {
     await page.screenshot({ path: `${screenshots}/settings.png`, fullPage: true })
     await section.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Settings saved')).toBeVisible()
-    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/', writeMode: 'Overwrite', handOverToEngines: false })
+    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/', writeMode: 'Overwrite', handOverToEngines: false })
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     await atOnce.fill('9')

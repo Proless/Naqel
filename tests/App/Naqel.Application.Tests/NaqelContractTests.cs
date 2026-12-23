@@ -293,7 +293,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal((idle, "/page"), (again.Engine, again.View!.Title));
         Assert.Equal(["slow"], Assert.Single(Assert.IsType<FieldsBlock>(again.View.Blocks[0]).Fields).Choices);
 
-        // Naqel's own has nothing to say before a job runs
+        // Naqel's own has nothing to say of a location's file, which the UIs list themselves
         Assert.Equal(new InspectedLink("naqel", null), await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("location://downloads/file.iso")), Token));
 
         // What can't be looked at says why, as adding it does
@@ -304,6 +304,116 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal("jobs.noSuchEngine", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Engine = "nothing" }, Token)));
         Assert.Equal("settings.unknown", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Settings = new Dictionary<string, string> { ["speed"] = "1" } }, Token)));
         Assert.Empty(await naqel.Jobs.ListAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_sites_link_shows_its_files_and_its_job_moves_only_those_chosen()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        // One file: what it's called and how big it is, with nothing to choose
+        var one = (await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("greeting:world")), Token)).View!;
+        Assert.Equal(("world.txt", 0), (one.Title, one.Blocks.Count));
+        Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 5), Assert.Single(one.Facts));
+
+        // A folder: its files as a tree, each chosen as something without a comma, whatever its name has
+        var everyone = new Uri("greeting:everyone");
+        var found = await naqel.Jobs.InspectAsync(new InspectLinkRequest(everyone), Token);
+        Assert.Equal(("naqel", "everyone"), (found.Engine, found.View!.Title));
+        Assert.Equal([EngineFact.NumberOf("size", "Size", FactKind.Bytes, 12), EngineFact.NumberOf("files", "Files", FactKind.Count, 2)], found.View.Facts);
+        var files = Assert.IsType<ItemsBlock>(Assert.Single(found.View.Blocks));
+        Assert.Equal("files", files.Key);
+        var folder = Assert.Single(files.Items);
+        Assert.Equal(["good, bye.txt", "hello.txt"], folder.Children.Select(file => file.Title));
+        Assert.All(folder.Children, file => Assert.DoesNotContain(',', file.Id));
+        Assert.Contains(Assert.Single(await naqel.Engines.ListAsync(Token), engine => engine.Name == "naqel").JobSettings, setting => setting is { Key: "files", Multiple: true });
+
+        AddJobRequest Choosing(string chosen) => new(everyone) { Destination = ToDownloads, Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["naqel"] = new Dictionary<string, string> { ["files"] = chosen } } };
+        var chosen = await naqel.Jobs.AddAsync(Choosing(folder.Children[0].Id), Token);
+        await CompletedAsync(naqel, chosen.Id);
+        Assert.Equal("everyone/good, bye.txt", Assert.Single((await naqel.Jobs.GetAsync(chosen.Id, Token)).Progress.Files).Path);
+        Assert.Equal(["good, bye.txt"], Directory.GetFiles(Path.Combine(Downloads, "everyone")).Select(Path.GetFileName));
+
+        // One whose files are all gone fails, saying so, rather than completing with nothing
+        var gone = await naqel.Jobs.AddAsync(Choosing("0123456789ab"), Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(gone.Id, Token).Result.State == JobState.Failed, "the job failed");
+        Assert.Equal(TransferErrorKind.NotFound, (await naqel.Jobs.GetAsync(gone.Id, Token)).Error!.Kind);
+    }
+
+    [Fact]
+    public async Task A_plugin_adds_jobs_of_its_own_which_say_so_and_hears_why_one_cant_be_added()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        await naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = null, WriteMode = WriteMode.Overwrite }, Token);
+
+        var first = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads, Labels = ["repeat"] }, Token);
+        await CompletedAsync(naqel, first.Id);
+
+        await Eventually.Async(() => naqel.Jobs.ListAsync(Token).Result.Count == 2, "the plugin added a job");
+        var added = (await naqel.Jobs.ListAsync(Token))[1];
+        await CompletedAsync(naqel, added.Id);
+        Assert.Equal(("greeting:repeated", ToDownloads, WriteMode.Overwrite), (added.Reference.OriginalString, added.Destination, added.WriteMode));
+        Assert.Equal(["repeated"], added.Labels);
+        Assert.Equal("Naqel.TestPlugin", added.Data["addedBy"]);
+        Assert.False(first.Data.ContainsKey("addedBy"));
+        Assert.True(File.Exists(Path.Combine(Downloads, "repeated.txt")));
+
+        var refused = Path.Combine(Data, "plugin-data", "Naqel.TestPlugin", "refused.txt");
+        await Eventually.Async(() => File.Exists(refused) && File.ReadAllLines(refused).Length == 3, "the refused ones said why");
+        Assert.Equal(["TransferException", "ArgumentException", "ArgumentException"], File.ReadAllLines(refused).Select(line => line.Split(':')[0]));
+        Assert.Contains("Location missing doesn't exist", File.ReadAllLines(refused)[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_sites_plugin_says_how_many_jobs_run_at_once_from_it_and_others_pass_those_that_wait()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var forever = new AddJobRequest(new Uri("greeting:forever")) { Destination = ToDownloads };
+
+        var running = await naqel.Jobs.AddAsync(forever, Token);
+        var waiting = await naqel.Jobs.AddAsync(forever, Token);
+        var other = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
+
+        await CompletedAsync(naqel, other.Id);
+        Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(waiting.Id, Token)).State);
+        await naqel.Jobs.PauseAsync(running.Id, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(waiting.Id, Token).Result.State == JobState.Transferring, "the next one runs");
+
+        // The plugin's setting lifts its limit, at once
+        await naqel.Jobs.ResumeAsync(running.Id, Token);
+        Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(running.Id, Token)).State);
+        await naqel.Plugins.SetSettingsAsync("Naqel.TestPlugin", new Dictionary<string, string?> { ["greeting"] = "all at once" }, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(running.Id, Token).Result.State == JobState.Transferring, "both run");
+        await naqel.Jobs.PauseAsync(running.Id, Token);
+        await naqel.Jobs.PauseAsync(waiting.Id, Token);
+    }
+
+    [Fact]
+    public async Task A_job_asked_to_come_back_later_waits_saying_until_when_and_why_and_resuming_tries_it_at_once()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:later")) { Destination = ToDownloads }, Token);
+        async Task<JobInfo> WaitingAsync(DateTimeOffset after)
+        {
+            await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.WaitsUntil > after, "the job waits");
+            return await naqel.Jobs.GetAsync(job.Id, Token);
+        }
+
+        var waiting = await WaitingAsync(DateTimeOffset.MinValue);
+        Assert.Equal((JobState.Queued, "Come back later", TimeSpan.FromHours(1)), (waiting.State, waiting.Error!.Message, waiting.Error.RetryDelay));
+        Assert.InRange(waiting.WaitsUntil!.Value, DateTimeOffset.UtcNow.AddMinutes(50), DateTimeOffset.UtcNow.AddMinutes(70));
+
+        await naqel.Jobs.ResumeAsync(job.Id, Token);
+        await WaitingAsync(waiting.WaitsUntil.Value);
     }
 
     [Fact]
@@ -460,6 +570,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var missing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.RemoveAsync("nowhere", Token));
         var invalid = await Assert.ThrowsAsync<NaqelException>(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 0 }, Token));
 
+        Assert.Equal("settings.negativeLimit", await KeyOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobsPerHost = -1 }, Token)));
+
         // The same in-process and through the server's API, with the English for anyone without the catalog
         Assert.Equal((NaqelErrorCode.NotFound, "locations.notFound", "nowhere"), (missing.Code, missing.Key, missing.Arguments["name"]));
         Assert.Equal("Location nowhere doesn't exist", missing.Message);
@@ -497,6 +609,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var settings = new NaqelSettings
         {
             MaxActiveJobs = 5,
+            MaxActiveJobsPerHost = 2,
             MaxBytesPerSecond = 1_000_000,
             DefaultDestination = ToDownloads,
             PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
@@ -981,9 +1094,13 @@ public abstract class NaqelContractTests : IAsyncLifetime
     [Fact]
     public async Task An_account_signed_in_through_the_contracts_is_kept_encrypted_across_a_restart()
     {
+        InstallTestPlugin();
         var cloud = new BuiltInPlugin("test.cloud", registry => registry.AddAccountProvider(new FakeAccountProvider()));
         var naqel = await StartAsync(builtIns: cloud);
         await using var events = new EventRecorder(naqel);
+        await FolderAsync(naqel, "downloads", Downloads);
+        var running = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:whoami")) { Destination = ToDownloads }, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "nobody.txt" }], "the job runs without an account");
         Assert.Equal([new ServiceInfo("cloud", "Cloud") { PluginId = "test.cloud" }], await naqel.Accounts.ListServicesAsync(Token));
 
         var signingIn = naqel.Accounts.SignInAsync("cloud", Token);
@@ -1001,6 +1118,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         var again = await StartAsync(builtIns: cloud);
         Assert.Equal([account], await again.Accounts.ListAsync(Token));
+        // A job that goes on as Naqel starts has the accounts its plugin needs
+        await Eventually.Async(() => again.Jobs.GetAsync(running.Id, Token).Result.Progress.Files is [{ Name: "alice.txt" }], "the job runs with the account");
+        await again.Jobs.PauseAsync(running.Id, Token);
         await again.Accounts.SignOutAsync("cloud", "alice", Token);
         Assert.Empty(await again.Accounts.ListAsync(Token));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => again.Accounts.SignOutAsync("cloud", "alice", Token)));

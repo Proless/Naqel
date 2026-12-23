@@ -31,10 +31,20 @@ public sealed class SlowSource(byte[] content, string name, TimeSpan delayPerRea
         Name = name
     };
 
-    public Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken) => Task.FromResult(Info);
+    /// <summary>What a listing says of it, whether or not it's still there.</summary>
+    public SourceInfo KnownInfo => Info;
+
+    /// <summary>What reading it fails with, if set, as one that's gone.</summary>
+    public TransferException? Failure { get; set; }
+
+    public Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken) => Failure is { } failure ? throw failure : Task.FromResult(Info);
 
     public Task<SourceRead> OpenReadAsync(ReadRequest request, CancellationToken cancellationToken)
     {
+        if (Failure is { } failure)
+        {
+            throw failure;
+        }
         lock (_lock)
         {
             _reads.Add(request.Range);
@@ -86,6 +96,9 @@ public sealed class SlowResolver : ISourceResolver
 {
     public Dictionary<string, SlowSource> Sources { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The names of files a folder lists only by an id, <c>id-</c> and their place, as a file host's page of links.</summary>
+    public HashSet<string> Unnamed { get; } = [];
+
     /// <summary>Whether a single file comes with what's known about it; without, like a resolver that saves a request.</summary>
     public bool Describe { get; set; } = true;
 
@@ -97,9 +110,13 @@ public sealed class SlowResolver : ISourceResolver
         var name = reference.AbsolutePath;
         if (name.EndsWith('/'))
         {
+            var place = 0;
             foreach (var (path, source) in Sources.OrderBy(pair => pair.Key, StringComparer.Ordinal))
             {
-                yield return new ResolvedSource(source, path, await source.GetInfoAsync(cancellationToken));
+                place++;
+                yield return Unnamed.Contains(path)
+                    ? new ResolvedSource(source, $"links/id-{place}") { NameIsPlaceholder = true }
+                    : new ResolvedSource(source, path, source.KnownInfo);
             }
             yield break;
         }

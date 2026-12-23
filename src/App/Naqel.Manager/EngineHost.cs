@@ -78,3 +78,8 @@ internal sealed record EngineReport(string JobId, JobSnapshot Snapshot) : Manage
 /// A question about a job was asked or ended, so whether it needs attention may have changed.
 /// </summary>
 internal sealed record AttentionChange(string JobId) : ManagerMessage(JobId);
+
+/// <summary>
+/// A job waited as long as it was asked to, so it may start.
+/// </summary>
+internal sealed record WaitOver() : ManagerMessage("");

@@ -83,7 +83,7 @@ internal sealed class NaqelJob : IEngineJob
         foreach (var file in await LoadFilesAsync(token).ConfigureAwait(false))
         {
             var info = new SourceInfo { Name = file.Name, Length = file.Length };
-            var target = await Resolve.TargetAsync(_request.Destination, file.Path, info, _engine.TargetResolvers, Context, token).ConfigureAwait(false);
+            var target = await Resolve.TargetAsync(_request.Destination, file.SavedAs ?? file.Path, info, _engine.TargetResolvers, Context, token).ConfigureAwait(false);
             if (done.TryGetValue(file.Path, out var finished))
             {
                 // Where the storage says it wrote the file; one that doesn't say wrote the path asked for, unless it kept
@@ -196,8 +196,13 @@ internal sealed class NaqelJob : IEngineJob
             var context = Context;
             var sources = Tracked(_engine.SourceResolvers);
             var targets = Tracked(_engine.TargetResolvers);
+            var chosen = LinkFiles.ChosenOf(_request.Settings);
             await foreach (var item in Resolve.SourcesAsync(_request.Reference, sources, context, cancellationToken: token).ConfigureAwait(false))
             {
+                if (chosen?.Contains(LinkFiles.IdOf(item)) == false)
+                {
+                    continue;
+                }
                 Use(item.Source);
                 // A single file needs its name before its target is known, such as to go into a folder of a storage; a
                 // resolver that didn't describe it, to save a request, leaves that to this one request
@@ -205,23 +210,62 @@ internal sealed class NaqelJob : IEngineJob
                     ? new ResolvedSource(item.Source, item.Path, await item.Source.GetInfoAsync(token).ConfigureAwait(false))
                     : item);
             }
-            var files = items.Select(item => done.TryGetValue(item.Path, out var finished)
-                ? new JobFile(item.Path, NameOf(item), finished.Length, finished.Length ?? 0, Done: true, finished.Location)
-                : new JobFile(item.Path, NameOf(item), item.Info?.Length, 0, Done: false)).ToList();
+            if (items.Count == 0 && chosen != null)
+            {
+                throw new TransferException("None of the files chosen is there any more", TransferErrorKind.NotFound, side: TransferSide.Source);
+            }
+            // Those that took their names from their sources in an earlier run have them still
+            var named = (await LoadFilesAsync(token).ConfigureAwait(false)).Where(file => file.SavedAs != null).DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
             // Kept so the job's data can be found again without resolving its reference, such as to delete it
-            var known = files.Select(file => new KnownFile(file.Path, file.Name, file.Length)).ToList();
+            var known = items.Select(item => named.GetValueOrDefault(item.Path) ?? new KnownFile(item.Path, NameOf(item), item.Info?.Length)).ToList();
+            var files = known.Select(file => done.TryGetValue(file.Path, out var finished)
+                ? new JobFile(file.SavedAs ?? file.Path, file.Name, finished.Length, finished.Length ?? 0, Done: true, finished.Location)
+                : new JobFile(file.SavedAs ?? file.Path, file.Name, file.Length, 0, Done: false)).ToList();
             await State.SetAsync(Id, FilesKey, JsonSerializer.Serialize(known), token).ConfigureAwait(false);
             Report(Summarize(files, JobState.Transferring, rate: 0));
 
+            var missing = new List<(string Name, TransferException Error)>();
             for (var i = 0; i < items.Count; i++)
             {
                 if (files[i].Done)
                 {
                     continue;
                 }
-                var item = items[i];
-                var index = i;
-                var target = await Resolve.TargetAsync(_request.Destination, item.Path, item.Info, targets, context, token).ConfigureAwait(false);
+                try
+                {
+                    await MoveAsync(items[i], i).ConfigureAwait(false);
+                }
+                catch (TransferException ex) when (items.Count > 1 && ex is { Side: TransferSide.Source, IsTransient: false, RetryDelay: null, Kind: TransferErrorKind.NotFound or TransferErrorKind.Unsupported })
+                {
+                    // One that's gone at its source doesn't keep the others from moving
+                    missing.Add((files[i].Name, ex));
+                    files[i] = files[i] with { Parts = [] };
+                }
+            }
+            if (missing is [var (name, error), ..])
+            {
+                throw new TransferException(missing.Count == 1 ? $"{name}: {error.Message}" : $"{missing.Count} files couldn't be transferred, such as {name}: {error.Message}",
+                    error.Kind, side: TransferSide.Source, innerException: error);
+            }
+
+            Report(Summarize(files, JobState.Completed, rate: 0) with { ContentComplete = true });
+
+            async Task MoveAsync(ResolvedSource item, int index)
+            {
+                if (item.NameIsPlaceholder && item.Path.Length > 0 && known[index].SavedAs == null)
+                {
+                    // Its resolver couldn't name it, only place it: its source does, now that it's its turn
+                    var info = await item.Source.GetInfoAsync(token).ConfigureAwait(false);
+                    if (info.Name is { Length: > 0 } itsName && RelativePath.IsValid(itsName) && !itsName.Contains('/', StringComparison.Ordinal))
+                    {
+                        var path = item.Path[..(item.Path.LastIndexOf('/') + 1)] + itsName;
+                        known[index] = known[index] with { Name = itsName, Length = info.Length, SavedAs = path };
+                        files[index] = files[index] with { Path = path, Name = itsName, Length = info.Length };
+                        await State.SetAsync(Id, FilesKey, JsonSerializer.Serialize(known), token).ConfigureAwait(false);
+                    }
+                }
+                var about = item.Info ?? new SourceInfo { Name = known[index].Name, Length = known[index].Length };
+                var target = await Resolve.TargetAsync(_request.Destination, known[index].SavedAs ?? item.Path, about, targets, context, token).ConfigureAwait(false);
                 Use(target);
                 if (target is StorageTarget { Storage: var storage })
                 {
@@ -258,8 +302,6 @@ internal sealed class NaqelJob : IEngineJob
                 await State.SetAsync(Id, DoneKey, JsonSerializer.Serialize(done), token).ConfigureAwait(false);
                 Report(Summarize(files, JobState.Transferring, rate: 0));
             }
-
-            Report(Summarize(files, JobState.Completed, rate: 0) with { ContentComplete = true });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -377,9 +419,10 @@ internal sealed class NaqelJob : IEngineJob
     private sealed record FinishedFile(long? Length, string? Location, string? StoragePath = null);
 
     /// <summary>
-    /// A file of the job, as its reference resolved: where it belongs, its name and its length.
+    /// A file of the job, as its reference resolved: where it belongs, its name and its length, and where it went instead
+    /// when only its source knew its name.
     /// </summary>
-    private sealed record KnownFile(string Path, string Name, long? Length);
+    private sealed record KnownFile(string Path, string Name, long? Length, string? SavedAs = null);
 
     /// <summary>
     /// Hands progress on at once, on the transfer's own thread, unlike <see cref="Progress{T}"/>.

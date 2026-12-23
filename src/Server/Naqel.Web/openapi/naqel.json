@@ -708,7 +708,7 @@
         "tags": [
           "Accounts"
         ],
-        "summary": "Signs in to a service; answers come in while it waits, through the interactions.",
+        "summary": "Signs in to a service; answers come in while it waits, through the interactions. It goes on when the request ends, and an event tells once the account is there.",
         "operationId": "SignIn",
         "parameters": [
           {
@@ -2164,6 +2164,14 @@
             ],
             "description": "Its message's key in the catalogs of the plugin whose engine ran the job, which the UIs word in their\nlanguage; string JobError.Message is its English, shown where a language has none. `null` shows the English\neverywhere."
           },
+          "retryDelay": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "How long to wait before trying again, when the other side says so, such as until a file host's limit resets. From\nhalf a minute on, the job doesn't fail: it goes back to the queue, where it waits that long without holding a\nplace (DateTimeOffset? JobInfo.WaitsUntil), and is then tried again. An engine deals with shorter ones itself."
+          },
           "arguments": {
             "type": "object",
             "additionalProperties": {
@@ -2306,10 +2314,18 @@
                 "type": "null"
               },
               {
-                "description": "Why the job failed, when its state is JobState.Failed.",
+                "description": "Why the job failed, when its state is JobState.Failed, or why it waits, when it has a time to wait\nfor (DateTimeOffset? JobInfo.WaitsUntil).",
                 "$ref": "#/components/schemas/JobError"
               }
             ]
+          },
+          "waitsUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a JobState.Queued job is tried again, as the other side asked it to come back later\n(TimeSpan? JobError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`\nfor a job that waits only for its turn. A job isn't kept waiting through a restart, but tried again.",
+            "format": "date-time"
           }
         },
         "description": "A job as the manager knows it, at a moment: what was added, where it stands, and the data kept with it."
@@ -2619,6 +2635,11 @@
           "maxActiveJobs": {
             "type": "integer",
             "description": "How many jobs may transfer at once.",
+            "format": "int32"
+          },
+          "maxActiveJobsPerHost": {
+            "type": "integer",
+            "description": "How many jobs may transfer at once from one site, or 0 for no limit but int NaqelSettings.MaxActiveJobs, for sites\nthat let only so many run at once; the others wait, while jobs from other sites go on. A site's plugin can have a\nlimit of its own.",
             "format": "int32"
           },
           "connectionsPerJob": {

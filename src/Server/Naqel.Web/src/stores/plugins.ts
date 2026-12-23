@@ -63,6 +63,8 @@ export const usePlugins = defineStore('plugins', () => {
       return source?.builtIn ? t('plugins.sources.bundled') : (source?.name ?? address)
     },
     load,
+    /** What a plugin is called, or its id for one that isn't installed any more */
+    nameOf: (pluginId: string): string => all.value.find((plugin) => plugin.id === pluginId)?.name ?? pluginId,
     checkUpdates,
     /** The update the catalog has for an installed plugin, or undefined */
     updateFor(pluginId: string): PluginPackage | undefined {

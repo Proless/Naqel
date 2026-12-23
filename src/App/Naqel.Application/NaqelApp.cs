@@ -212,6 +212,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     {
         var store = Database.Settings;
         await store.SetAsync(SettingsScope, "maxActiveJobs", settings.MaxActiveJobs.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "maxActiveJobsPerHost", settings.MaxActiveJobsPerHost.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "connectionsPerJob", settings.ConnectionsPerJob.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
@@ -274,6 +275,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Locations = StorageLocations,
             LocalFiles = _options.LocalFiles,
             MaxActiveJobs = _settings.MaxActiveJobs,
+            MaxActiveJobsPerHost = _settings.MaxActiveJobsPerHost,
             HandOver = _settings.HandOverToEngines,
             TimeProvider = _options.TimeProvider
         };
@@ -288,9 +290,11 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         // An observer that fails, such as a plugin's notifications, fails nothing else, but says why where warnings go
         _manager.ObserverFailed += (observer, jobEvent, exception) => System.Diagnostics.Trace.TraceWarning(
             $"{observer.GetType().FullName} failed on transfer {jobEvent.Job.Id} ({jobEvent.Kind}): {exception.Message}");
+        // Before the jobs that go on start, as a plugin may need an account for them, such as to take their links at all
+        _host.Bind(_manager.Accounts);
+        _host.Bind(((JobOperations)Jobs).AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         RefreshEngines();
-        _host.Bind(_manager.Accounts);
         _runtime = new PluginRuntime(_host, _manager, engine);
         await MakeDefaultLocationAsync(cancellationToken).ConfigureAwait(false);
         if (_settings.MaxBytesPerSecond > 0)
@@ -331,6 +335,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         if (values.TryGetValue("maxActiveJobs", out var maxActiveJobs) && int.TryParse(maxActiveJobs, System.Globalization.CultureInfo.InvariantCulture, out var jobs) && jobs > 0)
         {
             settings = settings with { MaxActiveJobs = jobs };
+        }
+        if (values.TryGetValue("maxActiveJobsPerHost", out var maxPerHost) && int.TryParse(maxPerHost, System.Globalization.CultureInfo.InvariantCulture, out var perHost) && perHost >= 0)
+        {
+            settings = settings with { MaxActiveJobsPerHost = perHost };
         }
         if (values.TryGetValue("connectionsPerJob", out var perJob) && int.TryParse(perJob, System.Globalization.CultureInfo.InvariantCulture, out var connections) && connections > 0)
         {

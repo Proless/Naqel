@@ -214,6 +214,25 @@ public sealed class ServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_sign_in_goes_on_when_its_request_ends_before_the_question_is_answered()
+    {
+        var api = Start(new BuiltInPlugin("test.cloud", registry => registry.AddAccountProvider(new FakeAccountProvider())));
+        await using var events = await HubEvents.SubscribeAsync(_servers[^1]);
+
+        // As a proxy in front ends it, while the user is on the service's page
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var signingIn = api.PostAsync(new Uri("accounts/cloud", UriKind.Relative), content: null, request.Token);
+        var asked = await events.WaitForAsync<InteractionAsked>(_ => true, "the question was asked");
+        await request.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signingIn);
+
+        using var answered = await api.PostAsync($"interactions/{asked.Interaction.Id}/answer", FakeAccountProvider.Answer("code-alice"));
+        Assert.Equal(HttpStatusCode.NoContent, answered.StatusCode);
+        await events.WaitForAsync<AccountsChanged>(_ => true, "the account is there");
+        Assert.Equal("alice", Assert.Single(await api.GetAsync<List<AccountInfo>>("accounts")).Id);
+    }
+
+    [Fact]
     public async Task The_configuration_sets_the_data_folder_and_the_catalogs_first_sources()
     {
         // As the Docker image configures it: NAQEL_DATA and NAQEL_PLUGINSOURCES__0, without the tests' own options

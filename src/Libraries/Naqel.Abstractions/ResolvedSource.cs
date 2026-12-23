@@ -13,7 +13,7 @@ public sealed class ResolvedSource : Resolved
     /// <param name="source">Transfers the content</param>
     /// <param name="path">Where the content belongs, such as <c>album/02.mp3</c>; empty for a single item</param>
     /// <param name="info">What's already known about the content, if anything, such as the name and length a folder
-    /// listing gave; the source may report more once it's read</param>
+    /// listing gave; the source may report more once it's read.</param>
     /// <exception cref="ArgumentException"><paramref name="path"/> isn't a valid <see cref="RelativePath"/></exception>
     public ResolvedSource(ITransferSource source, string path = "", SourceInfo? info = null)
         : base(path ?? throw new ArgumentNullException(nameof(path)))
@@ -31,4 +31,11 @@ public sealed class ResolvedSource : Resolved
     /// What was known about the content while resolving, such as its name and length, or <c>null</c>.
     /// </summary>
     public SourceInfo? Info { get; }
+
+    /// <summary>
+    /// Whether the last part of <see cref="Resolved.Path"/> only stands in for the content's name, such as its id in a
+    /// listing without names, or with names that cost a request each. The Naqel app then saves it under the name its
+    /// source reports, in the same folder, once it's its turn.
+    /// </summary>
+    public bool NameIsPlaceholder { get; init; }
 }

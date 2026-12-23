@@ -88,6 +88,14 @@ export async function errorOf(response: Response): Promise<NaqelError> {
   return new NaqelError(code, message, response.status, key, args)
 }
 
+/**
+ * Whether a request failed without the server having answered it: the connection broke, or a proxy in front gave up on
+ * one that was quiet for long.
+ */
+export function wasCutOff(failure: unknown): boolean {
+  return !(failure instanceof NaqelError) || (failure.status >= 502 && failure.status <= 504)
+}
+
 const listeners = new Set<() => void>()
 
 /** Calls back when the server turns a request away for want of a sign-in, such as after the password changed. */

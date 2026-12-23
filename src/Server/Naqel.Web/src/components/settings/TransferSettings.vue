@@ -12,7 +12,7 @@ import { writeModes } from '../../lib/jobs'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
 
-// How many transfers run at once, with how many connections, how fast together, and where they go by default. The
+// How many transfers run at once, together and from one site, with how many connections, how fast together, and where they go by default. The
 // fields start from the settings as they're kept, and follow them while nothing is typed; saving sends them all.
 const settings = useSettings()
 const locations = useLocations()
@@ -89,6 +89,9 @@ async function save(): Promise<void> {
     <FieldGroup layout="rows">
       <UFormField class="field" :label="t('settings.transfers.atOnce')" :error="errors.maxActiveJobs">
         <UInputNumber v-model="fields.maxActiveJobs" :min="1" class="w-full sm:max-w-60" @blur="check()" />
+      </UFormField>
+      <UFormField class="field" :label="t('settings.transfers.perSite')" :description="t('settings.transfers.perSiteDescription')" :error="errors.maxActiveJobsPerHost">
+        <UInputNumber v-model="fields.maxActiveJobsPerHost" :min="0" :placeholder="t('settings.transfers.none')" class="w-full sm:max-w-60" @blur="check()" />
       </UFormField>
       <UFormField class="field" :label="t('settings.transfers.connections')" :error="errors.connectionsPerJob">
         <UInputNumber v-model="fields.connectionsPerJob" :min="1" class="w-full sm:max-w-60" @blur="check()" />

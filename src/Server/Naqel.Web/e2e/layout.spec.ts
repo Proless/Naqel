@@ -39,8 +39,8 @@ test('fields are beside each other where there is room', async ({ page }) => {
   // A setting's name is beside its control, and a section's title beside what it holds
   await page.goto('/settings/transfers')
   const settings = page.getByTestId('transfers')
-  await expect(settings.getByLabel('Simultaneous transfers')).toBeVisible()
-  expect(await beside(settings.getByText('Simultaneous transfers'), settings.getByLabel('Simultaneous transfers'))).toBe(true)
+  await expect(settings.getByLabel('Simultaneous transfers', { exact: true })).toBeVisible()
+  expect(await beside(settings.getByText('Simultaneous transfers', { exact: true }), settings.getByLabel('Simultaneous transfers', { exact: true }))).toBe(true)
   await page.goto('/access')
   expect(await beside(page.getByRole('heading', { name: 'API keys' }), page.getByRole('button', { name: 'New API key' }))).toBe(false)
   expect((await box(page.getByTestId('keys').locator('.part-section-card'))).x).toBeGreaterThan((await box(page.getByRole('heading', { name: 'API keys' }))).x + 200)

@@ -10,7 +10,11 @@ namespace Naqel.Manager;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>A job moves its files one after another; each file uses parallel parts as the transfer options allow.</item>
+/// <item>A link to a site shows its files before its job is added (<see cref="InspectAsync"/>), from what its resolver
+/// says while resolving it, and the job moves only those chosen.</item>
+/// <item>A job moves its files one after another; each file uses parallel parts as the transfer options allow. One that's
+/// gone at its source doesn't keep the others from moving: the job fails once they have, and trying it again asks only
+/// for what's missing. One its resolver could only place, not name, takes its name from its source.</item>
 /// <item>What a job needs to continue lives in the manager's engine state: which files are done, and the current
 /// file's checkpoint. Pausing, a failure or a restart therefore continue where the job stopped.</item>
 /// <item>The engine's limit is one <see cref="BandwidthLimiter"/> all its jobs share; a job's own limits apply to its
@@ -31,6 +35,7 @@ public sealed class NaqelEngine : ITransferEngine
     private readonly BandwidthLimiter _limiter = new(0);
     private volatile ISourceResolver[] _sources;
     private volatile ITargetResolver[] _targets;
+    private volatile ISourceResolver[] _shown;
     private IEngineHost? _host;
 
     /// <summary>
@@ -41,6 +46,7 @@ public sealed class NaqelEngine : ITransferEngine
         ArgumentNullException.ThrowIfNull(options);
         _sources = [.. options.SourceResolvers];
         _targets = [.. options.TargetResolvers];
+        _shown = [.. options.ShownResolvers];
         TransferOptions = options.TransferOptions ?? throw new ArgumentException("The engine needs transfer options", nameof(options));
         Client = new TransferClient(TransferOptions, _limiter);
     }
@@ -53,6 +59,10 @@ public sealed class NaqelEngine : ITransferEngine
 
     /// <inheritdoc />
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true };
+
+    /// <inheritdoc />
+    /// <remarks>The files of a link to download (<see cref="InspectAsync"/> offers them), all of them where none is chosen.</remarks>
+    public IReadOnlyList<SettingDefinition> JobSettings { get; } = [LinkFiles.Definition];
 
     /// <summary>
     /// The source resolvers, in the order the engine asks them.
@@ -74,12 +84,18 @@ public sealed class NaqelEngine : ITransferEngine
     /// Replaces the resolvers while the engine runs, such as when a plugin loads or unloads. Jobs that start after use
     /// the new ones; a job resolving meanwhile goes on with those it began with.
     /// </summary>
-    public void SetResolvers(IEnumerable<ISourceResolver> sources, IEnumerable<ITargetResolver> targets)
+    /// <param name="sources">The source resolvers, in the order to ask them</param>
+    /// <param name="targets">The target resolvers, in the order to ask them</param>
+    /// <param name="shown">Those of <paramref name="sources"/> whose links are shown before a job is added
+    /// (<see cref="NaqelEngineOptions.ShownResolvers"/>)</param>
+    public void SetResolvers(IEnumerable<ISourceResolver> sources, IEnumerable<ITargetResolver> targets, IEnumerable<ISourceResolver> shown)
     {
+        ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(targets);
         _sources = [.. sources];
         _targets = [.. targets];
+        _shown = [.. shown];
     }
 
     /// <summary>
@@ -91,6 +107,24 @@ public sealed class NaqelEngine : ITransferEngine
 
     /// <inheritdoc />
     public bool CanHandle(Uri reference) => reference != null && SourceResolvers.Any(resolver => resolver.CanResolve(reference));
+
+    /// <inheritdoc />
+    public JobHost? HostOf(Uri reference) =>
+        (Array.Find(_sources, resolver => resolver.CanResolve(reference)) as ISiteHost)?.HostOf(reference);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A site's link shows what resolving it says, a file's name and size or a folder's files, and asks nothing more of
+    /// the files themselves. There's no job yet, so its resolver has no <see cref="JobContext"/> to ask the user through.
+    /// </remarks>
+    public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        var sources = _sources;
+        return Array.Find(sources, resolver => resolver.CanResolve(reference)) is { } resolver && _shown.Contains(resolver)
+            ? await LinkFiles.ViewOfAsync(Resolve.SourcesAsync(reference, sources, cancellationToken: cancellationToken), cancellationToken).ConfigureAwait(false)
+            : null;
+    }
 
     /// <inheritdoc />
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)
