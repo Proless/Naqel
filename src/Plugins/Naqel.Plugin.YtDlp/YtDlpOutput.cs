@@ -36,6 +36,8 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
     private long _downloaded;
     private long? _partTotal;
     private readonly List<(string? Id, string? Title, long? Size, long Start)> _videos = [];
+    // Of each playlist, as a channel's parts are each one
+    private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
     private int _count;
     private double _rate;
     private readonly List<YtDlpFile> _files = [];
@@ -46,7 +48,7 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
     public static IReadOnlyList<string> Arguments { get; } =
     [
         "--newline", "--progress", "--progress-delta", "0.5", "--no-simulate",
-        "--print", "video:" + VideoPrefix + "%(.{extractor_key,id,title,filesize,filesize_approx,n_entries,playlist_count})j",
+        "--print", "video:" + VideoPrefix + "%(.{extractor_key,id,title,filesize,filesize_approx,n_entries,playlist_count,playlist_id,playlist_title})j",
         "--progress-template", "download:" + ProgressPrefix + "%(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s",
         "--print", "after_move:" + FilePrefix + "%(.{filepath,extractor_key,id,title,artist,creator,channel,uploader,upload_date,release_date,playlist_index,playlist_count,webpage_url_domain})j"
     ];
@@ -216,7 +218,8 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
                     return false;
                 }
                 // Those asked for, where only some of a playlist's are
-                _count = (int)Math.Min(NumberOf(video, "n_entries") ?? NumberOf(video, "playlist_count") ?? 0, int.MaxValue);
+                _counts[$"{TextOf(video, "playlist_id")} {TextOf(video, "playlist_title")}"] = (int)Math.Min(NumberOf(video, "n_entries") ?? NumberOf(video, "playlist_count") ?? 0, 1_000_000);
+                _count = _counts.Values.Sum();
                 _videos.Add((IdOf(video), TextOf(video, "title")?.Trim() is { Length: > 0 } title ? title : null,
                     part ? null : NumberOf(video, "filesize") ?? NumberOf(video, "filesize_approx"), _doneBefore + _downloaded));
                 return true;

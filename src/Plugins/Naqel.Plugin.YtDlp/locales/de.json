@@ -130,6 +130,10 @@
     "options": {
       "title": "Zusätzliche Optionen",
       "description": "yt-dlps eigene, für alles ohne Feld, etwa --proxy http://host:3128 oder --sleep-interval 5. Die, die Programme starten oder andere Dateien erreichen könnten, werden weggelassen."
+    },
+    "easy": {
+      "title": "YouTube schonen",
+      "description": "Macht zwischen den Videos einer Playlist oder eines Kanals 10 bis 20 Sekunden Pause, wie yt-dlp rät, damit YouTube Sie nicht abweist."
     }
   },
   "settingGroups": {
@@ -394,6 +398,34 @@
     "options": {
       "title": "Zusätzliche Optionen",
       "description": "yt-dlps eigene, für alles ohne Feld, etwa --proxy http://host:3128 oder --sleep-interval 5. Die, die Programme starten oder andere Dateien erreichen könnten, werden weggelassen."
+    },
+    "tabs": {
+      "title": "Vom Kanal",
+      "choices": {
+        "videos": "Videos",
+        "shorts": "Shorts",
+        "live": "Livestreams"
+      }
+    },
+    "first": {
+      "title": "Höchstens",
+      "description": "Wie viele Videos, vom Anfang der Liste, wo ein Kanal seine neuesten hat. Leer: alle."
+    },
+    "leaveOut": {
+      "title": "Weglassen",
+      "choices": {
+        "shorts": "Shorts",
+        "live": "Livestreams",
+        "members": "Nur für Mitglieder"
+      }
+    },
+    "since": {
+      "title": "Seit",
+      "description": "Nur Videos ab diesem Tag, etwa 2026-01-31."
+    },
+    "languages": {
+      "title": "Untertitel",
+      "description": "Die Codes der Sprachen, die in die Dateien kommen, etwa en, de, oder all für alle."
     }
   },
   "actions": {
@@ -456,7 +488,10 @@
       "unsafe": "{options}: ließe andere mitlesen, was gesendet wird.",
       "own": "{options}: Das macht Naqel selbst.",
       "unknown": "{options}: keine Option, die Naqel kennt, oder ohne ihren Wert."
-    }
+    },
+    "notANumber": "{number} ist keine Anzahl von Videos",
+    "notADay": "{day} ist kein Tag, wie etwa 2026-01-31",
+    "noneLeft": "Von den gewählten Videos ist keines übrig"
   },
   "notices": {
     "leftOut": {

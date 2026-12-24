@@ -5,8 +5,8 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
-/// What yt-dlp says a link is (<c>--dump-single-json</c>): a video, with its formats and subtitles, or a playlist, with its
-/// first video, whose formats stand for all of them, as describing each would take long.
+/// What yt-dlp says a link is (<c>--dump-single-json --flat-playlist</c>): a video, with its formats and subtitles, or a
+/// playlist, with a quick list of its first videos, which says nothing of their formats.
 /// </summary>
 public sealed class VideoDescription
 {
@@ -56,7 +56,21 @@ public sealed class VideoDescription
     /// The qualities it has: the best, each height, highest first, and its sound only; only that where there's no picture.
     /// </summary>
     public IReadOnlyList<string> Qualities =>
-        _formats.Count > 0 && !Pictures.Any() ? [VideoQuality.Audio] : [VideoQuality.Best, .. Heights.Select(VideoQuality.OfHeight), VideoQuality.Audio];
+        _formats.Count > 0 && !Pictures.Any() ? [VideoQuality.Audio]
+            : IsUnknown ? [.. VideoQuality.Choices.Where(quality => quality != VideoQuality.Ask)]
+            : [VideoQuality.Best, .. Heights.Select(VideoQuality.OfHeight), VideoQuality.Audio];
+
+    // A playlist whose videos aren't known, but for their titles: any quality may be there
+    private bool IsUnknown => IsPlaylist && _formats.Count == 0;
+
+    /// <summary>
+    /// The videos of a playlist's quick list, to choose from, each by its place in it, from 1; none for a channel's parts,
+    /// each a playlist of its own.
+    /// </summary>
+    public IReadOnlyList<ViewItem> Videos => IsPlaylist ? VideosOf(_root) : [];
+
+    /// <summary>Whether a playlist may have more videos than were listed.</summary>
+    public bool HasMore => IsPlaylist && Videos.Count >= YtDlpEngine.MostListed && !(Number(_root, "playlist_count") <= Videos.Count);
 
     private IReadOnlyList<int> Heights => [.. Pictures.Select(format => format.Height).OfType<int>().Distinct().OrderDescending()];
 
@@ -92,9 +106,10 @@ public sealed class VideoDescription
     /// <see cref="YtDlpEngine.JobSettings"/>), with the choices it has: its qualities, starting from
     /// <paramref name="quality"/>, the plugin's setting, or the nearest it has; a video's formats to pick by hand; what
     /// to save it as; its subtitles; the part of it; and the whole playlist, where the link names one besides the video.
-    /// Each starts from what <paramref name="preset"/> says, which also decides between a video and its sound alone.
+    /// Each starts from what <paramref name="preset"/> says, which also decides between a video and its sound alone. For a
+    /// playlist also how many of its videos, and of a channel (<paramref name="isChannel"/>) which part of it.
     /// </summary>
-    public IReadOnlyList<SettingDefinition> SettingsFrom(IReadOnlyList<SettingDefinition> settings, string quality, Preset? preset = null)
+    public IReadOnlyList<SettingDefinition> SettingsFrom(IReadOnlyList<SettingDefinition> settings, string quality, Preset? preset = null, bool isChannel = false)
     {
         preset ??= new Preset(Preset.None, "");
         ArgumentNullException.ThrowIfNull(settings);
@@ -109,7 +124,7 @@ public sealed class VideoDescription
         {
             Choices = qualities,
             Default = Nearest(preset.Quality == Preset.AsSetting ? quality : preset.Quality),
-            ChoiceTitles = VideoQuality.OwnChoiceTitles.Where(title => qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
+            ChoiceTitles = (IsUnknown ? VideoQuality.ChoiceTitles : VideoQuality.OwnChoiceTitles).Where(title => qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
             ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<EngineFact>>() : FactsOf(qualities, sound)
         });
         var withPicture = qualities.Where(each => each != VideoQuality.Audio).ToList();
@@ -129,7 +144,7 @@ public sealed class VideoDescription
         }
         if (withPicture.Count > 0)
         {
-            var webm = Pictures.Any(format => format.Extension == "webm");
+            var webm = IsUnknown || Pictures.Any(format => format.Extension == "webm");
             IReadOnlyList<string> containers = [.. DownloadChoices.Containers.Where(container => container != "webm" || webm)];
             form.Add(Of(YtDlpEngine.ContainerSetting) with
             {
@@ -152,6 +167,10 @@ public sealed class VideoDescription
                 ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
             });
         }
+        if (IsUnknown && !preset.IsAudio)
+        {
+            form.Add(Of(Preset.LanguagesKey) with { Default = preset.Subtitles.Count > 0 ? string.Join(", ", preset.Subtitles) : null });
+        }
         if (AudioLanguages is { Count: > 1 } languages)
         {
             form.Add(Of(Preset.AudioLanguageKey) with
@@ -164,6 +183,23 @@ public sealed class VideoDescription
         if (InPlaylist)
         {
             form.Add(Of(YtDlpEngine.PlaylistSetting) with { Default = IsPlaylist ? "true" : "false" });
+        }
+        if (IsPlaylist)
+        {
+            var youTube = Text(_root, "extractor_key")?.StartsWith("Youtube", StringComparison.Ordinal) == true;
+            form.AddRange(settings.Where(setting => setting.Key switch
+            {
+                PlaylistChoices.TabsKey => isChannel,
+                PlaylistChoices.LeaveOutKey => youTube,
+                PlaylistChoices.FirstKey => HasMore || isChannel,
+                _ => false
+            }).Select(setting => setting.Key switch
+            {
+                PlaylistChoices.TabsKey => setting with { Default = "videos" },
+                // Not a whole channel by mistake
+                PlaylistChoices.FirstKey => setting with { Default = YtDlpEngine.MostListed.ToString(CultureInfo.InvariantCulture) },
+                _ => setting
+            }));
         }
         form.AddRange(MoreFrom(settings, preset, withPicture));
         return form;
@@ -191,6 +227,7 @@ public sealed class VideoDescription
             var (shown, value) = setting.Key switch
             {
                 YtDlpEngine.FromSetting or YtDlpEngine.ToSetting => (!IsPlaylist, null),
+                PlaylistChoices.SinceKey => (IsPlaylist, null),
                 Preset.CodecKey or Preset.StandardRangeKey => (picture.Values.Count > 0, preset.ValueOf(setting.Key)),
                 Preset.ChaptersKey or Preset.SplitKey => (chapters, preset.ValueOf(setting.Key)),
                 Preset.SegmentsKey or Preset.SegmentKindsKey => (Text(_root, "extractor_key")?.StartsWith("Youtube", StringComparison.Ordinal) == true, preset.ValueOf(setting.Key)),
@@ -229,7 +266,7 @@ public sealed class VideoDescription
             Choices = Qualities,
             Default = Qualities[0],
             Required = true,
-            ChoiceTitles = VideoQuality.OwnChoiceTitles.Where(title => Qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
+            ChoiceTitles = (IsUnknown ? VideoQuality.ChoiceTitles : VideoQuality.OwnChoiceTitles).Where(title => Qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
             ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<EngineFact>>() : FactsOf(Qualities, Sounds.FirstOrDefault())
         };
     }
@@ -246,9 +283,11 @@ public sealed class VideoDescription
         }
         return
         [
-            .. entries.EnumerateArray().Select((entry, index) => (entry, index)).Where(each => each.entry.ValueKind == JsonValueKind.Object).Select(each =>
+            .. entries.EnumerateArray().Select((entry, index) => (entry, index)).Where(each => each.entry.ValueKind == JsonValueKind.Object && Text(each.entry, "_type") != "playlist").Select(each =>
                 new ViewItem((each.index + 1).ToString(CultureInfo.InvariantCulture), Text(each.entry, "title") ?? Text(each.entry, "id") ?? $"{each.index + 1}")
                 {
+                    // Not one that can't be had: gone, private, or not begun yet
+                    Chosen = Text(each.entry, "title") is not ("[Private video]" or "[Deleted video]") && Text(each.entry, "live_status") != "is_upcoming",
                     Facts = Number(each.entry, "duration") is > 0 and var duration ? [EngineFact.NumberOf("duration", "Duration", FactKind.Duration, duration)] : []
                 })
         ];

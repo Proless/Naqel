@@ -273,7 +273,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             return started;
         }
-        var preset = _engine.PresetOf(_request.Settings);
+        var preset = _engine.PresetOf(_request.Reference, _request.Settings);
         await Host.State.SetAsync(Id, PresetKey, JsonSerializer.Serialize(preset), cancellationToken).ConfigureAwait(false);
         return preset;
     }
@@ -323,7 +323,9 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     // saved, a playlist's in a folder of its name (or its id); a video that isn't in one, at the top
     private async Task<IReadOnlyList<SavedFile>> DownloadAsync(DownloadChoices choices, CancellationToken cancellationToken)
     {
-        var arguments = choices.Arguments;
+        var playlist = PlaylistChoices.Of(_request.Reference, _request.Settings, Playlist, _engine.IsEasy);
+        // The user's own options last, so they win
+        IReadOnlyList<string> arguments = [.. playlist.Arguments, .. choices.Arguments];
         if (choices.Extra.LeftOut.Count > 0)
         {
             lock (_lock)
@@ -350,7 +352,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             var taken = 0;
             try
             {
-                var exit = await _engine.RunAsync(await ArgumentsAsync(arguments, before, limits, cancellationToken).ConfigureAwait(false), line =>
+                var exit = await _engine.RunAsync(await ArgumentsAsync(arguments, playlist.Links, before, limits, cancellationToken).ConfigureAwait(false), line =>
                 {
                     if (!output.Take(line))
                     {
@@ -367,6 +369,10 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 await saving.ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 var saved = await SavedAsync(cancellationToken).ConfigureAwait(false);
+                if (saved.Count == 0 && playlist.IsFiltered && (exit == EnoughExitCode || exit == 0 && output.Errors.Count == 0))
+                {
+                    throw new RefusedChoiceException("noneLeft", "No video is left of those chosen");
+                }
                 // It ends that way too once an option of the user's says it has enough, such as --max-downloads
                 if (exit != 0 && !(exit == EnoughExitCode && saved.Count > 0))
                 {
@@ -403,7 +409,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         return (rate > 0 && share > 0 ? Math.Min(rate, share) : Math.Max(rate, share), Math.Clamp(_limits.MaxConnections ?? DefaultConnections, 1, MostConnections));
     }
 
-    private async Task<IReadOnlyList<string>> ArgumentsAsync(IReadOnlyList<string> choices, IReadOnlyList<SavedFile> before, (long BytesPerSecond, int Connections) limits, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> ArgumentsAsync(IReadOnlyList<string> choices, IReadOnlyList<Uri> links, IReadOnlyList<SavedFile> before, (long BytesPerSecond, int Connections) limits, CancellationToken cancellationToken)
     {
         // What's saved is passed over, by yt-dlp's own archive of what it downloaded, made anew from what really was
         var archive = Path.Combine(Folder, ".saved");
@@ -421,7 +427,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             // In a folder of the video's file name, where SaveEachAsync finds them
             "-o", "chapter:%(playlist_title,playlist_id|.)s/%(title).200B [%(id)s]/%(section_number)03d %(section_title,section_number)s.%(ext)s"]);
         arguments.AddRange(YtDlpOutput.Arguments);
-        arguments.AddRange(["--", _request.Reference.AbsoluteUri]);
+        arguments.AddRange(["--", .. links.Select(link => link.AbsoluteUri)]);
         return arguments;
     }
 
@@ -518,9 +524,9 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     private static TransferException Failure(YtDlpOutput output, int exit, int saved)
     {
         var failure = output.Failure(exit);
-        // It says how many there are only with one it could look at
+        // It says how many there are only with one it could look at, and passes over what's left out without a word
         var total = Math.Max(output.Count, saved + output.Errors.Count);
-        return total > 1 && total > saved ? new SomeMissingException(total - saved, total, failure) : failure;
+        return total > 1 && total > saved ? new SomeMissingException(Math.Clamp(output.Errors.Count, 1, total - saved), total, failure) : failure;
     }
 
     private void ReportProgress(YtDlpOutput output, IReadOnlyList<SavedFile> before)

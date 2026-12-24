@@ -130,6 +130,10 @@
     "options": {
       "title": "خيارات إضافية",
       "description": "خيارات yt-dlp نفسه لما لا حقل له، مثل --proxy http://host:3128 أو --sleep-interval 5. وتُستبعد الخيارات التي قد تشغّل برامج أو تصل إلى ملفات أخرى."
+    },
+    "easy": {
+      "title": "ترفّق بـ YouTube",
+      "description": "يتوقف بين فيديوهات قائمة تشغيل أو قناة، من 10 إلى 20 ثانية، كما ينصح yt-dlp، حتى لا يرفضك YouTube."
     }
   },
   "settingGroups": {
@@ -394,6 +398,34 @@
     "options": {
       "title": "خيارات إضافية",
       "description": "خيارات yt-dlp نفسه لما لا حقل له، مثل --proxy http://host:3128 أو --sleep-interval 5. وتُستبعد الخيارات التي قد تشغّل برامج أو تصل إلى ملفات أخرى."
+    },
+    "tabs": {
+      "title": "من القناة",
+      "choices": {
+        "videos": "الفيديوهات",
+        "shorts": "Shorts",
+        "live": "البث المباشر"
+      }
+    },
+    "first": {
+      "title": "على الأكثر",
+      "description": "كم فيديو، من أعلى القائمة، حيث تضع القناة أحدثها. فارغ: جميعها."
+    },
+    "leaveOut": {
+      "title": "استبعاد",
+      "choices": {
+        "shorts": "Shorts",
+        "live": "البث المباشر",
+        "members": "للأعضاء فقط"
+      }
+    },
+    "since": {
+      "title": "منذ",
+      "description": "الفيديوهات من ذلك اليوم فصاعدًا فقط، مثل 2026-01-31."
+    },
+    "languages": {
+      "title": "الترجمة",
+      "description": "رموز اللغات التي توضع في الملفات، مثل en وde، أو all لجميعها."
     }
   },
   "actions": {
@@ -456,7 +488,10 @@
       "unsafe": "{options}: يتيح للآخرين قراءة ما يُرسل.",
       "own": "{options}: يفعل Naqel هذا بنفسه.",
       "unknown": "{options}: ليس خيارًا يعرفه Naqel، أو تنقصه قيمته."
-    }
+    },
+    "notANumber": "{number} ليس عددًا من الفيديوهات",
+    "notADay": "{day} ليس يومًا، مثل 2026-01-31",
+    "noneLeft": "لم يبقَ أي فيديو مما اختير"
   },
   "notices": {
     "leftOut": {

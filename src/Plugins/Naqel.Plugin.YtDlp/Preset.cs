@@ -16,6 +16,9 @@ public sealed record Preset(string Id, string Title)
     /// <summary>The kind of entry the user's presets are.</summary>
     public const string KindName = "preset";
 
+    /// <summary>The id of Naqel's own for music.</summary>
+    public const string Music = "music";
+
     /// <summary>The value of a transfer's preset for none, also where the user has one for every transfer.</summary>
     public const string None = "none";
 
@@ -42,6 +45,12 @@ public sealed record Preset(string Id, string Title)
 
     /// <summary>The key of the group of the plugin's settings these are in.</summary>
     public const string SettingsGroup = "videos";
+
+    /// <summary>
+    /// The key of a transfer's languages of subtitles for a playlist, whose videos each have their own, by their codes;
+    /// a video's are chosen of those it has (<see cref="YtDlpEngine.SubtitlesSetting"/>).
+    /// </summary>
+    public const string LanguagesKey = "languages";
 
     /// <summary>The key of the codec to prefer.</summary>
     public const string CodecKey = "codec";
@@ -115,7 +124,7 @@ public sealed record Preset(string Id, string Title)
     /// </summary>
     public static IReadOnlyList<Preset> BuiltIn { get; } =
     [
-        new("music", "Music") { Quality = VideoQuality.Audio, AudioFile = "m4a", Cover = true, Details = true, Chapters = true, Name = "{title}" },
+        new(Music, "Music") { Quality = VideoQuality.Audio, AudioFile = "m4a", Cover = true, Details = true, Chapters = true, Name = "{title}" },
         new("anywhere", "Plays everywhere") { Quality = VideoQuality.OfHeight(1080), Codec = "h264", StandardRange = true, Container = "mp4", Cover = true, Details = true, Chapters = true },
         new("archive", "Archive") { Quality = VideoQuality.Best, Container = "mkv", Subtitles = [AllSubtitles], Cover = true, Details = true, Chapters = true }
     ];
@@ -259,7 +268,7 @@ public sealed record Preset(string Id, string Title)
             Container = Text(ContainerKey) ?? preset.Container,
             AudioFile = Text(AudioFileKey) ?? preset.AudioFile,
             AudioLanguage = Text(AudioLanguageKey) ?? preset.AudioLanguage,
-            Subtitles = Split(SubtitlesKey, ',', ' ', ';', '\n') ?? preset.Subtitles,
+            Subtitles = Split(LanguagesKey, ',', ' ', ';') ?? Split(SubtitlesKey, ',', ' ', ';', '\n') ?? preset.Subtitles,
             Cover = IsOn(CoverKey) ?? preset.Cover,
             Details = IsOn(DetailsKey) ?? preset.Details,
             Chapters = IsOn(ChaptersKey) ?? preset.Chapters,

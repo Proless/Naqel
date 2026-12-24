@@ -38,10 +38,11 @@ In *New*, yt-dlp looks at each link it takes as it's typed, and shows what it fo
 | Subtitles | The languages the video has, any number of them, put into its file |
 | Audio language | Where the video has its sound in several, such as dubbed ones on YouTube |
 | Whole playlist | Where the link names a playlist besides a video: every video in it, into a folder of the playlist's name. A link to a playlist itself always downloads all of it |
-| Videos | A playlist's videos, with their lengths, all chosen at first: leave out those you don't want. Shown for a playlist of up to 1000 videos |
+| Videos | A playlist's or a channel's first 100 videos, with their lengths, all chosen at first but for those that are private or haven't begun: leave out those you don't want |
+| From the channel, At most, Leave out, Since | For [playlists and channels](#youtubes-playlists-and-channels) |
 | More options | The other [options](#options), and *Start at* and *End at*, for only that part of the video, such as from `1:30` to `4:00`: ffmpeg downloads it then, which keeps to no speed limit, and it starts and ends where the video can be cut, a few seconds around |
 
-A playlist's choices are its first video's, as looking at each would take long; a video that doesn't have a height downloads the next one below. A link yt-dlp can't read says why on its card, and can be added all the same. The first look fetches the programs. A transfer's details show what it chose.
+A playlist's videos aren't looked at one by one, which would ask its site for much: its qualities are any there may be, a video without one downloads the next one below, and its subtitles are chosen by the codes of their languages. A link yt-dlp can't read says why on its card, and can be added all the same. The first look fetches the programs. A transfer's details show what it chose.
 
 A transfer downloads into a work folder in the plugin's data folder (`work/`), and each video, once it's whole, is moved into a folder location, or a folder of the computer in the desktop app, or copied into another location, such as WebDAV or SFTP, keeping, replacing or failing on a file that's there as the transfer says. Pausing stops yt-dlp, and resuming carries on from what it downloaded. Removing a transfer with its files deletes the videos it saved, and a playlist's folder once it's empty. Without *Whole playlist*, a link to a video in a playlist downloads only that video.
 
@@ -92,6 +93,23 @@ A preset says all of them at once. Naqel has three:
 Add your own under *Preset* in the plugin's settings. With *For every transfer*, one is used for each transfer that chooses no other, also one added without *New*.
 
 A transfer keeps to its preset, or the settings, as they were when it started. One added with a preset that was removed before it started fails, saying so.
+
+### YouTube's playlists and channels
+
+Paste a link to a playlist, to a channel (`youtube.com/@name`) or to one of its tabs, or choose *Whole playlist* for a video in one. *New* lists its first 100 videos with one quick look, a few requests to YouTube, and offers:
+
+| Field | What it does |
+|---|---|
+| From the channel | Its videos, Shorts or live streams, any of them; its videos unless you choose others |
+| At most | How many, from the top of the list, where a channel has its newest. It starts at 100 for a channel, and for a playlist of more, so none is downloaded whole by mistake; empty it for all |
+| Leave out | Shorts, live streams, or videos for members only |
+| Since | Only videos from that day on, under *More options*. A channel ends at the first older one, without asking for the others |
+
+What hasn't begun yet is left out by itself. Each goes into a folder of the playlist's or the channel's name; number them with `{number}` in the [file name](#options). A retry, or the same transfer going on, asks only for what's missing.
+
+**Going easy on YouTube:** with a playlist or a channel, yt-dlp pauses 10 to 20 seconds between the videos and a little between its requests, its own advice so YouTube doesn't turn you away. *Go easy on YouTube* in the settings switches that off. Naqel's limit of transfers per site, in *Settings* › *Transfers*, counts all of YouTube's addresses as one.
+
+Links to YouTube Music start with the preset *Music*, unless one of yours is for every transfer.
 
 **Signing in to a site:** some videos are for members only, or for those old enough, and some sites, YouTube among them, turn away servers they take for bots. The link's card in *New*, or the failed transfer, says so then, with *Sign in*, which goes on with it once you're signed in; *Accounts* has it too, as *Video sites (yt-dlp)*, an account for each site. Sign in with:
 
