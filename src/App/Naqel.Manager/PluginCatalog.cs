@@ -124,7 +124,8 @@ public sealed class PluginCatalog
                 continue;
             }
             var results = await search.SearchAsync(query, new SearchFilter(includePrerelease: true), 0, 100, NullLogger.Instance, cancellationToken).ConfigureAwait(false);
-            foreach (var package in results)
+            // A folder lists every version of each, in the disk's order, where a feed lists only the newest
+            foreach (var package in results.GroupBy(found => found.Identity.Id, StringComparer.OrdinalIgnoreCase).Select(versions => versions.MaxBy(found => found.Identity.Version)!))
             {
                 var tags = (package.Tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries);
                 if (!tags.Contains(PackageTag, StringComparer.OrdinalIgnoreCase) || entries.Any(entry => entry.Id.Equals(package.Identity.Id, StringComparison.OrdinalIgnoreCase)))
