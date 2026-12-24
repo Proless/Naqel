@@ -137,7 +137,7 @@ Naqel keeps them encrypted. yt-dlp gets them from files only Naqel's user can re
 | Setting | What |
 |---|---|
 | Simultaneous transfers | How many run at once through Real-Debrid, whatever their hosts; empty for as Naqel's settings say |
-| Remote traffic | For Naqel on a server or behind a VPN, whose addresses Real-Debrid refuses otherwise. It counts against the account's remote traffic. Real-Debrid checks no links for such an address, so *New* shows no names or sizes, and each file gets its name once it's fetched |
+| Remote traffic | For links to file hosts with Naqel on a server or behind a VPN, whose addresses Real-Debrid refuses otherwise; torrents went without it when tried. It counts against the account's remote traffic. Real-Debrid checks no links for such an address, so *New* shows no names or sizes, and each file gets its name once it's fetched |
 | Excluded domains | Links to these domains and their subdomains go through Real-Debrid only where you choose it, one per line, such as a cloud drive's you'd rather download from directly |
 
 *Check the account* says whose it is and until when it's premium. Links that need a password at their host aren't supported.
