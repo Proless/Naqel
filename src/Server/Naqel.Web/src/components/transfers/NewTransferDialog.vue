@@ -7,7 +7,7 @@ import { joinParts } from '../../i18n'
 import { translatePlugin } from '../../i18n/plugins'
 import type { NaqelErrorCode } from '../../api/client'
 import { parseLinks } from '../../lib/actions'
-import { writeModes, type WriteMode } from '../../lib/jobs'
+import { writeModes, type NewTransfer, type WriteMode } from '../../lib/jobs'
 import { placeOf } from '../../lib/destinations'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
@@ -17,7 +17,7 @@ import { useLinkResolvers } from '../../composables/useLinkResolvers'
 import { useSignIn } from '../../composables/useSignIn'
 import { useDesktop } from '../../stores/desktop'
 import { useResolvers } from '../../stores/resolvers'
-import { useTransfers, type Added, type NewTransfer } from '../../stores/transfers'
+import { useTransfers, type Added } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 import { useSettings } from '../../stores/settings'
@@ -135,7 +135,7 @@ watch([choices, known], () => {
 })
 // Each link's resolver looks at it as it's typed, and asks for its transfer with a form of its own, such as a video's
 // qualities; one it has nothing to say about, such as a file's, shows nothing
-const { shown: cards, look, offerOf, ask, askedOf, settingsOf, unchosen } = useLinkInspections(typedLinks, chosenResolver, typing, takersOf)
+const { shown: cards, look, offerOf, ask, transfersOf, unchosen } = useLinkInspections(typedLinks, chosenResolver, typing, takersOf)
 
 // A torrent file of this device, which a server can't read by itself, is kept with it, and goes on as a link
 const filePicker = ref<HTMLInputElement | null>(null)
@@ -257,7 +257,9 @@ function onDrop(event: DragEvent): void {
   }
 }
 
-const count = computed(() => (tab.value === 'links' ? parsed.value.links.length : picked.size))
+// A link is one transfer, or one for each of what it holds
+const downloads = computed(() => parsed.value.links.map((link) => ({ link, transfers: transfersOf(link) })))
+const count = computed(() => (tab.value === 'links' ? downloads.value.reduce((sum, { transfers }) => sum + transfers.length, 0) : picked.size))
 const action = computed(() => {
   // Nothing chosen yet still says what it will add, as one
   const adds = Math.max(1, count.value)
@@ -313,14 +315,22 @@ async function addLinks(): Promise<void> {
     return
   }
   const target = byRules.value ? undefined : destination.value
-  const links = parsed.value.links
+  const links = downloads.value
   const results = await send(
-    links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link), resolver: askedOf(link) })),
+    links.flatMap(({ transfers }) => transfers.map((transfer) => ({ ...transfer, destination: target }))),
     chosenResolver.value,
   )
   if (!results) return
-  problems.value = results.flatMap(({ error, code }, i) => (error ? [{ link: links[i]!, error, code }] : []))
-  const added = links.length - problems.value.length
+  const added = results.filter(({ error }) => !error).length
+  let next = 0
+  problems.value = links.flatMap(({ link, transfers }) => {
+    const failed = transfers.flatMap(({ reference }) => {
+      const { error, code } = results[next++]!
+      return error ? [{ link: reference, error, code }] : []
+    })
+    // Of a list none of whose transfers was added, the list itself stays
+    return failed.length > 0 && failed.length === transfers.length ? [{ ...failed[0]!, link }] : failed
+  })
   if (added > 0) {
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('transfers.adding.addedDownloads', { count: added }) })
   }

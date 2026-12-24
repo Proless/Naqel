@@ -622,3 +622,18 @@ Naqel.Plugins.IPluginRegistry.AddResolver(Naqel.Plugins.TransferResolver! resolv
 Naqel.Plugins.ILinkReader.ReadAsync(System.Uri! link, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<byte[]!>!
 Naqel.Plugins.JobToAdd.Resolver.init -> void
 Naqel.Plugins.JobToAdd.Resolver.get -> string?
+Naqel.ResolvedSource.Link.get -> System.Uri?
+Naqel.ResolvedSource.Link.init -> void
+Naqel.Plugins.JobToAdd.Folder.init -> void
+Naqel.Plugins.JobToAdd.Folder.get -> string!
+Naqel.Plugins.JobToAdd.Title.get -> string?
+Naqel.Plugins.JobToAdd.Title.init -> void
+Naqel.Plugins.JobInfo.Title.get -> string?
+Naqel.Plugins.ViewItem.Link.init -> void
+Naqel.Plugins.ViewItem.Folder.get -> string!
+Naqel.Plugins.ViewItem.Link.get -> System.Uri?
+Naqel.Plugins.ItemsBlock.ListSettings.init -> void
+Naqel.Plugins.ItemsBlock.ListSettings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.ItemsBlock.HasMore.get -> bool
+Naqel.Plugins.ItemsBlock.HasMore.init -> void
+Naqel.Plugins.ViewItem.Folder.init -> void

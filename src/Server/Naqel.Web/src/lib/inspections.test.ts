@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen } from './inspections'
+import { fieldsForEach, inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen, transfersForEach } from './inspections'
 import type { PluginView } from './views'
 import type { SettingDefinition } from './settings'
 
@@ -70,7 +70,7 @@ describe("the form for a link's transfer", () => {
 })
 
 describe("what's chosen of a link's items", () => {
-  const videos = { type: 'items' as const, key: 'videos', title: 'Videos', items: ['1', '2', '3'].map((id) => ({ id, title: id, facts: [], children: [], chosen: true })) }
+  const videos = { type: 'items' as const, key: 'videos', title: 'Videos', items: ['1', '2', '3'].map((id) => ({ id, title: id, facts: [], children: [], chosen: true, link: `https://example.test/${id}`, folder: 'A list' })), listSettings: ['playlist', 'first'], hasMore: false }
   const view: PluginView = { title: null, image: '', imageType: null, facts: [], blocks: [videos], refreshOn: [] }
 
   it('is sent with the fields, but not while all of them are', () => {
@@ -80,6 +80,19 @@ describe("what's chosen of a link's items", () => {
     chosen.videos = ['1', '3']
     expect(inspectionValues(drafts, view, chosen)).toEqual({ quality: 'best', videos: '1,3' })
     expect(itemsChoices(view, chosen)).toEqual({ videos: ['1', '3'] })
+  })
+
+  it("becomes a transfer for each, without what's about the list", () => {
+    const drafts = inspectionDrafts([quality(['best', 'audio']), setting('playlist', 'Boolean', { default: 'true' }), setting('first', 'Number', { default: '100' })], null)
+    drafts[0]!.value = 'audio'
+
+    expect(transfersForEach('ytdlp', drafts, videos, ['1', '3'])).toEqual([
+      { reference: 'https://example.test/1', title: '1', folder: 'A list', resolver: 'ytdlp', settings: { ytdlp: { quality: 'audio' } } },
+      { reference: 'https://example.test/3', title: '3', folder: 'A list', resolver: 'ytdlp', settings: { ytdlp: { quality: 'audio' } } },
+    ])
+    expect(transfersForEach('ytdlp', drafts.slice(1), videos, ['2'])[0]!.settings).toBeUndefined()
+    // What changes the list still can be chosen, such as the whole playlist
+    expect(fieldsForEach(drafts, { ...view, refreshOn: ['playlist'] }, videos).map((draft) => draft.definition.key)).toEqual(['quality', 'playlist'])
   })
 
   it('must be something', () => {

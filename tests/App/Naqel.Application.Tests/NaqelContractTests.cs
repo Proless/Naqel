@@ -287,6 +287,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(EngineFact.NumberOf("size", "Size", FactKind.Bytes, 3), Assert.Single(parts.Items[0].Facts));
         var second = Assert.Single(parts.Items[1].Children);
         Assert.Equal(("second", false, true), (second.Id, second.Chosen, parts.Items[0].Chosen));
+        // For a job for each: their links, where they belong, and what's about them all
+        Assert.Equal([(new Uri("idle:first"), "clip"), (new Uri("idle:second"), "clip/rest")], new[] { parts.Items[0], second }.Select(item => (item.Link!, item.Folder)));
+        Assert.Equal((true, "pace"), (parts.HasMore, Assert.Single(parts.ListSettings)));
         Assert.Equal(["pace"], found.View.RefreshOn);
 
         // Again, with what's chosen so far, by the engine chosen for a link that isn't its own
@@ -341,6 +344,44 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var gone = await naqel.Jobs.AddAsync(Choosing("0123456789ab"), Token);
         await Eventually.Async(() => naqel.Jobs.GetAsync(gone.Id, Token).Result.State == JobState.Failed, "the job failed");
         Assert.Equal(TransferErrorKind.NotFound, (await naqel.Jobs.GetAsync(gone.Id, Token)).Error!.Kind);
+    }
+
+    [Fact]
+    public async Task Each_of_what_a_link_holds_can_have_a_job_of_its_own_which_goes_where_one_for_all_puts_it()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var view = (await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("greeting:everyone")), Token)).View!;
+        var files = Assert.Single(Assert.Single(view.Blocks.OfType<ItemsBlock>()).Items).Children;
+
+        AddJobRequest[] Each(Uri? destination) => [.. files.Select(file => new AddJobRequest(file.Link!) { Destination = destination, Folder = file.Folder, Title = file.Title })];
+        async Task<JobInfo[]> DoneAsync(Uri? destination)
+        {
+            var added = await naqel.Jobs.AddManyAsync(Each(destination), Token);
+            Assert.All(added, result => Assert.Null(result.Error));
+            await Task.WhenAll(added.Select(result => CompletedAsync(naqel, result.Job!.Id)));
+            return await Task.WhenAll(added.Select(result => naqel.Jobs.GetAsync(result.Job!.Id, Token)));
+        }
+
+        // Called what the list calls them until they say themselves
+        var jobs = await DoneAsync(ToDownloads);
+        Assert.Equal([("greeting:bye", "good, bye.txt"), ("greeting:hello", "hello.txt")], jobs.Select(job => (job.Reference.OriginalString, job.Title!)));
+        Assert.All(jobs, job => Assert.Equal(new Uri("location://downloads/everyone/"), job.Destination));
+        Assert.Equal(["everyone/bye.txt", "everyone/hello.txt"], Saved());
+
+        // Also where the rules say, which are asked again once it's known what a job holds
+        await RulesAsync(naqel, new DestinationRule(ToDownloads) { Types = [FileType.Document], Folder = "{type}" });
+        jobs = await DoneAsync(destination: null);
+        Assert.All(jobs, job => Assert.Equal(new Uri("location://downloads/Documents/everyone/"), job.Destination));
+        Assert.Equal(["Documents/everyone/bye.txt", "Documents/everyone/hello.txt", "everyone/bye.txt", "everyone/hello.txt"], Saved());
+
+        // One without a title has none, and a folder can't lead out of the destination
+        Assert.Null((await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:x")) { Destination = ToDownloads, Title = "  " }, Token)).Title);
+        foreach (var folder in new[] { "../out", "/etc", "a\\b", "a//b" })
+        {
+            Assert.Equal("jobs.folder", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:x")) { Destination = ToDownloads, Folder = folder }, Token)));
+        }
     }
 
     [Fact]

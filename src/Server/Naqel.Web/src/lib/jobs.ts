@@ -20,6 +20,15 @@ export const writeModes: { value: WriteMode; readonly label: string; readonly de
   }),
 )
 
+/** A transfer's own settings for each resolver it may go to, by the resolver's name. */
+export type ResolverSettings = Record<string, Record<string, string>>
+
+/**
+ * A transfer to add: what it reads, where it goes, and the folder in there where it's one of several from a list, what it's
+ * called until its files say, its own settings, and its resolver where it's another than the others'.
+ */
+export type NewTransfer = { reference: string; destination?: string; folder?: string; title?: string; settings?: ResolverSettings; resolver?: string }
+
 /** Which transfers a list shows, by where they stand. */
 export type JobFilter = 'all' | 'active' | 'completed' | 'failed'
 

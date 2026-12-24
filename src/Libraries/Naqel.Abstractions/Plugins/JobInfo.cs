@@ -52,6 +52,12 @@ public sealed record JobInfo
     /// </summary>
     public IReadOnlyDictionary<string, string> Data { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>
+    /// What it's called until its files say, such as a video's title from the playlist it was added from, or <c>null</c>
+    /// where that wasn't known; kept in <see cref="Data"/> as <c>title</c>.
+    /// </summary>
+    public string? Title => Data.TryGetValue("title", out var title) ? title : null;
+
     /// <summary>When the job was added.</summary>
     public DateTimeOffset Added { get; init; }
 

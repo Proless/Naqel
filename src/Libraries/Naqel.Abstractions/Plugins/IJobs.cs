@@ -33,6 +33,15 @@ public sealed record JobToAdd(Uri Reference)
     /// say, or else the default location.</summary>
     public Uri? Destination { get; init; }
 
+    /// <summary>
+    /// The folder in the destination, the rules' too, to put it in, as a <see cref="RelativePath"/>, such as one of the name
+    /// of the list it's from, which keeps the list's jobs together; empty for none.
+    /// </summary>
+    public string Folder { get; init; } = "";
+
+    /// <summary>What it's called until its files say, such as an episode's title, or <c>null</c> (<see cref="JobInfo.Title"/>).</summary>
+    public string? Title { get; init; }
+
     /// <summary>Labels for the job.</summary>
     public IReadOnlyList<string> Labels { get; init; } = [];
 

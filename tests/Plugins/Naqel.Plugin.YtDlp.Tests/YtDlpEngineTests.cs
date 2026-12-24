@@ -1208,8 +1208,12 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Equal(("videos", "100"), (Field(found, "tabs").Default, Field(found, "first").Default));
         Assert.Contains(Fields(found), setting => setting is { Key: "since", Advanced: true });
         Assert.Contains("tabs", found.RefreshOn);
+        // Each can have a transfer of its own, without what's about the list, of which there may be more
+        var block = Assert.Single(found.Blocks.OfType<ItemsBlock>());
+        Assert.Equal((true, "playlist,tabs,first,leaveOut,since"), (block.HasMore, string.Join(',', block.ListSettings)));
+        Assert.Equal(("https://www.youtube.com/watch?v=v1", "Someone - Videos"), (block.Items[0].Link!.AbsoluteUri, block.Items[0].Folder));
         // One that hasn't begun, or is private, isn't chosen
-        var items = Assert.Single(found.Blocks.OfType<ItemsBlock>()).Items;
+        var items = block.Items;
         Assert.Equal((100, "2,3"), (items.Count, string.Join(',', items.Where(item => !item.Chosen).Select(item => item.Id))));
 
         await engine.InspectAsync(channel, new Dictionary<string, string> { ["tabs"] = "shorts" }, Token);
@@ -1265,6 +1269,58 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var none = await UntilAsync(manager, (await manager.AddAsync(list, Downloads, resolverSettings: Own(("since", "2099-01-01")), cancellationToken: Token)).Id, JobState.Failed);
         Assert.Equal(("messages.noneLeft", "No video is left of those chosen"), (none.Error!.Key, none.Error.Message));
         Assert.DoesNotContain("--preset-alias", _ytDlp.Downloads[1]);
+    }
+
+    [Fact]
+    public async Task A_playlists_videos_have_transfers_of_their_own_only_where_each_has_a_link_to_it()
+    {
+        // One on another site, one with what only yt-dlp reads in its link, and one that's described already, on the same page
+        _ytDlp.Listing = """
+            {"_type": "playlist", "title": "A/B: \"C\"?", "entries": [
+              {"_type": "url_transparent", "id": "75206121", "url": "https://soundcloud.com/someone/a-song"},
+              {"_type": "url", "title": "Two", "url": "https://example.test/2#__youtubedl_smuggle=%7B%7D"},
+              {"title": "Three", "id": "3", "webpage_url": "https://example.test/page", "url": "https://cdn.example.test/3.mp4"}]}
+            """;
+
+        var block = Assert.Single((await Engine().InspectAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), new Dictionary<string, string>(), Token))!.Blocks.OfType<ItemsBlock>());
+
+        Assert.Equal(["https://soundcloud.com/someone/a-song", null, null], block.Items.Select(item => item.Link?.AbsoluteUri));
+        // SoundCloud's list has no titles, but its links say more than an id
+        Assert.Equal(["a-song", "Two", "Three"], block.Items.Select(item => item.Title));
+        // Named as yt-dlp names the playlist's folder, with look-alikes of what a disk can't have
+        Assert.All(block.Items, item => Assert.Equal("A\u29F8B\uFF1A \uFF02C\uFF02\uFF1F", item.Folder));
+        Assert.False(block.HasMore);
+    }
+
+    [Theory]
+    // As the real yt-dlp names them
+    [InlineData("A/B: \"C\"? <d>|e* f\\g.", "A\u29F8B\uFF1A \uFF02C\uFF02\uFF1F \uFF1Cd\uFF1E\uFF5Ce\uFF0A f\u29F9g#")]
+    [InlineData("Ends with dots...", "Ends with dots..#")]
+    [InlineData("..", ".#")]
+    [InlineData("It's 100% & more", "It's 100% & more")]
+    [InlineData(null, "")]
+    public void A_playlists_folder_is_named_as_yt_dlp_names_it(string? title, string folder)
+    {
+        Assert.Equal(folder, VideoName.FolderOf(title));
+        Assert.True(RelativePath.IsValid(folder));
+    }
+
+    [Fact]
+    public async Task Many_transfers_from_YouTube_in_a_short_while_pause_as_a_playlist_does()
+    {
+        await using var manager = await ManagerAsync();
+        for (var i = 0; i <= YtDlpEngine.AskedAtOnce; i++)
+        {
+            await UntilAsync(manager, (await manager.AddAsync(Clip, Downloads, cancellationToken: Token)).Id, JobState.Completed);
+        }
+        Assert.Equal([false, false, false, false, false, true], _ytDlp.Downloads.Select(call => call.Contains("--preset-alias")));
+
+        // Those of a while ago don't count
+        var time = new ManualTime(DateTimeOffset.UnixEpoch);
+        var engine = Engine(time);
+        Assert.Equal([false, false, false, false, false, true, true], Enumerable.Range(0, YtDlpEngine.AskedAtOnce + 2).Select(_ => engine.IsOneOfMany()));
+        time.Now += TimeSpan.FromMinutes(11);
+        Assert.False(engine.IsOneOfMany());
     }
 
     // A quick list as YouTube's playlists and channels have it, its second not begun yet and its third private

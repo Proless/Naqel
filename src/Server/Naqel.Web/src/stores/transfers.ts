@@ -3,19 +3,13 @@ import { computed, shallowReactive, shallowRef } from 'vue'
 import { api, dataOf, serverMessage, type JobInfo, type NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, matches, type JobFilter, type WriteMode } from '../lib/jobs'
+import { activity, apply, counts, matches, type JobFilter, type NewTransfer, type WriteMode } from '../lib/jobs'
 
 /**
  * How transfers are added: what they do with a file that's there (the setting's unless given), the resolver chosen for
  * them (the first that takes each link unless given), and their labels.
  */
 export type AddOptions = { writeMode?: WriteMode; resolver?: string; labels?: string[] }
-
-/** A transfer's own settings for each resolver it may go to, by the resolver's name. */
-export type ResolverSettings = Record<string, Record<string, string>>
-
-/** A transfer to add: what it reads, where it goes, its own settings, and its resolver where it's another than the others'. */
-export type NewTransfer = { reference: string; destination?: string; settings?: ResolverSettings; resolver?: string }
 
 /** Nothing for a transfer that was added; otherwise why it wasn't, and the error's code, such as UnsupportedLink when no plugin handles it. */
 export type Added = { error?: string; code?: NaqelErrorCode }
@@ -52,9 +46,11 @@ export const useTransfers = defineStore('transfers', () => {
    * settings where it has any; says for each, in their order, whether it was added, or why not. Stopped by the signal before that step, it adds none.
    */
   async function addAll(transfers: NewTransfer[], { writeMode, resolver, labels }: AddOptions = {}, signal?: AbortSignal): Promise<Added[]> {
-    const body = transfers.map(({ reference, destination, settings, resolver: own }) => ({
+    const body = transfers.map(({ reference, destination, folder, title, settings, resolver: own }) => ({
       reference,
       destination,
+      folder,
+      title,
       writeMode,
       resolver: own ?? resolver,
       labels: labels?.length ? labels : undefined,

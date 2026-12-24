@@ -323,7 +323,8 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     // saved, a playlist's in a folder of its name (or its id); a video that isn't in one, at the top
     private async Task<IReadOnlyList<SavedFile>> DownloadAsync(DownloadChoices choices, CancellationToken cancellationToken)
     {
-        var playlist = PlaylistChoices.Of(_request.Reference, _request.Settings, Playlist, _engine.IsEasy);
+        var many = YouTube.Is(_request.Reference) && _engine.IsOneOfMany();
+        var playlist = PlaylistChoices.Of(_request.Reference, _request.Settings, Playlist, _engine.IsEasy, many);
         // The user's own options last, so they win
         IReadOnlyList<string> arguments = [.. playlist.Arguments, .. choices.Arguments];
         if (choices.Extra.LeftOut.Count > 0)

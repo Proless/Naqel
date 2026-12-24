@@ -172,6 +172,9 @@ public sealed class HostTests
     {
         var job = new JobInfo { Id = "1", Reference = new Uri("https://example.test/files/movie%20night.mkv"), Destination = new Uri("file:///downloads/"), Engine = "naqel" };
         Assert.Equal(("Transfer completed", "movie night.mkv"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Completed, Job = job }));
+        // One added from a list is called what the list calls it
+        var listed = job with { Reference = new Uri("https://example.test/watch?v=1"), Data = new Dictionary<string, string> { ["title"] = "Movie night" } };
+        Assert.Equal(("Transfer completed", "Movie night"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Completed, Job = listed }));
         var failed = job with { Error = new JobError(TransferErrorKind.Network, "The connection was reset", true) };
         Assert.Equal(("Transfer failed", "movie night.mkv: The connection was reset"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Failed, Job = failed }));
         var question = new InteractionInfo("q1", new InteractionRequest("questions.password", "This link needs a password", new PluginView()), DateTimeOffset.UnixEpoch);

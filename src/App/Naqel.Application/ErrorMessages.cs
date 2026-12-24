@@ -22,6 +22,7 @@ internal static partial class ErrorMessages
         ["jobs.locationsOnly"] = "This server saves only to its locations, not to {destination}",
         ["jobs.linkNotAbsolute"] = "Enter a full link, such as https://…",
         ["jobs.noDestination"] = "Choose a destination, or set a default location",
+        ["jobs.folder"] = "“{folder}” isn't a folder in the destination",
         ["jobs.writeMode"] = "When a file is there already, a transfer keeps both, replaces it or fails",
         ["jobs.noSuchResolver"] = "Resolver {resolver} isn't available",
         ["jobs.resolverDoesntTake"] = "{resolver} doesn't take {link}",

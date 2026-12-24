@@ -97,6 +97,9 @@ describe('formats', () => {
     expect(jobName(job('https://example.test/files/my%20file.zip'))).toBe('my file.zip')
     expect(jobName(job('location://downloads/movies/'))).toBe('movies')
     expect(jobName(job('https://example.test/'))).toBe('example.test')
+    // One added from a list is called what the list calls it, until its file says
+    expect(jobName({ ...job('https://www.youtube.com/watch?v=1'), title: 'Me at the zoo' })).toBe('Me at the zoo')
+    expect(jobName({ ...job('https://www.youtube.com/watch?v=1', ['Me at the zoo.webm']), title: 'Me at the zoo' })).toBe('Me at the zoo.webm')
   })
 
   it('says and colours states by what they mean', () => {

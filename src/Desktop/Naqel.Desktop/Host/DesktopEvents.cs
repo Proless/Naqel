@@ -58,9 +58,9 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     /// <summary>What the user is told of an event, if anything.</summary>
     public static (string Title, string Message)? NotificationOf(NaqelEvent @event) => @event switch
     {
-        JobChanged { Kind: JobEventKind.Completed } changed => (Localizer.Format("notifications.completed"), NameOf(changed.Job.Reference)),
+        JobChanged { Kind: JobEventKind.Completed } changed => (Localizer.Format("notifications.completed"), changed.Job.Title ?? NameOf(changed.Job.Reference)),
         JobChanged { Kind: JobEventKind.Failed } changed => (Localizer.Format("notifications.failed"),
-            Localizer.Format("notifications.failedWhy", ("name", NameOf(changed.Job.Reference)), ("problem", changed.Job.Error?.Message ?? ""))),
+            Localizer.Format("notifications.failedWhy", ("name", changed.Job.Title ?? NameOf(changed.Job.Reference)), ("problem", changed.Job.Error?.Message ?? ""))),
         InteractionAsked asked => (Localizer.Format("notifications.question"), asked.Interaction.Request.Title),
         _ => null
     };

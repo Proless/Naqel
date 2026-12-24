@@ -11,7 +11,8 @@ namespace Naqel.Application;
 /// </summary>
 internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
 {
-    public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) => Find(job.Reference, engine, job.Labels, content);
+    public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) =>
+        Find(job.Reference, engine, job.Labels, content) is { } destination ? In(destination, job.Data.GetValueOrDefault(JobData.Folder) ?? "") : null;
 
     /// <summary>
     /// Where the first rule for a job says it goes, or <c>null</c> where there's none; a rule for a type of file isn't for a
@@ -71,7 +72,7 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
         }
         return rule with
         {
-            Destination = In(rule.Destination, ""),
+            Destination = rule.Destination.AbsoluteUri.EndsWith('/') ? rule.Destination : new Uri(rule.Destination.AbsoluteUri + "/"),
             Folder = folder,
             Sites = [.. rule.Sites.Select(SiteOf).Distinct(StringComparer.Ordinal)],
             Types = [.. rule.Types.Distinct()],
@@ -101,9 +102,14 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
     private static bool IsIn(string host, string site) =>
         host.Equals(site, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + site, StringComparison.OrdinalIgnoreCase);
 
-    private static Uri In(Uri destination, string folder)
+    /// <summary>A folder in a destination, which is a folder itself then; the destination as it is for none.</summary>
+    internal static Uri In(Uri destination, string folder)
     {
+        if (folder.Length == 0)
+        {
+            return destination;
+        }
         var root = destination.AbsoluteUri.EndsWith('/') ? destination.AbsoluteUri : destination.AbsoluteUri + "/";
-        return new Uri(folder.Length == 0 ? root : root + string.Join('/', folder.Split('/').Select(Uri.EscapeDataString)) + "/");
+        return new Uri(root + string.Join('/', folder.Split('/').Select(Uri.EscapeDataString)) + "/");
     }
 }

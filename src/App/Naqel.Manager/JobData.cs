@@ -14,6 +14,15 @@ public static class JobData
     /// </summary>
     public const string ByRules = "byRules";
 
+    /// <summary>
+    /// The folder a job goes into in its destination, kept with one the rules place, for where they say then
+    /// (<see cref="IJobPlacement"/>).
+    /// </summary>
+    public const string Folder = "folder";
+
+    /// <summary>What a job is called until its files say (<see cref="Plugins.JobInfo.Title"/>).</summary>
+    public const string Title = "title";
+
     /// <summary>The ids of the jobs a finished job's files continued as, separated by commas, such as a torrent's.</summary>
     public const string ContinuedAs = "continuedAs";
 

@@ -43,7 +43,7 @@ public sealed class RealDebridDownloadTests
         run.Service.Files[Link] = ("film.mkv", Content(3_000));
         run.Service.Files["https://hoster.test/1"] = ("a.jpg", Content(100));
         run.Service.Files["https://hoster.test/2"] = ("a.jpg", Content(200));
-        run.Service.Folders[FolderLink] = ["https://hoster.test/1", "https://hoster.test/2", "https://hoster.test/gone.jpg.html"];
+        run.Service.Folders[FolderLink] = ["https://hoster.test/1", "https://hoster.test/2", "https://hoster.test/gone.jpg.html", "https://elsewhere.test/3"];
 
         var file = (await run.InspectAsync(Link))!;
         Assert.Equal("film.mkv", file.Title);
@@ -53,7 +53,10 @@ public sealed class RealDebridDownloadTests
         var folder = (await run.InspectAsync(FolderLink))!;
         Assert.Equal("Holiday photos", folder.Title);
         var files = Assert.Single(Assert.Single(folder.Blocks.OfType<ItemsBlock>()).Items).Children;
-        Assert.Equal([("a (1).jpg", 200d), ("a.jpg", 100d), ("gone.jpg", null)], files.Select(item => (item.Title, item.Facts.SingleOrDefault()?.Number)));
+        Assert.Equal([("3", null), ("a (1).jpg", 200d), ("a.jpg", 100d), ("gone.jpg", null)], files.Select(item => (item.Title, item.Facts.SingleOrDefault()?.Number)));
+        // Each by its own link too, but one Real-Debrid wouldn't take alone, into the folder's
+        Assert.Equal([null, "https://hoster.test/2", "https://hoster.test/1", "https://hoster.test/gone.jpg.html"], files.Select(item => item.Link?.AbsoluteUri));
+        Assert.All(files, item => Assert.Equal("Holiday photos", item.Folder));
 
         var gone = await Assert.ThrowsAnyAsync<TransferException>(() => run.InspectAsync("https://hoster.test/gone"));
         Assert.Equal((TransferErrorKind.NotFound, "The file isn't available at hoster.test anymore"), (gone.Kind, gone.Message));

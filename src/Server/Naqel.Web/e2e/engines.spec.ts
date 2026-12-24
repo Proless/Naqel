@@ -33,7 +33,7 @@ const pace = { key: 'pace', title: 'Pace', kind: 'Choice', choices: ['slow', 'fa
 const shownWhen = (...values: string[]) => ({ key: 'quality', values })
 const size = (number: number) => ({ key: 'size', title: 'Size', kind: 'Bytes', number })
 const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
-const item = (id: string, title: string, facts: object[], children: object[] = []) => ({ id, title, facts, children, chosen: true })
+const item = (id: string, title: string, facts: object[], children: object[] = [], link: string | null = null) => ({ id, title, facts, children, chosen: true, link, folder: link ? 'At the zoo' : '' })
 const duration = (number: number) => ({ key: 'duration', title: 'Duration', kind: 'Duration', number })
 const inspectVideo = (whole: boolean) => ({
   title: whole ? 'At the zoo' : 'Me at the zoo',
@@ -43,7 +43,7 @@ const inspectVideo = (whole: boolean) => ({
   blocks: [
     { type: 'fields', fields: fieldsOf(whole) },
     // The playlist's videos, to choose from
-    ...(whole ? [{ type: 'items', key: 'videos', title: 'Videos', items: [item('1', 'Me at the zoo', [duration(79)]), item('2', 'Back at the zoo', [duration(64)]), item('3', 'Elephants', [duration(30)])] }] : []),
+    ...(whole ? [{ type: 'items', key: 'videos', title: 'Videos', items: ['Me at the zoo', 'Back at the zoo', 'Elephants'].map((title, i) => item(`${i + 1}`, title, [duration(79 - i)], [], `https://www.youtube.com/watch?v=zoo${i + 1}`)), listSettings: ['playlist'], hasMore: true }] : []),
   ],
   refreshOn: ['playlist'],
 })
@@ -373,6 +373,48 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
     expect.objectContaining({ reference: album, settings: { bittorrent: { files: '2' } } }),
     expect.not.objectContaining({ settings: expect.anything() }),
   ])
+})
+
+test('a playlist becomes one transfer, or one for each of its videos, which go into the same folder and are called what it calls them', async ({ page }) => {
+  await page.route('**/api/v1/jobs/inspect', (route) => {
+    const { settings } = route.request().postDataJSON() as { settings: Record<string, string> }
+    return route.fulfill({ json: { resolver: 'ytdlp', view: inspectVideo(settings.playlist === 'true') } })
+  })
+  const link = 'https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL1'
+  await page.goto('/transfers')
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  await dialog.getByLabel('Links').fill(link)
+  const card = dialog.locator(`[data-link="${link}"]`)
+  // One video has nothing to choose between
+  await expect(card).toContainText('Me at the zoo')
+  const ways = card.getByTestId('add-as')
+  await expect(ways).toHaveCount(0)
+
+  await card.getByRole('switch', { name: 'Whole playlist' }).click()
+  await expect(ways.getByRole('tab', { name: 'One transfer' })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByRole('button', { name: 'Add download', exact: true })).toBeVisible()
+  await ways.getByRole('tab', { name: 'One for each' }).click()
+  await expect(ways).toContainText('Adds only the 3 listed.')
+  await card.getByRole('region', { name: 'Videos' }).getByRole('checkbox', { name: 'Back at the zoo' }).click()
+  await expect(dialog.getByRole('button', { name: 'Add 2 downloads' })).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/one-for-each.png` })
+
+  // None could be added: the playlist stays, with what was chosen
+  const refused = await takeAdded(page, { code: 'InvalidArgument', message: 'Not now' })
+  await dialog.getByRole('button', { name: 'Add 2 downloads' }).click()
+  await expect(dialog.getByRole('alert')).toContainText(`${link}: Not now`)
+  await expect(dialog.getByLabel('Links')).toHaveValue(link)
+  await expect(dialog.getByRole('button', { name: 'Add 2 downloads' })).toBeVisible()
+  expect(refused).toHaveLength(2)
+
+  await page.unroute('**/api/v1/jobs/batch')
+  const added = await takeAdded(page)
+  await dialog.getByRole('button', { name: 'Add 2 downloads' }).click()
+  await expect(dialog).toHaveCount(0)
+  const video = (id: string, title: string) => ({ reference: `https://www.youtube.com/watch?v=${id}`, title, folder: 'At the zoo', resolver: 'ytdlp', settings: { ytdlp: { quality: 'best', container: 'auto' } } })
+  expect(added).toEqual([expect.objectContaining(video('zoo1', 'Me at the zoo')), expect.objectContaining(video('zoo3', 'Elephants'))])
 })
 
 test('the resolver chosen in its segment looks at every link again, and is the one that gets them', async ({ page }) => {

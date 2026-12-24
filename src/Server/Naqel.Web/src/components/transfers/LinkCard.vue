@@ -4,8 +4,9 @@ import { useI18n } from 'vue-i18n'
 import type { InspectedLinkState } from '../../composables/useLinkInspections'
 import { provideFieldLayout, wideFields } from '../../lib/field-layout'
 import { factsLine } from '../../lib/facts'
+import { fieldsForEach } from '../../lib/inspections'
 import { shownDrafts, type SettingDraft } from '../../lib/settings'
-import { blocksOf } from '../../lib/views'
+import { blocksOf, leavesOf, separableItems } from '../../lib/views'
 import { useResolvers } from '../../stores/resolvers'
 import FieldGroup from '../common/FieldGroup.vue'
 import SettingField from '../settings/SettingField.vue'
@@ -16,7 +17,8 @@ import PluginBlocks from '../views/PluginBlocks.vue'
 // several resolvers take it, another can be chosen for it alone (choices, with the one it goes to now, resolver). One that may
 // be a web page none knows says so, with the resolver that can look for videos on it (offer), and one that
 // can't be read without an account has the sign-in to it beside why. What most leave as it is, such as a video's file name,
-// is behind More options, laid out as a dialog's fields, with what each does
+// is behind More options, laid out as a dialog's fields, with what each does. What holds several things, each with a link of
+// its own, such as a playlist, says whether it's added as one transfer or one for each
 const props = defineProps<{ state: InspectedLinkState; offer: string | null; signingIn: boolean; choices: string[]; resolver: string | null }>()
 const emit = defineEmits<{ look: []; ask: [resolver: string | null]; signIn: [service: string] }>()
 const resolvers = useResolvers()
@@ -31,7 +33,20 @@ const tried = computed(() => props.state.asked !== null && !props.choices.includ
 const items = computed(() => props.choices.map((name) => ({ label: resolvers.titleOf(name), value: name })))
 const image = computed(() => (view.value?.image && view.value.imageType ? `data:${view.value.imageType};base64,${String(view.value.image)}` : null))
 const facts = computed(() => factsLine(view.value?.facts, pluginId.value))
-const fields = computed(() => shownDrafts(props.state.drafts))
+const separable = computed(() => separableItems(view.value))
+const each = computed(() => (props.state.each ? separable.value : undefined))
+const fields = computed(() => {
+  const shown = shownDrafts(props.state.drafts)
+  return each.value ? fieldsForEach(shown, view.value, each.value) : shown
+})
+const ways = computed(() => [
+  { label: t('transfers.adding.asOne'), value: 'one' },
+  { label: t('transfers.adding.asEach'), value: 'each' },
+])
+const eachHelp = computed(() => {
+  const listed = each.value ? leavesOf(each.value.items).length : 0
+  return each.value?.hasMore ? t('transfers.adding.asEachListed', { count: listed }) : t('transfers.adding.asEachHelp')
+})
 const main = computed(() => fields.value.filter((draft) => !draft.definition.advanced))
 const advanced = computed(() => fields.value.filter((draft) => draft.definition.advanced))
 const wide = computed(() => wideFields(advanced.value.map((draft) => draft.definition)))
@@ -95,6 +110,11 @@ function chooseItems(key: string, chosen: string[]): void {
       </div>
       <div v-else-if="tried && view" class="link-card__offer">
         <AppButton kind="link" class="p-0" @click="emit('ask', null)">{{ t('transfers.adding.pageItself') }}</AppButton>
+      </div>
+      <div v-if="separable" class="link-card__ways" role="group" :aria-label="t('transfers.adding.addAs')" data-testid="add-as">
+        <span class="link-card__ways-label">{{ t('transfers.adding.addAs') }}</span>
+        <UTabs :model-value="each ? 'each' : 'one'" :items="ways" :content="false" size="xs" color="neutral" :aria-label="t('transfers.adding.addAs')" @update:model-value="(way) => (state.each = way === 'each')" />
+        <p v-if="each" class="link-card__facts" role="status">{{ eachHelp }}</p>
       </div>
       <PluginBlocks v-if="view || fields.length > 0" :blocks="blocksOf(view)" :plugin-id="pluginId" :chosen="state.chosen" @choose="chooseItems">
         <template #fields>
@@ -203,6 +223,16 @@ function chooseItems(key: string, chosen: string[]): void {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
+}
+.link-card__ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.link-card__ways-label {
+  font-weight: var(--weight-medium);
+  font-size: var(--text-sm);
 }
 .link-card__more {
   display: flex;

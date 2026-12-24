@@ -137,7 +137,8 @@ public sealed class JobManagerTests : IAsyncDisposable
         var engine = new FakeEngine();
         var torrents = TorrentEngine();
         var manager = await StartAsync(new JobManagerOptions { Engines = { torrents, engine }, Placement = new Rules("films") });
-        var placed = await manager.AddAsync(Link(1), new Uri("location://downloads/"), labels: ["linux"], data: PlacedByRules, cancellationToken: Token);
+        var placed = await manager.AddAsync(Link(1), new Uri("location://downloads/"), labels: ["linux"],
+            data: new Dictionary<string, string>(PlacedByRules) { [JobData.Folder] = "all", [JobData.Title] = "Film" }, cancellationToken: Token);
         await StateAsync(manager, placed.Id, JobState.Preparing);
 
         engine.Job(placed.Id).Complete("film.torrent");
@@ -145,6 +146,8 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         var next = manager.Jobs.Single(job => job.Engine == "torrents");
         Assert.Equal(["linux"], next.Labels);
+        // In the same folder of wherever that is; but it's called what it is itself
+        Assert.Equal(("all", null), (next.Data[JobData.Folder], next.Title));
         Assert.Equal(new Uri("location://downloads/films/"), await torrents.Host!.PlaceAsync(torrents.Jobs[0].Request, Film, Token));
     }
 

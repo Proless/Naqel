@@ -85,7 +85,7 @@ public static class Resolve
             switch (resolved)
             {
                 case ResolvedSource source:
-                    var final = source.Path == placed ? source : new ResolvedSource(source.Source, placed, source.Info) { NameIsPlaceholder = source.NameIsPlaceholder };
+                    var final = source.Path == placed ? source : new ResolvedSource(source.Source, placed, source.Info) { NameIsPlaceholder = source.NameIsPlaceholder, Link = source.Link };
                     if (context.Filter?.Invoke(final) != false)
                     {
                         yield return final;
