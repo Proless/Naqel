@@ -131,6 +131,22 @@ public sealed class DatabaseTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Jobs_added_together_are_kept_in_their_order_or_not_at_all()
+    {
+        var database = await OpenAsync();
+        // In no other order, such as the alphabet's
+        var ids = Enumerable.Range(0, 200).Select(n => $"{(n * 37) % 200}").ToList();
+        await database.Jobs.SaveAsync(new StoredJob(Job("first"), null), Token);
+        await database.Jobs.AddAsync([.. ids.Select(id => new StoredJob(Job(id), null))], Token);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => database.Jobs.AddAsync([new StoredJob(Job("new"), null), new StoredJob(Job("first"), null)], Token));
+
+        var jobs = await database.Jobs.LoadAsync(Token);
+        Assert.Equal(["first", .. ids], jobs.Select(job => job.Job.Id));
+        AssertSame(Job(ids[0]), jobs[1].Job);
+    }
+
+    [Fact]
     public async Task Engine_state_is_kept_by_job_and_key_and_goes_with_its_job()
     {
         var database = await OpenAsync();

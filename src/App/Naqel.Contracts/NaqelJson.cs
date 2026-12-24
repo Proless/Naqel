@@ -25,11 +25,16 @@ public static class NaqelJson
     }
 
     // A link made from a local path, such as new Uri("/home/me/a.txt"), is a file: link, but System.Text.Json writes the
-    // path it was made from, which reads back as a relative link on Linux; an absolute link is written as one
+    // path it was made from, which reads back as a relative link on Linux; an absolute link is written as one. Text that
+    // can't be a link at all, such as https://a*b/, is read as a relative one, which whatever needs a link refuses, so
+    // one among many keeps none of the others from being read
     private sealed class UriConverter : JsonConverter<Uri>
     {
-        public override Uri Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-            new(reader.GetString()!, UriKind.RelativeOrAbsolute);
+        public override Uri Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var text = reader.GetString()!;
+            return Uri.TryCreate(text, UriKind.RelativeOrAbsolute, out var link) ? link : new Uri(Uri.EscapeDataString(text), UriKind.Relative);
+        }
 
         public override void Write(Utf8JsonWriter writer, Uri value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value.IsAbsoluteUri ? value.AbsoluteUri : value.OriginalString);

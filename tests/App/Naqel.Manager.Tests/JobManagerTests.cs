@@ -1074,6 +1074,78 @@ public sealed class JobManagerTests : IAsyncDisposable
         await StateAsync(manager, job.Id, JobState.Completed);
     }
 
+    #region Adding many at once
+
+    [Fact]
+    public async Task Jobs_added_together_wait_in_their_order_and_start_as_the_queue_lets_them()
+    {
+        var engine = new FakeEngine();
+        var options = Options(engine);
+        options.MaxActiveJobs = 2;
+        var manager = await StartAsync(options);
+
+        var added = await manager.AddManyAsync([.. Enumerable.Range(1, 5).Select(n => manager.Prepare(Link(n), Destination, labels: ["many"]))], Token);
+
+        Assert.Equal(Enumerable.Range(1, 5).Select(Link), added.Select(job => job.Reference));
+        Assert.All(added, job => Assert.Equal(JobState.Queued, job.State));
+        Assert.Equal(added.Select(job => job.Id), manager.Jobs.Select(job => job.Id));
+        await EventuallyAsync(() => engine.Jobs.Count == 2, "the first two started");
+        Assert.Equal([Link(1), Link(2)], engine.Jobs.Select(job => job.Request.Reference));
+    }
+
+    [Fact]
+    public async Task Adding_many_doesnt_wait_for_an_engine_that_takes_its_time_to_start_them()
+    {
+        var gate = new TaskCompletionSource();
+        var engine = new FakeEngine { AddGate = gate.Task };
+        var manager = await StartAsync(Options(engine));
+
+        var added = await manager.AddManyAsync([manager.Prepare(Link(1), Destination), manager.Prepare(Link(2), Destination)], Token).WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        Assert.Empty(engine.Jobs);
+        gate.SetResult();
+        await StateAsync(manager, added[1].Id, JobState.Preparing);
+    }
+
+    [Fact]
+    public async Task Adding_many_cancelled_while_the_manager_is_busy_adds_none()
+    {
+        var gate = new TaskCompletionSource();
+        var engine = new FakeEngine { AddGate = gate.Task };
+        var manager = await StartAsync(Options(engine));
+        var busy = manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var adding = manager.AddManyAsync([manager.Prepare(Link(2), Destination), manager.Prepare(Link(3), Destination)], cancel.Token);
+        Assert.False(adding.IsCompleted);
+
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => adding);
+
+        gate.SetResult();
+        await busy;
+        // One added after them shows that nothing of them comes later
+        await manager.AddAsync(Link(4), Destination, cancellationToken: Token);
+        Assert.Equal([Link(1), Link(4)], manager.Jobs.Select(job => job.Reference));
+    }
+
+    [Fact]
+    public async Task Jobs_that_cant_be_kept_arent_added()
+    {
+        var store = new FlakyStore();
+        var options = Options(new FakeEngine());
+        options.Store = store;
+        var manager = await StartAsync(options);
+
+        store.FailNextSave = true;
+        await Assert.ThrowsAsync<IOException>(() => manager.AddManyAsync([manager.Prepare(Link(1), Destination), manager.Prepare(Link(2), Destination)], Token));
+        store.FailNextSave = true;
+        await Assert.ThrowsAsync<IOException>(() => manager.AddAsync(Link(3), Destination, cancellationToken: Token));
+
+        Assert.Empty(manager.Jobs);
+    }
+
+    #endregion
+
     /// <summary>
     /// A store that fails one save when asked to, like a disk that's briefly full.
     /// </summary>
@@ -1085,14 +1157,25 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         public Task<IReadOnlyList<StoredJob>> LoadAsync(CancellationToken cancellationToken) => _inner.LoadAsync(cancellationToken);
 
+        public Task AddAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken)
+        {
+            FailIfAsked();
+            return _inner.AddAsync(jobs, cancellationToken);
+        }
+
         public Task SaveAsync(StoredJob job, CancellationToken cancellationToken)
+        {
+            FailIfAsked();
+            return _inner.SaveAsync(job, cancellationToken);
+        }
+
+        private void FailIfAsked()
         {
             if (FailNextSave)
             {
                 FailNextSave = false;
                 throw new IOException("The disk is full");
             }
-            return _inner.SaveAsync(job, cancellationToken);
         }
 
         public Task DeleteAsync(string jobId, CancellationToken cancellationToken) => _inner.DeleteAsync(jobId, cancellationToken);

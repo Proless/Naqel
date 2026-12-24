@@ -98,7 +98,7 @@ public sealed class JobManager : IAsyncDisposable
         _maxActiveJobs = options.MaxActiveJobs;
         _maxActiveJobsPerHost = options.MaxActiveJobsPerHost;
         _interactions = new Interactions(options.TimeProvider, jobId => _reports.Writer.TryWrite(new AttentionChange(jobId)));
-        _waits = _time.CreateTimer(_ => _reports.Writer.TryWrite(new WaitOver()), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _waits = _time.CreateTimer(_ => _reports.Writer.TryWrite(new QueueChanged()), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _accounts = new Accounts(options.Secrets, _interactions);
         foreach (var provider in options.AccountProviders)
         {
@@ -234,7 +234,78 @@ public sealed class JobManager : IAsyncDisposable
     public async Task<JobInfo> AddAsync(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, string? engine = null,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? engineSettings = null, IReadOnlyDictionary<string, string>? data = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        await AddAsync(Prepare(reference, destination, labels, limits, writeMode, engine, engineSettings, data), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Adds a job that was checked, and starts it if it may start.
+    /// </summary>
+    /// <returns>The job, as it was added</returns>
+    public async Task<JobInfo> AddAsync(PreparedJob job, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var added = await AddToQueueAsync([job]).ConfigureAwait(false);
+            await ScheduleAsync().ConfigureAwait(false);
+            return added[0].Info;
+        }
+        finally
+        {
+            Publish();
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Adds several jobs in one step: cancelled before it, none of them, and otherwise all. It doesn't wait for those that
+    /// may start to do so, which can take an engine a while, such as to fetch a torrent.
+    /// </summary>
+    /// <returns>The jobs, in their order, all waiting in the queue</returns>
+    public async Task<IReadOnlyList<JobInfo>> AddManyAsync(IReadOnlyCollection<PreparedJob> jobs, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        if (jobs.Count == 0)
+        {
+            return [];
+        }
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var added = await AddToQueueAsync(jobs).ConfigureAwait(false);
+            _reports.Writer.TryWrite(new QueueChanged());
+            return [.. added.Select(job => job.Info)];
+        }
+        finally
+        {
+            Publish();
+            _lock.Release();
+        }
+    }
+
+    // Once they're kept they're added, so from here on nobody but Naqel's end stops it
+    private async Task<IReadOnlyList<ManagedJob>> AddToQueueAsync(IReadOnlyCollection<PreparedJob> jobs)
+    {
+        ThrowIfNotRunning();
+        var now = Now;
+        var added = jobs.Select(job => new ManagedJob(job.Info with { Added = now }, job.Engine, engineJobId: null)).ToList();
+        await _store.AddAsync([.. added.Select(job => job.Stored)], _shutdown.Token).ConfigureAwait(false);
+        foreach (var job in added)
+        {
+            _jobs.Add(job);
+            TrackPlacement(job);
+            Emit(JobEventKind.Added, job, previous: null);
+        }
+        return added;
+    }
+
+    /// <summary>
+    /// Checks a job as adding it does, with the same parameters and exceptions, without adding it yet.
+    /// </summary>
+    public PreparedJob Prepare(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
+        WriteMode writeMode = WriteMode.KeepBoth, string? engine = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? engineSettings = null, IReadOnlyDictionary<string, string>? data = null)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(destination);
@@ -244,7 +315,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             throw new ArgumentException(problem, nameof(engineSettings));
         }
-        return await AddAsync(runner, reference, destination, cancellationToken, labels, limits, writeMode, settings, data).ConfigureAwait(false);
+        return Prepare(runner, reference, destination, labels, limits, writeMode, settings, data);
     }
 
     /// <summary>
@@ -291,46 +362,26 @@ public sealed class JobManager : IAsyncDisposable
         return null;
     }
 
-    // Adds a job for one engine, such as the one a finished file is handed over to (HandOver)
-    internal async Task<JobInfo> AddAsync(ITransferEngine engine, Uri reference, Uri destination, CancellationToken cancellationToken,
-        IEnumerable<string>? labels = null, JobLimits? limits = null, WriteMode writeMode = WriteMode.KeepBoth,
-        IReadOnlyDictionary<string, string>? settings = null, IReadOnlyDictionary<string, string>? data = null)
+    // A job for one engine, such as the one a finished file is handed over to (HandOver)
+    internal static PreparedJob Prepare(ITransferEngine engine, Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
+        WriteMode writeMode = WriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, IReadOnlyDictionary<string, string>? data = null)
     {
         if (engine.CannotSaveTo(destination) is { } why)
         {
             throw new ArgumentException(why, nameof(destination));
         }
-
-        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        return new PreparedJob(new JobInfo
         {
-            ThrowIfNotRunning();
-            var info = new JobInfo
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                Reference = reference,
-                Destination = destination,
-                Engine = engine.Name,
-                Limits = limits ?? JobLimits.None,
-                WriteMode = writeMode,
-                Settings = new Dictionary<string, string>(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal),
-                Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal),
-                Data = new Dictionary<string, string>(data ?? new Dictionary<string, string>(), StringComparer.Ordinal),
-                Added = Now
-            };
-            var job = new ManagedJob(info, engine, engineJobId: null);
-            _jobs.Add(job);
-            TrackPlacement(job);
-            await SaveAsync(job).ConfigureAwait(false);
-            Emit(JobEventKind.Added, job, previous: null);
-            await ScheduleAsync().ConfigureAwait(false);
-            return job.Info;
-        }
-        finally
-        {
-            Publish();
-            _lock.Release();
-        }
+            Id = Guid.NewGuid().ToString("N"),
+            Reference = reference,
+            Destination = destination,
+            Engine = engine.Name,
+            Limits = limits ?? JobLimits.None,
+            WriteMode = writeMode,
+            Settings = new Dictionary<string, string>(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal),
+            Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal),
+            Data = new Dictionary<string, string>(data ?? new Dictionary<string, string>(), StringComparer.Ordinal)
+        }, engine);
     }
 
     /// <summary>
@@ -1104,7 +1155,7 @@ public sealed class JobManager : IAsyncDisposable
                 await _lock.WaitAsync(_shutdown.Token).ConfigureAwait(false);
                 try
                 {
-                    if (message is WaitOver)
+                    if (message is QueueChanged)
                     {
                         await ScheduleAsync().ConfigureAwait(false);
                         continue;

@@ -57,6 +57,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds several jobs in one step, saying for each whether it was added, or why not; a request that ends before that step adds none. */
+        post: operations["AddJobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/inspect": {
         parameters: {
             query?: never;
@@ -943,6 +960,11 @@ export interface components {
                 };
             };
         };
+        /** @description What became of one of several jobs added together. */
+        AddJobResult: {
+            job: null | components["schemas"]["JobInfo"];
+            error: null | components["schemas"]["NaqelError"];
+        };
         /** @description A storage location to add. */
         AddLocationRequest: {
             /** @description Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit */
@@ -1457,6 +1479,26 @@ export interface components {
             /** @description Where it goes, its name with it, such as `films/2026` */
             to: string;
         };
+        /** @description Why one part of an operation couldn't be done, where the others could: a NaqelException as data. */
+        NaqelError: {
+            /** @description Why it failed */
+            code: components["schemas"]["NaqelErrorCode"];
+            /** @description What went wrong, in English */
+            message: string;
+            /** @description The message's key in the UI's catalogs, as in string? NaqelException.Key. */
+            key?: null | string;
+            /** @description The values the message names, by their names in the message. */
+            arguments?: {
+                [key: string]: string;
+            };
+            /** @description The service to sign in to, as in string? NaqelException.Service. */
+            service?: null | string;
+        };
+        /**
+         * @description Why an operation failed.
+         * @enum {unknown}
+         */
+        NaqelErrorCode: "Failed" | "NotFound" | "AlreadyExists" | "InvalidArgument" | "InvalidState" | "NotSupported" | "UnsupportedLink" | "SignInNeeded" | "FellBehind" | "Unauthorized";
         /** @description Which Naqel this is. */
         NaqelInfo: {
             /** @description Naqel's version */
@@ -2310,6 +2352,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AddJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddJobRequest"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddJobResult"][];
+                };
             };
         };
     };

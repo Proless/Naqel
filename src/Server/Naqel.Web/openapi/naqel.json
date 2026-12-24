@@ -141,6 +141,43 @@
         }
       }
     },
+    "/api/v1/jobs/batch": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Adds several jobs in one step, saying for each whether it was added, or why not; a request that ends before that step adds none.",
+        "operationId": "AddJobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AddJobRequest"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AddJobResult"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/inspect": {
       "post": {
         "tags": [
@@ -1978,6 +2015,38 @@
         },
         "description": "A job to add."
       },
+      "AddJobResult": {
+        "required": [
+          "job",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "job": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The job, as it was added, or `null` when it wasn't",
+                "$ref": "#/components/schemas/JobInfo"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it wasn't added, or `null` when it was",
+                "$ref": "#/components/schemas/NaqelError"
+              }
+            ]
+          }
+        },
+        "description": "What became of one of several jobs added together."
+      },
       "AddLocationRequest": {
         "required": [
           "name",
@@ -2961,6 +3030,60 @@
           }
         },
         "description": "A file or folder to move or rename within its location."
+      },
+      "NaqelError": {
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "Why it failed",
+            "$ref": "#/components/schemas/NaqelErrorCode"
+          },
+          "message": {
+            "type": "string",
+            "description": "What went wrong, in English"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The message's key in the UI's catalogs, as in string? NaqelException.Key."
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The values the message names, by their names in the message."
+          },
+          "service": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The service to sign in to, as in string? NaqelException.Service."
+          }
+        },
+        "description": "Why one part of an operation couldn't be done, where the others could: a NaqelException as data."
+      },
+      "NaqelErrorCode": {
+        "enum": [
+          "Failed",
+          "NotFound",
+          "AlreadyExists",
+          "InvalidArgument",
+          "InvalidState",
+          "NotSupported",
+          "UnsupportedLink",
+          "SignInNeeded",
+          "FellBehind",
+          "Unauthorized"
+        ],
+        "description": "Why an operation failed."
       },
       "NaqelInfo": {
         "required": [

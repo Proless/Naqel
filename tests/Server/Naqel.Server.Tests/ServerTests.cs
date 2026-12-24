@@ -174,6 +174,29 @@ public sealed class ServerTests : IAsyncLifetime
             api.PutAsync(new Uri("jobs/any/limits", UriKind.Relative), new StringContent("""{"maxConnections":0}""", System.Text.Encoding.UTF8, "application/json"), Token));
     }
 
+    [Fact]
+    public async Task One_link_that_cant_be_read_keeps_none_of_the_others_from_being_added()
+    {
+        var api = Start();
+        using var location = await api.PostAsync("locations", new AddLocationRequest("downloads", NaqelApp.FolderKind) { Settings = new Dictionary<string, string> { ["path"] = Folder("downloads") } });
+        location.EnsureSuccessStatusCode();
+
+        // As a browser sends what was pasted, a host no link can have among them
+        using var response = await api.PostAsync(new Uri("jobs/batch", UriKind.Relative), new StringContent("""
+            [
+                { "reference": "https://ex*mple.com/a.iso", "destination": "location://downloads/" },
+                { "reference": "location://downloads/a.txt", "destination": "location://downloads/" }
+            ]
+            """, System.Text.Encoding.UTF8, "application/json"), Token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var results = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
+        Assert.Equal("jobs.linkNotAbsolute", results[0].GetProperty("error").GetProperty("key").GetString());
+        Assert.Equal(JsonValueKind.Null, results[0].GetProperty("job").ValueKind);
+        Assert.Equal(JsonValueKind.Null, results[1].GetProperty("error").ValueKind);
+        Assert.Equal("location://downloads/a.txt", results[1].GetProperty("job").GetProperty("reference").GetString());
+    }
+
     private static async Task AssertProblemAsync(HttpStatusCode status, NaqelErrorCode code, Task<HttpResponseMessage> request)
     {
         using var response = await request;
@@ -301,7 +324,7 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal("Naqel", document.GetProperty("info").GetProperty("title").GetString());
         string[] expected =
         [
-            "GetInfo", "ListJobs", "GetJob", "GetJobView", "AddJob", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels",
+            "GetInfo", "ListJobs", "GetJob", "GetJobView", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels",
             "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationSpace", "RemoveLocation", "BrowseLocation",
             "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListInteractions", "AnswerInteraction",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",

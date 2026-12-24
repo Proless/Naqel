@@ -20,6 +20,17 @@ public sealed class MemoryJobStore : IJobStore
     }
 
     /// <inheritdoc />
+    public Task AddAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        lock (_lock)
+        {
+            _jobs.AddRange(jobs);
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task SaveAsync(StoredJob job, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);

@@ -45,3 +45,14 @@ export const galleryJobs = (now = Date.now()) => [
   }),
   job('g9', 'Transferring', 'https://archive.example.org/a-very-long-name-for-a-backup-of-the-whole-photo-library-2019-to-2026-part2.zip', 'a-very-long-name-for-a-backup-of-the-whole-photo-library-2019-to-2026-part2.zip', 3e9, 4e9, 30e6),
 ]
+
+/** Takes what New adds in the server's place, saying of each that it was added, or `error`; what was sent goes in the list it answers. */
+export async function takeAdded<T = unknown>(page: import('@playwright/test').Page, error: { code: string; message: string } | null = null): Promise<T[]> {
+  const taken: T[] = []
+  await page.route('**/api/v1/jobs/batch', (route) => {
+    const sent = route.request().postDataJSON() as T[]
+    taken.push(...sent)
+    return route.fulfill({ json: sent.map(() => ({ job: null, error })) })
+  })
+  return taken
+}

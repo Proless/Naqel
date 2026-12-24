@@ -56,6 +56,50 @@ test('New adds links to a location, and keeps those it could not add with why', 
   await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
 })
 
+test('New adds many links in one step, and closed before that, in any way, adds none', async ({ page, request }) => {
+  const links = Array.from({ length: 60 }, (_, n) => `http://127.0.0.1:9/file-${n}.iso`)
+  const added = async () => ((await (await request.get('/api/v1/jobs')).json()) as { reference: string }[]).map((job) => job.reference)
+  // On their way until let go, as on a slow line
+  let requests = 0
+  let letGo = () => {}
+  const going = new Promise<void>((resolve) => (letGo = resolve))
+  await page.route('**/api/v1/jobs/batch', async (route) => {
+    requests++
+    await going
+    await route.continue().catch(() => undefined)
+  })
+  await page.goto('/transfers')
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  const send = async () => {
+    await page.getByRole('button', { name: /^New\b/ }).click()
+    await dialog.getByLabel('Links').fill(links.join('\n'))
+    await dialog.getByRole('combobox', { name: 'Save to' }).click()
+    await page.getByRole('option', { name: /e2e-out/ }).click()
+    await dialog.getByRole('button', { name: 'Add 60 downloads' }).click()
+  }
+
+  const ways = [
+    () => dialog.getByRole('button', { name: 'Cancel' }).click(),
+    () => page.keyboard.press('Escape'),
+    () => dialog.getByRole('button', { name: 'Close' }).click(),
+  ]
+  for (const [i, close] of ways.entries()) {
+    await send()
+    await expect.poll(() => requests).toBe(i + 1)
+    await close()
+    await expect(dialog).toHaveCount(0)
+  }
+  letGo()
+  await page.unrouteAll({ behavior: 'wait' })
+  expect(await added()).toEqual([])
+
+  // Opened again, it adds them all, in their order
+  await send()
+  await expect(page.getByText('Added 60 downloads', { exact: true })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  expect(await added()).toEqual(links)
+})
+
 test('New saves into a folder of a location, typed, found or a new one, and offers it again', async ({ page, request }) => {
   const destinations = async () => ((await (await request.get('/api/v1/jobs')).json()) as { destination: string }[]).map((job) => job.destination)
   await page.goto('/transfers')

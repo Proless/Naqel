@@ -133,6 +133,33 @@ public sealed class ContractJsonTests
     }
 
     [Fact]
+    public void What_became_of_jobs_added_together_comes_back_whole()
+    {
+        var error = new NaqelException(NaqelErrorCode.SignInNeeded, "Sign in first") { Key = "jobs.key", Arguments = new Dictionary<string, string> { ["name"] = "a" }, Service = "video" };
+
+        var results = RoundTrip<IReadOnlyList<AddJobResult>>([new AddJobResult(Job, null), new AddJobResult(null, NaqelError.Of(error))]);
+
+        Assert.Equal(Job.Id, results[0].Job!.Id);
+        Assert.Null(results[0].Error);
+        Assert.Null(results[1].Job);
+        var back = results[1].Error!;
+        Assert.Equal((NaqelErrorCode.SignInNeeded, "Sign in first", "jobs.key", "a", "video"), (back.Code, back.Message, back.Key, back.Arguments["name"], back.Service));
+    }
+
+    [Theory]
+    [InlineData("https://ex*mple.com/a b?c=1#d")]
+    [InlineData("http://a..b/x")]
+    [InlineData("a.iso")]
+    [InlineData("")]
+    public void Text_that_isnt_a_link_is_read_as_one_that_isnt_absolute(string text)
+    {
+        var link = JsonSerializer.Deserialize<AddJobRequest>(JsonSerializer.Serialize(new { reference = text }), NaqelJson.Options)!.Reference;
+
+        Assert.False(link.IsAbsoluteUri);
+        Assert.Equal(link, RoundTrip(link));
+    }
+
+    [Fact]
     public void Enums_are_written_by_name_and_names_in_camel_case()
     {
         var json = JsonSerializer.Serialize(new AddJobRequest(new Uri("https://example.com/a.iso")) { WriteMode = WriteMode.KeepBoth }, NaqelJson.Options);

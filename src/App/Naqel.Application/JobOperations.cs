@@ -40,7 +40,32 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         }
     }
 
-    private Task<JobInfo> AddAsync(AddJobRequest request, string? addedBy, CancellationToken cancellationToken) => Errors.Guard(async () =>
+    private Task<JobInfo> AddAsync(AddJobRequest request, string? addedBy, CancellationToken cancellationToken) =>
+        Errors.Guard(() => app.Manager.AddAsync(Prepare(request, addedBy), cancellationToken));
+
+    public async Task<IReadOnlyList<AddJobResult>> AddManyAsync(IReadOnlyList<AddJobRequest> requests, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requests);
+        var errors = new NaqelError?[requests.Count];
+        var prepared = new List<PreparedJob>(requests.Count);
+        for (var i = 0; i < requests.Count; i++)
+        {
+            var request = requests[i];
+            try
+            {
+                prepared.Add(Errors.Guard(() => Prepare(request, addedBy: null)));
+            }
+            catch (NaqelException ex)
+            {
+                errors[i] = NaqelError.Of(ex);
+            }
+        }
+        var added = new Queue<JobInfo>(await Errors.Guard(() => app.Manager.AddManyAsync(prepared, cancellationToken)).ConfigureAwait(false));
+        return [.. errors.Select(error => error == null ? new AddJobResult(added.Dequeue(), null) : new AddJobResult(null, error))];
+    }
+
+    // What the request asks for, checked, for the manager to add
+    private PreparedJob Prepare(AddJobRequest request, string? addedBy)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Reference is not { IsAbsoluteUri: true })
@@ -82,9 +107,8 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             data[JobData.ByRules] = "true";
         }
-        return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, writeMode, engine.Name, request.Settings, data, cancellationToken)
-            .ConfigureAwait(false);
-    });
+        return app.Manager.Prepare(request.Reference, destination, request.Labels, limits, writeMode, engine.Name, request.Settings, data);
+    }
 
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {

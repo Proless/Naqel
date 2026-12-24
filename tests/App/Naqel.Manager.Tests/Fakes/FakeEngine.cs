@@ -26,6 +26,9 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
     /// <summary>Makes AddAsync fail with this, if set.</summary>
     public Exception? AddFailure { get; set; }
 
+    /// <summary>What AddAsync waits for, if set, like an engine that fetches a torrent first.</summary>
+    public Task? AddGate { get; set; }
+
     /// <summary>Makes AttachAsync forget every job, like an engine that lost its state.</summary>
     public bool ForgetJobs { get; set; }
 
@@ -66,8 +69,12 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
         return Task.CompletedTask;
     }
 
-    public Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken)
+    public async Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken)
     {
+        if (AddGate != null)
+        {
+            await AddGate;
+        }
         if (AddFailure != null)
         {
             throw AddFailure;
@@ -78,7 +85,7 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
             _jobs.Add(job);
         }
         job.Report(new JobSnapshot { State = JobState.Preparing });
-        return Task.FromResult<IEngineJob>(job);
+        return job;
     }
 
     public Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)

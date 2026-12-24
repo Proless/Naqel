@@ -28,6 +28,13 @@ public interface IJobOperations
     Task<JobInfo> AddAsync(AddJobRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Adds several jobs in one step, such as for every link pasted. Each is checked by itself: one that can't be added
+    /// keeps none of the others from it. Cancelled before that step, it adds none.
+    /// </summary>
+    /// <returns>For each request, in their order, the job as it was added, still waiting in the queue, or why it wasn't</returns>
+    Task<IReadOnlyList<AddJobResult>> AddManyAsync(IReadOnlyList<AddJobRequest> requests, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it
     /// has, without adding a job.
     /// </summary>
@@ -70,6 +77,13 @@ public interface IJobOperations
     /// </summary>
     Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// What became of one of several jobs added together.
+/// </summary>
+/// <param name="Job">The job, as it was added, or <c>null</c> when it wasn't</param>
+/// <param name="Error">Why it wasn't added, or <c>null</c> when it was</param>
+public sealed record AddJobResult(JobInfo? Job, NaqelError? Error);
 
 /// <summary>
 /// A link to look at before a job is added for it.

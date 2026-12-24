@@ -53,6 +53,32 @@ public sealed class NaqelException : Exception
 }
 
 /// <summary>
+/// Why one part of an operation couldn't be done, where the others could: a <see cref="NaqelException"/> as data.
+/// </summary>
+/// <param name="Code">Why it failed</param>
+/// <param name="Message">What went wrong, in English</param>
+public sealed record NaqelError(NaqelErrorCode Code, string Message)
+{
+    /// <summary>The message's key in the UI's catalogs, as in <see cref="NaqelException.Key"/>.</summary>
+    public string? Key { get; init; }
+
+    /// <summary>The values the message names, by their names in the message.</summary>
+    public IReadOnlyDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The service to sign in to, as in <see cref="NaqelException.Service"/>.</summary>
+    public string? Service { get; init; }
+
+    /// <summary>
+    /// What <paramref name="exception"/> says.
+    /// </summary>
+    public static NaqelError Of(NaqelException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return new NaqelError(exception.Code, exception.Message) { Key = exception.Key, Arguments = exception.Arguments, Service = exception.Service };
+    }
+}
+
+/// <summary>
 /// Why an operation failed.
 /// </summary>
 public enum NaqelErrorCode

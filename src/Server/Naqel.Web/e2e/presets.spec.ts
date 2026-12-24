@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { takeAdded } from './jobs'
 import { screenshots, servers, settled } from './servers'
 
 // yt-dlp's presets: the user's own, set up with the plugin's list in the image, and what New makes of them, whose looks
@@ -90,12 +91,7 @@ test('New starts from a preset, and sends it with what was changed after', async
       },
     })
   })
-  const posted: { settings: unknown }[] = []
-  await page.route('**/api/v1/jobs', (route) => {
-    if (route.request().method() !== 'POST') return route.fulfill({ json: [] })
-    posted.push(route.request().postDataJSON())
-    return route.fulfill({ status: 422, json: { code: 'Failed', detail: 'Only a test' } })
-  })
+  const posted = await takeAdded<{ settings: unknown }>(page, { code: 'Failed', message: 'Only a test' })
 
   await page.goto('/transfers')
   await page.getByRole('button', { name: /^New\b/ }).click()

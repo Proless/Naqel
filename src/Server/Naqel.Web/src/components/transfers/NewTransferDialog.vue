@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
 import { until, useMediaQuery } from '@vueuse/core'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { joinParts } from '../../i18n'
 import { translatePlugin } from '../../i18n/plugins'
@@ -16,7 +16,7 @@ import { useLinkInspections } from '../../composables/useLinkInspections'
 import { useSignIn } from '../../composables/useSignIn'
 import { useDesktop } from '../../stores/desktop'
 import { useEngines } from '../../stores/engines'
-import { useTransfers } from '../../stores/transfers'
+import { useTransfers, type Added, type NewTransfer } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 import { useSettings } from '../../stores/settings'
@@ -48,7 +48,6 @@ const tabs = computed(() => [
   { label: t('transfers.adding.links'), value: 'links', icon: 'i-lucide-link' },
   { label: t('transfers.adding.files'), value: 'files', icon: 'i-lucide-files' },
 ])
-const adding = ref(false)
 const problem = ref<string | null>(null)
 // What these transfers do with a file that's there: the setting's, unless chosen otherwise here
 const writeMode = ref<WriteMode>('KeepBoth')
@@ -237,7 +236,34 @@ const action = computed(() => {
   return tab.value === 'links' ? t('transfers.adding.addDownloads', { count: adds }) : t('transfers.adding.addTransfers', { count: adds })
 })
 
+// The transfers are added in one step, however many they are, and closing New before it, in any way, adds none of them; one
+// opened again starts anew, whatever became of those
+const adding = ref(false)
+let sending: AbortController | null = null
+function stop(): void {
+  sending?.abort()
+  sending = null
+  adding.value = false
+}
+watch(open, (isOpen) => !isOpen && stop())
+onScopeDispose(stop)
+
+// What became of each, or nothing where that isn't known: New was closed, or the server didn't take them, which it then says
+async function send(items: NewTransfer[], runBy?: string): Promise<Added[] | null> {
+  const stopped = (sending = new AbortController()).signal
+  adding.value = true
+  try {
+    return await transfers.addAll(items, { writeMode: writeMode.value, engine: runBy, labels: labels.value }, stopped)
+  } catch (failure) {
+    if (!stopped.aborted) problem.value = failure instanceof Error ? failure.message : String(failure)
+    return null
+  } finally {
+    if (!stopped.aborted) adding.value = false
+  }
+}
+
 async function add(): Promise<void> {
+  if (adding.value) return
   problem.value = null
   if (tab.value === 'links') await addLinks()
   else await addFiles()
@@ -258,26 +284,23 @@ async function addLinks(): Promise<void> {
     problem.value = t('transfers.adding.chooseSome', { what: translatePlugin(none.pluginId, `jobSettings.${none.block.key}.title`, none.block.title), link: none.link })
     return
   }
-  adding.value = true
-  try {
-    const target = byRules.value ? undefined : destination.value
-    const results = await transfers.addEach(
-      parsed.value.links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link), engine: askedOf(link) })),
-      { writeMode: writeMode.value, engine: engine.value === AUTOMATIC ? undefined : engine.value, labels: labels.value },
-    )
-    const added = results.filter((result) => !result.error).length
-    problems.value = results.flatMap((result) => (result.error ? [{ link: result.reference, error: result.error, code: result.code }] : []))
-    if (added > 0) {
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('transfers.adding.addedDownloads', { count: added }) })
-    }
-    if (problems.value.length === 0) {
-      open.value = false
-    } else {
-      // What couldn't be added stays, to change or try again
-      text.value = problems.value.map((failed) => failed.link).join('\n')
-    }
-  } finally {
-    adding.value = false
+  const target = byRules.value ? undefined : destination.value
+  const links = parsed.value.links
+  const results = await send(
+    links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link), engine: askedOf(link) })),
+    engine.value === AUTOMATIC ? undefined : engine.value,
+  )
+  if (!results) return
+  problems.value = results.flatMap(({ error, code }, i) => (error ? [{ link: links[i]!, error, code }] : []))
+  const added = links.length - problems.value.length
+  if (added > 0) {
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('transfers.adding.addedDownloads', { count: added }) })
+  }
+  if (problems.value.length === 0) {
+    open.value = false
+  } else {
+    // What couldn't be added stays, to change or try again
+    text.value = problems.value.map((failed) => failed.link).join('\n')
   }
 }
 
@@ -300,20 +323,16 @@ async function addFiles(): Promise<void> {
     return
   }
   const items = [...picked.values()]
-  adding.value = true
-  try {
-    const results = await transfers.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })), { writeMode: writeMode.value, labels: labels.value })
-    const added = results.filter((result) => !result.error).length
-    fileProblems.value = results.flatMap((result, i) => (result.error ? [{ name: items[i]!.name, error: result.error, code: result.code }] : []))
-    if (added > 0) {
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('transfers.adding.addedTransfers', { count: added }) })
-    }
-    // What couldn't be added stays picked, to change or try again
-    items.forEach((item, i) => !results[i]!.error && picked.delete(item.uri))
-    if (fileProblems.value.length === 0) open.value = false
-  } finally {
-    adding.value = false
+  const results = await send(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })))
+  if (!results) return
+  fileProblems.value = results.flatMap(({ error, code }, i) => (error ? [{ name: items[i]!.name, error, code }] : []))
+  const added = items.length - fileProblems.value.length
+  if (added > 0) {
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('transfers.adding.addedTransfers', { count: added }) })
   }
+  // What couldn't be added stays picked, to change or try again
+  items.forEach((item, i) => !results[i]!.error && picked.delete(item.uri))
+  if (fileProblems.value.length === 0) open.value = false
 }
 </script>
 
