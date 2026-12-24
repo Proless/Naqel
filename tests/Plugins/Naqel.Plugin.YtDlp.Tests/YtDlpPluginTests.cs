@@ -21,6 +21,9 @@ public sealed class YtDlpPluginTests : IDisposable
         ("noPreset", "The preset it was added with is gone"),
         ("notATime", "{time} isn't a time in the video, such as 1:30"),
         ("notAPart", "The part to download ends before it starts"),
+        ("notANumber", "{number} isn't a number of videos"),
+        ("notADay", "{day} isn't a day, such as 2026-01-31"),
+        ("noneLeft", "No video is left of those chosen"),
         // yt-dlp's own options
         ("optionsTaken", "yt-dlp takes these options."),
         ("noOptions", "There are no options for yt-dlp."),
@@ -117,7 +120,7 @@ public sealed class YtDlpPluginTests : IDisposable
         var plugin = await LoadAsync();
 
         string[] videos = ["quality", "codec", "container", "audioFile", "audioLanguage", "subtitles", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"];
-        Assert.Equal([YtDlpPlugin.ExcludedSetting, YtDlpPlugin.SitesSetting, YtDlpPlugin.AutoUpdateSetting, .. videos], plugin.SettingDefinitions.Select(setting => setting.Key));
+        Assert.Equal([YtDlpPlugin.ExcludedSetting, YtDlpPlugin.SitesSetting, YtDlpPlugin.AutoUpdateSetting, YtDlpPlugin.EasySetting, .. videos], plugin.SettingDefinitions.Select(setting => setting.Key));
         Assert.Equal(videos, plugin.SettingDefinitions.Where(setting => setting.Group == Preset.SettingsGroup).Select(setting => setting.Key));
         Assert.Equal(Preset.SettingsGroup, Assert.Single(plugin.SettingGroups).Key);
         // The same in a preset, which can also be for every transfer
@@ -135,7 +138,7 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
         // A transfer's own: those whose choices depend on the video have none here
         Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos", "from", "to",
-            "codec", "audioLanguage", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"], engine.JobSettings.Select(setting => setting.Key));
+            "tabs", "first", "leaveOut", "since", "languages", "codec", "audioLanguage", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"], engine.JobSettings.Select(setting => setting.Key));
         Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos", "audioLanguage"],
             engine.JobSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
         // The sites come with it, before yt-dlp is there to say them

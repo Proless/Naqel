@@ -139,19 +139,7 @@ public sealed class DownloadChoicesTests
         Assert.Equal(["-f", "ba/b", "--extract-audio"], (video with { Quality = VideoQuality.Audio }).Arguments);
     }
 
-    [Fact]
-    public void A_playlists_videos_are_chosen_by_their_places()
-    {
-        var choices = DownloadChoices.Of(VideoQuality.Best, new Dictionary<string, string> { [YtDlpEngine.VideosSetting] = "1, 3,12" });
-
-        Assert.Equal(["1", "3", "12"], choices.Videos);
-        Assert.Equal(["--playlist-items", "1,3,12"], choices.Arguments.Skip(2));
-        Assert.Empty(DownloadChoices.Of(VideoQuality.Best, new Dictionary<string, string>()).Videos);
-    }
-
     [Theory]
-    [InlineData(YtDlpEngine.VideosSetting, "1,-2")]
-    [InlineData(YtDlpEngine.VideosSetting, "1:3")]
     [InlineData(YtDlpEngine.VideoFormatSetting, "137]+ba[x")]
     [InlineData(YtDlpEngine.AudioFormatSetting, "a+b")]
     [InlineData(YtDlpEngine.SubtitlesSetting, "de,.*")]

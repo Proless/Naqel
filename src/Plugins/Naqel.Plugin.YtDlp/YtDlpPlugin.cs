@@ -21,6 +21,9 @@ public sealed class YtDlpPlugin : INaqelPlugin
     /// <summary>The setting for looking for a new yt-dlp once a day.</summary>
     public const string AutoUpdateSetting = "autoUpdate";
 
+    /// <summary>The setting for pausing between a playlist's videos on YouTube.</summary>
+    public const string EasySetting = "easy";
+
     /// <summary>The action that gets the newest programs now.</summary>
     public const string UpdateAction = "update";
 
@@ -62,6 +65,11 @@ public sealed class YtDlpPlugin : INaqelPlugin
             new SettingDefinition(AutoUpdateSetting, "Keep yt-dlp up to date", SettingKind.Boolean)
             {
                 Description = "Look for a new version once a day, as sites change often.",
+                Default = "true"
+            },
+            new SettingDefinition(EasySetting, "Go easy on YouTube", SettingKind.Boolean)
+            {
+                Description = "Pauses between the videos of a playlist or a channel, 10 to 20 seconds, as yt-dlp advises, so YouTube doesn't turn you away.",
                 Default = "true"
             },
             .. Preset.PluginSettings

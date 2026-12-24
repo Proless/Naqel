@@ -37,6 +37,9 @@ internal sealed class FakeYtDlp : IToolRunner
 
     public const string PlaylistTitle = "A list";
 
+    /// <summary>What it says of a playlist or a channel instead, as its quick list.</summary>
+    public string? Listing { get; set; }
+
     public byte[] Content { get; set; } = [.. Enumerable.Range(0, 300_000).Select(i => (byte)(i % 251))];
 
     /// <summary>
@@ -207,18 +210,11 @@ internal sealed class FakeYtDlp : IToolRunner
             return 0;
         }
         // The playlist where it's asked for, or where the link is one rather than a video in one
-        var isPlaylist = arguments[^1].Contains("/playlist", StringComparison.Ordinal);
-        var whole = Playlist != null && (isPlaylist || arguments.Contains("--yes-playlist"));
+        var isPlaylist = arguments[^1].Contains("/playlist", StringComparison.Ordinal) || arguments[^1].Contains("/@", StringComparison.Ordinal);
+        var whole = (Playlist ?? (Listing == null ? null : [])) != null && (isPlaylist || arguments.Contains("--yes-playlist"));
         if (arguments.Contains("--flat-playlist") && arguments[^1].StartsWith("ytsearch", StringComparison.Ordinal))
         {
             output(Search.Replace("QUERY", arguments[^1][(arguments[^1].IndexOf(':', StringComparison.Ordinal) + 1)..], StringComparison.Ordinal));
-            return 0;
-        }
-        if (arguments.Contains("--flat-playlist"))
-        {
-            // Every video, with no formats
-            var entries = string.Join(", ", (Playlist ?? []).Select((title, i) => $"{{\"id\": \"v{i.ToString(CultureInfo.InvariantCulture)}\", \"title\": \"{title}\", \"duration\": {(61 + i).ToString(CultureInfo.InvariantCulture)}}}"));
-            output($"{{\"title\": \"{PlaylistTitle}\", \"entries\": [{entries}]}}");
             return 0;
         }
         if (arguments.Contains("--dump-single-json"))
@@ -231,13 +227,19 @@ internal sealed class FakeYtDlp : IToolRunner
                     ? "[youtube:tab] Downloading playlist PL1 - add --no-playlist to download just the video abc123"
                     : "[youtube:tab] Downloading just the video abc123 because of --no-playlist");
             }
-            var video = Video.Replace("TITLE", whole ? Playlist![0] : Title, StringComparison.Ordinal);
-            // A playlist with its first video only, as asked
-            output(whole ? $"{{\"title\": \"{PlaylistTitle}\", \"playlist_count\": {Playlist!.Count}, \"uploader\": \"Someone\", \"entries\": [" : video);
-            if (whole)
+            if (!whole)
             {
-                output(video + "]}");
+                output(Video.Replace("TITLE", Title, StringComparison.Ordinal));
+                return 0;
             }
+            // A playlist by a quick list of its first videos, as asked, with none of their formats
+            Assert.Contains("--flat-playlist", arguments);
+            var most = int.Parse(ValueOf(arguments, "--playlist-items").Split(':')[1], CultureInfo.InvariantCulture);
+            output(Listing ?? JsonSerializer.Serialize(new
+            {
+                _type = "playlist", title = PlaylistTitle, uploader = "Someone", playlist_count = Playlist!.Count,
+                entries = Playlist.Take(most).Select((title, i) => new { _type = "url", id = "v" + i, title, duration = 61 + i })
+            }));
             return 0;
         }
 
@@ -256,7 +258,7 @@ internal sealed class FakeYtDlp : IToolRunner
             Directory.CreateDirectory(Path.Combine(folder, PlaylistTitle));
             // Those asked for, by their places in it from 1
             var places = arguments.Contains("--playlist-items")
-                ? ValueOf(arguments, "--playlist-items").Split(',').Select(place => int.Parse(place, CultureInfo.InvariantCulture) - 1).ToHashSet()
+                ? ValueOf(arguments, "--playlist-items").Split(',').SelectMany(PlacesOf).Where(place => place < Playlist!.Count).ToHashSet()
                 : [.. Enumerable.Range(0, Playlist!.Count)];
             var failed = false;
             for (var i = 0; i < Playlist!.Count; i++)
@@ -354,6 +356,15 @@ internal sealed class FakeYtDlp : IToolRunner
         {
             await File.WriteAllTextAsync(cookies!, renew(given), cancellationToken);
         }
+    }
+
+    // One place from 1, or those from one to another, as it takes them
+    private IEnumerable<int> PlacesOf(string places)
+    {
+        var parts = places.Split(':');
+        var from = int.Parse(parts[0], CultureInfo.InvariantCulture);
+        var to = parts.Length == 1 ? from : parts[1].Length == 0 ? Playlist!.Count : int.Parse(parts[1], CultureInfo.InvariantCulture);
+        return Enumerable.Range(from - 1, Math.Max(0, to - from + 1));
     }
 
     private async Task HoldAsync(CancellationToken cancellationToken)

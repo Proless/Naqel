@@ -554,7 +554,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Asked_about_a_playlists_quality_it_offers_its_first_videos_heights()
+    public async Task Asked_about_a_playlists_quality_it_offers_any_as_its_videos_arent_looked_at()
     {
         _settings[YtDlpPlugin.QualitySetting] = VideoQuality.Ask;
         _ytDlp.Playlist = ["One", "Two"];
@@ -568,13 +568,13 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         await Wait.UntilAsync(() => manager.Interactions.Pending.Count > 0, () => "it asks");
         var question = Assert.Single(manager.Interactions.Pending).Request;
         Assert.Equal(FakeYtDlp.PlaylistTitle, question.View.Title);
-        Assert.Equal(["best", "1080p", "720p", "360p", "audio"], Assert.Single(Assert.IsType<FieldsBlock>(question.View.Blocks[0]).Fields).Choices);
-        Assert.Equal("1", FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Calls, call => call.Contains("--dump-single-json")), "--playlist-items"));
-        manager.Interactions.Answer(manager.Interactions.Pending[0].Id, Download("360p"));
+        Assert.Equal(["best", "2160p", "1440p", "1080p", "720p", "480p", "audio"], Assert.Single(Assert.IsType<FieldsBlock>(question.View.Blocks[0]).Fields).Choices);
+        Assert.Equal("1:100", FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Calls, call => call.Contains("--dump-single-json")), "--playlist-items"));
+        manager.Interactions.Answer(manager.Interactions.Pending[0].Id, Download("480p"));
 
         var done = await UntilAsync(manager, job.Id, JobState.Completed);
         Assert.Equal(2, done.Progress.Files.Count);
-        Assert.Equal(new DownloadChoices("360p").Format, FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Downloads), "-f"));
+        Assert.Equal(new DownloadChoices("480p").Format, FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Downloads), "-f"));
     }
 
     [Fact]
@@ -1073,15 +1073,17 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         Assert.Equal(("A clip", "false"), (video.Title, Fields(video).Single(setting => setting.Key == YtDlpEngine.PlaylistSetting).Default));
         Assert.Equal(["preset", "audioLanguage", "options", "playlist"], video.RefreshOn);
-        // The playlist, with its first video's qualities, whose sizes and formats aren't the others'
+        // The playlist, whose videos' formats aren't known, as looking at any would ask its site for more
         Assert.Equal((FakeYtDlp.PlaylistTitle, "true"), (playlist.Title, Fields(playlist).Single(setting => setting.Key == YtDlpEngine.PlaylistSetting).Default));
         Assert.Equal(["preset", "audioLanguage", "options", "playlist"], playlist.RefreshOn);
         Assert.Equal([EngineFact.NumberOf("videos", "Videos", FactKind.Count, 2), EngineFact.TextOf("channel", "Channel", "Someone")], playlist.Facts);
-        Assert.Equal(["preset", "quality", "container", "audioFile", "subtitles", "playlist"], MainOf(playlist));
-        Assert.Equal(["best", "1080p", "720p", "360p", "audio"], Field(playlist, "quality").Choices);
+        Assert.Equal(["preset", "quality", "container", "audioFile", "languages", "playlist"], MainOf(playlist));
+        Assert.Equal(["best", "2160p", "1440p", "1080p", "720p", "480p", "audio"], Field(playlist, "quality").Choices);
+        Assert.Equal("Up to 1080p", Field(playlist, "quality").ChoiceTitles["1080p"]);
         Assert.Empty(Field(playlist, "quality").ChoiceFacts);
-        // Only its first video is described, as describing each takes long; the others are listed, to choose from
-        Assert.All(_ytDlp.Calls.Where(call => call.Contains("--dump-single-json") && !call.Contains("--flat-playlist")), call => Assert.Equal("1", FakeYtDlp.ValueOf(call, "--playlist-items")));
+        // Once each, and no further than what's shown
+        Assert.Equal(2, _ytDlp.Calls.Count(call => call.Contains("--dump-single-json")));
+        Assert.All(_ytDlp.Calls.Where(call => call.Contains("--dump-single-json")), call => Assert.Equal("1:100", FakeYtDlp.ValueOf(call, "--playlist-items")));
         Assert.Empty(video.Blocks.OfType<ItemsBlock>());
         var videos = Assert.Single(playlist.Blocks.OfType<ItemsBlock>());
         Assert.Equal((YtDlpEngine.VideosSetting, "Videos"), (videos.Key, videos.Title));
@@ -1127,6 +1129,92 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Contains("places of videos", failed.Error!.Message, StringComparison.Ordinal);
         Assert.Empty(_ytDlp.Downloads);
     }
+
+    [Fact]
+    public async Task A_channels_newest_videos_are_listed_once_and_its_parts_are_chosen_between()
+    {
+        _ytDlp.Listing = Listing(100, null);
+        var engine = Engine();
+        var channel = new Uri("https://www.youtube.com/@someone");
+
+        var found = (await engine.InspectAsync(channel, new Dictionary<string, string>(), Token))!;
+
+        // Its videos, not every one of its parts, and no more than are shown
+        var look = Assert.Single(_ytDlp.Calls, call => call.Contains("--dump-single-json"));
+        Assert.Equal(("https://www.youtube.com/@someone/videos", "1:100"), (look[^1], FakeYtDlp.ValueOf(look, "--playlist-items")));
+        Assert.Equal(["preset", "quality", "container", "audioFile", "languages", "tabs", "first", "leaveOut"], MainOf(found));
+        Assert.Equal(["videos", "shorts", "live"], Field(found, "tabs").Choices);
+        Assert.Equal(("videos", "100"), (Field(found, "tabs").Default, Field(found, "first").Default));
+        Assert.Contains(Fields(found), setting => setting is { Key: "since", Advanced: true });
+        Assert.Contains("tabs", found.RefreshOn);
+        // One that hasn't begun, or is private, isn't chosen
+        var items = Assert.Single(found.Blocks.OfType<ItemsBlock>()).Items;
+        Assert.Equal((100, "2,3"), (items.Count, string.Join(',', items.Where(item => !item.Chosen).Select(item => item.Id))));
+
+        await engine.InspectAsync(channel, new Dictionary<string, string> { ["tabs"] = "shorts" }, Token);
+        Assert.Equal("https://www.youtube.com/@someone/shorts", _ytDlp.Calls[^1][^1]);
+        // Several have no one list
+        var several = await engine.InspectAsync(channel, new Dictionary<string, string> { ["tabs"] = "videos,live" }, Token);
+        Assert.Empty(several!.Blocks.OfType<ItemsBlock>());
+        Assert.Equal(2, _ytDlp.Calls.Count(call => call.Contains("--dump-single-json")));
+    }
+
+    [Theory]
+    [InlineData(100, 250, true)]
+    [InlineData(100, 100, false)]
+    [InlineData(40, 40, false)]
+    public async Task A_long_playlist_isnt_downloaded_whole_unless_its_asked_for(int listed, int count, bool longer)
+    {
+        _ytDlp.Listing = Listing(listed, count);
+
+        var found = await Engine().InspectAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), new Dictionary<string, string>(), Token);
+
+        Assert.Equal(longer ? "100" : null, Fields(found).SingleOrDefault(setting => setting.Key == "first")?.Default);
+        Assert.DoesNotContain(Fields(found), setting => setting.Key == "tabs");
+        Assert.Contains(Fields(found), setting => setting.Key == "leaveOut");
+    }
+
+    [Fact]
+    public async Task A_songs_link_starts_with_music_unless_the_user_has_another_for_every_transfer()
+    {
+        var engine = Engine();
+        var song = new Uri("https://music.youtube.com/watch?v=abc123");
+        Assert.Equal("music", Field(await engine.InspectAsync(song, new Dictionary<string, string>(), Token), "preset").Default);
+        Assert.Equal("none", Field(await engine.InspectAsync(Clip, new Dictionary<string, string>(), Token), "preset").Default);
+
+        _entries.Presets.Add(User("own", "Mine", ("default", "true")));
+        Assert.Equal("own", Field(await engine.InspectAsync(song, new Dictionary<string, string>(), Token), "preset").Default);
+        // All of its hosts are one site
+        Assert.Equal(["youtube.com", "youtube.com", null], new[] { "https://youtu.be/a", "https://music.youtube.com/watch?v=a", "https://vimeo.com/1" }.Select(link => engine.HostOf(new Uri(link))?.Name));
+    }
+
+    [Fact]
+    public async Task A_playlist_is_downloaded_as_far_as_was_chosen_and_nothing_left_of_it_says_so()
+    {
+        await using var manager = await ManagerAsync();
+        _ytDlp.Playlist = ["One", "Two", "Three"];
+        var list = new Uri("https://www.youtube.com/playlist?list=PL1");
+        await UntilAsync(manager, (await manager.AddAsync(list, Downloads, engineSettings: Own(("first", "2"), ("languages", "en, de")), cancellationToken: Token)).Id, JobState.Completed);
+        Assert.Equal(["A list/One [v0].mp4", "A list/Two [v1].mp4"], Saved());
+        Assert.Equal("en(-.*)?,de(-.*)?", FakeYtDlp.ValueOf(_ytDlp.Downloads[0], "--sub-langs"));
+        Assert.Equal("sleep", FakeYtDlp.ValueOf(_ytDlp.Downloads[0], "--preset-alias"));
+
+        _settings[YtDlpPlugin.EasySetting] = "false";
+        _ytDlp.Playlist = [];
+        var none = await UntilAsync(manager, (await manager.AddAsync(list, Downloads, engineSettings: Own(("since", "2099-01-01")), cancellationToken: Token)).Id, JobState.Failed);
+        Assert.Equal(("messages.noneLeft", "No video is left of those chosen"), (none.Error!.Key, none.Error.Message));
+        Assert.DoesNotContain("--preset-alias", _ytDlp.Downloads[1]);
+    }
+
+    // A quick list as YouTube's playlists and channels have it, its second not begun yet and its third private
+    private static string Listing(int listed, int? count) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        _type = "playlist", extractor_key = "YoutubeTab", id = "UC1", title = "Someone - Videos", channel = "Someone", playlist_count = count,
+        entries = Enumerable.Range(1, listed).Select(i => new
+        {
+            _type = "url", ie_key = "Youtube", id = $"v{i}", url = $"https://www.youtube.com/watch?v=v{i}", title = i == 3 ? "[Private video]" : $"Video {i}", duration = i == 2 ? (int?)null : 60 + i, live_status = i == 2 ? "is_upcoming" : null
+        })
+    });
 
     [Fact]
     public async Task A_link_to_a_playlist_itself_has_nothing_to_choose_between()

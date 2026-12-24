@@ -36,9 +36,6 @@ public sealed partial record DownloadChoices(string Quality)
     /// <summary>The kind of file to save the sound alone as, one of <see cref="AudioFiles"/>.</summary>
     public string AudioFile => Preset.AudioFile;
 
-    /// <summary>Which of a playlist's videos to download, by their places in it, from 1; empty for all.</summary>
-    public IReadOnlyList<string> Videos { get; init; } = [];
-
     /// <summary>The languages of the subtitles to put into the video's file, or <c>null</c> for the preset's, where it has them.</summary>
     public IReadOnlyList<string>? Subtitles { get; init; }
 
@@ -81,13 +78,8 @@ public sealed partial record DownloadChoices(string Quality)
             From = TimeOf(settings.GetValueOrDefault(YtDlpEngine.FromSetting)),
             To = TimeOf(settings.GetValueOrDefault(YtDlpEngine.ToSetting)),
             Preset = preset,
-            Extra = ExtraOptions.Parse(preset.Options),
-            Videos = (settings.GetValueOrDefault(YtDlpEngine.VideosSetting) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            Extra = ExtraOptions.Parse(preset.Options)
         };
-        if (choices.Videos.Any(place => !int.TryParse(place, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1))
-        {
-            throw new ArgumentException($"'{string.Join(',', choices.Videos)}' aren't places of videos in a playlist");
-        }
         // Each goes into an expression of yt-dlp's, which must not take it for more than it is
         foreach (var id in (choices.Subtitles ?? []).Append(choices.VideoFormat).Append(choices.AudioFormat).OfType<string>().Where(id => !IsPlainId(id)))
         {
@@ -170,10 +162,6 @@ public sealed partial record DownloadChoices(string Quality)
             if (IsPart)
             {
                 arguments.AddRange(["--download-sections", string.Create(CultureInfo.InvariantCulture, $"*{From ?? 0}-{(To is { } end ? end.ToString(CultureInfo.InvariantCulture) : "inf")}")]);
-            }
-            if (Videos.Count > 0)
-            {
-                arguments.AddRange(["--playlist-items", string.Join(',', Videos)]);
             }
             if (Quality == VideoQuality.Audio)
             {
