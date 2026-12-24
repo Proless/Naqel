@@ -201,7 +201,7 @@ async function copy(): Promise<void> {
             </div>
             <div class="details__fact details__fact--wide">
               <dt>{{ t('transfers.details.to') }}</dt>
-              <dd><bdi class="numeric">{{ job.destination }}</bdi></dd>
+              <dd><bdi class="numeric">{{ job.destination }}</bdi><span v-if="job.data.byRules" class="details__by-rules"> · {{ t('transfers.adding.byRules') }}</span></dd>
             </div>
             <div class="details__fact">
               <dt>{{ t('transfers.details.direction') }}</dt>

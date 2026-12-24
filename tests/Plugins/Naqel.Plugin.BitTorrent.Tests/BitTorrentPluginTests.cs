@@ -396,6 +396,48 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Single(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_torrent_goes_where_the_rules_say_for_what_it_holds_also_a_magnet_links_once_a_peer_sent_that(bool magnet)
+    {
+        _swarm = await Swarm.StartAsync(_temp, Album);
+        var rules = new ByTitle();
+        var options = new BitTorrentOptions { SeedRatio = 0 };
+        await using (var manager = Manager(options, placement: rules))
+        {
+            await manager.StartAsync(Token);
+            var job = await manager.AddAsync(magnet ? Swarm.MagnetLink : new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), engineSettings: Files("0,2"),
+                data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
+            await UntilAsync(manager, job.Id, JobState.Completed);
+
+            Assert.Equal(new Uri("location://downloads/of/album/"), manager.Find(job.Id)!.Destination);
+            Assert.Equal(["one.bin", "cover.jpg"], Assert.Single(rules.Asked).Files.Select(file => file.Name));
+        }
+        var folder = Path.Combine(Downloads, "of", Swarm.FolderName);
+        Assert.Equal(Swarm.Files[0].Content, await File.ReadAllBytesAsync(Path.Combine(folder, Swarm.FolderName, "disc", "one.bin"), Token));
+        Assert.Equal(["of"], Directory.GetFileSystemEntries(Downloads).Select(Path.GetFileName));
+
+        // After a restart it's still there, and is deleted there
+        await using var again = Manager(options, placement: rules);
+        await again.StartAsync(Token);
+        await again.RemoveAsync(Assert.Single(again.Jobs).Id, deleteData: true, Token);
+        Assert.False(File.Exists(Path.Combine(folder, Swarm.FolderName, "disc", "one.bin")));
+        Assert.Single(rules.Asked);
+    }
+
+    // The rules, with one that says a torrent goes into a folder of its name
+    private sealed class ByTitle : IJobPlacement
+    {
+        public List<JobContent> Asked { get; } = [];
+
+        public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content)
+        {
+            Asked.Add(content);
+            return new Uri(job.Destination, $"of/{content.Values["title"]}/");
+        }
+    }
+
     [Fact]
     public async Task A_magnet_link_no_peer_answers_for_says_its_files_arent_known_yet()
     {
@@ -462,7 +504,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     }
 
     // DHT, port forwarding and local peer discovery off, so the tests' swarm is all it knows
-    private JobManager Manager(BitTorrentOptions options, StorageLocations? locations = null, bool localFiles = true)
+    private JobManager Manager(BitTorrentOptions options, StorageLocations? locations = null, bool localFiles = true, IJobPlacement? placement = null)
     {
         if (locations == null)
         {
@@ -470,7 +512,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
             locations.Add("downloads", new FileStorage(Downloads));
         }
         var engine = new BitTorrentEngine(options with { Port = Swarm.FreePort(), Dht = false, PortForwarding = false, LocalPeerDiscovery = false }, EngineDirectory);
-        return new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Engines = { engine } });
+        return new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Placement = placement, Engines = { engine } });
     }
 
     private static TableBlock Table(PluginView view, string key) =>

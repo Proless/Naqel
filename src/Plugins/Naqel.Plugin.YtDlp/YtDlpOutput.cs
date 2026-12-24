@@ -50,7 +50,7 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
         "--newline", "--progress", "--progress-delta", "0.5", "--no-simulate",
         "--print", "video:" + VideoPrefix + "%(.{extractor_key,id,title,filesize,filesize_approx,n_entries,playlist_count,playlist_id,playlist_title})j",
         "--progress-template", "download:" + ProgressPrefix + "%(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s",
-        "--print", "after_move:" + FilePrefix + "%(.{filepath,extractor_key,id,title,artist,creator,channel,uploader,upload_date,release_date,playlist_index,playlist_count,webpage_url_domain})j"
+        "--print", "after_move:" + FilePrefix + "%(.{filepath,extractor_key,id,title,artist,creator,channel,uploader,upload_date,release_date,playlist_index,playlist_count,playlist_title,webpage_url_domain})j"
     ];
 
     /// <summary>The bytes downloaded so far, of every format.</summary>
@@ -340,6 +340,7 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
             ("channel", TextOf(file, "channel") ?? TextOf(file, "uploader") ?? TextOf(file, "creator")),
             ("date", DateOnly.TryParseExact(date, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null),
             ("number", NumberOf(file, "playlist_index")?.ToString("D" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)),
+            ("playlist", TextOf(file, "playlist_title")),
             ("site", TextOf(file, "webpage_url_domain")),
             ("id", TextOf(file, "id"))
         }.Where(each => !string.IsNullOrWhiteSpace(each.Value)).ToDictionary(each => each.Name, each => each.Value!, StringComparer.Ordinal);
@@ -369,6 +370,7 @@ public sealed partial class YtDlpOutput(int before = 0, bool part = false)
 /// <c>youtube jNQXAC9IVRw</c>; <c>null</c> where it has none</param>
 public sealed record YtDlpFile(string Path, string? Id)
 {
-    /// <summary>What yt-dlp says of the video that a file's name can have (<see cref="VideoName"/>), by its names there.</summary>
+    /// <summary>What yt-dlp says of the video that a file's name can have (<see cref="VideoName"/>), by its names there, and the
+    /// title of its playlist, for the folder it goes to.</summary>
     public IReadOnlyDictionary<string, string> Video { get; init; } = new Dictionary<string, string>();
 }

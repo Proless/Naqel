@@ -8,6 +8,12 @@ public static class JobData
     /// <summary>The id of the plugin that added the job itself, rather than the user (<see cref="Plugins.IJobs"/>).</summary>
     public const string AddedBy = "addedBy";
 
+    /// <summary>
+    /// Kept as <c>true</c> with a job added without a destination while there were rules, which say where it goes
+    /// (<see cref="IJobPlacement"/>), rather than the user for this one.
+    /// </summary>
+    public const string ByRules = "byRules";
+
     /// <summary>The ids of the jobs a finished job's files continued as, separated by commas, such as a torrent's.</summary>
     public const string ContinuedAs = "continuedAs";
 

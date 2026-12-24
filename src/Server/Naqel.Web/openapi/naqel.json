@@ -1676,7 +1676,7 @@
               "null",
               "string"
             ],
-            "description": "Where to put it, such as `location://downloads/`, or `null` for\nUri? NaqelSettings.DefaultDestination.",
+            "description": "Where to put it, such as `location://downloads/`, or `null` for where the user's rules say\n(IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules), or else Uri? NaqelSettings.DefaultDestination.",
             "format": "uri"
           },
           "labels": {
@@ -1822,6 +1822,49 @@
           }
         },
         "description": "A new API key."
+      },
+      "DestinationRule": {
+        "required": [
+          "destination"
+        ],
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "description": "The location, or a folder in it, such as `location://media/`",
+            "format": "uri"
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder in the destination, in the form RelativePath describes, with what's known of the job in it\n(PathPattern), such as `videos/{channel}`: any of IReadOnlyList&lt;string&gt; DestinationRule.FolderNames. A folder of which\nnothing is known is left out. Empty for the destination itself."
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The sites its jobs are from, such as `youtube.com`, their subdomains with them; any where it's empty."
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileType"
+            },
+            "description": "What its jobs hold, by what takes most of their size; anything where it's empty."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The labels of which its jobs have one; any or none where it's empty."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether it's used."
+          }
+        },
+        "description": "Where jobs of some kind go: those from a site, holding files of a type, or with a label. A rule is for a job that has\none of each it names; one that names none is for every job. A rule whose destination a job's engine can't save to, such\nas a torrent's to WebDAV, isn't for that job."
       },
       "EngineCapabilities": {
         "type": "object",
@@ -1982,6 +2025,18 @@
           "Percent"
         ],
         "description": "What a fact's value is, so it reads as values of its kind do everywhere."
+      },
+      "FileType": {
+        "enum": [
+          "Video",
+          "Audio",
+          "Picture",
+          "Document",
+          "Archive",
+          "Program",
+          "Other"
+        ],
+        "description": "What a file is, by its name's extension."
       },
       "InspectedLink": {
         "required": [
@@ -2667,8 +2722,15 @@
               "null",
               "string"
             ],
-            "description": "Where jobs save to when they're added without a destination, or `null`.",
+            "description": "Where jobs save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or\n`null`.",
             "format": "uri"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DestinationRule"
+            },
+            "description": "Where jobs added without a destination go by what they are, such as videos into a folder of their own: the first\nrule that's for a job says, once its engine knows what it holds, before anything is saved."
           },
           "writeMode": {
             "description": "What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file\nunder another name such as `a (1).txt`, replace it, or fail.",

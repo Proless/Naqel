@@ -29,7 +29,8 @@ public interface IJobs
 /// <param name="Reference">What to transfer, such as a link</param>
 public sealed record JobToAdd(Uri Reference)
 {
-    /// <summary>Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for the default location.</summary>
+    /// <summary>Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for where the user's rules
+    /// say, or else the default location.</summary>
     public Uri? Destination { get; init; }
 
     /// <summary>Labels for the job.</summary>

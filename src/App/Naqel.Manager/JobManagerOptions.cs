@@ -42,6 +42,12 @@ public sealed class JobManagerOptions
     public bool HandOver { get; set; } = true;
 
     /// <summary>
+    /// What says where the jobs go that the rules place (<see cref="JobData.ByRules"/>), or <c>null</c> to leave each where
+    /// it was added to go.
+    /// </summary>
+    public IJobPlacement? Placement { get; set; }
+
+    /// <summary>
     /// The ways to sign in to services, which plugins bring.
     /// </summary>
     public IList<IAccountProvider> AccountProviders { get; } = new List<IAccountProvider>();

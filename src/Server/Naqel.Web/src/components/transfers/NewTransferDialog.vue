@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
-import { useMediaQuery } from '@vueuse/core'
+import { until, useMediaQuery } from '@vueuse/core'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { joinParts } from '../../i18n'
@@ -54,6 +54,10 @@ const problem = ref<string | null>(null)
 const writeMode = ref<WriteMode>('KeepBoth')
 const writeModeHelp = computed(() => writeModes.find((mode) => mode.value === writeMode.value)?.description)
 
+// The labels these get, which rules can go by; those transfers have already are there to choose
+const labels = ref<string[]>([])
+const knownLabels = computed(() => [...new Set([...(settings.current?.rules ?? []).flatMap((rule) => rule.labels), ...transfers.all.flatMap((job) => job.labels)])].filter((label) => !labels.value.includes(label)).slice(0, 6))
+
 // Which engine runs the links, a segment each: Automatic, each link to the engine for it, or one chosen, Naqel's own
 // first; one that takes any link, such as yt-dlp, takes pages of sites it doesn't list, and another refuses what it
 // doesn't take, saying why
@@ -73,7 +77,8 @@ const engineHelp = computed(() =>
       ? t('transfers.adding.engineHelp')
       : t('transfers.adding.engineOwnLinks'),
 )
-// Where they go: a location, a new one made here, a folder of the computer picked through the app, or, for files, a link
+// Where they go: where the rules say, once there are some, unless one is chosen; a location, a new one made here, a folder of the computer picked through the app, or, for files, a link
+const RULES = '__rules__'
 const PICK = '__pick__'
 const LINK = '__link__'
 const NEW = '__new__'
@@ -85,7 +90,10 @@ const destinations = computed(() => [
   ...(desktop.available ? [{ label: t('transfers.adding.computerFolder'), value: PICK, icon: 'i-lucide-folder-search' }] : []),
   newLocation.value,
 ])
+const hasRules = computed(() => settings.current?.rules.some((rule) => rule.enabled) ?? false)
+const linkDestinations = computed(() => [...(hasRules.value ? [{ label: t('transfers.adding.byRules'), value: RULES, icon: 'i-lucide-route' }] : []), ...destinations.value])
 const destination = ref<string | undefined>()
+const byRules = computed(() => destination.value === RULES)
 const destinationHint = computed(() => (desktop.available ? t('transfers.adding.chooseFolderOrLocation') : t('transfers.adding.chooseLocation')))
 function choose(value: string | undefined, set: (value: string) => void): void {
   if (value === PICK) void pickFolder(set)
@@ -204,9 +212,13 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
   picked.clear()
   link.value = ''
   writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
+  labels.value = []
   engine.value = AUTOMATIC
-  await locations.load().catch(() => undefined)
-  destination.value = server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value
+  // Opened with the page, as by links handed over, it's there before the settings are, which say where things go
+  const early = settings.current === null
+  await Promise.all([locations.load().catch(() => undefined), until(() => settings.current).toBeTruthy({ timeout: 5000 })])
+  if (early) writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
+  destination.value = hasRules.value ? RULES : server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value
   source.value = sources.value.find((choice) => choice.value !== NEW)?.value
   to.value = undefined
 }, { immediate: true })
@@ -248,10 +260,10 @@ async function addLinks(): Promise<void> {
   }
   adding.value = true
   try {
-    const target = destination.value
+    const target = byRules.value ? undefined : destination.value
     const results = await transfers.addEach(
       parsed.value.links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link), engine: askedOf(link) })),
-      { writeMode: writeMode.value, engine: engine.value === AUTOMATIC ? undefined : engine.value },
+      { writeMode: writeMode.value, engine: engine.value === AUTOMATIC ? undefined : engine.value, labels: labels.value },
     )
     const added = results.filter((result) => !result.error).length
     problems.value = results.flatMap((result) => (result.error ? [{ link: result.reference, error: result.error, code: result.code }] : []))
@@ -290,7 +302,7 @@ async function addFiles(): Promise<void> {
   const items = [...picked.values()]
   adding.value = true
   try {
-    const results = await transfers.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })), { writeMode: writeMode.value })
+    const results = await transfers.addEach(items.map((item) => ({ reference: item.uri, destination: destinationFor(item, target) })), { writeMode: writeMode.value, labels: labels.value })
     const added = results.filter((result) => !result.error).length
     fileProblems.value = results.flatMap((result, i) => (result.error ? [{ name: items[i]!.name, error: result.error, code: result.code }] : []))
     if (added > 0) {
@@ -344,8 +356,8 @@ async function addFiles(): Promise<void> {
           <!-- Where to, and how -->
           <div class="form__pane">
             <template v-if="tab === 'links'">
-              <UFormField :label="t('transfers.adding.saveTo')">
-                <USelect v-model="pickedDestination" :items="destinations" :placeholder="destinationHint" class="w-full" />
+              <UFormField :label="t('transfers.adding.saveTo')" :help="byRules ? t('transfers.adding.byRulesHelp') : undefined">
+                <USelect v-model="pickedDestination" :items="linkDestinations" :placeholder="destinationHint" class="w-full" />
               </UFormField>
               <DestinationFolder v-model="destination" />
               <UFormField v-if="engineChoices.length > 2" :label="t('transfers.adding.engine')" :help="engineHelp">
@@ -363,6 +375,12 @@ async function addFiles(): Promise<void> {
             </template>
             <UFormField :label="t('transfers.adding.whenThere')" :help="writeModeHelp">
               <USelect v-model="writeMode" :items="writeModes" class="w-full" data-testid="write-mode" />
+            </UFormField>
+            <UFormField :label="t('transfers.details.labels')">
+              <UInputTags v-model="labels" dir="auto" add-on-blur :placeholder="labels.length === 0 ? t('transfers.details.addLabel') : undefined" class="w-full" />
+              <div v-if="knownLabels.length > 0" class="form__labels">
+                <AppButton v-for="label in knownLabels" :key="label" kind="secondary" size="xs" icon="i-lucide-plus" @click="labels.push(label)"><bdi>{{ label }}</bdi></AppButton>
+              </div>
             </UFormField>
             <div v-if="tab === 'files' && pickedItems.length > 0" class="form__picked" :aria-label="t('transfers.adding.picked')">
               <UBadge v-for="item in pickedItems" :key="item.uri" color="neutral" variant="soft" class="form__chip">
@@ -429,7 +447,11 @@ async function addFiles(): Promise<void> {
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
-.form__picked {
+.form__labels {
+  margin-top: var(--space-2);
+}
+.form__picked,
+.form__labels {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

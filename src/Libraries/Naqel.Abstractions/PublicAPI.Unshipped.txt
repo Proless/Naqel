@@ -537,3 +537,36 @@ static Naqel.Plugins.JobToAdd.operator ==(Naqel.Plugins.JobToAdd? left, Naqel.Pl
 Naqel.Plugins.IAccountProvider.SignInAsync(System.Uri? reference, Naqel.Plugins.IInteraction! interaction, System.Func<string!, Naqel.Plugins.IAccountSecrets!>! secrets, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!
 Naqel.Plugins.SettingDefinition.Advanced.get -> bool
 Naqel.Plugins.SettingDefinition.Advanced.init -> void
+Naqel.PathPattern
+static Naqel.PathPattern.NamesIn(string! pattern) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Naqel.PathPattern.Fill(string! pattern, System.Func<string!, string?>! value) -> string!
+static Naqel.PathPattern.FillSegment(string! segment, System.Func<string!, string?>! value) -> string?
+static Naqel.PathPattern.SafeName(string! name) -> string?
+Naqel.Plugins.ContentFile.Length.get -> long?
+Naqel.Plugins.JobContent
+Naqel.Plugins.ContentFile
+override Naqel.Plugins.ContentFile.ToString() -> string!
+static Naqel.Plugins.ContentFile.operator !=(Naqel.Plugins.ContentFile? left, Naqel.Plugins.ContentFile? right) -> bool
+static Naqel.Plugins.ContentFile.operator ==(Naqel.Plugins.ContentFile? left, Naqel.Plugins.ContentFile? right) -> bool
+Naqel.Plugins.ContentFile.Length.init -> void
+override Naqel.Plugins.ContentFile.GetHashCode() -> int
+override Naqel.Plugins.ContentFile.Equals(object? obj) -> bool
+Naqel.Plugins.ContentFile.Equals(Naqel.Plugins.ContentFile? other) -> bool
+Naqel.Plugins.ContentFile.<Clone>$() -> Naqel.Plugins.ContentFile!
+Naqel.Plugins.ContentFile.Deconstruct(out string! Name, out long? Length) -> void
+Naqel.Plugins.ContentFile.Name.get -> string!
+override Naqel.Plugins.JobContent.ToString() -> string!
+static Naqel.Plugins.JobContent.operator !=(Naqel.Plugins.JobContent? left, Naqel.Plugins.JobContent? right) -> bool
+static Naqel.Plugins.JobContent.operator ==(Naqel.Plugins.JobContent? left, Naqel.Plugins.JobContent? right) -> bool
+Naqel.Plugins.ContentFile.Name.init -> void
+override Naqel.Plugins.JobContent.GetHashCode() -> int
+override Naqel.Plugins.JobContent.Equals(object? obj) -> bool
+Naqel.Plugins.JobContent.Equals(Naqel.Plugins.JobContent? other) -> bool
+Naqel.Plugins.JobContent.<Clone>$() -> Naqel.Plugins.JobContent!
+Naqel.Plugins.JobContent.JobContent() -> void
+Naqel.Plugins.IEngineHost.PlaceAsync(Naqel.Plugins.JobRequest! request, Naqel.Plugins.JobContent! content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Uri!>!
+Naqel.Plugins.ContentFile.ContentFile(string! Name, long? Length) -> void
+Naqel.Plugins.JobContent.Files.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.ContentFile!>!
+Naqel.Plugins.JobContent.Files.init -> void
+Naqel.Plugins.JobContent.Values.init -> void
+Naqel.Plugins.JobContent.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!

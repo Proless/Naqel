@@ -1,6 +1,3 @@
-using System.Text;
-using System.Text.RegularExpressions;
-
 namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
@@ -11,19 +8,10 @@ namespace Naqel.Plugin.YtDlp;
 /// Naqel names the file as it saves it, from what yt-dlp says of the video, not yt-dlp, whose templates could name any place
 /// on the disk; while it's downloaded it has its default name, which no two videos share.
 /// </remarks>
-public static partial class VideoName
+public static class VideoName
 {
     /// <summary>The name of a video without a preset's, which yt-dlp gives it: its title and its id.</summary>
     public const string Default = "{title} [{id}]";
-
-    // What a disk takes in a name, less an extension and a number for a second one
-    private const int LongestName = 220;
-
-    // What's left between two of a video's, where one of them isn't known
-    private static readonly char[] Separators = [' ', '-', '–', '_', '.', ',', '·', '|'];
-
-    // What Windows allows in no name, so it's the same wherever the file goes later
-    private static readonly HashSet<char> Refused = [.. "\"<>|:*?/\\"];
 
     private static readonly string[] Known = ["title", "artist", "channel", "date", "number", "site", "id"];
 
@@ -35,7 +23,7 @@ public static partial class VideoName
     public static void Check(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (Fields().Matches(name).Select(field => field.Groups[1].Value).FirstOrDefault(field => !Known.Contains(field)) is { } unknown)
+        if (PathPattern.NamesIn(name).FirstOrDefault(field => !Known.Contains(field)) is { } unknown)
         {
             throw new RefusedChoiceException("notInAName", "A file name can't have {field}", ("field", $"{{{unknown}}}"));
         }
@@ -44,7 +32,7 @@ public static partial class VideoName
         {
             throw new RefusedChoiceException("notAPath", "{name} isn't a name in the folder it's saved in", ("name", name));
         }
-        if (!Fields().Matches(parts[^1]).Any(field => field.Groups[1].Value is "title" or "id" or "number"))
+        if (!PathPattern.NamesIn(parts[^1]).Any(field => field is "title" or "id" or "number"))
         {
             throw new RefusedChoiceException("sameName", "Every video would have the same name: add its title, number or id");
         }
@@ -66,50 +54,12 @@ public static partial class VideoName
         {
             return null;
         }
-        List<string> parts = [.. name.Split('/').Select(part => Fill(part, video)).OfType<string>()];
+        List<string> parts = [.. name.Split('/').Select(part => PathPattern.FillSegment(part, video)).OfType<string>()];
         // A folder whose name isn't known is left out, but not the file
-        if (Fill(name.Split('/')[^1], video) is null)
+        if (PathPattern.FillSegment(name.Split('/')[^1], video) is null)
         {
-            parts.Add(Safe(video("id") ?? "") ?? "video");
+            parts.Add(PathPattern.SafeName(video("id") ?? "") ?? "video");
         }
         return string.Join('/', parts) + extension;
     }
-
-    // A part of the path: what's known of the video in it, safe on every system, and short enough
-    private static string? Fill(string part, Func<string, string?> video)
-    {
-        var missing = false;
-        var filled = Fields().Replace(part, field =>
-        {
-            var value = video(field.Groups[1].Value);
-            missing |= string.IsNullOrWhiteSpace(value);
-            return value?.Trim() ?? "";
-        });
-        // With one that isn't there, such as the number of a video in no playlist, goes the separator or the brackets around it
-        filled = missing ? NothingInBrackets().Replace(filled, "").Trim(Separators) : filled.Trim();
-        return Safe(filled);
-    }
-
-    // A name every system takes: without what one of them refuses, a device's name Windows has, a dot that hides it or that
-    // Windows drops, or more than a disk takes; a title's slashes aren't folders. Nothing where none of it is left
-    private static string? Safe(string name)
-    {
-        var safe = new string([.. name.Select(c => char.IsControl(c) || Refused.Contains(c) ? '_' : c)]).Trim().TrimStart('.');
-        while (Encoding.UTF8.GetByteCount(safe) > LongestName)
-        {
-            // Not in the middle of a character of two
-            safe = safe[..^(safe.Length > 1 && char.IsSurrogatePair(safe, safe.Length - 2) ? 2 : 1)];
-        }
-        safe = safe.Trim().TrimEnd('.', ' ');
-        return safe.Length == 0 ? null : Device().IsMatch(safe) ? "_" + safe : safe;
-    }
-
-    [GeneratedRegex(@"\(\s*\)|\[\s*\]")]
-    private static partial Regex NothingInBrackets();
-
-    [GeneratedRegex(@"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(\..*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Device();
-
-    [GeneratedRegex(@"\{([^{}]*)\}")]
-    private static partial Regex Fields();
 }

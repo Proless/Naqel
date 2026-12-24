@@ -165,7 +165,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     public async Task<IEngineJob> AddAsync(JobRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var savePath = SavePathOf(request);
+        SavePathOf(request);
         TorrentManager manager;
         // A magnet link looked at is added with what a peer sent, as a torrent file is
         var magnet = IsMagnet(request.Reference) ? MagnetOf(request.Reference) : null;
@@ -175,13 +175,14 @@ public sealed class BitTorrentEngine : ITransferEngine
         if (magnet != null && known == null)
         {
             TorrentFiles.ChosenOf(request.Settings, count: null);
-            manager = await AddToEngineAsync(() => Engine.AddAsync(magnet, savePath, SettingsOf(request.Limits))).ConfigureAwait(false);
+            manager = await AddToEngineAsync(() => Engine.AddAsync(magnet, SavePathOf(request), SettingsOf(request.Limits))).ConfigureAwait(false);
         }
         else
         {
             var (torrent, content) = known != null ? (Torrent.Load(known), known) : await LoadAsync(request.Reference, cancellationToken).ConfigureAwait(false);
-            TorrentFiles.ChosenOf(request.Settings, torrent.Files.Count);
-            manager = await AddToEngineAsync(() => Engine.AddAsync(torrent, savePath, SettingsOf(request.Limits))).ConfigureAwait(false);
+            var chosen = TorrentFiles.ChosenOf(request.Settings, torrent.Files.Count);
+            request = request with { Destination = await Host.PlaceAsync(request, TorrentFiles.ContentOf(torrent, chosen), cancellationToken).ConfigureAwait(false) };
+            manager = await AddToEngineAsync(() => Engine.AddAsync(torrent, SavePathOf(request), SettingsOf(request.Limits))).ConfigureAwait(false);
             await File.WriteAllBytesAsync(TorrentFileOf(IdOf(manager)), content, cancellationToken).ConfigureAwait(false);
         }
 

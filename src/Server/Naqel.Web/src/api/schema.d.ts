@@ -816,8 +816,8 @@ export interface components {
             reference: string;
             /**
              * Format: uri
-             * @description Where to put it, such as `location://downloads/`, or `null` for
-             *     Uri? NaqelSettings.DefaultDestination.
+             * @description Where to put it, such as `location://downloads/`, or `null` for where the user's rules say
+             *     (IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules), or else Uri? NaqelSettings.DefaultDestination.
              */
             destination?: null | string;
             /** @description Labels for the job. */
@@ -883,6 +883,32 @@ export interface components {
         CreateKeyRequest: {
             /** @description What it's for, such as the app that uses it */
             name: string;
+        };
+        /**
+         * @description Where jobs of some kind go: those from a site, holding files of a type, or with a label. A rule is for a job that has
+         *     one of each it names; one that names none is for every job. A rule whose destination a job's engine can't save to, such
+         *     as a torrent's to WebDAV, isn't for that job.
+         */
+        DestinationRule: {
+            /**
+             * Format: uri
+             * @description The location, or a folder in it, such as `location://media/`
+             */
+            destination: string;
+            /**
+             * @description The folder in the destination, in the form RelativePath describes, with what's known of the job in it
+             *     (PathPattern), such as `videos/{channel}`: any of IReadOnlyList&lt;string&gt; DestinationRule.FolderNames. A folder of which
+             *     nothing is known is left out. Empty for the destination itself.
+             */
+            folder?: string;
+            /** @description The sites its jobs are from, such as `youtube.com`, their subdomains with them; any where it's empty. */
+            sites?: string[];
+            /** @description What its jobs hold, by what takes most of their size; anything where it's empty. */
+            types?: components["schemas"]["FileType"][];
+            /** @description The labels of which its jobs have one; any or none where it's empty. */
+            labels?: string[];
+            /** @description Whether it's used. */
+            enabled?: boolean;
         };
         /** @description What an engine can do with its jobs, so the manager and the UI offer only that. */
         EngineCapabilities: {
@@ -967,6 +993,11 @@ export interface components {
          * @enum {unknown}
          */
         FactKind: "Text" | "Count" | "Bytes" | "Rate" | "Ratio" | "Duration" | "Percent";
+        /**
+         * @description What a file is, by its name's extension.
+         * @enum {unknown}
+         */
+        FileType: "Video" | "Audio" | "Picture" | "Document" | "Archive" | "Program" | "Other";
         /** @description What the engine that would run a job for a link found out about it. */
         InspectedLink: {
             /** @description The engine's name (string EngineInfo.Name) */
@@ -1343,9 +1374,15 @@ export interface components {
             maxBytesPerSecond?: number;
             /**
              * Format: uri
-             * @description Where jobs save to when they're added without a destination, or `null`.
+             * @description Where jobs save to when they're added without a destination and none of the IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules is for them, or
+             *     `null`.
              */
             defaultDestination?: null | string;
+            /**
+             * @description Where jobs added without a destination go by what they are, such as videos into a folder of their own: the first
+             *     rule that's for a job says, once its engine knows what it holds, before anything is saved.
+             */
+            rules?: components["schemas"]["DestinationRule"][];
             /**
              * @description What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file
              *     under another name such as `a (1).txt`, replace it, or fail.

@@ -222,6 +222,13 @@ internal sealed class NaqelJob : IEngineJob
                 ? new JobFile(file.SavedAs ?? file.Path, file.Name, finished.Length, finished.Length ?? 0, Done: true, finished.Location)
                 : new JobFile(file.SavedAs ?? file.Path, file.Name, file.Length, 0, Done: false)).ToList();
             await State.SetAsync(Id, FilesKey, JsonSerializer.Serialize(known), token).ConfigureAwait(false);
+            // Where the user's rules say for these files, if they say; the same for the job from then on
+            var content = new JobContent { Files = [.. known.Select(file => new ContentFile(file.Name, file.Length))] };
+            var destination = await _engine.Host.PlaceAsync(_request, content, token).ConfigureAwait(false);
+            lock (_lock)
+            {
+                _request = _request with { Destination = destination };
+            }
             Report(Summarize(files, JobState.Transferring, rate: 0));
 
             var missing = new List<(string Name, TransferException Error)>();

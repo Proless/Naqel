@@ -109,8 +109,8 @@ public sealed record JobView(PluginView? View);
 public sealed record AddJobRequest(Uri Reference)
 {
     /// <summary>
-    /// Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for
-    /// <see cref="NaqelSettings.DefaultDestination"/>.
+    /// Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for where the user's rules say
+    /// (<see cref="NaqelSettings.Rules"/>), or else <see cref="NaqelSettings.DefaultDestination"/>.
     /// </summary>
     public Uri? Destination { get; init; }
 

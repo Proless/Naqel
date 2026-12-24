@@ -34,6 +34,13 @@ internal static class TorrentFiles
         };
     }
 
+    /// <summary>What a torrent holds, of the files chosen where some are, for the user's rules for where it goes.</summary>
+    public static JobContent ContentOf(Torrent torrent, IReadOnlySet<int>? chosen) => new()
+    {
+        Files = [.. torrent.Files.Where((_, place) => chosen?.Contains(place) != false).Select(file => new ContentFile(Path.GetFileName(file.Path.ToString().Replace('\\', '/')), file.Length))],
+        Values = new Dictionary<string, string> { ["title"] = torrent.Name }
+    };
+
     /// <summary>
     /// The places of the files <paramref name="settings"/> chose, or <c>null</c> for all of them; checked against
     /// <paramref name="count"/>, the files the torrent has, where that's known.
