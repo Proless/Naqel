@@ -56,6 +56,58 @@ test('New adds links to a location, and keeps those it could not add with why', 
   await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
 })
 
+test('New saves into a folder of a location, typed, found or a new one, and offers it again', async ({ page, request }) => {
+  const destinations = async () => ((await (await request.get('/api/v1/jobs')).json()) as { destination: string }[]).map((job) => job.destination)
+  await page.goto('/transfers')
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
+  await dialog.getByRole('combobox', { name: 'Save to' }).click()
+  await page.getByRole('option', { name: /e2e-out/ }).click()
+
+  // A folder that isn't there yet, inside another, is only named
+  await dialog.getByRole('button', { name: 'Choose a folder' }).click()
+  const finder = page.getByRole('dialog', { name: 'Choose a folder in e2e-out' })
+  await finder.getByLabel('New folder').fill('films')
+  await finder.getByRole('button', { name: 'Add folder' }).click()
+  await expect(finder.getByTestId('location-browser')).toContainText("A new folder. It's created when something is saved in it.")
+  await finder.getByLabel('New folder').fill('My 2026')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/folder-dialog.png` })
+  await finder.getByRole('button', { name: 'Use this folder' }).click()
+  const folder = dialog.getByRole('textbox', { name: 'Folder' })
+  await expect(folder).toHaveValue('films/My 2026')
+  await expect(dialog.getByRole('combobox', { name: 'Save to' })).toContainText('e2e-out')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-folder.png` })
+  await dialog.getByRole('button', { name: 'Add download' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(await destinations()).toEqual(['location://e2e-out/films/My%202026/'])
+  await expect(page.locator('[data-job]').getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
+  const saved = (await (await request.get('/api/v1/locations/e2e-out/items?path=films%2FMy%202026')).json()) as { name: string }[]
+  expect(saved.map((item) => item.name)).toContain('hello.bin')
+
+  // There now, it's found by opening folders, and among those used before
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  await dialog.getByRole('combobox', { name: 'Save to' }).click()
+  await page.getByRole('option', { name: /e2e-out/ }).click()
+  await dialog.getByRole('button', { name: 'Choose a folder' }).click()
+  await expect(finder.getByRole('group', { name: 'Used before' }).getByRole('button')).toHaveText(['films/My 2026'])
+  await finder.getByTestId('location-browser').getByRole('button', { name: 'films', exact: true }).click()
+  await expect(finder.locator('[data-item="films/My 2026"]')).toBeVisible()
+  await finder.getByRole('button', { name: 'Use this folder' }).click()
+  await expect(folder).toHaveValue('films')
+
+  // Typed, it never leads out of the location
+  await folder.fill('../ films / music ')
+  await folder.blur()
+  await expect(folder).toHaveValue('films/music')
+  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
+  await dialog.getByRole('button', { name: 'Add download' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(await destinations()).toContain('location://e2e-out/films/music/')
+})
+
 test('New says what a transfer does with a file that is there, from the setting unless chosen, which its details show', async ({ page, request }) => {
   // hello.bin is in e2e-out, whatever ran before
   const first = await request.post('/api/v1/jobs', { data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', writeMode: 'Overwrite' } })

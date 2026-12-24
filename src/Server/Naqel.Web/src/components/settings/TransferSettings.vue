@@ -5,7 +5,9 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
 import { transferErrors, transferFields, same, withTransfers, type TransferFields } from '../../lib/server-settings'
+import { placeOf } from '../../lib/destinations'
 import FieldGroup from '../common/FieldGroup.vue'
+import DestinationFolder from '../locations/DestinationFolder.vue'
 import LocationDialog from '../locations/LocationDialog.vue'
 import type { LocationInfo } from '../../lib/locations'
 import { writeModes } from '../../lib/jobs'
@@ -48,7 +50,7 @@ const destinations = computed(() => [
   { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const destination = computed({
-  get: () => fields.value?.defaultDestination ?? NONE,
+  get: () => placeOf(fields.value?.defaultDestination)?.location ?? fields.value?.defaultDestination ?? NONE,
   set: (value: string) => {
     if (value === NEW) makingLocation.value = true
     else if (fields.value) fields.value.defaultDestination = value === NONE ? null : value
@@ -102,6 +104,7 @@ async function save(): Promise<void> {
       <UFormField class="field" :label="t('settings.transfers.defaultLocation')">
         <USelect v-model="destination" :items="destinations" class="w-full" />
       </UFormField>
+      <DestinationFolder v-model="fields.defaultDestination" class="field" />
       <UFormField class="field" :label="t('settings.transfers.whenThere')">
         <URadioGroup v-model="fields.writeMode" :items="writeModes" :aria-label="t('settings.transfers.whenThere')" data-testid="write-mode" />
       </UFormField>

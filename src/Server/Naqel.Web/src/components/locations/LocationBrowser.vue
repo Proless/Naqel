@@ -8,27 +8,36 @@ import type { LocationItem } from '../../lib/locations'
 import { useLocations } from '../../stores/locations'
 
 // What's in a storage location, a folder at a time, to pick files and folders from: a folder's name opens it, its
-// box picks it whole, and the path above goes back up
-const props = defineProps<{ location: string; picked: ReadonlySet<string> }>()
+// box picks it whole, and the path above goes back up. With foldersOnly, it's for finding a folder: only folders show,
+// without boxes, and one that isn't there yet says so, as it's made when something is saved in it
+const props = defineProps<{ location: string; picked?: ReadonlySet<string>; foldersOnly?: boolean }>()
+const path = defineModel<string>('path', { default: '' })
 const { t } = useI18n()
 const emit = defineEmits<{ toggle: [item: PickedItem, picked: boolean] }>()
 const locations = useLocations()
 
-const path = ref('')
 const items = ref<LocationItem[] | null>(null)
 const problem = ref<string | null>(null)
+const isNew = ref(false)
 
-async function open(folder: string): Promise<void> {
-  path.value = folder
+// Only the last folder asked for shows, however long each takes
+async function look(): Promise<void> {
+  const [location, folder] = [props.location, path.value]
+  const current = () => location === props.location && folder === path.value
   items.value = null
   problem.value = null
+  isNew.value = false
   try {
-    items.value = await locations.browse(props.location, folder)
+    const found = await locations.browse(location, folder)
+    if (current()) items.value = props.foldersOnly ? found.filter((item) => item.isFolder) : found
   } catch (error) {
-    problem.value = error instanceof NaqelError ? error.message : String(error)
+    if (!current()) return
+    if (props.foldersOnly && folder && error instanceof NaqelError && error.code === 'NotFound') isNew.value = true
+    else problem.value = error instanceof NaqelError ? error.message : String(error)
   }
 }
-watch(() => props.location, () => void open(''), { immediate: true })
+watch(() => props.location, () => (path.value = ''))
+watch([() => props.location, path], () => void look(), { immediate: true })
 
 const trail = (folder: string) => {
   const parts = folder ? folder.split('/') : []
@@ -41,24 +50,26 @@ const trail = (folder: string) => {
     <nav class="browser__trail" :aria-label="t('locations.browser.folder')">
       <template v-for="(step, i) in trail(path)" :key="step.path">
         <span v-if="i > 0" aria-hidden="true" class="browser__separator">/</span>
-        <AppButton kind="link" v-if="i < trail(path).length - 1" size="xs" class="p-0" @click="open(step.path)">{{ step.label }}</AppButton>
+        <AppButton kind="link" v-if="i < trail(path).length - 1" size="xs" class="p-0" @click="path = step.path">{{ step.label }}</AppButton>
         <span v-else class="browser__here" aria-current="location">{{ step.label }}</span>
       </template>
     </nav>
     <p v-if="problem" class="browser__problem" role="alert">{{ problem }}</p>
+    <p v-else-if="isNew" class="browser__empty">{{ t('locations.browser.newFolder') }}</p>
     <div v-else-if="items === null" class="browser__rows" aria-busy="true">
       <USkeleton v-for="n in 3" :key="n" class="h-6 m-2" />
     </div>
-    <p v-else-if="items.length === 0" class="browser__empty">{{ t('locations.browser.empty') }}</p>
+    <p v-else-if="items.length === 0" class="browser__empty">{{ foldersOnly ? t('locations.browser.noFolders') : t('locations.browser.empty') }}</p>
     <ul v-else class="browser__rows" :aria-label="t('locations.browser.in', { path: path || location })">
       <li v-for="item in items" :key="item.path" class="browser__row" :data-item="item.path">
         <UCheckbox
-          :model-value="picked.has(item.uri)"
+          v-if="!foldersOnly"
+          :model-value="picked?.has(item.uri)"
           :aria-label="t('locations.browser.pick', { name: item.name })"
           @update:model-value="(value) => emit('toggle', { name: item.name, uri: item.uri, isFolder: item.isFolder }, value === true)"
         />
         <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" class="browser__icon" aria-hidden="true" />
-        <AppButton kind="link" v-if="item.isFolder" class="browser__name p-0" @click="open(item.path)">{{ item.name }}</AppButton>
+        <AppButton kind="link" v-if="item.isFolder" class="browser__name p-0" @click="path = item.path">{{ item.name }}</AppButton>
         <span v-else class="browser__name">{{ item.name }}</span>
         <span v-if="item.size !== null" class="browser__size tabular">{{ bytes(item.size) }}</span>
       </li>
