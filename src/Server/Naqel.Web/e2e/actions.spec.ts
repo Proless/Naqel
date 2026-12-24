@@ -93,10 +93,51 @@ test('New adds many links in one step, and closed before that, in any way, adds 
   await page.unrouteAll({ behavior: 'wait' })
   expect(await added()).toEqual([])
 
-  // Opened again, it adds them all, in their order; they fail at once, and saying so soon hides that they were added
+  // Opened again, it adds them all, in their order; they fail at once
   await send(links)
   await expect(dialog).toHaveCount(0, { timeout: 15_000 })
   expect(await added()).toEqual(links)
+})
+
+test('transfers that fail are one notice, which counts them and keeps off an open dialog', async ({ page, request }) => {
+  // Nothing listens there, so each fails once its tries are over
+  const fail = async (from: number, count: number) => {
+    const added = await request.post('/api/v1/jobs/batch', {
+      data: Array.from({ length: count }, (_, n) => ({ reference: `http://127.0.0.1:9/file-${from + n}.iso`, destination: 'location://e2e-out/' })),
+    })
+    expect(added.ok()).toBeTruthy()
+  }
+  const failed = async () => ((await (await request.get('/api/v1/jobs')).json()) as { state: string }[]).filter(({ state }) => state === 'Failed').length
+  // Not the copy their live region reads out
+  const notice = page.locator('[data-slot="title"]', { hasText: /failed$/ })
+  await page.goto('/transfers')
+  await expect(page.getByText('No transfers yet')).toBeVisible()
+
+  await fail(0, 12)
+  await expect(notice).toHaveText(['12 transfers failed'], { timeout: 30_000 })
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/failed-notice.png` })
+
+  // It goes while New is open, and those that fail meanwhile wait, so New's buttons can be pressed
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  await expect(dialog).toBeVisible()
+  await expect(notice).toHaveCount(0)
+  await fail(12, 3)
+  await expect.poll(failed, { timeout: 30_000 }).toBe(15)
+  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
+  await expect(notice).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Add download' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(notice).toHaveText(['15 transfers failed'])
+
+  // Dismissed, the next one starts anew
+  await page.locator('li', { has: notice }).getByRole('button', { name: 'Close', includeHidden: true }).click()
+  await expect(notice).toHaveCount(0)
+  await fail(15, 1)
+  await expect(notice).toHaveText(['file-15.iso failed'], { timeout: 30_000 })
+  await page.locator('li', { has: notice }).getByRole('button', { name: 'Show' }).click()
+  await expect(page).toHaveURL(/\/transfers\?state=failed$/)
 })
 
 test('New saves into a folder of a location, typed, found or a new one, and offers it again', async ({ page, request }) => {

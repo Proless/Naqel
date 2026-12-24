@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo, JobSnapshot, JobState } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, direction, locationsOf, matches, needsSignIn, outcome, shows, totalSize, writeModes } from './jobs'
+import { activity, apply, counts, direction, locationsOf, matches, needsSignIn, shows, totalSize, writeModes } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
   ({ state: 'Transferring', transferred, total, rate, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
@@ -58,13 +58,6 @@ describe('the jobs the UI shows', () => {
 
     apply(byId, changed('Removed', job('a')))
     expect([...byId.keys()]).toEqual(['b'])
-  })
-
-  it('tells which events end a job, for the toasts', () => {
-    expect(outcome(changed('Completed', job('a', 'Completed')))).toEqual({ job: job('a', 'Completed'), failed: false })
-    expect(outcome(changed('Failed', job('a', 'Failed')))?.failed).toBe(true)
-    expect(outcome(changed('StateChanged', job('a')))).toBeNull()
-    expect(outcome({ type: 'locations', time: '' })).toBeNull()
   })
 })
 

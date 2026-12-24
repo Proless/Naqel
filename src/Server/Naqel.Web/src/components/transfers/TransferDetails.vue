@@ -19,6 +19,7 @@ import { translatePlugin, translatePluginMessage, translateSetting } from '../..
 import { chosenOf } from '../../lib/settings'
 import { tabsOf } from '../../lib/views'
 import { useJobView } from '../../composables/useJobView'
+import { useOpenDialog } from '../../composables/useOpenDialogs'
 import { useSignIn } from '../../composables/useSignIn'
 import PluginBlocks from '../views/PluginBlocks.vue'
 
@@ -26,6 +27,7 @@ import PluginBlocks from '../views/PluginBlocks.vue'
 // parts; and what its engine shows of it as it is now, for one that has views, such as a torrent's peers and trackers,
 // a tab for each of its groups beside the overview, asked for again while it's open
 const open = defineModel<boolean>('open', { default: false })
+useOpenDialog(() => open.value)
 const props = defineProps<{ job: JobInfo | null }>()
 const emit = defineEmits<{ remove: []; show: [jobId: string]; signIn: [] }>()
 const transfers = useTransfers()

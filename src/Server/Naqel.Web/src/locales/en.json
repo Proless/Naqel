@@ -343,8 +343,8 @@
       "add": "Add"
     },
     "toast": {
-      "failed": "{name} failed",
-      "completed": "{name} completed",
+      "failed": "{count, plural, one {{name} failed} other {# transfers failed}}",
+      "completed": "{count, plural, one {{name} completed} other {# transfers completed}}",
       "show": "Show"
     }
   },

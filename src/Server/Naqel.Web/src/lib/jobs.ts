@@ -153,7 +153,7 @@ export function totalSize(jobs: Iterable<JobInfo>): number {
   return size
 }
 
-/** How a job event changes a list of jobs, by id; what the toasts say comes from outcome. */
+/** How a job event changes a list of jobs, by id. */
 export function apply(byId: Map<string, JobInfo>, event: NaqelEvent): void {
   if (event.type === 'job') {
     if (event.kind === 'Removed') {
@@ -169,20 +169,6 @@ export function apply(byId: Map<string, JobInfo>, event: NaqelEvent): void {
       }
     }
   }
-}
-
-/** A job that just ended, as the user should hear about it, or null. */
-export function outcome(event: NaqelEvent): { job: JobInfo; failed: boolean } | null {
-  if (event.type !== 'job') {
-    return null
-  }
-  if (event.kind === 'Completed') {
-    return { job: event.job, failed: false }
-  }
-  if (event.kind === 'Failed') {
-    return { job: event.job, failed: true }
-  }
-  return null
 }
 
 /** Whether a transfer failed because its source wants an account, or refused the one it has */
