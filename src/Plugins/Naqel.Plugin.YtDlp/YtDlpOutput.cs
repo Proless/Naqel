@@ -9,7 +9,8 @@ namespace Naqel.Plugin.YtDlp;
 /// the other), and the files it ended with; and the errors it writes.
 /// </summary>
 /// <param name="before">How many of a playlist's videos earlier runs saved, which yt-dlp passes over without a word</param>
-public sealed class YtDlpOutput(int before = 0)
+/// <param name="part">Whether it downloads only a part of the video, while the size it says is all of it</param>
+public sealed class YtDlpOutput(int before = 0, bool part = false)
 {
     /// <summary>The start of the line with what a video is, as JSON: its id, title and size, and how many its playlist has.</summary>
     public const string VideoPrefix = "[naqel-video] ";
@@ -17,7 +18,7 @@ public sealed class YtDlpOutput(int before = 0)
     /// <summary>The start of a progress line.</summary>
     public const string ProgressPrefix = "[naqel-progress] ";
 
-    /// <summary>The start of the line with a file yt-dlp ended with, as JSON: its path and its video's id.</summary>
+    /// <summary>The start of the line with a file yt-dlp ended with, as JSON: its path, its video's id, and what its name can have.</summary>
     public const string FilePrefix = "[naqel-file] ";
 
     /// <summary>How long a transfer waits when a site says it's asked too much, before it's tried again.</summary>
@@ -46,7 +47,7 @@ public sealed class YtDlpOutput(int before = 0)
         "--newline", "--progress", "--progress-delta", "0.5", "--no-simulate",
         "--print", "video:" + VideoPrefix + "%(.{extractor_key,id,title,filesize,filesize_approx,n_entries,playlist_count})j",
         "--progress-template", "download:" + ProgressPrefix + "%(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s",
-        "--print", "after_move:" + FilePrefix + "%(.{filepath,extractor_key,id})j"
+        "--print", "after_move:" + FilePrefix + "%(.{filepath,extractor_key,id,title,artist,creator,channel,uploader,upload_date,release_date,playlist_index,playlist_count,webpage_url_domain})j"
     ];
 
     /// <summary>The bytes downloaded so far, of every format.</summary>
@@ -216,7 +217,7 @@ public sealed class YtDlpOutput(int before = 0)
                 // Those asked for, where only some of a playlist's are
                 _count = (int)Math.Min(NumberOf(video, "n_entries") ?? NumberOf(video, "playlist_count") ?? 0, int.MaxValue);
                 _videos.Add((IdOf(video), TextOf(video, "title")?.Trim() is { Length: > 0 } title ? title : null,
-                    NumberOf(video, "filesize") ?? NumberOf(video, "filesize_approx"), _doneBefore + _downloaded));
+                    part ? null : NumberOf(video, "filesize") ?? NumberOf(video, "filesize_approx"), _doneBefore + _downloaded));
                 return true;
             }
             if (line.StartsWith(FilePrefix, StringComparison.Ordinal))
@@ -225,7 +226,7 @@ public sealed class YtDlpOutput(int before = 0)
                 {
                     return false;
                 }
-                _files.Add(new YtDlpFile(path, IdOf(file)));
+                _files.Add(new YtDlpFile(path, IdOf(file)) { Video = VideoOf(file) });
                 _rate = 0;
                 return true;
             }
@@ -275,7 +276,9 @@ public sealed class YtDlpOutput(int before = 0)
             _ when SignInWords.Any(Has) => (TransferErrorKind.Unauthorized, false),
             _ when Has("unavailable") || Has("HTTP Error 404") || Has("does not exist") || Has("removed") => (TransferErrorKind.NotFound, false),
             _ when Has("timed out") => (TransferErrorKind.Timeout, true),
-            _ when Has("Unable to download") || Has("Connection") || Has("network") || Has("HTTP Error 5") => (TransferErrorKind.Network, true),
+            _ when Has("Unable to download") || Has("Connection") || Has("network") || Has("HTTP Error 5")
+                // Which downloads a part of a video, and says no more
+                || Has("ffmpeg exited with code") => (TransferErrorKind.Network, true),
             _ => (TransferErrorKind.Protocol, false)
         };
         // Sites say no time, or up to an hour; asking on makes it longer
@@ -308,6 +311,24 @@ public sealed class YtDlpOutput(int before = 0)
         }
     }
 
+    // What a file's name can have of its video (VideoName)
+    private static Dictionary<string, string> VideoOf(JsonElement file)
+    {
+        var date = TextOf(file, "upload_date") ?? TextOf(file, "release_date");
+        // As many digits as the playlist's last has, so they're in order
+        var digits = Math.Max(2, (NumberOf(file, "playlist_count") ?? 0).ToString(CultureInfo.InvariantCulture).Length);
+        return new (string Name, string? Value)[]
+        {
+            ("title", TextOf(file, "title")),
+            ("artist", TextOf(file, "artist") ?? TextOf(file, "creator") ?? TextOf(file, "channel") ?? TextOf(file, "uploader")),
+            ("channel", TextOf(file, "channel") ?? TextOf(file, "uploader") ?? TextOf(file, "creator")),
+            ("date", DateOnly.TryParseExact(date, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null),
+            ("number", NumberOf(file, "playlist_index")?.ToString("D" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)),
+            ("site", TextOf(file, "webpage_url_domain")),
+            ("id", TextOf(file, "id"))
+        }.Where(each => !string.IsNullOrWhiteSpace(each.Value)).ToDictionary(each => each.Name, each => each.Value!, StringComparer.Ordinal);
+    }
+
     // As yt-dlp's archive of what it downloaded names a video
     private static string? IdOf(JsonElement video) =>
         TextOf(video, "extractor_key") is { Length: > 0 } extractor && TextOf(video, "id") is { Length: > 0 } id ? $"{extractor.ToLowerInvariant()} {id}" : null;
@@ -330,4 +351,8 @@ public sealed class YtDlpOutput(int before = 0)
 /// <param name="Path">Where it is</param>
 /// <param name="Id">The id of the video it's of, as yt-dlp's archive of what it downloaded has it, such as
 /// <c>youtube jNQXAC9IVRw</c>; <c>null</c> where it has none</param>
-public sealed record YtDlpFile(string Path, string? Id);
+public sealed record YtDlpFile(string Path, string? Id)
+{
+    /// <summary>What yt-dlp says of the video that a file's name can have (<see cref="VideoName"/>), by its names there.</summary>
+    public IReadOnlyDictionary<string, string> Video { get; init; } = new Dictionary<string, string>();
+}

@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import { translateSetting } from '../i18n/plugins'
-import { draftOf, isChanged, settingError, valuesOf, type SettingDefinition, type SettingDraft } from './settings'
+import { draftOf, isChanged, settingError, shownDrafts, valuesOf, type SettingDefinition, type SettingDraft } from './settings'
 import { chosenAgain, itemsBlocks, itemsValue, type ItemsBlock, type PluginView } from './views'
 
 // The choice of one that has no default: whatever the plugin's settings say
@@ -38,10 +38,12 @@ export function nothingChosen(view: PluginView | null | undefined, chosen: Reado
 
 /**
  * What's chosen, by key, as the transfer is added with it: what shows is what it gets, but for what's left to the
- * settings, and the items chosen of each block, unless that's all of them.
+ * settings, and nothing where a field that starts from something was emptied, such as a preset's subtitles; and the items
+ * chosen of each block, unless that's all of them.
  */
 export function inspectionValues(drafts: readonly SettingDraft[], view?: PluginView | null, chosen: Readonly<Record<string, readonly string[]>> = {}): Record<string, string> {
-  const fields = Object.entries(valuesOf([...drafts])).filter(([, value]) => value !== AS_SETTING)
+  const emptied = shownDrafts(drafts).filter((draft) => draft.value === '' && draft.definition.default).map((draft) => [draft.definition.key, ''] as const)
+  const fields = [...Object.entries(valuesOf([...drafts])).filter(([, value]) => value !== AS_SETTING), ...emptied]
   const items = itemsBlocks(view).flatMap((block) => {
     const value = itemsValue(block, chosen[block.key] ?? [])
     return value === undefined ? [] : [[block.key, value] as const]

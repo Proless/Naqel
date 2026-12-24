@@ -31,10 +31,12 @@ In *New*, yt-dlp looks at each link it takes as it's typed, and shows what it fo
 
 | Field | What it offers |
 |---|---|
+| Preset | How to download and save it, all at once: Naqel's own or one of yours ([presets](#presets)). The other fields start from it, and what you change wins |
 | Quality | *Best*, each height the video has, with its size and a high frame rate, *Audio only*, and *Pick the formats*. It starts from the plugin's setting, or the nearest the video has |
 | Video format, Audio format | Every format yt-dlp lists, for *Pick the formats*; the audio's for *Audio only* too |
 | Save as | As it comes, MP4, MKV, or WebM where the video has formats that fit in one; for *Audio only*, as it comes, M4A, MP3 or Opus |
 | Subtitles | The languages the video has, any number of them, put into its file |
+| Start at, End at | Only that part of the video, such as from `1:30` to `4:00`. ffmpeg downloads it then, which keeps to no speed limit, and it starts and ends where the video can be cut, a few seconds around |
 | Whole playlist | Where the link names a playlist besides a video: every video in it, into a folder of the playlist's name. A link to a playlist itself always downloads all of it |
 | Videos | A playlist's videos, with their lengths, all chosen at first: leave out those you don't want. Shown for a playlist of up to 1000 videos |
 
@@ -45,6 +47,31 @@ A transfer downloads into a work folder in the plugin's data folder (`work/`), a
 A video of a playlist that can't be had, such as a private one, doesn't keep the others from being saved: the transfer fails once they are, saying how many are missing and why, and *Retry* asks only for those. A site that says it's asked too much has the transfer wait 20 minutes, and then go on.
 
 *Connections* is how many pieces of a stream (HLS or DASH) are downloaded at once; a video in one piece comes over one connection. The overall speed limit is shared by the videos that download; a limit that changes has yt-dlp start again where it was.
+
+### Presets
+
+A preset says at once how a video is downloaded and saved. Naqel has three:
+
+| Preset | What it does |
+|---|---|
+| Music | The sound alone, as M4A, which needs no converting on YouTube, with its cover, artist and chapters, named by its title |
+| Plays everywhere | Up to 1080p in MP4, as H.264 and AAC and without HDR, where the video has it so, as every TV and phone plays |
+| Archive | The best there is in MKV, with the cover, the details, the chapters and all subtitles |
+
+Add your own under *Preset* in the plugin's settings:
+
+| Setting | What it does |
+|---|---|
+| Quality, Save as, Save audio as | As in *New*; *As in the settings* leaves the quality to the plugin's |
+| Codec | Prefers H.264, H.265, VP9 or AV1 where the video has it, even at a lower resolution |
+| Subtitles | Those languages, such as `en, de`, or `all`, where the video has them; not the ones a site makes from the sound |
+| File name | `{title}`, `{artist}`, `{channel}`, `{date}`, `{number}` in the playlist, `{site}` and `{id}`, with any text around them; a `/` makes a folder, such as `{channel}/{date} {title}`. What a video doesn't have is left out. A playlist's videos still go into its folder |
+| No HDR | Leaves out HDR, where there's a picture without it |
+| Cover, Details, Chapters | Puts the thumbnail, the title, channel, date and description, and the chapters into the file |
+| Sponsors and more, Which parts | On YouTube, cuts out sponsors, reminders to subscribe, intros and the like, or marks them as chapters, as viewers reported them to [SponsorBlock](https://sponsor.ajay.app), which yt-dlp then asks, naming the video only in part |
+| For every transfer | Uses it for each transfer that chooses no other, also one added without *New* |
+
+A transfer keeps to its preset as it was when it started. One added with a preset that was removed before it started fails, saying so.
 
 **Signing in to a site:** some videos are for members only, or for those old enough, and some sites, YouTube among them, turn away servers they take for bots. The link's card in *New*, or the failed transfer, says so then, with *Sign in*, which goes on with it once you're signed in; *Accounts* has it too, as *Video sites (yt-dlp)*, an account for each site. Sign in with:
 

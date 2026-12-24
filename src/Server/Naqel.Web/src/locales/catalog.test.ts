@@ -136,6 +136,19 @@ describe('the catalogs', () => {
     expect(broken).toEqual([])
   })
 
+  it("name nothing to fill in where a plugin's settings are worded, which are never given any: a {name} to show is quoted", () => {
+    const plugins = join(repository, 'src/Plugins')
+    const found = readdirSync(plugins, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(plugins, entry.name, 'locales')))
+      .flatMap((entry) => readdirSync(join(plugins, entry.name, 'locales')).map((name) => join(plugins, entry.name, 'locales', name)))
+      .flatMap((path) =>
+        [...flatten(JSON.parse(readFileSync(path, 'utf8')) as Catalog)]
+          .filter(([key, message]) => /^(settings|jobSettings|entryKinds|storageKinds)\./.test(key) && argumentsOf(message).length > 0)
+          .map(([key]) => `${relative(repository, path)}: ${key}`),
+      )
+    expect(found).toEqual([])
+  })
+
   it('never write in English what the glossary says is never in the UI', () => {
     const glossary = readFileSync(join(repository, 'docs/glossary.md'), 'utf8')
     const list = glossary.slice(glossary.indexOf('<!-- never -->'), glossary.indexOf('<!-- /never -->'))

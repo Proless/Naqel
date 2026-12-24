@@ -39,7 +39,111 @@
       "description": "Einmal am Tag nach einer neuen Version suchen, da sich Seiten oft ändern."
     }
   },
+  "entryKinds": {
+    "preset": {
+      "title": "Vorlage",
+      "description": "Wie Videos heruntergeladen und gespeichert werden, in „Neu“ auf einmal zu wählen, neben Naqels eigenen: Musik, Läuft überall und Archiv.",
+      "settings": {
+        "quality": {
+          "title": "Qualität",
+          "choices": {
+            "setting": "Wie in den Einstellungen",
+            "best": "Beste",
+            "audio": "Nur Ton",
+            "2160p": "Bis 2160p",
+            "1440p": "Bis 1440p",
+            "1080p": "Bis 1080p",
+            "720p": "Bis 720p",
+            "480p": "Bis 480p"
+          }
+        },
+        "codec": {
+          "title": "Codec",
+          "description": "Wo es das Video damit gibt, auch in niedrigerer Auflösung. H.264 spielt jedes Gerät ab, AV1 ist am kleinsten.",
+          "choices": {
+            "any": "Beliebig",
+            "h264": "H.264",
+            "h265": "H.265",
+            "vp9": "VP9",
+            "av01": "AV1"
+          }
+        },
+        "container": {
+          "title": "Speichern als",
+          "choices": {
+            "auto": "Wie geliefert"
+          }
+        },
+        "audioFile": {
+          "title": "Ton speichern als",
+          "choices": {
+            "original": "Wie geliefert"
+          }
+        },
+        "subtitles": {
+          "title": "Untertitel",
+          "description": "Die Codes der Sprachen, die in die Datei kommen, etwa en, de, oder all für alle."
+        },
+        "name": {
+          "title": "Dateiname",
+          "description": "Aus '{title}', '{artist}', '{channel}', '{date}', '{number}' in der Playlist, '{site}' und '{id}'; ein / macht einen Ordner."
+        },
+        "sdr": {
+          "title": "Kein HDR",
+          "description": "Für Bildschirme, die es nicht gut zeigen."
+        },
+        "cover": {
+          "title": "Cover",
+          "description": "Setzt das Vorschaubild in die Datei. WebM kann keines enthalten."
+        },
+        "details": {
+          "title": "Angaben",
+          "description": "Setzt Titel, Kanal, Datum und Beschreibung in die Datei."
+        },
+        "chapters": {
+          "title": "Kapitel",
+          "description": "Setzt sie in die Datei, um im Player zwischen ihnen zu springen."
+        },
+        "segments": {
+          "title": "Sponsoren und mehr",
+          "description": "Für YouTube: Welche Teile das sind, sagen seine Zuschauer bei SponsorBlock, das yt-dlp unter sponsor.ajay.app fragt.",
+          "choices": {
+            "keep": "Behalten",
+            "mark": "Als Kapitel markieren",
+            "remove": "Herausschneiden"
+          }
+        },
+        "segmentKinds": {
+          "title": "Welche Teile",
+          "choices": {
+            "sponsor": "Sponsoren",
+            "selfpromo": "Eigenwerbung",
+            "interaction": "Aufrufe zum Abonnieren",
+            "intro": "Intros",
+            "outro": "Abspänne",
+            "preview": "Vorschauen und Rückblicke",
+            "hook": "Begrüßungen und Aufhänger",
+            "filler": "Abschweifungen",
+            "music_offtopic": "Teile von Musikvideos ohne Musik"
+          }
+        },
+        "default": {
+          "title": "Für jede Übertragung",
+          "description": "Gilt, wo eine Übertragung keine andere oder „Keine“ wählt."
+        }
+      }
+    }
+  },
   "jobSettings": {
+    "preset": {
+      "title": "Vorlage",
+      "choices": {
+        "none": "Keine",
+        "music": "Musik",
+        "anywhere": "Läuft überall",
+        "archive": "Archiv"
+      }
+    },
     "quality": {
       "title": "Qualität",
       "choices": {
@@ -71,6 +175,14 @@
     "subtitles": {
       "title": "Untertitel",
       "description": "In der Videodatei, im Player einzuschalten."
+    },
+    "from": {
+      "title": "Beginnen bei",
+      "description": "Lädt nur einen Teil des Videos herunter, ab dort, etwa 1:30."
+    },
+    "to": {
+      "title": "Enden bei",
+      "description": "Lädt nur einen Teil des Videos herunter, bis dort, etwa 4:00."
     },
     "playlist": {
       "title": "Ganze Playlist",
@@ -115,7 +227,11 @@
     "notInBrowser": "{browser} hat keine Cookies für {site}. Melden Sie sich zuerst dort bei der Website an.",
     "noCookies": "Das sind keine Cookies. Fügen Sie ein, was eine Erweiterung als cookies.txt oder JSON exportiert hat, oder den Cookie-Header einer Anfrage.",
     "otherCookies": "Keines dieser Cookies ist für {site}",
-    "oldCookies": "Diese Cookies für {site} sind abgelaufen. Melden Sie sich erneut bei der Website an und exportieren Sie sie neu."
+    "oldCookies": "Diese Cookies für {site} sind abgelaufen. Melden Sie sich erneut bei der Website an und exportieren Sie sie neu.",
+    "notALanguage": "{language} ist kein Code einer Sprache, wie etwa en",
+    "notInAName": "Ein Dateiname kann {field} nicht enthalten",
+    "notAPath": "{name} ist kein Name in dem Ordner, in dem gespeichert wird",
+    "sameName": "Jedes Video hätte denselben Namen: Fügen Sie Titel, Nummer oder ID hinzu"
   },
   "questions": {
     "quality": {
@@ -184,7 +300,10 @@
     "noQuality": "Für das Video wurde keine Qualität gewählt",
     "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht heruntergeladen: {reason}",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
-    "signInAgain": "{reason} Die Anmeldung bei der Website ist vielleicht abgelaufen: Melden Sie sich unter „Konten“ neu an und versuchen Sie es dann erneut."
+    "signInAgain": "{reason} Die Anmeldung bei der Website ist vielleicht abgelaufen: Melden Sie sich unter „Konten“ neu an und versuchen Sie es dann erneut.",
+    "noPreset": "Die Vorlage, mit der sie hinzugefügt wurde, gibt es nicht mehr",
+    "notATime": "{time} ist keine Zeit im Video, wie etwa 1:30",
+    "notAPart": "Der Teil zum Herunterladen endet, bevor er beginnt"
   },
   "pages": {
     "search": {

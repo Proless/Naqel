@@ -20,6 +20,15 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <summary>The engine's name, kept with each of its jobs.</summary>
     public const string EngineName = "ytdlp";
 
+    /// <summary>The key of a job's preset, among its settings: one's id, or <see cref="Preset.None"/>.</summary>
+    public const string PresetSetting = "preset";
+
+    /// <summary>The key of where in the video a job starts.</summary>
+    public const string FromSetting = "from";
+
+    /// <summary>The key of where in the video a job ends.</summary>
+    public const string ToSetting = "to";
+
     /// <summary>The key of a job's own quality, among its settings.</summary>
     public const string QualitySetting = "quality";
 
@@ -54,6 +63,10 @@ public sealed class YtDlpEngine : ITransferEngine
     private static readonly TimeSpan DescribeTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan ThumbnailTimeout = TimeSpan.FromSeconds(10);
     private const int MaxThumbnail = 2_000_000;
+
+    // For choosing another preset, not for long, as addresses of formats end and videos change
+    private static readonly TimeSpan LookedAt = TimeSpan.FromMinutes(5);
+    private const int MostLooks = 20;
     private static readonly Uri YouTube = new("https://www.youtube.com/");
 
     // Each look at a link is a process of its own
@@ -61,6 +74,9 @@ public sealed class YtDlpEngine : ITransferEngine
     private readonly CancellationTokenSource _stopping = new();
     private readonly HttpClient _http;
     private readonly IPluginLocalizer _localizer;
+    private readonly IPluginEntries _entries;
+    private readonly TimeProvider _time;
+    private readonly ConcurrentDictionary<(string Link, bool Whole), Look> _looks = new();
     private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<YtDlpJob, bool> _downloading = new();
     private readonly Func<string, string?> _setting;
@@ -79,10 +95,11 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <param name="directory">The plugin's folder: it downloads into <c>work</c> there, a folder for each job</param>
     /// <param name="http">Gets a video's thumbnail</param>
     /// <param name="accounts">The user's accounts, for the sites signed in to (<see cref="SignIns"/>)</param>
+    /// <param name="entries">The plugin's lists, for the user's presets (<see cref="Presets"/>)</param>
     /// <param name="localizer">Words what it says of a link before there's a job</param>
     /// <param name="browsers">The browsers whose cookies it can sign in with</param>
     /// <param name="time">The clock; the system's unless given</param>
-    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory, HttpClient http, IAccounts accounts, IPluginLocalizer localizer, Browsers browsers, TimeProvider? time = null)
+    public YtDlpEngine(Func<string, string?> setting, YtDlpTools tools, IToolRunner runner, string directory, HttpClient http, IAccounts accounts, IPluginEntries entries, IPluginLocalizer localizer, Browsers browsers, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(setting);
@@ -90,16 +107,19 @@ public sealed class YtDlpEngine : ITransferEngine
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentException.ThrowIfNullOrEmpty(directory);
         ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(browsers);
         _localizer = localizer;
+        _entries = entries;
+        _time = time ?? TimeProvider.System;
         _setting = setting;
         _http = http;
         Tools = tools;
         Sites = new YtDlpSites(runner, Path.GetDirectoryName(tools.YtDlp)!);
         Runner = runner;
         Directory = Path.Combine(directory, "work");
-        SignIns = new SiteSignIns(this, accounts, browsers, localizer, Path.Combine(directory, "sign-ins"), time ?? TimeProvider.System);
+        SignIns = new SiteSignIns(this, accounts, browsers, localizer, Path.Combine(directory, "sign-ins"), _time);
     }
 
     /// <inheritdoc />
@@ -112,8 +132,30 @@ public sealed class YtDlpEngine : ITransferEngine
     public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AnyLink = true };
 
     /// <inheritdoc />
-    /// <remarks>Which qualities, formats and subtitles there are to choose from depends on the video (<see cref="InspectAsync"/>).</remarks>
-    public IReadOnlyList<SettingDefinition> JobSettings { get; } =
+    /// <remarks>
+    /// Which qualities, formats and subtitles there are to choose from depends on the video (<see cref="InspectAsync"/>);
+    /// the presets are those there are now.
+    /// </remarks>
+    public IReadOnlyList<SettingDefinition> JobSettings
+    {
+        get
+        {
+            var presets = Presets;
+            return
+            [
+                new(PresetSetting, "Preset", SettingKind.Choice)
+                {
+                    Default = presets.FirstOrDefault(preset => preset.IsDefault)?.Id ?? Preset.None,
+                    Choices = [Preset.None, .. presets.Select(preset => preset.Id)],
+                    ChoiceTitles = presets.Prepend(new Preset(Preset.None, "None")).ToDictionary(preset => preset.Id, preset => preset.Title, StringComparer.Ordinal)
+                },
+                .. OwnSettings
+            ];
+        }
+    }
+
+    // Those a job has besides its preset
+    private static IReadOnlyList<SettingDefinition> OwnSettings { get; } =
     [
         new(QualitySetting, "Quality", SettingKind.Choice) { ChoiceTitles = VideoQuality.OwnChoiceTitles },
         new(VideoFormatSetting, "Video format", SettingKind.Choice),
@@ -136,6 +178,8 @@ public sealed class YtDlpEngine : ITransferEngine
             Description = "Put into the video's file, to turn on in the player.",
             Multiple = true
         },
+        new(FromSetting, "Start at", SettingKind.Text) { Description = "Downloads only a part of the video, from there on, such as 1:30." },
+        new(ToSetting, "End at", SettingKind.Text) { Description = "Downloads only a part of the video, up to there, such as 4:00." },
         new(PlaylistSetting, "Whole playlist", SettingKind.Boolean)
         {
             Description = "Downloads every video of the playlist the link is in, into a folder of the playlist's name",
@@ -153,6 +197,20 @@ public sealed class YtDlpEngine : ITransferEngine
 
     /// <summary>The sites yt-dlp knows.</summary>
     public YtDlpSites Sites { get; }
+
+    /// <summary>The presets there are: Naqel's own, then the user's.</summary>
+    public IReadOnlyList<Preset> Presets => [.. Preset.BuiltIn, .. _entries.OfKind(Preset.KindName).Select(Preset.Of)];
+
+    /// <summary>
+    /// The preset a job's settings choose, or the user's for every transfer where they choose none, or <c>null</c> for none.
+    /// </summary>
+    /// <exception cref="RefusedChoiceException">The preset chosen was removed</exception>
+    internal Preset? PresetOf(IReadOnlyDictionary<string, string> settings) => settings.GetValueOrDefault(PresetSetting) switch
+    {
+        Preset.None => null,
+        { Length: > 0 } id => Presets.FirstOrDefault(preset => preset.Id == id) ?? throw new RefusedChoiceException("noPreset", "The preset it was added with is gone"),
+        _ => Presets.FirstOrDefault(preset => preset.IsDefault)
+    };
 
     /// <summary>The sites the user signed in to.</summary>
     public SiteSignIns SignIns { get; }
@@ -223,33 +281,52 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <inheritdoc />
     /// <remarks>
     /// yt-dlp describes the video, or the playlist it's in where <see cref="PlaylistSetting"/> says so; the first time, it
-    /// gets the programs too, and goes on with that when the caller stops waiting.
+    /// gets the programs too, and goes on with that when the caller stops waiting. Looking again with another preset asks
+    /// the site nothing anew.
     /// </remarks>
     public async Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(settings);
         await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
-        var whole = IsWholePlaylist(settings);
-        var description = await WordedAsync(reference, () => DescribeAsync(reference, whole, cancellationToken)).ConfigureAwait(false);
-        var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
-        List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(JobSettings, Quality))];
-        // A playlist's videos, to choose from; a long one is downloaded whole
-        if (description.IsPlaylist && await ListAsync(reference, cancellationToken).ConfigureAwait(false) is { Count: > 1 and <= MostListed } videos)
+        var link = (reference.AbsoluteUri, IsWholePlaylist(settings));
+        // With what's chosen, it was looked at a moment ago
+        if (settings.Count == 0 || !_looks.TryGetValue(link, out var look) || _time.GetUtcNow() - look.At > LookedAt)
         {
-            var videosBlock = JobSettings.Single(setting => setting.Key == VideosSetting);
-            blocks.Add(new ItemsBlock(VideosSetting, videosBlock.Title, videos));
+            look = await LookAsync(reference, link.Item2, cancellationToken).ConfigureAwait(false);
+            foreach (var old in _looks.OrderByDescending(each => each.Value.At).Where((each, i) => i >= MostLooks - 1 || _time.GetUtcNow() - each.Value.At > LookedAt).ToList())
+            {
+                _looks.TryRemove(old.Key, out _);
+            }
+            _looks[link] = look;
+        }
+        var description = look.Description;
+        List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(JobSettings, Quality, PresetOf(settings)))];
+        // A playlist's videos, to choose from; a long one is downloaded whole
+        if (look.Videos is { Count: > 1 and <= MostListed })
+        {
+            blocks.Add(new ItemsBlock(VideosSetting, OwnSettings.Single(setting => setting.Key == VideosSetting).Title, look.Videos));
         }
         return new PluginView
         {
             Title = description.Title,
-            Image = image,
-            ImageType = type,
+            Image = look.Image,
+            ImageType = look.ImageType,
             Facts = description.Facts,
             Blocks = blocks,
-            RefreshOn = description.InPlaylist ? [PlaylistSetting] : []
+            RefreshOn = description.InPlaylist ? [PresetSetting, PlaylistSetting] : [PresetSetting]
         };
     }
+
+    private async Task<Look> LookAsync(Uri reference, bool whole, CancellationToken cancellationToken)
+    {
+        var description = await WordedAsync(reference, () => DescribeAsync(reference, whole, cancellationToken)).ConfigureAwait(false);
+        var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
+        return new Look(_time.GetUtcNow(), description, image, type, description.IsPlaylist ? await ListAsync(reference, cancellationToken).ConfigureAwait(false) : []);
+    }
+
+    // What yt-dlp said of a link, and when
+    private sealed record Look(DateTimeOffset At, VideoDescription Description, ReadOnlyMemory<byte> Image, string? ImageType, IReadOnlyList<ViewItem> Videos);
 
     /// <inheritdoc />
     public string? CannotSaveTo(Uri destination) =>

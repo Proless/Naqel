@@ -32,7 +32,7 @@ public sealed class YtDlpOutputTests
         Assert.Equal(475961, output.Total);
 
         Assert.True(output.Take(FileLine("/downloads/work/Me at the zoo [jNQXAC9IVRw].webm", "jNQXAC9IVRw")));
-        Assert.Equal([new YtDlpFile("/downloads/work/Me at the zoo [jNQXAC9IVRw].webm", "fake jNQXAC9IVRw")], output.Files);
+        Assert.Equal([("/downloads/work/Me at the zoo [jNQXAC9IVRw].webm", "fake jNQXAC9IVRw")], output.Files.Select(file => (file.Path, file.Id)));
         Assert.Equal(0, output.Rate);
         Assert.False(output.Take("[Merger] Merging formats into ..."));
     }
@@ -108,6 +108,7 @@ public sealed class YtDlpOutputTests
     [InlineData("Unable to download webpage: HTTP Error 429: Too Many Requests", TransferErrorKind.RateLimited, true)]
     [InlineData("Unable to download webpage: <urlopen error [Errno -3] Temporary failure in name resolution>", TransferErrorKind.Network, true)]
     [InlineData("[generic] Something it doesn't understand", TransferErrorKind.Protocol, false)]
+    [InlineData("ffmpeg exited with code 146", TransferErrorKind.Network, true)]
     public void An_error_is_the_last_yt_dlp_wrote_as_the_kind_naqel_knows(string error, TransferErrorKind kind, bool transient)
     {
         var output = new YtDlpOutput();

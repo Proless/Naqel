@@ -95,13 +95,15 @@ describe('what the catalog is searched for, for a link nothing handles', () => {
 })
 
 describe('what an entry of a plugin shows under its name', () => {
-  const setting = (key: string, kind: 'Text' | 'Secret') => ({ key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null })
+  const setting = (key: string, kind: 'Text' | 'Secret' | 'Choice') => ({ key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null })
   const webhook: EntryKind = { kind: 'webhook', title: 'Webhook', description: null, settings: [setting('url', 'Text'), setting('token', 'Secret')] }
   const entry = (settings: Record<string, string>) => ({ id: 'e1', kind: 'webhook', name: 'Home', settings, secrets: [] })
 
   it('is its first setting, such as the URL, unless that is empty or a secret', () => {
     expect(entrySummary(webhook, entry({ url: 'https://hooks.example.com/' }))).toBe('https://hooks.example.com/')
     expect(entrySummary(webhook, entry({}))).toBeNull()
+    const quality = { ...setting('quality', 'Choice'), choiceTitles: { audio: 'Audio only' } }
+    expect(['audio', '720p'].map((value) => entrySummary({ ...webhook, settings: [quality] }, entry({ quality: value })))).toEqual(['Audio only', '720p'])
     expect(entrySummary({ ...webhook, settings: [setting('token', 'Secret')] }, entry({ token: 'never sent' }))).toBeNull()
   })
 })

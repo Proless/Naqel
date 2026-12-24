@@ -92,10 +92,11 @@ export function catalogQueryFor(link: string): string | null {
 }
 
 /**
- * What a plugin's entry shows under its name: its first setting's value, such as a webhook's URL, unless that's a
- * secret or empty.
+ * What a plugin's entry shows under its name: its first setting's value, such as a webhook's URL, or a choice by its
+ * title, unless that's a secret or empty.
  */
 export function entrySummary(kind: EntryKind, entry: PluginEntry): string | null {
   const first = kind.settings[0]
-  return first && first.kind !== 'Secret' ? entry.settings[first.key] || null : null
+  const value = first && first.kind !== 'Secret' ? entry.settings[first.key] || null : null
+  return value && (first!.choiceTitles?.[value] ?? value)
 }

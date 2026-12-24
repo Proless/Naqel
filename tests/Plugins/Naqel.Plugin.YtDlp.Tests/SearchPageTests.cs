@@ -17,7 +17,7 @@ public sealed class SearchPageTests : IAsyncDisposable
     public SearchPageTests()
     {
         var tools = new YtDlpTools(Path.Combine(_temp, "tools"), new HttpClient(new FakeReleases(ToolPlatform.Current)), _ytDlp, sources: FakeReleases.Sources);
-        _engine = new YtDlpEngine(key => key == YtDlpPlugin.AutoUpdateSetting ? "false" : null, tools, _ytDlp, _temp, new HttpClient(_pictures), new LateAccounts(), _localizer, new Browsers(new Dictionary<string, IReadOnlyList<string>>()));
+        _engine = new YtDlpEngine(key => key == YtDlpPlugin.AutoUpdateSetting ? "false" : null, tools, _ytDlp, _temp, new HttpClient(_pictures), new LateAccounts(), new FakeEntries(), _localizer, new Browsers(new Dictionary<string, IReadOnlyList<string>>()));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

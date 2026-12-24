@@ -130,7 +130,10 @@ internal sealed class FakeYtDlp : IToolRunner
         new { extractor_key = "Fake", id, title, filesize = (long?)null, filesize_approx = (double?)size, n_entries = count, playlist_count = count });
 
     /// <summary>The line it says a file with.</summary>
-    public static string FileLine(string path, string id = "abc123") => "[naqel-file] " + JsonSerializer.Serialize(new { filepath = path, extractor_key = "Fake", id });
+    public static string FileLine(string path, string id = "abc123", string title = "A clip", int? place = null) => "[naqel-file] " + JsonSerializer.Serialize(new
+    {
+        filepath = path, extractor_key = "Fake", id, title, channel = "A channel", upload_date = "20240131", playlist_index = place, playlist_count = place == null ? (int?)null : 3, webpage_url_domain = "fake.test"
+    });
 
     public static string ValueOf(IReadOnlyList<string> arguments, string option) => arguments[arguments.ToList().IndexOf(option) + 1];
 
@@ -255,7 +258,7 @@ internal sealed class FakeYtDlp : IToolRunner
                 }
                 output($"[naqel-progress] {Content.Length} {Content.Length} NA 2000");
                 await File.WriteAllBytesAsync(path, Content, cancellationToken);
-                output(FileLine(path, id));
+                output(FileLine(path, id, Playlist[i], i + 1));
             }
             return failed ? 1 : 0;
         }
@@ -519,4 +522,26 @@ internal sealed class LateAccounts : IAccounts
 
     public Task<string> GetTokenAsync(string service, string accountId, bool refresh, CancellationToken cancellationToken) =>
         Accounts!.GetTokenAsync(service, accountId, refresh, cancellationToken);
+}
+
+/// <summary>The user's presets, as the entries of the plugin's list of them.</summary>
+internal sealed class FakeEntries : IPluginEntries
+{
+    public List<PluginEntry> Presets { get; } = [];
+
+    public event Action<string>? Changed
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>The id of one that's removed once it has been listed: while a transfer is added, but not yet started.</summary>
+    public string? Vanishing { get; set; }
+
+    public IReadOnlyList<PluginEntry> OfKind(string kind)
+    {
+        IReadOnlyList<PluginEntry> listed = kind == Preset.KindName ? [.. Presets] : [];
+        Presets.RemoveAll(preset => preset.Id == Vanishing);
+        return listed;
+    }
 }

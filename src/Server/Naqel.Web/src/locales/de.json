@@ -521,7 +521,7 @@
       "editTitle": "{name} bearbeiten",
       "remove": "{name} entfernen",
       "removeTitle": "{name} entfernen?",
-      "removeDescription": "Seine Einstellungen werden gelöscht, und er erhält nichts mehr.",
+      "removeDescription": "Die Einstellungen werden gelöscht, und der Eintrag wird nicht mehr verwendet.",
       "removeAction": "Entfernen",
       "name": "Name",
       "nameHelp": "Zur Unterscheidung von den anderen.",

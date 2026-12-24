@@ -26,6 +26,12 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     /// <summary>The engine state's key for the files saved so far, as a JSON list (<see cref="SavedFile"/>).</summary>
     public const string SavedKey = "saved";
 
+    /// <summary>
+    /// The engine state's key for the preset it started with, as JSON, so it goes on the same way when the user changes or
+    /// removes it.
+    /// </summary>
+    public const string PresetKey = "preset";
+
     /// <summary>The key of the question about the quality, in the plugin's catalogs.</summary>
     public const string QuestionKey = "questions.quality";
 
@@ -194,9 +200,10 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             Report(JobState.Preparing);
             await _engine.ReadyAsync(cancellationToken).ConfigureAwait(false);
-            var quality = await QualityAsync(cancellationToken).ConfigureAwait(false);
+            var preset = await PresetAsync(cancellationToken).ConfigureAwait(false);
+            var quality = await QualityAsync(preset, cancellationToken).ConfigureAwait(false);
             Report(JobState.Transferring);
-            var done = await DownloadAsync(quality, cancellationToken).ConfigureAwait(false);
+            var done = await DownloadAsync(DownloadChoices.Of(quality, _request.Settings, preset), cancellationToken).ConfigureAwait(false);
             DeleteFolder();
             JobSnapshot snapshot;
             lock (_lock)
@@ -234,6 +241,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 ChoiceDeclinedException => new JobError(TransferErrorKind.Unknown, ex.Message, IsTransient: false) { Key = NoQualityKey },
                 SomeMissingException missing => JobError.From(ex) with { Key = MissingKey, Arguments = missing.Arguments },
                 TransferException { Kind: TransferErrorKind.Unauthorized } => SignInNeeded(ex),
+                RefusedChoiceException refused => JobError.From(ex) with { Key = refused.Key, Arguments = refused.Arguments },
                 _ => JobError.From(ex)
             });
         }
@@ -250,10 +258,24 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         };
     }
 
-    // The job's own quality, or else the plugin's; for asking, the one chosen when the job asked before, or else asks now
-    private async Task<string> QualityAsync(CancellationToken cancellationToken)
+    // The preset it started with, or else the one its settings choose, as it is now
+    private async Task<Preset> PresetAsync(CancellationToken cancellationToken)
     {
-        var quality = _request.Settings.GetValueOrDefault(YtDlpEngine.QualitySetting) is { Length: > 0 } own ? own : _engine.Quality;
+        if (await Host.State.GetAsync(Id, PresetKey, cancellationToken).ConfigureAwait(false) is { } kept && JsonSerializer.Deserialize<Preset>(kept) is { } started)
+        {
+            return started;
+        }
+        var preset = _engine.PresetOf(_request.Settings) ?? new Preset(Preset.None, "");
+        await Host.State.SetAsync(Id, PresetKey, JsonSerializer.Serialize(preset), cancellationToken).ConfigureAwait(false);
+        return preset;
+    }
+
+    // The job's own quality, or else its preset's, or the plugin's; for asking, the one chosen when the job asked before,
+    // or else asks now
+    private async Task<string> QualityAsync(Preset preset, CancellationToken cancellationToken)
+    {
+        var quality = _request.Settings.GetValueOrDefault(YtDlpEngine.QualitySetting) is { Length: > 0 } own ? own
+            : preset.Quality != Preset.AsSetting ? preset.Quality : _engine.Quality;
         if (quality != VideoQuality.Ask)
         {
             return quality;
@@ -290,15 +312,15 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
 
     // Runs yt-dlp into the job's folder, reporting as it goes and saving each file as it's whole, and answers all that's
     // saved, a playlist's in a folder of its name (or its id); a video that isn't in one, at the top
-    private async Task<IReadOnlyList<SavedFile>> DownloadAsync(string quality, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<SavedFile>> DownloadAsync(DownloadChoices choices, CancellationToken cancellationToken)
     {
-        var choices = DownloadChoices.From(quality, _request.Settings).Arguments;
+        var arguments = choices.Arguments;
         Directory.CreateDirectory(Folder);
         using var _ = _engine.Downloading(this);
         while (true)
         {
             var before = await SavedAsync(cancellationToken).ConfigureAwait(false);
-            var output = new YtDlpOutput(before.Count);
+            var output = new YtDlpOutput(before.Count, choices.IsPart);
             using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             (long BytesPerSecond, int Connections) limits;
             lock (_lock)
@@ -308,12 +330,11 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             }
             // Saving goes on beside yt-dlp, which is at the next video meanwhile
             var files = Channel.CreateUnbounded<YtDlpFile>();
-            var saving = SaveEachAsync(files.Reader, output, before, run, cancellationToken);
+            var saving = SaveEachAsync(files.Reader, choices.Preset.Name, output, before, run, cancellationToken);
             var taken = 0;
             try
             {
-                var arguments = await ArgumentsAsync(choices, before, limits, cancellationToken).ConfigureAwait(false);
-                var exit = await _engine.RunAsync(arguments, line =>
+                var exit = await _engine.RunAsync(await ArgumentsAsync(arguments, before, limits, cancellationToken).ConfigureAwait(false), line =>
                 {
                     if (!output.Take(line))
                     {
@@ -386,7 +407,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     }
 
     // Saves each file yt-dlp ends with, one after another, keeping each once it's there; one that can't be saved stops yt-dlp
-    private async Task SaveEachAsync(ChannelReader<YtDlpFile> files, YtDlpOutput output, IReadOnlyList<SavedFile> before, CancellationTokenSource run, CancellationToken cancellationToken)
+    private async Task SaveEachAsync(ChannelReader<YtDlpFile> files, string name, YtDlpOutput output, IReadOnlyList<SavedFile> before, CancellationTokenSource run, CancellationToken cancellationToken)
     {
         try
         {
@@ -397,8 +418,13 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                     continue;
                 }
                 var length = new FileInfo(file.Path).Length;
-                var (path, location) = await SaveAsync(file.Path, only: !Playlist && !output.IsPlaylist, cancellationToken).ConfigureAwait(false);
                 var within = Path.GetRelativePath(Folder, file.Path).Replace('\\', '/');
+                if (VideoName.PathOf(name, file.Video.GetValueOrDefault, Path.GetExtension(file.Path)) is { } named)
+                {
+                    // In its playlist's folder all the same
+                    within = within[..(within.LastIndexOf('/') + 1)] + named;
+                }
+                var (path, location) = await SaveAsync(file.Path, within, only: !Playlist && !output.IsPlaylist, cancellationToken).ConfigureAwait(false);
                 var saved = new SavedFile(file.Id, path, location, within.Contains('/') ? within : "", length);
                 IReadOnlyList<SavedFile> all = [.. await SavedAsync(CancellationToken.None).ConfigureAwait(false), saved];
                 lock (_lock)
@@ -473,12 +499,11 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         Host.Report(Id, snapshot);
     }
 
-    // Into a folder on disk, moved; into another location, copied through its storage; within the destination as within
-    // the job's folder, or as the destination names it when it's a file's name and the job's only file. Answers where it
+    // Into a folder on disk, moved; into another location, copied through its storage; within the destination by its name,
+    // or as the destination names it when it's a file's name and the job's only file. Answers where it
     // was saved, to delete it again, and where it is, to show.
-    private async Task<(string Saved, string Location)> SaveAsync(string file, bool only, CancellationToken cancellationToken)
+    private async Task<(string Saved, string Location)> SaveAsync(string file, string name, bool only, CancellationToken cancellationToken)
     {
-        var name = Path.GetRelativePath(Folder, file).Replace('\\', '/');
         var destination = _request.Destination;
         var named = only && !destination.AbsoluteUri.EndsWith('/');
         if (Host.LocalPath(destination) is { } local)

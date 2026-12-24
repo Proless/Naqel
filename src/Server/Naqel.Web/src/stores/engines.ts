@@ -31,7 +31,8 @@ export const useEngines = defineStore('engines', () => {
     /** What a plugin's engines say about themselves, such as BitTorrent's port */
     factsOf: (pluginId: string) => all.value.filter((engine) => engine.pluginId === pluginId).flatMap((engine) => engine.facts),
     take(event: NaqelEvent | null): void {
-      if (event === null || event.type === 'engines') {
+      // A plugin's lists can be among what its engine's transfers choose from, such as yt-dlp's presets
+      if (event === null || event.type === 'engines' || event.type === 'plugins') {
         void load().catch(() => undefined)
       } else if (event.type === 'engine-facts') {
         const facts = new Map(event.engines.map((engine) => [engine.name, engine.facts]))

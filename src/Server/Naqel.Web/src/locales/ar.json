@@ -521,7 +521,7 @@
       "editTitle": "تعديل {name}",
       "remove": "إزالة {name}",
       "removeTitle": "إزالة {name}؟",
-      "removeDescription": "تُحذف إعداداته، ولن يتلقى شيئًا بعد الآن.",
+      "removeDescription": "تُحذف إعداداته، ولا يُستخدم بعد الآن.",
       "removeAction": "إزالة",
       "name": "الاسم",
       "nameHelp": "للتمييز بينه وبين غيره.",
