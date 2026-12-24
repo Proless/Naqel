@@ -3,7 +3,7 @@ import { computed, shallowReactive, shallowRef } from 'vue'
 import { api, dataOf, serverMessage, type JobInfo, type NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, matches, outcome, type JobFilter, type WriteMode } from '../lib/jobs'
+import { activity, apply, counts, matches, type JobFilter, type WriteMode } from '../lib/jobs'
 
 /**
  * How transfers are added: what they do with a file that's there (the setting's unless given), the resolver chosen for
@@ -43,10 +43,8 @@ export const useTransfers = defineStore('transfers', () => {
     loaded.value = true
   }
 
-  /** Takes an event in, and says whether it ended a job, for a toast. */
-  function take(event: NaqelEvent): ReturnType<typeof outcome> {
+  function take(event: NaqelEvent): void {
     apply(byId, event)
-    return outcome(event)
   }
 
   /**

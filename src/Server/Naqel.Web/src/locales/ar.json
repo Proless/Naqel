@@ -343,8 +343,8 @@
       "add": "إضافة"
     },
     "toast": {
-      "failed": "فشل {name}",
-      "completed": "اكتمل {name}",
+      "failed": "{count, plural, one {فشل {name}} two {فشلت عمليتا نقل} few {فشلت # عمليات نقل} many {فشلت # عملية نقل} other {فشلت # عملية نقل}}",
+      "completed": "{count, plural, one {اكتمل {name}} two {اكتملت عمليتا نقل} few {اكتملت # عمليات نقل} many {اكتملت # عملية نقل} other {اكتملت # عملية نقل}}",
       "show": "عرض"
     }
   },

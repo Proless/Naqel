@@ -379,6 +379,8 @@ Rules:
 - Can include one action ("Undo", "Show").
 - Use `role="status"` (info/success) or `role="alert"` (errors).
 - Use them for events the user didn't directly trigger on screen: "ubuntu.iso finished", "3 downloads failed".
+- Several of the same are one toast that counts them, not a stack.
+- None lies over a dialog's buttons: while one is open, what happens elsewhere waits, and the dialog's own answers show at the top.
 
 ### 4.9 Dialogs
 

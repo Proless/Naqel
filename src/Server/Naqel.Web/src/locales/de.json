@@ -343,8 +343,8 @@
       "add": "Hinzufügen"
     },
     "toast": {
-      "failed": "{name} fehlgeschlagen",
-      "completed": "{name} abgeschlossen",
+      "failed": "{count, plural, one {{name} fehlgeschlagen} other {# Übertragungen fehlgeschlagen}}",
+      "completed": "{count, plural, one {{name} abgeschlossen} other {# Übertragungen abgeschlossen}}",
       "show": "Anzeigen"
     }
   },
