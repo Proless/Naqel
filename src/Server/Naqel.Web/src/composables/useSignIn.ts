@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { NaqelError, wasCutOff, type JobInfo } from '../api/client'
 import { needsSignIn } from '../lib/jobs'
 import { useAccounts } from '../stores/accounts'
-import { useEngines } from '../stores/engines'
 import { useQuestions } from '../stores/questions'
+import { useResolvers } from '../stores/resolvers'
 
 /**
  * Signs in to a service from anywhere in the UI, its plugin's question opening on the page, and says in a toast how it
@@ -13,7 +13,7 @@ import { useQuestions } from '../stores/questions'
  */
 export function useSignIn() {
   const accounts = useAccounts()
-  const engines = useEngines()
+  const resolvers = useResolvers()
   const questions = useQuestions()
   const toast = useToast()
   const { t } = useI18n()
@@ -49,7 +49,7 @@ export function useSignIn() {
   return {
     signingIn,
     signIn,
-    /** The service to sign in to for a transfer that failed for want of an account: its engine's plugin's, once the services are listed */
-    serviceFor: (job: JobInfo | null): string | null => (job && needsSignIn(job) ? accounts.serviceOf(engines.pluginOf(job.engine)) : null),
+    /** The service to sign in to for a transfer that failed for want of an account: its resolver's plugin's, once the services are listed */
+    serviceFor: (job: JobInfo | null): string | null => (job && needsSignIn(job) ? accounts.serviceOf(resolvers.pluginOf(job.resolver)) : null),
   }
 }

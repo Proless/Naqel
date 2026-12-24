@@ -97,6 +97,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
             Retry = engineOptions.TransferOptions.Retry with { InitialDelay = TimeSpan.Zero }
         };
         set.ApplyTo(engineOptions);
+        engineOptions.SourceResolvers.Add(new FileSourceResolver());
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
         Engine = new NaqelEngine(engineOptions);
         var options = new JobManagerOptions { Store = _jobs, Secrets = _secrets, TimeProvider = Time };
@@ -107,13 +108,17 @@ internal sealed class RealDebridRun : IAsyncDisposable
         await _manager.StartAsync(Token);
     }
 
-    public Task<JobInfo> AddAsync(string link, int connections = 1) =>
-        Manager.AddAsync(new Uri(link), new Uri(Output + Path.DirectorySeparatorChar), limits: new JobLimits { MaxConnections = connections }, cancellationToken: Token);
+    /// <summary>What it registered to be chosen.</summary>
+    public TransferResolver Resolver => Plugin.AddedResolvers.Single();
+
+    public Task<JobInfo> AddAsync(string link, int connections = 1, string? resolver = null, string? files = null) =>
+        Manager.AddAsync(new Uri(link), new Uri(Output + Path.DirectorySeparatorChar), limits: new JobLimits { MaxConnections = connections }, resolver: resolver,
+            resolverSettings: files == null ? null : new Dictionary<string, IReadOnlyDictionary<string, string>> { ["real-debrid"] = new Dictionary<string, string> { ["files"] = files } }, cancellationToken: Token);
 
     /// <summary>What the plugin's action answers.</summary>
     public Task<string> CheckAccountAsync() => _plugin!.RunActionAsync(_plugin.Actions.Single(action => action.Key == "check"), new Dictionary<string, string>(), Token);
 
-    public Task<PluginView?> InspectAsync(string link) => Engine.InspectAsync(new Uri(link), new Dictionary<string, string>(), Token);
+    public Task<PluginView?> InspectAsync(string link, string? resolver = null) => Manager.ResolverFor(new Uri(link), name: resolver).InspectAsync(new Uri(link), new Dictionary<string, string>(), Token);
 
     public async Task<JobInfo> StateAsync(string jobId, JobState state)
     {

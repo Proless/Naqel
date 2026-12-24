@@ -194,7 +194,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (temporary)",
       "nextTry": "Next try: {time}",
-      "handOverProblem": "Couldn't continue with another engine",
+      "handOverProblem": "Couldn't continue with another resolver",
       "direction": "Type",
       "from": "From",
       "to": "To",
@@ -227,7 +227,9 @@
       "remove": "Remove",
       "overview": "Overview",
       "views": "What it shows",
-      "viewStale": "Not up to date: {reason}"
+      "viewStale": "Not up to date: {reason}",
+      "resolver": "Resolver",
+      "retryWith": "Retry with {resolver}"
     },
     "uploadLink": {
       "empty": "Enter a link.",
@@ -281,24 +283,25 @@
       "addedDownloads": "{count, plural, one {Added a download} other {Added # downloads}}",
       "addedTransfers": "{count, plural, one {Added a transfer} other {Added # transfers}}",
       "chooseFiles": "Choose files…",
-      "engine": "Engine",
       "automatic": "Automatic",
-      "automaticHelp": "Each link goes to the engine for what it links to.",
-      "engineHelp": "It takes every link, also pages of sites it doesn't know.",
+      "automaticHelp": "Each link goes to the first resolver that takes it, in the order set in Settings.",
       "asSetting": "As in the settings",
       "on": "On",
       "off": "Off",
-      "engineOwnLinks": "It takes only the links it knows; the others aren't added, saying why.",
       "inspecting": "Looking at the link…",
       "mayBePage": "This looks like a web page. Added as it is, only the page itself is saved.",
-      "lookWith": "Look for videos with {engine}",
-      "foundNothing": "{engine} found nothing there: {reason}",
+      "lookWith": "Look for videos with {resolver}",
+      "foundNothing": "{resolver} found nothing there: {reason}",
       "pageItself": "Download the page itself",
       "moreOptions": "More options",
       "fewerOptions": "Fewer options",
       "chooseSome": "Choose at least one in {what} for {link}.",
       "byRules": "By your rules",
-      "byRulesHelp": "Each goes where the first rule that fits says, or to the default location."
+      "byRulesHelp": "Each goes where the first rule that fits says, or to the default location.",
+      "resolver": "Resolver",
+      "resolverHelp": "It takes every link, also pages of sites it doesn't know.",
+      "resolverOwnLinks": "It takes only the links it knows; the others aren't added, saying why.",
+      "torrentFile": "Torrent file…"
     },
     "toolbar": {
       "selectedTransfers": "Selected transfers",
@@ -754,6 +757,13 @@
         "year": "Year",
         "month": "Month"
       }
+    },
+    "resolvers": {
+      "title": "Resolvers",
+      "description": "A resolver gets what's behind a link, such as Real-Debrid or BitTorrent. Unless you choose one in New, the first in this order that takes the link is used.",
+      "up": "Move up: {resolver}",
+      "down": "Move down: {resolver}",
+      "failed": "Couldn't save the order"
     }
   },
   "about": {
@@ -819,9 +829,12 @@
       "linkNotAbsolute": "Enter a full link, such as https://…",
       "noDestination": "Choose a destination, or set a default location",
       "writeMode": "When a file is there already, a transfer keeps both, replaces it or fails",
-      "noSuchEngine": "Engine {engine} isn't available",
-      "engineDoesntHandle": "Engine {engine} doesn't take {link}",
-      "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported"
+      "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported",
+      "noSuchResolver": "Resolver {resolver} isn't available",
+      "resolverDoesntTake": "{resolver} doesn't take {link}",
+      "fileName": "{name} isn't a valid file name",
+      "fileNotTaken": "Nothing can open {name}. Install a plugin for such files, then try again",
+      "fileTooBig": "{name} is larger than {most} MB"
     },
     "locations": {
       "noKind": "{kind} storage isn't available. Install a plugin that provides it",
@@ -883,7 +896,8 @@
       "ruleFolder": "{folder} isn't a folder in a location",
       "ruleName": "A folder can't have {name}",
       "ruleSite": "{site} isn't a site, such as example.com",
-      "ruleType": "Unknown file type"
+      "ruleType": "Unknown file type",
+      "resolverOrder": "Each resolver has one place in the order"
     },
     "access": {
       "noPassword": "This server has no password",
@@ -896,6 +910,9 @@
       "passwordEmpty": "The password can't be empty",
       "keyName": "Enter a name of up to 100 characters",
       "keyNotFound": "API key {id} doesn't exist"
+    },
+    "resolvers": {
+      "tooManyLinks": "At most {most} links at once"
     }
   },
   "views": {

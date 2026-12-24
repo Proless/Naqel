@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -34,6 +34,7 @@ namespace Naqel.Data.Migrations
                     Reference = table.Column<string>(type: "TEXT", nullable: false),
                     Destination = table.Column<string>(type: "TEXT", nullable: false),
                     Engine = table.Column<string>(type: "TEXT", nullable: false),
+                    Resolver = table.Column<string>(type: "TEXT", nullable: false),
                     EngineJobId = table.Column<string>(type: "TEXT", nullable: true),
                     State = table.Column<string>(type: "TEXT", nullable: false),
                     Added = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),

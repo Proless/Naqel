@@ -12,6 +12,7 @@ import { useTransfers } from '../../stores/transfers'
 import ProgressLine from '../common/ProgressLine.vue'
 import StatusMarker from '../common/StatusMarker.vue'
 import { useEngines } from '../../stores/engines'
+import { useResolvers } from '../../stores/resolvers'
 import { usePlugins } from '../../stores/plugins'
 import { factTitle, factValue } from '../../lib/facts'
 import { translatePlugin, translatePluginMessage, translateSetting } from '../../i18n/plugins'
@@ -29,6 +30,7 @@ const props = defineProps<{ job: JobInfo | null }>()
 const emit = defineEmits<{ remove: []; show: [jobId: string]; signIn: [] }>()
 const transfers = useTransfers()
 const engines = useEngines()
+const resolvers = useResolvers()
 const plugins = usePlugins()
 const toast = useToast()
 const { t } = useI18n()
@@ -79,16 +81,44 @@ watch(shownGroup, (group) => {
 const chosenSettings = computed(() => {
   const job = props.job
   if (!job) return []
-  const engine = engines.all.find((each) => each.name === job.engine)
+  const definitions = resolvers.jobSettingsOf(job.resolver)
   return Object.entries(job.settings).filter(([key]) => key !== 'files').map(([key, value]) => {
-    const definition = engine?.jobSettings.find((each) => each.key === key)
+    const definition = definitions.find((each) => each.key === key)
     if (!definition) return { key, title: key, value }
-    const translated = translateSetting(definition, engine!.pluginId, 'jobSettings')
+    const translated = translateSetting(definition, resolvers.wordsOf(job.resolver), 'jobSettings')
     const shown = definition.kind === 'Boolean' ? t(value === 'true' ? 'transfers.adding.on' : 'transfers.adding.off') : (definition.multiple ? chosenOf(value) : [value]).map((choice) => translated.choiceTitles?.[choice] ?? choice).join(', ')
     return { key, title: translated.title, value: shown }
   })
 })
 const writeModeText = computed(() => writeModes.find((mode) => mode.value === props.job?.writeMode)?.label ?? props.job?.writeMode)
+
+// One that failed can start over with another resolver that takes its link, such as BitTorrent where Real-Debrid refused a
+// torrent: only when the user says so, never by itself
+const others = ref<string[]>([])
+const isStuck = computed(() => props.job?.state === 'Failed' || waiting.value !== null)
+watch(
+  [open, () => props.job?.id, isStuck, () => props.job?.resolver],
+  async () => {
+    others.value = []
+    const job = props.job
+    if (!open.value || !job || !isStuck.value) return
+    const names = (await resolvers.find([job.reference]).catch(() => []))[0]?.names ?? []
+    if (props.job?.id === job.id) others.value = names.filter((name) => name !== job.resolver)
+  },
+  { immediate: true },
+)
+const switching = ref(false)
+async function retryWith(name: string): Promise<void> {
+  if (!props.job) return
+  switching.value = true
+  try {
+    await transfers.setResolver(props.job.id, name)
+  } catch (error) {
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('transfers.details.failed'), description: error instanceof NaqelError ? error.message : String(error) })
+  } finally {
+    switching.value = false
+  }
+}
 
 // The jobs it's linked to: those its finished files continued as, such as a torrent, and the one it continues
 const linked = (ids: string | undefined) =>
@@ -180,6 +210,11 @@ async function copy(): Promise<void> {
               "
               data-testid="job-error"
             />
+            <div v-if="others.length > 0" class="details__others" data-testid="other-resolvers">
+              <AppButton v-for="other in others" :key="other" kind="secondary" size="sm" icon="i-lucide-refresh-cw" :loading="switching" @click="retryWith(other)">
+                {{ t('transfers.details.retryWith', { resolver: resolvers.titleOf(other) }) }}
+              </AppButton>
+            </div>
             <UAlert
               v-if="job.data.handOverProblem"
               color="warning"
@@ -232,8 +267,13 @@ async function copy(): Promise<void> {
               </div>
             </template>
             <div class="details__fact">
+              <dt>{{ t('transfers.details.resolver') }}</dt>
+              <dd data-testid="resolver">{{ resolvers.titleOf(job.resolver) }}</dd>
+            </div>
+            <!-- Most resolvers are an engine's own -->
+            <div v-if="job.engine !== job.resolver" class="details__fact">
               <dt>{{ t('transfers.details.engine') }}</dt>
-              <dd>{{ engines.titleOf(job.engine) }}</dd>
+              <dd data-testid="engine">{{ engines.titleOf(job.engine) }}</dd>
             </div>
             <!-- What it chose for itself in New, such as a video's quality -->
             <template v-for="setting in chosenSettings" :key="setting.key">
@@ -364,6 +404,11 @@ async function copy(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+.details__others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 .details__status {
   display: flex;

@@ -102,13 +102,19 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 |---|---|
 | In *Accounts*, press *Sign in* for Real-Debrid | A question with a code, whose *Open the page* opens Real-Debrid with it filled in. Once you allow it there, the question closes by itself within seconds, and the account is listed by its user name |
 | In *Settings* › *Plugins* › *Real-Debrid*, press *Check the account* | It says whose it is and until when it's premium |
-| Paste a file host's link into *New* | A card with the file's name and size, engine *Direct*. On a server, Real-Debrid refuses the address instead, saying to turn on *Remote traffic*; with that on there's no card, and the link can be added |
+| Paste a file host's link into *New* | A card with the file's name and size, resolver *Real-Debrid*, with *Direct* to choose instead. On a server, Real-Debrid refuses the address instead, saying to turn on *Remote traffic*; with that on there's no card, and the link can be added |
 | Add it | It downloads from Real-Debrid under the file's own name, over several connections. Pausing and resuming it, also after a restart, goes on where it was |
 | Paste a folder's link into *New*, and leave some files out | Its files with their sizes, and only those chosen are saved, in a folder of its name |
 | Add a link whose file is gone | It fails, saying the file isn't available at its host anymore |
 | Set *Simultaneous transfers* to 1 and add two links | One runs, the other is queued, while a transfer from elsewhere starts beside them |
-| Add the host's domain to *Excluded domains* | Its links no longer go through Real-Debrid |
-| Sign out | The same |
+| Paste a magnet link of a torrent under a free licence, such as a distribution's, into *New*, and choose *Real-Debrid* on its card | Its files, to choose from; nothing stays in the list at real-debrid.com while you only look. Added, the transfer waits, saying *Real-Debrid is downloading the torrent* and how far, unless Real-Debrid has it already, then downloads; its details say resolver *Real-Debrid*, engine *Direct*. Once completed, the torrent is gone from the list at real-debrid.com |
+| In *New*, press *Torrent file…* and pick a `.torrent` file of the device the browser is on; do it again by dropping one on the links | Its link is in the field, and its card shows its files, for BitTorrent and for Real-Debrid |
+| Restart Naqel while a torrent waits for Real-Debrid | It goes on waiting, and isn't added there twice |
+| Sign out of Real-Debrid, and choose it for a magnet link | Its card says to sign in, with *Sign in*, and shows the files after |
+| In a failed transfer's details, press *Retry with BitTorrent* | It starts over with BitTorrent |
+| In *Settings* › *Transfers* › *Resolvers*, move *Real-Debrid* above *BitTorrent*, and paste a magnet link | It goes to Real-Debrid with *Automatic* |
+| Add the host's domain to *Excluded domains* | Its links go through Real-Debrid only where it's chosen |
+| Sign out | Its links no longer go through Real-Debrid |
 
 ### Videos with yt-dlp (both)
 

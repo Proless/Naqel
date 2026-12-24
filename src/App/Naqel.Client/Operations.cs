@@ -21,6 +21,16 @@ internal sealed class JobOperations(ServerApi api) : IJobOperations
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) =>
         api.SendAsync<InspectedLink>(HttpMethod.Post, "jobs/inspect", request, cancellationToken);
 
+    public Task<KeptFile> KeepFileAsync(string name, Stream content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(content);
+        return api.SendAsync<KeptFile>(HttpMethod.Post, $"jobs/files?name={Value(name)}", content, cancellationToken);
+    }
+
+    public Task SetResolverAsync(string jobId, string resolver, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Put, $"jobs/{Segment(jobId)}/resolver", cancellationToken, new SetResolverRequest(resolver));
+
     public Task<JobView> GetViewAsync(string jobId, CancellationToken cancellationToken = default) =>
         api.GetAsync<JobView>($"jobs/{Segment(jobId)}/view", cancellationToken);
 
@@ -173,6 +183,15 @@ internal sealed class EngineOperations(ServerApi api) : IEngineOperations
 {
     public Task<IReadOnlyList<EngineInfo>> ListAsync(CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<EngineInfo>>("engines", cancellationToken);
+}
+
+internal sealed class ResolverOperations(ServerApi api) : IResolverOperations
+{
+    public Task<IReadOnlyList<ResolverInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<ResolverInfo>>("resolvers", cancellationToken);
+
+    public Task<IReadOnlyList<LinkResolvers>> FindAsync(FindResolversRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<LinkResolvers>>(HttpMethod.Post, "resolvers/find", request, cancellationToken);
 }
 
 internal sealed class SettingsOperations(ServerApi api) : ISettingsOperations

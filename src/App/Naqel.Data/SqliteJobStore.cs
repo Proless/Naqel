@@ -51,6 +51,7 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         row.Reference = info.Reference.OriginalString;
         row.Destination = info.Destination.OriginalString;
         row.Engine = info.Engine;
+        row.Resolver = info.Resolver;
         row.EngineJobId = job.EngineJobId;
         row.State = info.State;
         row.Added = info.Added;
@@ -69,6 +70,9 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         await context.Jobs.Where(row => row.Id == jobId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await context.EngineState.Where(row => row.JobId == jobId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
     }, cancellationToken);
+
+    public Task ClearEngineStateAsync(string jobId, CancellationToken cancellationToken) => database.WriteAsync(context =>
+        context.EngineState.Where(row => row.JobId == jobId).ExecuteDeleteAsync(cancellationToken), cancellationToken);
 
     public async Task<string?> GetEngineStateAsync(string jobId, string key, CancellationToken cancellationToken)
     {
@@ -106,6 +110,7 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         Reference = new Uri(row.Reference, UriKind.RelativeOrAbsolute),
         Destination = new Uri(row.Destination, UriKind.RelativeOrAbsolute),
         Engine = row.Engine,
+        Resolver = row.Resolver,
         State = row.State,
         Added = row.Added,
         Completed = row.Completed,

@@ -152,12 +152,8 @@ Naqel.Contracts.AddJobRequest.WriteMode.get -> Naqel.Storage.WriteMode?
 Naqel.Contracts.AddJobRequest.WriteMode.init -> void
 Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Storage.WriteMode
 Naqel.Contracts.NaqelSettings.WriteMode.init -> void
-Naqel.Contracts.EngineInfo.JobSettings.init -> void
 Naqel.Contracts.AddJobRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
-Naqel.Contracts.AddJobRequest.Engine.init -> void
 Naqel.Contracts.AddJobRequest.Settings.init -> void
-Naqel.Contracts.EngineInfo.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
-Naqel.Contracts.AddJobRequest.Engine.get -> string?
 Naqel.Contracts.InspectLinkRequest
 override Naqel.Contracts.InspectLinkRequest.ToString() -> string!
 static Naqel.Contracts.InspectLinkRequest.operator !=(Naqel.Contracts.InspectLinkRequest? left, Naqel.Contracts.InspectLinkRequest? right) -> bool
@@ -169,8 +165,6 @@ Naqel.Contracts.InspectLinkRequest.<Clone>$() -> Naqel.Contracts.InspectLinkRequ
 Naqel.Contracts.InspectLinkRequest.Deconstruct(out System.Uri! Reference) -> void
 Naqel.Contracts.InspectLinkRequest.Reference.get -> System.Uri!
 Naqel.Contracts.InspectLinkRequest.Reference.init -> void
-Naqel.Contracts.InspectedLink.Engine.get -> string!
-Naqel.Contracts.InspectedLink.Engine.init -> void
 Naqel.Contracts.InspectedLink
 override Naqel.Contracts.InspectedLink.ToString() -> string!
 static Naqel.Contracts.InspectedLink.operator !=(Naqel.Contracts.InspectedLink? left, Naqel.Contracts.InspectedLink? right) -> bool
@@ -181,14 +175,10 @@ Naqel.Contracts.InspectedLink.Equals(Naqel.Contracts.InspectedLink? other) -> bo
 Naqel.Contracts.InspectedLink.<Clone>$() -> Naqel.Contracts.InspectedLink!
 Naqel.Contracts.IJobOperations.InspectAsync(Naqel.Contracts.InspectLinkRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.InspectedLink!>!
 Naqel.Contracts.InspectLinkRequest.InspectLinkRequest(System.Uri! Reference) -> void
-Naqel.Contracts.InspectLinkRequest.Engine.init -> void
-Naqel.Contracts.InspectLinkRequest.Engine.get -> string?
 Naqel.Contracts.InspectLinkRequest.Settings.init -> void
 Naqel.Contracts.InspectLinkRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-Naqel.Contracts.InspectedLink.Deconstruct(out string! Engine, out Naqel.Plugins.PluginView? View) -> void
 Naqel.Contracts.InspectedLink.View.get -> Naqel.Plugins.PluginView?
 Naqel.Contracts.InspectedLink.View.init -> void
-Naqel.Contracts.InspectedLink.InspectedLink(string! Engine, Naqel.Plugins.PluginView? View) -> void
 Naqel.Contracts.JobView.View.get -> Naqel.Plugins.PluginView?
 Naqel.Contracts.JobView.View.init -> void
 Naqel.Contracts.JobView
@@ -355,3 +345,93 @@ Naqel.Contracts.NaqelError.Arguments.init -> void
 Naqel.Contracts.NaqelError.Service.get -> string?
 static Naqel.Contracts.NaqelError.Of(Naqel.Contracts.NaqelException! exception) -> Naqel.Contracts.NaqelError!
 Naqel.Contracts.NaqelError.Service.init -> void
+Naqel.Contracts.LinkResolvers
+override Naqel.Contracts.LinkResolvers.ToString() -> string!
+static Naqel.Contracts.LinkResolvers.operator !=(Naqel.Contracts.LinkResolvers? left, Naqel.Contracts.LinkResolvers? right) -> bool
+static Naqel.Contracts.LinkResolvers.operator ==(Naqel.Contracts.LinkResolvers? left, Naqel.Contracts.LinkResolvers? right) -> bool
+override Naqel.Contracts.LinkResolvers.GetHashCode() -> int
+override Naqel.Contracts.LinkResolvers.Equals(object? obj) -> bool
+Naqel.Contracts.LinkResolvers.Equals(Naqel.Contracts.LinkResolvers? other) -> bool
+Naqel.Contracts.LinkResolvers.<Clone>$() -> Naqel.Contracts.LinkResolvers!
+Naqel.Contracts.LinkResolvers.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Names, out string? Automatic) -> void
+Naqel.Contracts.LinkResolvers.Automatic.get -> string?
+Naqel.Contracts.LinkResolvers.Automatic.init -> void
+Naqel.Contracts.LinkResolvers.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.LinkResolvers.Names.init -> void
+Naqel.Contracts.InspectedLink.Resolver.get -> string!
+Naqel.Contracts.InspectedLink.Deconstruct(out string! Resolver, out Naqel.Plugins.PluginView? View) -> void
+Naqel.Contracts.InspectedLink.Resolver.init -> void
+Naqel.Contracts.SetResolverRequest.Resolver.get -> string!
+Naqel.Contracts.SetResolverRequest.Resolver.init -> void
+Naqel.Contracts.SetResolverRequest
+override Naqel.Contracts.SetResolverRequest.ToString() -> string!
+static Naqel.Contracts.SetResolverRequest.operator !=(Naqel.Contracts.SetResolverRequest? left, Naqel.Contracts.SetResolverRequest? right) -> bool
+static Naqel.Contracts.SetResolverRequest.operator ==(Naqel.Contracts.SetResolverRequest? left, Naqel.Contracts.SetResolverRequest? right) -> bool
+override Naqel.Contracts.SetResolverRequest.GetHashCode() -> int
+override Naqel.Contracts.SetResolverRequest.Equals(object? obj) -> bool
+Naqel.Contracts.SetResolverRequest.Equals(Naqel.Contracts.SetResolverRequest? other) -> bool
+Naqel.Contracts.SetResolverRequest.<Clone>$() -> Naqel.Contracts.SetResolverRequest!
+Naqel.Contracts.SetResolverRequest.Deconstruct(out string! Resolver) -> void
+Naqel.Contracts.KeptFile.Link.get -> System.Uri!
+Naqel.Contracts.KeptFile.Link.init -> void
+Naqel.Contracts.KeptFile
+override Naqel.Contracts.KeptFile.ToString() -> string!
+static Naqel.Contracts.KeptFile.operator !=(Naqel.Contracts.KeptFile? left, Naqel.Contracts.KeptFile? right) -> bool
+static Naqel.Contracts.KeptFile.operator ==(Naqel.Contracts.KeptFile? left, Naqel.Contracts.KeptFile? right) -> bool
+override Naqel.Contracts.KeptFile.GetHashCode() -> int
+override Naqel.Contracts.KeptFile.Equals(object? obj) -> bool
+Naqel.Contracts.KeptFile.Equals(Naqel.Contracts.KeptFile? other) -> bool
+Naqel.Contracts.KeptFile.<Clone>$() -> Naqel.Contracts.KeptFile!
+Naqel.Contracts.KeptFile.Deconstruct(out System.Uri! Link) -> void
+Naqel.Contracts.IResolverOperations
+Naqel.Contracts.ResolverInfo.Engine.get -> string!
+Naqel.Contracts.ResolverInfo.Engine.init -> void
+Naqel.Contracts.ResolverInfo.Title.get -> string!
+Naqel.Contracts.ResolverInfo.Title.init -> void
+Naqel.Contracts.ResolverInfo
+override Naqel.Contracts.ResolverInfo.ToString() -> string!
+static Naqel.Contracts.ResolverInfo.operator !=(Naqel.Contracts.ResolverInfo? left, Naqel.Contracts.ResolverInfo? right) -> bool
+static Naqel.Contracts.ResolverInfo.operator ==(Naqel.Contracts.ResolverInfo? left, Naqel.Contracts.ResolverInfo? right) -> bool
+override Naqel.Contracts.ResolverInfo.GetHashCode() -> int
+Naqel.Contracts.ResolverInfo.Name.get -> string!
+Naqel.Contracts.ResolverInfo.Name.init -> void
+override Naqel.Contracts.ResolverInfo.Equals(object? obj) -> bool
+Naqel.Contracts.ResolverInfo.Equals(Naqel.Contracts.ResolverInfo? other) -> bool
+Naqel.Contracts.ResolverInfo.<Clone>$() -> Naqel.Contracts.ResolverInfo!
+Naqel.Contracts.ResolverInfo.Deconstruct(out string! Name, out string! Title, out string! Engine) -> void
+Naqel.Contracts.FindResolversRequest.Links.get -> System.Collections.Generic.IReadOnlyList<System.Uri!>!
+Naqel.Contracts.FindResolversRequest.Links.init -> void
+Naqel.Contracts.FindResolversRequest
+override Naqel.Contracts.FindResolversRequest.ToString() -> string!
+static Naqel.Contracts.FindResolversRequest.operator !=(Naqel.Contracts.FindResolversRequest? left, Naqel.Contracts.FindResolversRequest? right) -> bool
+static Naqel.Contracts.FindResolversRequest.operator ==(Naqel.Contracts.FindResolversRequest? left, Naqel.Contracts.FindResolversRequest? right) -> bool
+override Naqel.Contracts.FindResolversRequest.GetHashCode() -> int
+override Naqel.Contracts.FindResolversRequest.Equals(object? obj) -> bool
+Naqel.Contracts.FindResolversRequest.Equals(Naqel.Contracts.FindResolversRequest? other) -> bool
+Naqel.Contracts.FindResolversRequest.<Clone>$() -> Naqel.Contracts.FindResolversRequest!
+Naqel.Contracts.FindResolversRequest.Deconstruct(out System.Collections.Generic.IReadOnlyList<System.Uri!>! Links) -> void
+Naqel.Contracts.IJobOperations.KeepFileAsync(string! name, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.KeptFile!>!
+Naqel.Contracts.IJobOperations.SetResolverAsync(string! jobId, string! resolver, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.KeptFile.KeptFile(System.Uri! Link) -> void
+Naqel.Contracts.SetResolverRequest.SetResolverRequest(string! Resolver) -> void
+Naqel.Contracts.InspectedLink.InspectedLink(string! Resolver, Naqel.Plugins.PluginView? View) -> void
+Naqel.Contracts.InspectLinkRequest.Resolver.get -> string?
+Naqel.Contracts.InspectLinkRequest.Resolver.init -> void
+Naqel.Contracts.AddJobRequest.Resolver.get -> string?
+Naqel.Contracts.AddJobRequest.Resolver.init -> void
+Naqel.Contracts.INaqel.Resolvers.get -> Naqel.Contracts.IResolverOperations!
+Naqel.Contracts.IResolverOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.ResolverInfo!>!>!
+Naqel.Contracts.FindResolversRequest.FindResolversRequest(System.Collections.Generic.IReadOnlyList<System.Uri!>! Links) -> void
+Naqel.Contracts.ResolverInfo.ResolverInfo(string! Name, string! Title, string! Engine) -> void
+Naqel.Contracts.IResolverOperations.FindAsync(Naqel.Contracts.FindResolversRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.LinkResolvers!>!>!
+Naqel.Contracts.LinkResolvers.LinkResolvers(System.Collections.Generic.IReadOnlyList<string!>! Names, string? Automatic) -> void
+Naqel.Contracts.FindResolversRequest.Destination.get -> System.Uri?
+Naqel.Contracts.FindResolversRequest.Destination.init -> void
+Naqel.Contracts.ResolverInfo.PluginId.get -> string?
+Naqel.Contracts.ResolverInfo.PluginId.init -> void
+Naqel.Contracts.ResolverInfo.AnyLink.get -> bool
+Naqel.Contracts.ResolverInfo.AnyLink.init -> void
+Naqel.Contracts.ResolverInfo.JobSettings.init -> void
+Naqel.Contracts.ResolverInfo.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
+Naqel.Contracts.NaqelSettings.ResolverOrder.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.NaqelSettings.ResolverOrder.init -> void

@@ -17,6 +17,10 @@ public sealed class ManualTime : TimeProvider
         }
     }
 
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    public override long GetTimestamp() => GetUtcNow().UtcTicks;
+
     /// <summary>Moves the clock on, setting off the timers whose time comes.</summary>
     public void Advance(TimeSpan by)
     {

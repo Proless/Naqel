@@ -19,6 +19,12 @@ public interface IPluginRegistry
     void AddTargetResolver(ITargetResolver resolver, ResolverRole role);
 
     /// <summary>
+    /// Adds a resolver the user can choose for a transfer by its name. While they choose none, a link goes to the first that
+    /// takes it, in the order the user's settings have the resolvers in.
+    /// </summary>
+    void AddResolver(TransferResolver resolver);
+
+    /// <summary>
     /// Adds a kind of storage that storage locations can use, such as a cloud drive; <paramref name="create"/> makes
     /// one from a location's settings, such as which account and folder.
     /// </summary>

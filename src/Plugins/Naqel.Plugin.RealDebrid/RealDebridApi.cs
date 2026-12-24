@@ -11,6 +11,27 @@ internal sealed record CheckedFile(string? Name, long? Length);
 /// <summary>A file host's file as Real-Debrid hands it out: a link of its own to download it from.</summary>
 internal sealed record ReadyFile(Uri Download, string? Name, long? Length, int? MaxConnections);
 
+/// <summary>A torrent in an account at Real-Debrid.</summary>
+/// <param name="Account">The account's id: a torrent is only there</param>
+/// <param name="Id">Real-Debrid's id for it</param>
+internal sealed record TorrentId(string Account, string Id);
+
+/// <summary>A file of a torrent.</summary>
+/// <param name="Id">Real-Debrid's number for it</param>
+/// <param name="Path">Where it is in the torrent, starting with a slash</param>
+/// <param name="Length">Its size</param>
+/// <param name="IsSelected">Whether Real-Debrid was told to download it</param>
+internal sealed record TorrentFile(long Id, string Path, long? Length, bool IsSelected);
+
+/// <summary>A torrent as it is at Real-Debrid now.</summary>
+/// <param name="Name">The torrent's name</param>
+/// <param name="Hash">What identifies what's in it, whoever adds it</param>
+/// <param name="State">Real-Debrid's word for what it's doing with it, such as <c>downloading</c></param>
+/// <param name="Progress">How much of it Real-Debrid has, in percent</param>
+/// <param name="Files">Its files, once they're known</param>
+/// <param name="Links">Real-Debrid's links to what it downloaded, once it has</param>
+internal sealed record TorrentInfo(string Name, string Hash, string State, long Progress, IReadOnlyList<TorrentFile> Files, IReadOnlyList<Uri> Links);
+
 /// <summary>
 /// Something Real-Debrid refused, by its error's number, in the terms of a failed transfer.
 /// </summary>
@@ -19,6 +40,12 @@ internal sealed class RealDebridException(int code, string message, TransferErro
 {
     /// <summary>The address asked from isn't one Real-Debrid serves.</summary>
     public const int AddressRefused = 22;
+
+    /// <summary>There's nothing of that id, such as a torrent that was removed.</summary>
+    public const int NoSuchThing = 7;
+
+    /// <summary>What was asked for is done already.</summary>
+    public const int DoneAlready = 31;
 
     public int Code { get; } = code;
 
@@ -48,7 +75,7 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
     /// <exception cref="TransferException">The file is gone, its host isn't supported or can't be reached</exception>
     public async Task<CheckedFile> CheckAsync(Uri link, CancellationToken cancellationToken)
     {
-        var file = await AskAsync(HttpMethod.Post, "unrestrict/check", new() { ["link"] = link.AbsoluteUri }, link.Host, remote: false, cancellationToken).ConfigureAwait(false);
+        var file = await AskAsync(HttpMethod.Post, "unrestrict/check", Form(new() { ["link"] = link.AbsoluteUri }), link.Host, remote: false, cancellationToken).ConfigureAwait(false);
         return NumberOf(file, "supported") == 0
             ? throw Refusal(16, null, link.Host, remote: false)
             : new CheckedFile(TextOf(file, "filename"), LengthOf(file));
@@ -65,7 +92,7 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         {
             form["remote"] = "1";
         }
-        var file = await AskAsync(HttpMethod.Post, "unrestrict/link", form, link.Host, remote, cancellationToken).ConfigureAwait(false);
+        var file = await AskAsync(HttpMethod.Post, "unrestrict/link", Form(form), link.Host, remote, cancellationToken).ConfigureAwait(false);
         return Uri.TryCreate(TextOf(file, "download"), UriKind.Absolute, out var download)
             ? new ReadyFile(download, TextOf(file, "filename"), LengthOf(file), NumberOf(file, "chunks") is > 0 and <= 64 and var chunks ? (int)chunks : null)
             : throw Refusal(-1, null, link.Host, remote);
@@ -87,9 +114,71 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
             : texts.Of("free", ("name", name));
     }
 
+    /// <summary>Adds a torrent by its magnet link; Real-Debrid then finds out what's in it.</summary>
+    public Task<TorrentId> AddMagnetAsync(Uri magnet, CancellationToken cancellationToken) =>
+        AddTorrentAsync(HttpMethod.Post, "torrents/addMagnet", Form(new() { ["magnet"] = magnet.OriginalString }), cancellationToken);
+
+    /// <summary>Adds a torrent by its torrent file.</summary>
+    public Task<TorrentId> AddTorrentAsync(byte[] file, CancellationToken cancellationToken) =>
+        AddTorrentAsync(HttpMethod.Put, "torrents/addTorrent", () => new ByteArrayContent(file) { Headers = { ContentType = new("application/x-bittorrent") } }, cancellationToken);
+
+    private async Task<TorrentId> AddTorrentAsync(HttpMethod method, string path, Func<HttpContent> content, CancellationToken cancellationToken)
+    {
+        var account = "";
+        var added = await AskAsync(method, path, content, Address.Host, remote: false, cancellationToken, answered: by => account = by.Id).ConfigureAwait(false);
+        return TextOf(added, "id") is { } id ? new TorrentId(account, id) : throw Refusal(-1, null, Address.Host, remote: false);
+    }
+
+    /// <summary>What Real-Debrid is doing with a torrent, and what's in it.</summary>
+    public async Task<TorrentInfo> TorrentAsync(TorrentId torrent, CancellationToken cancellationToken)
+    {
+        var info = await AskAsync(HttpMethod.Get, $"torrents/info/{Uri.EscapeDataString(torrent.Id)}", null, torrent, cancellationToken).ConfigureAwait(false);
+        return new TorrentInfo(TextOf(info, "original_filename") ?? TextOf(info, "filename") ?? "", TextOf(info, "hash") ?? torrent.Id, TextOf(info, "status") ?? "", NumberOf(info, "progress") ?? 0,
+            [.. ItemsOf(info, "files").Select(file => new TorrentFile(NumberOf(file, "id") ?? 0, TextOf(file, "path") ?? "", NumberOf(file, "bytes"), NumberOf(file, "selected") == 1))],
+            [.. ItemsOf(info, "links").Select(link => link.ValueKind == JsonValueKind.String && Uri.TryCreate(link.GetString(), UriKind.Absolute, out var found) ? found : null).OfType<Uri>()]);
+    }
+
+    /// <summary>Has Real-Debrid download these files of a torrent, or all of them.</summary>
+    public async Task SelectAsync(TorrentId torrent, IReadOnlyCollection<long>? files, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await AskAsync(HttpMethod.Post, $"torrents/selectFiles/{Uri.EscapeDataString(torrent.Id)}", Form(new() { ["files"] = files == null ? "all" : string.Join(',', files) }), torrent, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (RealDebridException ex) when (ex.Code == RealDebridException.DoneAlready)
+        {
+            // By a run of the job that stopped before it knew
+        }
+    }
+
+    /// <summary>Takes a torrent out of the account's list; one that isn't there any more is as good.</summary>
+    public async Task DeleteAsync(TorrentId torrent, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await AskAsync(HttpMethod.Delete, $"torrents/delete/{Uri.EscapeDataString(torrent.Id)}", null, torrent, cancellationToken).ConfigureAwait(false);
+        }
+        catch (RealDebridException ex) when (ex.Code == RealDebridException.NoSuchThing)
+        {
+            // The user removed it
+        }
+    }
+
+    // Of the account a torrent is in, which has to be signed in still
+    private async Task<JsonElement> AskAsync(HttpMethod method, string path, Func<HttpContent>? content, TorrentId torrent, CancellationToken cancellationToken) =>
+        accounts.OfService(Service).FirstOrDefault(account => account.Id == torrent.Account) is { } account
+            ? await AskAsync(account, method, path, content, Address.Host, remote: false, cancellationToken).ConfigureAwait(false)
+            : throw new TransferException(texts.Of("notSignedIn"), TransferErrorKind.Unauthorized, side: TransferSide.Source);
+
+    private static Func<HttpContent> Form(Dictionary<string, string> fields) => () => new FormUrlEncodedContent(fields);
+
+    private static JsonElement[] ItemsOf(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var items) && items.ValueKind == JsonValueKind.Array ? [.. items.EnumerateArray()] : [];
+
     private async Task<IReadOnlyList<Uri>> LinksAsync(string path, Uri link, CancellationToken cancellationToken)
     {
-        var found = await AskAsync(HttpMethod.Post, path, new() { ["link"] = link.AbsoluteUri }, link.Host, remote: false, cancellationToken).ConfigureAwait(false);
+        var found = await AskAsync(HttpMethod.Post, path, Form(new() { ["link"] = link.AbsoluteUri }), link.Host, remote: false, cancellationToken).ConfigureAwait(false);
         return found.ValueKind != JsonValueKind.Array ? [] :
         [
             .. found.EnumerateArray()
@@ -100,7 +189,8 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         ];
     }
 
-    private async Task<JsonElement> AskAsync(HttpMethod method, string path, Dictionary<string, string>? form, string host, bool remote, CancellationToken cancellationToken)
+    private async Task<JsonElement> AskAsync(HttpMethod method, string path, Func<HttpContent>? content, string host, bool remote, CancellationToken cancellationToken,
+        Action<AccountInfo>? answered = null)
     {
         var known = accounts.OfService(Service);
         if (known.Count == 0)
@@ -111,7 +201,9 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         {
             try
             {
-                return await AskAsync(known[i], method, path, form, host, remote, cancellationToken).ConfigureAwait(false);
+                var answer = await AskAsync(known[i], method, path, content, host, remote, cancellationToken).ConfigureAwait(false);
+                answered?.Invoke(known[i]);
+                return answer;
             }
             catch (RealDebridException ex) when (ex.IsAboutAccount && i < known.Count - 1)
             {
@@ -120,7 +212,7 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         }
     }
 
-    private async Task<JsonElement> AskAsync(AccountInfo account, HttpMethod method, string path, Dictionary<string, string>? form, string host, bool remote, CancellationToken cancellationToken)
+    private async Task<JsonElement> AskAsync(AccountInfo account, HttpMethod method, string path, Func<HttpContent>? content, string host, bool remote, CancellationToken cancellationToken)
     {
         for (string? refused = null; ;)
         {
@@ -129,7 +221,7 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
             {
                 token = await accounts.GetTokenAsync(Service, account.Id, refresh: true, cancellationToken).ConfigureAwait(false);
             }
-            using var request = new HttpRequestMessage(method, new Uri(Address, path)) { Content = form == null ? null : new FormUrlEncodedContent(form) };
+            using var request = new HttpRequestMessage(method, new Uri(Address, path)) { Content = content?.Invoke() };
             request.Headers.Authorization = new("Bearer", token);
             await _pace.WaitAsync(cancellationToken).ConfigureAwait(false);
             using var response = await SendAsync(client, request, texts, cancellationToken).ConfigureAwait(false);
@@ -140,6 +232,11 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
                 continue;
             }
             var body = await ReadAsync(response, cancellationToken).ConfigureAwait(false);
+            // Nothing to say, as after selecting a torrent's files, isn't an answer that can't be read
+            if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.Accepted)
+            {
+                return body ?? default;
+            }
             return response.IsSuccessStatusCode && body is { } answer
                 ? answer
                 : throw Refusal((int)((body is { } problem ? NumberOf(problem, "error_code") : null) ?? CodeOf(response.StatusCode)), body is { } said ? TextOf(said, "error") : null, host, remote);
@@ -210,6 +307,9 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
             RealDebridException.AddressRefused => (remote ? "addressRemote" : "address", TransferErrorKind.AccessDenied, false, 0),
             6 or 7 or 24 => ("gone", TransferErrorKind.NotFound, false, 0),
             28 or 35 => ("blocked", TransferErrorKind.NotFound, false, 0),
+            26 or 29 => ("tooBig", TransferErrorKind.Unsupported, false, 0),
+            30 => ("notATorrent", TransferErrorKind.Unsupported, false, 0),
+            33 => ("torrentActive", TransferErrorKind.RateLimited, true, 5),
             16 => ("unsupported", TransferErrorKind.Unsupported, false, 0),
             17 or 19 or 25 => ("down", TransferErrorKind.Network, true, 15),
             18 or 23 => ("limit", TransferErrorKind.QuotaExceeded, false, 60),

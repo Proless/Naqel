@@ -4,8 +4,9 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.RealDebrid;
 
 /// <summary>
-/// Real-Debrid for the Naqel app: once the user signed in to it, links to the file hosts it supports, to their folders
-/// and to link containers are downloaded through the account, at Real-Debrid's speed and without the hosts' own waits.
+/// Real-Debrid for the Naqel app, as a resolver: once the user signed in to it, links to the file hosts it supports, to
+/// their folders and to link containers are downloaded through the account, at Real-Debrid's speed and without the hosts'
+/// own waits, and torrents where the user has it take them, which it downloads itself first.
 /// </summary>
 public sealed class RealDebridPlugin : INaqelPlugin
 {
@@ -46,7 +47,7 @@ public sealed class RealDebridPlugin : INaqelPlugin
             },
             new SettingDefinition(ExcludedSetting, "Excluded domains", SettingKind.Text)
             {
-                Description = "Links to these domains and their subdomains aren't downloaded through Real-Debrid, one per line.",
+                Description = "Links to these domains and their subdomains go through Real-Debrid only where you choose it, one per line.",
                 Multiline = true
             }
         ], values =>
@@ -61,7 +62,10 @@ public sealed class RealDebridPlugin : INaqelPlugin
         var hosters = new Hosters(client, Path.Combine(context.DataDirectory, "hosters.json"), time);
         var api = new RealDebridApi(client, context.Accounts, texts, time);
         registry.AddAccountProvider(new RealDebridAccounts(client, hosters, texts, time));
-        registry.AddSourceResolver(new RealDebridResolver(api, hosters, transport, context.Accounts, context.Settings.GetValue, texts), ResolverRole.Site);
+        var torrents = new Torrents(api, Path.Combine(context.DataDirectory, "torrents.json"), texts, time);
+        var resolver = new RealDebridResolver(api, hosters, torrents, transport, context.Accounts, context.Settings.GetValue, texts);
+        registry.AddResolver(new TransferResolver(RealDebridApi.Service, "Real-Debrid") { Sources = resolver, TakesByItself = resolver.TakesByItself });
+        registry.AddObserver(torrents);
         registry.AddAction(new PluginAction("check", "Check the account") { Description = "Asks Real-Debrid whether it takes the account, and until when it's premium." },
             (_, cancellationToken) => api.DescribeAccountAsync(cancellationToken));
     }

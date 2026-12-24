@@ -12,8 +12,8 @@ const torrentFacts = [
   { key: 'ratio', title: 'Ratio', kind: 'Ratio', number: 0.42 },
   { key: 'uploaded', title: 'Uploaded', kind: 'Bytes', number: 588e6 },
 ]
-const torrent = job('t1', 'Transferring', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', settings: { files: '0,2' } })
-const video = job('v1', 'Transferring', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Me at the zoo.webm', 2e5, 5e5, 1e5, { engine: 'ytdlp', data: { addedBy: 'Naqel.Plugin.YtDlp' }, settings: { quality: '720p', subtitles: 'de,en', playlist: 'true' } })
+const torrent = job('t1', 'Transferring', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', resolver: 'bittorrent', settings: { files: '0,2' } })
+const video = job('v1', 'Transferring', 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Me at the zoo.webm', 2e5, 5e5, 1e5, { engine: 'ytdlp', resolver: 'ytdlp', data: { addedBy: 'Naqel.Plugin.YtDlp' }, settings: { quality: '720p', subtitles: 'de,en', playlist: 'true' } })
 const jobs = [
   { ...torrent, progress: { ...torrent.progress, facts: torrentFacts } },
   job('h1', 'Transferring', 'https://example.test/file.iso', 'file.iso', 100e6, 800e6, 5e6),
@@ -80,7 +80,6 @@ const engines = [
       { key: 'port', title: 'Port', kind: 'Text', text: '6881' },
       { key: 'dht', title: 'DHT nodes', kind: 'Count', number: 212 },
     ],
-    jobSettings: [pace],
   },
   {
     name: 'ytdlp',
@@ -88,14 +87,26 @@ const engines = [
     pluginId: 'Naqel.Plugin.YtDlp',
     capabilities: { pause: true, jobLimits: true, engineLimits: false, deleteData: true, seeding: false, anyLink: true },
     facts: [],
-    jobSettings: [quality, videoFormat, container, audioFile, subtitles, playlist],
   },
-  { name: 'naqel', title: 'Direct', pluginId: null, capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: false }, facts: [], jobSettings: [] },
+  { name: 'naqel', title: 'Direct', pluginId: null, capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: false }, facts: [] },
 ]
+// Every engine is a resolver for its own links, and Real-Debrid one that Naqel's own engine works for
+const resolvers = [
+  { name: 'bittorrent', title: 'BitTorrent', engine: 'bittorrent', pluginId: 'Naqel.Plugin.BitTorrent', anyLink: false, jobSettings: [pace] },
+  { name: 'ytdlp', title: 'yt-dlp', engine: 'ytdlp', pluginId: 'Naqel.Plugin.YtDlp', anyLink: true, jobSettings: [quality, videoFormat, container, audioFile, subtitles, playlist] },
+  { name: 'real-debrid', title: 'Real-Debrid', engine: 'naqel', pluginId: 'Naqel.Plugin.RealDebrid', anyLink: false, jobSettings: [] },
+  { name: 'naqel', title: 'Direct', engine: 'naqel', pluginId: null, anyLink: false, jobSettings: [] },
+]
+const resolversOf = (link: string) => (link.startsWith('magnet:') ? ['bittorrent', 'real-debrid'] : link.includes('youtube') ? ['ytdlp', 'naqel'] : ['naqel'])
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
   await page.route('**/api/v1/engines', (route) => route.fulfill({ json: engines }))
+  await page.route('**/api/v1/resolvers', (route) => route.fulfill({ json: resolvers }))
+  await page.route('**/api/v1/resolvers/find', (route) => {
+    const { links } = route.request().postDataJSON() as { links: string[] }
+    return route.fulfill({ json: links.map((link) => ({ names: resolversOf(link), automatic: resolversOf(link)[0] })) })
+  })
 })
 
 test("every engine's transfers are in one list, each with what its engine says about it", async ({ page }) => {
@@ -245,9 +256,9 @@ test("a running torrent's details show its peers, trackers and itself as its eng
   expect(asked.length).toBe(before)
 })
 
-type Inspect = { reference: string; engine?: string; settings: Record<string, string> }
+type Inspect = { reference: string; resolver?: string; settings: Record<string, string> }
 
-test("New has each link's engine look at it, and sends it with what's chosen of what was found", async ({ page }) => {
+test("New has each link's resolver look at it, and sends it with what's chosen of what was found", async ({ page }) => {
   const posted = await takeAdded(page)
   const inspected: Inspect[] = []
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
@@ -255,10 +266,10 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
     if (asked.reference.includes('private')) return route.fulfill({ status: 500, json: { code: 'Failed', detail: 'This video is private' } })
-    if (asked.reference.includes('youtube')) return route.fulfill({ json: { engine: 'ytdlp', view: inspectVideo(asked.settings.playlist === 'true') } })
-    if (asked.reference.includes('album')) return route.fulfill({ json: { engine: 'bittorrent', view: inspectAlbum() } })
-    if (asked.reference.startsWith('magnet')) return route.fulfill({ json: { engine: 'bittorrent', view: null } })
-    return route.fulfill({ json: { engine: 'naqel', view: null } })
+    if (asked.reference.includes('youtube')) return route.fulfill({ json: { resolver: 'ytdlp', view: inspectVideo(asked.settings.playlist === 'true') } })
+    if (asked.reference.includes('album')) return route.fulfill({ json: { resolver: 'bittorrent', view: inspectAlbum() } })
+    if (asked.reference.startsWith('magnet')) return route.fulfill({ json: { resolver: 'bittorrent', view: null } })
+    return route.fulfill({ json: { resolver: 'naqel', view: null } })
   })
   await page.goto('/transfers')
   await page.locator('[data-job="v1"]').getByRole('button', { name: 'Me at the zoo.webm', exact: true }).click()
@@ -291,7 +302,7 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
   await expect(card(magnet).getByRole('combobox', { name: 'Pace' })).toContainText('As in the settings')
   await expect(dialog.locator('[data-link]')).toHaveCount(5)
   expect(inspected.map((asked) => asked.reference).sort()).toEqual([first, second, locked, magnet, album, file].sort())
-  expect(inspected.every((asked) => asked.engine === undefined && Object.keys(asked.settings).length === 0)).toBe(true)
+  expect(inspected.every((asked) => asked.resolver === undefined && Object.keys(asked.settings).length === 0)).toBe(true)
 
   // Only the qualities the video has, each with what there is to say about it
   await card(first).getByRole('combobox', { name: 'Quality' }).click()
@@ -364,14 +375,14 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
   ])
 })
 
-test('the engine chosen in its segment looks at every link again, and is the one that gets them', async ({ page }) => {
+test('the resolver chosen in its segment looks at every link again, and is the one that gets them', async ({ page }) => {
   const posted = await takeAdded(page)
   const inspected: Inspect[] = []
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
   await page.route('**/api/v1/jobs/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
-    return route.fulfill({ json: asked.engine === 'ytdlp' ? { engine: 'ytdlp', view: inspectVideo(false) } : { engine: 'naqel', view: null } })
+    return route.fulfill({ json: asked.resolver === 'ytdlp' ? { resolver: 'ytdlp', view: inspectVideo(false) } : { resolver: 'naqel', view: null } })
   })
   const link = 'https://example.test/talk.html'
   await page.goto('/transfers')
@@ -380,44 +391,44 @@ test('the engine chosen in its segment looks at every link again, and is the one
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /downloads/ }).click()
   await dialog.getByLabel('Links').fill(link)
-  // Each engine is a segment, Automatic first
-  const engine = dialog.getByRole('group', { name: 'Engine' })
-  await expect(engine.getByRole('tab')).toHaveText(['Automatic', 'Direct', 'BitTorrent', 'yt-dlp'])
-  await expect(engine.getByRole('tab', { name: 'Automatic' })).toHaveAttribute('aria-selected', 'true')
-  await expect(dialog).toContainText('Each link goes to the engine for what it links to.')
+  // Each that takes the link, or any, is a segment, Automatic first
+  const resolver = dialog.getByRole('group', { name: 'Resolver' })
+  await expect(resolver.getByRole('tab')).toHaveText(['Automatic', 'yt-dlp', 'Direct'])
+  await expect(resolver.getByRole('tab', { name: 'Automatic' })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog).toContainText('Each link goes to the first resolver that takes it, in the order set in Settings.')
   await expect.poll(() => inspected.length).toBe(1)
   await expect(dialog.locator('[data-link]')).toContainText('This looks like a web page.')
-  await engine.getByRole('tab', { name: 'BitTorrent' }).click()
+  await resolver.getByRole('tab', { name: 'Direct' }).click()
   await expect(dialog).toContainText("It takes only the links it knows; the others aren't added, saying why.")
   // yt-dlp takes a page of any site, and finds its video
-  await engine.getByRole('tab', { name: 'yt-dlp' }).click()
+  await resolver.getByRole('tab', { name: 'yt-dlp' }).click()
   await expect(dialog).toContainText("It takes every link, also pages of sites it doesn't know.")
   await expect(dialog.locator('[data-link]')).toContainText('Me at the zoo')
   await settled(page)
-  await page.screenshot({ path: `${screenshots}/new-engine.png` })
+  await page.screenshot({ path: `${screenshots}/new-resolver.png` })
 
   // Back on Automatic, what was found and chosen for yt-dlp is gone, and nothing of it is sent
-  await engine.getByRole('tab', { name: 'Automatic' }).click()
+  await resolver.getByRole('tab', { name: 'Automatic' }).click()
   await expect(dialog.locator('[data-link]')).not.toContainText('Me at the zoo')
-  await engine.getByRole('tab', { name: 'yt-dlp' }).click()
+  await resolver.getByRole('tab', { name: 'yt-dlp' }).click()
   await dialog.locator('[data-link]').getByRole('combobox', { name: 'Quality' }).click()
   await page.getByRole('option', { name: 'Audio only' }).click()
   await dialog.getByRole('button', { name: 'Add download' }).click()
   await expect(dialog).toHaveCount(0)
-  expect(posted).toEqual([expect.objectContaining({ reference: link, engine: 'ytdlp', settings: { ytdlp: { quality: 'audio', audioFile: 'original', playlist: 'false' } } })])
+  expect(posted).toEqual([expect.objectContaining({ reference: link, resolver: 'ytdlp', settings: { ytdlp: { quality: 'audio', audioFile: 'original', playlist: 'false' } } })])
 })
 
 test('a link that may be a web page can be looked at for videos, and is the page itself where there are none', async ({ page }) => {
-  const posted = await takeAdded<{ reference: string; engine?: string; settings?: unknown }>(page)
+  const posted = await takeAdded<{ reference: string; resolver?: string; settings?: unknown }>(page)
   const inspected: Inspect[] = []
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
   await page.route('**/api/v1/jobs/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
-    if (asked.engine !== 'ytdlp') return route.fulfill({ json: { engine: 'naqel', view: null } })
+    if (asked.resolver !== 'ytdlp') return route.fulfill({ json: { resolver: 'naqel', view: null } })
     return asked.reference.includes('plain')
       ? route.fulfill({ status: 400, json: { code: 'UnsupportedLink', detail: 'Unsupported URL' } })
-      : route.fulfill({ json: { engine: 'ytdlp', view: inspectVideo(false) } })
+      : route.fulfill({ json: { resolver: 'ytdlp', view: inspectVideo(false) } })
   })
   const story = 'https://news.example.test/a-story'
   const plain = 'https://plain.example.test/about.html'
@@ -433,7 +444,7 @@ test('a link that may be a web page can be looked at for videos, and is the page
   const card = (link: string) => dialog.locator(`[data-link="${link}"]`)
   await expect(card(story)).toContainText('This looks like a web page. Added as it is, only the page itself is saved.')
   await expect(dialog.locator('[data-link]')).toHaveCount(2)
-  expect(inspected.every((asked) => asked.engine === undefined)).toBe(true)
+  expect(inspected.every((asked) => asked.resolver === undefined)).toBe(true)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-web-page.png` })
 
@@ -452,8 +463,81 @@ test('a link that may be a web page can be looked at for videos, and is the page
 
   await dialog.getByRole('button', { name: 'Add 3 downloads' }).click()
   await expect(dialog).toHaveCount(0)
-  expect(posted.map(({ reference, engine }) => [reference, engine])).toEqual([[story, 'ytdlp'], [plain, undefined], [file, undefined]])
+  expect(posted.map(({ reference, resolver }) => [reference, resolver])).toEqual([[story, 'ytdlp'], [plain, undefined], [file, undefined]])
   expect(posted[0]!.settings).toHaveProperty('ytdlp')
+})
+
+test('a link alone can go to another resolver than the others, and a torrent to Real-Debrid once it is chosen', async ({ page }) => {
+  const posted = await takeAdded<{ reference: string; resolver?: string; settings?: unknown }>(page)
+  const inspected: Inspect[] = []
+  await page.route('**/api/v1/jobs/inspect', (route) => {
+    const asked = route.request().postDataJSON() as Inspect
+    inspected.push(asked)
+    if (!asked.reference.startsWith('magnet:')) return route.fulfill({ json: { resolver: 'naqel', view: null } })
+    if (asked.resolver !== 'real-debrid') return route.fulfill({ json: { resolver: 'bittorrent', view: null } })
+    return asked.reference.includes('signed-out')
+      ? route.fulfill({ status: 422, json: { code: 'SignInNeeded', detail: 'Sign in to Real-Debrid in Accounts first', service: 'real-debrid' } })
+      : route.fulfill({ json: { resolver: 'real-debrid', view: inspectAlbum() } })
+  })
+  const album = 'magnet:?xt=urn:btih:def&dn=album'
+  const other = 'magnet:?xt=urn:btih:abc&dn=signed-out'
+  const file = 'https://example.test/file.iso'
+  await page.goto('/transfers')
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  await dialog.getByRole('combobox', { name: 'Save to' }).click()
+  await page.getByRole('option', { name: /downloads/ }).click()
+  await dialog.getByLabel('Links').fill([album, other, file].join('\n'))
+
+  await expect(dialog.getByRole('group', { name: 'Resolver' }).getByRole('tab')).toHaveText(['Automatic', 'BitTorrent', 'yt-dlp', 'Real-Debrid', 'Direct'])
+  // A card for each there's a choice for, none for the file
+  const card = (link: string) => dialog.locator(`[data-link="${link}"]`)
+  await expect(dialog.locator('[data-link]')).toHaveCount(2)
+  await expect(card(album).getByRole('combobox', { name: 'Resolver' })).toContainText('BitTorrent')
+  await expect(card(album).getByRole('combobox', { name: 'Pace' })).toBeVisible()
+  await card(album).getByRole('combobox', { name: 'Resolver' }).click()
+  await expect(page.getByRole('option')).toHaveText(['BitTorrent', 'Real-Debrid'])
+  await page.getByRole('option', { name: 'Real-Debrid' }).click()
+  await expect(card(album)).toContainText('Album')
+  await expect(card(album).getByRole('combobox', { name: 'Pace' })).toHaveCount(0)
+  await card(album).getByRole('region', { name: 'Files' }).getByRole('checkbox', { name: 'cover.jpg' }).click()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-link-resolver.png` })
+
+  // Where it needs an account it says so, and stays the one chosen until another is
+  await card(other).getByRole('combobox', { name: 'Resolver' }).click()
+  await page.getByRole('option', { name: 'Real-Debrid' }).click()
+  await expect(card(other).getByRole('alert')).toHaveText('Sign in to Real-Debrid in Accounts first')
+  await expect(card(other).getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(card(other).getByRole('combobox', { name: 'Resolver' })).toContainText('Real-Debrid')
+  await card(other).getByRole('combobox', { name: 'Resolver' }).click()
+  await page.getByRole('option', { name: 'BitTorrent' }).click()
+  await expect(card(other).getByRole('alert')).toHaveCount(0)
+
+  await dialog.getByRole('button', { name: 'Add 3 downloads' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(posted.map(({ reference, resolver }) => [reference, resolver])).toEqual([[album, 'real-debrid'], [other, 'bittorrent'], [file, undefined]])
+  expect(posted[0]!.settings).toEqual({ 'real-debrid': { files: '0,1' } })
+})
+
+test('a transfer says which resolver it has, and one that failed starts over with another once it is chosen', async ({ page }) => {
+  const error = { kind: 'NotFound', message: "Real-Debrid doesn't offer this file", isTransient: false, retryDelay: null, key: null, arguments: {} }
+  const refused = job('r1', 'Failed', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 0, null, 0, { resolver: 'real-debrid', error })
+  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: [refused] }))
+  const chosen: unknown[] = []
+  await page.route('**/api/v1/jobs/r1/resolver', (route) => {
+    chosen.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/transfers')
+  await page.locator('[data-job="r1"]').getByRole('button', { name: 'film.mkv', exact: true }).click()
+  const details = page.getByTestId('details')
+  await expect(details.getByTestId('resolver')).toHaveText('Real-Debrid')
+  await expect(details.getByTestId('engine')).toHaveText('Direct')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/transfer-other-resolver.png` })
+  await details.getByRole('button', { name: 'Retry with BitTorrent' }).click()
+  await expect.poll(() => chosen).toEqual([{ resolver: 'bittorrent' }])
 })
 
 test("what an engine says about itself is on its plugin's row, and Direct, Naqel's own, says nothing", async ({ page }) => {
@@ -505,7 +589,7 @@ test.describe('in German', () => {
       await held
       await route.continue()
     })
-    await page.route('**/api/v1/jobs/inspect', (route) => route.fulfill({ json: { engine: 'ytdlp', view: inspectVideo(false) } }))
+    await page.route('**/api/v1/jobs/inspect', (route) => route.fulfill({ json: { resolver: 'ytdlp', view: inspectVideo(false) } }))
     await page.goto(`/transfers?add=${encodeURIComponent('https://www.youtube.com/watch?v=one')}`)
     const card = page.locator('[data-link]')
     await card.getByRole('combobox', { name: 'Quality' }).click()

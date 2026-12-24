@@ -30,6 +30,11 @@ public interface INaqel
     /// </summary>
     IEngineOperations Engines { get; }
 
+    /// <summary>
+    /// The resolvers, which say how Naqel gets at what a link leads to, to choose one for a job.
+    /// </summary>
+    IResolverOperations Resolvers { get; }
+
     /// <summary>Naqel's own settings.</summary>
     ISettingsOperations Settings { get; }
 

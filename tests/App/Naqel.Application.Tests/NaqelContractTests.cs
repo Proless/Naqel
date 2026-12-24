@@ -236,28 +236,29 @@ public abstract class NaqelContractTests : IAsyncLifetime
         // Naqel's own takes the file, with no settings of its own, and the idle engine, which can be chosen for any link,
         // when it's chosen, with its own
         var direct = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Settings = settings }, Token);
-        var idle = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Engine = "idle-naqel.testplugin", Settings = settings }, Token);
+        var idle = await naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Resolver = "idle-naqel.testplugin", Settings = settings }, Token);
         Assert.Equal(("naqel", 0), (direct.Engine, direct.Settings.Count));
         Assert.Equal(("idle-naqel.testplugin", "slow"), (idle.Engine, idle.Settings["pace"]));
         Assert.Equal("slow", (await naqel.Jobs.GetAsync(idle.Id, Token)).Settings["pace"]);
-        var engine = Assert.Single(await naqel.Engines.ListAsync(Token), engine => engine.Name == "idle-naqel.testplugin");
-        Assert.True(engine.Capabilities.AnyLink);
-        Assert.Equal([("pace", "Slowly"), ("parts", null)], engine.JobSettings.Select(setting => (setting.Key, setting.ChoiceTitles.GetValueOrDefault("slow"))));
+        Assert.Equal(("naqel", "idle-naqel.testplugin"), (direct.Resolver, idle.Resolver));
+        var resolver = Assert.Single(await naqel.Resolvers.ListAsync(Token), resolver => resolver.Name == "idle-naqel.testplugin");
+        Assert.True(resolver.AnyLink);
+        Assert.Equal([("pace", "Slowly"), ("parts", null)], resolver.JobSettings.Select(setting => (setting.Key, setting.ChoiceTitles.GetValueOrDefault("slow"))));
 
         // An engine that isn't there, one that doesn't take the link, and settings it doesn't have are refused
-        Assert.Equal("jobs.noSuchEngine", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Engine = "nothing" }, Token)));
-        var notHandled = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:x")) { Destination = ToDownloads, Engine = "naqel" }, Token));
-        Assert.Equal((NaqelErrorCode.UnsupportedLink, "jobs.engineDoesntHandle"), (notHandled.Code, notHandled.Key));
+        Assert.Equal("jobs.noSuchResolver", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file) { Destination = ToDownloads, Resolver = "nothing" }, Token)));
+        var notHandled = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:x")) { Destination = ToDownloads, Resolver = "naqel" }, Token));
+        Assert.Equal((NaqelErrorCode.UnsupportedLink, "jobs.resolverDoesntTake"), (notHandled.Code, notHandled.Key));
         Assert.Equal("settings.choice", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file)
         {
             Destination = ToDownloads,
-            Engine = "idle-naqel.testplugin",
+            Resolver = "idle-naqel.testplugin",
             Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["idle-naqel.testplugin"] = new Dictionary<string, string> { ["pace"] = "sideways" } }
         }, Token)));
         Assert.Equal("settings.unknown", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(file)
         {
             Destination = ToDownloads,
-            Engine = "idle-naqel.testplugin",
+            Resolver = "idle-naqel.testplugin",
             Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["idle-naqel.testplugin"] = new Dictionary<string, string> { ["speed"] = "1" } }
         }, Token)));
         Assert.Equal(2, (await naqel.Jobs.ListAsync(Token)).Count);
@@ -271,7 +272,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         const string idle = "idle-naqel.testplugin";
 
         var found = await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:clip")), Token);
-        Assert.Equal((idle, "clip", "image/png"), (found.Engine, found.View!.Title, found.View.ImageType));
+        Assert.Equal((idle, "clip", "image/png"), (found.Resolver, found.View!.Title, found.View.ImageType));
         Assert.Equal([1, 2, 3], found.View.Image.ToArray());
         Assert.Equal(EngineFact.NumberOf("length", "Length", FactKind.Duration, 90), Assert.Single(found.View.Facts));
         // Its blocks, each of its own kind
@@ -289,8 +290,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(["pace"], found.View.RefreshOn);
 
         // Again, with what's chosen so far, by the engine chosen for a link that isn't its own
-        var again = await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("https://example.test/page")) { Engine = idle, Settings = new Dictionary<string, string> { ["pace"] = "slow" } }, Token);
-        Assert.Equal((idle, "/page"), (again.Engine, again.View!.Title));
+        var again = await naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("https://example.test/page")) { Resolver = idle, Settings = new Dictionary<string, string> { ["pace"] = "slow" } }, Token);
+        Assert.Equal((idle, "/page"), (again.Resolver, again.View!.Title));
         Assert.Equal(["slow"], Assert.Single(Assert.IsType<FieldsBlock>(again.View.Blocks[0]).Fields).Choices);
 
         // Naqel's own has nothing to say of a location's file, which the UIs list themselves
@@ -301,7 +302,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal((NaqelErrorCode.NotFound, "It's gone"), (gone.Code, gone.Message));
         var unhandled = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("nothing:x")), Token));
         Assert.Equal(NaqelErrorCode.UnsupportedLink, unhandled.Code);
-        Assert.Equal("jobs.noSuchEngine", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Engine = "nothing" }, Token)));
+        Assert.Equal("jobs.noSuchResolver", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Resolver = "nothing" }, Token)));
         Assert.Equal("settings.unknown", await KeyOfAsync(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("idle:x")) { Settings = new Dictionary<string, string> { ["speed"] = "1" } }, Token)));
         Assert.Empty(await naqel.Jobs.ListAsync(Token));
     }
@@ -321,14 +322,14 @@ public abstract class NaqelContractTests : IAsyncLifetime
         // A folder: its files as a tree, each chosen as something without a comma, whatever its name has
         var everyone = new Uri("greeting:everyone");
         var found = await naqel.Jobs.InspectAsync(new InspectLinkRequest(everyone), Token);
-        Assert.Equal(("naqel", "everyone"), (found.Engine, found.View!.Title));
+        Assert.Equal(("naqel", "everyone"), (found.Resolver, found.View!.Title));
         Assert.Equal([EngineFact.NumberOf("size", "Size", FactKind.Bytes, 12), EngineFact.NumberOf("files", "Files", FactKind.Count, 2)], found.View.Facts);
         var files = Assert.IsType<ItemsBlock>(Assert.Single(found.View.Blocks));
         Assert.Equal("files", files.Key);
         var folder = Assert.Single(files.Items);
         Assert.Equal(["good, bye.txt", "hello.txt"], folder.Children.Select(file => file.Title));
         Assert.All(folder.Children, file => Assert.DoesNotContain(',', file.Id));
-        Assert.Contains(Assert.Single(await naqel.Engines.ListAsync(Token), engine => engine.Name == "naqel").JobSettings, setting => setting is { Key: "files", Multiple: true });
+        Assert.Contains(Assert.Single(await naqel.Resolvers.ListAsync(Token), resolver => resolver.Name == "naqel").JobSettings, setting => setting is { Key: "files", Multiple: true });
 
         AddJobRequest Choosing(string chosen) => new(everyone) { Destination = ToDownloads, Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["naqel"] = new Dictionary<string, string> { ["files"] = chosen } } };
         var chosen = await naqel.Jobs.AddAsync(Choosing(folder.Children[0].Id), Token);
@@ -669,7 +670,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.True(location.Available);
         Assert.Equal(Downloads, location.Settings["path"]);
         var back = await again.Settings.GetAsync(Token);
-        Assert.Equal(settings with { PluginSources = back.PluginSources, Rules = back.Rules }, back);
+        Assert.Equal(settings with { PluginSources = back.PluginSources, Rules = back.Rules, ResolverOrder = back.ResolverOrder }, back);
         Assert.Equal(settings.PluginSources, back.PluginSources);
         Assert.True(File.Exists(Path.Combine(Data, "naqel.db")));
     }
@@ -1590,6 +1591,97 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await naqel.Plugins.DisableAsync("Naqel.TestPlugin", Token);
         await events.WaitForAsync<EnginesChanged>(_ => events.Events.OfType<EnginesChanged>().Count() > before, "the engines changed as the plugin went");
         Assert.Equal(["naqel"], (await naqel.Engines.ListAsync(Token)).Select(engine => engine.Name));
+    }
+
+    [Fact]
+    public async Task A_link_goes_to_the_resolver_chosen_for_it_or_the_first_that_takes_it_in_the_users_order()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        await using var events = new EventRecorder(naqel);
+
+        Assert.Equal([("idle-naqel.testplugin", "idle-naqel.testplugin", "Naqel.TestPlugin"), ("courier", "naqel", "Naqel.TestPlugin"), ("naqel", "naqel", null)],
+            (await naqel.Resolvers.ListAsync(Token)).Select(resolver => (resolver.Name, resolver.Engine, resolver.PluginId)));
+        Uri[] links = [new("greeting:world"), new("greeting:express"), new("nothing:x"), new("relative", UriKind.Relative)];
+        var found = await naqel.Resolvers.FindAsync(new FindResolversRequest(links), Token);
+        Assert.Equal(["courier,naqel", "courier,naqel", "", ""], found.Select(link => string.Join(',', link.Names)));
+        Assert.Equal(["naqel", "courier", null, null], found.Select(link => link.Automatic));
+
+        var chosen = await naqel.Jobs.AddAsync(new AddJobRequest(links[0]) { Destination = ToDownloads, Resolver = "courier" }, Token);
+        Assert.Equal(("naqel", "courier"), (chosen.Engine, chosen.Resolver));
+        await CompletedAsync(naqel, chosen.Id);
+        Assert.Equal("Brought world", await File.ReadAllTextAsync(Path.Combine(Downloads, "brought.txt"), Token));
+        Assert.Equal("naqel", (await naqel.Jobs.AddAsync(new AddJobRequest(links[0]) { Destination = ToDownloads }, Token)).Resolver);
+
+        // Put last, it takes nothing by itself that Naqel's own takes; the order is kept, also a name nothing has now
+        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { ResolverOrder = ["naqel", "gone", "courier"] }, Token);
+        await events.WaitForAsync<EnginesChanged>(_ => true, "the resolvers' new order was told");
+        Assert.Equal("naqel", (await naqel.Resolvers.FindAsync(new FindResolversRequest(links), Token))[1].Automatic);
+        await StopAsync(naqel);
+        naqel = await StartAsync();
+        Assert.Equal(["naqel", "gone", "courier"], (await naqel.Settings.GetAsync(Token)).ResolverOrder);
+        Assert.Equal(["idle-naqel.testplugin", "naqel", "courier"], (await naqel.Resolvers.ListAsync(Token)).Select(resolver => resolver.Name));
+        Assert.Equal("courier", (await naqel.Jobs.GetAsync(chosen.Id, Token)).Resolver);
+        Assert.Equal("settings.resolverOrder", await KeyOfAsync(async () => await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { ResolverOrder = ["naqel", "naqel"] }, Token)));
+
+        // Chosen, it says what it needs
+        var signedOut = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.InspectAsync(new InspectLinkRequest(new Uri("greeting:signed")) { Resolver = "courier" }, Token));
+        Assert.Contains("Sign in first", signedOut.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_job_that_failed_with_one_resolver_starts_over_with_another()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:refused")) { Destination = ToDownloads, Resolver = "courier" }, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.State == JobState.Failed, "the courier refused it");
+
+        await naqel.Jobs.SetResolverAsync(job.Id, "naqel", Token);
+
+        await CompletedAsync(naqel, job.Id);
+        Assert.Equal("naqel", (await naqel.Jobs.GetAsync(job.Id, Token)).Resolver);
+        Assert.True(File.Exists(Path.Combine(Downloads, "refused.txt")));
+        Assert.Equal(NaqelErrorCode.InvalidState, await CodeOfAsync(() => naqel.Jobs.SetResolverAsync(job.Id, "courier", Token)));
+        Assert.Equal("jobs.noSuchResolver", await KeyOfAsync(() => naqel.Jobs.SetResolverAsync(job.Id, "nobody", Token)));
+        Assert.Equal("jobs.notFound", await KeyOfAsync(() => naqel.Jobs.SetResolverAsync("nothing", "naqel", Token)));
+    }
+
+    [Fact]
+    public async Task A_file_from_the_users_device_is_kept_for_its_job_and_gone_with_it()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync(localFiles: false);
+        await FolderAsync(naqel, "downloads", Downloads);
+        string[] Kept() => Directory.GetFiles(Path.Combine(Data, "kept-files"), "*", SearchOption.AllDirectories);
+
+        var kept = await naqel.Jobs.KeepFileAsync("my torrent #1.torrent", new MemoryStream("seven"u8.ToArray()), Token);
+        Assert.Equal("my torrent #1.torrent", Path.GetFileName(Assert.Single(Kept())));
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(kept.Link) { Destination = ToDownloads, Resolver = "courier" }, Token);
+        await CompletedAsync(naqel, job.Id);
+        Assert.Equal("Brought seven", await File.ReadAllTextAsync(Path.Combine(Downloads, "brought.txt"), Token));
+
+        // Where they are is no location of the user's, to list, save to or name one after
+        Assert.Equal(["downloads"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Name));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.BrowseAsync(kept.Link.Host, cancellationToken: Token)));
+        Assert.Equal("jobs.noSuchLocation", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = new Uri($"location://{kept.Link.Host}/") }, Token)));
+        Assert.Equal(NaqelErrorCode.AlreadyExists, await CodeOfAsync(() => FolderAsync(naqel, kept.Link.Host, Downloads)));
+
+        await naqel.Jobs.RemoveAsync(job.Id, cancellationToken: Token);
+        await Eventually.Async(() => Kept().Length == 0, "it's gone with its job");
+
+        Assert.Equal((NaqelErrorCode.UnsupportedLink, "jobs.fileNotTaken"), await RefusedAsync("notes.txt", 10));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "jobs.fileName"), await RefusedAsync("../up.torrent", 10));
+        Assert.Equal((NaqelErrorCode.InvalidArgument, "jobs.fileTooBig"), await RefusedAsync("big.torrent", 20_000_001));
+        Assert.Empty(Kept());
+
+        async Task<(NaqelErrorCode, string?)> RefusedAsync(string name, int length)
+        {
+            var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.KeepFileAsync(name, new MemoryStream(new byte[length]), Token));
+            return (refused.Code, refused.Key);
+        }
     }
 
     [Fact]

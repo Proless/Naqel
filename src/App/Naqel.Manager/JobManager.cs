@@ -61,6 +61,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly List<ObserverQueue> _observers = [];
     private readonly ConcurrentDictionary<Task, bool> _steps = new();
     private volatile ITransferEngine[] _engines;
+    private volatile string[] _resolverOrder;
     private volatile ICompletionStep[] _completionSteps;
     private EngineHost? _engineHost;
     private volatile JobInfo[] _published = [];
@@ -94,6 +95,7 @@ public sealed class JobManager : IAsyncDisposable
         }
         _store = options.Store;
         _engines = [.. options.Engines];
+        _resolverOrder = [.. options.ResolverOrder];
         _completionSteps = [.. options.CompletionSteps];
         _maxActiveJobs = options.MaxActiveJobs;
         _maxActiveJobsPerHost = options.MaxActiveJobsPerHost;
@@ -136,6 +138,37 @@ public sealed class JobManager : IAsyncDisposable
     /// The engines, in the order new jobs are offered to them.
     /// </summary>
     public IReadOnlyList<ITransferEngine> Engines => _engines;
+
+    /// <summary>
+    /// The resolvers a job can go to, in the order a new one is offered to them while none is chosen for it: the engines, and
+    /// before Naqel's own those plugins added to it, but as <see cref="ResolverOrder"/> says.
+    /// </summary>
+    public IReadOnlyList<JobResolver> Resolvers
+    {
+        get
+        {
+            var resolvers = _engines.SelectMany(engine => (IEnumerable<JobResolver>)
+                [.. engine is NaqelEngine own ? own.AddedResolvers.Select(added => new JobResolver(own, added)) : [], new JobResolver(engine)]).ToList();
+            var order = _resolverOrder;
+            if (order.Length == 0)
+            {
+                return resolvers;
+            }
+            // One the order doesn't name yet, as its plugin is new, goes before Naqel's own, which would take most links from it
+            var last = Array.IndexOf(order, NaqelEngine.EngineName) is >= 0 and var own ? own : order.Length;
+            return [.. resolvers.OrderBy(resolver => Array.IndexOf(order, resolver.Name) is >= 0 and var place ? place : last - 0.5)];
+        }
+    }
+
+    /// <summary>
+    /// The names of the resolvers in the order the user wants; empty for the engines' order. It counts for jobs added from
+    /// then on.
+    /// </summary>
+    public IReadOnlyList<string> ResolverOrder
+    {
+        get => _resolverOrder;
+        set => _resolverOrder = [.. value ?? throw new ArgumentNullException(nameof(value))];
+    }
 
     /// <summary>
     /// How many jobs may transfer at once.
@@ -212,30 +245,30 @@ public sealed class JobManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Adds a job, which waits in the queue until it may start. The engine named <paramref name="engine"/> runs it, or
-    /// else the first engine that handles <paramref name="reference"/>.
+    /// Adds a job, which waits in the queue until it may start. It goes to the resolver named <paramref name="resolver"/>, or
+    /// else to the first that takes <paramref name="reference"/> (<see cref="Resolvers"/>).
     /// </summary>
     /// <param name="reference">What to transfer, such as a link or a folder</param>
     /// <param name="destination">Where to put it, such as a folder</param>
     /// <param name="labels">Labels for the job, if any</param>
     /// <param name="limits">The job's own limits, if any</param>
     /// <param name="writeMode">What the job's writes do when a file is there already</param>
-    /// <param name="engine">The name of the engine to run it, one that handles <paramref name="reference"/> or can be
-    /// chosen for any link (<see cref="EngineCapabilities.AnyLink"/>), or <c>null</c> for the first that handles it</param>
-    /// <param name="engineSettings">The job's own settings (<see cref="ITransferEngine.JobSettings"/>) for each engine
-    /// that may run it, by the engine's name; the job keeps those of the engine that runs it</param>
+    /// <param name="resolver">The name of the resolver for it, one that takes <paramref name="reference"/> or can be
+    /// chosen for any link (<see cref="JobResolver.AnyLink"/>), or <c>null</c> for the first that takes it</param>
+    /// <param name="resolverSettings">The job's own settings (<see cref="JobResolver.JobSettings"/>) for each resolver
+    /// it may go to, by the resolver's name; the job keeps those of the one it goes to</param>
     /// <param name="data">What to keep with the job from the start (<see cref="JobInfo.Data"/>), if anything</param>
     /// <param name="cancellationToken">Stops adding</param>
     /// <returns>The job, as it was added</returns>
-    /// <exception cref="TransferException">No engine handles <paramref name="reference"/>, or the one named doesn't
+    /// <exception cref="TransferException">No resolver takes <paramref name="reference"/>, or the one named doesn't
     /// (<see cref="TransferErrorKind.Unsupported"/>)</exception>
-    /// <exception cref="ArgumentException">There's no engine named <paramref name="engine"/>, or a setting isn't one of
-    /// the engine's or can't have its value</exception>
+    /// <exception cref="ArgumentException">There's no resolver named <paramref name="resolver"/>, or a setting isn't one of
+    /// its jobs' or can't have its value</exception>
     public async Task<JobInfo> AddAsync(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
-        WriteMode writeMode = WriteMode.KeepBoth, string? engine = null,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? engineSettings = null, IReadOnlyDictionary<string, string>? data = null,
+        WriteMode writeMode = WriteMode.KeepBoth, string? resolver = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, IReadOnlyDictionary<string, string>? data = null,
         CancellationToken cancellationToken = default) =>
-        await AddAsync(Prepare(reference, destination, labels, limits, writeMode, engine, engineSettings, data), cancellationToken).ConfigureAwait(false);
+        await AddAsync(Prepare(reference, destination, labels, limits, writeMode, resolver, resolverSettings, data), cancellationToken).ConfigureAwait(false);
 
     /// <summary>
     /// Adds a job that was checked, and starts it if it may start.
@@ -304,55 +337,62 @@ public sealed class JobManager : IAsyncDisposable
     /// Checks a job as adding it does, with the same parameters and exceptions, without adding it yet.
     /// </summary>
     public PreparedJob Prepare(Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
-        WriteMode writeMode = WriteMode.KeepBoth, string? engine = null,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? engineSettings = null, IReadOnlyDictionary<string, string>? data = null)
+        WriteMode writeMode = WriteMode.KeepBoth, string? resolver = null,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? resolverSettings = null, IReadOnlyDictionary<string, string>? data = null)
     {
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(destination);
-        var runner = EngineFor(reference, engine);
-        var settings = engineSettings?.GetValueOrDefault(runner.Name) ?? new Dictionary<string, string>();
-        if (JobSettingProblem(runner, settings) is { } problem)
+        var taker = ResolverFor(reference, destination, resolver);
+        var settings = resolverSettings?.GetValueOrDefault(taker.Name) ?? new Dictionary<string, string>();
+        if (JobSettingProblem(taker, settings) is { } problem)
         {
-            throw new ArgumentException(problem, nameof(engineSettings));
+            throw new ArgumentException(problem, nameof(resolverSettings));
         }
-        return Prepare(runner, reference, destination, labels, limits, writeMode, settings, data);
+        return Prepare(taker, reference, destination, labels, limits, writeMode, settings, data);
     }
 
     /// <summary>
-    /// The engine that runs a job for <paramref name="reference"/>: the one named, or else the first that handles it.
+    /// The resolver a job for <paramref name="reference"/> goes to: the one named, or else the first that takes it.
     /// </summary>
-    /// <exception cref="TransferException">No engine handles <paramref name="reference"/>, or the one named doesn't
+    /// <param name="reference">The link</param>
+    /// <param name="destination">Where it goes, or <c>null</c> while that isn't known</param>
+    /// <param name="name">The resolver's name, or <c>null</c></param>
+    /// <exception cref="TransferException">No resolver takes <paramref name="reference"/>, or the one named doesn't
     /// (<see cref="TransferErrorKind.Unsupported"/>)</exception>
-    /// <exception cref="ArgumentException">There's no engine named <paramref name="name"/></exception>
-    public ITransferEngine EngineFor(Uri reference, string? name = null)
+    /// <exception cref="ArgumentException">There's no resolver named <paramref name="name"/></exception>
+    public JobResolver ResolverFor(Uri reference, Uri? destination = null, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(reference);
         if (name == null)
         {
-            return _engines.FirstOrDefault(engine => engine.CanHandle(reference))
+            return TakersOf(reference, destination).FirstOrDefault()
                 ?? throw new TransferException($"No engine handles {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
         }
-        var named = Array.Find(_engines, engine => engine.Name == name)
-            ?? throw new ArgumentException($"There's no engine {name}", nameof(name));
-        return named.Capabilities.AnyLink || named.CanHandle(reference)
+        var named = Find(resolver => resolver.Name == name) ?? throw new ArgumentException($"There's no resolver {name}", nameof(name));
+        return named.AnyLink || named.Takes(reference, destination)
             ? named
-            : throw new TransferException($"The engine {name} doesn't handle {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            : throw new TransferException($"The resolver {name} doesn't take {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
     }
 
+    // The resolvers that take a link while none is chosen for it, in order
+    internal IEnumerable<JobResolver> TakersOf(Uri reference, Uri? destination) => Resolvers.Where(resolver => resolver.TakesByItself(reference, destination));
+
+    private JobResolver? Find(Func<JobResolver, bool> which) => Resolvers.FirstOrDefault(which);
+
     /// <summary>
-    /// Why a job of <paramref name="engine"/> can't have <paramref name="settings"/>: a setting that isn't one of the
-    /// engine's job settings, or a value its kind can't have; <c>null</c> when it can.
+    /// Why a job of <paramref name="resolver"/> can't have <paramref name="settings"/>: a setting that isn't one of its jobs',
+    /// or a value its kind can't have; <c>null</c> when it can.
     /// </summary>
-    public static string? JobSettingProblem(ITransferEngine engine, IReadOnlyDictionary<string, string> settings)
+    public static string? JobSettingProblem(JobResolver resolver, IReadOnlyDictionary<string, string> settings)
     {
-        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(settings);
         foreach (var (key, value) in settings)
         {
-            var definition = engine.JobSettings.FirstOrDefault(setting => setting.Key == key);
+            var definition = resolver.JobSettings.FirstOrDefault(setting => setting.Key == key);
             if (definition == null)
             {
-                return $"The engine {engine.Name} has no setting {key} for a job";
+                return $"The resolver {resolver.Name} has no setting {key} for a job";
             }
             if (!SettingValues.Fits(definition, value))
             {
@@ -362,11 +402,11 @@ public sealed class JobManager : IAsyncDisposable
         return null;
     }
 
-    // A job for one engine, such as the one a finished file is handed over to (HandOver)
-    internal static PreparedJob Prepare(ITransferEngine engine, Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
+    // A job for one resolver, such as the one a finished file is handed over to (HandOver)
+    internal static PreparedJob Prepare(JobResolver resolver, Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, IReadOnlyDictionary<string, string>? data = null)
     {
-        if (engine.CannotSaveTo(destination) is { } why)
+        if (resolver.Engine.CannotSaveTo(destination) is { } why)
         {
             throw new ArgumentException(why, nameof(destination));
         }
@@ -375,13 +415,14 @@ public sealed class JobManager : IAsyncDisposable
             Id = Guid.NewGuid().ToString("N"),
             Reference = reference,
             Destination = destination,
-            Engine = engine.Name,
+            Engine = resolver.Engine.Name,
+            Resolver = resolver.Name,
             Limits = limits ?? JobLimits.None,
             WriteMode = writeMode,
             Settings = new Dictionary<string, string>(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal),
             Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal),
             Data = new Dictionary<string, string>(data ?? new Dictionary<string, string>(), StringComparer.Ordinal)
-        }, engine);
+        }, resolver.Engine);
     }
 
     /// <summary>
@@ -443,6 +484,52 @@ public sealed class JobManager : IAsyncDisposable
                 break;
         }
     }, cancellationToken);
+
+    /// <summary>
+    /// Has a job that doesn't run go to another resolver, such as one that failed with the first: it starts over in the
+    /// queue, without what it transferred before and the settings chosen for the first.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">There's no such job</exception>
+    /// <exception cref="InvalidOperationException">The job runs, or completed</exception>
+    /// <exception cref="TransferException">The resolver doesn't take the job's link (<see cref="TransferErrorKind.Unsupported"/>)</exception>
+    /// <exception cref="ArgumentException">There's no resolver named <paramref name="resolver"/>, or its engine can't save
+    /// to the job's destination</exception>
+    public Task SetResolverAsync(string jobId, string resolver, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        return WithJobAsync(jobId, async job =>
+        {
+            if (job.Info.State is not (JobState.Failed or JobState.Paused or JobState.Queued))
+            {
+                throw new InvalidOperationException($"A job that is {job.Info.State} can't go to another resolver");
+            }
+            var taker = ResolverFor(job.Info.Reference, job.Info.Destination, resolver);
+            if (taker.Engine.CannotSaveTo(job.Info.Destination) is { } why)
+            {
+                throw new ArgumentException(why, nameof(resolver));
+            }
+            if (job.EngineJob is { } before)
+            {
+                await before.RemoveAsync(job.Engine!.Capabilities.DeleteData, _shutdown.Token).ConfigureAwait(false);
+            }
+            job.EngineJob = null;
+            job.EngineJobId = null;
+            job.Engine = taker.Engine;
+            job.EngineState = JobState.Queued;
+            job.WaitingSince = null;
+            await _store.ClearEngineStateAsync(jobId, _shutdown.Token).ConfigureAwait(false);
+            await ChangeAsync(job, job.Info with
+            {
+                Engine = taker.Engine.Name,
+                Resolver = taker.Name,
+                Settings = new Dictionary<string, string>(StringComparer.Ordinal),
+                Progress = JobSnapshot.Empty,
+                State = JobState.Queued,
+                Error = null,
+                WaitsUntil = null
+            }, JobEventKind.StateChanged).ConfigureAwait(false);
+        }, cancellationToken);
+    }
 
     /// <summary>
     /// Stops a job for good and forgets it. With <paramref name="deleteData"/>, its engine also deletes what it
@@ -929,14 +1016,14 @@ public sealed class JobManager : IAsyncDisposable
         }
     }
 
-    // Where a job's content comes from, as its engine says, or else the host in its link; none for this side's own files
+    // Where a job's content comes from, as its resolver says, or else the host in its link; none for this side's own files
     // and a link without one, such as a magnet link
-    private static JobHost? HostOf(ManagedJob job)
+    private JobHost? HostOf(ManagedJob job)
     {
         var reference = job.Info.Reference;
         try
         {
-            if (job.Engine?.HostOf(reference) is { Name.Length: > 0 } host)
+            if (job.Engine != null && Find(resolver => resolver.Name == job.Info.Resolver)?.HostOf(reference) is { Name.Length: > 0 } host)
             {
                 return host;
             }

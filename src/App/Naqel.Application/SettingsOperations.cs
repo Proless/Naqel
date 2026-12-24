@@ -45,6 +45,10 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             throw Errors.Invalid("settings.sameSource", ("address", twice.Key));
         }
+        if (settings.ResolverOrder.Count > 1_000 || settings.ResolverOrder.Any(string.IsNullOrWhiteSpace) || settings.ResolverOrder.Distinct(StringComparer.Ordinal).Count() != settings.ResolverOrder.Count)
+        {
+            throw Errors.Invalid("settings.resolverOrder");
+        }
         if (!IsDesignId(settings.Design))
         {
             throw Errors.Invalid("settings.design");
@@ -79,6 +83,11 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         var kept = settings with { PluginSources = [.. settings.PluginSources.Select(source => source with { Name = source.Name.Trim(), Address = source.Address.Trim() })] };
         await app.SaveSettingsAsync(kept, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
+        app.Manager.ResolverOrder = kept.ResolverOrder;
+        if (app.RefreshEngines())
+        {
+            app.Events.Publish(new EnginesChanged { Time = app.Now });
+        }
         return kept;
     }, cancellationToken);
 

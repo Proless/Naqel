@@ -20,17 +20,20 @@ public sealed class RealDebridDownloadTests
     [InlineData("https://example.test/links/some.DLC", true)]
     [InlineData("https://example.test/file.zip", false)]
     [InlineData("https://example.test/?go=https://hoster.test/abc", false)]
-    [InlineData("magnet:?xt=urn:btih:abc", false)]
+    [InlineData("magnet:?xt=urn:btih:abc", true)]
+    [InlineData("https://example.test/some.torrent", true)]
+    [InlineData("location://downloads/some.torrent", true)]
+    [InlineData("location://downloads/some.dlc", false)]
     [InlineData("https://video.excluded.test/some.dlc", false)]
     public async Task It_takes_the_links_real_debrid_lists_while_theres_an_account(string link, bool taken)
     {
         await using var run = await StartAsync();
         run.Settings["excluded"] = "excluded.test";
-        Assert.False(run.Plugin.SourceResolvers[0].CanResolve(new Uri(link)));
+        Assert.False(run.Resolver.TakesByItself!(new Uri(link)));
 
         await run.SignInAsync("alice");
 
-        Assert.Equal(taken, run.Plugin.SourceResolvers[0].CanResolve(new Uri(link)));
+        Assert.Equal(taken, run.Resolver.Sources!.CanResolve(new Uri(link)) && run.Resolver.TakesByItself(new Uri(link)));
     }
 
     [Fact]
@@ -185,7 +188,8 @@ public sealed class RealDebridDownloadTests
     [InlineData(20, TransferErrorKind.AccessDenied, "Real-Debrid downloads this only for premium accounts")]
     [InlineData(35, TransferErrorKind.NotFound, "Real-Debrid doesn't offer this file")]
     [InlineData(16, TransferErrorKind.Unsupported, "Real-Debrid doesn't support hoster.test")]
-    [InlineData(26, TransferErrorKind.Protocol, "Real-Debrid refused: refused_for_a_test")]
+    [InlineData(29, TransferErrorKind.Unsupported, "This is larger than Real-Debrid takes")]
+    [InlineData(27, TransferErrorKind.Protocol, "Real-Debrid refused: refused_for_a_test")]
     public async Task What_trying_again_cant_help_fails_the_job_saying_why(int code, TransferErrorKind kind, string why)
     {
         await using var run = await StartAsync("alice");
@@ -239,7 +243,7 @@ public sealed class RealDebridDownloadTests
 
         // After a restart they're known without asking, also when they can't be had a day later
         await run.RestartAsync();
-        bool Takes() => run.Plugin.SourceResolvers[0].CanResolve(new Uri(Link));
+        bool Takes() => run.Resolver.Sources!.CanResolve(new Uri(Link));
         Assert.True(Takes());
         Assert.Equal(1, run.Service.CountOf("hosts/regex"));
         run.Service.Down = true;

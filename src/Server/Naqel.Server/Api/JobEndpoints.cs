@@ -29,7 +29,15 @@ internal static class JobEndpoints
             .WithName("AddJobs").WithSummary("Adds several jobs in one step, saying for each whether it was added, or why not; a request that ends before that step adds none.");
 
         jobs.MapPost("/inspect", (InspectLinkRequest request, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.InspectAsync(request, cancellationToken))
-            .WithName("InspectLink").WithSummary("Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it has.");
+            .WithName("InspectLink").WithSummary("Has the resolver a job for a link would go to look at it first, such as for a video's title and the qualities it has.");
+
+        jobs.MapPost("/files", (string name, Stream content, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.KeepFileAsync(name, content, cancellationToken))
+            .Accepts<Stream>("application/octet-stream")
+            .WithName("KeepFile").WithSummary("Keeps a small file from the user's own device, such as a torrent file, and says the link to add a job for it by.");
+
+        jobs.MapPut("/{jobId}/resolver", (string jobId, SetResolverRequest request, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Jobs.SetResolverAsync(jobId, request.Resolver, cancellationToken)))
+            .WithName("SetJobResolver").WithSummary("Has a job that doesn't run go to another resolver, starting over.");
 
         jobs.MapGet("/{jobId}/view", (string jobId, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.GetViewAsync(jobId, cancellationToken))
             .WithName("GetJobView").WithSummary("What a job is doing now, as its engine shows it, such as a torrent's peers and trackers.");

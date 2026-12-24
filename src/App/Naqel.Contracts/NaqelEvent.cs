@@ -88,8 +88,8 @@ public sealed record AccountsChanged : NaqelEvent;
 public sealed record PluginsChanged : NaqelEvent;
 
 /// <summary>
-/// An engine came or went, as plugins were installed, removed, turned on or off; list them again
-/// (<see cref="IEngineOperations.ListAsync"/>).
+/// An engine or a resolver came or went, as plugins were installed, removed, turned on or off, or the resolvers' order
+/// changed; list them again (<see cref="IEngineOperations.ListAsync"/>, <see cref="IResolverOperations.ListAsync"/>).
 /// </summary>
 public sealed record EnginesChanged : NaqelEvent;
 

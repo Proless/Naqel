@@ -58,7 +58,7 @@ test('a link that needs an account is signed in to from its card in New, and the
   let signedIn = false
   await page.route('**/api/v1/jobs/inspect', (route) =>
     signedIn
-      ? route.fulfill({ json: { engine: 'ytdlp', view: { title: 'Me at the zoo', facts: [], blocks: [], refreshOn: [] } } })
+      ? route.fulfill({ json: { resolver: 'ytdlp', view: { title: 'Me at the zoo', facts: [], blocks: [], refreshOn: [] } } })
       : route.fulfill({ status: 422, contentType: 'application/problem+json', json: { code: 'SignInNeeded', detail: `${why} Sign in to the site under Accounts, then retry.`, service: 'ytdlp' } }),
   )
   await page.goto('/transfers')
@@ -87,7 +87,7 @@ test('a link that needs an account is signed in to from its card in New, and the
 test('a transfer that failed for want of an account is signed in to from its row, and retried', async ({ page }) => {
   const error = { kind: 'Unauthorized', message: `${why} Sign in to the site under Accounts, then retry.`, isTransient: false, retryDelay: null, key: 'errors.signIn', arguments: { reason: why } }
   const failed = [
-    job('f1', 'Failed', link, 'watch', 0, null, 0, { engine: 'ytdlp', error }),
+    job('f1', 'Failed', link, 'watch', 0, null, 0, { engine: 'ytdlp', resolver: 'ytdlp', error }),
     job('f2', 'Failed', 'https://example.test/file.iso', 'file.iso', 0, 10, 0, { error: { ...error, key: null } }),
   ]
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: failed }))

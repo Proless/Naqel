@@ -68,6 +68,7 @@ public static class PluginTranslationAssert
         needed.UnionWith((texts ?? []).Select(text => text.Key));
         var allowed = new HashSet<string>(needed, StringComparer.Ordinal) { "name" };
         allowed.UnionWith(plugin.Registrations.Engines.Select(engine => $"engines.{engine.Name}.title"));
+        allowed.UnionWith(plugin.Registrations.AddedResolvers.Select(resolver => $"resolvers.{resolver.Name}.title"));
 
         Assert.Equal(languages.Order(), plugin.Translations.Languages.Order());
         foreach (var language in languages)

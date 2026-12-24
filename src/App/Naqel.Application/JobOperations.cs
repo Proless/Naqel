@@ -25,7 +25,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
                 Destination = job.Destination,
                 Labels = job.Labels,
                 WriteMode = job.WriteMode,
-                Engine = job.Engine,
+                Resolver = job.Resolver,
                 Settings = job.Settings
             }, pluginId, cancellationToken).ConfigureAwait(false);
         }
@@ -72,16 +72,16 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             throw Errors.Invalid("jobs.linkNotAbsolute");
         }
-        // The engine chosen, or else the first that handles the link, which gets only its own settings, checked as a
+        // The resolver chosen, or else the first that takes the link, which gets only its own settings, checked as a
         // plugin's are
-        var engine = EngineFor(request.Reference, request.Engine);
+        var resolver = ResolverFor(request.Reference, request.Destination, request.Resolver);
         // Where the rules say, by what's known now, and again once the engine knows what the job holds
         var byRules = request.Destination == null && app.CurrentSettings.Rules.Count > 0;
         var destination = request.Destination
-            ?? app.Rules.Find(request.Reference, engine, request.Labels, content: null)
+            ?? app.Rules.Find(request.Reference, resolver.Engine, request.Labels, content: null)
             ?? app.CurrentSettings.DefaultDestination
             ?? throw Errors.Invalid("jobs.noDestination");
-        CheckDestination(destination);
+        CheckDestination(destination, resolver);
         // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
         var writeMode = request.WriteMode ?? app.CurrentSettings.WriteMode;
         if (!Enum.IsDefined(writeMode))
@@ -94,9 +94,9 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             limits = limits with { MaxConnections = app.CurrentSettings.ConnectionsPerJob };
         }
-        if (request.Settings.GetValueOrDefault(engine.Name) is { } settings)
+        if (request.Settings.GetValueOrDefault(resolver.Name) is { } settings)
         {
-            CheckSettings(engine, settings);
+            CheckSettings(resolver, settings);
         }
         var data = new Dictionary<string, string>();
         if (addedBy != null)
@@ -107,7 +107,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             data[JobData.ByRules] = "true";
         }
-        return app.Manager.Prepare(request.Reference, destination, request.Labels, limits, writeMode, engine.Name, request.Settings, data);
+        return app.Manager.Prepare(request.Reference, destination, request.Labels, limits, writeMode, resolver.Name, request.Settings, data);
     }
 
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
@@ -117,13 +117,13 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             throw Errors.Invalid("jobs.linkNotAbsolute");
         }
-        var engine = EngineFor(request.Reference, request.Engine);
-        CheckSettings(engine, request.Settings);
+        var resolver = ResolverFor(request.Reference, destination: null, request.Resolver);
+        CheckSettings(resolver, request.Settings);
         try
         {
-            return new InspectedLink(engine.Name, await engine.InspectAsync(request.Reference, request.Settings, cancellationToken).ConfigureAwait(false));
+            return new InspectedLink(resolver.Name, await resolver.InspectAsync(request.Reference, request.Settings, cancellationToken).ConfigureAwait(false));
         }
-        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized && ServiceOf(engine) is { } service)
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unauthorized && ServiceOf(resolver) is { } service)
         {
             throw new NaqelException(NaqelErrorCode.SignInNeeded, ex.Message, ex) { Service = service };
         }
@@ -156,42 +156,50 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     public Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.SetLabelsAsync(jobId, labels, cancellationToken));
 
-    private static void CheckSettings(ITransferEngine engine, IReadOnlyDictionary<string, string> settings)
+    private static void CheckSettings(JobResolver resolver, IReadOnlyDictionary<string, string> settings)
     {
-        foreach (var key in settings.Keys.Where(key => engine.JobSettings.All(definition => definition.Key != key)))
+        foreach (var key in settings.Keys.Where(key => resolver.JobSettings.All(definition => definition.Key != key)))
         {
             throw Errors.Invalid("settings.unknown", ("key", key));
         }
-        foreach (var definition in engine.JobSettings)
+        foreach (var definition in resolver.JobSettings)
         {
             SettingRules.Check(definition, settings.GetValueOrDefault(definition.Key));
         }
     }
 
-    // The service an engine's links may need an account at: the one its plugin signs in to
-    private string? ServiceOf(ITransferEngine engine) =>
-        app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Registrations.Engines.Contains(engine))?.Registrations.AccountProviders is [var provider] ? provider.Service : null;
+    // The service a resolver's links may need an account at: the one its plugin signs in to
+    private string? ServiceOf(JobResolver resolver) =>
+        app.PluginIdOf(resolver.Name) is { } id && app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id == id)?.Registrations.AccountProviders is [var provider] ? provider.Service : null;
 
-    private ITransferEngine EngineFor(Uri reference, string? name)
+    private JobResolver ResolverFor(Uri reference, Uri? destination, string? name)
     {
-        if (name != null && app.Manager.Engines.All(engine => engine.Name != name))
-        {
-            throw Errors.Invalid("jobs.noSuchEngine", ("engine", name));
-        }
+        var chosen = name == null ? null : app.Manager.Resolvers.FirstOrDefault(resolver => resolver.Name == name) ?? throw Errors.Invalid("jobs.noSuchResolver", ("resolver", name));
         try
         {
-            return app.Manager.EngineFor(reference, name);
+            return app.Manager.ResolverFor(reference, destination, name);
         }
-        catch (TransferException) when (name != null)
+        catch (TransferException) when (chosen != null)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.engineDoesntHandle", ("engine", name), ("link", reference));
+            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.resolverDoesntTake", ("resolver", chosen.Title), ("link", reference));
         }
     }
+
+    public Task SetResolverAsync(string jobId, string resolver, CancellationToken cancellationToken = default) => Errors.Guard(() =>
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        var job = app.Manager.Find(jobId) ?? throw Errors.NotFound("jobs.notFound", ("id", jobId));
+        ResolverFor(job.Reference, job.Destination, resolver);
+        return app.Manager.SetResolverAsync(jobId, resolver, cancellationToken);
+    });
+
+    public Task<KeptFile> KeepFileAsync(string name, Stream content, CancellationToken cancellationToken = default) =>
+        Errors.Guard(() => app.KeptFiles.KeepAsync(name, content, cancellationToken));
 
     // Saving to a location that isn't there, to a local path where Naqel doesn't save to local paths, or where nothing
     // can save to, such as a link no plugin uploads to, fails now rather than when the job starts. A server uploads to
     // links as the desktop app does; only its own files are out of reach, except through its locations.
-    internal void CheckDestination(Uri destination)
+    internal void CheckDestination(Uri destination, JobResolver? resolver = null)
     {
         if (!destination.IsAbsoluteUri)
         {
@@ -199,7 +207,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         }
         if (destination.Scheme == StorageLocations.Scheme)
         {
-            if (!app.StorageLocations.TryLocate(destination, out _, out _))
+            if (destination.Host == KeptFiles.Location || !app.StorageLocations.TryLocate(destination, out _, out _))
             {
                 throw Errors.Invalid("jobs.noSuchLocation", ("name", destination.Host));
             }
@@ -208,7 +216,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             throw Errors.Invalid("jobs.locationsOnly", ("destination", destination));
         }
-        else if (!app.PluginSet.TargetResolvers.Any(resolver => resolver.CanResolve(destination)))
+        else if (resolver?.Added?.Targets?.CanResolve(destination) != true && !app.PluginSet.TargetResolvers.Any(known => known.CanResolve(destination)))
         {
             throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
         }

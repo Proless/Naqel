@@ -63,7 +63,7 @@ test('New starts from a preset, and sends it with what was changed after', async
     const music = preset === 'music'
     return route.fulfill({
       json: {
-        engine: 'ytdlp',
+        resolver: 'ytdlp',
         view: {
           title: 'Me at the zoo',
           facts: [],

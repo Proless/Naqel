@@ -59,10 +59,15 @@ public sealed class PluginRuntime
             return null;
         }
         var registrations = plugin.Registrations;
-        var engines = _manager.Engines.Select(engine => engine.Name).ToHashSet(StringComparer.Ordinal);
-        if (registrations.Engines.FirstOrDefault(engine => engines.Contains(engine.Name)) is { } taken)
+        var names = _manager.Resolvers.Select(resolver => resolver.Name).ToHashSet(StringComparer.Ordinal);
+        if (registrations.Engines.FirstOrDefault(engine => names.Contains(engine.Name)) is { } taken)
         {
             _host.Reject(plugin, $"It brings an engine {taken.Name}, which Naqel has already");
+            return null;
+        }
+        if (registrations.AddedResolvers.FirstOrDefault(resolver => names.Contains(resolver.Name)) is { } known)
+        {
+            _host.Reject(plugin, $"It brings a resolver {known.Name}, which Naqel has already");
             return null;
         }
         var services = _manager.Accounts.Providers.Select(provider => provider.Service).ToHashSet(StringComparer.Ordinal);
@@ -117,7 +122,8 @@ public sealed class PluginRuntime
         _engine.SetResolvers(
             [.. _host.Current.SourceResolvers.Except(registrations.SourceResolvers), .. _ownSources],
             [.. _host.Current.TargetResolvers.Except(registrations.TargetResolvers), .. _ownTargets],
-            _host.Current.ShownResolvers.Except(registrations.SourceResolvers));
+            _host.Current.ShownResolvers.Except(registrations.SourceResolvers),
+            _host.Current.AddedResolvers.Except(registrations.AddedResolvers));
         var removed = new List<ITransferEngine>();
         try
         {
@@ -162,6 +168,6 @@ public sealed class PluginRuntime
     private void UseCurrentResolvers()
     {
         var current = _host.Current;
-        _engine.SetResolvers([.. current.SourceResolvers, .. _ownSources], [.. current.TargetResolvers, .. _ownTargets], current.ShownResolvers);
+        _engine.SetResolvers([.. current.SourceResolvers, .. _ownSources], [.. current.TargetResolvers, .. _ownTargets], current.ShownResolvers, current.AddedResolvers);
     }
 }

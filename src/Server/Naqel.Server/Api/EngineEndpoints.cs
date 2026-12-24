@@ -12,6 +12,6 @@ internal static class EngineEndpoints
         var engines = api.MapGroup("/engines").WithTags("Engines");
 
         engines.MapGet("/", (INaqel naqel, CancellationToken cancellationToken) => naqel.Engines.ListAsync(cancellationToken))
-            .WithName("ListEngines").WithSummary("The engines that run jobs, in the order they're offered new ones: those of plugins first, Naqel's own last.");
+            .WithName("ListEngines").WithSummary("The engines that run jobs: those of plugins first, Naqel's own last.");
     }
 }

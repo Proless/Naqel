@@ -54,9 +54,12 @@ public sealed class RealDebridPluginTests : IDisposable
         Assert.Equal(("real-debrid", "Real-Debrid"), (Assert.Single(plugin.Registrations.AccountProviders).Service, plugin.Registrations.AccountProviders[0].Title));
         Assert.Equal(["atOnce", "remote", "excluded"], plugin.SettingDefinitions.Select(setting => setting.Key));
         Assert.Equal("check", Assert.Single(plugin.Actions).Key);
-        // Its links are shown before they're added, as a site's are, and it takes none without an account
-        Assert.Equal(set.SourceResolvers, set.ShownResolvers);
-        Assert.False(Assert.Single(set.SourceResolvers).CanResolve(new Uri("https://1fichier.com/?abcdefghij")));
+        // It's one to choose, and takes nothing by itself without an account
+        Assert.Empty(set.SourceResolvers);
+        var resolver = Assert.Single(set.AddedResolvers);
+        Assert.Equal(("real-debrid", "Real-Debrid"), (resolver.Name, resolver.Title));
+        Assert.True(resolver.Sources!.CanResolve(new Uri("magnet:?xt=urn:btih:abc")));
+        Assert.False(resolver.TakesByItself!(new Uri("magnet:?xt=urn:btih:abc")));
         PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Texts.English.Select(text => (text.Key, text.Value))], Question);
         Assert.False(File.Exists(Path.Combine(Output, "Naqel.Abstractions.dll")));
     }

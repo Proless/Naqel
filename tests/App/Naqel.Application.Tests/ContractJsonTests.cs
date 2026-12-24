@@ -114,19 +114,28 @@ public sealed class ContractJsonTests
     {
         var request = RoundTrip(new AddJobRequest(new Uri("https://example.com/watch"))
         {
-            Engine = "ytdlp",
+            Resolver = "ytdlp",
             Settings = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["ytdlp"] = new Dictionary<string, string> { ["quality"] = "720" } }
         });
         var engine = RoundTrip(new EngineInfo("ytdlp", "Video")
         {
-            Capabilities = new EngineCapabilities { AnyLink = true },
+            Capabilities = new EngineCapabilities { AnyLink = true }
+        });
+        var resolver = RoundTrip(new ResolverInfo("ytdlp", "Video", "ytdlp")
+        {
+            AnyLink = true,
+            PluginId = "Naqel.Plugin.YtDlp",
             JobSettings = [new SettingDefinition("quality", "Quality", SettingKind.Choice) { Choices = ["best", "720"] }]
         });
         var answer = RoundTrip(new InteractionAnswer("download") { Values = new Dictionary<string, string> { ["quality"] = "720p" } });
 
-        Assert.Equal(("ytdlp", "720"), (request.Engine, request.Settings["ytdlp"]["quality"]));
+        Assert.Equal(("ytdlp", "720"), (request.Resolver, request.Settings["ytdlp"]["quality"]));
         Assert.True(engine.Capabilities.AnyLink);
-        Assert.Equal(["best", "720"], Assert.Single(engine.JobSettings).Choices);
+        Assert.Equal(("ytdlp", true, "Naqel.Plugin.YtDlp"), (resolver.Engine, resolver.AnyLink, resolver.PluginId));
+        Assert.Equal(["best", "720"], Assert.Single(resolver.JobSettings).Choices);
+        var found = RoundTrip(new LinkResolvers(["bittorrent", "real-debrid"], "bittorrent"));
+        Assert.Equal(("bittorrent,real-debrid", "bittorrent"), (string.Join(',', found.Names), found.Automatic));
+        Assert.Equal("location://downloads/", RoundTrip(new FindResolversRequest([new Uri("magnet:?xt=a")]) { Destination = new Uri("location://downloads/") }).Destination!.OriginalString);
         Assert.Equal(("download", "720p"), (answer.Action, answer.Values["quality"]));
         Assert.True(RoundTrip(InteractionAnswer.Declined).IsDeclined);
         Assert.Empty(RoundTrip(new AddJobRequest(new Uri("https://example.com/a"))).Settings);
@@ -234,8 +243,7 @@ public sealed class ContractJsonTests
         var json = JsonSerializer.Serialize(engine, NaqelJson.Options);
         var back = JsonSerializer.Deserialize<EngineInfo>(json, NaqelJson.Options)!;
 
-        Assert.Equal(engine with { Facts = back.Facts, JobSettings = back.JobSettings }, back);
-        Assert.Empty(back.JobSettings);
+        Assert.Equal(engine with { Facts = back.Facts }, back);
         Assert.Equal(engine.Facts, back.Facts);
         // A fact's kind reads as a name
         Assert.Contains("\"kind\":\"Text\"", json, StringComparison.Ordinal);

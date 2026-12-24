@@ -8,6 +8,7 @@ import { useLocations } from './locations'
 import { usePlugins } from './plugins'
 import { useAccounts } from './accounts'
 import { useEngines } from './engines'
+import { useResolvers } from './resolvers'
 import { usePluginMessages } from './pluginMessages'
 import { useSettings } from './settings'
 import { useQuestions } from './questions'
@@ -38,7 +39,7 @@ export const useServer = defineStore('server', () => {
     const transfers = useTransfers()
     const questions = useQuestions()
     // The other sections list what they show when they're first opened, and again when it changes
-    const sections = [useLocations(), usePlugins(), useAccounts(), useEngines(), usePluginMessages()]
+    const sections = [useLocations(), usePlugins(), useAccounts(), useEngines(), useResolvers(), usePluginMessages()]
     const toast = useToast()
     stopFollowing?.()
     stopFollowing = followEvents({

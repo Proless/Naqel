@@ -7,7 +7,7 @@ const snapshot = (transferred: number, total: number | null = 10, rate = 0): Job
   ({ state: 'Transferring', transferred, total, rate, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
 
 const job = (id: string, state: JobState = 'Queued', progress = snapshot(0)): JobInfo =>
-  ({ id, reference: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', state, progress }) as JobInfo
+  ({ id, reference: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', resolver: 'naqel', state, progress }) as JobInfo
 
 const changed = (kind: 'Added' | 'StateChanged' | 'Completed' | 'Failed' | 'Removed', changedJob: JobInfo): NaqelEvent => ({
   type: 'job',
@@ -69,7 +69,7 @@ describe('the jobs the UI shows', () => {
 })
 
 describe('the way a transfer goes', () => {
-  const going = (reference: string, destination: string, engine = 'naqel') => ({ reference, destination, engine })
+  const going = (reference: string, destination: string, resolver = 'naqel') => ({ reference, destination, resolver })
 
   it('is a download from a link, an upload to one, and a copy between this side\'s own places', () => {
     expect(direction(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')

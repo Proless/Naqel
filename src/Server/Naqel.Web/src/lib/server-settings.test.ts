@@ -9,6 +9,7 @@ const settings: NaqelSettings = {
   defaultDestination: null,
   rules: [],
   writeMode: 'KeepBoth',
+  resolverOrder: [],
   handOverToEngines: true,
   pluginSources: [
     { name: 'feed', address: '/app/feed', enabled: true, builtIn: false },

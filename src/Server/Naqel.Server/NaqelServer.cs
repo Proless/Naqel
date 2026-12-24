@@ -182,6 +182,7 @@ internal static class NaqelServer
         api.MapPlugins();
         api.MapSettings();
         api.MapEngines();
+        api.MapResolvers();
         api.MapAccess();
         app.MapHub<EventsHub>($"/api/{ApiVersion}/events");
 

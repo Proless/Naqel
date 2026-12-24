@@ -10,6 +10,9 @@ namespace Naqel.Plugins;
 /// <param name="Destination">Where to put it, such as a folder</param>
 public sealed record JobRequest(string JobId, Uri Reference, Uri Destination)
 {
+    /// <summary>The name of the job's resolver (<see cref="JobInfo.Resolver"/>).</summary>
+    public string Resolver { get; init; } = "";
+
     /// <summary>The job's own limits.</summary>
     public JobLimits Limits { get; init; } = JobLimits.None;
 

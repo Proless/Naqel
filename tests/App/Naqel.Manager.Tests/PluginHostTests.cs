@@ -233,6 +233,21 @@ public sealed class PluginHostTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_resolver_to_choose_resolves_links_or_destinations()
+    {
+        var host = Host();
+        host.AddBuiltIn("naqel.added", registry => registry.AddResolver(new TransferResolver("files", "Files") { Sources = new Naqel.Files.FileSourceResolver() }));
+        var set = await host.LoadAsync(Token);
+        Assert.Equal("files", Assert.Single(set.AddedResolvers).Name);
+        // It's only for those it's chosen for
+        Assert.Empty(set.SourceResolvers);
+
+        var refusing = Host();
+        refusing.AddBuiltIn("naqel.refused", registry => registry.AddResolver(new TransferResolver("nothing", "Nothing")));
+        await Assert.ThrowsAsync<ArgumentException>(() => refusing.LoadAsync(Token));
+    }
+
+    [Fact]
     public async Task A_plugins_pages_are_its_own_each_of_a_key_and_a_title_of_its_own()
     {
         var host = Host();

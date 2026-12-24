@@ -260,13 +260,13 @@ public sealed class JobManagerTests : IAsyncDisposable
         var page = new Uri("https://example.test/page");
 
         Assert.Equal("naqel", (await manager.AddAsync(page, Destination, cancellationToken: Token)).Engine);
-        Assert.Equal("videos", (await manager.AddAsync(page, Destination, engine: "videos", cancellationToken: Token)).Engine);
-        Assert.Equal("naqel", (await manager.AddAsync(new Uri("https://videos.test/1"), Destination, engine: "naqel", cancellationToken: Token)).Engine);
+        Assert.Equal("videos", (await manager.AddAsync(page, Destination, resolver: "videos", cancellationToken: Token)).Engine);
+        Assert.Equal("naqel", (await manager.AddAsync(new Uri("https://videos.test/1"), Destination, resolver: "naqel", cancellationToken: Token)).Engine);
 
         // One that only takes its own links isn't chosen for another, and one that isn't there not at all
-        var refused = await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(page, Destination, engine: "torrents", cancellationToken: Token));
+        var refused = await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(page, Destination, resolver: "torrents", cancellationToken: Token));
         Assert.Equal(TransferErrorKind.Unsupported, refused.Kind);
-        await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(page, Destination, engine: "nothing", cancellationToken: Token));
+        await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(page, Destination, resolver: "nothing", cancellationToken: Token));
         Assert.Equal(3, manager.Jobs.Count);
     }
 
@@ -285,7 +285,7 @@ public sealed class JobManagerTests : IAsyncDisposable
             ["other"] = new Dictionary<string, string> { ["anything"] = "else" }
         };
 
-        var job = await manager.AddAsync(new Uri("https://videos.test/1"), Destination, engineSettings: settings, cancellationToken: Token);
+        var job = await manager.AddAsync(new Uri("https://videos.test/1"), Destination, resolverSettings: settings, cancellationToken: Token);
 
         Assert.Equal(new Dictionary<string, string> { ["quality"] = "720" }, job.Settings);
         Assert.Equal(job.Settings, videos.Job(job.Id).Request.Settings);
@@ -297,7 +297,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         foreach (var wrong in new[] { new Dictionary<string, string> { ["speed"] = "fast" }, new() { ["quality"] = "4k" }, new() { ["subtitles"] = "maybe" } })
         {
             await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(new Uri("https://videos.test/3"), Destination,
-                engineSettings: new Dictionary<string, IReadOnlyDictionary<string, string>> { ["videos"] = wrong }, cancellationToken: Token));
+                resolverSettings: new Dictionary<string, IReadOnlyDictionary<string, string>> { ["videos"] = wrong }, cancellationToken: Token));
         }
         Assert.Equal(2, manager.Jobs.Count);
     }
@@ -1179,6 +1179,8 @@ public sealed class JobManagerTests : IAsyncDisposable
         }
 
         public Task DeleteAsync(string jobId, CancellationToken cancellationToken) => _inner.DeleteAsync(jobId, cancellationToken);
+
+        public Task ClearEngineStateAsync(string jobId, CancellationToken cancellationToken) => _inner.ClearEngineStateAsync(jobId, cancellationToken);
 
         public Task<string?> GetEngineStateAsync(string jobId, string key, CancellationToken cancellationToken) => _inner.GetEngineStateAsync(jobId, key, cancellationToken);
 

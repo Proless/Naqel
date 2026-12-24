@@ -83,8 +83,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it has. */
+        /** Has the resolver a job for a link would go to look at it first, such as for a video's title and the qualities it has. */
         post: operations["InspectLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keeps a small file from the user's own device, such as a torrent file, and says the link to add a job for it by. */
+        post: operations["KeepFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{jobId}/resolver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Has a job that doesn't run go to another resolver, starting over. */
+        put: operations["SetJobResolver"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -768,10 +802,44 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The engines that run jobs, in the order they're offered new ones: those of plugins first, Naqel's own last. */
+        /** The engines that run jobs: those of plugins first, Naqel's own last. */
         get: operations["ListEngines"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resolvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The resolvers, which say how Naqel gets at what a link leads to, in the order a new job is offered to them. */
+        get: operations["ListResolvers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/resolvers/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which resolvers take each of some links, to choose from, and the one each goes to while none is chosen. */
+        post: operations["FindResolvers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -945,14 +1013,14 @@ export interface components {
             limits?: null | components["schemas"]["JobLimits"];
             writeMode?: null | components["schemas"]["WriteMode"];
             /**
-             * @description The name of the engine to run it (string EngineInfo.Name): one that handles the link, or one that can be
-             *     chosen for any link (bool EngineCapabilities.AnyLink), such as the video engine for a page; `null`
-             *     for the first engine that handles it.
+             * @description The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be
+             *     chosen for any link (bool ResolverInfo.AnyLink), such as the video engine's for a page; `null`
+             *     for the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder).
              */
-            engine?: null | string;
+            resolver?: null | string;
             /**
-             * @description The job's own settings (IReadOnlyList&lt;SettingDefinition&gt; EngineInfo.JobSettings) for each engine that may run it, by the engine's
-             *     name, such as a video's quality; the job keeps those of the engine that runs it, and the engine decides the rest.
+             * @description The job's own settings (IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.JobSettings) for each resolver it may go to, by the resolver's
+             *     name, such as a video's quality; the job keeps those of the one it goes to, and its engine decides the rest.
              */
             settings?: {
                 [key: string]: {
@@ -1096,11 +1164,6 @@ export interface components {
             pluginId?: null | string;
             /** @description What it has to say about itself now, such as its port. */
             facts?: components["schemas"]["EngineFact"][];
-            /**
-             * @description The settings a job of the engine can have of its own, such as a video's quality, chosen when it's added
-             *     (IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its plugin's catalogs.
-             */
-            jobSettings?: components["schemas"]["SettingDefinition"][];
         };
         /**
          * @description A kind of entry a plugin keeps a list of, such as webhooks: the user adds as many as they like, each with a name and
@@ -1128,10 +1191,20 @@ export interface components {
          * @enum {unknown}
          */
         FileType: "Video" | "Audio" | "Picture" | "Document" | "Archive" | "Program" | "Other";
-        /** @description What the engine that would run a job for a link found out about it. */
+        /** @description Links to find the resolvers of. */
+        FindResolversRequest: {
+            /** @description The links */
+            links: string[];
+            /**
+             * Format: uri
+             * @description Where they're to go, or `null` while that isn't known; a resolver for destinations takes none then.
+             */
+            destination?: null | string;
+        };
+        /** @description What the resolver a job for a link would go to found out about it. */
         InspectedLink: {
-            /** @description The engine's name (string EngineInfo.Name) */
-            engine: string;
+            /** @description The resolver's name (string ResolverInfo.Name) */
+            resolver: string;
             view: null | components["schemas"]["PluginView"];
         };
         /** @description A link to look at before a job is added for it. */
@@ -1142,11 +1215,11 @@ export interface components {
              */
             reference: string;
             /**
-             * @description The name of the engine to look at it, as in string? AddJobRequest.Engine; `null` for the first engine
-             *     that handles it.
+             * @description The name of the resolver to look at it, as in string? AddJobRequest.Resolver; `null` for the first that
+             *     takes it.
              */
-            engine?: null | string;
-            /** @description What's chosen for the job so far, by the keys of the engine's settings for a job; empty the first time. */
+            resolver?: null | string;
+            /** @description What's chosen for the job so far, by the keys of the resolver's settings for a job; empty the first time. */
             settings?: {
                 [key: string]: string;
             };
@@ -1286,6 +1359,11 @@ export interface components {
             destination: string;
             /** @description The name of the engine that runs the job (string ITransferEngine.Name). */
             engine: string;
+            /**
+             * @description The name of the resolver that says how to get at what the job transfers (string TransferResolver.Name), or the
+             *     engine's, when it takes the link itself.
+             */
+            resolver?: string;
             /** @description Where the job stands. */
             state?: components["schemas"]["JobState"];
             /** @description What the engine last reported: progress, files, and the error of a failed job. */
@@ -1401,6 +1479,24 @@ export interface components {
         /** @description What a job is doing now, as its engine shows it. */
         JobView: {
             view: null | components["schemas"]["PluginView"];
+        };
+        /** @description A file kept from the user's own device. */
+        KeptFile: {
+            /**
+             * Format: uri
+             * @description The link to add a job for it by
+             */
+            link: string;
+        };
+        /** @description The resolvers of one link. */
+        LinkResolvers: {
+            /**
+             * @description The names of those that take it when they're chosen, in order; not of those that can be chosen for any
+             *                 link (bool ResolverInfo.AnyLink) without knowing this one
+             */
+            names: string[];
+            /** @description The name of the one a job for it goes to while none is chosen, or `null` when none takes it */
+            automatic: null | string;
         };
         /** @description A storage location. */
         LocationInfo: {
@@ -1552,7 +1648,13 @@ export interface components {
              */
             writeMode?: components["schemas"]["WriteMode"];
             /**
-             * @description Whether a job's finished files that another engine takes continue as that engine's jobs, into the same
+             * @description The names of the resolvers (string ResolverInfo.Name) in the order a job goes to the first that takes its link,
+             *     while none is chosen for it; empty for Naqel's own order. One that isn't named, as its plugin is new, comes before
+             *     Naqel's own, and a name nothing has now is kept for when its plugin is back.
+             */
+            resolverOrder?: string[];
+            /**
+             * @description Whether a job's finished files that another resolver takes continue as its jobs, into the same
              *     destination, such as a torrent file downloaded over HTTP as a torrent.
              */
             handOverToEngines?: boolean;
@@ -1819,6 +1921,28 @@ export interface components {
             refreshOn?: string[];
         };
         ReadOnlyMemoryOfbyte: string;
+        /** @description A resolver, as a UI shows it. */
+        ResolverInfo: {
+            /** @description Its stable name, which each of its jobs has as string JobInfo.Resolver, such as `real-debrid` */
+            name: string;
+            /** @description Its name, to show, such as `Real-Debrid` */
+            title: string;
+            /** @description The name of the engine that runs its jobs; its own name for an engine's own */
+            engine: string;
+            /** @description The id of the plugin it comes from, or `null` for Naqel's own. */
+            pluginId?: null | string;
+            /**
+             * @description Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the
+             *     job fails when it can't.
+             */
+            anyLink?: boolean;
+            /**
+             * @description The settings a job of it can have of its own, such as a video's quality, chosen when it's added
+             *     (IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its engine's plugin's
+             *     catalogs.
+             */
+            jobSettings?: components["schemas"]["SettingDefinition"][];
+        };
         /** @description What to run one of a plugin's actions with. */
         RunPluginActionRequest: {
             /**
@@ -1847,6 +1971,11 @@ export interface components {
             title: string;
             /** @description The id of the plugin it comes from, whose catalogs word it. */
             pluginId?: null | string;
+        };
+        /** @description Which resolver a job is to go to. */
+        SetResolverRequest: {
+            /** @description The resolver's name (string ResolverInfo.Name) */
+            resolver: string;
         };
         /**
          * @description When a setting applies: while another setting of the same set has one of some values, such as a token while the
@@ -1972,6 +2101,8 @@ export interface components {
             /** @description The id of the plugin it comes from, whose catalogs word it, or `null` for Naqel's own. */
             pluginId?: null | string;
         };
+        /** Format: binary */
+        Stream: string;
         /** @description A cell of a TableRow: a number, or for a column of FactKind.Text a text; empty for neither. */
         TableCell: {
             /**
@@ -2400,6 +2531,56 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InspectedLink"];
                 };
+            };
+        };
+    };
+    KeepFile: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": components["schemas"]["Stream"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptFile"];
+                };
+            };
+        };
+    };
+    SetJobResolver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetResolverRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3458,6 +3639,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineInfo"][];
+                };
+            };
+        };
+    };
+    ListResolvers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolverInfo"][];
+                };
+            };
+        };
+    };
+    FindResolvers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindResolversRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkResolvers"][];
                 };
             };
         };

@@ -12,6 +12,8 @@ namespace Naqel.Manager;
 /// <list type="bullet">
 /// <item>A link to a site shows its files before its job is added (<see cref="InspectAsync"/>), from what its resolver
 /// says while resolving it, and the job moves only those chosen.</item>
+/// <item>A job whose resolver is a plugin's <see cref="TransferResolver"/> is resolved by that one alone, and its destination
+/// by that one first.</item>
 /// <item>A job moves its files one after another; each file uses parallel parts as the transfer options allow. One that's
 /// gone at its source doesn't keep the others from moving: the job fails once they have, and trying it again asks only
 /// for what's missing. One its resolver could only place, not name, takes its name from its source.</item>
@@ -36,6 +38,7 @@ public sealed class NaqelEngine : ITransferEngine
     private volatile ISourceResolver[] _sources;
     private volatile ITargetResolver[] _targets;
     private volatile ISourceResolver[] _shown;
+    private volatile TransferResolver[] _added;
     private IEngineHost? _host;
 
     /// <summary>
@@ -47,6 +50,7 @@ public sealed class NaqelEngine : ITransferEngine
         _sources = [.. options.SourceResolvers];
         _targets = [.. options.TargetResolvers];
         _shown = [.. options.ShownResolvers];
+        _added = [.. options.AddedResolvers];
         TransferOptions = options.TransferOptions ?? throw new ArgumentException("The engine needs transfer options", nameof(options));
         Client = new TransferClient(TransferOptions, _limiter);
     }
@@ -74,6 +78,11 @@ public sealed class NaqelEngine : ITransferEngine
     /// </summary>
     public IReadOnlyList<ITargetResolver> TargetResolvers => _targets;
 
+    /// <summary>
+    /// The resolvers the user can choose by name, whose jobs the engine runs beside its own.
+    /// </summary>
+    public IReadOnlyList<TransferResolver> AddedResolvers => _added;
+
     internal TransferOptions TransferOptions { get; }
 
     internal TransferClient Client { get; }
@@ -88,15 +97,32 @@ public sealed class NaqelEngine : ITransferEngine
     /// <param name="targets">The target resolvers, in the order to ask them</param>
     /// <param name="shown">Those of <paramref name="sources"/> whose links are shown before a job is added
     /// (<see cref="NaqelEngineOptions.ShownResolvers"/>)</param>
-    public void SetResolvers(IEnumerable<ISourceResolver> sources, IEnumerable<ITargetResolver> targets, IEnumerable<ISourceResolver> shown)
+    /// <param name="added">The resolvers the user can choose by name</param>
+    public void SetResolvers(IEnumerable<ISourceResolver> sources, IEnumerable<ITargetResolver> targets, IEnumerable<ISourceResolver> shown, IEnumerable<TransferResolver> added)
     {
         ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(added);
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(targets);
         _sources = [.. sources];
         _targets = [.. targets];
         _shown = [.. shown];
+        _added = [.. added];
     }
+
+    /// <summary>What resolves the link of a job with the resolver <paramref name="name"/>.</summary>
+    /// <exception cref="TransferException">There's no such resolver now, such as while its plugin is off</exception>
+    internal IReadOnlyList<ISourceResolver> SourcesFor(string name) =>
+        name is "" or EngineName ? _sources
+        : Array.Find(_added, resolver => resolver.Name == name) is { } added ? added.Sources is { } sources ? [sources] : _sources
+        : throw new TransferException($"The resolver {name} isn't available", TransferErrorKind.Unsupported, side: TransferSide.Source);
+
+    /// <summary>What resolves the destination of a job with the resolver <paramref name="name"/>.</summary>
+    internal IReadOnlyList<ITargetResolver> TargetsFor(string name) =>
+        Array.Find(_added, resolver => resolver.Name == name)?.Targets is { } targets ? [targets, .. _targets] : _targets;
+
+    /// <summary>Reads what a resolver needs of other links, with the engine's own resolvers.</summary>
+    internal ILinkReader Reader => new LinkReader(this);
 
     /// <summary>
     /// The plugins a job's current or last run used: those whose resolvers resolved its reference or destination, and
@@ -122,9 +148,15 @@ public sealed class NaqelEngine : ITransferEngine
         ArgumentNullException.ThrowIfNull(reference);
         var sources = _sources;
         return Array.Find(sources, resolver => resolver.CanResolve(reference)) is { } resolver && _shown.Contains(resolver)
-            ? await LinkFiles.ViewOfAsync(Resolve.SourcesAsync(reference, sources, cancellationToken: cancellationToken), cancellationToken).ConfigureAwait(false)
+            ? await ViewOfAsync(reference, sources, cancellationToken).ConfigureAwait(false)
             : null;
     }
+
+    /// <summary>What a link holds as the resolver chosen for it says.</summary>
+    internal Task<PluginView?> InspectWithAsync(ISourceResolver sources, Uri reference, CancellationToken cancellationToken) => ViewOfAsync(reference, [sources], cancellationToken);
+
+    private Task<PluginView?> ViewOfAsync(Uri reference, IReadOnlyList<ISourceResolver> sources, CancellationToken cancellationToken) =>
+        LinkFiles.ViewOfAsync(Resolve.SourcesAsync(reference, sources, ResolveContext.Default.With(Reader), cancellationToken: cancellationToken), cancellationToken);
 
     /// <inheritdoc />
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)
