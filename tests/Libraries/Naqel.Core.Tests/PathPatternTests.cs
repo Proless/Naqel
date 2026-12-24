@@ -27,7 +27,7 @@ public sealed class PathPatternTests
     [InlineData("{up}{up}/b", "b")]
     public void What_is_known_is_put_in_as_names_every_system_takes(string pattern, string path)
     {
-        var filled = PathPattern.Fill(pattern, Known.GetValueOrDefault);
+        var filled = PathPattern.Fill(pattern, name => Known.TryGetValue(name, out var value) ? value : null);
 
         Assert.Equal(path, filled);
         Assert.True(RelativePath.IsValid(filled));
