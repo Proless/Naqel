@@ -26,6 +26,9 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             ((JobOperations)app.Jobs).CheckDestination(destination);
         }
+        // A rule kept already stays as it is, also once its location is gone, so other settings can still be changed
+        var known = app.CurrentSettings.Rules.Select(KeyOf).ToHashSet(StringComparer.Ordinal);
+        settings = settings with { Rules = [.. settings.Rules.Select(rule => known.Contains(KeyOf(rule)) ? rule : app.Rules.Checked(rule))] };
         if (settings.PluginSources.Any(source => string.IsNullOrWhiteSpace(source.Address)))
         {
             throw Errors.Invalid("settings.emptySource");
@@ -78,6 +81,8 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
         return kept;
     }, cancellationToken);
+
+    private static string KeyOf(DestinationRule rule) => System.Text.Json.JsonSerializer.Serialize(rule with { Enabled = true }, NaqelJson.Options);
 
     // A design's id, as the UI names its designs' folders: short, and safe in an attribute
     // A language tag as the UI matches it: a language of two or three letters, and optionally a region or script

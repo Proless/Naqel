@@ -15,7 +15,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
     public const string UploadedKey = "uploaded";
 
     private readonly BitTorrentEngine _engine;
-    private readonly JobRequest _request;
+    private JobRequest _request;
     private readonly Lock _lock = new();
     // MonoTorrent refuses to stop a torrent that's stopping, so starting and stopping it take turns
     private readonly SemaphoreSlim _control = new(1, 1);
@@ -23,6 +23,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
     private long _sentSinceStart;
     private bool _completed;
     private bool _filesChosen;
+    private volatile bool _moving;
     private JobSnapshot _snapshot = JobSnapshot.Empty;
 
     public TorrentJob(BitTorrentEngine engine, JobRequest request, TorrentManager manager, long uploadedBefore)
@@ -132,7 +133,12 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         {
             chosen = null;
         }
-        if (chosen == null || !chosen.Any(place => place < Manager.Files.Count))
+        if (chosen?.Any(place => place < Manager.Files.Count) != true)
+        {
+            chosen = null;
+        }
+        await PlaceAsync(chosen).ConfigureAwait(false);
+        if (chosen == null)
         {
             return;
         }
@@ -142,6 +148,46 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
             {
                 await Manager.SetFilePriorityAsync(Manager.Files[i], Priority.DoNotDownload).ConfigureAwait(false);
             }
+        }
+    }
+
+    // Where the user's rules say what it holds goes, if they say, which for a magnet link is known only now, before
+    // anything of it is downloaded: MonoTorrent moves only a torrent that's stopped
+    private async Task PlaceAsync(IReadOnlySet<int>? chosen)
+    {
+        var destination = await _engine.Host.PlaceAsync(_request, TorrentFiles.ContentOf(Manager.Torrent!, chosen), CancellationToken.None).ConfigureAwait(false);
+        if (destination == _request.Destination || _engine.Host.LocalPath(destination) is not { } folder)
+        {
+            return;
+        }
+        var runs = Manager.State is not (TorrentState.Stopped or TorrentState.Paused or TorrentState.Error);
+        _moving = true;
+        try
+        {
+            // MonoTorrent takes where the files themselves go, which for several is a folder of the torrent's name
+            var files = Path.GetFullPath(Path.Combine(folder, Path.GetRelativePath(Manager.SavePath, Manager.ContainingDirectory)));
+            var before = Manager.ContainingDirectory;
+            await StopTorrentAsync().ConfigureAwait(false);
+            await Manager.MoveFilesAsync(files, overWriteExisting: false).ConfigureAwait(false);
+            DeleteEmptyFolders(before);
+            _request = _request with { Destination = destination };
+            if (runs)
+            {
+                await Manager.StartAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _moving = false;
+        }
+    }
+
+    // The torrent's own folder where it was, which MonoTorrent leaves with its folders when it moves the files out of it
+    private void DeleteEmptyFolders(string folder)
+    {
+        if (Manager.Files.Count > 1 && Directory.Exists(folder) && !Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any())
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 
@@ -201,6 +247,11 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
     /// <summary>Tells the manager what it's doing now.</summary>
     public void Report()
     {
+        // Stopped for a moment, to go on elsewhere, isn't paused
+        if (_moving)
+        {
+            return;
+        }
         var snapshot = SnapshotOf();
         lock (_lock)
         {

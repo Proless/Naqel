@@ -32,6 +32,9 @@ public sealed class JobManager : IAsyncDisposable
     /// <summary>How long a job is tried again and again without moving anything before it fails.</summary>
     public static readonly TimeSpan LongestWait = TimeSpan.FromDays(7);
 
+    // Where the rules placed a job, among its engine's state, so it stays there however the rules change
+    private const string PlacedKey = "naqel.placed";
+
     private const string StepDataPrefix = "naqel.step.";
 
     // What the options held, copied, so the manager keeps no reference to them, nor through them to a plugin unloaded
@@ -39,6 +42,9 @@ public sealed class JobManager : IAsyncDisposable
     private readonly StorageLocations _locations;
     private readonly bool _localFiles;
     private volatile bool _handsOver;
+    private readonly IJobPlacement? _placement;
+    // The jobs the rules place, read by their engines while the manager holds its lock
+    private readonly ConcurrentDictionary<string, ManagedJob> _byRules = new(StringComparer.Ordinal);
     private readonly TimeProvider _time;
     private List<IJobObserver>? _initialObservers;
     private readonly IJobStore _store;
@@ -75,6 +81,7 @@ public sealed class JobManager : IAsyncDisposable
         _time = options.TimeProvider;
         _initialObservers = [.. options.Observers];
         _handsOver = options.HandOver;
+        _placement = options.Placement;
         if (options.Engines.Count == 0)
         {
             throw new ArgumentException("A manager needs at least one engine", nameof(options));
@@ -182,7 +189,7 @@ public sealed class JobManager : IAsyncDisposable
             _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
             await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-            _engineHost = new EngineHost(_reports.Writer, _store, _interactions, _locations, _localFiles);
+            _engineHost = new EngineHost(_reports.Writer, _store, _interactions, _locations, _localFiles, PlaceAsync);
             foreach (var engine in _engines)
             {
                 await engine.StartAsync(_engineHost, cancellationToken).ConfigureAwait(false);
@@ -311,6 +318,7 @@ public sealed class JobManager : IAsyncDisposable
             };
             var job = new ManagedJob(info, engine, engineJobId: null);
             _jobs.Add(job);
+            TrackPlacement(job);
             await SaveAsync(job).ConfigureAwait(false);
             Emit(JobEventKind.Added, job, previous: null);
             await ScheduleAsync().ConfigureAwait(false);
@@ -410,6 +418,7 @@ public sealed class JobManager : IAsyncDisposable
             await job.EngineJob.RemoveAsync(deleteData, _shutdown.Token).ConfigureAwait(false);
         }
         _jobs.Remove(job);
+        _byRules.TryRemove(job.Info.Id, out _);
         await _store.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
         Emit(JobEventKind.Removed, job, previous: null);
     }, cancellationToken);
@@ -762,6 +771,7 @@ public sealed class JobManager : IAsyncDisposable
         var engine = _engines.FirstOrDefault(engine => engine.Name == stored.Job.Engine);
         var job = new ManagedJob(stored.Job, engine, stored.EngineJobId);
         _jobs.Add(job);
+        TrackPlacement(job);
 
         if (engine == null)
         {
@@ -891,6 +901,32 @@ public sealed class JobManager : IAsyncDisposable
         return new JobHost(name.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? name[4..] : name);
     }
 
+    private void TrackPlacement(ManagedJob job)
+    {
+        if (job.Info.Data.ContainsKey(JobData.ByRules))
+        {
+            _byRules[job.Info.Id] = job;
+        }
+    }
+
+    // Where a job's content goes, now its engine knows what it holds. An engine asks also while it adds the job, under the
+    // manager's lock, so this takes none: where the job goes is kept at once, and the job says so with the next messages.
+    private async Task<Uri> PlaceAsync(JobRequest request, JobContent content, CancellationToken cancellationToken)
+    {
+        if (!_byRules.TryGetValue(request.JobId, out var job))
+        {
+            return request.Destination;
+        }
+        var destination = await _store.GetEngineStateAsync(request.JobId, PlacedKey, cancellationToken).ConfigureAwait(false) is { } kept ? new Uri(kept) : null;
+        if (destination == null)
+        {
+            destination = job.Engine is { } engine && _placement?.Place(job.Info, engine, content) is { } placed ? placed : request.Destination;
+            await _store.SetEngineStateAsync(request.JobId, PlacedKey, destination.OriginalString, cancellationToken).ConfigureAwait(false);
+        }
+        _reports.Writer.TryWrite(new JobPlaced(request.JobId, destination));
+        return destination;
+    }
+
     private async Task StartJobAsync(ManagedJob job)
     {
         try
@@ -945,6 +981,12 @@ public sealed class JobManager : IAsyncDisposable
                     if (message is EngineReport report && job.EngineJob != null && report.Sequence > job.StartedAfter)
                     {
                         await ApplyAsync(job, report.Snapshot).ConfigureAwait(false);
+                    }
+                    else if (message is JobPlaced placed && job.Info.Destination != placed.Destination)
+                    {
+                        job.Info = job.Info with { Destination = placed.Destination };
+                        await SaveAsync(job).ConfigureAwait(false);
+                        Emit(JobEventKind.DataChanged, job, previous: null);
                     }
                     else if (message is AttentionChange)
                     {

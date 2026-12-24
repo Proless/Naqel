@@ -51,6 +51,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Plugins = new PluginOperations(this);
         Engines = new EngineOperations(this);
         Settings = new SettingsOperations(this);
+        Rules = new DestinationRules(this);
     }
 
     /// <inheritdoc />
@@ -93,6 +94,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal string PluginsDirectory => Path.Combine(_data, "plugins");
 
     internal DateTimeOffset Now => _options.TimeProvider.GetUtcNow();
+
+    internal DateTimeOffset LocalNow => _options.TimeProvider.GetLocalNow();
+
+    internal DestinationRules Rules { get; }
 
     internal NaqelSettings CurrentSettings
     {
@@ -216,6 +221,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await store.SetAsync(SettingsScope, "connectionsPerJob", settings.ConnectionsPerJob.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "rules", JsonSerializer.Serialize(settings.Rules, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "writeMode", settings.WriteMode.ToString(), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "handOverToEngines", settings.HandOverToEngines ? "true" : "false", secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
@@ -277,6 +283,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             MaxActiveJobs = _settings.MaxActiveJobs,
             MaxActiveJobsPerHost = _settings.MaxActiveJobsPerHost,
             HandOver = _settings.HandOverToEngines,
+            Placement = Rules,
             TimeProvider = _options.TimeProvider
         };
         var engine = new NaqelEngine(engineOptions);
@@ -356,11 +363,15 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             settings = settings with { DefaultDestination = uri };
         }
+        if (values.TryGetValue("rules", out var rules) && ReadList<DestinationRule>(rules) is { } places)
+        {
+            settings = settings with { Rules = places };
+        }
         if (values.TryGetValue("writeMode", out var mode) && Enum.TryParse<WriteMode>(mode, out var writeMode) && Enum.IsDefined(writeMode))
         {
             settings = settings with { WriteMode = writeMode };
         }
-        if (values.TryGetValue("pluginSources", out var sources) && ReadSources(sources) is { } list)
+        if (values.TryGetValue("pluginSources", out var sources) && ReadList<PluginSource>(sources) is { } list)
         {
             settings = settings with { PluginSources = list };
         }
@@ -476,11 +487,11 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _options.BundledPlugins is { } bundled && Directory.Exists(bundled) ? new PluginSource("Naqel", Path.GetFullPath(bundled)) { BuiltIn = true } : null;
 
     // Sources as they were kept; null for what can't be read, such as a list kept before sources had names
-    private static List<PluginSource>? ReadSources(string json)
+    private static List<T>? ReadList<T>(string json)
     {
         try
         {
-            return JsonSerializer.Deserialize<List<PluginSource>>(json, NaqelJson.Options);
+            return JsonSerializer.Deserialize<List<T>>(json, NaqelJson.Options);
         }
         catch (JsonException)
         {

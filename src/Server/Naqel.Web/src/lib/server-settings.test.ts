@@ -7,6 +7,7 @@ const settings: NaqelSettings = {
   connectionsPerJob: 4,
   maxBytesPerSecond: 0,
   defaultDestination: null,
+  rules: [],
   writeMode: 'KeepBoth',
   handOverToEngines: true,
   pluginSources: [

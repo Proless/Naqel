@@ -65,6 +65,91 @@ public sealed class JobManagerTests : IAsyncDisposable
     // An engine that takes torrent files, as BitTorrent does
     private static FakeEngine TorrentEngine() => new("torrents", "location") { Handles = reference => reference.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal) };
 
+    #region Where the rules place a job
+
+    // Places each job in a folder, and counts how often it was asked
+    private sealed class Rules(string folder) : IJobPlacement
+    {
+        public string Folder { get; set; } = folder;
+
+        public List<JobContent> Asked { get; } = [];
+
+        public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content)
+        {
+            lock (Asked)
+            {
+                Asked.Add(content);
+            }
+            return Folder.Length == 0 ? null : new Uri(job.Destination, Folder + "/");
+        }
+    }
+
+    private static readonly Dictionary<string, string> PlacedByRules = new(StringComparer.Ordinal) { [JobData.ByRules] = "true" };
+
+    private static readonly JobContent Film = new() { Files = [new ContentFile("film.mkv", 10)] };
+
+    [Fact]
+    public async Task A_job_the_rules_place_goes_where_they_say_once_and_stays_there_through_a_restart()
+    {
+        var engine = new FakeEngine();
+        var store = new MemoryJobStore();
+        var rules = new Rules("films");
+        JobManagerOptions Options() => new() { Engines = { engine }, Store = store, Placement = rules };
+        var manager = await StartAsync(Options());
+        var job = await manager.AddAsync(Link(1), Destination, data: PlacedByRules, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+
+        var request = engine.Job(job.Id).Request;
+        Assert.Equal(new Uri("file:///downloads/films/"), await engine.Host!.PlaceAsync(request, Film, Token));
+        await EventuallyAsync(() => manager.Find(job.Id)!.Destination.AbsoluteUri == "file:///downloads/films/", "the job says where it goes");
+
+        // The rules changed, and it's asked again, before a restart and after it, with the destination it had then
+        rules.Folder = "other";
+        Assert.Equal(new Uri("file:///downloads/films/"), await engine.Host.PlaceAsync(request, Film, Token));
+        await manager.PauseAsync(job.Id, Token);
+        await manager.DisposeAsync();
+        manager = await StartAsync(Options());
+        Assert.Equal(new Uri("file:///downloads/films/"), engine.Job(job.Id).Request.Destination);
+        Assert.Equal(new Uri("file:///downloads/films/"), await engine.Host.PlaceAsync(request, Film, Token));
+        Assert.Single(rules.Asked);
+    }
+
+    [Fact]
+    public async Task A_job_whose_destination_was_chosen_isnt_placed_and_one_without_a_rule_stays_where_it_goes()
+    {
+        var engine = new FakeEngine();
+        var rules = new Rules("films");
+        var manager = await StartAsync(new JobManagerOptions { Engines = { engine }, Placement = rules });
+        var chosen = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        var none = await manager.AddAsync(Link(2), Destination, data: PlacedByRules, cancellationToken: Token);
+        await StateAsync(manager, none.Id, JobState.Preparing);
+
+        Assert.Equal(Destination, await engine.Host!.PlaceAsync(engine.Job(chosen.Id).Request, Film, Token));
+        Assert.Empty(rules.Asked);
+        rules.Folder = "";
+        Assert.Equal(Destination, await engine.Host.PlaceAsync(engine.Job(none.Id).Request, Film, Token));
+        Assert.Single(rules.Asked);
+    }
+
+    [Fact]
+    public async Task What_a_job_the_rules_placed_continues_as_is_placed_by_them_too_with_its_labels()
+    {
+        var engine = new FakeEngine();
+        var torrents = TorrentEngine();
+        var manager = await StartAsync(new JobManagerOptions { Engines = { torrents, engine }, Placement = new Rules("films") });
+        var placed = await manager.AddAsync(Link(1), new Uri("location://downloads/"), labels: ["linux"], data: PlacedByRules, cancellationToken: Token);
+        await StateAsync(manager, placed.Id, JobState.Preparing);
+
+        engine.Job(placed.Id).Complete("film.torrent");
+        await EventuallyAsync(() => torrents.Jobs.Count == 1, "the torrent file continued as a torrent");
+
+        var next = manager.Jobs.Single(job => job.Engine == "torrents");
+        Assert.Equal(["linux"], next.Labels);
+        Assert.Equal(new Uri("location://downloads/films/"), await torrents.Host!.PlaceAsync(torrents.Jobs[0].Request, Film, Token));
+    }
+
+    #endregion
+
     #region Routing and the queue
 
     [Fact]

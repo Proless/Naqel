@@ -51,7 +51,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     private const int DefaultConnections = 4;
 
     private readonly YtDlpEngine _engine;
-    private readonly JobRequest _request;
+    private JobRequest _request;
     // What yt-dlp ends with when an option of the user's says it has enough
     private const int EnoughExitCode = 101;
 
@@ -443,6 +443,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 {
                     continue;
                 }
+                await PlaceAsync(file, cancellationToken).ConfigureAwait(false);
                 var folder = Path.GetRelativePath(Folder, Path.GetDirectoryName(file.Path)!).Replace('\\', '/');
                 var name = VideoName.PathOf(choices.Preset.Name, file.Video.GetValueOrDefault, "") ?? Path.GetFileNameWithoutExtension(file.Path);
                 // In its playlist's folder all the same; the job's only video as the destination names it, where it does
@@ -477,6 +478,14 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             // Paused: what isn't saved yet is still in the job's folder, where yt-dlp finds it again
         }
+    }
+
+    // Where the user's rules say the video goes, if they say: what the first of a playlist's is says for all of them
+    private async Task PlaceAsync(YtDlpFile file, CancellationToken cancellationToken)
+    {
+        var content = new JobContent { Files = [new ContentFile(Path.GetFileName(file.Path), new FileInfo(file.Path).Length)], Values = file.Video };
+        var destination = await Host.PlaceAsync(_request, content, cancellationToken).ConfigureAwait(false);
+        _request = _request with { Destination = destination };
     }
 
     // The files yt-dlp ended a video with, each with what its name has after the video's: what's kept beside it, such as

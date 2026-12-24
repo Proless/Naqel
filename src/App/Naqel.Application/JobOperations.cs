@@ -47,7 +47,14 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             throw Errors.Invalid("jobs.linkNotAbsolute");
         }
-        var destination = request.Destination ?? app.CurrentSettings.DefaultDestination
+        // The engine chosen, or else the first that handles the link, which gets only its own settings, checked as a
+        // plugin's are
+        var engine = EngineFor(request.Reference, request.Engine);
+        // Where the rules say, by what's known now, and again once the engine knows what the job holds
+        var byRules = request.Destination == null && app.CurrentSettings.Rules.Count > 0;
+        var destination = request.Destination
+            ?? app.Rules.Find(request.Reference, engine, request.Labels, content: null)
+            ?? app.CurrentSettings.DefaultDestination
             ?? throw Errors.Invalid("jobs.noDestination");
         CheckDestination(destination);
         // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
@@ -62,14 +69,19 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             limits = limits with { MaxConnections = app.CurrentSettings.ConnectionsPerJob };
         }
-        // The engine chosen, or else the first that handles the link, which gets only its own settings, checked as a
-        // plugin's are
-        var engine = EngineFor(request.Reference, request.Engine);
         if (request.Settings.GetValueOrDefault(engine.Name) is { } settings)
         {
             CheckSettings(engine, settings);
         }
-        var data = addedBy == null ? null : new Dictionary<string, string> { [JobData.AddedBy] = addedBy };
+        var data = new Dictionary<string, string>();
+        if (addedBy != null)
+        {
+            data[JobData.AddedBy] = addedBy;
+        }
+        if (byRules)
+        {
+            data[JobData.ByRules] = "true";
+        }
         return await app.Manager.AddAsync(request.Reference, destination, request.Labels, limits, writeMode, engine.Name, request.Settings, data, cancellationToken)
             .ConfigureAwait(false);
     });

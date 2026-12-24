@@ -213,3 +213,36 @@ Naqel.Contracts.NaqelErrorCode.SignInNeeded = 7 -> Naqel.Contracts.NaqelErrorCod
 Naqel.Contracts.IAccountOperations.SignInAsync(string! service, System.Uri? reference = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.AccountInfo!>!
 Naqel.Contracts.NaqelException.Service.get -> string?
 Naqel.Contracts.NaqelException.Service.init -> void
+Naqel.Contracts.DestinationRule.Destination.get -> System.Uri!
+Naqel.Contracts.DestinationRule.Destination.init -> void
+Naqel.Contracts.DestinationRule
+override Naqel.Contracts.DestinationRule.ToString() -> string!
+static Naqel.Contracts.DestinationRule.operator !=(Naqel.Contracts.DestinationRule? left, Naqel.Contracts.DestinationRule? right) -> bool
+static Naqel.Contracts.DestinationRule.operator ==(Naqel.Contracts.DestinationRule? left, Naqel.Contracts.DestinationRule? right) -> bool
+override Naqel.Contracts.DestinationRule.GetHashCode() -> int
+override Naqel.Contracts.DestinationRule.Equals(object? obj) -> bool
+Naqel.Contracts.DestinationRule.Equals(Naqel.Contracts.DestinationRule? other) -> bool
+Naqel.Contracts.DestinationRule.<Clone>$() -> Naqel.Contracts.DestinationRule!
+Naqel.Contracts.DestinationRule.Deconstruct(out System.Uri! Destination) -> void
+Naqel.Contracts.FileType.Video = 0 -> Naqel.Contracts.FileType
+Naqel.Contracts.FileType.Audio = 1 -> Naqel.Contracts.FileType
+Naqel.Contracts.FileType.Picture = 2 -> Naqel.Contracts.FileType
+Naqel.Contracts.FileType.Document = 3 -> Naqel.Contracts.FileType
+Naqel.Contracts.FileType.Archive = 4 -> Naqel.Contracts.FileType
+Naqel.Contracts.FileType
+Naqel.Contracts.FileType.Program = 5 -> Naqel.Contracts.FileType
+Naqel.Contracts.FileType.Other = 6 -> Naqel.Contracts.FileType
+Naqel.Contracts.DestinationRule.DestinationRule(System.Uri! Destination) -> void
+Naqel.Contracts.DestinationRule.Folder.get -> string!
+Naqel.Contracts.DestinationRule.Folder.init -> void
+Naqel.Contracts.DestinationRule.Sites.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.DestinationRule.Sites.init -> void
+Naqel.Contracts.DestinationRule.Labels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.DestinationRule.Types.init -> void
+Naqel.Contracts.DestinationRule.Enabled.get -> bool
+Naqel.Contracts.DestinationRule.Labels.init -> void
+Naqel.Contracts.DestinationRule.Types.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.FileType>!
+Naqel.Contracts.DestinationRule.Enabled.init -> void
+static Naqel.Contracts.DestinationRule.FolderNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.NaqelSettings.Rules.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DestinationRule!>!
+Naqel.Contracts.NaqelSettings.Rules.init -> void

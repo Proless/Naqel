@@ -10,7 +10,8 @@ namespace Naqel.Manager;
 /// What the manager gives one engine: reports go into the manager's queue, state goes to the job store, and links
 /// to files on disk become their paths.
 /// </summary>
-internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Interactions interactions, StorageLocations locations, bool localFiles)
+internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Interactions interactions, StorageLocations locations, bool localFiles,
+    Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place)
     : IEngineHost, IEngineState
 {
     public IEngineState State => this;
@@ -23,6 +24,13 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
         ArgumentNullException.ThrowIfNull(snapshot);
         // The queue has no bound, so a report never waits; after shutdown it's dropped
         reports.TryWrite(new EngineReport(jobId, snapshot));
+    }
+
+    public Task<Uri> PlaceAsync(JobRequest request, JobContent content, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(content);
+        return place(request, content, cancellationToken);
     }
 
     public string? LocalPath(Uri reference)
@@ -78,6 +86,11 @@ internal sealed record EngineReport(string JobId, JobSnapshot Snapshot) : Manage
 /// A question about a job was asked or ended, so whether it needs attention may have changed.
 /// </summary>
 internal sealed record AttentionChange(string JobId) : ManagerMessage(JobId);
+
+/// <summary>
+/// The rules said where a job goes, once its engine knew what it holds.
+/// </summary>
+internal sealed record JobPlaced(string JobId, Uri Destination) : ManagerMessage(JobId);
 
 /// <summary>
 /// A job waited as long as it was asked to, so it may start.

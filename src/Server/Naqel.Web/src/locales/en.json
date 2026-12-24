@@ -296,7 +296,9 @@
       "pageItself": "Download the page itself",
       "moreOptions": "More options",
       "fewerOptions": "Fewer options",
-      "chooseSome": "Choose at least one in {what} for {link}."
+      "chooseSome": "Choose at least one in {what} for {link}.",
+      "byRules": "By your rules",
+      "byRulesHelp": "Each goes where the first rule that fits says, or to the default location."
     },
     "toolbar": {
       "selectedTransfers": "Selected transfers",
@@ -708,6 +710,50 @@
       "label": "Language",
       "browser": "Browser default ({language})",
       "failed": "Couldn't change the language"
+    },
+    "rules": {
+      "title": "Rules",
+      "description": "Where new transfers are saved, by what they are. The first rule that fits is used. Anything else goes to the default location.",
+      "none": "No rules yet: every transfer goes to the default location unless you choose another.",
+      "add": "Add rule",
+      "edit": "Edit rule",
+      "save": "Save",
+      "dialogDescription": "It applies to transfers that match everything filled in here. Leave a field empty to match any.",
+      "fileTypes": "File types",
+      "any": "Any",
+      "sites": "Sites",
+      "labels": "Labels",
+      "labelsHelp": "A transfer needs one of them. Set labels in New.",
+      "names": "Folders named after the transfer; one that isn't known is left out",
+      "labelled": "Labeled {labels}",
+      "everything": "Every transfer",
+      "use": "Use the rule: {rule}",
+      "up": "Move up: {rule}",
+      "down": "Move down: {rule}",
+      "editOne": "Edit: {rule}",
+      "remove": "Remove: {rule}",
+      "gone": "Its location doesn't exist anymore",
+      "failed": "Couldn't save the rules",
+      "types": {
+        "Video": "Videos",
+        "Audio": "Music",
+        "Picture": "Pictures",
+        "Document": "Documents",
+        "Archive": "Archives",
+        "Program": "Programs",
+        "Other": "Other files"
+      },
+      "folderNames": {
+        "type": "File type",
+        "site": "Site",
+        "label": "Label",
+        "channel": "Channel",
+        "playlist": "Playlist",
+        "artist": "Artist",
+        "title": "Title",
+        "year": "Year",
+        "month": "Month"
+      }
     }
   },
   "about": {
@@ -823,7 +869,11 @@
       "design": "Unknown design",
       "scheme": "The color mode must be System, Light or Dark",
       "writeMode": "When a file is there already, a transfer keeps both, replaces it or fails",
-      "language": "Unknown language"
+      "language": "Unknown language",
+      "ruleFolder": "{folder} isn't a folder in a location",
+      "ruleName": "A folder can't have {name}",
+      "ruleSite": "{site} isn't a site, such as example.com",
+      "ruleType": "Unknown file type"
     },
     "access": {
       "noPassword": "This server has no password",

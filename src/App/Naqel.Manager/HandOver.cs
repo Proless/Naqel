@@ -6,7 +6,7 @@ namespace Naqel.Manager;
 /// Continues a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, which
 /// BitTorrent takes: when a job completes, each finished file, as a link into the job's destination, is offered to the
 /// engines but the job's own and Naqel's, which would only copy it, and the first that takes it gets a new job into the
-/// same destination. Both jobs keep the other's id in their data. The manager hands it the jobs that complete while
+/// same destination, unless the rules have another for it. Both jobs keep the other's id in their data. The manager hands it the jobs that complete while
 /// handing over is on, in order, apart from the jobs' own work, so continuing never fails or delays the job it continues;
 /// a file that couldn't be continued says why in the job's data.
 /// </summary>
@@ -33,7 +33,10 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
             }
             try
             {
-                var next = await manager.AddAsync(engine, reference, job.Destination, cancellationToken, writeMode: job.WriteMode).ConfigureAwait(false);
+                // One the rules placed goes on where they say for what it holds, or else beside the file it continues
+                var byRules = job.Data.ContainsKey(JobData.ByRules);
+                var next = await manager.AddAsync(engine, reference, job.Destination, cancellationToken, labels: byRules ? job.Labels : null, writeMode: job.WriteMode,
+                    data: byRules ? new Dictionary<string, string> { [JobData.ByRules] = "true" } : null).ConfigureAwait(false);
                 await manager.SetDataAsync(next.Id, JobData.ContinuedFrom, job.Id, cancellationToken).ConfigureAwait(false);
                 continued.Add(next.Id);
             }

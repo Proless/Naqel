@@ -30,6 +30,21 @@ public interface IEngineHost
     IInteraction InteractionFor(string jobId);
 
     /// <summary>
+    /// Where a job's content goes, now its engine knows what it holds: into the folder the user's rules say for it, such as
+    /// videos into one of their own, or where the job goes already, as when the user chose a destination themselves. An
+    /// engine asks once it knows its files' names, before it saves any, and saves into the answer from then on, as it
+    /// stays the same for the job; its request has it too after a restart.
+    /// </summary>
+    /// <param name="request">The job, as the engine has it</param>
+    /// <param name="content">What it holds, as far as the engine knows</param>
+    /// <param name="cancellationToken">Stops waiting</param>
+    Task<Uri> PlaceAsync(JobRequest request, JobContent content, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return Task.FromResult(request.Destination);
+    }
+
+    /// <summary>
     /// The path on this computer that <paramref name="reference"/> stands for, for an engine that reads and writes
     /// files itself: a <c>file:</c> link where Naqel may use local files, as on the desktop, or a link into a storage
     /// location that's a folder on disk. <c>null</c> for anything else, such as a link into a cloud drive's location,

@@ -42,7 +42,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | part | A piece of a transfer moved over a connection of its own. | chunk, segment | `JobPart`, `PartState` | جزء | Teil | |
 | connection | One of the links to a server a transfer moves its parts over at once. | thread, stream | `MaxConnections` | اتصال | Verbindung | |
 | speed limit | The most bytes per second a transfer, or all of them together, may move. | throttle, bandwidth | `MaxBytesPerSecond` | حد السرعة | Geschwindigkeitsbegrenzung | |
-| label | A word a transfer is tagged with, to find it again. | tag, category | `Labels` | وسم | Label | |
+| label | A word a transfer is tagged with, to find it again, and for rules to go by. | tag, category | `Labels` | وسم | Label | |
 | Overview | The first tab of a transfer's details, with all it has of its own, beside the tabs of what its engine shows of it now, such as a torrent's *Peers*. | General, Summary, Info | `overview` | نظرة عامة | Übersicht | |
 
 ## A transfer's states
@@ -78,6 +78,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 |---|---|---|---|---|---|---|
 | location | A named place transfers read from and save to: a folder, or a service's storage. | storage location, storage, drive | `LocationInfo`, `location://` | موقع | Speicherort | |
 | default location | Where downloads go when nothing says. | default destination, default folder | `DefaultDestination` | الموقع الافتراضي | Standardspeicherort | |
+| rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New*, *By your rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
+| file type | What a file is, by its name: a video, music, a picture, a document, an archive, a program, or another. | kind, category, format | `FileType` | نوع الملف | Dateityp | *Type* alone is a transfer's. |
 | kind of storage | What a location is: a folder, or a service such as a cloud drive. | storage type, provider | `StorageKind` | نوع التخزين | Speicherart | |
 | folder | A folder on a disk, or in a location. | directory | `FileStorage` | مجلد | Ordner | |
 | file | One file. | document, item | | ملف | Datei | |

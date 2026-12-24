@@ -170,7 +170,7 @@ public sealed class ContractJsonTests
             new PluginsChanged { Time = time },
             new EnginesChanged { Time = time },
             new EnginesProgressed { Time = time, Engines = [new EngineFacts("bittorrent", [EngineFact.NumberOf("upload", "Uploading", FactKind.Rate, 1_500)])] },
-            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Design = "plain", Scheme = ColorScheme.Dark, Language = "ar", WriteMode = WriteMode.Overwrite } }
+            new SettingsChanged { Time = time, Settings = new NaqelSettings { MaxActiveJobs = 5, PluginSources = [new PluginSource("Feed", "feed") { Enabled = false }], Design = "plain", Scheme = ColorScheme.Dark, Language = "ar", WriteMode = WriteMode.Overwrite, Rules = [new DestinationRule(new Uri("location://media/")) { Folder = "films/{channel}", Sites = ["example.com"], Types = [FileType.Video], Labels = ["films"], Enabled = false }] } }
         ];
 
         var back = events.Select(RoundTrip).ToList();
@@ -189,6 +189,9 @@ public sealed class ContractJsonTests
         Assert.Equal(["send"], asked.Request.Answers.Select(button => button.Key));
         Assert.Equal(("questions.captcha", "example.com", "Example.Plugin"), (asked.Request.Key, asked.Request.Arguments["site"], asked.PluginId));
         Assert.Equal([new PluginSource("Feed", "feed") { Enabled = false }], Assert.IsType<SettingsChanged>(back[9]).Settings.PluginSources);
+        var rule = Assert.Single(Assert.IsType<SettingsChanged>(back[9]).Settings.Rules);
+        Assert.Equal(("location://media/", "films/{channel}", "example.com", FileType.Video, "films", false),
+            (rule.Destination.AbsoluteUri, rule.Folder, Assert.Single(rule.Sites), Assert.Single(rule.Types), Assert.Single(rule.Labels), rule.Enabled));
         Assert.Equal(("plain", ColorScheme.Dark), (Assert.IsType<SettingsChanged>(back[9]).Settings.Design, Assert.IsType<SettingsChanged>(back[9]).Settings.Scheme));
         Assert.Equal(WriteMode.Overwrite, Assert.IsType<SettingsChanged>(back[9]).Settings.WriteMode);
         Assert.Contains("\"scheme\":\"Dark\"", JsonSerializer.Serialize(events[9], NaqelJson.Options), StringComparison.Ordinal);

@@ -296,7 +296,9 @@
       "pageItself": "Die Seite selbst herunterladen",
       "moreOptions": "Weitere Optionen",
       "fewerOptions": "Weniger Optionen",
-      "chooseSome": "Wählen Sie für {link} mindestens eines unter {what}."
+      "chooseSome": "Wählen Sie für {link} mindestens eines unter {what}.",
+      "byRules": "Nach Ihren Regeln",
+      "byRulesHelp": "Jede geht dorthin, wo die erste passende Regel es vorgibt, sonst an den Standardspeicherort."
     },
     "toolbar": {
       "selectedTransfers": "Ausgewählte Übertragungen",
@@ -708,6 +710,50 @@
       "label": "Sprache",
       "browser": "Browser-Standard ({language})",
       "failed": "Die Sprache konnte nicht geändert werden"
+    },
+    "rules": {
+      "title": "Regeln",
+      "description": "Wo neue Übertragungen gespeichert werden, je nachdem, was sie sind. Die erste passende Regel gilt. Alles andere geht an den Standardspeicherort.",
+      "none": "Noch keine Regeln: Jede Übertragung geht an den Standardspeicherort, sofern Sie keinen anderen wählen.",
+      "add": "Regel hinzufügen",
+      "edit": "Regel bearbeiten",
+      "save": "Speichern",
+      "dialogDescription": "Sie gilt für Übertragungen, auf die alles hier Ausgefüllte zutrifft. Lassen Sie ein Feld leer, wenn es keine Rolle spielt.",
+      "fileTypes": "Dateitypen",
+      "any": "Beliebig",
+      "sites": "Websites",
+      "labels": "Labels",
+      "labelsHelp": "Eine Übertragung braucht eines davon. Labels vergeben Sie unter „Neu“.",
+      "names": "Nach der Übertragung benannte Ordner; ein unbekannter wird weggelassen",
+      "labelled": "Mit Label {labels}",
+      "everything": "Jede Übertragung",
+      "use": "Regel verwenden: {rule}",
+      "up": "Nach oben: {rule}",
+      "down": "Nach unten: {rule}",
+      "editOne": "Bearbeiten: {rule}",
+      "remove": "Entfernen: {rule}",
+      "gone": "Der Speicherort existiert nicht mehr",
+      "failed": "Die Regeln konnten nicht gespeichert werden",
+      "types": {
+        "Video": "Videos",
+        "Audio": "Musik",
+        "Picture": "Bilder",
+        "Document": "Dokumente",
+        "Archive": "Archive",
+        "Program": "Programme",
+        "Other": "Andere Dateien"
+      },
+      "folderNames": {
+        "type": "Dateityp",
+        "site": "Website",
+        "label": "Label",
+        "channel": "Kanal",
+        "playlist": "Playlist",
+        "artist": "Interpret",
+        "title": "Titel",
+        "year": "Jahr",
+        "month": "Monat"
+      }
     }
   },
   "about": {
@@ -823,7 +869,11 @@
       "design": "Unbekanntes Design",
       "scheme": "Der Farbmodus muss System, Hell oder Dunkel sein",
       "writeMode": "Wenn eine Datei schon vorhanden ist, behält eine Übertragung beide, ersetzt sie oder schlägt fehl",
-      "language": "Unbekannte Sprache"
+      "language": "Unbekannte Sprache",
+      "ruleFolder": "{folder} ist kein Ordner in einem Speicherort",
+      "ruleName": "Ein Ordner kann {name} nicht enthalten",
+      "ruleSite": "{site} ist keine Website wie example.com",
+      "ruleType": "Unbekannter Dateityp"
     },
     "access": {
       "noPassword": "Dieser Server hat kein Passwort",

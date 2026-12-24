@@ -13,6 +13,7 @@ import PluginSettingsList from '../components/plugins/PluginSettingsList.vue'
 import PluginSources from '../components/plugins/PluginSources.vue'
 import DesktopOptions from '../components/settings/DesktopOptions.vue'
 import TransferSettings from '../components/settings/TransferSettings.vue'
+import DestinationRules from '../components/settings/DestinationRules.vue'
 import AppearanceSettings from '../components/settings/AppearanceSettings.vue'
 import LanguageSettings from '../components/settings/LanguageSettings.vue'
 import PageSection from '../components/common/PageSection.vue'
@@ -37,7 +38,7 @@ onMounted(() => void plugins.load().catch(() => undefined))
 type Section = { id: string; component: Component }
 const page = (id: string, icon: string, sections: Section[]) => ({ id, icon, sections })
 const pages = computed(() => [
-  page('transfers', 'i-lucide-arrow-down-up', [{ id: 'transfers', component: TransferSettings }]),
+  page('transfers', 'i-lucide-arrow-down-up', [{ id: 'transfers', component: TransferSettings }, { id: 'rules', component: DestinationRules }]),
   page('plugins', 'i-lucide-puzzle', [...(wide.value ? [] : [{ id: 'pluginSettings', component: PluginSettingsList }]), { id: 'pluginSources', component: PluginSources }]),
   page('appearance', 'i-lucide-palette', [{ id: 'appearance', component: AppearanceSettings }]),
   page('language', 'i-lucide-languages', [{ id: 'language', component: LanguageSettings }]),

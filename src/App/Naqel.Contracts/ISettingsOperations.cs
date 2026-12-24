@@ -41,8 +41,17 @@ public sealed record NaqelSettings
     /// <summary>The most bytes per second all jobs together may transfer, or 0 for no limit.</summary>
     public long MaxBytesPerSecond { get; init; }
 
-    /// <summary>Where jobs save to when they're added without a destination, or <c>null</c>.</summary>
+    /// <summary>
+    /// Where jobs save to when they're added without a destination and none of the <see cref="Rules"/> is for them, or
+    /// <c>null</c>.
+    /// </summary>
     public Uri? DefaultDestination { get; init; }
+
+    /// <summary>
+    /// Where jobs added without a destination go by what they are, such as videos into a folder of their own: the first
+    /// rule that's for a job says, once its engine knows what it holds, before anything is saved.
+    /// </summary>
+    public IReadOnlyList<DestinationRule> Rules { get; init; } = [];
 
     /// <summary>
     /// What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file

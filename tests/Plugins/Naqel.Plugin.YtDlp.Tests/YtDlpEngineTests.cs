@@ -802,6 +802,35 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_video_the_rules_place_goes_into_a_folder_of_its_channel_without_asking_the_site_again()
+    {
+        var rules = new ByChannel();
+        await using var manager = await ManagerAsync(placement: rules);
+
+        var job = await manager.AddAsync(Clip, Downloads, data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
+        var done = await UntilAsync(manager, job.Id, JobState.Completed);
+
+        Assert.Equal(["A channel/A clip [abc123].mp4"], Saved());
+        Assert.Equal(new Uri("location://downloads/A%20channel/"), done.Destination);
+        Assert.EndsWith(".mp4", Assert.Single(Assert.Single(rules.Asked).Files).Name, StringComparison.Ordinal);
+        Assert.Single(_ytDlp.Downloads);
+        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        Assert.Empty(Saved());
+    }
+
+    // The rules, with one that says videos go into a folder of their channel
+    private sealed class ByChannel : IJobPlacement
+    {
+        public List<JobContent> Asked { get; } = [];
+
+        public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content)
+        {
+            Asked.Add(content);
+            return new Uri(job.Destination, Uri.EscapeDataString(content.Values["channel"]) + "/");
+        }
+    }
+
+    [Fact]
     public async Task A_playlists_videos_are_named_by_its_preset_in_the_playlists_folder_one_of_the_same_name_beside_the_other()
     {
         _entries.Presets.Add(User("own", "Mine", ("name", "{number} - {title}")));
@@ -1270,12 +1299,12 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         return engine;
     }
 
-    private async Task<JobManager> ManagerAsync(bool localFiles = true)
+    private async Task<JobManager> ManagerAsync(bool localFiles = true, IJobPlacement? placement = null)
     {
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(DownloadsFolder));
         locations.Add("cloud", new Cloud(new FileStorage(CloudFolder)));
-        var manager = new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Engines = { Engine() } });
+        var manager = new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Placement = placement, Engines = { Engine() } });
         await manager.StartAsync(Token);
         return manager;
     }
