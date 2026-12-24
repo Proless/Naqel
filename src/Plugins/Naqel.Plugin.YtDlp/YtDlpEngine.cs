@@ -76,7 +76,7 @@ public sealed class YtDlpEngine : ITransferEngine
     private readonly IPluginLocalizer _localizer;
     private readonly IPluginEntries _entries;
     private readonly TimeProvider _time;
-    private readonly ConcurrentDictionary<(string Link, bool Whole), Look> _looks = new();
+    private readonly ConcurrentDictionary<(string Link, bool Whole, string Connection), Look> _looks = new();
     private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<YtDlpJob, bool> _downloading = new();
     private readonly Func<string, string?> _setting;
@@ -178,14 +178,15 @@ public sealed class YtDlpEngine : ITransferEngine
             Description = "Put into the video's file, to turn on in the player.",
             Multiple = true
         },
-        new(FromSetting, "Start at", SettingKind.Text) { Description = "Downloads only a part of the video, from there on, such as 1:30." },
-        new(ToSetting, "End at", SettingKind.Text) { Description = "Downloads only a part of the video, up to there, such as 4:00." },
         new(PlaylistSetting, "Whole playlist", SettingKind.Boolean)
         {
             Description = "Downloads every video of the playlist the link is in, into a folder of the playlist's name",
             Default = "false"
         },
-        new(VideosSetting, "Videos", SettingKind.Choice) { Multiple = true }
+        new(VideosSetting, "Videos", SettingKind.Choice) { Multiple = true },
+        new(FromSetting, "Start at", SettingKind.Text) { Description = "Downloads only a part of the video, from there on, such as 1:30.", Advanced = true },
+        new(ToSetting, "End at", SettingKind.Text) { Description = "Downloads only a part of the video, up to there, such as 4:00.", Advanced = true },
+        .. Preset.TransferSettings
     ];
 
     /// <inheritdoc />
@@ -202,15 +203,21 @@ public sealed class YtDlpEngine : ITransferEngine
     public IReadOnlyList<Preset> Presets => [.. Preset.BuiltIn, .. _entries.OfKind(Preset.KindName).Select(Preset.Of)];
 
     /// <summary>
-    /// The preset a job's settings choose, or the user's for every transfer where they choose none, or <c>null</c> for none.
+    /// The preset a job's settings choose, or the user's for every transfer where they choose none, or else what the plugin's
+    /// settings say, which also say what a preset leaves open: the language of the sound, and yt-dlp's own options.
     /// </summary>
     /// <exception cref="RefusedChoiceException">The preset chosen was removed</exception>
-    internal Preset? PresetOf(IReadOnlyDictionary<string, string> settings) => settings.GetValueOrDefault(PresetSetting) switch
+    internal Preset PresetOf(IReadOnlyDictionary<string, string> settings)
     {
-        Preset.None => null,
-        { Length: > 0 } id => Presets.FirstOrDefault(preset => preset.Id == id) ?? throw new RefusedChoiceException("noPreset", "The preset it was added with is gone"),
-        _ => Presets.FirstOrDefault(preset => preset.IsDefault)
-    };
+        var defaults = Preset.OfSettings(_setting);
+        var chosen = settings.GetValueOrDefault(PresetSetting) switch
+        {
+            Preset.None => null,
+            { Length: > 0 } id => Presets.FirstOrDefault(preset => preset.Id == id) ?? throw new RefusedChoiceException("noPreset", "The preset it was added with is gone"),
+            _ => Presets.FirstOrDefault(preset => preset.IsDefault)
+        };
+        return chosen == null ? defaults : chosen with { AudioLanguage = chosen.AudioLanguage ?? defaults.AudioLanguage, Options = chosen.Options ?? defaults.Options };
+    }
 
     /// <summary>The sites the user signed in to.</summary>
     public SiteSignIns SignIns { get; }
@@ -289,11 +296,21 @@ public sealed class YtDlpEngine : ITransferEngine
         ArgumentNullException.ThrowIfNull(reference);
         ArgumentNullException.ThrowIfNull(settings);
         await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
-        var link = (reference.AbsoluteUri, IsWholePlaylist(settings));
+        Preset preset;
+        try
+        {
+            preset = PresetOf(settings);
+        }
+        catch (RefusedChoiceException refused)
+        {
+            throw new ArgumentException(refused.Worded(_localizer), refused);
+        }
+        var extra = ExtraOptions.Parse(preset.With(settings).Options);
+        var link = (reference.AbsoluteUri, IsWholePlaylist(settings), string.Join('\n', extra.Connection));
         // With what's chosen, it was looked at a moment ago
         if (settings.Count == 0 || !_looks.TryGetValue(link, out var look) || _time.GetUtcNow() - look.At > LookedAt)
         {
-            look = await LookAsync(reference, link.Item2, cancellationToken).ConfigureAwait(false);
+            look = await LookAsync(reference, link.Item2, extra.Connection, cancellationToken).ConfigureAwait(false);
             foreach (var old in _looks.OrderByDescending(each => each.Value.At).Where((each, i) => i >= MostLooks - 1 || _time.GetUtcNow() - each.Value.At > LookedAt).ToList())
             {
                 _looks.TryRemove(old.Key, out _);
@@ -301,7 +318,16 @@ public sealed class YtDlpEngine : ITransferEngine
             _looks[link] = look;
         }
         var description = look.Description;
-        List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(JobSettings, Quality, PresetOf(settings)))];
+        List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(JobSettings, Quality, preset))];
+        if (extra.Explain(_localizer) is { Length: > 0 } why)
+        {
+            blocks.Add(new NoticeBlock(NoticeTone.Warning, "Some options are left out") 
+            {
+                Text = why,
+                Key = "notices.leftOut",
+                Arguments = new Dictionary<string, string> { ["why"] = why }
+            });
+        }
         // A playlist's videos, to choose from; a long one is downloaded whole
         if (look.Videos is { Count: > 1 and <= MostListed })
         {
@@ -314,15 +340,15 @@ public sealed class YtDlpEngine : ITransferEngine
             ImageType = look.ImageType,
             Facts = description.Facts,
             Blocks = blocks,
-            RefreshOn = description.InPlaylist ? [PresetSetting, PlaylistSetting] : [PresetSetting]
+            RefreshOn = [PresetSetting, Preset.AudioLanguageKey, Preset.OptionsKey, .. description.InPlaylist ? [PlaylistSetting] : Array.Empty<string>()]
         };
     }
 
-    private async Task<Look> LookAsync(Uri reference, bool whole, CancellationToken cancellationToken)
+    private async Task<Look> LookAsync(Uri reference, bool whole, IReadOnlyList<string> connection, CancellationToken cancellationToken)
     {
-        var description = await WordedAsync(reference, () => DescribeAsync(reference, whole, cancellationToken)).ConfigureAwait(false);
+        var description = await WordedAsync(reference, () => DescribeAsync(reference, whole, connection, cancellationToken)).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
-        return new Look(_time.GetUtcNow(), description, image, type, description.IsPlaylist ? await ListAsync(reference, cancellationToken).ConfigureAwait(false) : []);
+        return new Look(_time.GetUtcNow(), description, image, type, description.IsPlaylist ? await ListAsync(reference, connection, cancellationToken).ConfigureAwait(false) : []);
     }
 
     // What yt-dlp said of a link, and when
@@ -450,17 +476,17 @@ public sealed class YtDlpEngine : ITransferEngine
 
     /// <summary>Has yt-dlp describe a link: a video, or a playlist by its first video.</summary>
     /// <exception cref="TransferException">yt-dlp can't read it, saying why</exception>
-    internal Task<VideoDescription> DescribeAsync(Uri reference, bool wholePlaylist, CancellationToken cancellationToken) =>
+    internal Task<VideoDescription> DescribeAsync(Uri reference, bool wholePlaylist, IReadOnlyList<string> connection, CancellationToken cancellationToken) =>
         // With -v it also says whether a video is in a playlist the link names
-        ReadAsync([.. CommonArguments(wholePlaylist), "-v", "--playlist-items", "1", "--dump-single-json", "--", reference.AbsoluteUri],
+        ReadAsync([.. CommonArguments(wholePlaylist), .. connection, "-v", "--playlist-items", "1", "--dump-single-json", "--", reference.AbsoluteUri],
             (described, output) => new VideoDescription(described, output.InPlaylist), cancellationToken);
 
     // A playlist's videos, each by its place in it, from a quick list that has no formats: their titles and how long they are
-    internal async Task<IReadOnlyList<ViewItem>> ListAsync(Uri reference, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<ViewItem>> ListAsync(Uri reference, IReadOnlyList<string> connection, CancellationToken cancellationToken)
     {
         try
         {
-            return await ReadAsync([.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", reference.AbsoluteUri],
+            return await ReadAsync([.. CommonArguments(wholePlaylist: true), .. connection, "--flat-playlist", "--dump-single-json", "--", reference.AbsoluteUri],
                 (listed, _) => VideoDescription.VideosOf(listed), cancellationToken).ConfigureAwait(false);
         }
         catch (TransferException)
@@ -468,6 +494,29 @@ public sealed class YtDlpEngine : ITransferEngine
             // Without the list, the playlist is downloaded whole
             return [];
         }
+    }
+
+    /// <summary>
+    /// Has yt-dlp take the options typed, without downloading anything, to try them before they're kept.
+    /// </summary>
+    /// <returns>What yt-dlp takes, and what's left out and why, in Naqel's language</returns>
+    /// <exception cref="TransferException">yt-dlp refuses one, saying why</exception>
+    internal async Task<string> TryOptionsAsync(string? options, CancellationToken cancellationToken)
+    {
+        var extra = ExtraOptions.Parse(options);
+        if (extra.Arguments.Count > 0)
+        {
+            await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
+            var output = new YtDlpOutput();
+            var exit = await Runner.RunAsync(Tools.YtDlp, ["--ignore-config", "--plugin-dirs", await Sites.PluginsAsync(cancellationToken).ConfigureAwait(false), "--simulate", .. extra.Arguments, "--", YtDlpSites.NothingLink],
+                _ => { }, output.TakeError, cancellationToken).ConfigureAwait(false);
+            if (exit != 0)
+            {
+                throw output.Failure(exit);
+            }
+        }
+        var taken = extra.Arguments.Count > 0 ? _localizer.Format("optionsTaken", "yt-dlp takes these options.") : _localizer.Format("noOptions", "There are no options for yt-dlp.");
+        return extra.LeftOut.Count == 0 ? taken : $"{taken} {_localizer.Format("leftOut.title", "Left out:")} {extra.Explain(_localizer)}";
     }
 
     /// <summary>
@@ -480,7 +529,7 @@ public sealed class YtDlpEngine : ITransferEngine
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
         await ReadyAsync(_stopping.Token).WaitAsync(cancellationToken).ConfigureAwait(false);
-        var found = await WordedAsync(YouTube, () => ReadAsync([.. CommonArguments(wholePlaylist: true), "--flat-playlist", "--dump-single-json", "--", $"ytsearch{MostFound}:{query.Trim()}"],
+        var found = await WordedAsync(YouTube, () => ReadAsync([.. CommonArguments(wholePlaylist: true), .. ExtraOptions.Parse(Preset.OfSettings(_setting).Options).Connection, "--flat-playlist", "--dump-single-json", "--", $"ytsearch{MostFound}:{query.Trim()}"],
             (results, _) => VideoDescription.FoundOf(results), cancellationToken)).ConfigureAwait(false);
         return await Task.WhenAll(found.Select(async video => video.Thumbnail is { } thumbnail
             && await ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) is { Type: { } type } picture

@@ -634,7 +634,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var job = await manager.AddAsync(Clip, Downloads, engineSettings: own, cancellationToken: Token);
         var failed = await UntilAsync(manager, job.Id, JobState.Failed);
 
-        Assert.Contains("'.*'", failed.Error!.Message, StringComparison.Ordinal);
+        Assert.Equal((".* isn't a language's code, such as en", "messages.notALanguage"), (failed.Error!.Message, failed.Error.Key));
         Assert.Empty(_ytDlp.Downloads);
     }
 
@@ -649,8 +649,10 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         // The smallest picture that's wide enough, which Naqel gets
         Assert.Equal(("image/jpeg", "/medium.jpg"), (found.ImageType, System.Text.Encoding.UTF8.GetString(found.Image.Span)));
         Assert.Equal([EngineFact.NumberOf("duration", "Duration", FactKind.Duration, 100), EngineFact.TextOf("channel", "Channel", "A channel")], found.Facts);
-        Assert.Equal(["preset"], found.RefreshOn);
-        Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "from", "to"], Fields(found).Select(setting => setting.Key));
+        Assert.Equal(["preset", "audioLanguage", "options"], found.RefreshOn);
+        Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles"], MainOf(found));
+        // Behind those, what most leave as it is; the fake's site isn't YouTube, and its video has no chapters
+        Assert.Equal(["from", "to", "codec", "name", "sdr", "cover", "details", "beside", "options"], Fields(found).Where(setting => setting.Advanced).Select(setting => setting.Key));
         Assert.All(Fields(found), setting => Assert.Contains(engine.JobSettings, own => own.Key == setting.Key));
 
         // Each height once, with how big it is with the best sound, unless it has its own, and how fast where it's fast
@@ -712,7 +714,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         Assert.Equal("720p", Field(found, "quality").Default);
         // With no sound apart, no subtitles and nothing in WebM, none of them is offered
-        Assert.Equal(["preset", "quality", "videoFormat", "container", "audioFile", "from", "to"], Fields(found).Select(each => each.Key));
+        Assert.Equal(["preset", "quality", "videoFormat", "container", "audioFile"], MainOf(found));
         Assert.Equal(["auto", "mp4", "mkv"], Field(found, "container").Choices);
         Assert.Null(found!.ImageType);
     }
@@ -724,13 +726,16 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         var found = await Engine().InspectAsync(Clip, new Dictionary<string, string>(), Token);
 
-        Assert.Equal(["preset", "quality", "audioFormat", "audioFile", "from", "to"], Fields(found).Select(setting => setting.Key));
+        Assert.Equal(["preset", "quality", "audioFormat", "audioFile"], MainOf(found));
+        Assert.DoesNotContain(Fields(found), setting => setting.Key is "codec" or "sdr");
         Assert.Equal(["audio"], Field(found, "quality").Choices);
         Assert.Equal("audio", Field(found, "quality").Default);
     }
 
     // What a look at a link offers to fill in
     private static IReadOnlyList<SettingDefinition> Fields(PluginView? view) => Assert.Single(view!.Blocks.OfType<FieldsBlock>()).Fields;
+
+    private static IEnumerable<string> MainOf(PluginView? view) => Fields(view).Where(setting => !setting.Advanced).Select(setting => setting.Key);
 
     private static SettingDefinition Field(PluginView? view, string key) => Fields(view).Single(setting => setting.Key == key);
 
@@ -754,7 +759,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Equal(("720p", "mkv", "en"), (Field(first, "quality").Default, Field(first, "container").Default, Field(first, "subtitles").Default));
         // A preset says whether it's the video or its sound
         Assert.Equal(["best", "1080p", "720p", "360p", "formats"], Field(first, "quality").Choices);
-        Assert.Equal(["preset", "quality", "audioFormat", "audioFile", "from", "to"], Fields(music).Select(setting => setting.Key));
+        Assert.Equal(["preset", "quality", "audioFormat", "audioFile"], MainOf(music));
         Assert.Equal(["audio"], Field(music, "quality").Choices);
         // The sound that needn't be converted comes first
         Assert.Equal(("music", "audio", "m4a", "140"), (Field(music, "preset").Default, Field(music, "quality").Default, Field(music, "audioFile").Default, Field(music, "audioFormat").Default));
@@ -769,7 +774,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         await LookAsync("music");
         await engine.InspectAsync(Clip, new Dictionary<string, string>(), Token);
         Assert.Equal(3, _ytDlp.Calls.Count(call => call.Contains("--dump-single-json")));
-        await Assert.ThrowsAsync<RefusedChoiceException>(() => LookAsync("gone"));
+        await Assert.ThrowsAsync<ArgumentException>(() => LookAsync("gone"));
 
         Task<PluginView?> LookAsync(string preset) => engine.InspectAsync(Clip, new Dictionary<string, string> { ["preset"] = preset }, Token);
     }
@@ -849,7 +854,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         _entries.Vanishing = "own";
         var gone = await manager.AddAsync(Clip, Downloads, engineSettings: Own(("preset", "own")), cancellationToken: Token);
         var failed = await UntilAsync(manager, gone.Id, JobState.Failed);
-        Assert.Equal(("errors.noPreset", "The preset it was added with is gone"), (failed.Error!.Key, failed.Error.Message));
+        Assert.Equal(("messages.noPreset", "The preset it was added with is gone"), (failed.Error!.Key, failed.Error.Message));
     }
 
     [Fact]
@@ -867,8 +872,189 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Equal("*90-3723.5", FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Downloads), "--download-sections"));
 
         var wrong = await UntilAsync(manager, (await manager.AddAsync(Clip, Downloads, engineSettings: Own(("from", "soon")), cancellationToken: Token)).Id, JobState.Failed);
-        Assert.Equal(("errors.notATime", "soon", "soon isn't a time in the video, such as 1:30"), (wrong.Error!.Key, wrong.Error.Arguments["time"], wrong.Error.Message));
+        Assert.Equal(("messages.notATime", "soon", "soon isn't a time in the video, such as 1:30"), (wrong.Error!.Key, wrong.Error.Arguments["time"], wrong.Error.Message));
     }
+
+    [Fact]
+    public async Task The_plugins_settings_are_for_a_transfer_without_a_preset_which_can_say_otherwise()
+    {
+        foreach (var (key, value) in new[] { ("codec", "av01"), ("container", "mkv"), ("subtitles", "de"), ("cover", "true"), ("details", "true"), ("name", "{title}"), ("options", "--proxy http://proxy.test --retries 3"), ("audioLanguage", "de") })
+        {
+            _settings[key] = value;
+        }
+        await using var manager = await ManagerAsync();
+        var form = (await _engines[0].InspectAsync(Clip, new Dictionary<string, string>(), Token))!;
+        Assert.Equal(("mkv", "de", "av01", "true", "{title}", "--proxy http://proxy.test --retries 3"),
+            (Field(form, "container").Default, Field(form, "subtitles").Default, Field(form, "codec").Default, Field(form, "cover").Default, Field(form, "name").Default, Field(form, "options").Default));
+
+        // As they are, changed by the transfer, and with a preset, which leaves open only the language and the options
+        await DownloadAsync();
+        await DownloadAsync(("codec", "vp9"), ("cover", "false"), ("name", "{id}"), ("options", ""));
+        await DownloadAsync(("preset", "music"));
+
+        var (plain, own, music) = (_ytDlp.Downloads[0], _ytDlp.Downloads[1], _ytDlp.Downloads[2]);
+        Assert.Equal(("vcodec:av01", "mkv"), (FakeYtDlp.ValueOf(plain, "-S"), FakeYtDlp.ValueOf(plain, "--remux-video")));
+        Assert.StartsWith("bv*+ba[language~='^de(-|$)']/bv*+ba", FakeYtDlp.ValueOf(plain, "-f"), StringComparison.Ordinal);
+        Assert.Subset(plain.ToHashSet(), new HashSet<string> { "--embed-thumbnail", "--embed-metadata", "--proxy=http://proxy.test", "--retries=3" });
+        Assert.Equal("vcodec:vp9", FakeYtDlp.ValueOf(own, "-S"));
+        Assert.DoesNotContain("--embed-thumbnail", own);
+        Assert.Contains("--embed-metadata", own);
+        Assert.DoesNotContain(own, argument => argument.StartsWith("--proxy", StringComparison.Ordinal));
+        Assert.DoesNotContain("-S", music);
+        Assert.Contains("--proxy=http://proxy.test", music);
+        Assert.Contains("[language~='^de(-|$)']", FakeYtDlp.ValueOf(music, "-f"), StringComparison.Ordinal);
+        Assert.Equal(["A clip.m4a", "A clip.mp4", "abc123.mp4"], Saved());
+
+        async Task DownloadAsync(params (string, string)[] settings) =>
+            await UntilAsync(manager, (await manager.AddAsync(Clip, Downloads, engineSettings: Own(settings), cancellationToken: Token)).Id, JobState.Completed);
+    }
+
+    [Fact]
+    public async Task Options_that_reach_a_site_are_for_its_look_too_and_those_left_out_are_named()
+    {
+        await using var manager = await ManagerAsync();
+        var engine = _engines[0];
+        await engine.InspectAsync(Clip, new Dictionary<string, string>(), Token);
+
+        var view = (await engine.InspectAsync(Clip, new Dictionary<string, string> { ["options"] = "--proxy http://proxy.test --exec 'rm -rf /' --retries 9 -o /etc/passwd" }, Token))!;
+
+        // Looked at anew, as the site may say something else through it
+        Assert.Equal(2, _ytDlp.Calls.Count(call => call.Contains("--dump-single-json")));
+        var look = _ytDlp.Calls[^1];
+        Assert.Contains("--proxy=http://proxy.test", look);
+        Assert.DoesNotContain(look, argument => argument.StartsWith("--retries", StringComparison.Ordinal) || argument.Contains("rm -rf", StringComparison.Ordinal) || argument.Contains("passwd", StringComparison.Ordinal));
+        var notice = Assert.Single(view.Blocks.OfType<NoticeBlock>());
+        Assert.Equal((NoticeTone.Warning, "--exec: can run other programs. -o: reaches other files."), (notice.Tone, notice.Text));
+
+        var job = await manager.AddAsync(Clip, Downloads, engineSettings: Own(("options", "--exec 'rm -rf /' --retries 9")), cancellationToken: Token);
+        var done = await UntilAsync(manager, job.Id, JobState.Completed);
+        var arguments = Assert.Single(_ytDlp.Downloads);
+        Assert.Contains("--retries=9", arguments);
+        Assert.DoesNotContain(arguments, argument => argument.Contains("exec", StringComparison.Ordinal));
+        Assert.Equal("--exec", Assert.Single(done.Progress.Facts, fact => fact.Key == "leftOut").Text);
+    }
+
+    [Fact]
+    public async Task What_is_kept_beside_a_video_is_saved_and_removed_with_it_and_only_what_was_asked_for()
+    {
+        await using var manager = await ManagerAsync();
+        // Subtitles put into the file are left behind by yt-dlp all the same
+        var embedded = await manager.AddAsync(Clip, Downloads, engineSettings: Own(("subtitles", "de"), ("beside", "info"), ("name", "{channel}/{title}")), cancellationToken: Token);
+        await UntilAsync(manager, embedded.Id, JobState.Completed);
+        Assert.Equal(["A channel/A clip.info.json", "A channel/A clip.mp4"], Saved());
+        await manager.RemoveAsync(embedded.Id, deleteData: true, Token);
+        Assert.Empty(Saved());
+
+        var beside = await manager.AddAsync(Clip, Downloads, engineSettings: Own(("beside", "subtitles,thumbnail,description")), cancellationToken: Token);
+        var done = await UntilAsync(manager, beside.Id, JobState.Completed);
+        Assert.Equal(["A clip [abc123].de.vtt", "A clip [abc123].description", "A clip [abc123].jpg", "A clip [abc123].mp4"], Saved());
+        Assert.Equal(4, done.Progress.Files.Count);
+        await manager.RemoveAsync(beside.Id, deleteData: true, Token);
+
+        // Through yt-dlp's own options too; and named as the destination names the video
+        var named = await manager.AddAsync(Clip, new Uri("location://downloads/mine.mkv"), engineSettings: Own(("options", "--write-info-json")), cancellationToken: Token);
+        await UntilAsync(manager, named.Id, JobState.Completed);
+        Assert.Equal(["mine.info.json", "mine.mkv"], Saved());
+    }
+
+    [Fact]
+    public async Task A_file_for_each_chapter_is_instead_of_the_video_in_a_folder_of_its_name()
+    {
+        await using var manager = await ManagerAsync();
+        _ytDlp.Chapters = ["001 Intro", "002 Song"];
+        await UntilAsync(manager, (await manager.AddAsync(Clip, Downloads, engineSettings: Own(("split", "true"), ("name", "{title}")), cancellationToken: Token)).Id, JobState.Completed);
+        Assert.Equal(["A clip/001 Intro.mp4", "A clip/002 Song.mp4"], Saved());
+        Directory.Delete(Path.Combine(DownloadsFolder, "A clip"), recursive: true);
+
+        // One without chapters is saved whole
+        _ytDlp.Chapters = [];
+        await UntilAsync(manager, (await manager.AddAsync(Clip, Downloads, engineSettings: Own(("split", "true")), cancellationToken: Token)).Id, JobState.Completed);
+        Assert.Equal(["A clip [abc123].mp4"], Saved());
+    }
+
+    [Fact]
+    public async Task A_playlists_missing_videos_are_counted_without_what_is_beside_the_others()
+    {
+        await using var manager = await ManagerAsync();
+        _ytDlp.Playlist = ["One", "Two", "Three"];
+        _ytDlp.Broken[1] = "Video unavailable";
+        var job = await manager.AddAsync(Clip, Downloads, engineSettings: Own(("playlist", "true"), ("beside", "info,thumbnail")), cancellationToken: Token);
+        var failed = await UntilAsync(manager, job.Id, JobState.Failed);
+        Assert.Equal(("1", "3"), (failed.Error!.Arguments["count"], failed.Error.Arguments["total"]));
+
+        _ytDlp.Broken.Clear();
+        await manager.ResumeAsync(job.Id, Token);
+        await UntilAsync(manager, job.Id, JobState.Completed);
+        Assert.Equal(["fake v0", "fake v2"], _ytDlp.Archives[^1]);
+        Assert.Equal(9, Saved().Length);
+    }
+
+    [Theory]
+    [InlineData(101, true)]
+    [InlineData(1, false)]
+    public async Task Having_enough_isnt_failing(int exitCode, bool completes)
+    {
+        await using var manager = await ManagerAsync();
+        _ytDlp.ExitCode = exitCode;
+        var job = await manager.AddAsync(Clip, Downloads, engineSettings: Own(("options", "--max-downloads 1")), cancellationToken: Token);
+        await UntilAsync(manager, job.Id, completes ? JobState.Completed : JobState.Failed);
+    }
+
+    [Fact]
+    public async Task A_file_yt_dlp_names_outside_its_folder_is_never_taken()
+    {
+        await using var manager = await ManagerAsync();
+        var secret = Path.Combine(_temp, "naqel.db");
+        await File.WriteAllTextAsync(secret, "secret", Token);
+        _ytDlp.Says = secret;
+
+        var job = await manager.AddAsync(Clip, Downloads, engineSettings: Own(("options", "--parse-metadata 'title:%(filepath)s'")), cancellationToken: Token);
+        await UntilAsync(manager, job.Id, JobState.Failed);
+
+        Assert.True(File.Exists(secret));
+        Assert.Empty(Saved());
+    }
+
+    [Fact]
+    public async Task A_video_with_its_sound_in_several_languages_offers_them_and_youtubes_what_its_viewers_reported()
+    {
+        _settings["audioLanguage"] = "de";
+        _ytDlp.Video = """
+            {"title": "TITLE", "extractor_key": "Youtube", "chapters": [{"title": "One"}], "formats": [
+             {"format_id": "1", "ext": "mp4", "vcodec": "avc1", "acodec": "none", "height": 720},
+             {"format_id": "2", "ext": "m4a", "vcodec": "none", "acodec": "mp4a", "language": "de-DE"},
+             {"format_id": "3", "ext": "webm", "vcodec": "none", "acodec": "opus", "language": "en"}]}
+            """;
+        var engine = Engine();
+
+        var found = await engine.InspectAsync(Clip, new Dictionary<string, string>(), Token);
+
+        var language = Field(found, "audioLanguage");
+        Assert.Equal(["any", "de-DE", "en"], language.Choices);
+        Assert.Equal(("de-DE", "As the site plays it", "Deutsch (Deutschland)", "English"), (language.Default, language.ChoiceTitles["any"], language.ChoiceTitles["de-DE"], language.ChoiceTitles["en"]));
+        // Its own sound first, though the other is better
+        Assert.Equal(["2", "3"], Field(found, "audioFormat").Choices);
+        Assert.Subset(Fields(found).Select(setting => setting.Key).ToHashSet(), new HashSet<string> { "chapters", "split", "segments", "segmentKinds" });
+        Assert.Equal(["mark", "remove"], Field(found, "segmentKinds").ShownWhen!.Values);
+    }
+
+    [Fact]
+    public async Task Options_can_be_tried_without_downloading_anything()
+    {
+        await using var engine = Engine();
+
+        Assert.Equal("yt-dlp takes these options.", await engine.TryOptionsAsync("--retries 3", Token));
+        Assert.Equal("yt-dlp takes these options. Left out: -P: reaches other files.", await engine.TryOptionsAsync("--retries 3 -P /etc", Token));
+        Assert.Equal(["--ignore-config", "--simulate", "--retries=3", "--", "naqel:nothing"], _ytDlp.Calls[^1].Where((argument, i) => i is 0 or > 2));
+        Assert.Equal("There are no options for yt-dlp.", await engine.TryOptionsAsync(" ", Token));
+
+        _ytDlp.WrongOption = "invalid retry count: \"many\"";
+        var wrong = await Assert.ThrowsAsync<TransferException>(() => engine.TryOptionsAsync("--retries many", Token));
+        Assert.Equal("invalid retry count: \"many\"", wrong.Message);
+    }
+
+    // What's in the downloads, by their paths there
+    private string[] Saved() => [.. Directory.GetFiles(DownloadsFolder, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(DownloadsFolder, file).Replace('\\', '/')).Order(StringComparer.Ordinal)];
 
     private static PluginEntry User(string id, string name, params (string Key, string Value)[] values) =>
         new(id, name, values.ToDictionary(value => value.Key, value => value.Value));
@@ -886,12 +1072,12 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var playlist = (await engine.InspectAsync(Clip, new Dictionary<string, string> { [YtDlpEngine.PlaylistSetting] = "true" }, Token))!;
 
         Assert.Equal(("A clip", "false"), (video.Title, Fields(video).Single(setting => setting.Key == YtDlpEngine.PlaylistSetting).Default));
-        Assert.Equal([YtDlpEngine.PresetSetting, YtDlpEngine.PlaylistSetting], video.RefreshOn);
+        Assert.Equal(["preset", "audioLanguage", "options", "playlist"], video.RefreshOn);
         // The playlist, with its first video's qualities, whose sizes and formats aren't the others'
         Assert.Equal((FakeYtDlp.PlaylistTitle, "true"), (playlist.Title, Fields(playlist).Single(setting => setting.Key == YtDlpEngine.PlaylistSetting).Default));
-        Assert.Equal([YtDlpEngine.PresetSetting, YtDlpEngine.PlaylistSetting], playlist.RefreshOn);
+        Assert.Equal(["preset", "audioLanguage", "options", "playlist"], playlist.RefreshOn);
         Assert.Equal([EngineFact.NumberOf("videos", "Videos", FactKind.Count, 2), EngineFact.TextOf("channel", "Channel", "Someone")], playlist.Facts);
-        Assert.Equal(["preset", "quality", "container", "audioFile", "subtitles", "playlist"], Fields(playlist).Select(setting => setting.Key));
+        Assert.Equal(["preset", "quality", "container", "audioFile", "subtitles", "playlist"], MainOf(playlist));
         Assert.Equal(["best", "1080p", "720p", "360p", "audio"], Field(playlist, "quality").Choices);
         Assert.Empty(Field(playlist, "quality").ChoiceFacts);
         // Only its first video is described, as describing each takes long; the others are listed, to choose from
@@ -951,7 +1137,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         Assert.Equal(FakeYtDlp.PlaylistTitle, found.Title);
         Assert.DoesNotContain(Fields(found), setting => setting.Key == YtDlpEngine.PlaylistSetting);
-        Assert.Equal([YtDlpEngine.PresetSetting], found.RefreshOn);
+        Assert.Equal(["preset", "audioLanguage", "options"], found.RefreshOn);
     }
 
     [Fact]

@@ -22,8 +22,8 @@ The *yt-dlp* engine runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for the link
 |---|---|
 | Excluded domains | Links to every site yt-dlp knows go to it by themselves, but not to these domains and their subdomains, one per line. It starts with cloud drives, such as drive.google.com and dropbox.com, whose links are of files of any kind |
 | More domains | Links to these domains go to yt-dlp too, one per line, such as a site it doesn't know whose pages have videos; one here wins over an excluded one |
-| Quality | Best, up to 2160p, 1440p, 1080p, 720p or 480p, audio only, or ask each time with the video's own formats; *New* can choose another for the transfers it adds, which their details show |
 | Keep yt-dlp up to date | Looks for a new yt-dlp once a day |
+| *Videos* | How every video is downloaded and saved, unless a preset or a transfer says otherwise ([options](#options)) |
 
 **Which links go to it:** those of every site yt-dlp knows, which it says itself, anew with each new version; a list of them comes with the plugin for a Naqel that doesn't have yt-dlp yet. Sites yt-dlp marks as broken, those it knows only to refuse, and plain files, such as a picture or an archive, aren't among them. For a link that looks like a web page of any other site, *New* offers *Look for videos with yt-dlp*, which finds a video built into many pages; where it finds none, the page itself is downloaded. The engine yt-dlp can also be chosen in *New* for all its links. Films protected against copying (DRM), such as Netflix', can't be downloaded, and yt-dlp says so.
 
@@ -36,9 +36,10 @@ In *New*, yt-dlp looks at each link it takes as it's typed, and shows what it fo
 | Video format, Audio format | Every format yt-dlp lists, for *Pick the formats*; the audio's for *Audio only* too |
 | Save as | As it comes, MP4, MKV, or WebM where the video has formats that fit in one; for *Audio only*, as it comes, M4A, MP3 or Opus |
 | Subtitles | The languages the video has, any number of them, put into its file |
-| Start at, End at | Only that part of the video, such as from `1:30` to `4:00`. ffmpeg downloads it then, which keeps to no speed limit, and it starts and ends where the video can be cut, a few seconds around |
+| Audio language | Where the video has its sound in several, such as dubbed ones on YouTube |
 | Whole playlist | Where the link names a playlist besides a video: every video in it, into a folder of the playlist's name. A link to a playlist itself always downloads all of it |
 | Videos | A playlist's videos, with their lengths, all chosen at first: leave out those you don't want. Shown for a playlist of up to 1000 videos |
+| More options | The other [options](#options), and *Start at* and *End at*, for only that part of the video, such as from `1:30` to `4:00`: ffmpeg downloads it then, which keeps to no speed limit, and it starts and ends where the video can be cut, a few seconds around |
 
 A playlist's choices are its first video's, as looking at each would take long; a video that doesn't have a height downloads the next one below. A link yt-dlp can't read says why on its card, and can be added all the same. The first look fetches the programs. A transfer's details show what it chose.
 
@@ -48,9 +49,39 @@ A video of a playlist that can't be had, such as a private one, doesn't keep the
 
 *Connections* is how many pieces of a stream (HLS or DASH) are downloaded at once; a video in one piece comes over one connection. The overall speed limit is shared by the videos that download; a limit that changes has yt-dlp start again where it was.
 
+### Options
+
+What can be said of how a video is downloaded and saved is the same in three places: under *Videos* in the plugin's settings, for every transfer; in a preset; and in *New*, for one, where the rarer ones are behind *More options*. A transfer's own win over its preset's, and a preset's over the settings'.
+
+| Option | What it does |
+|---|---|
+| Quality | The best, up to a height, audio only, or, in the settings, ask each time with the video's own; a preset can leave it to the settings |
+| Codec | Prefers H.264, H.265, VP9 or AV1 where the video has it, even at a lower resolution |
+| No HDR | Leaves out HDR, where there's a picture without it |
+| Save as, Save audio as | The kind of file: as it comes, MP4, MKV or WebM; for the sound alone as it comes, M4A, MP3 or Opus, taking what the site has in it before converting |
+| Audio language | The language to hear, where the video has several; a preset that says none leaves it to the settings |
+| Subtitles | Those languages, such as `en, de`, or `all`, where the video has them, put into the file; not the ones a site makes from the sound, which *New* offers |
+| File name | `{title}`, `{artist}`, `{channel}`, `{date}`, `{number}` in the playlist, `{site}` and `{id}`, with any text around them; a `/` makes a folder, such as `{channel}/{date} {title}`. What a video doesn't have is left out. A playlist's videos still go into its folder |
+| Cover, Details, Chapters | Puts the thumbnail, the title, channel, date and description, and the chapters into the file |
+| A file for each chapter | Instead of one, in a folder of the video's name, such as an album's songs, where the video has chapters |
+| Sponsors and more, Which parts | On YouTube, cuts out sponsors, reminders to subscribe, intros and the like, or marks them as chapters, as viewers reported them to [SponsorBlock](https://sponsor.ajay.app), which yt-dlp then asks, naming the video only in part |
+| Keep beside it | Files of their own next to the video's, as media servers read them: its thumbnail, subtitles (those named, or all), description, or all that's known of it as JSON |
+| Extra options | yt-dlp's own, for everything else, as on its command line, over as many lines as you like |
+
+**Extra options** are any of [yt-dlp's](https://github.com/yt-dlp/yt-dlp#usage-and-options) that say how to reach a site, what to choose or what becomes of the file, such as:
+
+```
+--proxy socks5://host:1080
+--sleep-interval 5 --max-sleep-interval 15   # between videos, so a site isn't asked too much
+--match-filters "duration > 60 & !is_live"
+--extractor-args "youtube:player_client=tv"
+```
+
+They come last, so they win over the fields. Those that could do harm are left out, and never reach yt-dlp: what runs programs or brings in code (`--exec`, `--downloader`, `--postprocessor-args`, `--plugin-dirs`), reaches other files (`--output`, `--paths`, `--config-locations`, `--print-to-file`), signs in, for which there's *Accounts*, or lets others read what's sent (`--no-check-certificates`); so are those for what Naqel does itself, such as its limits, and any it doesn't know, also a newer yt-dlp's. *New* and the transfer's details say which. *Try the options*, in the settings and in a preset, has yt-dlp check them without downloading anything. They aren't kept encrypted, and show in the transfer's details, so don't put a password there.
+
 ### Presets
 
-A preset says at once how a video is downloaded and saved. Naqel has three:
+A preset says all of them at once. Naqel has three:
 
 | Preset | What it does |
 |---|---|
@@ -58,20 +89,9 @@ A preset says at once how a video is downloaded and saved. Naqel has three:
 | Plays everywhere | Up to 1080p in MP4, as H.264 and AAC and without HDR, where the video has it so, as every TV and phone plays |
 | Archive | The best there is in MKV, with the cover, the details, the chapters and all subtitles |
 
-Add your own under *Preset* in the plugin's settings:
+Add your own under *Preset* in the plugin's settings. With *For every transfer*, one is used for each transfer that chooses no other, also one added without *New*.
 
-| Setting | What it does |
-|---|---|
-| Quality, Save as, Save audio as | As in *New*; *As in the settings* leaves the quality to the plugin's |
-| Codec | Prefers H.264, H.265, VP9 or AV1 where the video has it, even at a lower resolution |
-| Subtitles | Those languages, such as `en, de`, or `all`, where the video has them; not the ones a site makes from the sound |
-| File name | `{title}`, `{artist}`, `{channel}`, `{date}`, `{number}` in the playlist, `{site}` and `{id}`, with any text around them; a `/` makes a folder, such as `{channel}/{date} {title}`. What a video doesn't have is left out. A playlist's videos still go into its folder |
-| No HDR | Leaves out HDR, where there's a picture without it |
-| Cover, Details, Chapters | Puts the thumbnail, the title, channel, date and description, and the chapters into the file |
-| Sponsors and more, Which parts | On YouTube, cuts out sponsors, reminders to subscribe, intros and the like, or marks them as chapters, as viewers reported them to [SponsorBlock](https://sponsor.ajay.app), which yt-dlp then asks, naming the video only in part |
-| For every transfer | Uses it for each transfer that chooses no other, also one added without *New* |
-
-A transfer keeps to its preset as it was when it started. One added with a preset that was removed before it started fails, saying so.
+A transfer keeps to its preset, or the settings, as they were when it started. One added with a preset that was removed before it started fails, saying so.
 
 **Signing in to a site:** some videos are for members only, or for those old enough, and some sites, YouTube among them, turn away servers they take for bots. The link's card in *New*, or the failed transfer, says so then, with *Sign in*, which goes on with it once you're signed in; *Accounts* has it too, as *Video sites (yt-dlp)*, an account for each site. Sign in with:
 

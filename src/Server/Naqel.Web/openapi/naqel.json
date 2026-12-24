@@ -3370,6 +3370,10 @@
               "string"
             ],
             "description": "The key of the group it's shown in (string SettingGroup.Key, added with\nvoid IPluginRegistry.AddSettingGroup(SettingGroup group)), or `null` for none. Only for a plugin's own settings."
+          },
+          "advanced": {
+            "type": "boolean",
+            "description": "Whether it's one most leave as it is, such as a video's file name: the UIs show it only once asked for more,\nand a transfer is added with it only where it was changed. Only for a transfer's own settings\n(IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings)."
           }
         },
         "description": "One setting, described as data so both UIs can show it without code of the plugin's own. Its title and description\nare English: the plugin's catalogs word them as `settings.&lt;key&gt;.title` and `.description`, or for a kind\nof storage's, `storageKinds.&lt;kind&gt;.settings.&lt;key&gt;.title` and `.description`."

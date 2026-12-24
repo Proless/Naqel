@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Naqel.Plugins;
 
 namespace Naqel.Plugin.YtDlp;
 
@@ -30,10 +31,10 @@ public sealed partial record DownloadChoices(string Quality)
     public string? AudioFormat { get; init; }
 
     /// <summary>The kind of file to save a video as, one of <see cref="Containers"/>.</summary>
-    public string Container { get; init; } = AnyContainer;
+    public string Container => Preset.Container;
 
     /// <summary>The kind of file to save the sound alone as, one of <see cref="AudioFiles"/>.</summary>
-    public string AudioFile { get; init; } = OriginalAudio;
+    public string AudioFile => Preset.AudioFile;
 
     /// <summary>Which of a playlist's videos to download, by their places in it, from 1; empty for all.</summary>
     public IReadOnlyList<string> Videos { get; init; } = [];
@@ -50,8 +51,14 @@ public sealed partial record DownloadChoices(string Quality)
     /// <summary>Whether it's only a part of the video.</summary>
     public bool IsPart => From != null || To != null;
 
-    /// <summary>The preset, for what a transfer doesn't choose itself.</summary>
+    /// <summary>The preset, with what the transfer chooses itself instead.</summary>
     public Preset Preset { get; init; } = new(Preset.None, "");
+
+    /// <summary>yt-dlp's own options, which come last, so they win over what the fields say.</summary>
+    public ExtraOptions Extra { get; init; } = ExtraOptions.None;
+
+    /// <summary>Whether the subtitles are kept as files of their own.</summary>
+    public bool KeepsSubtitles => Preset.Beside.Contains("subtitles") || Extra.Has("--write-subs") || Extra.Has("--write-auto-subs");
 
     /// <summary>Whether an id, such as a format's or a language's, is one yt-dlp takes as it is, rather than as an expression.</summary>
     public static bool IsPlainId(string id) => PlainId().IsMatch(id);
@@ -62,19 +69,19 @@ public sealed partial record DownloadChoices(string Quality)
     /// <exception cref="ArgumentException">A setting has a value it can't have</exception>
     public static DownloadChoices Of(string quality, IReadOnlyDictionary<string, string> settings, Preset? preset = null)
     {
-        preset ??= new Preset(Preset.None, "");
+        preset = (preset ?? new Preset(Preset.None, "")).With(settings);
+        preset.Check();
         ArgumentNullException.ThrowIfNull(quality);
         ArgumentNullException.ThrowIfNull(settings);
         var choices = new DownloadChoices(quality)
         {
             VideoFormat = settings.GetValueOrDefault(YtDlpEngine.VideoFormatSetting) is { Length: > 0 } video ? video : null,
             AudioFormat = settings.GetValueOrDefault(YtDlpEngine.AudioFormatSetting) is { Length: > 0 } audio ? audio : null,
-            Container = settings.GetValueOrDefault(YtDlpEngine.ContainerSetting) ?? preset.Container,
-            AudioFile = settings.GetValueOrDefault(YtDlpEngine.AudioFileSetting) ?? preset.AudioFile,
             Subtitles = settings.GetValueOrDefault(YtDlpEngine.SubtitlesSetting)?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             From = TimeOf(settings.GetValueOrDefault(YtDlpEngine.FromSetting)),
             To = TimeOf(settings.GetValueOrDefault(YtDlpEngine.ToSetting)),
             Preset = preset,
+            Extra = ExtraOptions.Parse(preset.Options),
             Videos = (settings.GetValueOrDefault(YtDlpEngine.VideosSetting) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         };
         if (choices.Videos.Any(place => !int.TryParse(place, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1))
@@ -121,27 +128,30 @@ public sealed partial record DownloadChoices(string Quality)
             // One that's in the file wanted already needn't be converted, which costs some of it
             var fitting = AudioFile switch
             {
-                "m4a" => "ba[acodec^=mp4a]/",
-                "mp3" => "ba[acodec^=mp3]/",
-                "opus" => "ba[acodec=opus]/",
+                "m4a" => "[acodec^=mp4a]",
+                "mp3" => "[acodec^=mp3]",
+                "opus" => "[acodec=opus]",
                 _ => ""
             };
+            // In the language wanted, where there's one
+            var language = Preset.AudioLanguage is { } wanted and not Preset.AnyLanguage ? $"[language~='^{Regex.Escape(wanted)}(-|$)']" : "";
             switch (Quality)
             {
                 case VideoQuality.Audio:
-                    return AudioFormat == null ? fitting + "ba/b" : audio + "/ba/b";
+                    return AudioFormat != null ? audio + "/ba/b"
+                        : string.Join('/', new[] { fitting + language, language, fitting }.Where(filter => filter.Length > 0).Distinct().Select(filter => "ba" + filter).Append("ba/b"));
                 case VideoQuality.Formats:
                     var video = VideoFormat is { } picture ? $"bv*[format_id={picture}]" : throw new ArgumentException("No format was picked for the video");
                     // A picture that has its own sound may be all there is
                     return AudioFormat == null ? video : $"{video}+{audio}";
                 case VideoQuality.Best:
-                    return Webm("") + "bv*+ba/b";
+                    return Pairs("", language) + "/b";
                 default:
                     var height = VideoQuality.HeightOf(Quality) ?? throw new ArgumentException($"{Quality} isn't a quality");
                     var most = $"[height<={height}]";
                     // The smallest where none is that low, which is the last in the order asked for: of the codec preferred
                     // first, as the last of all has another
-                    return $"{Webm(most)}bv*{most}+ba/b{most}/{(Preferred is { Length: > 0 } preferred ? $"wv*{preferred}+ba/" : "")}wv*+ba/w";
+                    return $"{Pairs(most, language)}/b{most}/{(Preferred is { Length: > 0 } preferred ? $"wv*{preferred}+ba/" : "")}wv*+ba/w";
             }
         }
     }
@@ -173,7 +183,12 @@ public sealed partial record DownloadChoices(string Quality)
                     // The best there is, where it's converted
                     arguments.AddRange(["--audio-format", AudioFile, "--audio-quality", "0"]);
                 }
-                arguments.AddRange(Embedded);
+                if (Preset.Beside.Contains("subtitles"))
+                {
+                    // Such as a song's words, beside its sound
+                    arguments.AddRange(["--write-subs", "--sub-langs", Languages]);
+                }
+                arguments.AddRange([.. Embedded, .. Extra.Arguments]);
                 return arguments;
             }
             if (Container == "webm")
@@ -197,14 +212,22 @@ public sealed partial record DownloadChoices(string Quality)
             }
             else if (Subtitles == null && Preset.Subtitles.Count > 0)
             {
-                // Those the video has, in any variety of the language; made from its sound, they'd be translated into each
-                var languages = Preset.Subtitles.Contains(Preset.AllSubtitles) ? "all,-live_chat,-rechat,-danmaku" : string.Join(',', Preset.Subtitles.Select(language => $"{Regex.Escape(language)}(-.*)?"));
-                arguments.AddRange(["--write-subs", "--sub-langs", languages, "--embed-subs"]);
+                // Those the video has; made from its sound, they'd be translated into each
+                arguments.AddRange(["--write-subs", "--sub-langs", Languages, "--embed-subs"]);
             }
-            arguments.AddRange(Embedded);
+            else if (Preset.Beside.Contains("subtitles"))
+            {
+                arguments.AddRange(["--write-subs", "--sub-langs", Languages]);
+            }
+            arguments.AddRange([.. Embedded, .. Extra.Arguments]);
             return arguments;
         }
     }
+
+    // The preset's languages, in any variety of each, or every one, but for the chats some sites list among them
+    private string Languages => Preset.Subtitles.Count == 0 || Preset.Subtitles.Contains(Preset.AllSubtitles)
+        ? "all,-live_chat,-rechat,-danmaku"
+        : string.Join(',', Preset.Subtitles.Select(language => $"{Regex.Escape(language)}(-.*)?"));
 
     // What to prefer among the formats, before what yt-dlp would
     private string? Order
@@ -243,7 +266,7 @@ public sealed partial record DownloadChoices(string Quality)
         _ => ""
     }) + (Preset.StandardRange ? "[dynamic_range!~=?'^(HDR|DV|HLG)']" : "");
 
-    // What the preset puts into the file, and cuts out
+    // What the preset puts into the file, cuts out, and keeps beside it
     private IEnumerable<string> Embedded
     {
         get
@@ -276,12 +299,24 @@ public sealed partial record DownloadChoices(string Quality)
             {
                 arguments.AddRange(["--sponsorblock-remove", segments]);
             }
+            if (Preset.Split)
+            {
+                arguments.Add("--split-chapters");
+            }
+            foreach (var (kind, option) in new[] { ("thumbnail", "--write-thumbnail"), ("description", "--write-description"), ("info", "--write-info-json") })
+            {
+                if (Preset.Beside.Contains(kind))
+                {
+                    arguments.Add(option);
+                }
+            }
             return arguments;
         }
     }
 
-    // Formats that fit in WebM first, where that's the file wanted
-    private string Webm(string filter) => Container == "webm" ? $"bv*{filter}[ext=webm]+ba[ext=webm]/" : "";
+    // A picture and a sound: in the language wanted first, and those that fit in WebM, where that's the file wanted
+    private string Pairs(string filter, string language) => string.Join('/', new[] { language, "" }.Distinct().SelectMany(sound =>
+        Container == "webm" ? [$"bv*{filter}[ext=webm]+ba[ext=webm]{sound}", $"bv*{filter}+ba{sound}"] : new[] { $"bv*{filter}+ba{sound}" }));
 
     [GeneratedRegex(@"^[A-Za-z0-9_][A-Za-z0-9._-]*$")]
     private static partial Regex PlainId();
@@ -291,17 +326,24 @@ public sealed partial record DownloadChoices(string Quality)
 }
 
 /// <summary>
-/// A choice of a transfer's that can't be, worded in the plugin's catalogs.
+/// A choice of a transfer's, a preset's or the settings' that can't be, worded in the plugin's catalogs.
 /// </summary>
-/// <param name="key">The message's key there, among the errors</param>
+/// <param name="key">The message's key there, among its messages</param>
 /// <param name="english">The message in English, each argument as <c>{name}</c></param>
 /// <param name="arguments">Its arguments</param>
 public sealed class RefusedChoiceException(string key, string english, params (string Name, string Value)[] arguments)
     : ArgumentException(arguments.Aggregate(english, (text, argument) => text.Replace($"{{{argument.Name}}}", argument.Value, StringComparison.Ordinal)))
 {
     /// <summary>The message's key in the plugin's catalogs.</summary>
-    public string Key { get; } = "errors." + key;
+    public string Key { get; } = "messages." + key;
 
     /// <summary>The message's arguments.</summary>
     public IReadOnlyDictionary<string, string> Arguments { get; } = arguments.ToDictionary(argument => argument.Name, argument => argument.Value);
+
+    /// <summary>The message in Naqel's language.</summary>
+    public string Worded(IPluginLocalizer localizer)
+    {
+        ArgumentNullException.ThrowIfNull(localizer);
+        return localizer.Format(key, english, Arguments.ToDictionary(argument => argument.Key, argument => (object?)argument.Value));
+    }
 }

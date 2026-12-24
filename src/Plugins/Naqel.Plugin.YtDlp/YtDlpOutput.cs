@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Naqel.Plugin.YtDlp;
 
@@ -10,7 +11,7 @@ namespace Naqel.Plugin.YtDlp;
 /// </summary>
 /// <param name="before">How many of a playlist's videos earlier runs saved, which yt-dlp passes over without a word</param>
 /// <param name="part">Whether it downloads only a part of the video, while the size it says is all of it</param>
-public sealed class YtDlpOutput(int before = 0, bool part = false)
+public sealed partial class YtDlpOutput(int before = 0, bool part = false)
 {
     /// <summary>The start of the line with what a video is, as JSON: its id, title and size, and how many its playlist has.</summary>
     public const string VideoPrefix = "[naqel-video] ";
@@ -238,7 +239,15 @@ public sealed class YtDlpOutput(int before = 0, bool part = false)
     public void TakeError(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
-        if (line.StartsWith("ERROR:", StringComparison.Ordinal))
+        if (WrongOption().Match(line) is { Success: true } wrong)
+        {
+            // Said of an option's value, before it does anything
+            lock (_lock)
+            {
+                _errors.Add(wrong.Groups[1].Value.Trim());
+            }
+        }
+        else if (line.StartsWith("ERROR:", StringComparison.Ordinal))
         {
             lock (_lock)
             {
@@ -297,6 +306,10 @@ public sealed class YtDlpOutput(int before = 0, bool part = false)
 
     private static bool IsRateLimit(string error) =>
         RateLimitWords.Any(text => error.Contains(text, StringComparison.OrdinalIgnoreCase));
+
+    // The program's name, as its file is called
+    [GeneratedRegex(@"^\S*yt-dlp\S*: error: (.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex WrongOption();
 
     private static JsonElement? Read(string json)
     {

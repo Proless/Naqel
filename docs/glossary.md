@@ -105,6 +105,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | remote traffic | What Real-Debrid calls downloads to a server or a VPN, which it counts apart. | server mode, proxy | `remote` | حركة البيانات عن بُعد | Remote-Traffic | As Real-Debrid calls it. |
 | Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
 | preset | How yt-dlp downloads and saves a video, chosen at once in *New*: Naqel's own, *Music*, *Plays everywhere* and *Archive*, or the user's. | profile, template, mode | `Preset` | إعداد مسبق (pl. إعدادات مسبقة) | Vorlage | |
+| extra options | yt-dlp's own options, typed as on its command line, for what has no field. Those that could do harm are *left out*. | flags, arguments, parameters | `ExtraOptions` | خيارات إضافية | Zusätzliche Optionen | |
+| More options | What *New* shows of a link's options only once asked for. | advanced | `SettingDefinition.Advanced` | خيارات أكثر | Weitere Optionen | |
 | cover | A video's thumbnail, put into its file, as players show it. | artwork, thumbnail | `cover` | الغلاف | Cover | A picture shown in the UI stays a thumbnail. |
 | chapters | The parts a video is made of, named, to jump between in a player. | sections, markers | `chapters` | الفصول | Kapitel | |
 | playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |

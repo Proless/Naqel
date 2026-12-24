@@ -17,7 +17,7 @@ public sealed class PresetTests
         foreach (var preset in Preset.BuiltIn)
         {
             Assert.NotEmpty(DownloadChoices.Of(preset.Quality, new Dictionary<string, string>(), preset).Arguments);
-            VideoName.Check(preset.Name, _localizer);
+            preset.Check();
             // As the engine keeps it with a job
             var kept = JsonSerializer.Deserialize<Preset>(JsonSerializer.Serialize(preset))!;
             Assert.Equal(DownloadChoices.Of(preset.Quality, new Dictionary<string, string>(), preset).Arguments, DownloadChoices.Of(kept.Quality, new Dictionary<string, string>(), kept).Arguments);

@@ -18,6 +18,19 @@ public sealed class YtDlpPluginTests : IDisposable
     [
         ("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready"),
         ("noQuery", "Type what to search for"), ("notAVideo", "That isn't a video's link"), ("noSuchButton", "The page has no button {button}"),
+        ("noPreset", "The preset it was added with is gone"),
+        ("notATime", "{time} isn't a time in the video, such as 1:30"),
+        ("notAPart", "The part to download ends before it starts"),
+        // yt-dlp's own options
+        ("optionsTaken", "yt-dlp takes these options."),
+        ("noOptions", "There are no options for yt-dlp."),
+        ("leftOut.title", "Left out:"),
+        ("leftOut.runs", "{options}: can run other programs."),
+        ("leftOut.files", "{options}: reaches other files."),
+        ("leftOut.signsIn", "{options}: signs in, for which there is Accounts."),
+        ("leftOut.unsafe", "{options}: would let others read what is sent."),
+        ("leftOut.own", "{options}: Naqel does this itself."),
+        ("leftOut.unknown", "{options}: not an option Naqel knows, or without its value."),
         // A preset
         ("notALanguage", "{language} isn't a language's code, such as en"),
         ("notInAName", "A file name can't have {field}"),
@@ -44,9 +57,7 @@ public sealed class YtDlpPluginTests : IDisposable
         ("questions.quality.actions.download.title", "Download"),
         ("errors.noQuality", "No quality was chosen for the video"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
         ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry."),
-        ("errors.noPreset", "The preset it was added with is gone"),
-        ("errors.notATime", "{time} isn't a time in the video, such as 1:30"),
-        ("errors.notAPart", "The part to download ends before it starts"),
+        ("notices.leftOut.title", "Some options are left out"), ("notices.leftOut.text", "{why}"),
         // The question that signs in to a site
         ("questions.signIn.title", "Sign in to a video site"),
         ("questions.signIn.text", "A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out."),
@@ -105,11 +116,16 @@ public sealed class YtDlpPluginTests : IDisposable
     {
         var plugin = await LoadAsync();
 
-        Assert.Equal([YtDlpPlugin.ExcludedSetting, YtDlpPlugin.SitesSetting, YtDlpPlugin.QualitySetting, YtDlpPlugin.AutoUpdateSetting], plugin.SettingDefinitions.Select(setting => setting.Key));
+        string[] videos = ["quality", "codec", "container", "audioFile", "audioLanguage", "subtitles", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"];
+        Assert.Equal([YtDlpPlugin.ExcludedSetting, YtDlpPlugin.SitesSetting, YtDlpPlugin.AutoUpdateSetting, .. videos], plugin.SettingDefinitions.Select(setting => setting.Key));
+        Assert.Equal(videos, plugin.SettingDefinitions.Where(setting => setting.Group == Preset.SettingsGroup).Select(setting => setting.Key));
+        Assert.Equal(Preset.SettingsGroup, Assert.Single(plugin.SettingGroups).Key);
+        // The same in a preset, which can also be for every transfer
+        Assert.Equal([.. videos, "default"], Preset.Kind.Settings.Select(setting => setting.Key));
         Assert.Equal((string.Join('\n', YtDlpPlugin.DefaultExcluded), null), (plugin.Settings.GetValue(YtDlpPlugin.ExcludedSetting), plugin.Settings.GetValue(YtDlpPlugin.SitesSetting)));
         Assert.Equal(("best", "true"), (plugin.Settings.GetValue(YtDlpPlugin.QualitySetting), plugin.Settings.GetValue(YtDlpPlugin.AutoUpdateSetting)));
-        Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions[2].Choices);
-        Assert.Equal(YtDlpPlugin.UpdateAction, Assert.Single(plugin.Actions).Key);
+        Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions.Single(setting => setting.Key == YtDlpPlugin.QualitySetting).Choices);
+        Assert.Equal([(YtDlpPlugin.UpdateAction, null, null), (YtDlpPlugin.TryOptionsAction, Preset.SettingsGroup, null), (YtDlpPlugin.TryOptionsAction, null, Preset.KindName)], plugin.Actions.Select(action => (action.Key, action.Group, action.EntryKind)));
         Assert.Equal(SearchPage.Page, Assert.Single(plugin.Pages));
         Assert.Equal((Preset.KindName, "Preset"), (Assert.Single(plugin.EntryKinds).Kind, plugin.EntryKinds[0].Title));
         Assert.Equal((SiteSignIns.ServiceName, "Video sites (yt-dlp)"), (Assert.Single(plugin.Registrations.AccountProviders).Service, plugin.Registrations.AccountProviders[0].Title));
@@ -118,14 +134,15 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
         Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
         // A transfer's own: those whose choices depend on the video have none here
-        Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "from", "to", "playlist", "videos"], engine.JobSettings.Select(setting => setting.Key));
-        Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos"],
+        Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos", "from", "to",
+            "codec", "audioLanguage", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"], engine.JobSettings.Select(setting => setting.Key));
+        Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos", "audioLanguage"],
             engine.JobSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
         // The sites come with it, before yt-dlp is there to say them
         Assert.True(engine.CanHandle(new Uri("https://www.arte.tv/en/videos/088501-000-A/mexico/")));
         Assert.False(engine.CanHandle(new Uri("https://drive.google.com/file/d/0ByeS4oOUV-49Zzh4R1J6R09zazQ/view")));
 
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages, Texts, ("version", []), ("duration", []), ("videos", []), ("channel", []));
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], Messages, Texts, ("version", []), ("duration", []), ("videos", []), ("channel", []), ("leftOut", []));
     }
 
     [Fact]

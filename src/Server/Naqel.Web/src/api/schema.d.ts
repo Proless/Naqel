@@ -1708,6 +1708,12 @@ export interface components {
              *     void IPluginRegistry.AddSettingGroup(SettingGroup group)), or `null` for none. Only for a plugin's own settings.
              */
             group?: null | string;
+            /**
+             * @description Whether it's one most leave as it is, such as a video's file name: the UIs show it only once asked for more,
+             *     and a transfer is added with it only where it was changed. Only for a transfer's own settings
+             *     (IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings).
+             */
+            advanced?: boolean;
         };
         /**
          * @description A group of a plugin's settings, such as its network's, which the UIs show as a section of its own, in the order the

@@ -121,9 +121,10 @@ public sealed class VideoDescription
         var sounds = Sounds.Where(format => DownloadChoices.IsPlainId(format.Id)).DistinctBy(format => format.Id).ToList();
         if (!IsPlaylist && sounds.Count > 0)
         {
-            // One that needn't be converted for the file it's saved as
+            // One in the language wanted, and one that needn't be converted for the file it's saved as
             var fitting = preset.AudioFile switch { "m4a" => "mp4a", "mp3" => "mp3", "opus" => "opus", _ => "" };
-            sounds = [.. sounds.OrderByDescending(format => fitting.Length > 0 && format.SoundCodec?.StartsWith(fitting, StringComparison.Ordinal) == true)];
+            sounds = [.. sounds.OrderByDescending(format => IsIn(format.Language, preset.AudioLanguage))
+                .ThenByDescending(format => fitting.Length > 0 && format.SoundCodec?.StartsWith(fitting, StringComparison.Ordinal) == true)];
             form.Add(Picked(YtDlpEngine.AudioFormatSetting, sounds, byHand ? [VideoQuality.Formats, VideoQuality.Audio] : [VideoQuality.Audio]));
         }
         if (withPicture.Count > 0)
@@ -151,14 +152,20 @@ public sealed class VideoDescription
                 ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
             });
         }
-        if (!IsPlaylist)
+        if (AudioLanguages is { Count: > 1 } languages)
         {
-            form.AddRange([Of(YtDlpEngine.FromSetting), Of(YtDlpEngine.ToSetting)]);
+            form.Add(Of(Preset.AudioLanguageKey) with
+            {
+                Choices = [Preset.AnyLanguage, .. languages.Keys],
+                ChoiceTitles = new Dictionary<string, string>(languages, StringComparer.Ordinal) { [Preset.AnyLanguage] = Of(Preset.AudioLanguageKey).ChoiceTitles[Preset.AnyLanguage] },
+                Default = languages.Keys.FirstOrDefault(language => IsIn(language, preset.AudioLanguage)) ?? Preset.AnyLanguage
+            });
         }
         if (InPlaylist)
         {
             form.Add(Of(YtDlpEngine.PlaylistSetting) with { Default = IsPlaylist ? "true" : "false" });
         }
+        form.AddRange(MoreFrom(settings, preset, withPicture));
         return form;
 
         SettingDefinition Of(string key) => settings.Single(setting => setting.Key == key);
@@ -172,6 +179,43 @@ public sealed class VideoDescription
             ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, qualities)
         };
     }
+
+    // What most leave as it is, from what the preset says, as far as it's for this video
+    private IEnumerable<SettingDefinition> MoreFrom(IReadOnlyList<SettingDefinition> settings, Preset preset, IReadOnlyList<string> withPicture)
+    {
+        var picture = new SettingCondition(YtDlpEngine.QualitySetting, [.. withPicture.Where(quality => quality != VideoQuality.Formats)]);
+        // A playlist's other videos may have what its first hasn't
+        var chapters = IsPlaylist || _video.TryGetProperty("chapters", out var listed) && listed.ValueKind == JsonValueKind.Array && listed.GetArrayLength() > 0;
+        foreach (var setting in settings.Where(setting => setting.Advanced))
+        {
+            var (shown, value) = setting.Key switch
+            {
+                YtDlpEngine.FromSetting or YtDlpEngine.ToSetting => (!IsPlaylist, null),
+                Preset.CodecKey or Preset.StandardRangeKey => (picture.Values.Count > 0, preset.ValueOf(setting.Key)),
+                Preset.ChaptersKey or Preset.SplitKey => (chapters, preset.ValueOf(setting.Key)),
+                Preset.SegmentsKey or Preset.SegmentKindsKey => (Text(_root, "extractor_key")?.StartsWith("Youtube", StringComparison.Ordinal) == true, preset.ValueOf(setting.Key)),
+                _ => (true, preset.ValueOf(setting.Key))
+            };
+            if (shown)
+            {
+                yield return setting with
+                {
+                    Default = value,
+                    ShownWhen = setting.Key is Preset.CodecKey or Preset.StandardRangeKey ? picture : setting.ShownWhen
+                };
+            }
+        }
+    }
+
+    // The languages its sound is in, by their own names, where it says
+    private IReadOnlyDictionary<string, string> AudioLanguages => IsPlaylist ? new Dictionary<string, string>() : _formats.Where(format => format.HasSound)
+        .Select(format => format.Language).OfType<string>().Where(DownloadChoices.IsPlainId).Distinct(StringComparer.OrdinalIgnoreCase)
+        .Select(language => (language, title: NativeName(language) ?? language)).OrderBy(each => each.title, StringComparer.InvariantCultureIgnoreCase)
+        .ToDictionary(each => each.language, each => each.title, StringComparer.Ordinal);
+
+    // Whether a language is the one wanted, or a variety of it
+    private static bool IsIn(string? language, string? wanted) => language != null && wanted != null
+        && (language.Equals(wanted, StringComparison.OrdinalIgnoreCase) || language.StartsWith(wanted + "-", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The quality to choose when a job asks for one (<see cref="VideoQuality.Ask"/>), of those it has, the best first,
@@ -325,21 +369,20 @@ public sealed class VideoDescription
         return [.. found.Where(each => DownloadChoices.IsPlainId(each.Language)).DistinctBy(each => each.Language).OrderBy(each => each.Title, StringComparer.InvariantCultureIgnoreCase)];
     }
 
-    private static string LanguageName(JsonProperty subtitle)
+    private static string LanguageName(JsonProperty subtitle) => NativeName(subtitle.Name) ?? NameOf(subtitle) ?? subtitle.Name;
+
+    // A language's own name for itself, or null for a code of the site's own
+    private static string? NativeName(string language)
     {
         try
         {
-            var culture = CultureInfo.GetCultureInfo(subtitle.Name, predefinedOnly: true);
-            if (culture.NativeName.Length > 0 && !culture.NativeName.StartsWith("Unknown", StringComparison.Ordinal))
-            {
-                return culture.NativeName;
-            }
+            var culture = CultureInfo.GetCultureInfo(language, predefinedOnly: true);
+            return culture.NativeName.Length > 0 && !culture.NativeName.StartsWith("Unknown", StringComparison.Ordinal) ? culture.NativeName : null;
         }
         catch (CultureNotFoundException)
         {
-            // A name of the site's own
+            return null;
         }
-        return NameOf(subtitle) ?? subtitle.Name;
     }
 
     private static string? NameOf(JsonProperty subtitle) =>

@@ -294,6 +294,8 @@
       "lookWith": "Look for videos with {engine}",
       "foundNothing": "{engine} found nothing there: {reason}",
       "pageItself": "Download the page itself",
+      "moreOptions": "More options",
+      "fewerOptions": "Fewer options",
       "chooseSome": "Choose at least one in {what} for {link}."
     },
     "toolbar": {

@@ -52,6 +52,13 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
 
     private readonly YtDlpEngine _engine;
     private readonly JobRequest _request;
+    // What yt-dlp ends with when an option of the user's says it has enough
+    private const int EnoughExitCode = 101;
+
+    // Files that are only there while it downloads, and those it puts into the video's, which stay beside it only if asked
+    private static readonly HashSet<string> Unfinished = [".part", ".ytdl", ".temp", ".tmp"];
+    private static readonly HashSet<string> SubtitleFiles = [".vtt", ".srt", ".ass", ".ssa", ".lrc", ".ttml", ".sbv", ".srv1", ".srv2", ".srv3", ".json3"];
+
     private readonly Lock _lock = new();
     private JobSnapshot _snapshot = JobSnapshot.Empty;
     private JobLimits _limits;
@@ -215,6 +222,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                     Transferred = total,
                     Total = total,
                     ContentComplete = true,
+                    Facts = _snapshot.Facts,
                     Files = [.. done.Select(file => file.Shown)]
                 };
                 _stopping?.Dispose();
@@ -265,7 +273,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             return started;
         }
-        var preset = _engine.PresetOf(_request.Settings) ?? new Preset(Preset.None, "");
+        var preset = _engine.PresetOf(_request.Settings);
         await Host.State.SetAsync(Id, PresetKey, JsonSerializer.Serialize(preset), cancellationToken).ConfigureAwait(false);
         return preset;
     }
@@ -286,7 +294,8 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         }
 
         // The video, with its picture, and its qualities, each with how big it is
-        var description = await _engine.DescribeAsync(_request.Reference, Playlist, cancellationToken).ConfigureAwait(false);
+        var connection = ExtraOptions.Parse(preset.With(_request.Settings).Options).Connection;
+        var description = await _engine.DescribeAsync(_request.Reference, Playlist, connection, cancellationToken).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await _engine.ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
         var question = new InteractionRequest(QuestionKey, "Choose a quality", new PluginView
         {
@@ -315,12 +324,19 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     private async Task<IReadOnlyList<SavedFile>> DownloadAsync(DownloadChoices choices, CancellationToken cancellationToken)
     {
         var arguments = choices.Arguments;
+        if (choices.Extra.LeftOut.Count > 0)
+        {
+            lock (_lock)
+            {
+                _snapshot = _snapshot with { Facts = [EngineFact.TextOf("leftOut", "Options left out", string.Join(", ", choices.Extra.LeftOut.Select(option => option.Option)))] };
+            }
+        }
         Directory.CreateDirectory(Folder);
         using var _ = _engine.Downloading(this);
         while (true)
         {
             var before = await SavedAsync(cancellationToken).ConfigureAwait(false);
-            var output = new YtDlpOutput(before.Count, choices.IsPart);
+            var output = new YtDlpOutput(before.Count(file => file.Last), choices.IsPart);
             using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             (long BytesPerSecond, int Connections) limits;
             lock (_lock)
@@ -330,7 +346,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             }
             // Saving goes on beside yt-dlp, which is at the next video meanwhile
             var files = Channel.CreateUnbounded<YtDlpFile>();
-            var saving = SaveEachAsync(files.Reader, choices.Preset.Name, output, before, run, cancellationToken);
+            var saving = SaveEachAsync(files.Reader, choices, output, before, run, cancellationToken);
             var taken = 0;
             try
             {
@@ -351,9 +367,10 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 await saving.ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 var saved = await SavedAsync(cancellationToken).ConfigureAwait(false);
-                if (exit != 0)
+                // It ends that way too once an option of the user's says it has enough, such as --max-downloads
+                if (exit != 0 && !(exit == EnoughExitCode && saved.Count > 0))
                 {
-                    throw Failure(output, exit, saved.Count);
+                    throw Failure(output, exit, saved.Count(file => file.Last));
                 }
                 return saved.Count > 0
                     ? saved
@@ -390,7 +407,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     {
         // What's saved is passed over, by yt-dlp's own archive of what it downloaded, made anew from what really was
         var archive = Path.Combine(Folder, ".saved");
-        await File.WriteAllLinesAsync(archive, before.Select(file => file.Id).OfType<string>().Distinct(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllLinesAsync(archive, before.Where(file => file.Last).Select(file => file.Id).OfType<string>().Distinct(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
         // With file names every system and storage takes
         List<string> arguments = [.. _engine.CommonArguments(Playlist), "--windows-filenames", .. choices, "--download-archive", archive];
         // A stream's pieces, several at once; a file in one piece is read over one connection whatever this says
@@ -400,39 +417,49 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             // yt-dlp limits each connection
             arguments.AddRange(["--limit-rate", Math.Max(1, limits.BytesPerSecond / limits.Connections).ToString(CultureInfo.InvariantCulture)]);
         }
-        arguments.AddRange(["--continue", "--no-mtime", "-P", Folder, "-o", "%(playlist_title,playlist_id|.)s/%(title).200B [%(id)s].%(ext)s"]);
+        arguments.AddRange(["--continue", "--no-mtime", "-P", Folder, "-o", "%(playlist_title,playlist_id|.)s/%(title).200B [%(id)s].%(ext)s",
+            // In a folder of the video's file name, where SaveEachAsync finds them
+            "-o", "chapter:%(playlist_title,playlist_id|.)s/%(title).200B [%(id)s]/%(section_number)03d %(section_title,section_number)s.%(ext)s"]);
         arguments.AddRange(YtDlpOutput.Arguments);
         arguments.AddRange(["--", _request.Reference.AbsoluteUri]);
         return arguments;
     }
 
     // Saves each file yt-dlp ends with, one after another, keeping each once it's there; one that can't be saved stops yt-dlp
-    private async Task SaveEachAsync(ChannelReader<YtDlpFile> files, string name, YtDlpOutput output, IReadOnlyList<SavedFile> before, CancellationTokenSource run, CancellationToken cancellationToken)
+    private async Task SaveEachAsync(ChannelReader<YtDlpFile> files, DownloadChoices choices, YtDlpOutput output, IReadOnlyList<SavedFile> before, CancellationTokenSource run, CancellationToken cancellationToken)
     {
         try
         {
             await foreach (var file in files.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
-                if (!File.Exists(file.Path))
+                // Only what's in the job's folder, whatever an option of the user's has yt-dlp say
+                if (!File.Exists(file.Path) || !Path.GetFullPath(file.Path).StartsWith(Path.GetFullPath(Folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 {
                     continue;
                 }
-                var length = new FileInfo(file.Path).Length;
-                var within = Path.GetRelativePath(Folder, file.Path).Replace('\\', '/');
-                if (VideoName.PathOf(name, file.Video.GetValueOrDefault, Path.GetExtension(file.Path)) is { } named)
+                var folder = Path.GetRelativePath(Folder, Path.GetDirectoryName(file.Path)!).Replace('\\', '/');
+                var name = VideoName.PathOf(choices.Preset.Name, file.Video.GetValueOrDefault, "") ?? Path.GetFileNameWithoutExtension(file.Path);
+                // In its playlist's folder all the same; the job's only video as the destination names it, where it does
+                var parts = PartsOf(file.Path, choices.KeepsSubtitles);
+                for (var i = 0; i < parts.Count; i++)
                 {
-                    // In its playlist's folder all the same
-                    within = within[..(within.LastIndexOf('/') + 1)] + named;
+                    var (path, ending) = parts[i];
+                    var within = (folder == "." ? "" : folder + "/") + name + ending;
+                    if ((await SavedAsync(CancellationToken.None).ConfigureAwait(false)).Any(known => known.Id == file.Id && known.Within == within && !known.Last))
+                    {
+                        // Before it was paused in the middle of a video's files
+                        continue;
+                    }
+                    var length = new FileInfo(path).Length;
+                    var (saved, location) = await SaveAsync(path, within, ending, only: !Playlist && !output.IsPlaylist, cancellationToken).ConfigureAwait(false);
+                    IReadOnlyList<SavedFile> all = [.. await SavedAsync(CancellationToken.None).ConfigureAwait(false), new SavedFile(file.Id, saved, location, within, length, i == parts.Count - 1)];
+                    lock (_lock)
+                    {
+                        _saved = all;
+                    }
+                    await Host.State.SetAsync(Id, SavedKey, JsonSerializer.Serialize(all), CancellationToken.None).ConfigureAwait(false);
+                    ReportProgress(output, before);
                 }
-                var (path, location) = await SaveAsync(file.Path, within, only: !Playlist && !output.IsPlaylist, cancellationToken).ConfigureAwait(false);
-                var saved = new SavedFile(file.Id, path, location, within.Contains('/') ? within : "", length);
-                IReadOnlyList<SavedFile> all = [.. await SavedAsync(CancellationToken.None).ConfigureAwait(false), saved];
-                lock (_lock)
-                {
-                    _saved = all;
-                }
-                await Host.State.SetAsync(Id, SavedKey, JsonSerializer.Serialize(all), CancellationToken.None).ConfigureAwait(false);
-                ReportProgress(output, before);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -444,6 +471,30 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             // Paused: what isn't saved yet is still in the job's folder, where yt-dlp finds it again
         }
+    }
+
+    // The files yt-dlp ended a video with, each with what its name has after the video's: what's kept beside it, such as
+    // ".info.json", then the video's own, or instead one for each of its chapters, in a folder of its name
+    private static List<(string Path, string Ending)> PartsOf(string file, bool withSubtitles)
+    {
+        var folder = Path.GetDirectoryName(file)!;
+        var name = Path.GetFileNameWithoutExtension(file);
+        List<(string, string)> parts =
+        [
+            .. Directory.EnumerateFiles(folder).Where(other => other != file && Path.GetFileName(other).StartsWith(name + ".", StringComparison.Ordinal)
+                    && !Unfinished.Contains(Path.GetExtension(other)) && (withSubtitles || !SubtitleFiles.Contains(Path.GetExtension(other))))
+                .Order(StringComparer.Ordinal).Select(other => (other, Path.GetFileName(other)[name.Length..]))
+        ];
+        var chapters = Path.Combine(folder, name);
+        if (Directory.Exists(chapters) && Directory.GetFiles(chapters).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } each)
+        {
+            parts.AddRange(each.Select(chapter => (chapter, "/" + Path.GetFileName(chapter))));
+        }
+        else
+        {
+            parts.Add((file, Path.GetExtension(file)));
+        }
+        return parts;
     }
 
     // What's saved so far, by this run and those before, also before a restart
@@ -480,7 +531,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             // What's saved, then what this run is at: a video by its title; of a playlist's each, the ones before the last
             // started downloaded, if not yet saved
             var saved = _saved ?? [];
-            var ids = saved.Select(file => file.Id).ToHashSet(StringComparer.Ordinal);
+            var ids = saved.Where(file => file.Last).Select(file => file.Id).ToHashSet(StringComparer.Ordinal);
             var videos = output.Videos;
             List<JobFile> files = [.. saved.Select(file => file.Shown)];
             files.AddRange(videos.Select((video, i) => (video, i)).Where(entry => entry.video.Id == null || !ids.Contains(entry.video.Id))
@@ -500,27 +551,30 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     }
 
     // Into a folder on disk, moved; into another location, copied through its storage; within the destination by its name,
-    // or as the destination names it when it's a file's name and the job's only file. Answers where it
-    // was saved, to delete it again, and where it is, to show.
-    private async Task<(string Saved, string Location)> SaveAsync(string file, string name, bool only, CancellationToken cancellationToken)
+    // or as the destination names it when it's a file's name and the job's only video, another of its files with that name
+    // and the ending of its own. Answers where it was saved, to delete it again, and where it is, to show.
+    private async Task<(string Saved, string Location)> SaveAsync(string file, string name, string ending, bool only, CancellationToken cancellationToken)
     {
         var destination = _request.Destination;
         var named = only && !destination.AbsoluteUri.EndsWith('/');
         if (Host.LocalPath(destination) is { } local)
         {
-            var target = named ? local : Path.Combine(local, name.Replace('/', Path.DirectorySeparatorChar));
+            var target = named ? Renamed(local) : Path.Combine(local, name.Replace('/', Path.DirectorySeparatorChar));
             var path = Move(file, target, _request.WriteMode);
             return (path, path);
         }
         if (Host.TryLocate(destination, out var storage, out var folder))
         {
-            var target = named ? folder : RelativePath.Combine(folder, name);
+            var target = named ? Renamed(folder) : RelativePath.Combine(folder, name);
             var result = await Transfer.From(FileSource.At(file)).To(storage.OpenWrite(target, _request.WriteMode, null))
                 .RunAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
             var path = result.TargetMetadata.GetValueOrDefault(StorageMetadata.Path) ?? target;
             return (path, result.Location ?? path);
         }
         throw new TransferException(_engine.CannotSaveTo(destination) ?? $"Can't save to {destination}", TransferErrorKind.Unsupported, side: TransferSide.Target);
+
+        // The video itself exactly as it's named, whatever it is
+        string Renamed(string whole) => ending == Path.GetExtension(file) ? whole : whole[..^Path.GetExtension(whole).Length] + ending;
     }
 
     // Moves the file, doing as the job says with one that's there: replacing it, failing, or taking the next free name
@@ -613,12 +667,13 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
 
     /// <summary>
     /// A file that's saved: the video it's of (<see cref="YtDlpFile.Id"/>), its path on disk or in its location's storage,
-    /// where that is, to show, its path within the job, empty for a video in no playlist, and its length.
+    /// where that is, to show, its path within the job, its length, and whether it's the last of its video's files, so the
+    /// video is done.
     /// </summary>
-    private sealed record SavedFile(string? Id, string Path, string Location, string Within, long Length)
+    private sealed record SavedFile(string? Id, string Path, string Location, string Within, long Length, bool Last = true)
     {
         [JsonIgnore]
-        public JobFile Shown => new(Within, System.IO.Path.GetFileName(Location.TrimEnd('/', '\\')), Length, Length, Done: true, Location);
+        public JobFile Shown => new(Within.Contains('/') ? Within : "", System.IO.Path.GetFileName(Location.TrimEnd('/', '\\')), Length, Length, Done: true, Location);
     }
 
     // Some of a playlist's videos couldn't be had; the others are saved
