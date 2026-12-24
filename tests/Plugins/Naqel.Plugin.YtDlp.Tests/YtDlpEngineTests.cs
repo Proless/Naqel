@@ -597,6 +597,38 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.False(File.Exists(saved));
     }
 
+    [Theory]
+    [InlineData("downloads")]
+    [InlineData("cloud")]
+    public async Task Files_the_user_moved_are_shown_and_deleted_where_they_are_also_after_a_restart(string location)
+    {
+        var folder = location == "cloud" ? CloudFolder : DownloadsFolder;
+        const string Name = "A clip [abc123].mp4";
+        async Task MoveAsync(JobManager manager, string from, string to) => await manager.MoveFilesAsync(new ItemMove(location, from, to), deleting: false, () =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, to))!);
+            Directory.Move(Path.Combine(folder, from), Path.Combine(folder, to));
+            return Task.FromResult((true, to));
+        }, Token);
+        string id;
+        await using (var manager = await ManagerAsync())
+        {
+            id = (await manager.AddAsync(Clip, new Uri($"location://{location}/new/"), cancellationToken: Token)).Id;
+            await UntilAsync(manager, id, JobState.Completed);
+            await MoveAsync(manager, "new", "films/2026");
+            Assert.Equal(new Uri($"location://{location}/films/2026/"), manager.Find(id)!.Destination);
+            Assert.Equal(Path.Combine(folder, "films", "2026", Name), manager.Find(id)!.Progress.Files[0].Location);
+        }
+
+        await using (var manager = await ManagerAsync())
+        {
+            await MoveAsync(manager, "films/2026/" + Name, "kept.mp4");
+            Assert.Equal(Path.Combine(folder, "kept.mp4"), manager.Find(id)!.Progress.Files[0].Location);
+            await manager.RemoveAsync(id, deleteData: true, Token);
+        }
+        Assert.Empty(Directory.GetFiles(folder, "*", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public async Task What_a_transfer_chooses_of_a_video_is_what_yt_dlp_is_told()
     {

@@ -570,3 +570,28 @@ Naqel.Plugins.JobContent.Files.get -> System.Collections.Generic.IReadOnlyList<N
 Naqel.Plugins.JobContent.Files.init -> void
 Naqel.Plugins.JobContent.Values.init -> void
 Naqel.Plugins.JobContent.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Storage.IStorageFolders
+Naqel.Storage.IStorageFolders.CreateFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
+Naqel.Plugins.ItemMove.From.get -> string!
+Naqel.Plugins.ItemMove.From.init -> void
+Naqel.Plugins.ItemMove.To.get -> string!
+Naqel.Plugins.ItemMove.To.init -> void
+Naqel.Plugins.ItemMove.Location.get -> string!
+Naqel.Plugins.ItemMove.Location.init -> void
+Naqel.Plugins.ItemMove
+override Naqel.Plugins.ItemMove.ToString() -> string!
+static Naqel.Plugins.ItemMove.operator !=(Naqel.Plugins.ItemMove? left, Naqel.Plugins.ItemMove? right) -> bool
+static Naqel.Plugins.ItemMove.operator ==(Naqel.Plugins.ItemMove? left, Naqel.Plugins.ItemMove? right) -> bool
+override Naqel.Plugins.ItemMove.GetHashCode() -> int
+override Naqel.Plugins.ItemMove.Equals(object? obj) -> bool
+Naqel.Plugins.ItemMove.Equals(Naqel.Plugins.ItemMove? other) -> bool
+Naqel.Plugins.ItemMove.<Clone>$() -> Naqel.Plugins.ItemMove!
+Naqel.Plugins.ItemMove.Deconstruct(out string! Location, out string! From, out string! To) -> void
+Naqel.Plugins.ItemMove.ItemMove(string! Location, string! From, string! To) -> void
+Naqel.Plugins.ItemMove.Of(string! path) -> string!
+Naqel.Plugins.ItemMove.Moves(string! path) -> bool
+Naqel.Plugins.ItemMove.Of(System.Uri! reference) -> System.Uri!
+Naqel.Plugins.ItemMove.PathOf(System.Uri! reference) -> string?
+Naqel.Plugins.ITransferEngine.FilesOfAsync(Naqel.Plugins.JobRequest! request, string! engineJobId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+Naqel.Plugins.ItemMove.Shown(string? shown, string! path) -> string?
+Naqel.Plugins.ITransferEngine.FilesMovedAsync(Naqel.Plugins.JobRequest! request, string! engineJobId, Naqel.Plugins.ItemMove! move, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

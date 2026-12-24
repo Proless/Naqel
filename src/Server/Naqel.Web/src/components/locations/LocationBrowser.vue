@@ -6,6 +6,7 @@ import type { PickedItem } from '../../lib/files'
 import { bytes } from '../../lib/format'
 import type { LocationItem } from '../../lib/locations'
 import { useLocations } from '../../stores/locations'
+import FolderTrail from './FolderTrail.vue'
 
 // What's in a storage location, a folder at a time, to pick files and folders from: a folder's name opens it, its
 // box picks it whole, and the path above goes back up. With foldersOnly, it's for finding a folder: only folders show,
@@ -38,22 +39,11 @@ async function look(): Promise<void> {
 }
 watch(() => props.location, () => (path.value = ''))
 watch([() => props.location, path], () => void look(), { immediate: true })
-
-const trail = (folder: string) => {
-  const parts = folder ? folder.split('/') : []
-  return [{ label: props.location, path: '' }, ...parts.map((part, i) => ({ label: part, path: parts.slice(0, i + 1).join('/') }))]
-}
 </script>
 
 <template>
   <div class="browser" data-testid="location-browser">
-    <nav class="browser__trail" :aria-label="t('locations.browser.folder')">
-      <template v-for="(step, i) in trail(path)" :key="step.path">
-        <span v-if="i > 0" aria-hidden="true" class="browser__separator">/</span>
-        <AppButton kind="link" v-if="i < trail(path).length - 1" size="xs" class="p-0" @click="path = step.path">{{ step.label }}</AppButton>
-        <span v-else class="browser__here" aria-current="location">{{ step.label }}</span>
-      </template>
-    </nav>
+    <FolderTrail :location="location" :path="path" class="browser__trail" @open="(folder: string) => (path = folder)" />
     <p v-if="problem" class="browser__problem" role="alert">{{ problem }}</p>
     <p v-else-if="isNew" class="browser__empty">{{ t('locations.browser.newFolder') }}</p>
     <div v-else-if="items === null" class="browser__rows" aria-busy="true">
@@ -84,20 +74,9 @@ const trail = (folder: string) => {
   overflow: hidden;
 }
 .browser__trail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border-bottom: var(--line-thin) solid var(--color-border);
   background: var(--color-surface-page);
-  font-size: var(--text-xs);
-}
-.browser__separator {
-  color: var(--color-text-muted);
-}
-.browser__here {
-  font-weight: var(--weight-semibold);
 }
 .browser__rows {
   max-height: var(--picker-height);

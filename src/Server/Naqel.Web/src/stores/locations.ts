@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import type { LocationInfo, LocationItem, LocationSpace, LocationTest, StorageKindInfo } from '../lib/locations'
+import type { LocationInfo, LocationItem, LocationSpace, LocationTest, StorageKindInfo, TrashedItem } from '../lib/locations'
 import { translatePlugin } from '../i18n/plugins'
 
 export type { LocationInfo } from '../lib/locations'
@@ -68,6 +68,31 @@ export const useLocations = defineStore('locations', () => {
     /** What's in a folder of a location, folders first; its root for an empty path. */
     async browse(name: string, path: string): Promise<LocationItem[]> {
       return dataOf(await api.GET('/api/v1/locations/{name}/items', { params: { path: { name }, query: { path } } }))
+    },
+    async createFolder(name: string, path: string): Promise<LocationItem> {
+      return dataOf(await api.POST('/api/v1/locations/{name}/folders', { params: { path: { name } }, body: { path } }))
+    },
+    /** Moves or renames a file or folder within a location; the transfers that saved it keep up. */
+    async move(name: string, path: string, to: string): Promise<LocationItem> {
+      return dataOf(await api.POST('/api/v1/locations/{name}/items/move', { params: { path: { name } }, body: { path, to } }))
+    },
+    /** Deletes a file or folder, into the location's trash. */
+    async trash(name: string, path: string): Promise<TrashedItem> {
+      return dataOf(await api.POST('/api/v1/locations/{name}/items/trash', { params: { path: { name } }, body: { path } }))
+    },
+    async listTrash(name: string): Promise<TrashedItem[]> {
+      return dataOf(await api.GET('/api/v1/locations/{name}/trash', { params: { path: { name } } }))
+    },
+    /** Moves something in the trash back to where it was. */
+    async restore(name: string, trashedId: string): Promise<LocationItem> {
+      return dataOf(await api.POST('/api/v1/locations/{name}/trash/{trashedId}/restore', { params: { path: { name, trashedId } } }))
+    },
+    /** Deletes something in the trash for good. */
+    async deleteTrashed(name: string, trashedId: string): Promise<void> {
+      await api.DELETE('/api/v1/locations/{name}/trash/{trashedId}', { params: { path: { name, trashedId } } })
+    },
+    async emptyTrash(name: string): Promise<void> {
+      await api.DELETE('/api/v1/locations/{name}/trash', { params: { path: { name } } })
     },
   }
 })

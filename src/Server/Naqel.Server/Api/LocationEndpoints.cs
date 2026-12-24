@@ -48,5 +48,33 @@ internal static class LocationEndpoints
         locations.MapGet("/{name}/items", (string name, INaqel naqel, CancellationToken cancellationToken, string path = "") =>
             naqel.Locations.BrowseAsync(name, path, cancellationToken))
             .WithName("BrowseLocation").WithSummary("What's in a folder of a location, folders first, then files, each by name; the root unless a path is given.");
+
+        locations.MapPost("/{name}/folders", (string name, CreateFolderRequest request, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.CreateFolderAsync(name, request.Path, cancellationToken))
+            .WithName("CreateLocationFolder").WithSummary("Makes an empty folder in a location, with the folders on the way.");
+
+        locations.MapPost("/{name}/items/move", (string name, MoveItemRequest request, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.MoveAsync(name, request, cancellationToken))
+            .WithName("MoveLocationItem").WithSummary("Moves or renames a file or folder within a location; completed transfers still find their files, and one that isn't completed has it refused.");
+
+        locations.MapPost("/{name}/items/trash", (string name, TrashItemRequest request, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.TrashAsync(name, request.Path, cancellationToken))
+            .WithName("TrashLocationItem").WithSummary("Deletes a file or folder of a location by moving it to the location's trash.");
+
+        locations.MapGet("/{name}/trash", (string name, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.ListTrashAsync(name, cancellationToken))
+            .WithName("ListLocationTrash").WithSummary("What's in a location's trash, the latest first.");
+
+        locations.MapPost("/{name}/trash/{trashedId}/restore", (string name, string trashedId, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.RestoreAsync(name, trashedId, cancellationToken))
+            .WithName("RestoreLocationItem").WithSummary("Moves something in a location's trash back to where it was.");
+
+        locations.MapDelete("/{name}/trash/{trashedId}", (string name, string trashedId, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Locations.DeleteTrashedAsync(name, trashedId, cancellationToken)))
+            .WithName("DeleteTrashedItem").WithSummary("Deletes something in a location's trash for good.");
+
+        locations.MapDelete("/{name}/trash", (string name, INaqel naqel, CancellationToken cancellationToken) =>
+            Endpoints.Done(naqel.Locations.EmptyTrashAsync(name, cancellationToken)))
+            .WithName("EmptyLocationTrash").WithSummary("Deletes everything in a location's trash for good.");
     }
 }

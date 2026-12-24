@@ -280,6 +280,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations/{name}/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes an empty folder in a location, with the folders on the way. */
+        post: operations["CreateLocationFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/items/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moves or renames a file or folder within a location; completed transfers still find their files, and one that isn't completed has it refused. */
+        post: operations["MoveLocationItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/items/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deletes a file or folder of a location by moving it to the location's trash. */
+        post: operations["TrashLocationItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What's in a location's trash, the latest first. */
+        get: operations["ListLocationTrash"];
+        put?: never;
+        post?: never;
+        /** Deletes everything in a location's trash for good. */
+        delete: operations["EmptyLocationTrash"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/trash/{trashedId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moves something in a location's trash back to where it was. */
+        post: operations["RestoreLocationItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/{name}/trash/{trashedId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes something in a location's trash for good. */
+        delete: operations["DeleteTrashedItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interactions": {
         parameters: {
             query?: never;
@@ -879,6 +982,11 @@ export interface components {
          * @enum {unknown}
          */
         ColorScheme: "System" | "Light" | "Dark";
+        /** @description A folder to make in a location. */
+        CreateFolderRequest: {
+            /** @description The folder, such as `films/2026` */
+            path: string;
+        };
         /** @description A new API key. */
         CreateKeyRequest: {
             /** @description What it's for, such as the app that uses it */
@@ -1293,6 +1401,12 @@ export interface components {
             available?: boolean;
             /** @description Why it isn't available, or `null`. */
             problem?: null | string;
+            /** @description Whether what's in it can be moved and renamed, as its storage can. */
+            canMove?: boolean;
+            /** @description Whether what's in it can be deleted, to its trash first. */
+            canTrash?: boolean;
+            /** @description Whether an empty folder can be made in it. */
+            canCreateFolders?: boolean;
         };
         /** @description A folder or file in a storage location. */
         LocationItem: {
@@ -1335,6 +1449,13 @@ export interface components {
         LocationTest: {
             /** @description Whether a file was written there and deleted again; not where its storage can't delete */
             written: boolean;
+        };
+        /** @description A file or folder to move or rename within its location. */
+        MoveItemRequest: {
+            /** @description Where it is, such as `films/new` */
+            path: string;
+            /** @description Where it goes, its name with it, such as `films/2026` */
+            to: string;
         };
         /** @description Which Naqel this is. */
         NaqelInfo: {
@@ -1855,6 +1976,32 @@ export interface components {
          * @enum {unknown}
          */
         TransferErrorKind: "Unknown" | "NotFound" | "AccessDenied" | "Network" | "Timeout" | "Protocol" | "SourceChanged" | "Integrity" | "InsufficientStorage" | "AlreadyExists" | "Unsupported" | "Unauthorized" | "RateLimited" | "QuotaExceeded" | "Expired";
+        /** @description A file or folder in a location's trash. */
+        TrashedItem: {
+            /** @description What it's restored or deleted for good by */
+            id: string;
+            /** @description Its name */
+            name: string;
+            /** @description Where it was in the location */
+            path: string;
+            /** @description Whether it's a folder */
+            isFolder: boolean;
+            /**
+             * Format: date-time
+             * @description When it was deleted
+             */
+            deleted: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes, for a file whose size is known.
+             */
+            size?: null | number;
+        };
+        /** @description A file or folder of a location to delete. */
+        TrashItemRequest: {
+            /** @description Where it is, such as `films/old.mkv` */
+            path: string;
+        };
         /**
          * @description The settings the UI shows itself in, from Naqel's settings: anyone who reaches the server sees them, so its sign-in
          *     page looks and speaks as the UI does.
@@ -2499,6 +2646,170 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LocationItem"][];
                 };
+            };
+        };
+    };
+    CreateLocationFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationItem"];
+                };
+            };
+        };
+    };
+    MoveLocationItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationItem"];
+                };
+            };
+        };
+    };
+    TrashLocationItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashedItem"];
+                };
+            };
+        };
+    };
+    ListLocationTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashedItem"][];
+                };
+            };
+        };
+    };
+    EmptyLocationTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RestoreLocationItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                trashedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationItem"];
+                };
+            };
+        };
+    };
+    DeleteTrashedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                trashedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -64,6 +64,20 @@ internal static class TorrentFiles
         return chosen.Count > 0 ? chosen : throw new ArgumentException("No file of the torrent is chosen");
     }
 
+    /// <summary>The places of the files a job chose, or <c>null</c> for all, as where none of those it chose is there.</summary>
+    public static IReadOnlySet<int>? ChosenOrAll(IReadOnlyDictionary<string, string> settings, int count)
+    {
+        try
+        {
+            // A magnet link's files weren't known when it was added, so a place may be none of them
+            return ChosenOf(settings, count: null) is { } chosen && chosen.Any(place => place < count) ? chosen : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
     // The files as a tree of their folders, folders first and each by name; a file is chosen as its place, and a folder
     // has an id of its own, which is never chosen
     private static List<ViewItem> TreeOf(IList<ITorrentFile> files)

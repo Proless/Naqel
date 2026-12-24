@@ -30,7 +30,7 @@ namespace Naqel.WebDav;
 /// someone else meanwhile can still be replaced.</item>
 /// </list>
 /// </remarks>
-public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageSpace
+public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageSpace
 {
     private static readonly XNamespace Dav = "DAV:";
     private static readonly HttpMethod PropFind = new("PROPFIND");
@@ -218,6 +218,19 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     /// <inheritdoc />
     public Task<StorageItem> CopyAsync(StorageItem file, string path, CancellationToken cancellationToken) =>
         MoveOrCopyAsync(Copy, file, path, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<StorageItem> CreateFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        var folder = SafePath(path);
+        if (folder.Length == 0 || await GetAsync(folder, cancellationToken).ConfigureAwait(false) != null)
+        {
+            throw new TransferException($"There's something at '{folder}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
+        }
+        await MakeFoldersAsync(folder, cancellationToken).ConfigureAwait(false);
+        return await GetAsync(folder, cancellationToken).ConfigureAwait(false)
+            ?? throw new TransferException($"The server said it made '{folder}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target);
+    }
 
     private async Task<StorageItem> MoveOrCopyAsync(HttpMethod method, StorageItem item, string path, CancellationToken cancellationToken)
     {

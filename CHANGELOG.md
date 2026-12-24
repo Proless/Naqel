@@ -18,6 +18,8 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 - `SettingDefinition.Multiline`, for text or a secret of several lines, such as a private key, which the UIs give a field of several lines.
 - `JobRequest.WriteMode` and `JobInfo.WriteMode`: what a job's writes do with a file that's there already, keep both unless it says otherwise, so an engine that writes files itself can do as the job says.
 - `IEngineHost.PlaceAsync`: an engine asks where a job's content goes once it knows what the job holds (`JobContent`: its `ContentFile`s, and values such as a video's `channel`) and before it saves any of it, as the user can have rules for that; an engine that doesn't ask saves where the job was added to go.
+- `ITransferEngine.FilesOfAsync` and `FilesMovedAsync`: an engine says which files a job has in the location it saves to, and finds them where the user moved them (`ItemMove`), such as to delete them with the job. Without them, an engine's jobs lose track of files moved in Naqel's file manager.
+- `IStorageFolders`: a storage that can make an empty folder (`CreateFolderAsync`).
 - `PathPattern`: a path with names in braces for what's known of a thing, such as `films/{channel}`, each part made one name every system takes, whatever is put in (`Fill`, `FillSegment`, `NamesIn`, and `SafeName` for a single name).
 - `StorageMetadata.Path`: the key under which a storage's write says the path it wrote, in its session's metadata, which differs from the one asked for when it kept both files or had to change a name; `IStorage.OpenWrite` asks for it.
 - `IPluginRegistry.AddStorageKind` with `prepare`: a kind of storage makes a location's settings ready before it's added or changed, such as with an SFTP server's host key learned on first use, or refuses them, saying why.
@@ -50,6 +52,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 
 ### Naqel.Core
 
+- `FileStorage` makes empty folders (`IStorageFolders`).
 - `RetryPolicy.MaxRequestedDelay`: the longest delay the other side may ask for before a transfer fails at once instead of waiting, for a caller that waits by itself, such as a queue. None by default, as before.
 - `FileStorage` says how much room is free on the disk its folder is on, or would be on once it's made (`IStorageSpace`).
 - `StorageResolveOptions`: what a write does with a file that's there for one resolution, instead of `StorageTargetResolver.Mode`, passed with `ResolveContext.With`, as `FileResolveOptions` does for `FileTargetResolver`.

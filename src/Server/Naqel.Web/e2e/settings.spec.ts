@@ -283,13 +283,13 @@ test.describe("a password from the server's configuration", () => {
 test.describe('on a phone, in dark', () => {
   test.use({ baseURL: servers.open, viewport: { width: 375, height: 812 }, colorScheme: 'dark' })
 
-  for (const section of ['locations', 'plugins', 'accounts', 'access', 'settings', 'settings/plugins', 'about']) {
+  for (const section of ['locations', 'locations/downloads', 'plugins', 'accounts', 'access', 'settings', 'settings/plugins', 'about']) {
     test(`${section} fits without scrolling sideways`, async ({ page }) => {
       await page.goto(`/${section}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
       await settled(page)
-      await page.screenshot({ path: `${screenshots}/phone-${section.replace('/', '-')}-dark.png`, fullPage: true })
+      await page.screenshot({ path: `${screenshots}/phone-${section.replace(/[/?]/g, '-')}-dark.png`, fullPage: true })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
     })
   }
@@ -318,7 +318,7 @@ for (const [language, locale, dir] of [['arabic', 'ar-EG', 'rtl'], ['german', 'd
     test.describe(`on a phone, in ${language}, in ${design}`, () => {
       test.use({ baseURL: servers.open, locale, viewport: { width: 375, height: 812 } })
 
-      for (const section of ['transfers', 'locations', 'plugins', 'accounts', 'access', 'settings', 'settings/plugins', 'about']) {
+      for (const section of ['transfers', 'locations', 'locations/downloads', 'locations/downloads?trash', 'plugins', 'accounts', 'access', 'settings', 'settings/plugins', 'about']) {
         test(`${section} fits without scrolling sideways`, async ({ page }) => {
           await showIn(page, design)
           await page.goto(`/${section}`)
@@ -326,7 +326,7 @@ for (const [language, locale, dir] of [['arabic', 'ar-EG', 'rtl'], ['german', 'd
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
           await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
           await settled(page)
-          await page.screenshot({ path: `${screenshots}/${language}-${design}-phone-${section.replace('/', '-')}.png`, fullPage: true })
+          await page.screenshot({ path: `${screenshots}/${language}-${design}-phone-${section.replace(/[/?]/g, '-')}.png`, fullPage: true })
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
         })
       }

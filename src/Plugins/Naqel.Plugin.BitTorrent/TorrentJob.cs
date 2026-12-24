@@ -123,20 +123,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
             return;
         }
         _filesChosen = true;
-        // A magnet link's files weren't known when it was added, so a place may be none of them
-        IReadOnlySet<int>? chosen;
-        try
-        {
-            chosen = TorrentFiles.ChosenOf(_request.Settings, count: null);
-        }
-        catch (ArgumentException)
-        {
-            chosen = null;
-        }
-        if (chosen?.Any(place => place < Manager.Files.Count) != true)
-        {
-            chosen = null;
-        }
+        var chosen = TorrentFiles.ChosenOrAll(_request.Settings, Manager.Files.Count);
         await PlaceAsync(chosen).ConfigureAwait(false);
         if (chosen == null)
         {
@@ -182,6 +169,23 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         }
     }
 
+    /// <summary>
+    /// Goes on with its files where the user moved them, their full paths in the torrent's order. MonoTorrent takes a file
+    /// that isn't where it was as moved, and moves only those of a torrent that's stopped, as the manager stopped it.
+    /// </summary>
+    public async Task MovedAsync(Uri destination, IReadOnlyList<string> files)
+    {
+        await StopTorrentAsync().ConfigureAwait(false);
+        for (var i = 0; i < Manager.Files.Count; i++)
+        {
+            if (Manager.Files[i].FullPath != files[i])
+            {
+                await Manager.MoveFileAsync(Manager.Files[i], files[i]).ConfigureAwait(false);
+            }
+        }
+        _request = _request with { Destination = destination };
+    }
+
     // The torrent's own folder where it was, which MonoTorrent leaves with its folders when it moves the files out of it
     private void DeleteEmptyFolders(string folder)
     {
@@ -216,9 +220,23 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         await _control.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (Manager.State is not (TorrentState.Stopped or TorrentState.Error))
+            // MonoTorrent fails to wait for a torrent to stop that's still starting, such as one paused right after it was
+            // resumed, so it's let start first, and asked again where that wasn't seen in time
+            for (var tries = 0; Manager.State is not (TorrentState.Stopped or TorrentState.Error); tries++)
             {
-                await Manager.StopAsync().ConfigureAwait(false);
+                for (var waits = 0; Manager.State == TorrentState.Starting && waits < 100; waits++)
+                {
+                    await Task.Delay(20).ConfigureAwait(false);
+                }
+                try
+                {
+                    await Manager.StopAsync().ConfigureAwait(false);
+                    break;
+                }
+                catch (ObjectDisposedException) when (tries < 5)
+                {
+                    await Task.Delay(50).ConfigureAwait(false);
+                }
             }
         }
         finally

@@ -7,6 +7,7 @@ import { bytes } from './format'
 export type LocationInfo = Complete<components['schemas']['LocationInfo']>
 export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
 export type LocationItem = Complete<components['schemas']['LocationItem']>
+export type TrashedItem = Complete<components['schemas']['TrashedItem']>
 export type LocationTest = Complete<components['schemas']['LocationTest']>
 export type LocationSpace = components['schemas']['LocationSpace']
 

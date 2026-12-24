@@ -80,6 +80,10 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | default location | Where downloads go when nothing says. | default destination, default folder | `DefaultDestination` | الموقع الافتراضي | Standardspeicherort | |
 | rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New*, *By your rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
 | file type | What a file is, by its name: a video, music, a picture, a document, an archive, a program, or another. | kind, category, format | `FileType` | نوع الملف | Dateityp | *Type* alone is a transfer's. |
+| Files (of a location) | A location's page, with what's in it, to rename, move and delete. | file manager, browser, explorer | `LocationFilesView` | الملفات | Dateien | |
+| trash | Where what's deleted in a location waits, in the location, until it's restored or *deleted permanently*. | recycle bin, bin, wastebasket | `TrashedItem`, `.naqel-trash` | سلة المهملات | Papierkorb | |
+| restore | Put something in the trash back where it was. | recover, undelete | `RestoreAsync` | استعادة | Wiederherstellen | *Undo* is only right after deleting. |
+| move | Put a file or folder into another folder of its location. | transfer | `MoveAsync` | نقل | Verschieben | Within a location; to another is a *copy*. |
 | kind of storage | What a location is: a folder, or a service such as a cloud drive. | storage type, provider | `StorageKind` | نوع التخزين | Speicherart | |
 | folder | A folder on a disk, or in a location. | directory | `FileStorage` | مجلد | Ordner | |
 | file | One file. | document, item | | ملف | Datei | |

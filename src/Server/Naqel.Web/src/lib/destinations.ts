@@ -42,11 +42,11 @@ const folderFrom = (parts: string[]) =>
     .filter((part) => part !== '' && part !== '.' && part !== '..')
     .join('/')
 
-/** The folders of a location transfers were saved to, the latest first, each once. */
+/** The folders of a location transfers were saved to, the latest first, each once; not one that's in its trash since. */
 export function recentFolders(jobs: readonly Pick<JobInfo, 'destination' | 'added'>[], name: string, most = 5): string[] {
   const places = [...jobs]
     .sort((a, b) => Date.parse(b.added) - Date.parse(a.added))
     .map((job) => placeOf(job.destination))
-    .filter((place) => place !== null && place.name === name && place.folder !== '')
+    .filter((place) => place !== null && place.name === name && place.folder !== '' && place.folder.split('/')[0] !== '.naqel-trash')
   return [...new Set(places.map((place) => place!.folder))].slice(0, most)
 }

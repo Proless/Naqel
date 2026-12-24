@@ -833,7 +833,17 @@
       "readFailed": "Der Ort konnte nicht gelesen werden: {reason}",
       "writeFailed": "Der Ort kann gelesen, aber nicht beschrieben werden: {reason}",
       "testTimedOut": "Der Ort hat nicht innerhalb von {seconds} Sekunden geantwortet",
-      "spaceFailed": "Der Ort konnte nicht gefragt werden, wie viel Platz er hat: {reason}"
+      "spaceFailed": "Der Ort konnte nicht gefragt werden, wie viel Platz er hat: {reason}",
+      "cantMove": "Dateien am Speicherort {name} können nicht verschoben oder umbenannt werden",
+      "cantDelete": "Dateien am Speicherort {name} können nicht gelöscht werden",
+      "cantCreateFolders": "Am Speicherort {name} kann es keine leeren Ordner geben",
+      "nothingThere": "{path} gibt es am Speicherort {name} nicht",
+      "somethingThere": "Unter {path} gibt es schon etwas",
+      "intoItself": "{path} kann nicht in sich selbst verschoben werden",
+      "notInTrash": "Es ist nicht mehr im Papierkorb",
+      "failed": "Am Speicherort ist das fehlgeschlagen: {reason}",
+      "inUse": "{name} wird von {count, plural, one {einer Übertragung} other {# Übertragungen}} verwendet, die noch nicht abgeschlossen sind ({transfers}). Warten Sie, bis sie fertig sind, oder entfernen Sie sie, und versuchen Sie es dann erneut.",
+      "shared": "{name} wird noch geteilt ({transfers}). Pausieren oder entfernen Sie zuerst die Übertragung und versuchen Sie es dann erneut."
     },
     "plugins": {
       "notLoaded": "Plugin {id} ist nicht geladen",
@@ -939,5 +949,41 @@
         "text": "Nach dem Hinzufügen werden alle heruntergeladen."
       }
     }
+  },
+  "files": {
+    "open": "Dateien",
+    "openOne": "Dateien in {name}",
+    "in": "Dateien in {path}",
+    "name": "Name",
+    "notAName": "Ein Name darf weder / noch \\ enthalten.",
+    "create": "Ordner erstellen",
+    "refresh": "Aktualisieren",
+    "select": "{name} auswählen",
+    "selectAll": "Alles hier auswählen",
+    "selected": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+    "rename": "Umbenennen",
+    "renameTitle": "{name} umbenennen",
+    "move": "Verschieben…",
+    "delete": "Löschen",
+    "undo": "Rückgängig",
+    "failed": "{name} wurde nicht geändert",
+    "moved": "{count, plural, one {{name} verschoben} other {# Dateien und Ordner verschoben}}",
+    "trashed": "{count, plural, one {{name} in den Papierkorb verschoben} other {# Dateien und Ordner in den Papierkorb verschoben}}",
+    "empty": "Dieser Ordner ist leer",
+    "emptyDescription": "Übertragungen, die in diesem Ordner gespeichert werden, erscheinen hier.",
+    "trash": "Papierkorb",
+    "backToFiles": "Zurück zu den Dateien",
+    "trashEmpty": "Der Papierkorb ist leer",
+    "trashEmptyDescription": "Was Sie an diesem Speicherort löschen, wartet hier, bis Sie es endgültig löschen. So lange belegt es dort weiter Platz.",
+    "deleted": "Gelöscht {when}",
+    "restore": "Wiederherstellen",
+    "restoreOne": "{name} wiederherstellen",
+    "restored": "{path} wiederhergestellt",
+    "end": "Endgültig löschen",
+    "endOne": "{name} endgültig löschen",
+    "endTitle": "{name} endgültig löschen?",
+    "endDescription": "Das kann nicht rückgängig gemacht werden.",
+    "emptyTrash": "Papierkorb leeren",
+    "emptyTrashTitle": "Papierkorb leeren?"
   }
 }

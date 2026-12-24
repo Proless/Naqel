@@ -22,7 +22,7 @@ namespace Naqel.Files;
 /// <item>Written names are made safe for every OS, as <see cref="FileTarget.InDirectory"/> does.</item>
 /// </list>
 /// </remarks>
-public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageSpace
+public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageSpace
 {
     private static readonly bool IgnoresCase = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
@@ -205,6 +205,25 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
             throw error;
         }
         return Task.FromResult(Find(RelativePath.Split(moved))!);
+    }
+
+    /// <inheritdoc />
+    public Task<StorageItem> CreateFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        var full = WritePath(path);
+        if (File.Exists(full) || Directory.Exists(full))
+        {
+            throw new TransferException($"Something is at '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
+        }
+        try
+        {
+            Directory.CreateDirectory(full);
+        }
+        catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
+        {
+            throw error;
+        }
+        return Task.FromResult(Find(RelativePath.Split(PathOf(full)))!);
     }
 
     /// <inheritdoc />

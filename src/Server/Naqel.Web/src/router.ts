@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import TransfersView from './views/TransfersView.vue'
 import SignInView from './views/SignInView.vue'
 import LocationsView from './views/LocationsView.vue'
+import LocationFilesView from './views/LocationFilesView.vue'
 import PluginsView from './views/PluginsView.vue'
 import AccountsView from './views/AccountsView.vue'
 import AccessView from './views/AccessView.vue'
@@ -20,6 +21,8 @@ export const routes: RouteRecordRaw[] = [
   // A plugin's page, such as yt-dlp's search, titled as the plugin calls it
   { path: '/pages/:pluginId/:page', name: 'plugin-page', component: PluginPageView, meta: { group: 'nav.main' } },
   { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'nav.locations', group: 'nav.management' } },
+  // What's in a location, its folder as ?path=, or its trash, ?trash
+  { path: '/locations/:name', name: 'location-files', component: LocationFilesView, meta: { title: 'nav.locations', group: 'nav.management' } },
   { path: '/plugins', name: 'plugins', component: PluginsView, meta: { title: 'nav.plugins', group: 'nav.management' } },
   { path: '/accounts', name: 'accounts', component: AccountsView, meta: { title: 'nav.accounts', group: 'nav.management' } },
   // The desktop app's own API, for its window only, has no password or keys

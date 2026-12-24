@@ -93,6 +93,24 @@ public sealed class FakeEngine(string name = "fake", string scheme = "fake") : I
         return Task.FromResult<IEngineJob?>(job);
     }
 
+    /// <summary>A job's files in its location, by the job's id.</summary>
+    public Dictionary<string, string[]> Files { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>What it was told was moved, by the job's id.</summary>
+    public List<(string JobId, ItemMove Move)> Moved { get; } = [];
+
+    /// <summary>Makes FilesMovedAsync fail for this job, if set.</summary>
+    public string? CantFollow { get; set; }
+
+    public Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>(Files.GetValueOrDefault(request.JobId) ?? []);
+
+    public Task FilesMovedAsync(JobRequest request, string engineJobId, ItemMove move, CancellationToken cancellationToken)
+    {
+        Moved.Add((request.JobId, move));
+        return request.JobId == CantFollow ? throw new InvalidOperationException("It can't follow") : Task.CompletedTask;
+    }
+
     public Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken)
     {
         Limits = limits;

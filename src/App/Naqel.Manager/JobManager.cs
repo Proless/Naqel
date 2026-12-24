@@ -49,6 +49,8 @@ public sealed class JobManager : IAsyncDisposable
     private List<IJobObserver>? _initialObservers;
     private readonly IJobStore _store;
     private readonly SemaphoreSlim _lock = new(1, 1);
+    // The user's moves of files take turns
+    private readonly SemaphoreSlim _moves = new(1, 1);
     private readonly List<ManagedJob> _jobs = [];
     private readonly Channel<ManagerMessage> _reports = Channel.CreateUnbounded<ManagerMessage>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Interactions _interactions;
@@ -906,6 +908,142 @@ public sealed class JobManager : IAsyncDisposable
         if (job.Info.Data.ContainsKey(JobData.ByRules))
         {
             _byRules[job.Info.Id] = job;
+        }
+    }
+
+    /// <summary>
+    /// Moves or renames something in a location with <paramref name="move"/>, keeping the jobs in step: completed ones find
+    /// their files where they are now, and one that shares them, such as a torrent, stops for the move and goes on after.
+    /// </summary>
+    /// <typeparam name="T">What moving it answers</typeparam>
+    /// <param name="planned">What's to be moved, and where to</param>
+    /// <param name="deleting">Whether it's to be deleted there, which it can't be while a job shares it</param>
+    /// <param name="move">Moves it in its storage, and says where it is then, which may differ from what was planned</param>
+    /// <param name="cancellationToken">Stops waiting for the move before</param>
+    /// <exception cref="FilesInUseException">A job that isn't completed reads or saves it, or one shares it that's to be
+    /// deleted; nothing was moved</exception>
+    public async Task<T> MoveFilesAsync<T>(ItemMove planned, bool deleting, Func<Task<(T Result, string Path)>> move, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(planned);
+        ArgumentNullException.ThrowIfNull(move);
+        // One after another, but the storage's part, which may take a while, holds up nothing else
+        await _moves.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var affected = new List<(ManagedJob Job, IReadOnlyList<string> Files)>();
+            var sharing = new List<ManagedJob>();
+            await UnderLockAsync(async () =>
+            {
+                ThrowIfNotRunning();
+                var inUse = new List<JobInfo>();
+                foreach (var job in _jobs)
+                {
+                    var completed = IsCompleted(job.Info);
+                    IReadOnlyList<string> files = planned.PathOf(job.Info.Destination) != null && job is { Engine: { } engine, EngineJobId: { } engineJobId }
+                        ? await engine.FilesOfAsync(job.Request, engineJobId, _shutdown.Token).ConfigureAwait(false)
+                        : [];
+                    var saves = planned.PathOf(job.Info.Destination) is { } folder && planned.Moves(folder);
+                    // What a job copies or uploads, or a folder that's in
+                    var reads = planned.PathOf(job.Info.Reference) is { } source && (planned.Moves(source) || source.Length == 0 || planned.From.StartsWith(source + "/", StringComparison.Ordinal));
+                    var has = files.Any(planned.Moves);
+                    if (!completed && (saves || reads || has))
+                    {
+                        inUse.Add(job.Info);
+                    }
+                    else if (saves || has)
+                    {
+                        affected.Add((job, files));
+                        // Also one just starting to again, as after another move, which only its engine knows yet
+                        if (has && (job.Info.State == JobState.Seeding || job.EngineJob is { } live && IsRunning(live.Snapshot.State)))
+                        {
+                            sharing.Add(job);
+                        }
+                    }
+                }
+                if (inUse.Count > 0)
+                {
+                    throw new FilesInUseException($"{planned.From} is used by {inUse.Count} job(s) that aren't completed", inUse);
+                }
+                if (deleting && sharing.Count > 0)
+                {
+                    throw new FilesInUseException($"{planned.From} is shared by {sharing.Count} job(s)", [.. sharing.Select(job => job.Info)]) { Sharing = true };
+                }
+                foreach (var job in sharing.Where(job => job.EngineJob != null))
+                {
+                    await job.EngineJob!.PauseAsync(_shutdown.Token).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+            try
+            {
+                var (result, path) = await move().ConfigureAwait(false);
+                var moved = planned with { To = path };
+                await UnderLockAsync(async () =>
+                {
+                    foreach (var (job, files) in affected.Where(each => _jobs.Contains(each.Job)))
+                    {
+                        try
+                        {
+                            if (job is { Engine: { } engine, EngineJobId: { } engineJobId })
+                            {
+                                await engine.FilesMovedAsync(job.Request, engineJobId, moved, _shutdown.Token).ConfigureAwait(false);
+                            }
+                        }
+                        catch (Exception ex) when (!_shutdown.IsCancellationRequested)
+                        {
+                            // It's moved already: one job that couldn't follow mustn't keep the others from it
+                            OnFaulted(ex);
+                        }
+                        job.Info = Moved(job.Info, files, moved);
+                        await SaveAsync(job).ConfigureAwait(false);
+                        Emit(JobEventKind.DataChanged, job, previous: null);
+                    }
+                }).ConfigureAwait(false);
+                return result;
+            }
+            finally
+            {
+                await UnderLockAsync(async () =>
+                {
+                    foreach (var job in sharing.Where(job => _jobs.Contains(job) && job.EngineJob != null))
+                    {
+                        await job.EngineJob!.ResumeAsync(_shutdown.Token).ConfigureAwait(false);
+                    }
+                }).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _moves.Release();
+        }
+    }
+
+    // Done with all it has, whether or not it still shares it
+    private static bool IsCompleted(JobInfo job) =>
+        job.State is JobState.Completed or JobState.Seeding || job.State == JobState.Paused && job.Progress.ContentComplete;
+
+    // A job as it says where it saved after a move of some of its files
+    private static JobInfo Moved(JobInfo job, IReadOnlyList<string> files, ItemMove move) => job with
+    {
+        Destination = move.Of(job.Destination),
+        Progress = job.Progress with
+        {
+            Files = [.. job.Progress.Files.Select(file => files.Where(move.Moves).Select(path => move.Shown(file.Location, path)).FirstOrDefault(shown => shown != file.Location) is { } shown
+                ? file with { Location = shown }
+                : file)]
+        }
+    };
+
+    private async Task UnderLockAsync(Func<Task> action)
+    {
+        await _lock.WaitAsync(_shutdown.Token).ConfigureAwait(false);
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        finally
+        {
+            Publish();
+            _lock.Release();
         }
     }
 

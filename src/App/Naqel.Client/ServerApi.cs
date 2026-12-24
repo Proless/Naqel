@@ -10,8 +10,16 @@ namespace Naqel.Client;
 /// </summary>
 internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
 {
-    /// <summary>One segment of a path, such as a job's id, escaped.</summary>
-    public static string Segment(string value) => Uri.EscapeDataString(value);
+    /// <summary>
+    /// One segment of a path, such as a job's id, escaped. One that's empty, <c>.</c> or <c>..</c> would make another path of
+    /// it, such as the location's own of its trash's, and nothing on the server has it as its name or id.
+    /// </summary>
+    /// <exception cref="NaqelException">It isn't a segment (<see cref="NaqelErrorCode.NotFound"/>)</exception>
+    public static string Segment(string value) =>
+        value is "" or "." or ".." ? throw new NaqelException(NaqelErrorCode.NotFound, $"There's no '{value}'") : Uri.EscapeDataString(value);
+
+    /// <summary>A value of a query, such as a folder's path, escaped.</summary>
+    public static string Value(string value) => Uri.EscapeDataString(value);
 
     public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken)
     {

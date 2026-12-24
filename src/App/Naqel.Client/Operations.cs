@@ -64,7 +64,28 @@ internal sealed class LocationOperations(ServerApi api) : ILocationOperations
         api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}", cancellationToken);
 
     public Task<IReadOnlyList<LocationItem>> BrowseAsync(string name, string path = "", CancellationToken cancellationToken = default) =>
-        api.GetAsync<IReadOnlyList<LocationItem>>($"locations/{Segment(name)}/items?path={Segment(path)}", cancellationToken);
+        api.GetAsync<IReadOnlyList<LocationItem>>($"locations/{Segment(name)}/items?path={Value(path)}", cancellationToken);
+
+    public Task<LocationItem> CreateFolderAsync(string name, string path, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationItem>(HttpMethod.Post, $"locations/{Segment(name)}/folders", new CreateFolderRequest(path), cancellationToken);
+
+    public Task<LocationItem> MoveAsync(string name, MoveItemRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationItem>(HttpMethod.Post, $"locations/{Segment(name)}/items/move", request, cancellationToken);
+
+    public Task<TrashedItem> TrashAsync(string name, string path, CancellationToken cancellationToken = default) =>
+        api.SendAsync<TrashedItem>(HttpMethod.Post, $"locations/{Segment(name)}/items/trash", new TrashItemRequest(path), cancellationToken);
+
+    public Task<IReadOnlyList<TrashedItem>> ListTrashAsync(string name, CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<TrashedItem>>($"locations/{Segment(name)}/trash", cancellationToken);
+
+    public Task<LocationItem> RestoreAsync(string name, string trashedId, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationItem>(HttpMethod.Post, $"locations/{Segment(name)}/trash/{Segment(trashedId)}/restore", null, cancellationToken);
+
+    public Task DeleteTrashedAsync(string name, string trashedId, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}/trash/{Segment(trashedId)}", cancellationToken);
+
+    public Task EmptyTrashAsync(string name, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}/trash", cancellationToken);
 }
 
 internal sealed class InteractionOperations(ServerApi api) : IInteractionOperations
@@ -100,13 +121,13 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
         api.GetAsync<IReadOnlyList<PluginSource>>("plugins/sources", cancellationToken);
 
     public Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default) =>
-        api.GetAsync<IReadOnlyList<PluginPackage>>($"plugins/catalog?query={Segment(query)}", cancellationToken);
+        api.GetAsync<IReadOnlyList<PluginPackage>>($"plugins/catalog?query={Value(query)}", cancellationToken);
 
     public Task<IReadOnlyList<PluginPackage>> GetUpdatesAsync(CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<PluginPackage>>("plugins/updates", cancellationToken);
 
     public Task InstallAsync(string pluginId, string? version = null, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Post, $"plugins/{Segment(pluginId)}/install{(version == null ? "" : "?version=" + Segment(version))}", cancellationToken);
+        api.SendAsync(HttpMethod.Post, $"plugins/{Segment(pluginId)}/install{(version == null ? "" : "?version=" + Value(version))}", cancellationToken);
 
     public Task RemoveAsync(string pluginId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"plugins/{Segment(pluginId)}", cancellationToken);

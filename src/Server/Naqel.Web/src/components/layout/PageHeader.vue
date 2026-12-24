@@ -59,6 +59,14 @@ const above = computed(() => typeof route.meta.group === 'string' ? t(route.meta
   gap: var(--space-2);
 }
 @media (max-width: 639px) {
+  /* Actions that don't fit beside the title go below it, and below each other */
+  .part-page-header,
+  .part-page-header__actions {
+    flex-wrap: wrap;
+  }
+  .part-page-header__actions {
+    flex: 0 1 auto;
+  }
   .part-page-header__title {
     font-size: var(--text-2xl);
   }

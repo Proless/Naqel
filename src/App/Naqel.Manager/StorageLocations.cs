@@ -23,6 +23,12 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     /// </summary>
     public const string Scheme = "location";
 
+    /// <summary>
+    /// The folder at a location's top that things the user deleted wait in, to be restored or deleted for good; a job that
+    /// reads the whole location leaves it out.
+    /// </summary>
+    public const string TrashFolder = ".naqel-trash";
+
     private readonly Lock _lock = new();
     private volatile Entry[] _entries = [];
 
@@ -110,8 +116,13 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var entry = EntryOf(reference) ?? throw NoSuchLocation(reference, TransferSide.Source);
+        var whole = reference.AbsolutePath.Trim('/').Length == 0;
         await foreach (var resolved in entry.Sources.ResolveAsync(reference, context, cancellationToken).ConfigureAwait(false))
         {
+            if (whole && resolved is ResolvedSource source && source.Path.StartsWith(TrashFolder + "/", StringComparison.Ordinal))
+            {
+                continue;
+            }
             yield return resolved;
         }
     }

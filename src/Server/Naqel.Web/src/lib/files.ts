@@ -1,4 +1,27 @@
 import { t } from '../i18n'
+
+/** A name in a folder, as a path; in the location itself for none. */
+export const pathIn = (folder: string, name: string) => [folder, name].filter(Boolean).join('/')
+
+/** The folder something is in, empty for the location itself. */
+export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
+
+// What a file is, by its extension, for its icon
+const kinds: Record<string, string> = {
+  'i-lucide-file-video': 'avi m2ts m4v mkv mov mp4 mpeg mpg ts webm wmv',
+  'i-lucide-file-audio': 'aac flac m4a mp3 ogg opus wav wma',
+  'i-lucide-file-image': 'avif bmp gif heic jpeg jpg png svg tif tiff webp',
+  'i-lucide-file-archive': '7z bz2 gz rar tar tgz xz zip zst',
+  'i-lucide-file-text': 'csv doc docx epub md odt pdf rtf txt xls xlsx',
+}
+
+/** The icon of something in a location: a folder's, or one for what a file is. */
+export function iconOf(item: { name: string; isFolder: boolean }): string {
+  if (item.isFolder) return 'i-lucide-folder'
+  const extension = item.name.includes('.') ? item.name.split('.').pop()!.toLowerCase() : ''
+  return Object.entries(kinds).find(([, extensions]) => extensions.split(' ').includes(extension))?.[0] ?? 'i-lucide-file'
+}
+
 /** A file or folder picked to upload or copy: of a storage location, or of the computer the desktop app runs on. */
 export interface PickedItem {
   name: string

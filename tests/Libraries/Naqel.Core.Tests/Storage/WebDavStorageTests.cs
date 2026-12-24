@@ -161,6 +161,19 @@ public sealed class WebDavStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task An_empty_folder_is_made_with_those_on_the_way_but_not_twice()
+    {
+        var storage = Storage();
+
+        var made = await storage.CreateFolderAsync("a/new folder", Token);
+        var again = await Assert.ThrowsAsync<TransferException>(() => storage.CreateFolderAsync("a/new folder", Token));
+
+        Assert.Equal(("a/new folder", true), (made.Path, made.IsFolder));
+        Assert.Equal(TransferErrorKind.AlreadyExists, again.Kind);
+        Assert.Equal(["a", "a/new folder"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
+    }
+
+    [Fact]
     public async Task Moving_onto_something_fails_and_the_storages_own_folder_cant_be_deleted()
     {
         _server.AddFile("a.txt", [1]);
