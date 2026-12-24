@@ -19,6 +19,8 @@ results="$web/test-results"
 cleanup() {
     docker rm -f "$run-open" "$run-actions" "$run-protected" "$run-fresh" "$run-plugins" "$run-sftp" >/dev/null 2>&1 || true
     docker network rm "$run" >/dev/null 2>&1 || true
+    # The folders the servers made in it are their user's, so a container deletes them
+    docker run --rm -v "$files:/files" "$playwright" find /files -mindepth 1 -delete >/dev/null 2>&1 || true
     rm -rf "$files"
 }
 trap cleanup EXIT
