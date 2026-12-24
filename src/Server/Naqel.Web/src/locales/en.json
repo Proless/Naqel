@@ -521,7 +521,7 @@
       "editTitle": "Edit {name}",
       "remove": "Remove {name}",
       "removeTitle": "Remove {name}?",
-      "removeDescription": "Its settings are deleted, and it gets nothing more.",
+      "removeDescription": "Its settings are deleted, and nothing uses it any more.",
       "removeAction": "Remove",
       "name": "Name",
       "nameHelp": "To tell it apart from the others.",

@@ -91,21 +91,24 @@ public sealed class VideoDescription
     /// The settings a transfer of it can have, of those in <paramref name="settings"/> (the engine's
     /// <see cref="YtDlpEngine.JobSettings"/>), with the choices it has: its qualities, starting from
     /// <paramref name="quality"/>, the plugin's setting, or the nearest it has; a video's formats to pick by hand; what
-    /// to save it as; its subtitles; and the whole playlist, where the link names one besides the video.
+    /// to save it as; its subtitles; the part of it; and the whole playlist, where the link names one besides the video.
+    /// Each starts from what <paramref name="preset"/> says, which also decides between a video and its sound alone.
     /// </summary>
-    public IReadOnlyList<SettingDefinition> SettingsFrom(IReadOnlyList<SettingDefinition> settings, string quality)
+    public IReadOnlyList<SettingDefinition> SettingsFrom(IReadOnlyList<SettingDefinition> settings, string quality, Preset? preset = null)
     {
+        preset ??= new Preset(Preset.None, "");
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(quality);
-        var form = new List<SettingDefinition>();
+        var form = new List<SettingDefinition> { Of(YtDlpEngine.PresetSetting) with { Default = preset.Id } };
         // A playlist's videos each have formats of their own, so there's none to pick for all
-        var byHand = !IsPlaylist && Pictures.Any(format => DownloadChoices.IsPlainId(format.Id));
+        var byHand = !IsPlaylist && !preset.IsAudio && Pictures.Any(format => DownloadChoices.IsPlainId(format.Id));
         var sound = Sounds.FirstOrDefault();
-        IReadOnlyList<string> qualities = [.. Qualities, .. byHand ? [VideoQuality.Formats] : Array.Empty<string>()];
+        var own = Qualities.Where(each => Qualities.Count == 1 || preset.Quality == Preset.AsSetting || (each == VideoQuality.Audio) == preset.IsAudio);
+        IReadOnlyList<string> qualities = [.. own, .. byHand ? [VideoQuality.Formats] : Array.Empty<string>()];
         form.Add(Of(YtDlpEngine.QualitySetting) with
         {
             Choices = qualities,
-            Default = Nearest(quality),
+            Default = Nearest(preset.Quality == Preset.AsSetting ? quality : preset.Quality),
             ChoiceTitles = VideoQuality.OwnChoiceTitles.Where(title => qualities.Contains(title.Key)).ToDictionary(StringComparer.Ordinal),
             ChoiceFacts = IsPlaylist ? new Dictionary<string, IReadOnlyList<EngineFact>>() : FactsOf(qualities, sound)
         });
@@ -118,26 +121,39 @@ public sealed class VideoDescription
         var sounds = Sounds.Where(format => DownloadChoices.IsPlainId(format.Id)).DistinctBy(format => format.Id).ToList();
         if (!IsPlaylist && sounds.Count > 0)
         {
+            // One that needn't be converted for the file it's saved as
+            var fitting = preset.AudioFile switch { "m4a" => "mp4a", "mp3" => "mp3", "opus" => "opus", _ => "" };
+            sounds = [.. sounds.OrderByDescending(format => fitting.Length > 0 && format.SoundCodec?.StartsWith(fitting, StringComparison.Ordinal) == true)];
             form.Add(Picked(YtDlpEngine.AudioFormatSetting, sounds, byHand ? [VideoQuality.Formats, VideoQuality.Audio] : [VideoQuality.Audio]));
         }
         if (withPicture.Count > 0)
         {
             var webm = Pictures.Any(format => format.Extension == "webm");
+            IReadOnlyList<string> containers = [.. DownloadChoices.Containers.Where(container => container != "webm" || webm)];
             form.Add(Of(YtDlpEngine.ContainerSetting) with
             {
-                Choices = [.. DownloadChoices.Containers.Where(container => container != "webm" || webm)],
+                Choices = containers,
+                Default = containers.Contains(preset.Container) ? preset.Container : DownloadChoices.AnyContainer,
                 ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
             });
         }
-        form.Add(Of(YtDlpEngine.AudioFileSetting) with { ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, [VideoQuality.Audio]) });
+        if (qualities.Contains(VideoQuality.Audio))
+        {
+            form.Add(Of(YtDlpEngine.AudioFileSetting) with { Default = preset.AudioFile, ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, [VideoQuality.Audio]) });
+        }
         if (withPicture.Count > 0 && Subtitles() is { Count: > 0 } subtitles)
         {
             form.Add(Of(YtDlpEngine.SubtitlesSetting) with
             {
                 Choices = [.. subtitles.Select(subtitle => subtitle.Language)],
+                Default = string.Join(',', subtitles.Select(subtitle => subtitle.Language).Where(language => !language.EndsWith(SubtitleOriginal, StringComparison.Ordinal) && preset.Wants(language))) is { Length: > 0 } wanted ? wanted : null,
                 ChoiceTitles = subtitles.ToDictionary(subtitle => subtitle.Language, subtitle => subtitle.Title, StringComparer.Ordinal),
                 ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
             });
+        }
+        if (!IsPlaylist)
+        {
+            form.AddRange([Of(YtDlpEngine.FromSetting), Of(YtDlpEngine.ToSetting)]);
         }
         if (InPlaylist)
         {

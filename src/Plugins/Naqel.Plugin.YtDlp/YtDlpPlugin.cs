@@ -79,9 +79,11 @@ public sealed class YtDlpPlugin : INaqelPlugin
             }
         });
 
+        registry.AddEntryKind(Preset.Kind, values => Preset.Check(values, localizer));
+
         var runner = new ProcessToolRunner();
         var tools = new YtDlpTools(Path.Combine(context.DataDirectory, "tools"), Client, runner);
-        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, context.DataDirectory, Client, context.Accounts, localizer, Browsers.OfThisComputer);
+        var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, context.DataDirectory, Client, context.Accounts, context.Entries, localizer, Browsers.OfThisComputer);
         registry.AddAction(new PluginAction(UpdateAction, "Update yt-dlp")
         {
             Description = "Get the newest yt-dlp, and Deno and ffmpeg with it, now."

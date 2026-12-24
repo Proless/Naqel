@@ -104,6 +104,9 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | file host | A site that keeps files for others to download, such as 1fichier. | hoster, one-click host, provider | `Hosters` | موقع استضافة ملفات | Filehoster | German says *Filehoster*. |
 | remote traffic | What Real-Debrid calls downloads to a server or a VPN, which it counts apart. | server mode, proxy | `remote` | حركة البيانات عن بُعد | Remote-Traffic | As Real-Debrid calls it. |
 | Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
+| preset | How yt-dlp downloads and saves a video, chosen at once in *New*: Naqel's own, *Music*, *Plays everywhere* and *Archive*, or the user's. | profile, template, mode | `Preset` | إعداد مسبق (pl. إعدادات مسبقة) | Vorlage | |
+| cover | A video's thumbnail, put into its file, as players show it. | artwork, thumbnail | `cover` | الغلاف | Cover | A picture shown in the UI stays a thumbnail. |
+| chapters | The parts a video is made of, named, to jump between in a player. | sections, markers | `chapters` | الفصول | Kapitel | |
 | playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |
 | quality | Which of a video's formats is downloaded: the best, up to a height such as 1080p, or audio only. | resolution, format | `quality` | الجودة | Qualität | |
 | format | One of the files a site offers for a video, of its picture, its sound or both, which *Pick the formats* chooses between. | stream, codec | `videoFormat`, `audioFormat` | صيغة | Format | |

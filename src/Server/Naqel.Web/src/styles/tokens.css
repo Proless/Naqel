@@ -57,6 +57,7 @@
   --form-width: 400px; /* a form on a page of its own, such as signing in */
   --picker-height: 14rem; /* a list to pick from inside a dialog */
   --thumbnail-width: 128px; /* a picture of what a link is, such as a video's */
+  --chip-field-width: 80px; /* something short typed in a chip, such as a time */
   --row-thumbnail-width: 96px; /* a picture at a table row's start, such as a found video's */
   --view-fields-min-width: 280px; /* a view's fields, with their buttons beside them where there's room */
   --section-header-width: 224px; /* a section's title beside what it holds */

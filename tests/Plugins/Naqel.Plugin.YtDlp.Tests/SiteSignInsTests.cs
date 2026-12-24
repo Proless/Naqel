@@ -38,7 +38,7 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(SignInFolder, "old", "cookies.txt"), "old", Token);
         var tools = new YtDlpTools(Path.Combine(_temp, "plugin", "tools"), new HttpClient(new FakeReleases(ToolPlatform.Current)), _ytDlp, sources: FakeReleases.Sources);
         var accounts = new LateAccounts();
-        _engine = new YtDlpEngine(key => key == YtDlpPlugin.AutoUpdateSetting ? "false" : null, tools, _ytDlp, Path.Combine(_temp, "plugin"), new HttpClient(new FakePictures()), accounts, _localizer,
+        _engine = new YtDlpEngine(key => key == YtDlpPlugin.AutoUpdateSetting ? "false" : null, tools, _ytDlp, Path.Combine(_temp, "plugin"), new HttpClient(new FakePictures()), accounts, new FakeEntries(), _localizer,
             new Browsers(new Dictionary<string, IReadOnlyList<string>> { ["chrome"] = [Path.Combine(_temp, "chrome")], ["firefox"] = [Path.Combine(_temp, "none"), Path.Combine(_temp, "firefox")] }), _time);
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Path.Combine(_temp, "downloads")));

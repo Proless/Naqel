@@ -36,6 +36,15 @@ describe("the form for a link's transfer", () => {
     expect(inspectionValues(drafts)).toEqual({ quality: '720p' })
   })
 
+  it('sends nothing for a field that was emptied, but not for one that starts empty', () => {
+    const chosen = (value: string | null) => ({ ...subtitles, default: value, shownWhen: null })
+    const drafts = inspectionDrafts([chosen('de,en')], null)
+    expect(inspectionValues(drafts)).toEqual({ subtitles: 'de,en' })
+    drafts[0]!.value = ''
+    expect(inspectionValues(drafts)).toEqual({ subtitles: '' })
+    expect(inspectionValues(inspectionDrafts([chosen(null), setting('from', 'Text')], null))).toEqual({})
+  })
+
   it('has no secret, and no choice with nothing to choose from', () => {
     expect(inspectionDrafts([setting('token', 'Secret'), quality([])], null)).toEqual([])
   })

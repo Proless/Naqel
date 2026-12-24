@@ -71,7 +71,7 @@ const placeholder = computed(() =>
         :placeholder="placeholder"
         :aria-label="definition.title"
         :aria-description="definition.description ?? undefined"
-        class="chip__control"
+        class="chip__control chip__control--typed"
         @blur="emit('blur')"
       />
     </template>
@@ -164,5 +164,9 @@ const placeholder = computed(() =>
 }
 .chip__control {
   min-width: 0;
+}
+/* Something short, such as a number or a time */
+.chip__control--typed {
+  width: var(--chip-field-width);
 }
 </style>

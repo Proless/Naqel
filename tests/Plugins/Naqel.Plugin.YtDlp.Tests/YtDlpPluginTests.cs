@@ -18,6 +18,11 @@ public sealed class YtDlpPluginTests : IDisposable
     [
         ("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready"),
         ("noQuery", "Type what to search for"), ("notAVideo", "That isn't a video's link"), ("noSuchButton", "The page has no button {button}"),
+        // A preset
+        ("notALanguage", "{language} isn't a language's code, such as en"),
+        ("notInAName", "A file name can't have {field}"),
+        ("notAPath", "{name} isn't a name in the folder it's saved in"),
+        ("sameName", "Every video would have the same name: add its title, number or id"),
         // Signing in to a site
         ("signInCanceled", "Signing in was canceled"),
         ("signIn", "{reason} Sign in to the site under Accounts, then retry."),
@@ -39,6 +44,9 @@ public sealed class YtDlpPluginTests : IDisposable
         ("questions.quality.actions.download.title", "Download"),
         ("errors.noQuality", "No quality was chosen for the video"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
         ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry."),
+        ("errors.noPreset", "The preset it was added with is gone"),
+        ("errors.notATime", "{time} isn't a time in the video, such as 1:30"),
+        ("errors.notAPart", "The part to download ends before it starts"),
         // The question that signs in to a site
         ("questions.signIn.title", "Sign in to a video site"),
         ("questions.signIn.text", "A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out."),
@@ -103,13 +111,14 @@ public sealed class YtDlpPluginTests : IDisposable
         Assert.Equal(VideoQuality.Choices, plugin.SettingDefinitions[2].Choices);
         Assert.Equal(YtDlpPlugin.UpdateAction, Assert.Single(plugin.Actions).Key);
         Assert.Equal(SearchPage.Page, Assert.Single(plugin.Pages));
+        Assert.Equal((Preset.KindName, "Preset"), (Assert.Single(plugin.EntryKinds).Kind, plugin.EntryKinds[0].Title));
         Assert.Equal((SiteSignIns.ServiceName, "Video sites (yt-dlp)"), (Assert.Single(plugin.Registrations.AccountProviders).Service, plugin.Registrations.AccountProviders[0].Title));
 
         var engine = Assert.Single(plugin.Registrations.Engines);
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
         Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
         // A transfer's own: those whose choices depend on the video have none here
-        Assert.Equal(["quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos"], engine.JobSettings.Select(setting => setting.Key));
+        Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "from", "to", "playlist", "videos"], engine.JobSettings.Select(setting => setting.Key));
         Assert.Equal(["quality", "videoFormat", "audioFormat", "subtitles", "videos"],
             engine.JobSettings.Where(setting => setting.Kind == SettingKind.Choice && setting.Choices.Count == 0).Select(setting => setting.Key));
         // The sites come with it, before yt-dlp is there to say them

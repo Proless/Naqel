@@ -5,7 +5,7 @@ import ConfirmDialog from '../common/ConfirmDialog.vue'
 import PluginEntryDialog from './PluginEntryDialog.vue'
 import { entrySummary, type EntryKind, type PluginEntry, type PluginInfo } from '../../lib/plugins'
 import { usePlugins } from '../../stores/plugins'
-import { translatePlugin } from '../../i18n/plugins'
+import { translatePlugin, translateSetting } from '../../i18n/plugins'
 
 // A plugin's list of one kind of entry, such as its webhooks, in a section of its settings page, which titles it: each
 // by its name and its first setting, such as the URL, to edit or remove, and a button to add one. The page lists them
@@ -17,6 +17,8 @@ const plugins = usePlugins()
 const { t } = useI18n()
 
 const title = computed(() => translatePlugin(pluginId.value, `entryKinds.${props.kind.kind}.title`, props.kind.title))
+// Its settings in the plugin's words, for what an entry shows of them
+const worded = computed(() => ({ ...props.kind, settings: props.kind.settings.map((setting) => translateSetting(setting, pluginId.value, `entryKinds.${props.kind.kind}.settings`)) }))
 
 const editing = ref<PluginEntry | null>(null)
 const dialogOpen = ref(false)
@@ -43,7 +45,7 @@ async function remove(): Promise<void> {
       <li v-for="entry in entries" :key="entry.id" class="entry part-entry">
         <div class="entry__text">
           <bdi class="entry__name">{{ entry.name }}</bdi>
-          <span v-if="entrySummary(kind, entry)" class="entry__summary numeric" dir="ltr">{{ entrySummary(kind, entry) }}</span>
+          <bdi v-if="entrySummary(worded, entry)" class="entry__summary numeric">{{ entrySummary(worded, entry) }}</bdi>
         </div>
         <AppButton kind="quiet" size="sm" icon="i-lucide-pencil" :aria-label="t('plugins.entries.edit', { name: entry.name })" @click="edit(entry)" />
         <AppButton kind="danger-quiet" size="sm" icon="i-lucide-trash-2" :aria-label="t('plugins.entries.remove', { name: entry.name })" @click="askRemove(entry)" />
