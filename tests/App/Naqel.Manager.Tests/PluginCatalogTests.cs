@@ -57,6 +57,23 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task A_search_lists_the_newest_version_whatever_order_the_disk_has_them_in()
+    {
+        // Enough of them that some come in the wrong order on any disk
+        foreach (var i in Enumerable.Range(0, 20))
+        {
+            PluginPackages.Write(Feed, $"Acme.Plugin{i}", "1.0.0");
+            PluginPackages.Write(Feed, $"Acme.Plugin{i}", "1.10.0");
+            PluginPackages.Write(Feed, $"Acme.Plugin{i}", "1.9.0");
+        }
+
+        var all = await Catalog().SearchAsync(cancellationToken: Token);
+
+        Assert.Equal(20, all.Count);
+        Assert.All(all, entry => Assert.Equal("1.10.0", entry.Version));
+    }
+
+    [Fact]
     public async Task An_installed_plugin_loads_on_the_next_start()
     {
         PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
