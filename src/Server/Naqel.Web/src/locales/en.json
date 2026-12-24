@@ -425,7 +425,20 @@
       "folder": "Folder",
       "empty": "This folder is empty.",
       "in": "In {path}",
-      "pick": "Choose {name}"
+      "pick": "Choose {name}",
+      "newFolder": "A new folder. It's created when something is saved in it.",
+      "noFolders": "No folders in here."
+    },
+    "folder": {
+      "label": "Folder",
+      "none": "The location itself",
+      "choose": "Choose a folder",
+      "title": "Choose a folder in {location}",
+      "recent": "Used before",
+      "new": "New folder",
+      "newPlaceholder": "Name",
+      "add": "Add folder",
+      "use": "Use this folder"
     }
   },
   "plugins": {

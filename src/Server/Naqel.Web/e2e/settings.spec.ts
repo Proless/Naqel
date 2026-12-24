@@ -129,6 +129,7 @@ test.describe("Naqel's settings", () => {
     await section.getByLabel('Speed limit (KB/s)').fill('750')
     await section.getByRole('combobox', { name: 'Default location' }).click()
     await page.getByRole('option', { name: /e2e-out/ }).click()
+    await section.getByRole('textbox', { name: 'Folder' }).fill('incoming')
     await expect(section.getByRole('switch', { name: 'Open downloaded torrent files' })).toBeChecked()
     await section.getByRole('switch', { name: 'Open downloaded torrent files' }).click()
     // A file that's there is kept, the new one beside it, unless the user says otherwise
@@ -138,7 +139,7 @@ test.describe("Naqel's settings", () => {
     await page.screenshot({ path: `${screenshots}/settings.png`, fullPage: true })
     await section.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Settings saved')).toBeVisible()
-    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/', writeMode: 'Overwrite', handOverToEngines: false })
+    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/incoming/', writeMode: 'Overwrite', handOverToEngines: false })
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     await atOnce.fill('9')
@@ -146,6 +147,10 @@ test.describe("Naqel's settings", () => {
     await atOnce.press('Tab')
     await section.getByRole('button', { name: 'Undo changes' }).click()
     await expect(atOnce).toHaveValue('5')
+
+    // A location is the default whichever folder of it is
+    await page.goto('/locations')
+    await expect(page.locator('[data-location="e2e-out"]').getByText('Default', { exact: true })).toBeVisible()
   })
 
   test('the plugin sources are listed after the one that comes with Naqel, and added, named, turned off and checked', async ({ page, request }) => {

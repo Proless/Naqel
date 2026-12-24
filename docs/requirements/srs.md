@@ -141,6 +141,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-LOC-04 | The desktop app must allow any local file; the server must reach files only through its locations. | Must | Done | `NaqelContractTests`, `ServerTests` |
 | FR-LOC-05 | On its first start, Naqel should make a location `downloads` and save there by default: the system's Downloads folder on the desktop, the folder its configuration names on the server (`/downloads` in the image). Removed, it stays removed. | Should | Done | `NaqelContractTests`, `IntegrationTests` (Downloads folder); smoke test |
 | FR-LOC-06 | The user should be able to look into a location's folders, to pick files and folders to upload or copy. | Should | Done | `NaqelContractTests`; e2e `actions.spec.ts` |
+| FR-LOC-11 | The user should be able to save a transfer, and by default every transfer, into a folder of a location: typed, found by opening folders, one used before, or a new one, on every kind of storage. | Should | Done | `destinations.test.ts`; e2e `actions.spec.ts`, `settings.spec.ts` |
 
 ### 3.4 Plugins
 

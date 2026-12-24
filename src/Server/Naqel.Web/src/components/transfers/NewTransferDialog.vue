@@ -8,6 +8,7 @@ import { translatePlugin } from '../../i18n/plugins'
 import type { NaqelErrorCode } from '../../api/client'
 import { parseLinks } from '../../lib/actions'
 import { writeModes, type WriteMode } from '../../lib/jobs'
+import { placeOf } from '../../lib/destinations'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
 import type { LocationInfo } from '../../lib/locations'
@@ -20,6 +21,7 @@ import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 import { useSettings } from '../../stores/settings'
 import LocationDialog from '../locations/LocationDialog.vue'
+import DestinationFolder from '../locations/DestinationFolder.vue'
 import LocationBrowser from '../locations/LocationBrowser.vue'
 import PluginCatalogDialog from '../plugins/PluginCatalogDialog.vue'
 import LinkCard from './LinkCard.vue'
@@ -29,7 +31,7 @@ import LinkCard from './LinkCard.vue'
 // location, or of the computer in the desktop app, to a location, a folder of the computer, or a link to upload to.
 // Whether that's an upload or a copy follows from where they go. What's missing is made here (9d): a location, from
 // any choice of one, and a plugin, found in the catalog, for links nothing handles. What to transfer is beside where it
-// goes and how, and below them a card for each link its engine has something to say about.
+// goes, a location and a folder in it, and how, and below them a card for each link its engine has something to say about.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ links?: string }>()
 const transfers = useTransfers()
@@ -108,8 +110,10 @@ async function pickFolder(set: (value: string) => void): Promise<void> {
   if (!folders.value.some((each) => each.value === folder.uri)) folders.value = [...folders.value, { label: folder.path, value: folder.uri }]
   set(folder.uri)
 }
+// A destination in a location is chosen as the location, and its folder in a field of its own
+const choiceOf = (value: string | undefined) => placeOf(value)?.location ?? value
 const pickedDestination = computed({
-  get: () => destination.value,
+  get: () => choiceOf(destination.value),
   set: (value: string | undefined) => choose(value, (chosen) => (destination.value = chosen)),
 })
 
@@ -159,7 +163,7 @@ async function pickFiles(): Promise<void> {
 }
 const to = ref<string | undefined>()
 const pickedTo = computed({
-  get: () => to.value,
+  get: () => choiceOf(to.value),
   set: (value: string | undefined) => (value === LINK ? (to.value = LINK) : choose(value, (chosen) => (to.value = chosen))),
 })
 const targets = computed(() => [...destinations.value, { label: t('transfers.adding.uploadLink'), value: LINK, icon: 'i-lucide-link' }])
@@ -343,6 +347,7 @@ async function addFiles(): Promise<void> {
               <UFormField :label="t('transfers.adding.saveTo')">
                 <USelect v-model="pickedDestination" :items="destinations" :placeholder="destinationHint" class="w-full" />
               </UFormField>
+              <DestinationFolder v-model="destination" />
               <UFormField v-if="engineChoices.length > 2" :label="t('transfers.adding.engine')" :help="engineHelp">
                 <UTabs v-model="engine" :items="engineChoices" :content="false" size="sm" color="neutral" role="group" :aria-label="t('transfers.adding.engine')" data-testid="engine" />
               </UFormField>
@@ -351,6 +356,7 @@ async function addFiles(): Promise<void> {
               <UFormField :label="t('transfers.adding.to')">
                 <USelect v-model="pickedTo" :items="targets" :placeholder="t('transfers.adding.chooseTo')" class="w-full" />
               </UFormField>
+              <DestinationFolder v-model="to" />
               <UFormField v-if="toLink" :label="t('transfers.adding.link')" :help="t('transfers.adding.linkHelp')">
                 <UInput v-model="link" dir="auto" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" />
               </UFormField>

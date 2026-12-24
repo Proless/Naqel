@@ -425,7 +425,20 @@
       "folder": "Ordner",
       "empty": "Dieser Ordner ist leer.",
       "in": "In {path}",
-      "pick": "{name} auswählen"
+      "pick": "{name} auswählen",
+      "newFolder": "Ein neuer Ordner. Er wird angelegt, sobald etwas darin gespeichert wird.",
+      "noFolders": "Hier sind keine Ordner."
+    },
+    "folder": {
+      "label": "Ordner",
+      "none": "Der Speicherort selbst",
+      "choose": "Ordner auswählen",
+      "title": "Ordner in {location} auswählen",
+      "recent": "Zuletzt verwendet",
+      "new": "Neuer Ordner",
+      "newPlaceholder": "Name",
+      "add": "Ordner hinzufügen",
+      "use": "Diesen Ordner verwenden"
     }
   },
   "plugins": {

@@ -10,6 +10,7 @@ import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import LocationDialog from '../components/locations/LocationDialog.vue'
 import { copyText } from '../lib/clipboard'
+import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
 import { describeSettings, spaceText, type LocationInfo, type LocationSpace } from '../lib/locations'
 import { useLocations } from '../stores/locations'
@@ -61,7 +62,8 @@ const editOpen = ref(false)
 const removing = ref<LocationInfo | null>(null)
 const removeOpen = ref(false)
 
-// Where downloads go when they're added without saying, as Settings has it
+// Where downloads go when they're added without saying, as Settings has it, maybe in a folder of it
+const isDefault = (location: LocationInfo) => placeOf(server.defaultDestination)?.name === location.name
 async function makeDefault(location: LocationInfo): Promise<void> {
   if (!settings.current) return
   try {
@@ -87,7 +89,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         ]
       : []),
     ...(location.available ? [{ label: t('locations.test'), icon: 'i-lucide-plug-zap', disabled: tests.running.value, onSelect: () => void tests.test(location.name) }] : []),
-    ...(location.uri === server.defaultDestination || !location.available
+    ...(isDefault(location) || !location.available
       ? []
       : [{ label: t('locations.makeDefault'), icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),
     {
@@ -127,7 +129,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         :data-location="location.name"
       >
         <template #badges>
-          <UBadge v-if="location.uri === server.defaultDestination" color="primary" variant="soft" class="rounded-full">{{ t('locations.default') }}</UBadge>
+          <UBadge v-if="isDefault(location)" color="primary" variant="soft" class="rounded-full">{{ t('locations.default') }}</UBadge>
           <UBadge v-if="!location.available" color="warning" variant="soft" icon="i-lucide-triangle-alert" class="rounded-full">{{ t('locations.unavailable') }}</UBadge>
         </template>
         <span class="numeric">{{ location.uri }}</span>
