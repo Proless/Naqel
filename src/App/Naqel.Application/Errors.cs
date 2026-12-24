@@ -20,6 +20,18 @@ internal static class Errors
         }
     }
 
+    public static T Guard<T>(Func<T> operation)
+    {
+        try
+        {
+            return operation();
+        }
+        catch (Exception ex) when (Map(ex) is { } mapped)
+        {
+            throw mapped;
+        }
+    }
+
     public static async Task Guard(Func<Task> operation)
     {
         try

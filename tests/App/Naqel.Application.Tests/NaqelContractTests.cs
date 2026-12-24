@@ -529,6 +529,40 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Several_jobs_are_added_in_one_step_and_one_that_cant_be_says_why()
+    {
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        var results = await naqel.Jobs.AddManyAsync(
+        [
+            new AddJobRequest(new Uri(WriteFile("in/a.txt", "a"))) { Destination = ToDownloads, Labels = ["docs"] },
+            new AddJobRequest(new Uri("nothing://handles/this")) { Destination = ToDownloads },
+            new AddJobRequest(new Uri("relative", UriKind.Relative)) { Destination = ToDownloads },
+            new AddJobRequest(new Uri(WriteFile("in/b.txt", "b"))) { Destination = new Uri("location://nowhere/") },
+            new AddJobRequest(new Uri(WriteFile("in/c.txt", "c"))) { Destination = ToDownloads }
+        ], Token);
+
+        Assert.Equal([null, NaqelErrorCode.UnsupportedLink, NaqelErrorCode.InvalidArgument, NaqelErrorCode.InvalidArgument, null], results.Select(result => result.Error?.Code));
+        Assert.Equal("jobs.linkNotAbsolute", results[2].Error!.Key);
+        Assert.Equal("nowhere", results[3].Error!.Arguments["name"]);
+        Assert.All(results, result => Assert.Equal(result.Error == null, result.Job != null));
+        Assert.Equal("docs", Assert.Single(results[0].Job!.Labels));
+        Assert.Equal([results[0].Job!.Id, results[4].Job!.Id], (await naqel.Jobs.ListAsync(Token)).Select(job => job.Id));
+        await CompletedAsync(naqel, results[0].Job!.Id);
+        await CompletedAsync(naqel, results[4].Job!.Id);
+        Assert.Equal("c", await File.ReadAllTextAsync(Path.Combine(Downloads, "c.txt"), Token));
+
+        // Cancelled before they're added, none is
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            naqel.Jobs.AddManyAsync([new AddJobRequest(new Uri(WriteFile("in/d.txt", "d"))) { Destination = ToDownloads }], cancelled.Token));
+        Assert.Empty(await naqel.Jobs.AddManyAsync([], Token));
+        Assert.Equal(2, (await naqel.Jobs.ListAsync(Token)).Count);
+    }
+
+    [Fact]
     public async Task What_cant_be_done_fails_with_a_code_that_says_why()
     {
         var naqel = await StartAsync();

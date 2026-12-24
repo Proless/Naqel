@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { takeAdded } from './jobs'
 import { pluginPages, servers } from './servers'
 
 // The desktop app serves the same UI to its window, on an API with no password or API keys; its answer about access
@@ -86,12 +87,7 @@ test('links the app hands over open in New, joining those there', async ({ page 
 test('New saves links to a folder picked on the computer', async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
-  const added: unknown[] = []
-  await page.route('**/api/v1/jobs', async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback()
-    added.push(route.request().postDataJSON())
-    await route.fulfill({ status: 201, json: {} })
-  })
+  const added = await takeAdded(page)
   await page.goto('/transfers')
   await page.getByRole('button', { name: /^New\b/ }).click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })

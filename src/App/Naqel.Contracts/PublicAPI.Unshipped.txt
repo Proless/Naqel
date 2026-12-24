@@ -319,3 +319,39 @@ Naqel.Contracts.LocationInfo.CanTrash.get -> bool
 Naqel.Contracts.LocationInfo.CanTrash.init -> void
 Naqel.Contracts.LocationInfo.CanCreateFolders.get -> bool
 Naqel.Contracts.LocationInfo.CanCreateFolders.init -> void
+Naqel.Contracts.AddJobResult
+override Naqel.Contracts.AddJobResult.ToString() -> string!
+static Naqel.Contracts.AddJobResult.operator !=(Naqel.Contracts.AddJobResult? left, Naqel.Contracts.AddJobResult? right) -> bool
+static Naqel.Contracts.AddJobResult.operator ==(Naqel.Contracts.AddJobResult? left, Naqel.Contracts.AddJobResult? right) -> bool
+override Naqel.Contracts.AddJobResult.GetHashCode() -> int
+override Naqel.Contracts.AddJobResult.Equals(object? obj) -> bool
+Naqel.Contracts.AddJobResult.Equals(Naqel.Contracts.AddJobResult? other) -> bool
+Naqel.Contracts.AddJobResult.<Clone>$() -> Naqel.Contracts.AddJobResult!
+Naqel.Contracts.AddJobResult.Deconstruct(out Naqel.Plugins.JobInfo? Job, out Naqel.Contracts.NaqelError? Error) -> void
+Naqel.Contracts.AddJobResult.Job.get -> Naqel.Plugins.JobInfo?
+Naqel.Contracts.AddJobResult.Job.init -> void
+Naqel.Contracts.AddJobResult.Error.get -> Naqel.Contracts.NaqelError?
+Naqel.Contracts.AddJobResult.Error.init -> void
+Naqel.Contracts.NaqelError.Message.get -> string!
+Naqel.Contracts.NaqelError.Message.init -> void
+Naqel.Contracts.NaqelError.Code.get -> Naqel.Contracts.NaqelErrorCode
+Naqel.Contracts.NaqelError.Code.init -> void
+Naqel.Contracts.NaqelError
+override Naqel.Contracts.NaqelError.ToString() -> string!
+static Naqel.Contracts.NaqelError.operator !=(Naqel.Contracts.NaqelError? left, Naqel.Contracts.NaqelError? right) -> bool
+static Naqel.Contracts.NaqelError.operator ==(Naqel.Contracts.NaqelError? left, Naqel.Contracts.NaqelError? right) -> bool
+override Naqel.Contracts.NaqelError.GetHashCode() -> int
+override Naqel.Contracts.NaqelError.Equals(object? obj) -> bool
+Naqel.Contracts.NaqelError.Equals(Naqel.Contracts.NaqelError? other) -> bool
+Naqel.Contracts.NaqelError.<Clone>$() -> Naqel.Contracts.NaqelError!
+Naqel.Contracts.NaqelError.Deconstruct(out Naqel.Contracts.NaqelErrorCode Code, out string! Message) -> void
+Naqel.Contracts.IJobOperations.AddManyAsync(System.Collections.Generic.IReadOnlyList<Naqel.Contracts.AddJobRequest!>! requests, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.AddJobResult!>!>!
+Naqel.Contracts.AddJobResult.AddJobResult(Naqel.Plugins.JobInfo? Job, Naqel.Contracts.NaqelError? Error) -> void
+Naqel.Contracts.NaqelError.Key.get -> string?
+Naqel.Contracts.NaqelError.NaqelError(Naqel.Contracts.NaqelErrorCode Code, string! Message) -> void
+Naqel.Contracts.NaqelError.Key.init -> void
+Naqel.Contracts.NaqelError.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Contracts.NaqelError.Arguments.init -> void
+Naqel.Contracts.NaqelError.Service.get -> string?
+static Naqel.Contracts.NaqelError.Of(Naqel.Contracts.NaqelException! exception) -> Naqel.Contracts.NaqelError!
+Naqel.Contracts.NaqelError.Service.init -> void

@@ -93,6 +93,6 @@ internal sealed record AttentionChange(string JobId) : ManagerMessage(JobId);
 internal sealed record JobPlaced(string JobId, Uri Destination) : ManagerMessage(JobId);
 
 /// <summary>
-/// A job waited as long as it was asked to, so it may start.
+/// A job in the queue may be able to start: it waited as long as it was asked to, or it was added with others.
 /// </summary>
-internal sealed record WaitOver() : ManagerMessage("");
+internal sealed record QueueChanged() : ManagerMessage("");

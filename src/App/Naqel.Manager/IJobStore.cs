@@ -15,6 +15,11 @@ public interface IJobStore
     Task<IReadOnlyList<StoredJob>> LoadAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// Keeps new jobs, in their order after those there: all of them, or none when it fails.
+    /// </summary>
+    Task AddAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Keeps <paramref name="job"/>, replacing what was kept for it before.
     /// </summary>
     Task SaveAsync(StoredJob job, CancellationToken cancellationToken);

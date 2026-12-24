@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { job } from './jobs'
+import { job, takeAdded } from './jobs'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
@@ -248,13 +248,9 @@ test("a running torrent's details show its peers, trackers and itself as its eng
 type Inspect = { reference: string; engine?: string; settings: Record<string, string> }
 
 test("New has each link's engine look at it, and sends it with what's chosen of what was found", async ({ page }) => {
-  const posted: unknown[] = []
+  const posted = await takeAdded(page)
   const inspected: Inspect[] = []
-  await page.route('**/api/v1/jobs', (route) => {
-    if (route.request().method() !== 'POST') return route.fulfill({ json: jobs })
-    posted.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: video })
-  })
+  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
   await page.route('**/api/v1/jobs/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
@@ -369,13 +365,9 @@ test("New has each link's engine look at it, and sends it with what's chosen of 
 })
 
 test('the engine chosen in its segment looks at every link again, and is the one that gets them', async ({ page }) => {
-  const posted: unknown[] = []
+  const posted = await takeAdded(page)
   const inspected: Inspect[] = []
-  await page.route('**/api/v1/jobs', (route) => {
-    if (route.request().method() !== 'POST') return route.fulfill({ json: jobs })
-    posted.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: video })
-  })
+  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
   await page.route('**/api/v1/jobs/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)
@@ -416,13 +408,9 @@ test('the engine chosen in its segment looks at every link again, and is the one
 })
 
 test('a link that may be a web page can be looked at for videos, and is the page itself where there are none', async ({ page }) => {
-  const posted: { reference: string; engine?: string; settings?: unknown }[] = []
+  const posted = await takeAdded<{ reference: string; engine?: string; settings?: unknown }>(page)
   const inspected: Inspect[] = []
-  await page.route('**/api/v1/jobs', (route) => {
-    if (route.request().method() !== 'POST') return route.fulfill({ json: jobs })
-    posted.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: video })
-  })
+  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
   await page.route('**/api/v1/jobs/inspect', (route) => {
     const asked = route.request().postDataJSON() as Inspect
     inspected.push(asked)

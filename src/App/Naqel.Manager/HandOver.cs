@@ -35,8 +35,8 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
             {
                 // One the rules placed goes on where they say for what it holds, or else beside the file it continues
                 var byRules = job.Data.ContainsKey(JobData.ByRules);
-                var next = await manager.AddAsync(engine, reference, job.Destination, cancellationToken, labels: byRules ? job.Labels : null, writeMode: job.WriteMode,
-                    data: byRules ? new Dictionary<string, string> { [JobData.ByRules] = "true" } : null).ConfigureAwait(false);
+                var next = await manager.AddAsync(JobManager.Prepare(engine, reference, job.Destination, byRules ? job.Labels : null, writeMode: job.WriteMode,
+                    data: byRules ? new Dictionary<string, string> { [JobData.ByRules] = "true" } : null), cancellationToken).ConfigureAwait(false);
                 await manager.SetDataAsync(next.Id, JobData.ContinuedFrom, job.Id, cancellationToken).ConfigureAwait(false);
                 continued.Add(next.Id);
             }

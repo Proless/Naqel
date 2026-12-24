@@ -13,6 +13,22 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         return [.. rows.Select(ToStored)];
     }
 
+    // Saving the context's changes is one transaction
+    public Task AddAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        return database.WriteAsync(async context =>
+        {
+            foreach (var job in jobs)
+            {
+                var row = new JobRow { Id = job.Job.Id };
+                Fill(row, job);
+                context.Jobs.Add(row);
+            }
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
+    }
+
     public Task SaveAsync(StoredJob job, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
@@ -24,23 +40,28 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
                 row = new JobRow { Id = job.Job.Id };
                 context.Jobs.Add(row);
             }
-            var info = job.Job;
-            row.Reference = info.Reference.OriginalString;
-            row.Destination = info.Destination.OriginalString;
-            row.Engine = info.Engine;
-            row.EngineJobId = job.EngineJobId;
-            row.State = info.State;
-            row.Added = info.Added;
-            row.Completed = info.Completed;
-            row.Progress = DataJson.Write(info.Progress);
-            row.Limits = DataJson.Write(info.Limits);
-            row.WriteMode = info.WriteMode;
-            row.Settings = DataJson.Write(info.Settings);
-            row.Labels = DataJson.Write(info.Labels.Order(StringComparer.Ordinal).ToList());
-            row.Data = DataJson.Write(info.Data);
-            row.Error = info.Error == null ? null : DataJson.Write(info.Error);
+            Fill(row, job);
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
+    }
+
+    private static void Fill(JobRow row, StoredJob job)
+    {
+        var info = job.Job;
+        row.Reference = info.Reference.OriginalString;
+        row.Destination = info.Destination.OriginalString;
+        row.Engine = info.Engine;
+        row.EngineJobId = job.EngineJobId;
+        row.State = info.State;
+        row.Added = info.Added;
+        row.Completed = info.Completed;
+        row.Progress = DataJson.Write(info.Progress);
+        row.Limits = DataJson.Write(info.Limits);
+        row.WriteMode = info.WriteMode;
+        row.Settings = DataJson.Write(info.Settings);
+        row.Labels = DataJson.Write(info.Labels.Order(StringComparer.Ordinal).ToList());
+        row.Data = DataJson.Write(info.Data);
+        row.Error = info.Error == null ? null : DataJson.Write(info.Error);
     }
 
     public Task DeleteAsync(string jobId, CancellationToken cancellationToken) => database.WriteAsync(async context =>
