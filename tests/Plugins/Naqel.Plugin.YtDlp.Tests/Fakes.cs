@@ -90,6 +90,18 @@ internal sealed class FakeYtDlp : IToolRunner
 
     public int Stopped { get; private set; }
 
+    /// <summary>The video's chapters' files, by name, where it's asked for one each.</summary>
+    public IReadOnlyList<string> Chapters { get; set; } = [];
+
+    /// <summary>What a single video's download ends with.</summary>
+    public int ExitCode { get; set; }
+
+    /// <summary>The file it says it ended with, instead of its own.</summary>
+    public string? Says { get; set; }
+
+    /// <summary>What it says of an option's value, before it does anything.</summary>
+    public string? WrongOption { get; set; }
+
     /// <summary>What each run was given to sign in with, but those that only read a browser: its file of cookies and of passwords.</summary>
     public List<(string? Cookies, string? Passwords)> SignedIn { get; } = [];
 
@@ -147,6 +159,17 @@ internal sealed class FakeYtDlp : IToolRunner
         if (arguments.Contains("--version"))
         {
             output(Version);
+            return 0;
+        }
+        if (WrongOption is { } wrong)
+        {
+            errors("Usage: yt-dlp_linux [OPTIONS] URL [URL...]");
+            errors("");
+            errors("yt-dlp_linux: error: " + wrong);
+            return 2;
+        }
+        if (arguments[^1] == YtDlpSites.NothingLink && !arguments.Contains("--cookies"))
+        {
             return 0;
         }
         if (arguments.Contains("--cookies-from-browser"))
@@ -258,6 +281,7 @@ internal sealed class FakeYtDlp : IToolRunner
                 }
                 output($"[naqel-progress] {Content.Length} {Content.Length} NA 2000");
                 await File.WriteAllBytesAsync(path, Content, cancellationToken);
+                await WriteBesideAsync(path, arguments, cancellationToken);
                 output(FileLine(path, id, Playlist[i], i + 1));
             }
             return failed ? 1 : 0;
@@ -277,8 +301,33 @@ internal sealed class FakeYtDlp : IToolRunner
         output($"[naqel-progress] 1024 NA {sound} NA");
         output($"[naqel-progress] {sound} {sound} NA 2000");
         await File.WriteAllBytesAsync(file, Content, cancellationToken);
-        output(FileLine(file));
-        return 0;
+        await WriteBesideAsync(file, arguments, cancellationToken);
+        output(FileLine(Says ?? file));
+        return ExitCode;
+    }
+
+    // What yt-dlp leaves beside a video: subtitles also where they're only put into the file
+    private async Task WriteBesideAsync(string file, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        var name = Path.Combine(Path.GetDirectoryName(file)!, Path.GetFileNameWithoutExtension(file));
+        foreach (var (option, ending) in new[] { ("--write-subs", ".de.vtt"), ("--write-thumbnail", ".jpg"), ("--write-description", ".description"), ("--write-info-json", ".info.json") })
+        {
+            if (arguments.Contains(option))
+            {
+                await File.WriteAllTextAsync(name + ending, option, cancellationToken);
+            }
+        }
+        // Not finished, such as what another video is at
+        await File.WriteAllTextAsync(name + ".f1.mp4.part", "part", cancellationToken);
+        if (arguments.Contains("--split-chapters") && Chapters.Count > 0)
+        {
+            Assert.Contains(arguments, argument => argument.StartsWith("chapter:", StringComparison.Ordinal) && argument.Contains("%(title).200B [%(id)s]/", StringComparison.Ordinal));
+            Directory.CreateDirectory(name);
+            foreach (var chapter in Chapters)
+            {
+                await File.WriteAllBytesAsync(Path.Combine(name, chapter + Path.GetExtension(file)), Content, cancellationToken);
+            }
+        }
     }
 
     // Reads what it signs in with, and has the cookies as they are once it's done

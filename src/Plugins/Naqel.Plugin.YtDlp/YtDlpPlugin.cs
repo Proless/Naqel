@@ -24,6 +24,9 @@ public sealed class YtDlpPlugin : INaqelPlugin
     /// <summary>The action that gets the newest programs now.</summary>
     public const string UpdateAction = "update";
 
+    /// <summary>The action that has yt-dlp check the extra options typed, on the settings and in a preset.</summary>
+    public const string TryOptionsAction = "tryOptions";
+
     /// <summary>
     /// The domains left out unless the user changes the list: cloud drives, whose links are of files of any kind, though
     /// yt-dlp knows how to look for a video there.
@@ -56,18 +59,12 @@ public sealed class YtDlpPlugin : INaqelPlugin
                 Description = "Links to these domains go to yt-dlp too, one per line, such as a site it doesn't know whose pages have videos.",
                 Multiline = true
             },
-            new SettingDefinition(QualitySetting, "Quality", SettingKind.Choice)
-            {
-                Description = "Which of a video's formats to download, unless a transfer says another",
-                Default = VideoQuality.Best,
-                Choices = VideoQuality.Choices,
-                ChoiceTitles = VideoQuality.ChoiceTitles
-            },
             new SettingDefinition(AutoUpdateSetting, "Keep yt-dlp up to date", SettingKind.Boolean)
             {
                 Description = "Look for a new version once a day, as sites change often.",
                 Default = "true"
-            }
+            },
+            .. Preset.PluginSettings
         ], values =>
         {
             foreach (var site in SitesOf(values.GetValueOrDefault(SitesSetting)).Concat(SitesOf(values.GetValueOrDefault(ExcludedSetting))))
@@ -77,6 +74,11 @@ public sealed class YtDlpPlugin : INaqelPlugin
                     throw new ArgumentException(NotADomain(localizer, site));
                 }
             }
+            Preset.Check(values, localizer);
+        });
+        registry.AddSettingGroup(new SettingGroup(Preset.SettingsGroup, "Videos")
+        {
+            Description = "How they're downloaded and saved, unless a preset or a transfer says otherwise."
         });
 
         registry.AddEntryKind(Preset.Kind, values => Preset.Check(values, localizer));
@@ -92,6 +94,15 @@ public sealed class YtDlpPlugin : INaqelPlugin
             var version = await engine.UpdateAsync(cancellationToken).ConfigureAwait(false);
             return localizer.Format("updated", "yt-dlp {version} is ready", new Dictionary<string, object?> { ["version"] = version });
         });
+        foreach (var kind in new[] { null, Preset.KindName })
+        {
+            registry.AddAction(new PluginAction(TryOptionsAction, "Try the options")
+            {
+                Description = kind == null ? "Has yt-dlp check the extra options, and says which are left out." : null,
+                Group = kind == null ? Preset.SettingsGroup : null,
+                EntryKind = kind
+            }, (values, cancellationToken) => engine.TryOptionsAsync(values.GetValueOrDefault(Preset.OptionsKey), cancellationToken));
+        }
         registry.AddEngine(engine);
         registry.AddAccountProvider(engine.SignIns);
         registry.AddPage(SearchPage.Page, new SearchPage(engine, localizer).ShowAsync);

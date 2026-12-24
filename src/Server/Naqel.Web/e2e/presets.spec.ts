@@ -66,7 +66,7 @@ test('New starts from a preset, and sends it with what was changed after', async
         view: {
           title: 'Me at the zoo',
           facts: [],
-          refreshOn: ['preset'],
+          refreshOn: ['preset', 'options'],
           blocks: [
             {
               type: 'fields',
@@ -76,10 +76,15 @@ test('New starts from a preset, and sends it with what was changed after', async
                 ...(music
                   ? [choice('audioFile', 'Save audio as', ['original', 'm4a', 'mp3'], 'm4a')]
                   : [choice('subtitles', 'Subtitles', ['de', 'en'], preset === own ? 'de' : null, { multiple: true, choiceTitles: { de: 'Deutsch', en: 'English' } })]),
-                { key: 'from', title: 'Start at', kind: 'Text', choices: [], choiceTitles: {} },
-                { key: 'to', title: 'End at', kind: 'Text', choices: [], choiceTitles: {} },
+                { key: 'from', title: 'Start at', kind: 'Text', choices: [], choiceTitles: {}, advanced: true },
+                { key: 'to', title: 'End at', kind: 'Text', choices: [], choiceTitles: {}, advanced: true },
+                { key: 'name', title: 'File name', kind: 'Text', description: 'Of {title} and more.', default: '{title} [{id}]', choices: [], choiceTitles: {}, advanced: true },
+                { key: 'cover', title: 'Cover', kind: 'Boolean', description: 'Puts the thumbnail into the file.', default: music ? 'true' : 'false', choices: [], choiceTitles: {}, advanced: true },
+                { key: 'options', title: 'Extra options', kind: 'Text', description: "yt-dlp's own, for what has no field.", multiline: true, choices: [], choiceTitles: {}, advanced: true },
               ],
             },
+            // What the plugin leaves out of the options typed
+            ...(settings.options?.includes('--exec') ? [{ type: 'notice', tone: 'Warning', title: 'Some options are left out', text: '--exec: can run other programs.', key: 'notices.leftOut', arguments: { why: '--exec: can run other programs.' } }] : []),
           ],
         },
       },
@@ -114,12 +119,49 @@ test('New starts from a preset, and sends it with what was changed after', async
   await card.getByLabel('Subtitles').click()
   await page.getByRole('option', { name: 'Deutsch' }).click()
   await page.keyboard.press('Escape')
-  await card.getByLabel('Start at').fill('1:30')
+  await expect(card.getByLabel('Start at')).toHaveCount(0)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-preset.png` })
+  // What most leave as it is comes once asked for; the options are looked at once their field is left
+  await card.getByRole('button', { name: 'More options' }).click()
+  await card.getByLabel('Start at').fill('1:30')
+  await expect(card.getByLabel('File name')).toHaveValue('{title} [{id}]')
+  await card.getByLabel('Extra options').fill('--retries 5 --exec rm')
+  expect(asked.some((settings) => settings.options !== undefined)).toBe(false)
+  await card.getByLabel('Extra options').blur()
+  await expect(card.locator('[data-notice="notices.leftOut"]')).toContainText('--exec: can run other programs.')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-more-options.png`, fullPage: true })
+  await card.getByRole('button', { name: 'Fewer options' }).click()
   await dialog.getByRole('button', { name: 'Add download' }).click()
 
   await expect.poll(() => posted.length).toBe(1)
-  expect(posted[0]!.settings).toEqual({ ytdlp: { preset: own, quality: '1080p', subtitles: '', from: '1:30' } })
-  expect(asked.map((settings) => settings.preset)).toEqual([undefined, 'music', own])
+  // Without the file name and the cover, which weren't changed
+  expect(posted[0]!.settings).toEqual({ ytdlp: { preset: own, quality: '1080p', subtitles: '', from: '1:30', options: '--retries 5 --exec rm' } })
+  expect(asked.map((settings) => settings.preset)).toEqual([undefined, 'music', own, own])
+})
+
+test('what every video is downloaded with is set on the plugin\'s page, where its options can be tried', async ({ page, request }) => {
+  await page.goto(`/settings/plugins/${id}`)
+  const settings = page.getByTestId('plugin-settings')
+  await expect(settings.getByRole('heading', { name: 'Videos', level: 2 })).toBeVisible()
+  await settings.getByLabel('Cover').click()
+  await settings.getByLabel('File name').fill('{channel}/{title}')
+  // Only what's left out: yt-dlp, which would try the others, isn't there
+  await settings.getByLabel('Extra options').fill('--exec "rm -rf /"\n--paths /etc')
+  await settings.getByRole('button', { name: 'Try the options' }).click()
+  await expect(page.getByText('Left out: --exec: can run other programs. --paths: reaches other files.').first()).toBeVisible()
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/video-settings.png`, fullPage: true })
+
+  await settings.getByLabel('Extra options').fill('--retries 5')
+  await settings.getByRole('button', { name: 'Save settings' }).last().click()
+  await expect
+    .poll(async () => {
+      const values = (await (await request.get(`/api/v1/plugins/${id}/settings`)).json()) as { definition: { key: string }; value: string | null }[]
+      return Object.fromEntries(values.filter((each) => ['cover', 'name', 'options'].includes(each.definition.key)).map((each) => [each.definition.key, each.value]))
+    })
+    .toEqual({ cover: 'true', name: '{channel}/{title}', options: '--retries 5' })
+  // As they were, for the tests after it
+  await request.put(`/api/v1/plugins/${id}/settings`, { data: { cover: null, name: null, options: null } })
 })

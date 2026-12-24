@@ -21,6 +21,7 @@
 		<!-- What has yt-dlp say the sites it knows, and those it said last, which do until yt-dlp is there; renewed with build/update-ytdlp-sites.py -->
 		<EmbeddedResource Include="Sites\naqel_sites.py" LogicalName="naqel_sites.py" />
 		<EmbeddedResource Include="Sites\sites.json" LogicalName="sites.json" />
+		<EmbeddedResource Include="Sites\options.txt" LogicalName="options.txt" />
 	</ItemGroup>
 
 	<ItemGroup>

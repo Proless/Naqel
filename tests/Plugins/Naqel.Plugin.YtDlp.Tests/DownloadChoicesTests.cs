@@ -5,6 +5,8 @@ namespace Naqel.Plugin.YtDlp.Tests;
 /// </summary>
 public sealed class DownloadChoicesTests
 {
+    private static Preset Saved(string container, string audioFile = "original") => new(Preset.None, "") { Container = container, AudioFile = audioFile };
+
     [Theory]
     [InlineData("best", "auto", "bv*+ba/b")]
     [InlineData("1080p", "auto", "bv*[height<=1080]+ba/b[height<=1080]/wv*+ba/w")]
@@ -14,7 +16,7 @@ public sealed class DownloadChoicesTests
     [InlineData("audio", "auto", "ba/b")]
     public void Each_quality_is_a_format_selection(string quality, string container, string format)
     {
-        Assert.Equal(format, new DownloadChoices(quality) { Container = container }.Format);
+        Assert.Equal(format, new DownloadChoices(quality) { Preset = Saved(container) }.Format);
     }
 
     [Theory]
@@ -46,7 +48,7 @@ public sealed class DownloadChoicesTests
     [InlineData("audio", "mp4", "mp3", new[] { "-f", "ba[acodec^=mp3]/ba/b", "--extract-audio", "--audio-format", "mp3", "--audio-quality", "0" })]
     public void The_file_is_saved_as_its_quality_asks(string quality, string container, string audioFile, string[] arguments)
     {
-        Assert.Equal(arguments, new DownloadChoices(quality) { Container = container, AudioFile = audioFile }.Arguments);
+        Assert.Equal(arguments, new DownloadChoices(quality) { Preset = Saved(container, audioFile) }.Arguments);
     }
 
     [Fact]
@@ -111,11 +113,11 @@ public sealed class DownloadChoicesTests
     }
 
     [Theory]
-    [InlineData("soon", "", "errors.notATime")]
-    [InlineData("1:75", "", "errors.notATime")]
-    [InlineData("-5", "", "errors.notATime")]
-    [InlineData("1:30", "1:30", "errors.notAPart")]
-    [InlineData("", "0", "errors.notAPart")]
+    [InlineData("soon", "", "messages.notATime")]
+    [InlineData("1:75", "", "messages.notATime")]
+    [InlineData("-5", "", "messages.notATime")]
+    [InlineData("1:30", "1:30", "messages.notAPart")]
+    [InlineData("", "0", "messages.notAPart")]
     public void What_isnt_a_part_is_refused(string from, string to, string key) =>
         Assert.Equal(key, Assert.Throws<RefusedChoiceException>(() =>
             DownloadChoices.Of(VideoQuality.Best, new Dictionary<string, string> { [YtDlpEngine.FromSetting] = from, [YtDlpEngine.ToSetting] = to })).Key);
@@ -123,7 +125,7 @@ public sealed class DownloadChoicesTests
     [Fact]
     public void WebM_isnt_forced_on_what_doesnt_fit_in_one()
     {
-        var arguments = new DownloadChoices(VideoQuality.Best) { Container = "webm" }.Arguments;
+        var arguments = new DownloadChoices(VideoQuality.Best) { Preset = Saved("webm") }.Arguments;
 
         Assert.Equal(["--merge-output-format", "webm/mkv"], arguments.Skip(2));
     }
@@ -158,6 +160,6 @@ public sealed class DownloadChoicesTests
     [InlineData(YtDlpEngine.AudioFileSetting, "mp4>mp3")]
     public void A_value_that_would_be_more_than_a_choice_is_refused(string key, string value)
     {
-        Assert.Throws<ArgumentException>(() => DownloadChoices.Of(VideoQuality.Best, new Dictionary<string, string> { [key] = value }));
+        Assert.ThrowsAny<ArgumentException>(() => DownloadChoices.Of(VideoQuality.Best, new Dictionary<string, string> { [key] = value }));
     }
 }

@@ -5,7 +5,7 @@
 | `dotnet.sh` | Runs any `dotnet` command in a container on the repository, for a machine with Docker but without the .NET SDK |
 | `sdk.Dockerfile` | `dotnet.sh`'s image: the .NET 10 SDK with fontconfig, for the headless window tests |
 | `Sync-PublicApi.ps1` | Brings each project's `PublicAPI.Unshipped.txt` in line with its code |
-| `update-ytdlp-sites.py` | Renews the sites that come with the yt-dlp plugin, from the newest yt-dlp, which it downloads and checks; before a release of the plugin |
+| `update-ytdlp-sites.py` | Renews what the yt-dlp plugin knows of yt-dlp, the sites and the options, from the newest yt-dlp, which it downloads and checks; before a release of the plugin |
 | `check-links.py` | Checks that every relative link in the Markdown files resolves, anchors included; CI runs it |
 
 ```bash

@@ -4,7 +4,7 @@ import type { PluginView } from './views'
 import type { SettingDefinition } from './settings'
 
 const setting = (key: string, kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
-  key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null, ...more,
+  key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null, advanced: false, ...more,
 })
 const quality = (choices: string[], value: string | null = 'best') => setting('quality', 'Choice', { choices, default: value })
 const subtitles = setting('subtitles', 'Choice', { choices: ['de', 'en'], multiple: true, shownWhen: { key: 'quality', values: ['best'] } })
@@ -43,6 +43,15 @@ describe("the form for a link's transfer", () => {
     drafts[0]!.value = ''
     expect(inspectionValues(drafts)).toEqual({ subtitles: '' })
     expect(inspectionValues(inspectionDrafts([chosen(null), setting('from', 'Text')], null))).toEqual({})
+  })
+
+  it('sends what most leave as it is only where it was changed', () => {
+    const drafts = inspectionDrafts([quality(['best', 'audio']), setting('name', 'Text', { default: '{title}', advanced: true }), setting('cover', 'Boolean', { default: 'true', advanced: true })], null)
+    expect(inspectionValues(drafts)).toEqual({ quality: 'best' })
+    drafts[2]!.value = 'false'
+    expect(inspectionValues(drafts)).toEqual({ quality: 'best', cover: 'false' })
+    drafts[1]!.value = ''
+    expect(inspectionValues(drafts)).toEqual({ quality: 'best', cover: 'false', name: '' })
   })
 
   it('has no secret, and no choice with nothing to choose from', () => {

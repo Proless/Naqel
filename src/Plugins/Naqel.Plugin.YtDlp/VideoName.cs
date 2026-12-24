@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Naqel.Plugins;
 
 namespace Naqel.Plugin.YtDlp;
 
@@ -32,23 +31,22 @@ public static partial class VideoName
     /// Refuses a name with something in braces it doesn't know, one that has nothing of the video in its last part, so every
     /// video would have it, and one that leads out of the folder it's saved in.
     /// </summary>
-    /// <exception cref="ArgumentException">It says, in Naqel's language, what's wrong</exception>
-    public static void Check(string name, IPluginLocalizer localizer)
+    /// <exception cref="RefusedChoiceException">What's wrong</exception>
+    public static void Check(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(localizer);
         if (Fields().Matches(name).Select(field => field.Groups[1].Value).FirstOrDefault(field => !Known.Contains(field)) is { } unknown)
         {
-            throw new ArgumentException(localizer.Format("notInAName", "A file name can't have {field}", new Dictionary<string, object?> { ["field"] = $"{{{unknown}}}" }));
+            throw new RefusedChoiceException("notInAName", "A file name can't have {field}", ("field", $"{{{unknown}}}"));
         }
         var parts = name.Split('/');
         if (name.Contains('\\') || parts.Any(part => part.Trim() is "" or "." or ".."))
         {
-            throw new ArgumentException(localizer.Format("notAPath", "{name} isn't a name in the folder it's saved in", new Dictionary<string, object?> { ["name"] = name }));
+            throw new RefusedChoiceException("notAPath", "{name} isn't a name in the folder it's saved in", ("name", name));
         }
         if (!Fields().Matches(parts[^1]).Any(field => field.Groups[1].Value is "title" or "id" or "number"))
         {
-            throw new ArgumentException(localizer.Format("sameName", "Every video would have the same name: add its title, number or id"));
+            throw new RefusedChoiceException("sameName", "Every video would have the same name: add its title, number or id");
         }
     }
 

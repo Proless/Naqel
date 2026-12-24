@@ -27,7 +27,7 @@ The suffix, such as `preview`, is everyone's: `VersionSuffix` in `src/Directory.
    dotnet run --project tests/Libraries/Naqel.Soak -c Release -f net48 -- --minutes 10
    ```
 
-3. For the yt-dlp plugin, renew the sites that come with it, `python3 build/update-ytdlp-sites.py` (Linux on x64), and run its tests.
+3. For the yt-dlp plugin, renew the sites and options that come with it, `python3 build/update-ytdlp-sites.py` (Linux on x64), list in `ExtraOptions` what new options a user may give, and run its tests.
 4. See what's to release with `python3 build/release.py pending`; each part's version was raised with its first change after its release. Give the libraries' and `Naqel.Abstractions`' sections in `CHANGELOG.md` the release date. While releases are previews, which aren't tagged `latest`, put the app's version in the image's name in `deploy/docker/compose.yaml`, `README.md` and `docs/guides/deployment.md`.
 5. For each part released with a public API list (the libraries and `Naqel.Abstractions`), move every line of its project's `PublicAPI.Unshipped.txt` into its `PublicAPI.Shipped.txt`, below the `#nullable enable` line, so later changes to that API show up as changes.
 6. Commit, push `main`, then tag each part to release and push its tag, the contracts first:

@@ -38,12 +38,14 @@ export function nothingChosen(view: PluginView | null | undefined, chosen: Reado
 
 /**
  * What's chosen, by key, as the transfer is added with it: what shows is what it gets, but for what's left to the
- * settings, and nothing where a field that starts from something was emptied, such as a preset's subtitles; and the items
- * chosen of each block, unless that's all of them.
+ * settings, and what most leave as it is (`advanced`), unless it was changed; and nothing where a field that starts from
+ * something was emptied, such as a preset's subtitles; and the items chosen of each block, unless that's all of them.
  */
 export function inspectionValues(drafts: readonly SettingDraft[], view?: PluginView | null, chosen: Readonly<Record<string, readonly string[]>> = {}): Record<string, string> {
-  const emptied = shownDrafts(drafts).filter((draft) => draft.value === '' && draft.definition.default).map((draft) => [draft.definition.key, ''] as const)
-  const fields = [...Object.entries(valuesOf([...drafts])).filter(([, value]) => value !== AS_SETTING), ...emptied]
+  const shown = shownDrafts(drafts)
+  const untouched = new Set(shown.filter((draft) => draft.definition.advanced && !isChanged(draft)).map((draft) => draft.definition.key))
+  const emptied = shown.filter((draft) => draft.value === '' && draft.definition.default).map((draft) => [draft.definition.key, ''] as const)
+  const fields = [...Object.entries(valuesOf([...drafts])).filter(([key, value]) => value !== AS_SETTING && !untouched.has(key)), ...emptied]
   const items = itemsBlocks(view).flatMap((block) => {
     const value = itemsValue(block, chosen[block.key] ?? [])
     return value === undefined ? [] : [[block.key, value] as const]

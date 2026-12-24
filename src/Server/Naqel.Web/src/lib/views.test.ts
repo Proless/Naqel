@@ -13,7 +13,7 @@ const album: ItemsBlock = { type: 'items', key: 'files', title: 'Files', items: 
 const view = (blocks: unknown[]): PluginView => ({ title: null, image: '', imageType: null, facts: [], blocks: blocks as PluginView['blocks'], refreshOn: [] })
 const button = (key: string, kind: ViewAction['kind'], url: string | null = null): ViewAction => ({ key, title: key, kind, url })
 const setting = (key: string, more: Partial<SettingDefinition> = {}): SettingDefinition => ({
-  key, title: key, kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null, ...more,
+  key, title: key, kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null, advanced: false, ...more,
 })
 
 afterEach(() => {

@@ -1,19 +1,21 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { InspectedLinkState } from '../../composables/useLinkInspections'
-import { provideFieldLayout } from '../../lib/field-layout'
+import { provideFieldLayout, wideFields } from '../../lib/field-layout'
 import { factsLine } from '../../lib/facts'
 import { shownDrafts, type SettingDraft } from '../../lib/settings'
 import { blocksOf } from '../../lib/views'
 import { useEngines } from '../../stores/engines'
+import FieldGroup from '../common/FieldGroup.vue'
 import SettingField from '../settings/SettingField.vue'
 import PluginBlocks from '../views/PluginBlocks.vue'
 
 // A link in New as its engine sees it: what it is, such as a video's picture, title and length, and the engine's view of
 // it below, such as what to choose of it, its fields a line of chips; that it's being looked at, or why it couldn't be. One
 // that may be a web page no engine knows says so, with the engine that can look for videos on it (offer), and one that
-// can't be read without an account has the sign-in to it beside why
+// can't be read without an account has the sign-in to it beside why. What most leave as it is, such as a video's file name,
+// is behind More options, laid out as a dialog's fields, with what each does
 const props = defineProps<{ state: InspectedLinkState; offer: string | null; signingIn: boolean }>()
 const emit = defineEmits<{ look: []; ask: [engine: string | null]; signIn: [service: string] }>()
 const engines = useEngines()
@@ -25,12 +27,23 @@ const pluginId = computed(() => (props.state.engine ? engines.pluginOf(props.sta
 const image = computed(() => (view.value?.image && view.value.imageType ? `data:${view.value.imageType};base64,${String(view.value.image)}` : null))
 const facts = computed(() => factsLine(view.value?.facts, pluginId.value))
 const fields = computed(() => shownDrafts(props.state.drafts))
+const main = computed(() => fields.value.filter((draft) => !draft.definition.advanced))
+const advanced = computed(() => fields.value.filter((draft) => draft.definition.advanced))
+const wide = computed(() => wideFields(advanced.value.map((draft) => draft.definition)))
+const more = ref(false)
 
+// Typed into since the engine last looked: it looks again once the field is left, not at each key
+const typed = new Set<string>()
 function choose(draft: SettingDraft, value: string): void {
   if (draft.value === value) return
   draft.value = value
   // One that changes what the link is, such as the whole playlist
-  if (view.value?.refreshOn.includes(draft.definition.key)) emit('look')
+  if (!view.value?.refreshOn.includes(draft.definition.key)) return
+  if (draft.definition.kind === 'Text' || draft.definition.kind === 'Number') typed.add(draft.definition.key)
+  else emit('look')
+}
+function left(draft: SettingDraft): void {
+  if (typed.delete(draft.definition.key)) emit('look')
 }
 
 function chooseItems(key: string, chosen: string[]): void {
@@ -70,15 +83,33 @@ function chooseItems(key: string, chosen: string[]): void {
       </div>
       <PluginBlocks v-if="view || fields.length > 0" :blocks="blocksOf(view)" :plugin-id="pluginId" :chosen="state.chosen" @choose="chooseItems">
         <template #fields>
-          <div v-if="fields.length > 0" class="link-card__fields">
+          <div v-if="main.length > 0" class="link-card__fields">
             <SettingField
-              v-for="draft in fields"
+              v-for="draft in main"
               :key="draft.definition.key"
               :model-value="draft.value"
               :draft="draft"
               :data-setting="draft.definition.key"
               @update:model-value="choose(draft, $event)"
+              @blur="left(draft)"
             />
+          </div>
+          <div v-if="advanced.length > 0" class="link-card__more">
+            <AppButton kind="link" class="self-start p-0" :icon="more ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" :aria-expanded="more" @click="more = !more">
+              {{ more ? t('transfers.adding.fewerOptions') : t('transfers.adding.moreOptions') }}
+            </AppButton>
+            <FieldGroup v-if="more" layout="grid" data-testid="more-options">
+              <SettingField
+                v-for="(draft, index) in advanced"
+                :key="draft.definition.key"
+                :model-value="draft.value"
+                :draft="draft"
+                :data-setting="draft.definition.key"
+                :class="{ 'field--half': !wide[index] }"
+                @update:model-value="choose(draft, $event)"
+                @blur="left(draft)"
+              />
+            </FieldGroup>
           </div>
         </template>
       </PluginBlocks>
@@ -157,6 +188,11 @@ function chooseItems(key: string, chosen: string[]): void {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
+}
+.link-card__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 .link-card__fields {
   display: flex;
