@@ -113,7 +113,23 @@ public sealed record FieldsBlock(IReadOnlyList<SettingDefinition> Fields) : View
 /// <param name="Key">The key of what's chosen</param>
 /// <param name="Title">What the items are, in English, such as <c>Files</c>; worded as the setting <see cref="Key"/> is, <c>jobSettings.&lt;key&gt;.title</c> for a job's</param>
 /// <param name="Items">The items, in order</param>
-public sealed record ItemsBlock(string Key, string Title, IReadOnlyList<ViewItem> Items) : ViewBlock;
+/// <remarks>
+/// Where every item has a link of its own (<see cref="ViewItem.Link"/>), the user can have a job for each item chosen instead
+/// of one for all of them, a link standing for several things then: each job is for the item's link, with the same resolver
+/// and what's chosen in the view but for <see cref="Key"/> and <see cref="ListSettings"/>, and goes into the item's
+/// <see cref="ViewItem.Folder"/>, so what's saved is in the same place either way.
+/// </remarks>
+public sealed record ItemsBlock(string Key, string Title, IReadOnlyList<ViewItem> Items) : ViewBlock
+{
+    /// <summary>
+    /// The keys of the view's fields that are about the items together, such as how many of a playlist's videos to download,
+    /// which a job for one item alone doesn't get.
+    /// </summary>
+    public IReadOnlyList<string> ListSettings { get; init; } = [];
+
+    /// <summary>Whether there are more items than those listed, which only one job for all of them gets.</summary>
+    public bool HasMore { get; init; }
+}
 
 /// <summary>
 /// One of an <see cref="ItemsBlock"/>'s items: a name, such as a file's, facts, such as its size, which the UIs add up
@@ -131,6 +147,18 @@ public sealed record ViewItem(string Id, string Title)
 
     /// <summary>Whether it's chosen to begin with, for one that holds none.</summary>
     public bool Chosen { get; init; } = true;
+
+    /// <summary>
+    /// A link to it alone, such as a playlist's video's, which the resolver that shows it takes, or <c>null</c> where it has
+    /// none, as a torrent's files don't.
+    /// </summary>
+    public Uri? Link { get; init; }
+
+    /// <summary>
+    /// Where a job for all the items puts it, as a <see cref="RelativePath"/>, such as a folder of the playlist's name; empty
+    /// for the destination itself.
+    /// </summary>
+    public string Folder { get; init; } = "";
 }
 
 /// <summary>

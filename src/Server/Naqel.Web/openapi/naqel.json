@@ -2099,6 +2099,17 @@
             "description": "Where to put it, such as `location://downloads/`, or `null` for where the user's rules say\n(IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules), or else Uri? NaqelSettings.DefaultDestination.",
             "format": "uri"
           },
+          "folder": {
+            "type": "string",
+            "description": "The folder in the destination, the rules' too, to put it in, as a RelativePath, which keeps the jobs\nfor each of what one link holds together (string ViewItem.Folder); empty for none."
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to call it until its files say, such as string ViewItem.Title, or `null`."
+          },
           "labels": {
             "type": "array",
             "items": {
@@ -2845,6 +2856,13 @@
               "type": "string"
             },
             "description": "Data plugins keep with the job, such as what a completion step did with it. Keys start with the plugin's name,\nsuch as `myplugin.moved`; keys starting with `naqel.` belong to Naqel itself."
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it's called until its files say, such as a video's title from the playlist it was added from, or `null`\nwhere that wasn't known; kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`."
           },
           "added": {
             "type": "string",
@@ -4687,6 +4705,17 @@
               "$ref": "#/components/schemas/ViewItem"
             },
             "description": "The items, in order"
+          },
+          "listSettings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of the view's fields that are about the items together, such as how many of a playlist's videos to download,\nwhich a job for one item alone doesn't get."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether there are more items than those listed, which only one job for all of them gets."
           }
         },
         "description": "Items to choose from, such as a torrent's files or a playlist's videos, as a list, or as a tree where items hold\nothers, as folders do. What's chosen is the ids of the items chosen that hold none, separated by commas, kept as\nstring ItemsBlock.Key; for a link's job, that's one of the engine's IReadOnlyList&lt;SettingDefinition&gt; ITransferEngine.JobSettings, a\nSettingKind.Choice that's bool SettingDefinition.Multiple with no choices of its own."
@@ -4855,6 +4884,18 @@
           "chosen": {
             "type": "boolean",
             "description": "Whether it's chosen to begin with, for one that holds none."
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A link to it alone, such as a playlist's video's, which the resolver that shows it takes, or `null` where it has\nnone, as a torrent's files don't.",
+            "format": "uri"
+          },
+          "folder": {
+            "type": "string",
+            "description": "Where a job for all the items puts it, as a RelativePath, such as a folder of the playlist's name; empty\nfor the destination itself."
           }
         },
         "description": "One of an ItemsBlock's items: a name, such as a file's, facts, such as its size, which the UIs add up\nfor what's chosen where they're sizes, and the items it holds."

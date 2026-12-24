@@ -124,8 +124,11 @@ export function sourceOf(reference: string): string {
   }
 }
 
-/** A job's name: its one file's, or the folder all its files are in, such as a playlist's, or the last part of its link. */
-export function jobName(job: Pick<JobInfo, 'reference' | 'progress'>): string {
+/**
+ * A job's name: its one file's, or the folder all its files are in, such as a playlist's, or what it was called as it was
+ * added, such as a playlist's video, or the last part of its link.
+ */
+export function jobName(job: Pick<JobInfo, 'reference' | 'progress'> & Partial<Pick<JobInfo, 'title'>>): string {
   const files = job.progress.files
   if (files.length === 1) {
     return files[0]!.name
@@ -134,6 +137,9 @@ export function jobName(job: Pick<JobInfo, 'reference' | 'progress'>): string {
   const [folder] = folders
   if (folders.size === 1 && folder) {
     return folder
+  }
+  if (job.title) {
+    return job.title
   }
   try {
     const url = new URL(job.reference)

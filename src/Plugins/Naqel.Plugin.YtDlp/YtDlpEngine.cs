@@ -57,6 +57,12 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <summary>The most videos of a playlist listed to choose from, as each page of them is a request to its site.</summary>
     public const int MostListed = 100;
 
+    /// <summary>How many transfers from YouTube, within <see cref="AskedWithin"/>, start without pausing first.</summary>
+    internal const int AskedAtOnce = 5;
+
+    // How long a transfer from YouTube counts among those of a short while
+    private static readonly TimeSpan AskedWithin = TimeSpan.FromMinutes(10);
+
     /// <summary>The most videos a search finds.</summary>
     public const int MostFound = 20;
 
@@ -81,6 +87,7 @@ public sealed class YtDlpEngine : ITransferEngine
     private readonly ConcurrentDictionary<string, YtDlpJob> _jobs = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<YtDlpJob, bool> _downloading = new();
     private readonly Func<string, string?> _setting;
+    private readonly Queue<DateTimeOffset> _asked = new();
     private long _limit;
     private long _sharedLimit;
     private int _sharing;
@@ -241,6 +248,24 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <summary>Whether to pause between a playlist's videos on YouTube, so it isn't asked too much.</summary>
     internal bool IsEasy => !bool.TryParse(_setting(YtDlpPlugin.EasySetting), out var easy) || easy;
 
+    /// <summary>
+    /// Counts a transfer that asks YouTube for a video, and says whether it's one of many in a short while, such as one for
+    /// each of a playlist's: those pause as a playlist does.
+    /// </summary>
+    internal bool IsOneOfMany()
+    {
+        lock (_asked)
+        {
+            var now = _time.GetUtcNow();
+            while (_asked.TryPeek(out var first) && now - first > AskedWithin)
+            {
+                _asked.Dequeue();
+            }
+            _asked.Enqueue(now);
+            return _asked.Count > AskedAtOnce;
+        }
+    }
+
     /// <summary>Whether to look for a new yt-dlp once a day.</summary>
     internal bool KeepUpToDate => !bool.TryParse(_setting(YtDlpPlugin.AutoUpdateSetting), out var update) || update;
 
@@ -350,7 +375,11 @@ public sealed class YtDlpEngine : ITransferEngine
         // A playlist's videos, to choose from, the first of a long one; of a channel's several parts there's no one list
         if (description.Videos is { Count: > 1 } videos && (!channel || tabs.Count == 1))
         {
-            blocks.Add(new ItemsBlock(VideosSetting, OwnSettings.Single(setting => setting.Key == VideosSetting).Title, videos));
+            blocks.Add(new ItemsBlock(VideosSetting, OwnSettings.Single(setting => setting.Key == VideosSetting).Title, videos)
+            {
+                ListSettings = [PlaylistSetting, .. PlaylistChoices.Settings.Select(setting => setting.Key)],
+                HasMore = description.HasMore
+            });
         }
         return new PluginView
         {

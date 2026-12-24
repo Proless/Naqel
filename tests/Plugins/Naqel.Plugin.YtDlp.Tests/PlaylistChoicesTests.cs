@@ -80,6 +80,11 @@ public sealed class PlaylistChoicesTests
         // One video isn't waited for, nor is another site
         Assert.Empty(Of(new Uri("https://www.youtube.com/watch?v=abc&list=PL1")).Arguments);
         Assert.Empty(Of(new Uri("https://vimeo.com/showcase/1")).Arguments);
+        // But each of many is, on YouTube, unless the user wants none of it
+        var video = new Uri("https://www.youtube.com/watch?v=abc");
+        Assert.Equal(["--preset-alias", "sleep"], PlaylistChoices.Of(video, new Dictionary<string, string>(), whole: false, easy: true, many: true).Arguments);
+        Assert.Empty(PlaylistChoices.Of(video, new Dictionary<string, string>(), whole: false, easy: false, many: true).Arguments);
+        Assert.Empty(PlaylistChoices.Of(new Uri("https://vimeo.com/1"), new Dictionary<string, string>(), whole: false, easy: true, many: true).Arguments);
         Assert.Contains("--preset-alias", PlaylistChoices.Of(new Uri("https://www.youtube.com/watch?v=abc&list=PL1"), new Dictionary<string, string>(), whole: true, easy: true).Arguments);
         Assert.DoesNotContain("--preset-alias", PlaylistChoices.Of(List, new Dictionary<string, string>(), whole: false, easy: false).Arguments);
     }

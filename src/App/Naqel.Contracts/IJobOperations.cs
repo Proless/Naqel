@@ -159,6 +159,15 @@ public sealed record AddJobRequest(Uri Reference)
     /// </summary>
     public Uri? Destination { get; init; }
 
+    /// <summary>
+    /// The folder in the destination, the rules' too, to put it in, as a <see cref="RelativePath"/>, which keeps the jobs
+    /// for each of what one link holds together (<see cref="ViewItem.Folder"/>); empty for none.
+    /// </summary>
+    public string Folder { get; init; } = "";
+
+    /// <summary>What to call it until its files say, such as <see cref="ViewItem.Title"/>, or <c>null</c>.</summary>
+    public string? Title { get; init; }
+
     /// <summary>Labels for the job.</summary>
     public IReadOnlyList<string> Labels { get; init; } = [];
 

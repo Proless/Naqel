@@ -117,6 +117,17 @@ export function itemsValue(block: ItemsBlock, chosen: readonly string[]): string
 }
 
 /**
+ * The view's items of which each can have a transfer of its own, as a playlist's videos can, instead of one for all: several,
+ * each with a link to it alone.
+ */
+export function separableItems(view: PluginView | null | undefined): ItemsBlock | undefined {
+  return itemsBlocks(view).find((block) => {
+    const items = leavesOf(block.items)
+    return items.length > 1 && items.every((item) => item.link)
+  })
+}
+
+/**
  * A button's title in its plugin's words, under the key its view's words are (`prefix`): a page's `pages.<page>`, or a
  * question's key, then `.actions.<key>.title`.
  */

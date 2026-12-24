@@ -435,3 +435,7 @@ Naqel.Contracts.ResolverInfo.JobSettings.init -> void
 Naqel.Contracts.ResolverInfo.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
 Naqel.Contracts.NaqelSettings.ResolverOrder.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Contracts.NaqelSettings.ResolverOrder.init -> void
+Naqel.Contracts.AddJobRequest.Title.get -> string?
+Naqel.Contracts.AddJobRequest.Title.init -> void
+Naqel.Contracts.AddJobRequest.Folder.init -> void
+Naqel.Contracts.AddJobRequest.Folder.get -> string!

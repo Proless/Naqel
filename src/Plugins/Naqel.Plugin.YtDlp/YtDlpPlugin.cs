@@ -69,7 +69,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
             },
             new SettingDefinition(EasySetting, "Go easy on YouTube", SettingKind.Boolean)
             {
-                Description = "Pauses between the videos of a playlist or a channel, 10 to 20 seconds, as yt-dlp advises, so YouTube doesn't turn you away.",
+                Description = "Pauses between the videos of a playlist or a channel, and between many transfers, 10 to 20 seconds, as yt-dlp advises, so YouTube doesn't turn you away.",
                 Default = "true"
             },
             .. Preset.PluginSettings

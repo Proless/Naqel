@@ -38,4 +38,11 @@ public sealed class ResolvedSource : Resolved
     /// source reports, in the same folder, once it's its turn.
     /// </summary>
     public bool NameIsPlaceholder { get; init; }
+
+    /// <summary>
+    /// A link to this content alone, where it's one of several and has one, such as a file's in a file host's folder: the
+    /// Naqel app offers a transfer for each of them then, instead of one for all. It leads to the same content with the
+    /// resolver that gave it.
+    /// </summary>
+    public Uri? Link { get; init; }
 }

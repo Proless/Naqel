@@ -6,6 +6,9 @@ namespace Naqel.Application;
 
 internal sealed class JobOperations(NaqelApp app) : IJobOperations
 {
+    // A title is only to be read in a list
+    private const int LongestTitle = 300;
+
     public Task<IReadOnlyList<JobInfo>> ListAsync(CancellationToken cancellationToken = default) => Task.FromResult(app.Manager.Jobs);
 
     public Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
@@ -23,6 +26,8 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
             return await AddAsync(new AddJobRequest(job.Reference)
             {
                 Destination = job.Destination,
+                Folder = job.Folder,
+                Title = job.Title,
                 Labels = job.Labels,
                 WriteMode = job.WriteMode,
                 Resolver = job.Resolver,
@@ -72,6 +77,10 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             throw Errors.Invalid("jobs.linkNotAbsolute");
         }
+        if (!RelativePath.IsValid(request.Folder) || request.Folder.Contains('\\', StringComparison.Ordinal))
+        {
+            throw Errors.Invalid("jobs.folder", ("folder", request.Folder));
+        }
         // The resolver chosen, or else the first that takes the link, which gets only its own settings, checked as a
         // plugin's are
         var resolver = ResolverFor(request.Reference, request.Destination, request.Resolver);
@@ -81,6 +90,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
             ?? app.Rules.Find(request.Reference, resolver.Engine, request.Labels, content: null)
             ?? app.CurrentSettings.DefaultDestination
             ?? throw Errors.Invalid("jobs.noDestination");
+        destination = DestinationRules.In(destination, request.Folder);
         CheckDestination(destination, resolver);
         // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
         var writeMode = request.WriteMode ?? app.CurrentSettings.WriteMode;
@@ -106,6 +116,14 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         if (byRules)
         {
             data[JobData.ByRules] = "true";
+            if (request.Folder.Length > 0)
+            {
+                data[JobData.Folder] = request.Folder;
+            }
+        }
+        if (request.Title?.Trim() is { Length: > 0 } title)
+        {
+            data[JobData.Title] = title.Length <= LongestTitle ? title : title[..LongestTitle];
         }
         return app.Manager.Prepare(request.Reference, destination, request.Labels, limits, writeMode, resolver.Name, request.Settings, data);
     }

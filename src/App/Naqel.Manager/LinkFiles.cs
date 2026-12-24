@@ -96,7 +96,12 @@ internal static class LinkFiles
             var id = $"folder-{folders++}";
             items.Add(new ViewItem(id, name) { Children = ItemsOf(inside, ref folders), Facts = SizeOf(inside.All) });
         }
-        items.AddRange(folder.Files.OrderBy(NameOf, StringComparer.OrdinalIgnoreCase).Select(file => new ViewItem(IdOf(file), NameOf(file)) { Facts = SizeOf([file]) }));
+        items.AddRange(folder.Files.OrderBy(NameOf, StringComparer.OrdinalIgnoreCase).Select(file => new ViewItem(IdOf(file), NameOf(file))
+        {
+            Facts = SizeOf([file]),
+            Link = file.Link,
+            Folder = file.Path.LastIndexOf('/') is > 0 and var slash ? file.Path[..slash] : ""
+        }));
         return items;
     }
 

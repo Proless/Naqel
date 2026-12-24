@@ -164,9 +164,13 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
                 new NoticeBlock(NoticeTone.Warning, "Idle") { Text = "It takes no jobs", Key = "idle" },
                 new ItemsBlock("parts", "Parts",
                 [
-                    new ViewItem("first", "First") { Facts = [EngineFact.NumberOf("size", "Size", FactKind.Bytes, 3)] },
-                    new ViewItem("rest", "Rest") { Children = [new ViewItem("second", "Second") { Chosen = false }] }
+                    new ViewItem("first", "First") { Facts = [EngineFact.NumberOf("size", "Size", FactKind.Bytes, 3)], Link = new Uri("idle:first"), Folder = "clip" },
+                    new ViewItem("rest", "Rest") { Children = [new ViewItem("second", "Second") { Chosen = false, Link = new Uri("idle:second"), Folder = "clip/rest" }] }
                 ])
+                {
+                    ListSettings = ["pace"],
+                    HasMore = true
+                }
             ],
             RefreshOn = ["pace"]
         });
@@ -249,7 +253,7 @@ public sealed class IdleJob : IEngineJob
 /// Resolves <c>greeting:name</c> to a file called <c>name.txt</c> holding the current greeting,
 /// <c>greeting:forever</c> to one whose content never ends, so its job runs until it's paused, one at once unless the
 /// greeting is <c>all at once</c>, and
-/// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>,
+/// <c>greeting:everyone</c> to a folder of two, <c>hello.txt</c> and <c>good, bye.txt</c>, each with a link of its own,
 /// <c>greeting:whoami</c> to one that never ends either, called after the accounts at <c>cloud</c>,
 /// <c>greeting:later</c> to one that asks to come back in an hour, <c>greeting:localized</c> to Naqel's language and a message of the plugin's own in it, and <c>greeting:</c> and a
 /// greeter's name to its words, and its signature.
@@ -276,9 +280,12 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         }
         if (reference.AbsolutePath == "everyone")
         {
-            foreach (var (file, words) in new[] { ("hello.txt", "Hello"), ("good, bye.txt", "Goodbye") })
+            foreach (var (file, words, link) in new[] { ("hello.txt", "Hello", "greeting:hello"), ("good, bye.txt", "Goodbye", "greeting:bye") })
             {
-                yield return new ResolvedSource(StreamSource.From(new MemoryStream(Encoding.UTF8.GetBytes(words)), file, words.Length), $"everyone/{file}", new SourceInfo { Name = file, Length = words.Length });
+                yield return new ResolvedSource(StreamSource.From(new MemoryStream(Encoding.UTF8.GetBytes(words)), file, words.Length), $"everyone/{file}", new SourceInfo { Name = file, Length = words.Length })
+                {
+                    Link = new Uri(link)
+                };
             }
             yield break;
         }

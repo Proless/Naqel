@@ -166,13 +166,18 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     }
 
     /// <summary>
-    /// A transfer's name, as the web UI shows it: its one file's, or the last part of what it transfers.
+    /// A transfer's name, as the web UI shows it: its one file's, what it was called when it was added, or the last part of
+    /// what it transfers.
     /// </summary>
     public static string NameOf(JobInfo job)
     {
         if (job.Progress.Files is [var file])
         {
             return file.Name;
+        }
+        if (job.Title is { } title)
+        {
+            return title;
         }
         var reference = job.Reference;
         if (!reference.IsAbsoluteUri)

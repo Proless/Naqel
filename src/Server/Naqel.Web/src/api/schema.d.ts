@@ -1008,6 +1008,13 @@ export interface components {
              *     (IReadOnlyList&lt;DestinationRule&gt; NaqelSettings.Rules), or else Uri? NaqelSettings.DefaultDestination.
              */
             destination?: null | string;
+            /**
+             * @description The folder in the destination, the rules' too, to put it in, as a RelativePath, which keeps the jobs
+             *     for each of what one link holds together (string ViewItem.Folder); empty for none.
+             */
+            folder?: string;
+            /** @description What to call it until its files say, such as string ViewItem.Title, or `null`. */
+            title?: null | string;
             /** @description Labels for the job. */
             labels?: string[];
             limits?: null | components["schemas"]["JobLimits"];
@@ -1388,6 +1395,11 @@ export interface components {
             data?: {
                 [key: string]: string;
             };
+            /**
+             * @description What it's called until its files say, such as a video's title from the playlist it was added from, or `null`
+             *     where that wasn't known; kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`.
+             */
+            title?: null | string;
             /**
              * Format: date-time
              * @description When the job was added.
@@ -2289,6 +2301,13 @@ export interface components {
             title: string;
             /** @description The items, in order */
             items: components["schemas"]["ViewItem"][];
+            /**
+             * @description The keys of the view's fields that are about the items together, such as how many of a playlist's videos to download,
+             *     which a job for one item alone doesn't get.
+             */
+            listSettings?: string[];
+            /** @description Whether there are more items than those listed, which only one job for all of them gets. */
+            hasMore?: boolean;
         };
         /**
          * @description Something to know before going on, such as that a torrent's files can't be listed yet, of a tone that says how much
@@ -2363,6 +2382,17 @@ export interface components {
             children?: components["schemas"]["ViewItem"][];
             /** @description Whether it's chosen to begin with, for one that holds none. */
             chosen?: boolean;
+            /**
+             * Format: uri
+             * @description A link to it alone, such as a playlist's video's, which the resolver that shows it takes, or `null` where it has
+             *     none, as a torrent's files don't.
+             */
+            link?: null | string;
+            /**
+             * @description Where a job for all the items puts it, as a RelativePath, such as a folder of the playlist's name; empty
+             *     for the destination itself.
+             */
+            folder?: string;
         };
         /**
          * @description What a write does when a file is there already.

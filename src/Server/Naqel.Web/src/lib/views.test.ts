@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { pluginMessages } from '../i18n/plugins'
 import type { SettingDefinition } from './settings'
 import {
-  actionLink, actionTitle, blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, defaultAction, fieldsOf, itemsBlocks, itemsValue, leavesOf, tabsOf, viewDrafts, viewValues,
+  actionLink, actionTitle, blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, defaultAction, fieldsOf, itemsBlocks, itemsValue, leavesOf, separableItems, tabsOf, viewDrafts, viewValues,
   type ItemsBlock, type PluginView, type ViewAction, type ViewItem,
 } from './views'
 
 const size = (number: number) => ({ key: 'size', title: 'Size', kind: 'Bytes' as const, number, text: null })
-const item = (id: string, bytes: number, children: ViewItem[] = [], chosen = true): ViewItem => ({ id, title: id, facts: [size(bytes)], children, chosen })
+const item = (id: string, bytes: number, children: ViewItem[] = [], chosen = true): ViewItem => ({ id, title: id, facts: [size(bytes)], children, chosen, link: null, folder: '' })
 // An album: a folder of two files, one not chosen at first, and a file beside it
-const album: ItemsBlock = { type: 'items', key: 'files', title: 'Files', items: [item('disc', 96, [item('0', 64), item('1', 32, [], false)]), item('2', 16)] }
+const album: ItemsBlock = { type: 'items', key: 'files', title: 'Files', items: [item('disc', 96, [item('0', 64), item('1', 32, [], false)]), item('2', 16)], listSettings: [], hasMore: false }
 const view = (blocks: unknown[]): PluginView => ({ title: null, image: '', imageType: null, facts: [], blocks: blocks as PluginView['blocks'], refreshOn: [] })
 const button = (key: string, kind: ViewAction['kind'], url: string | null = null): ViewAction => ({ key, title: key, kind, url })
 const setting = (key: string, more: Partial<SettingDefinition> = {}): SettingDefinition => ({
@@ -18,6 +18,20 @@ const setting = (key: string, more: Partial<SettingDefinition> = {}): SettingDef
 
 afterEach(() => {
   pluginMessages.value = {}
+})
+
+describe('items that can have a transfer each', () => {
+  const linked = (items: ViewItem[]): ViewItem[] => items.map((each) => ({ ...each, link: `https://example.test/${each.id}`, children: linked(each.children) }))
+
+  it('are several, each with a link of its own, in folders too', () => {
+    const files = { ...album, items: linked(album.items) }
+    expect(separableItems(view([{ type: 'text', text: 'x', key: null, arguments: {} }, files]))).toBe(files)
+    // A torrent's files have no links, one is one transfer anyway, and one without a link would be left out unseen
+    expect(separableItems(view([album]))).toBeUndefined()
+    expect(separableItems(view([{ ...album, items: linked([item('only', 1)]) }]))).toBeUndefined()
+    expect(separableItems(view([{ ...album, items: [...linked(album.items), item('3', 1)] }]))).toBeUndefined()
+    expect(separableItems(null)).toBeUndefined()
+  })
 })
 
 describe("a plugin's items to choose from", () => {

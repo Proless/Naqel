@@ -281,14 +281,17 @@ public sealed class VideoDescription
         {
             return [];
         }
+        var folder = VideoName.FolderOf(Text(playlist, "title") ?? Text(playlist, "id"));
         return
         [
             .. entries.EnumerateArray().Select((entry, index) => (entry, index)).Where(each => each.entry.ValueKind == JsonValueKind.Object && Text(each.entry, "_type") != "playlist").Select(each =>
-                new ViewItem((each.index + 1).ToString(CultureInfo.InvariantCulture), Text(each.entry, "title") ?? Text(each.entry, "id") ?? $"{each.index + 1}")
+                new ViewItem((each.index + 1).ToString(CultureInfo.InvariantCulture), Text(each.entry, "title") ?? NameIn(LinkOf(each.entry)) ?? Text(each.entry, "id") ?? $"{each.index + 1}")
                 {
                     // Not one that can't be had: gone, private, or not begun yet
                     Chosen = Text(each.entry, "title") is not ("[Private video]" or "[Deleted video]") && Text(each.entry, "live_status") != "is_upcoming",
-                    Facts = Number(each.entry, "duration") is > 0 and var duration ? [EngineFact.NumberOf("duration", "Duration", FactKind.Duration, duration)] : []
+                    Facts = Number(each.entry, "duration") is > 0 and var duration ? [EngineFact.NumberOf("duration", "Duration", FactKind.Duration, duration)] : [],
+                    Link = LinkOf(each.entry),
+                    Folder = folder
                 })
         ];
     }
@@ -334,6 +337,15 @@ public sealed class VideoDescription
         var fitting = thumbnails.Where(each => Number(each, "width") >= width).OrderBy(each => Number(each, "width")).Select(each => Text(each, "url")).FirstOrDefault();
         return WebLink(fitting ?? Text(element, "thumbnail") ?? thumbnails.Select(each => Text(each, "url")).LastOrDefault(url => url != null));
     }
+
+    // The link to a listed video's own page. A page of several videos has them all described already, with no page of their
+    // own, and some sites' links in a list have in them what only yt-dlp reads
+    private static Uri? LinkOf(JsonElement entry) =>
+        Text(entry, "_type") is "url" or "url_transparent" && WebLink(Text(entry, "url")) is { } link && !link.Fragment.Contains("__youtubedl_smuggle", StringComparison.Ordinal) ? link : null;
+
+    // What a link calls a video its list has no title of, as SoundCloud's songs, or null where that's in no path, as on YouTube
+    private static string? NameIn(Uri? link) =>
+        link is { Query: "" } && Uri.UnescapeDataString(link.Segments[^1].Trim('/')) is { Length: > 0 } name ? name : null;
 
     // An address of http or https, or null
     private static Uri? WebLink(string? address) =>

@@ -39,6 +39,25 @@ public static class VideoName
     }
 
     /// <summary>
+    /// The folder yt-dlp saves a playlist's videos in (with <c>--windows-filenames</c>), from its title: what a disk can't have
+    /// in a name in the look-alikes yt-dlp takes for them. A video's own transfer goes into the same one, whichever way the
+    /// playlist is downloaded.
+    /// </summary>
+    public static string FolderOf(string? title)
+    {
+        var name = string.Concat((title ?? "").Where(c => c == '\n' || !char.IsControl(c)).Select(c => c switch
+        {
+            '\n' => ' ',
+            '/' => '\u29F8',
+            '\\' => '\u29F9',
+            '"' or '*' or ':' or '<' or '>' or '?' or '|' => (char)(c + 0xFEE0),
+            _ => c
+        }));
+        // Which Windows drops; this way it's never a dot or two alone either, which would be another folder
+        return name.EndsWith('.') || name.EndsWith(' ') ? name[..^1] + "#" : name;
+    }
+
+    /// <summary>
     /// The path a video is saved at, within its transfer's folder, with <paramref name="extension"/>; or <c>null</c> for the
     /// default name, which yt-dlp's file has already.
     /// </summary>

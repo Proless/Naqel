@@ -71,8 +71,9 @@ public sealed class PlaylistChoices
     /// <param name="settings">Its settings</param>
     /// <param name="whole">Whether it's the whole playlist the link is in</param>
     /// <param name="easy">Whether to go easy on YouTube</param>
+    /// <param name="many">Whether the transfer is one of many from YouTube in a short while</param>
     /// <exception cref="ArgumentException">A setting has a value it can't have</exception>
-    public static PlaylistChoices Of(Uri link, IReadOnlyDictionary<string, string> settings, bool whole, bool easy)
+    public static PlaylistChoices Of(Uri link, IReadOnlyDictionary<string, string> settings, bool whole, bool easy, bool many = false)
     {
         ArgumentNullException.ThrowIfNull(link);
         ArgumentNullException.ThrowIfNull(settings);
@@ -93,11 +94,12 @@ public sealed class PlaylistChoices
         {
             // One that hasn't begun can't be downloaded yet
             filters.Add("live_status!=?is_upcoming");
-            if (easy)
-            {
-                // yt-dlp's own for that: a pause between videos and between requests
-                arguments.AddRange(["--preset-alias", "sleep"]);
-            }
+            many = true;
+        }
+        if (easy && many && YouTube.Is(link))
+        {
+            // yt-dlp's own for that: a pause before each video and between requests
+            arguments.AddRange(["--preset-alias", "sleep"]);
         }
         if (filters.Count > 0)
         {

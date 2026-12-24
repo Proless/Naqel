@@ -293,7 +293,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-RES-02 | While none is chosen, a link must go to the first resolver that takes it, in an order the user can change. | Must | Done | `ResolverTests`, `NaqelContractTests`; `resolvers.test.ts`, e2e `resolvers.spec.ts` |
 | FR-RES-03 | A transfer must say which resolver it has, and one that failed should be able to start over with another that takes its link, only when the user says so. | Must | Done | `ResolverTests`, `NaqelContractTests`; e2e `engines.spec.ts` |
 | FR-RES-04 | A torrent file of the user's own device should be usable in *New*, also on a server, and be kept no longer than its transfer. | Should | Done | `NaqelContractTests`; e2e `resolvers.spec.ts` |
-| FR-GEN-01 | A link to several things, such as a playlist, a folder or a list of links, should become one transfer or one for each, as the user chooses. | Should | Planned | |
+| FR-GEN-01 | A link to several things, such as a playlist, a folder or a list of links, should become one transfer or one for each, as the user chooses, saved into the same folder either way. | Should | Done | `NaqelContractTests`, `YtDlpEngineTests`, `RealDebridDownloadTests`; `inspections.test.ts`, e2e `engines.spec.ts` |
 | FR-GEN-02 | The user should be able to follow what changes over time, such as a channel, a feed or a folder, each new thing in it becoming a transfer once. | Should | Planned | |
 | FR-MOB-01 | An Android app should manage and use a server through its API, as the desktop app does when connected. | Should | Planned (phase 15) | — |
 | FR-EXT-01 | A browser extension should hand links to the desktop app or a server. | Should | Planned (phase 16, much later) | — |

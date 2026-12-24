@@ -94,7 +94,8 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
                 var name = Unique(known ?? NameOf(link), taken);
                 yield return new ResolvedSource(SourceOf(link, file), RelativePath.Combine(folder, name), known == null ? null : InfoOf(file)! with { Name = name })
                 {
-                    NameIsPlaceholder = known == null
+                    NameIsPlaceholder = known == null,
+                    Link = hosters.KindOf(link) == LinkKind.None ? null : link
                 };
             }
         }

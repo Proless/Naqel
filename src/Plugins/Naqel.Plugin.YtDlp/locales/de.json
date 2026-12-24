@@ -133,7 +133,7 @@
     },
     "easy": {
       "title": "YouTube schonen",
-      "description": "Macht zwischen den Videos einer Playlist oder eines Kanals 10 bis 20 Sekunden Pause, wie yt-dlp rät, damit YouTube Sie nicht abweist."
+      "description": "Macht zwischen den Videos einer Playlist oder eines Kanals und zwischen vielen Übertragungen 10 bis 20 Sekunden Pause, wie yt-dlp rät, damit YouTube Sie nicht abweist."
     }
   },
   "settingGroups": {

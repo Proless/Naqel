@@ -54,6 +54,7 @@ declare module 'vue' {
     ProgressLine: typeof import('./src/components/common/ProgressLine.vue')['default']
     QuestionDialog: typeof import('./src/components/questions/QuestionDialog.vue')['default']
     RemoveDialog: typeof import('./src/components/transfers/RemoveDialog.vue')['default']
+    ResolverOrder: typeof import('./src/components/settings/ResolverOrder.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     RuleDialog: typeof import('./src/components/settings/RuleDialog.vue')['default']

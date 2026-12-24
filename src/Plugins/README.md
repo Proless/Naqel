@@ -107,7 +107,9 @@ Paste a link to a playlist, to a channel (`youtube.com/@name`) or to one of its 
 
 What hasn't begun yet is left out by itself. Each goes into a folder of the playlist's or the channel's name; number them with `{number}` in the [file name](#options). A retry, or the same transfer going on, asks only for what's missing.
 
-**Going easy on YouTube:** with a playlist or a channel, yt-dlp pauses 10 to 20 seconds between the videos and a little between its requests, its own advice so YouTube doesn't turn you away. *Go easy on YouTube* in the settings switches that off. Naqel's limit of transfers per site, in *Settings* › *Transfers*, counts all of YouTube's addresses as one.
+**One transfer, or one for each:** under *Add as* on the card, a playlist or a channel is one transfer, or one for each video chosen, to pause, retry and remove by itself, with the same options and into the same folder. *One for each* adds only the videos listed, the first 100, and they have no `{number}`, as a video alone isn't at a place in a list.
+
+**Going easy on YouTube:** with a playlist or a channel, and from the sixth transfer within ten minutes, yt-dlp pauses 10 to 20 seconds before each video and a little between its requests, its own advice so YouTube doesn't turn you away. *Go easy on YouTube* in the settings switches that off. Naqel's limit of transfers per site, in *Settings* › *Transfers*, counts all of YouTube's addresses as one.
 
 Links to YouTube Music start with the preset *Music*, unless one of yours is for every transfer.
 
@@ -128,7 +130,7 @@ Naqel keeps them encrypted. yt-dlp gets them from files only Naqel's user can re
 [Real-Debrid](https://real-debrid.com) fetches files from many file hosts, such as 1fichier and Rapidgator, for its own subscribers, and hands them out at full speed. Sign in to it in *Accounts*: Naqel shows a code, which you allow on Real-Debrid's page, on any device, so it never sees your password. It's a resolver: from then on, links to the hosts Real-Debrid lists go through your account by themselves, and torrents where you choose *Real-Debrid* in *New*.
 
 - **A file:** *New* shows its name and size before anything is fetched. It downloads over as many connections as Real-Debrid allows for its host, and goes on where it stopped, though Real-Debrid hands out a new link each time.
-- **A folder:** *New* lists its files to choose from, and they're saved into a folder of its name. One that's gone doesn't keep the others from being saved; the transfer then fails, naming it.
+- **A folder:** *New* lists its files to choose from, and they're saved into a folder of its name. One that's gone doesn't keep the others from being saved; the transfer then fails, naming it. Under *Add as*, *One for each* makes a transfer for each file chosen instead, into the same folder.
 - **A link container:** a web link to a `.dlc`, `.ccf` or `.rsdf` file is read by Real-Debrid, and its links are downloaded as a folder's are.
 - **A torrent:** a magnet link or a torrent file goes to BitTorrent unless you choose *Real-Debrid* as its resolver, or move it above BitTorrent in *Settings* › *Transfers* › *Resolvers*. *New* lists the torrent's files to choose from. Real-Debrid downloads those itself, so no peer sees your address, while the transfer waits, saying how far it is; torrents it has already are there at once. Naqel then downloads the files from it, into any location, also a WebDAV or SFTP one, which BitTorrent can't. The torrent is in your list at Real-Debrid meanwhile, and taken out again once the transfer is completed or removed. If Real-Debrid refuses one, the transfer's details offer *Retry with BitTorrent*.
 - **A limit that's used up, or a host that's down:** the transfer waits, saying why, and is tried again by itself: every hour for a limit, after 15 minutes for a host.

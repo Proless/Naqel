@@ -1,7 +1,8 @@
 import { t } from '../i18n'
 import { translateSetting } from '../i18n/plugins'
+import type { NewTransfer } from './jobs'
 import { draftOf, isChanged, settingError, shownDrafts, valuesOf, type SettingDefinition, type SettingDraft } from './settings'
-import { chosenAgain, itemsBlocks, itemsValue, type ItemsBlock, type PluginView } from './views'
+import { chosenAgain, itemsBlocks, itemsValue, leavesOf, type ItemsBlock, type PluginView } from './views'
 
 // The choice of one that has no default: whatever the plugin's settings say
 const AS_SETTING = '__setting__'
@@ -51,6 +52,24 @@ export function inspectionValues(drafts: readonly SettingDraft[], view?: PluginV
     return value === undefined ? [] : [[block.key, value] as const]
   })
   return Object.fromEntries([...fields, ...items])
+}
+
+/** The fields that still say something with a transfer for each item: not those about the list, but for what changes what's listed. */
+export function fieldsForEach(drafts: readonly SettingDraft[], view: PluginView | null, block: ItemsBlock): SettingDraft[] {
+  return drafts.filter(({ definition: { key } }) => !block.listSettings.includes(key) || view?.refreshOn.includes(key))
+}
+
+/**
+ * A transfer for each item chosen of a block, for its own link, by the resolver that listed it, with what's chosen in the
+ * view but for what's about the list, in the folder one transfer for all would put it in, and called what the list calls it.
+ */
+export function transfersForEach(resolver: string, drafts: readonly SettingDraft[], block: ItemsBlock, chosen: readonly string[]): NewTransfer[] {
+  const about = new Set([block.key, ...block.listSettings])
+  const values = Object.fromEntries(Object.entries(inspectionValues(drafts)).filter(([key]) => !about.has(key)))
+  const picked = new Set(chosen)
+  return leavesOf(block.items)
+    .filter((item) => picked.has(item.id))
+    .map((item) => ({ reference: item.link!, title: item.title, folder: item.folder, resolver, settings: Object.keys(values).length > 0 ? { [resolver]: values } : undefined }))
 }
 
 // What the address of a web page ends in, where it ends in anything

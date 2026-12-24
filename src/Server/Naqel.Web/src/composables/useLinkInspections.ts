@@ -1,9 +1,10 @@
 import { computed, onScopeDispose, reactive, watch, type Ref } from 'vue'
 import { api, dataOf, NaqelError } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
-import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen } from '../lib/inspections'
+import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen, transfersForEach } from '../lib/inspections'
+import type { NewTransfer } from '../lib/jobs'
 import type { SettingDraft } from '../lib/settings'
-import { fieldsOf, type ItemsBlock, type PluginView } from '../lib/views'
+import { fieldsOf, separableItems, type ItemsBlock, type PluginView } from '../lib/views'
 import { useResolvers } from '../stores/resolvers'
 import type { useLinkResolvers } from './useLinkResolvers'
 
@@ -21,6 +22,8 @@ export interface InspectedLinkState {
   drafts: SettingDraft[]
   /** What's chosen of each of the view's blocks of items, by key. */
   chosen: Record<string, string[]>
+  /** Whether each item chosen gets a transfer of its own, where that can be, instead of one for all. */
+  each: boolean
   error: string | null
   /** The service to sign in to before it can be read */
   signInTo: string | null
@@ -125,7 +128,7 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
   function sync(): void {
     for (const link of links.value) {
       if (byLink.has(link)) continue
-      byLink.set(link, { link, looking: true, slow: false, resolver: null, view: null, drafts: [], chosen: {}, error: null, signInTo: null, asked: null, nothing: null })
+      byLink.set(link, { link, looking: true, slow: false, resolver: null, view: null, drafts: [], chosen: {}, each: false, error: null, signInTo: null, asked: null, nothing: null })
       look(link)
     }
   }
@@ -168,8 +171,6 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
     offerOf,
     /** Has another resolver look at a link, which it then goes to, or, for null, the one it goes to by itself again */
     ask,
-    /** The resolver the user chose for a link alone */
-    askedOf: (link: string): string | undefined => byLink.get(link)?.asked ?? undefined,
     /** The first link with a block of items of which nothing is chosen, which can't be added so */
     unchosen: (): { link: string; block: ItemsBlock; pluginId: string | null } | undefined => {
       for (const link of links.value) {
@@ -179,11 +180,17 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
       }
       return undefined
     },
-    /** What a link's transfer is added with, by its resolver */
-    settingsOf: (link: string): Record<string, Record<string, string>> | undefined => {
+    /**
+     * What's added for a link: one transfer, with what's chosen for it, by its resolver, and the resolver the user chose for it
+     * alone; or one for each item chosen.
+     */
+    transfersOf: (link: string): NewTransfer[] => {
       const state = byLink.get(link)
-      const values = state ? valuesOf(state) : {}
-      return state?.resolver && Object.keys(values).length > 0 ? { [state.resolver]: values } : undefined
+      if (!state) return [{ reference: link }]
+      const block = state.each ? separableItems(state.view) : undefined
+      if (state.resolver && block) return transfersForEach(state.resolver, state.drafts, block, state.chosen[block.key] ?? [])
+      const values = valuesOf(state)
+      return [{ reference: link, resolver: state.asked ?? undefined, settings: state.resolver && Object.keys(values).length > 0 ? { [state.resolver]: values } : undefined }]
     },
   }
 }
