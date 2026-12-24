@@ -79,7 +79,7 @@ public sealed class DownloadChoicesTests
         DownloadChoices.Of("480p", new Dictionary<string, string>(), new Preset("own", "Mine") { Codec = codec, StandardRange = standardRange }).Format);
 
     [Theory]
-    [InlineData(true, false, "keep", new[] { "--remux-video", "mp4>mp4/m4v>m4v/mov>mov/mkv", "--embed-thumbnail" })]
+    [InlineData(true, false, "keep", new[] { "--remux-video", "mp4>mp4/m4v>mp4/mov>mov/mkv", "--embed-thumbnail" })]
     [InlineData(false, true, "keep", new[] { "--embed-metadata", "--no-embed-chapters" })]
     [InlineData(false, false, "remove", new[] { "--sponsorblock-remove", "sponsor,intro" })]
     [InlineData(false, true, "mark", new[] { "--embed-metadata", "--embed-chapters", "--sponsorblock-mark", "sponsor,intro" })]

@@ -188,7 +188,7 @@ public sealed partial record DownloadChoices(string Quality)
             else if (Preset.Cover)
             {
                 // As it comes, but for what can't hold a cover
-                arguments.AddRange(["--remux-video", "mp4>mp4/m4v>m4v/mov>mov/mkv"]);
+                arguments.AddRange(["--remux-video", "mp4>mp4/m4v>mp4/mov>mov/mkv"]);
             }
             if (Subtitles is { Count: > 0 })
             {
