@@ -165,6 +165,19 @@ public sealed class FileStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task An_empty_folder_is_made_with_those_on_the_way_but_not_twice()
+    {
+        var storage = new FileStorage(Root);
+
+        var made = await storage.CreateFolderAsync("a/new folder", Token);
+        var again = await Assert.ThrowsAsync<TransferException>(() => storage.CreateFolderAsync("a/new folder", Token));
+
+        Assert.Equal(("a/new folder", true), (made.Path, made.IsFolder));
+        Assert.Equal(TransferErrorKind.AlreadyExists, again.Kind);
+        Assert.True(Directory.Exists(Path.Combine(Root, "a", "new folder")));
+    }
+
+    [Fact]
     public async Task Moving_onto_something_fails_and_the_storages_own_folder_cant_be_deleted()
     {
         Create("a.txt");

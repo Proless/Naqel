@@ -16,7 +16,7 @@ namespace Naqel.Storage;
 /// <item>A storage with <see cref="StorageCapabilities.IgnoresCase"/> finds an item whatever case its path is given
 /// in, and reports the case it has.</item>
 /// <item>Operations a storage may not have, such as deleting or moving, are interfaces of their own:
-/// <see cref="IStorageDelete"/>, <see cref="IStorageMove"/>, <see cref="IStorageCopy"/> and
+/// <see cref="IStorageDelete"/>, <see cref="IStorageMove"/>, <see cref="IStorageCopy"/>, <see cref="IStorageFolders"/> and
 /// <see cref="IStorageLookup"/>.</item>
 /// </list>
 /// </remarks>

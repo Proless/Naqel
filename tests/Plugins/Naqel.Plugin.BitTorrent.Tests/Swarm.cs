@@ -135,7 +135,16 @@ internal sealed class Swarm : IAsyncDisposable
     /// <summary>
     /// Downloads the file as another peer of the swarm, from whoever has it, and gives what it downloaded.
     /// </summary>
-    public async Task<byte[]> FetchAsync()
+    public async Task<byte[]> FetchAsync() => await File.ReadAllBytesAsync(Path.Combine(await FetchTorrentAsync(), FileName));
+
+    /// <summary>As <see cref="FetchAsync"/>, a torrent of several files, each as it was downloaded.</summary>
+    public async Task<IReadOnlyList<byte[]>> FetchFilesAsync()
+    {
+        var folder = Path.Combine(await FetchTorrentAsync(), FolderName);
+        return [.. Files.Select(file => File.ReadAllBytes(Path.Combine(folder, file.Path)))];
+    }
+
+    private async Task<string> FetchTorrentAsync()
     {
         var directory = Path.Combine(_directory, "other");
         using var other = new ClientEngine(new EngineSettingsBuilder
@@ -155,7 +164,7 @@ internal sealed class Swarm : IAsyncDisposable
             await Task.Delay(20, timeout.Token);
         }
         await other.StopAllAsync();
-        return await File.ReadAllBytesAsync(Path.Combine(directory, FileName));
+        return directory;
     }
 
     public async ValueTask DisposeAsync()

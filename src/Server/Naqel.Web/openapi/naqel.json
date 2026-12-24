@@ -597,6 +597,256 @@
         }
       }
     },
+    "/api/v1/locations/{name}/folders": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Makes an empty folder in a location, with the folders on the way.",
+        "operationId": "CreateLocationFolder",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/items/move": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Moves or renames a file or folder within a location; completed transfers still find their files, and one that isn't completed has it refused.",
+        "operationId": "MoveLocationItem",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/items/trash": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Deletes a file or folder of a location by moving it to the location's trash.",
+        "operationId": "TrashLocationItem",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrashItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashedItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/trash": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "What's in a location's trash, the latest first.",
+        "operationId": "ListLocationTrash",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrashedItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Deletes everything in a location's trash for good.",
+        "operationId": "EmptyLocationTrash",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/trash/{trashedId}/restore": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Moves something in a location's trash back to where it was.",
+        "operationId": "RestoreLocationItem",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trashedId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{name}/trash/{trashedId}": {
+      "delete": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Deletes something in a location's trash for good.",
+        "operationId": "DeleteTrashedItem",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trashedId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/interactions": {
       "get": {
         "tags": [
@@ -1810,6 +2060,19 @@
         ],
         "description": "Whether the UI is light or dark."
       },
+      "CreateFolderRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The folder, such as `films/2026`"
+          }
+        },
+        "description": "A folder to make in a location."
+      },
       "CreateKeyRequest": {
         "required": [
           "name"
@@ -2585,6 +2848,18 @@
               "string"
             ],
             "description": "Why it isn't available, or `null`."
+          },
+          "canMove": {
+            "type": "boolean",
+            "description": "Whether what's in it can be moved and renamed, as its storage can."
+          },
+          "canTrash": {
+            "type": "boolean",
+            "description": "Whether what's in it can be deleted, to its trash first."
+          },
+          "canCreateFolders": {
+            "type": "boolean",
+            "description": "Whether an empty folder can be made in it."
           }
         },
         "description": "A storage location."
@@ -2668,6 +2943,24 @@
           }
         },
         "description": "How a location that works was tried."
+      },
+      "MoveItemRequest": {
+        "required": [
+          "path",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where it is, such as `films/new`"
+          },
+          "to": {
+            "type": "string",
+            "description": "Where it goes, its name with it, such as `films/2026`"
+          }
+        },
+        "description": "A file or folder to move or rename within its location."
       },
       "NaqelInfo": {
         "required": [
@@ -3697,6 +3990,61 @@
           "Expired"
         ],
         "description": "What went wrong in a transfer."
+      },
+      "TrashedItem": {
+        "required": [
+          "id",
+          "name",
+          "path",
+          "isFolder",
+          "deleted"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What it's restored or deleted for good by"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name"
+          },
+          "path": {
+            "type": "string",
+            "description": "Where it was in the location"
+          },
+          "isFolder": {
+            "type": "boolean",
+            "description": "Whether it's a folder"
+          },
+          "deleted": {
+            "type": "string",
+            "description": "When it was deleted",
+            "format": "date-time"
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Its size in bytes, for a file whose size is known.",
+            "format": "int64"
+          }
+        },
+        "description": "A file or folder in a location's trash."
+      },
+      "TrashItemRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where it is, such as `films/old.mkv`"
+          }
+        },
+        "description": "A file or folder of a location to delete."
       },
       "UiSettings": {
         "required": [

@@ -28,6 +28,7 @@ describe('a destination in a location', () => {
       { destination: 'location://media/films/', added: '2026-01-03T00:00:00Z' },
       { destination: 'location://media/', added: '2026-01-04T00:00:00Z' },
       { destination: 'location://nas/backup/', added: '2026-01-05T00:00:00Z' },
+      { destination: 'location://media/.naqel-trash/20260105000000-1-0123abcd/old/', added: '2026-01-05T00:00:00Z' },
       { destination: 'file:///home/me/', added: '2026-01-06T00:00:00Z' },
     ]
     expect(recentFolders(jobs, 'media')).toEqual(['films', 'music'])

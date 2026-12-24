@@ -116,6 +116,44 @@ internal sealed class NaqelJob : IEngineJob
         }
     }
 
+    /// <summary>Where its files are in the location it saves to: where the storage said it wrote them, or where they go.</summary>
+    public async Task<IReadOnlyList<string>> FilesAsync(CancellationToken token)
+    {
+        if (!_engine.Host.TryLocate(_request.Destination, out _, out var folder))
+        {
+            return [];
+        }
+        var done = await LoadDoneAsync(token).ConfigureAwait(false);
+        return [.. (await LoadFilesAsync(token).ConfigureAwait(false)).Select(file => done.GetValueOrDefault(file.Path)?.StoragePath ?? PathIn(folder, file))];
+    }
+
+    /// <summary>Finds its files where the user moved them, from now on.</summary>
+    public async Task MovedAsync(ItemMove move, CancellationToken token)
+    {
+        var done = await LoadDoneAsync(token).ConfigureAwait(false);
+        foreach (var (path, file) in done.ToList())
+        {
+            if (file.StoragePath is { } saved && move.Moves(saved))
+            {
+                done[path] = file with { StoragePath = move.Of(saved), Location = move.Shown(file.Location, saved) };
+            }
+        }
+        await State.SetAsync(Id, DoneKey, JsonSerializer.Serialize(done), token).ConfigureAwait(false);
+        lock (_lock)
+        {
+            _request = _request with { Destination = move.Of(_request.Destination) };
+        }
+    }
+
+    // Where a file goes in the destination, as the target resolvers have it: into a folder, or as the destination names it
+    private string PathIn(string folder, KnownFile file)
+    {
+        var within = file.SavedAs ?? file.Path;
+        return within.Length > 0 ? RelativePath.Combine(folder, within)
+            : folder.Length == 0 || _request.Destination.AbsolutePath.EndsWith('/') ? RelativePath.Combine(folder, file.Name)
+            : folder;
+    }
+
     private async Task<List<KnownFile>> LoadFilesAsync(CancellationToken token)
     {
         var text = await State.GetAsync(Id, FilesKey, token).ConfigureAwait(false);

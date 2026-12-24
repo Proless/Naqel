@@ -830,6 +830,149 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.BrowseAsync("nowhere", cancellationToken: Token)));
     }
 
+    private static async Task<string[]> NamesAsync(INaqel naqel, string name, string path = "") => [.. (await naqel.Locations.BrowseAsync(name, path, Token)).Select(item => item.Path)];
+
+    [Fact]
+    public async Task What_is_in_a_location_is_moved_and_renamed_and_the_jobs_that_saved_it_keep_up()
+    {
+        var naqel = await StartAsync();
+        var location = await FolderAsync(naqel, "downloads", Downloads);
+        Assert.Equal((true, true, true), (location.CanMove, location.CanTrash, location.CanCreateFolders));
+        WriteFile("in/a.txt", "a");
+        WriteFile("in/deep/b.txt", "b");
+        await FolderAsync(naqel, "inbox", Path.Combine(_temp, "in"));
+        var copy = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://inbox/")) { Destination = new Uri("location://downloads/copy/") }, Token);
+        await CompletedAsync(naqel, copy.Id);
+        await using var events = new EventRecorder(naqel);
+
+        // The folder it saved to, renamed into one made for it, then a file of it on its own
+        var made = await naqel.Locations.CreateFolderAsync("downloads", "sorted", Token);
+        var folder = await naqel.Locations.MoveAsync("downloads", new MoveItemRequest("copy", "sorted/2026 #1"), Token);
+        var file = await naqel.Locations.MoveAsync("downloads", new MoveItemRequest("sorted/2026 #1/deep/b.txt", "c.txt"), Token);
+
+        Assert.Equal(("sorted", true), (made.Path, made.IsFolder));
+        Assert.Equal(("2026 #1", new Uri("location://downloads/sorted/2026%20%231/")), (folder.Name, folder.Uri));
+        Assert.Equal(("c.txt", (long?)1), (file.Path, file.Size));
+        Assert.Equal(["sorted", "c.txt"], await NamesAsync(naqel, "downloads"));
+        var kept = await naqel.Jobs.GetAsync(copy.Id, Token);
+        Assert.Equal(folder.Uri, kept.Destination);
+        Assert.Equal([Path.Combine(Downloads, "sorted", "2026 #1", "a.txt"), Path.Combine(Downloads, "c.txt")], kept.Progress.Files.Select(each => each.Location));
+        await events.WaitForAsync<JobChanged>(e => e.Job.Id == copy.Id && e.Job.Destination == folder.Uri, "it said where it is now");
+
+        // Removed with its files after a restart, both go, and nothing else
+        await StopAsync(naqel);
+        File.WriteAllText(Path.Combine(Downloads, "sorted", "mine.txt"), "mine");
+        naqel = await StartAsync();
+        await naqel.Jobs.RemoveAsync(copy.Id, deleteData: true, Token);
+        Assert.Equal(["sorted/2026 #1", "sorted/mine.txt"], await NamesAsync(naqel, "downloads", "sorted"));
+        Assert.Equal(["sorted"], await NamesAsync(naqel, "downloads"));
+    }
+
+    [Fact]
+    public async Task What_a_job_not_yet_completed_uses_stays_where_it_is()
+    {
+        var slow = new SlowResolver();
+        slow.Sources["big.bin"] = new SlowSource(new byte[1024 * 1024], "big.bin", TimeSpan.FromMilliseconds(20));
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddSourceResolver(slow, ResolverRole.Site)));
+        await FolderAsync(naqel, "downloads", Downloads);
+        WriteFile("downloads/other/a.txt", "a");
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("slow:big.bin")) { Destination = new Uri("location://downloads/films/new/") }, Token);
+        await Eventually.Async(() => Directory.Exists(Path.Combine(Downloads, "films", "new")), "it saves there");
+
+        var error = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("films", "videos"), Token));
+        Assert.Equal((NaqelErrorCode.InvalidState, "locations.inUse", "1"), (error.Code, error.Key, error.Arguments!["count"]));
+        Assert.Equal("locations.inUse", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", "films/new", Token)));
+        // Paused, it still goes on there; what's beside it moves
+        await naqel.Jobs.PauseAsync(job.Id, Token);
+        Assert.Equal("locations.inUse", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", "films", Token)));
+        await naqel.Locations.MoveAsync("downloads", new MoveItemRequest("other", "films/other"), Token);
+        await naqel.Jobs.RemoveAsync(job.Id, deleteData: true, Token);
+        await naqel.Locations.MoveAsync("downloads", new MoveItemRequest("films", "videos"), Token);
+        Assert.True(File.Exists(Path.Combine(Downloads, "videos", "other", "a.txt")));
+    }
+
+    [Fact]
+    public async Task Deleted_things_wait_in_the_trash_until_theyre_restored_or_deleted_for_good()
+    {
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        await FolderAsync(naqel, "backup", Path.Combine(_temp, "backup"));
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(WriteFile("in/film.mkv", "film"))) { Destination = new Uri("location://downloads/films/new/") }, Token);
+        await CompletedAsync(naqel, job.Id);
+        WriteFile("downloads/films/new/notes.txt", "notes");
+        WriteFile("downloads/top.txt", "top");
+        WriteFile("downloads/kept.txt", "kept");
+        Assert.Empty(await NamesAsync(naqel, "backup"));
+
+        var film = await naqel.Locations.TrashAsync("downloads", "films/new/film.mkv", Token);
+        var folder = await naqel.Locations.TrashAsync("downloads", "films/new", Token);
+        await naqel.Locations.TrashAsync("downloads", "top.txt", Token);
+
+        Assert.Equal(("film.mkv", "films/new/film.mkv", false, (long?)4), (film.Name, film.Path, film.IsFolder, film.Size));
+        var trash = await naqel.Locations.ListTrashAsync("downloads", Token);
+        Assert.Equal(["films/new", "films/new/film.mkv", "top.txt"], trash.Select(item => item.Path).Order(StringComparer.Ordinal));
+        Assert.Equal(folder.Id, trash.Single(item => item.IsFolder).Id);
+        // It shows nowhere else, isn't reached another way, and isn't copied with the location
+        Assert.Equal(["films", "kept.txt"], await NamesAsync(naqel, "downloads"));
+        Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.BrowseAsync("downloads", ".naqel-trash", Token)));
+        Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("films", ".Naqel-Trash/x"), Token)));
+        var copy = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://downloads/")) { Destination = new Uri("location://backup/") }, Token);
+        await CompletedAsync(naqel, copy.Id);
+        Assert.Equal(["backup/kept.txt"], Directory.GetFileSystemEntries(Path.Combine(_temp, "backup"), "*", SearchOption.AllDirectories).Select(entry => Path.GetRelativePath(_temp, entry).Replace('\\', '/')));
+
+        // Back where it was, also after a restart, but never over what's there now
+        await StopAsync(naqel);
+        naqel = await StartAsync();
+        Assert.Equal("films/new", (await naqel.Locations.RestoreAsync("downloads", folder.Id, Token)).Path);
+        WriteFile("downloads/films/new/film.mkv", "another");
+        Assert.Equal("locations.somethingThere", await KeyOfAsync(() => naqel.Locations.RestoreAsync("downloads", film.Id, Token)));
+        File.Delete(Path.Combine(Downloads, "films", "new", "film.mkv"));
+        await naqel.Locations.RestoreAsync("downloads", film.Id, Token);
+        Assert.Equal(["films/new/film.mkv", "films/new/notes.txt"], await NamesAsync(naqel, "downloads", "films/new"));
+        Assert.Equal("locations.notInTrash", await KeyOfAsync(() => naqel.Locations.RestoreAsync("downloads", film.Id, Token)));
+
+        // Removed with its files, the job deletes its own, wherever it is
+        film = await naqel.Locations.TrashAsync("downloads", "films/new/film.mkv", Token);
+        await naqel.Jobs.RemoveAsync(job.Id, deleteData: true, Token);
+        Assert.DoesNotContain(await naqel.Locations.ListTrashAsync("downloads", Token), item => item.Id == film.Id);
+
+        var top = Assert.Single(await naqel.Locations.ListTrashAsync("downloads", Token));
+        await naqel.Locations.TrashAsync("downloads", "films", Token);
+        await naqel.Locations.DeleteTrashedAsync("downloads", top.Id, Token);
+        Assert.Equal(["films"], (await naqel.Locations.ListTrashAsync("downloads", Token)).Select(item => item.Path));
+        await naqel.Locations.EmptyTrashAsync("downloads", Token);
+        Assert.Empty(await naqel.Locations.ListTrashAsync("downloads", Token));
+        Assert.Equal(["kept.txt"], Directory.GetFileSystemEntries(Downloads).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task What_cant_be_done_with_a_locations_files_says_why()
+    {
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        WriteFile("downloads/a.txt", "a");
+        WriteFile("downloads/folder/b.txt", "b");
+
+        Assert.Equal("locations.somethingThere", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("a.txt", "folder"), Token)));
+        Assert.Equal("locations.intoItself", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("folder", "folder/deeper"), Token)));
+        Assert.Equal("locations.nothingThere", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", "gone.txt", Token)));
+        Assert.Equal("locations.somethingThere", await KeyOfAsync(() => naqel.Locations.CreateFolderAsync("downloads", "folder", Token)));
+        foreach (var path in new[] { "", "/", "../out", "folder/../../out" })
+        {
+            Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", path, Token)));
+            Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("a.txt", path), Token)));
+        }
+        // Not one of these reaches anything else, such as the location itself
+        foreach (var id in new[] { "nothing", "", ".", "..", "20260101000000-1-0123abcd", "20260101000000-1-0123abcd/../.." })
+        {
+            Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.DeleteTrashedAsync("downloads", id, Token)));
+        }
+        Assert.Equal("downloads", Assert.Single(await naqel.Locations.ListAsync(Token)).Name);
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.ListTrashAsync("nowhere", Token)));
+        Assert.Equal("a.txt", (await naqel.Locations.MoveAsync("downloads", new MoveItemRequest("a.txt", "a.txt"), Token)).Path);
+        Assert.Equal(["folder", "a.txt"], await NamesAsync(naqel, "downloads"));
+    }
+
     [Fact]
     public async Task A_location_is_checked_before_its_added()
     {

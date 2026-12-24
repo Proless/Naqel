@@ -239,23 +239,173 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task<IReadOnlyList<LocationItem>> BrowseAsync(string name, string path = "", CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
-        path = (path ?? "").Trim('/');
-        if (path.Length > 0 && !RelativePath.IsValid(path))
-        {
-            throw Errors.Invalid("locations.notAPath", ("path", path));
-        }
+        path = PathOf(path ?? "");
         var location = Available(name);
         var items = new List<LocationItem>();
+        // A location's own folder is made with the first thing saved there, and is empty until then
+        if (path.Length == 0 && await location.Storage.GetAsync("", cancellationToken).ConfigureAwait(false) == null)
+        {
+            return items;
+        }
         await foreach (var item in location.Storage.ListAsync(path, recursive: false, cancellationToken).ConfigureAwait(false))
         {
-            items.Add(new LocationItem(item.Name, item.Path, item.IsFolder, StorageLocations.UriOf(name, item.Path, item.IsFolder))
+            if (!Trash.Holds(item.Path))
             {
-                Size = item.IsFolder ? null : item.Size,
-                Modified = item.Modified
-            });
+                items.Add(ToItem(name, item));
+            }
         }
         return (IReadOnlyList<LocationItem>)[.. items.OrderBy(item => !item.IsFolder).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)];
     });
+
+    public Task<LocationItem> CreateFolderAsync(string name, string path, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        path = PathOf(path, needed: true);
+        if (Available(name).Storage is not IStorageFolders storage)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantCreateFolders", ("name", name));
+        }
+        return ToItem(name, await StoredAsync(path, () => storage.CreateFolderAsync(path, cancellationToken)).ConfigureAwait(false));
+    });
+
+    public Task<LocationItem> MoveAsync(string name, MoveItemRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(request);
+        var (storage, moves) = Moving(name);
+        var from = PathOf(request.Path, needed: true);
+        var to = PathOf(request.To, needed: true);
+        if (to.StartsWith(from + "/", StringComparison.Ordinal))
+        {
+            throw Errors.Invalid("locations.intoItself", ("path", from));
+        }
+        var item = await FindAsync(storage, name, from, cancellationToken).ConfigureAwait(false);
+        return ToItem(name, item.Path == to ? item : await MoveAsync(name, moves, item, to, deleting: false, cancellationToken).ConfigureAwait(false));
+    });
+
+    public Task<TrashedItem> TrashAsync(string name, string path, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var (storage, moves) = Moving(name);
+        if (storage is not IStorageDelete)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantDelete", ("name", name));
+        }
+        var item = await FindAsync(storage, name, PathOf(path, needed: true), cancellationToken).ConfigureAwait(false);
+        var trashed = Trash.PathFor(item.Path, app.Now);
+        var moved = await MoveAsync(name, moves, item, trashed, deleting: true, cancellationToken).ConfigureAwait(false);
+        return new TrashedItem(trashed.Split('/')[1], item.Name, item.Path, item.IsFolder, app.Now) { Size = item.IsFolder ? null : moved.Size };
+    });
+
+    public Task<IReadOnlyList<TrashedItem>> ListTrashAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(() =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Trash.ListAsync(Available(name).Storage, cancellationToken);
+    });
+
+    public Task<LocationItem> RestoreAsync(string name, string trashedId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var (storage, moves) = Moving(name);
+        var (item, trashed) = await TrashedAsync(storage, trashedId, cancellationToken).ConfigureAwait(false);
+        var restored = await MoveAsync(name, moves, item, trashed.Path, deleting: false, cancellationToken).ConfigureAwait(false);
+        // The folders it was in, there, are empty now
+        await DeleteAsync(storage, $"{StorageLocations.TrashFolder}/{trashed.Id}", CancellationToken.None).ConfigureAwait(false);
+        return ToItem(name, restored);
+    });
+
+    public Task DeleteTrashedAsync(string name, string trashedId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var storage = Available(name).Storage;
+        var (_, trashed) = await TrashedAsync(storage, trashedId, cancellationToken).ConfigureAwait(false);
+        await DeleteAsync(storage, $"{StorageLocations.TrashFolder}/{trashed.Id}", cancellationToken).ConfigureAwait(false);
+        return true;
+    });
+
+    public Task EmptyTrashAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        await DeleteAsync(Available(name).Storage, StorageLocations.TrashFolder, cancellationToken).ConfigureAwait(false);
+        return true;
+    });
+
+    // A path in a location as asked for, never one in its trash, which only the operations for it reach
+    private static string PathOf(string? path, bool needed = false)
+    {
+        var asked = (path ?? "").Trim('/');
+        return asked.Length == 0 && !needed || RelativePath.IsValid(asked) && asked.Length > 0 && !Trash.Holds(asked)
+            ? asked
+            : throw Errors.Invalid("locations.notAPath", ("path", path));
+    }
+
+    private (IStorage Storage, IStorageMove Moves) Moving(string name)
+    {
+        var storage = Available(name).Storage;
+        return storage is IStorageMove moves ? (storage, moves) : throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantMove", ("name", name));
+    }
+
+    private static async Task<StorageItem> FindAsync(IStorage storage, string name, string path, CancellationToken cancellationToken) =>
+        await StoredAsync(path, () => storage.GetAsync(path, cancellationToken)).ConfigureAwait(false) ?? throw Errors.NotFound("locations.nothingThere", ("path", path), ("name", name));
+
+    private static async Task<(StorageItem Item, TrashedItem Trashed)> TrashedAsync(IStorage storage, string id, CancellationToken cancellationToken) =>
+        await Trash.ReadAsync(storage, id ?? "", cancellationToken).ConfigureAwait(false) ?? throw Errors.NotFound("locations.notInTrash");
+
+    // Moves something with the jobs in step, once none that isn't completed uses it. Once begun it isn't stopped, such as
+    // by a browser that leaves: a server may move it all the same, and the jobs have to know
+    private async Task<StorageItem> MoveAsync(string name, IStorageMove storage, StorageItem item, string to, bool deleting, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await app.Manager.MoveFilesAsync(new ItemMove(name, item.Path, to), deleting, async () =>
+            {
+                var moved = await StoredAsync(to, () => storage.MoveAsync(item, to, CancellationToken.None)).ConfigureAwait(false);
+                return (moved, moved.Path);
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (FilesInUseException ex)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.InvalidState, ex.Sharing ? "locations.shared" : "locations.inUse", ex,
+                ("name", item.Name), ("count", ex.Jobs.Count), ("transfers", string.Join(", ", ex.Jobs.Take(3).Select(TitleOf)) + (ex.Jobs.Count > 3 ? ", …" : "")));
+        }
+    }
+
+    private static string TitleOf(JobInfo job) => job.Progress.Files is [var only] ? only.Name : job.Reference.ToString();
+
+    private static async Task DeleteAsync(IStorage storage, string path, CancellationToken cancellationToken)
+    {
+        if (storage is IStorageDelete deletes && await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { } item)
+        {
+            await StoredAsync(path, async () =>
+            {
+                await deletes.DeleteAsync(item, cancellationToken).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
+        }
+    }
+
+    // What a storage does with files, its refusal worded for the user where it's one they can do something about
+    private static async Task<T> StoredAsync<T>(string path, Func<Task<T>> action)
+    {
+        try
+        {
+            return await action().ConfigureAwait(false);
+        }
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.AlreadyExists)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.somethingThere", ex, ("path", path));
+        }
+        catch (TransferException ex)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.failed", ex, ("reason", ReasonOf(ex)));
+        }
+    }
+
+    private static LocationItem ToItem(string name, StorageItem item) => new(item.Name, item.Path, item.IsFolder, StorageLocations.UriOf(name, item.Path, item.IsFolder))
+    {
+        Size = item.IsFolder ? null : item.Size,
+        Modified = item.Modified
+    };
 
     internal static Dictionary<string, string> AllSettings(StoredLocation stored)
     {
@@ -267,11 +417,18 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         return all;
     }
 
-    private static LocationInfo ToInfo(LocationEntry entry) => new(entry.Stored.Name, entry.Stored.Kind, StorageLocations.UriOf(entry.Stored.Name))
+    private LocationInfo ToInfo(LocationEntry entry)
     {
-        Settings = entry.Stored.Settings,
-        Secrets = [.. entry.Stored.Secrets.Where(secret => secret.Value.Length > 0).Select(secret => secret.Key)],
-        Available = entry.Problem == null,
-        Problem = entry.Problem
-    };
+        var storage = entry.Problem == null ? app.StorageLocations.Find(entry.Stored.Name)?.Storage : null;
+        return new LocationInfo(entry.Stored.Name, entry.Stored.Kind, StorageLocations.UriOf(entry.Stored.Name))
+        {
+            Settings = entry.Stored.Settings,
+            Secrets = [.. entry.Stored.Secrets.Where(secret => secret.Value.Length > 0).Select(secret => secret.Key)],
+            Available = entry.Problem == null,
+            Problem = entry.Problem,
+            CanMove = storage is IStorageMove,
+            CanTrash = storage is IStorageMove and IStorageDelete,
+            CanCreateFolders = storage is IStorageFolders
+        };
+    }
 }

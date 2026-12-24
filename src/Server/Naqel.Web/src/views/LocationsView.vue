@@ -140,6 +140,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         <span v-if="location.available && spaceText(spaces[location.name])" class="numeric" data-testid="location-space">{{ spaceText(spaces[location.name]) }}</span>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
         <template #actions>
+          <AppButton v-if="location.available" kind="secondary" icon="i-lucide-folder-open" :to="`/locations/${location.name}`" :aria-label="t('files.openOne', { name: location.name })">{{ t('files.open') }}</AppButton>
           <UDropdownMenu :items="menu(location)" :content="{ align: 'end' }">
             <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('locations.more', { name: location.name })" />
           </UDropdownMenu>

@@ -209,6 +209,19 @@ public sealed class SftpStorageTests
     }
 
     [Fact]
+    public async Task An_empty_folder_is_made_with_those_on_the_way_but_not_twice()
+    {
+        using var storage = Storage();
+
+        var made = await storage.CreateFolderAsync("a/new folder", Token);
+        var again = await Assert.ThrowsAsync<TransferException>(() => storage.CreateFolderAsync("a/new folder", Token));
+
+        Assert.Equal(("a/new folder", true), (made.Path, made.IsFolder));
+        Assert.Equal(TransferErrorKind.AlreadyExists, again.Kind);
+        Assert.Equal(["a", "a/new folder"], _server.PathsUnder("files"));
+    }
+
+    [Fact]
     public async Task Signing_in_takes_a_password_or_a_key_and_a_wrong_one_is_refused_as_unauthorized()
     {
         var keyed = new FakeSftpServer { Key = "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----" };

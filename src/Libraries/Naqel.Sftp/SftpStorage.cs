@@ -27,7 +27,7 @@ namespace Naqel.Sftp;
 /// partial file takes the file's name, so a file made meanwhile fails the write or makes it take the next free name.</item>
 /// </list>
 /// </remarks>
-public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStorageSpace, IDisposable
+public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageSpace, IDisposable
 {
     private readonly Func<SftpOptions, Action<string>, CancellationToken, Task<ISftpConnection>> _connect;
     private readonly SemaphoreSlim _connecting = new(1, 1);
@@ -241,6 +241,20 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
         await lease.Connection.RenameAsync(FullPath(item.Path), FullPath(to), replace: false, cancellationToken).ConfigureAwait(false);
         return ItemOf(to, await lease.Connection.GetAsync(FullPath(to), cancellationToken).ConfigureAwait(false)
             ?? throw new TransferException($"The server said it moved '{item.Path}' to '{to}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target));
+    }
+
+    /// <inheritdoc />
+    public async Task<StorageItem> CreateFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        var folder = SafePath(path);
+        using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
+        if (folder.Length == 0 || await lease.Connection.GetAsync(FullPath(folder), cancellationToken).ConfigureAwait(false) != null)
+        {
+            throw new TransferException($"There's something at '{folder}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
+        }
+        await MakeFoldersAsync(lease.Connection, folder, cancellationToken).ConfigureAwait(false);
+        return ItemOf(folder, await lease.Connection.GetAsync(FullPath(folder), cancellationToken).ConfigureAwait(false)
+            ?? throw new TransferException($"The server said it made '{folder}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target));
     }
 
     /// <summary>

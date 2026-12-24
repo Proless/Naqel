@@ -246,6 +246,78 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         }
     }
 
+    // Moves something in the downloads as the file manager does
+    private static async Task MoveAsync(JobManager manager, string from, string to, bool deleting = false)
+    {
+        var storage = (FileStorage)manager.Locations.Find("downloads")!.Storage;
+        await manager.MoveFilesAsync(new ItemMove("downloads", from, to), deleting, async () =>
+        {
+            var moved = await storage.MoveAsync((await storage.GetAsync(from, Token))!, to, Token);
+            return (moved, moved.Path);
+        }, Token);
+    }
+
+    [Fact]
+    public async Task A_torrent_whose_files_the_user_moves_seeds_on_from_there_also_after_a_restart_and_is_deleted_there()
+    {
+        _swarm = await Swarm.StartAsync(_temp, Album);
+        string id;
+        await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 100 }))
+        {
+            await manager.StartAsync(Token);
+            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/new/"), cancellationToken: Token)).Id;
+            await UntilAsync(manager, id, JobState.Seeding);
+
+            // The folder it's saved in, the torrent's own, and one of its files, each renamed
+            await MoveAsync(manager, "new", "music/2026");
+            Assert.Equal(new Uri("location://downloads/music/2026/"), manager.Find(id)!.Destination);
+            await MoveAsync(manager, "music/2026/album", "music/2026/An album");
+            await MoveAsync(manager, "music/2026/An album/cover.jpg", "covers/front.jpg");
+            await UntilAsync(manager, id, JobState.Seeding);
+
+            // Shared, it can't be deleted under it
+            var shared = await Assert.ThrowsAsync<FilesInUseException>(() => MoveAsync(manager, "covers", "trash/covers", deleting: true));
+            Assert.Equal((true, id), (shared.Sharing, Assert.Single(shared.Jobs).Id));
+            Assert.True(File.Exists(Path.Combine(Downloads, "covers", "front.jpg")));
+            // It has all of it still, without downloading any again: the seed it came from is gone
+            await Swarm.StopSeedAsync();
+            Assert.Equal(Swarm.Files.Select(file => file.Content), await Swarm.FetchFilesAsync());
+        }
+
+        await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 100 }))
+        {
+            await manager.StartAsync(Token);
+            await UntilAsync(manager, id, JobState.Seeding);
+            Assert.True(manager.Find(id)!.Progress.ContentComplete);
+            Assert.Equal(["2026", "An album", "covers", "disc", "music"], Directory.GetDirectories(Downloads, "*", SearchOption.AllDirectories).Select(folder => Path.GetFileName(folder)!).Order(StringComparer.Ordinal));
+            await manager.RemoveAsync(id, deleteData: true, Token);
+        }
+        Assert.Empty(Directory.GetFiles(Downloads, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task A_completed_torrents_files_are_found_where_they_were_moved_after_a_restart()
+    {
+        _swarm = await Swarm.StartAsync(_temp);
+        string id;
+        await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }))
+        {
+            await manager.StartAsync(Token);
+            id = (await manager.AddAsync(Swarm.MagnetLink, new Uri("location://downloads/"), cancellationToken: Token)).Id;
+            await UntilAsync(manager, id, JobState.Completed);
+        }
+
+        // The engine hasn't got it anymore, only what it kept of it
+        await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }))
+        {
+            await manager.StartAsync(Token);
+            await MoveAsync(manager, Swarm.FileName, "old/renamed.bin", deleting: true);
+            Assert.Equal(new Uri("location://downloads/"), manager.Find(id)!.Destination);
+            await manager.RemoveAsync(id, deleteData: true, Token);
+        }
+        Assert.Empty(Directory.GetFiles(Downloads, "*", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public async Task A_torrent_is_paused_and_resumed_with_its_limits_and_removed_with_what_it_downloaded()
     {

@@ -407,6 +407,24 @@ public sealed class YtDlpEngine : ITransferEngine
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var kept = new YtDlpJob(this, request);
+        return await (_jobs.GetValueOrDefault(engineJobId) ?? kept).FilesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task FilesMovedAsync(JobRequest request, string engineJobId, ItemMove move, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(move);
+        // One that completed before Naqel started isn't here, but what's kept of it is
+        using var kept = new YtDlpJob(this, request);
+        await (_jobs.GetValueOrDefault(engineJobId) ?? kept).MovedAsync(move, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// Each yt-dlp limits only itself, so the jobs that download share the limit evenly (<see cref="Share"/>), and a share
     /// that changes has their yt-dlps run anew with it.

@@ -246,3 +246,76 @@ Naqel.Contracts.DestinationRule.Enabled.init -> void
 static Naqel.Contracts.DestinationRule.FolderNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Naqel.Contracts.NaqelSettings.Rules.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DestinationRule!>!
 Naqel.Contracts.NaqelSettings.Rules.init -> void
+Naqel.Contracts.TrashedItem
+override Naqel.Contracts.TrashedItem.ToString() -> string!
+static Naqel.Contracts.TrashedItem.operator !=(Naqel.Contracts.TrashedItem? left, Naqel.Contracts.TrashedItem? right) -> bool
+static Naqel.Contracts.TrashedItem.operator ==(Naqel.Contracts.TrashedItem? left, Naqel.Contracts.TrashedItem? right) -> bool
+override Naqel.Contracts.TrashedItem.GetHashCode() -> int
+override Naqel.Contracts.TrashedItem.Equals(object? obj) -> bool
+Naqel.Contracts.TrashedItem.Equals(Naqel.Contracts.TrashedItem? other) -> bool
+Naqel.Contracts.TrashedItem.<Clone>$() -> Naqel.Contracts.TrashedItem!
+Naqel.Contracts.TrashedItem.Deconstruct(out string! Id, out string! Name, out string! Path, out bool IsFolder, out System.DateTimeOffset Deleted) -> void
+Naqel.Contracts.TrashedItem.Id.get -> string!
+Naqel.Contracts.TrashedItem.Name.get -> string!
+Naqel.Contracts.TrashedItem.Id.init -> void
+Naqel.Contracts.TrashedItem.Name.init -> void
+Naqel.Contracts.TrashedItem.IsFolder.get -> bool
+Naqel.Contracts.TrashedItem.Path.get -> string!
+Naqel.Contracts.TrashedItem.IsFolder.init -> void
+Naqel.Contracts.TrashedItem.Path.init -> void
+Naqel.Contracts.TrashedItem.Deleted.get -> System.DateTimeOffset
+Naqel.Contracts.TrashedItem.Deleted.init -> void
+Naqel.Contracts.MoveItemRequest.Path.get -> string!
+Naqel.Contracts.MoveItemRequest.Path.init -> void
+Naqel.Contracts.MoveItemRequest.To.get -> string!
+Naqel.Contracts.MoveItemRequest.To.init -> void
+Naqel.Contracts.CreateFolderRequest.Path.get -> string!
+Naqel.Contracts.CreateFolderRequest.Path.init -> void
+Naqel.Contracts.CreateFolderRequest
+override Naqel.Contracts.CreateFolderRequest.ToString() -> string!
+static Naqel.Contracts.CreateFolderRequest.operator !=(Naqel.Contracts.CreateFolderRequest? left, Naqel.Contracts.CreateFolderRequest? right) -> bool
+static Naqel.Contracts.CreateFolderRequest.operator ==(Naqel.Contracts.CreateFolderRequest? left, Naqel.Contracts.CreateFolderRequest? right) -> bool
+Naqel.Contracts.TrashItemRequest.Path.get -> string!
+Naqel.Contracts.TrashItemRequest
+override Naqel.Contracts.TrashItemRequest.ToString() -> string!
+Naqel.Contracts.TrashItemRequest.Path.init -> void
+override Naqel.Contracts.CreateFolderRequest.GetHashCode() -> int
+static Naqel.Contracts.TrashItemRequest.operator !=(Naqel.Contracts.TrashItemRequest? left, Naqel.Contracts.TrashItemRequest? right) -> bool
+static Naqel.Contracts.TrashItemRequest.operator ==(Naqel.Contracts.TrashItemRequest? left, Naqel.Contracts.TrashItemRequest? right) -> bool
+override Naqel.Contracts.TrashItemRequest.GetHashCode() -> int
+override Naqel.Contracts.TrashItemRequest.Equals(object? obj) -> bool
+Naqel.Contracts.TrashItemRequest.Equals(Naqel.Contracts.TrashItemRequest? other) -> bool
+Naqel.Contracts.TrashItemRequest.<Clone>$() -> Naqel.Contracts.TrashItemRequest!
+Naqel.Contracts.TrashItemRequest.Deconstruct(out string! Path) -> void
+override Naqel.Contracts.CreateFolderRequest.Equals(object? obj) -> bool
+Naqel.Contracts.CreateFolderRequest.Equals(Naqel.Contracts.CreateFolderRequest? other) -> bool
+Naqel.Contracts.CreateFolderRequest.<Clone>$() -> Naqel.Contracts.CreateFolderRequest!
+Naqel.Contracts.CreateFolderRequest.Deconstruct(out string! Path) -> void
+Naqel.Contracts.MoveItemRequest
+override Naqel.Contracts.MoveItemRequest.ToString() -> string!
+static Naqel.Contracts.MoveItemRequest.operator !=(Naqel.Contracts.MoveItemRequest? left, Naqel.Contracts.MoveItemRequest? right) -> bool
+static Naqel.Contracts.MoveItemRequest.operator ==(Naqel.Contracts.MoveItemRequest? left, Naqel.Contracts.MoveItemRequest? right) -> bool
+override Naqel.Contracts.MoveItemRequest.GetHashCode() -> int
+override Naqel.Contracts.MoveItemRequest.Equals(object? obj) -> bool
+Naqel.Contracts.MoveItemRequest.Equals(Naqel.Contracts.MoveItemRequest? other) -> bool
+Naqel.Contracts.MoveItemRequest.<Clone>$() -> Naqel.Contracts.MoveItemRequest!
+Naqel.Contracts.MoveItemRequest.Deconstruct(out string! Path, out string! To) -> void
+Naqel.Contracts.ILocationOperations.CreateFolderAsync(string! name, string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationItem!>!
+Naqel.Contracts.ILocationOperations.TrashAsync(string! name, string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.TrashedItem!>!
+Naqel.Contracts.ILocationOperations.ListTrashAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.TrashedItem!>!>!
+Naqel.Contracts.ILocationOperations.RestoreAsync(string! name, string! trashedId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationItem!>!
+Naqel.Contracts.ILocationOperations.EmptyTrashAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.ILocationOperations.DeleteTrashedAsync(string! name, string! trashedId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.CreateFolderRequest.CreateFolderRequest(string! Path) -> void
+Naqel.Contracts.ILocationOperations.MoveAsync(string! name, Naqel.Contracts.MoveItemRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationItem!>!
+Naqel.Contracts.TrashItemRequest.TrashItemRequest(string! Path) -> void
+Naqel.Contracts.MoveItemRequest.MoveItemRequest(string! Path, string! To) -> void
+Naqel.Contracts.TrashedItem.TrashedItem(string! Id, string! Name, string! Path, bool IsFolder, System.DateTimeOffset Deleted) -> void
+Naqel.Contracts.TrashedItem.Size.get -> long?
+Naqel.Contracts.TrashedItem.Size.init -> void
+Naqel.Contracts.LocationInfo.CanMove.get -> bool
+Naqel.Contracts.LocationInfo.CanMove.init -> void
+Naqel.Contracts.LocationInfo.CanTrash.get -> bool
+Naqel.Contracts.LocationInfo.CanTrash.init -> void
+Naqel.Contracts.LocationInfo.CanCreateFolders.get -> bool
+Naqel.Contracts.LocationInfo.CanCreateFolders.init -> void

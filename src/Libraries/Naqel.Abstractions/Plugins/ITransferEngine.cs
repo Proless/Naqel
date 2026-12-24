@@ -108,6 +108,28 @@ public interface ITransferEngine : IAsyncDisposable
     Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// A job's files in the storage location it saves to, by their paths there: those it saved, and those it saves or goes
+    /// on with, whether or not the engine has the job now. The manager asks before the user moves files there, which it
+    /// refuses while they're a job's that isn't completed. None, unless an engine says otherwise.
+    /// </summary>
+    /// <param name="request">The job, whose destination is in a location</param>
+    /// <param name="engineJobId">The engine's own id for the job</param>
+    /// <param name="cancellationToken">Stops looking</param>
+    Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
+    /// <summary>
+    /// The user moved some of a completed job's files (<see cref="FilesOfAsync"/>), or a folder they're in: from now on the
+    /// engine finds them where they are, such as to delete them with the job or to seed them, also after a restart, and
+    /// takes the job's destination as <see cref="ItemMove.Of(Uri)"/> says.
+    /// </summary>
+    /// <param name="request">The job as it was before</param>
+    /// <param name="engineJobId">The engine's own id for the job</param>
+    /// <param name="move">What was moved, and is there already</param>
+    /// <param name="cancellationToken">Stops waiting</param>
+    Task FilesMovedAsync(JobRequest request, string engineJobId, ItemMove move, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
     /// Changes the limits for all of the engine's jobs together, also while they run.
     /// </summary>
     Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken);

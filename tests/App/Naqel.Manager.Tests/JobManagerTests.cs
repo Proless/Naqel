@@ -150,6 +150,76 @@ public sealed class JobManagerTests : IAsyncDisposable
 
     #endregion
 
+    #region Files the user moves
+
+    [Fact]
+    public async Task Files_move_only_once_no_job_that_isnt_completed_uses_them_and_each_job_they_are_from_follows()
+    {
+        var engine = new FakeEngine();
+        var manager = await StartAsync(Options(engine));
+        var downloads = new Uri("location://downloads/");
+        var first = await manager.AddAsync(Link(1), downloads, cancellationToken: Token);
+        var second = await manager.AddAsync(Link(2), new Uri("location://downloads/films/"), cancellationToken: Token);
+        var elsewhere = await manager.AddAsync(Link(3), new Uri("location://nas/films/"), cancellationToken: Token);
+        await EventuallyAsync(() => engine.Jobs.Count == 3, "all run");
+        engine.Files[first.Id] = ["films/a.mkv", "b.mkv"];
+        engine.Files[second.Id] = ["films/c.mkv"];
+        engine.Files[elsewhere.Id] = ["films/d.mkv"];
+        var planned = new ItemMove("downloads", "films", "videos");
+        var moves = 0;
+        Task<string> MoveAsync(bool deleting = false) => manager.MoveFilesAsync(planned, deleting, () =>
+        {
+            moves++;
+            // As a storage that had to change the name
+            return Task.FromResult(("moved", "videos_"));
+        }, Token);
+
+        var inUse = await Assert.ThrowsAsync<FilesInUseException>(() => MoveAsync());
+        Assert.Equal([first.Id, second.Id], inUse.Jobs.Select(job => job.Id));
+        engine.Job(first.Id).Complete();
+        await StateAsync(manager, first.Id, JobState.Completed);
+        inUse = await Assert.ThrowsAsync<FilesInUseException>(() => MoveAsync());
+        Assert.Equal((second.Id, false), (Assert.Single(inUse.Jobs).Id, inUse.Sharing));
+
+        // Completed and sharing, it stops for the move and goes on after, but isn't deleted
+        engine.Job(second.Id).Complete(seeding: true);
+        await StateAsync(manager, second.Id, JobState.Seeding);
+        Assert.True((await Assert.ThrowsAsync<FilesInUseException>(() => MoveAsync(deleting: true))).Sharing);
+        Assert.Equal((0, 0), (moves, engine.Job(second.Id).Pauses));
+        engine.CantFollow = first.Id;
+        var faults = new List<Exception>();
+        manager.Faulted += faults.Add;
+        Assert.Equal("moved", await MoveAsync());
+
+        // One that couldn't follow keeps the other from nothing; the one elsewhere isn't asked to
+        Assert.Equal([first.Id, second.Id], engine.Moved.Select(moved => moved.JobId));
+        Assert.All(engine.Moved, moved => Assert.Equal(planned with { To = "videos_" }, moved.Move));
+        Assert.Equal("It can't follow", Assert.Single(faults).Message);
+        Assert.Equal((1, 1, 1), (moves, engine.Job(second.Id).Pauses, engine.Job(second.Id).Resumes));
+        Assert.Equal([downloads, new Uri("location://downloads/videos_/"), new Uri("location://nas/films/")], manager.Jobs.Select(job => job.Destination));
+    }
+
+    [Fact]
+    public async Task A_job_that_reads_whats_to_be_moved_keeps_it_there_until_its_completed()
+    {
+        var engine = new FakeEngine(scheme: "location");
+        var manager = await StartAsync(Options(engine));
+        var upload = await manager.AddAsync(new Uri("location://media/films/new/"), Destination, cancellationToken: Token);
+        await StateAsync(manager, upload.Id, JobState.Preparing);
+        Task MoveAsync(string from) => manager.MoveFilesAsync(new ItemMove("media", from, "elsewhere"), deleting: false, () => Task.FromResult((true, "elsewhere")), Token);
+
+        foreach (var used in new[] { "films", "films/new", "films/new/a.mkv" })
+        {
+            await Assert.ThrowsAsync<FilesInUseException>(() => MoveAsync(used));
+        }
+        await MoveAsync("films/newer");
+        engine.Job(upload.Id).Complete();
+        await StateAsync(manager, upload.Id, JobState.Completed);
+        await MoveAsync("films");
+    }
+
+    #endregion
+
     #region Routing and the queue
 
     [Fact]

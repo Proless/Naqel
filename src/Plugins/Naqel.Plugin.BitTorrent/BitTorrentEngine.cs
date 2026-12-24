@@ -225,12 +225,60 @@ public sealed class BitTorrentEngine : ITransferEngine
             return null;
         }
 
+        foreach (var (place, path) in await new TorrentPlaces(Host).ElsewhereAsync(request, cancellationToken).ConfigureAwait(false))
+        {
+            if (manager.HasMetadata)
+            {
+                await manager.MoveFileAsync(manager.Files[place], path).ConfigureAwait(false);
+            }
+        }
+
         var uploaded = long.TryParse(await Host.State.GetAsync(request.JobId, TorrentJob.UploadedKey, cancellationToken).ConfigureAwait(false), out var bytes) ? bytes : 0;
         var job = new TorrentJob(this, request, manager, uploaded);
         _jobs[job.Id] = job;
         await job.ChooseFilesAsync().ConfigureAwait(false);
         job.Report();
         return job;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await TorrentOfAsync(engineJobId).ConfigureAwait(false) is not { } torrent)
+        {
+            return [];
+        }
+        var chosen = TorrentFiles.ChosenOrAll(request.Settings, torrent.Files.Count);
+        return [.. (await new TorrentPlaces(Host).OfAsync(request, torrent, cancellationToken).ConfigureAwait(false)).Where((_, place) => chosen?.Contains(place) != false)];
+    }
+
+    /// <inheritdoc />
+    public async Task FilesMovedAsync(JobRequest request, string engineJobId, ItemMove move, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(move);
+        if (await TorrentOfAsync(engineJobId).ConfigureAwait(false) is not { } torrent)
+        {
+            return;
+        }
+        var files = await new TorrentPlaces(Host).MoveAsync(request, torrent, move, cancellationToken).ConfigureAwait(false);
+        if (_jobs.TryGetValue(engineJobId, out var job))
+        {
+            await job.MovedAsync(move.Of(request.Destination), files).ConfigureAwait(false);
+        }
+    }
+
+    // A torrent as it's here, or for one that completed before Naqel started, as it's kept: a torrent file's content by
+    // the engine, a magnet link's metadata by MonoTorrent; null while a peer hasn't sent that yet
+    private async Task<Torrent?> TorrentOfAsync(string id)
+    {
+        if (_jobs.TryGetValue(id, out var job))
+        {
+            return job.Manager.Torrent;
+        }
+        var kept = new[] { TorrentFileOf(id), Path.Combine(_directory, "cache", "metadata", id.ToUpperInvariant() + ".torrent") }.FirstOrDefault(File.Exists);
+        return kept == null ? null : await Torrent.LoadAsync(kept).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

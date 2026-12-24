@@ -529,6 +529,36 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         }
     }
 
+    /// <summary>Where the files it saved are in the location it saves to; it keeps those not saved yet in a folder of its own.</summary>
+    public async Task<IReadOnlyList<string>> FilesAsync(CancellationToken cancellationToken)
+    {
+        var root = LocationFolder;
+        return [.. (await SavedAsync(cancellationToken).ConfigureAwait(false)).Select(file => PathIn(root, file))];
+    }
+
+    /// <summary>Finds its files where the user moved them, from now on.</summary>
+    public async Task MovedAsync(ItemMove move, CancellationToken cancellationToken)
+    {
+        var root = LocationFolder;
+        IReadOnlyList<SavedFile> saved = [.. (await SavedAsync(cancellationToken).ConfigureAwait(false)).Select(file =>
+        {
+            var before = PathIn(root, file);
+            var now = move.Of(before);
+            return now == before ? file : file with { Path = root == null ? now : Path.Combine(root, now.Replace('/', Path.DirectorySeparatorChar)), Location = move.Shown(file.Location, before)! };
+        })];
+        lock (_lock)
+        {
+            _saved = saved;
+        }
+        _request = _request with { Destination = move.Of(_request.Destination) };
+        await Host.State.SetAsync(Id, SavedKey, JsonSerializer.Serialize(saved), cancellationToken).ConfigureAwait(false);
+    }
+
+    // The folder on disk the location it saves to is, or null for one that isn't, whose storage's paths it keeps
+    private string? LocationFolder => Host.LocalPath(new Uri(_request.Destination, "/"));
+
+    private static string PathIn(string? root, SavedFile file) => root == null ? file.Path : Path.GetRelativePath(root, file.Path).Replace('\\', '/');
+
     // What went wrong: with a video what yt-dlp says, with a playlist how many of its videos are missing, and why
     private static TransferException Failure(YtDlpOutput output, int exit, int saved)
     {
@@ -632,7 +662,8 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     {
         if (Host.LocalPath(_request.Destination) is { } local)
         {
-            foreach (var path in saved.Select(file => file.Path))
+            // One the user moved to the trash and deleted there is gone with its folder
+            foreach (var path in saved.Select(file => file.Path).Where(File.Exists))
             {
                 File.Delete(path);
                 DeleteEmptyFolders(Path.GetDirectoryName(path), local);

@@ -76,6 +76,89 @@ public interface ILocationOperations
     /// the path isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>), or the location isn't available
     /// (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
     Task<IReadOnlyList<LocationItem>> BrowseAsync(string name, string path = "", CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Makes an empty folder in a storage location, with the folders on the way (<see cref="LocationInfo.CanCreateFolders"/>).
+    /// </summary>
+    /// <exception cref="NaqelException">There's something at the path already (<see cref="NaqelErrorCode.AlreadyExists"/>),
+    /// the path isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>), there's no such location
+    /// (<see cref="NaqelErrorCode.NotFound"/>), it isn't available (<see cref="NaqelErrorCode.InvalidState"/>), its storage
+    /// can't (<see cref="NaqelErrorCode.NotSupported"/>), or making it failed (<see cref="NaqelErrorCode.Failed"/>)</exception>
+    Task<LocationItem> CreateFolderAsync(string name, string path, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves or renames a file or folder within a storage location (<see cref="LocationInfo.CanMove"/>), making the folders
+    /// on the way. Jobs keep in step: a completed one still finds its files, to delete them with it or to seed them.
+    /// </summary>
+    /// <returns>The file or folder where it is now</returns>
+    /// <exception cref="NaqelException">A job that isn't completed uses it (<see cref="NaqelErrorCode.InvalidState"/>), and
+    /// as <see cref="CreateFolderAsync"/></exception>
+    Task<LocationItem> MoveAsync(string name, MoveItemRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a file or folder of a storage location by moving it to the location's trash (<see cref="LocationInfo.CanTrash"/>),
+    /// a folder in the location, from which it can be restored until it's deleted for good.
+    /// </summary>
+    /// <returns>What it is in the trash</returns>
+    /// <exception cref="NaqelException">A job that isn't completed uses it, or one still shares it
+    /// (<see cref="NaqelErrorCode.InvalidState"/>), and as <see cref="CreateFolderAsync"/></exception>
+    Task<TrashedItem> TrashAsync(string name, string path, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// What's in a storage location's trash, the latest first.
+    /// </summary>
+    Task<IReadOnlyList<TrashedItem>> ListTrashAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves something in a storage location's trash back to where it was.
+    /// </summary>
+    /// <returns>The file or folder where it was, and is again</returns>
+    /// <exception cref="NaqelException">There's something else there now (<see cref="NaqelErrorCode.AlreadyExists"/>), and as
+    /// <see cref="CreateFolderAsync"/></exception>
+    Task<LocationItem> RestoreAsync(string name, string trashedId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes something in a storage location's trash for good.
+    /// </summary>
+    Task DeleteTrashedAsync(string name, string trashedId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes everything in a storage location's trash for good.
+    /// </summary>
+    Task EmptyTrashAsync(string name, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A file or folder to move or rename within its location.
+/// </summary>
+/// <param name="Path">Where it is, such as <c>films/new</c></param>
+/// <param name="To">Where it goes, its name with it, such as <c>films/2026</c></param>
+public sealed record MoveItemRequest(string Path, string To);
+
+/// <summary>
+/// A folder to make in a location.
+/// </summary>
+/// <param name="Path">The folder, such as <c>films/2026</c></param>
+public sealed record CreateFolderRequest(string Path);
+
+/// <summary>
+/// A file or folder of a location to delete.
+/// </summary>
+/// <param name="Path">Where it is, such as <c>films/old.mkv</c></param>
+public sealed record TrashItemRequest(string Path);
+
+/// <summary>
+/// A file or folder in a location's trash.
+/// </summary>
+/// <param name="Id">What it's restored or deleted for good by</param>
+/// <param name="Name">Its name</param>
+/// <param name="Path">Where it was in the location</param>
+/// <param name="IsFolder">Whether it's a folder</param>
+/// <param name="Deleted">When it was deleted</param>
+public sealed record TrashedItem(string Id, string Name, string Path, bool IsFolder, DateTimeOffset Deleted)
+{
+    /// <summary>Its size in bytes, for a file whose size is known.</summary>
+    public long? Size { get; init; }
 }
 
 /// <summary>
@@ -113,6 +196,15 @@ public sealed record LocationInfo(string Name, string Kind, Uri Uri)
 
     /// <summary>Why it isn't available, or <c>null</c>.</summary>
     public string? Problem { get; init; }
+
+    /// <summary>Whether what's in it can be moved and renamed, as its storage can.</summary>
+    public bool CanMove { get; init; }
+
+    /// <summary>Whether what's in it can be deleted, to its trash first.</summary>
+    public bool CanTrash { get; init; }
+
+    /// <summary>Whether an empty folder can be made in it.</summary>
+    public bool CanCreateFolders { get; init; }
 }
 
 /// <summary>

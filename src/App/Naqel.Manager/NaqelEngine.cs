@@ -158,6 +158,24 @@ public sealed class NaqelEngine : ITransferEngine
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) =>
+        Known(request).FilesAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public Task FilesMovedAsync(JobRequest request, string engineJobId, ItemMove move, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+        return Known(request).MovedAsync(move, cancellationToken);
+    }
+
+    // The job as it runs or ran, or for one that completed before the engine started, only to look at what's kept of it
+    private NaqelJob Known(JobRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return _jobs.GetValueOrDefault(request.JobId) ?? new NaqelJob(this, request);
+    }
+
     /// <summary>
     /// Stops every job, keeping what they need to continue.
     /// </summary>
