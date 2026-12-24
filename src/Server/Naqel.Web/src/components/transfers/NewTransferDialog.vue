@@ -13,9 +13,10 @@ import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
 import type { LocationInfo } from '../../lib/locations'
 import { useLinkInspections } from '../../composables/useLinkInspections'
+import { useLinkResolvers } from '../../composables/useLinkResolvers'
 import { useSignIn } from '../../composables/useSignIn'
 import { useDesktop } from '../../stores/desktop'
-import { useEngines } from '../../stores/engines'
+import { useResolvers } from '../../stores/resolvers'
 import { useTransfers, type Added, type NewTransfer } from '../../stores/transfers'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
@@ -31,7 +32,7 @@ import LinkCard from './LinkCard.vue'
 // location, or of the computer in the desktop app, to a location, a folder of the computer, or a link to upload to.
 // Whether that's an upload or a copy follows from where they go. What's missing is made here (9d): a location, from
 // any choice of one, and a plugin, found in the catalog, for links nothing handles. What to transfer is beside where it
-// goes, a location and a folder in it, and how, and below them a card for each link its engine has something to say about.
+// goes, a location and a folder in it, and how, and below them a card for each link its resolver has something to say about.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ links?: string }>()
 const transfers = useTransfers()
@@ -39,7 +40,7 @@ const locations = useLocations()
 const server = useServer()
 const settings = useSettings()
 const desktop = useDesktop()
-const engines = useEngines()
+const resolvers = useResolvers()
 const toast = useToast()
 const { t } = useI18n()
 
@@ -57,25 +58,12 @@ const writeModeHelp = computed(() => writeModes.find((mode) => mode.value === wr
 const labels = ref<string[]>([])
 const knownLabels = computed(() => [...new Set([...(settings.current?.rules ?? []).flatMap((rule) => rule.labels), ...transfers.all.flatMap((job) => job.labels)])].filter((label) => !labels.value.includes(label)).slice(0, 6))
 
-// Which engine runs the links, a segment each: Automatic, each link to the engine for it, or one chosen, Naqel's own
-// first; one that takes any link, such as yt-dlp, takes pages of sites it doesn't list, and another refuses what it
-// doesn't take, saying why
+// Which resolver gets the links, a segment for each that takes one of them: Automatic, each link to the first that takes it,
+// or one chosen for all; one that takes any link, such as yt-dlp, takes pages of sites it doesn't list, and another refuses
+// what it doesn't take, saying why. The field is there before the links are, so nothing moves as they're typed
 const AUTOMATIC = '__automatic__'
-const engine = ref(AUTOMATIC)
-const engineChoices = computed(() => [
-  { label: t('transfers.adding.automatic'), value: AUTOMATIC },
-  ...[...engines.all]
-    .sort((a, b) => Number(b.pluginId === null) - Number(a.pluginId === null))
-    .map((each) => ({ label: engines.titleOf(each.name), value: each.name })),
-])
-const chosenEngine = computed(() => engines.all.find((each) => each.name === engine.value))
-const engineHelp = computed(() =>
-  !chosenEngine.value
-    ? t('transfers.adding.automaticHelp')
-    : chosenEngine.value.capabilities.anyLink
-      ? t('transfers.adding.engineHelp')
-      : t('transfers.adding.engineOwnLinks'),
-)
+const resolver = ref(AUTOMATIC)
+const hasResolvers = computed(() => resolvers.all.length > 1)
 // Where they go: where the rules say, once there are some, unless one is chosen; a location, a new one made here, a folder of the computer picked through the app, or, for files, a link
 const RULES = '__rules__'
 const PICK = '__pick__'
@@ -129,13 +117,49 @@ const wide = useMediaQuery('(min-width: 640px)')
 const text = ref('')
 const problems = ref<{ link: string; error: string; code?: NaqelErrorCode }[]>([])
 const parsed = computed(() => parseLinks(text.value))
-// Each link's engine looks at it as it's typed, and asks for its transfer with a form of its own, such as a video's
-// qualities; one it has nothing to say about, such as a file's, shows nothing
-const { shown: cards, look, offerOf, ask, askedOf, settingsOf, unchosen } = useLinkInspections(
-  computed(() => parsed.value.links),
-  computed(() => (engine.value === AUTOMATIC ? undefined : engine.value)),
-  computed(() => open.value && tab.value === 'links'),
+const typedLinks = computed(() => parsed.value.links)
+const typing = computed(() => open.value && tab.value === 'links')
+const { choices, known, takersOf, automaticOf } = useLinkResolvers(typedLinks, typing)
+const chosenResolver = computed(() => (resolver.value === AUTOMATIC ? undefined : resolver.value))
+const resolverChoices = computed(() => [{ label: t('transfers.adding.automatic'), value: AUTOMATIC }, ...choices.value.map((name) => ({ label: resolvers.titleOf(name), value: name }))])
+const resolverHelp = computed(() =>
+  !chosenResolver.value
+    ? t('transfers.adding.automaticHelp')
+    : resolvers.all.find((each) => each.name === chosenResolver.value)?.anyLink
+      ? t('transfers.adding.resolverHelp')
+      : t('transfers.adding.resolverOwnLinks'),
 )
+// One that takes none of the links any more isn't kept
+watch([choices, known], () => {
+  if (chosenResolver.value && known.value && !choices.value.includes(chosenResolver.value)) resolver.value = AUTOMATIC
+})
+// Each link's resolver looks at it as it's typed, and asks for its transfer with a form of its own, such as a video's
+// qualities; one it has nothing to say about, such as a file's, shows nothing
+const { shown: cards, look, offerOf, ask, askedOf, settingsOf, unchosen } = useLinkInspections(typedLinks, chosenResolver, typing, takersOf)
+
+// A torrent file of this device, which a server can't read by itself, is kept with it, and goes on as a link
+const filePicker = ref<HTMLInputElement | null>(null)
+const keeping = ref(false)
+async function keepFiles(files: Iterable<File>): Promise<void> {
+  keeping.value = true
+  problem.value = null
+  try {
+    for (const file of files) {
+      const link = await transfers.keepFile(file)
+      text.value = [text.value.trim(), link].filter(Boolean).join('\n')
+    }
+  } catch (failure) {
+    problem.value = failure instanceof Error ? failure.message : String(failure)
+  } finally {
+    keeping.value = false
+  }
+}
+async function filesPicked(event: Event): Promise<void> {
+  const picker = event.target as HTMLInputElement
+  await keepFiles([...(picker.files ?? [])])
+  // The same file can be picked again
+  picker.value = ''
+}
 
 // One that needs an account is signed in to from its card; every card that waited for that account is looked at again
 const { signingIn, signIn } = useSignIn()
@@ -177,7 +201,7 @@ const targets = computed(() => [...destinations.value, { label: t('transfers.add
 const link = ref('')
 const toLink = computed(() => to.value === LINK)
 // What was wrong goes once something it was about changes
-watch([tab, source, to, link, text, destination, engine], () => (problem.value = null))
+watch([tab, source, to, link, text, destination, resolver], () => (problem.value = null))
 const fileProblems = ref<{ name: string; error: string; code?: NaqelErrorCode }[]>([])
 
 // A plugin for what nothing handles: the first link that couldn't be added for it, or the link files were to upload to
@@ -212,7 +236,7 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
   link.value = ''
   writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
   labels.value = []
-  engine.value = AUTOMATIC
+  resolver.value = AUTOMATIC
   // Opened with the page, as by links handed over, it's there before the settings are, which say where things go
   const early = settings.current === null
   await Promise.all([locations.load().catch(() => undefined), until(() => settings.current).toBeTruthy({ timeout: 5000 })])
@@ -223,6 +247,10 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
 }, { immediate: true })
 
 function onDrop(event: DragEvent): void {
+  if (event.dataTransfer?.files.length) {
+    void keepFiles([...event.dataTransfer.files])
+    return
+  }
   const dropped = event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain') || ''
   if (dropped) {
     text.value = [text.value.trim(), dropped.trim()].filter(Boolean).join('\n')
@@ -249,11 +277,11 @@ watch(open, (isOpen) => !isOpen && stop())
 onScopeDispose(stop)
 
 // What became of each, or nothing where that isn't known: New was closed, or the server didn't take them, which it then says
-async function send(items: NewTransfer[], runBy?: string): Promise<Added[] | null> {
+async function send(items: NewTransfer[], getBy?: string): Promise<Added[] | null> {
   const stopped = (sending = new AbortController()).signal
   adding.value = true
   try {
-    return await transfers.addAll(items, { writeMode: writeMode.value, engine: runBy, labels: labels.value }, stopped)
+    return await transfers.addAll(items, { writeMode: writeMode.value, resolver: getBy, labels: labels.value }, stopped)
   } catch (failure) {
     if (!stopped.aborted) problem.value = failure instanceof Error ? failure.message : String(failure)
     return null
@@ -287,8 +315,8 @@ async function addLinks(): Promise<void> {
   const target = byRules.value ? undefined : destination.value
   const links = parsed.value.links
   const results = await send(
-    links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link), engine: askedOf(link) })),
-    engine.value === AUTOMATIC ? undefined : engine.value,
+    links.map((link) => ({ reference: link, destination: target, settings: settingsOf(link), resolver: askedOf(link) })),
+    chosenResolver.value,
   )
   if (!results) return
   problems.value = results.flatMap(({ error, code }, i) => (error ? [{ link: links[i]!, error, code }] : []))
@@ -349,21 +377,25 @@ async function addFiles(): Promise<void> {
         <div class="form__panes">
           <!-- What to transfer -->
           <div class="form__pane">
-            <UFormField v-if="tab === 'links'" :label="t('transfers.adding.links')" :help="t('transfers.adding.linkCount', { count: parsed.links.length })">
-              <UTextarea
-                dir="auto"
-                v-model="text"
-                :rows="wide ? 8 : 4"
-                autoresize
-                :maxrows="12"
-                placeholder="https://example.com/file.iso"
-                class="w-full"
-                :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }"
-                autofocus
-                @drop.prevent="onDrop"
-                @dragover.prevent
-              />
-            </UFormField>
+            <template v-if="tab === 'links'">
+              <UFormField :label="t('transfers.adding.links')" :help="t('transfers.adding.linkCount', { count: parsed.links.length })">
+                <UTextarea
+                  dir="auto"
+                  v-model="text"
+                  :rows="wide ? 8 : 4"
+                  autoresize
+                  :maxrows="12"
+                  placeholder="https://example.com/file.iso"
+                  class="w-full"
+                  :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }"
+                  autofocus
+                  @drop.prevent="onDrop"
+                  @dragover.prevent
+                />
+              </UFormField>
+              <input ref="filePicker" type="file" accept=".torrent" multiple class="hidden" tabindex="-1" aria-hidden="true" data-testid="torrent-files" @change="filesPicked" />
+              <AppButton kind="link" icon="i-lucide-file-up" class="self-start p-0" :loading="keeping" @click="filePicker?.click()">{{ t('transfers.adding.torrentFile') }}</AppButton>
+            </template>
             <template v-else>
               <UFormField :label="t('transfers.adding.from')">
                 <USelect v-model="pickedSource" :items="sources" :placeholder="t('transfers.adding.chooseFrom')" class="w-full" />
@@ -379,8 +411,8 @@ async function addFiles(): Promise<void> {
                 <USelect v-model="pickedDestination" :items="linkDestinations" :placeholder="destinationHint" class="w-full" />
               </UFormField>
               <DestinationFolder v-model="destination" />
-              <UFormField v-if="engineChoices.length > 2" :label="t('transfers.adding.engine')" :help="engineHelp">
-                <UTabs v-model="engine" :items="engineChoices" :content="false" size="sm" color="neutral" role="group" :aria-label="t('transfers.adding.engine')" data-testid="engine" />
+              <UFormField v-if="hasResolvers" :label="t('transfers.adding.resolver')" :help="resolverHelp">
+                <UTabs v-model="resolver" :items="resolverChoices" :content="false" size="sm" color="neutral" role="group" :aria-label="t('transfers.adding.resolver')" data-testid="resolver" />
               </UFormField>
             </template>
             <template v-else>
@@ -411,7 +443,7 @@ async function addFiles(): Promise<void> {
           </div>
         </div>
         <template v-if="tab === 'links'">
-          <LinkCard v-for="state in cards" :key="state.link" :state="state" :offer="offerOf(state)" :signing-in="signingIn.has(state.signInTo ?? '')" @look="look(state.link)" @ask="ask(state.link, $event)" @sign-in="signInFor(state.link, $event)" />
+          <LinkCard v-for="state in cards" :key="state.link" :state="state" :offer="offerOf(state)" :signing-in="signingIn.has(state.signInTo ?? '')" :choices="takersOf(state.link)" :resolver="chosenResolver ?? automaticOf(state.link)" @look="look(state.link)" @ask="ask(state.link, $event)" @sign-in="signInFor(state.link, $event)" />
           <ul v-if="problems.length" class="form__problems" role="alert">
             <li v-for="failed in problems" :key="failed.link"><span class="numeric">{{ failed.link }}</span>: {{ failed.error }}</li>
           </ul>

@@ -50,6 +50,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Accounts = new AccountOperations(this);
         Plugins = new PluginOperations(this);
         Engines = new EngineOperations(this);
+        Resolvers = new ResolverOperations(this);
+        KeptFiles = new KeptFiles(this, Path.Combine(data, "kept-files"));
         Settings = new SettingsOperations(this);
         Rules = new DestinationRules(this);
     }
@@ -73,6 +75,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     public IEngineOperations Engines { get; }
 
     /// <inheritdoc />
+    public IResolverOperations Resolvers { get; }
+
+    /// <inheritdoc />
     public ISettingsOperations Settings { get; }
 
     internal NaqelAppOptions Options => _options;
@@ -80,6 +85,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal NaqelDatabase Database { get; }
 
     internal EventHub Events { get; }
+
+    internal KeptFiles KeptFiles { get; }
 
     internal JobManager Manager => _manager ?? throw new InvalidOperationException("Naqel didn't start");
 
@@ -223,6 +230,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "rules", JsonSerializer.Serialize(settings.Rules, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "writeMode", settings.WriteMode.ToString(), secret: false, cancellationToken).ConfigureAwait(false);
+        await store.SetAsync(SettingsScope, "resolverOrder", JsonSerializer.Serialize(settings.ResolverOrder, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "handOverToEngines", settings.HandOverToEngines ? "true" : "false", secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
         await store.SetAsync(SettingsScope, "design", settings.Design, secret: false, cancellationToken).ConfigureAwait(false);
@@ -271,6 +279,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         var set = await _host.LoadAsync(await LoadDisabledAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         SetLocationEntries([.. (await Database.LoadLocationsAsync(cancellationToken).ConfigureAwait(false)).Select(stored => new LocationEntry(stored, Problem: null))]);
         RefreshLocations();
+        KeptFiles.Start(StorageLocations);
 
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
@@ -283,12 +292,14 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             MaxActiveJobs = _settings.MaxActiveJobs,
             MaxActiveJobsPerHost = _settings.MaxActiveJobsPerHost,
             HandOver = _settings.HandOverToEngines,
+            ResolverOrder = _settings.ResolverOrder,
             Placement = Rules,
             TimeProvider = _options.TimeProvider
         };
         var engine = new NaqelEngine(engineOptions);
         managerOptions.Engines.Add(engine);
         managerOptions.Observers.Add(new EventRelay(Events));
+        managerOptions.Observers.Add(KeptFiles);
         set.ApplyTo(managerOptions);
 
         _manager = new JobManager(managerOptions);
@@ -302,6 +313,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _host.Bind(_manager.Accounts);
         _host.Bind(((JobOperations)Jobs).AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
+        KeptFiles.Sweep();
         RefreshEngines();
         _runtime = new PluginRuntime(_host, _manager, engine);
         await MakeDefaultLocationAsync(cancellationToken).ConfigureAwait(false);
@@ -368,6 +380,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             settings = settings with { Rules = places };
         }
+        if (values.TryGetValue("resolverOrder", out var order) && ReadList<string>(order) is { } names)
+        {
+            settings = settings with { ResolverOrder = names };
+        }
         if (values.TryGetValue("writeMode", out var mode) && Enum.TryParse<WriteMode>(mode, out var writeMode) && Enum.IsDefined(writeMode))
         {
             settings = settings with { WriteMode = writeMode };
@@ -397,7 +413,6 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             Capabilities = engine.Capabilities,
             Facts = FactsOf(engine),
-            JobSettings = engine.JobSettings,
             PluginId = PluginIdOf(registrations => registrations.Engines.Contains(engine))
         })];
 
@@ -405,11 +420,15 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal string? PluginIdOf(Func<PluginRegistrations, bool> registered) =>
         PluginSet.Plugins.FirstOrDefault(plugin => registered(plugin.Registrations))?.Manifest.Id is { } id && id != BuiltInId ? id : null;
 
-    // The plugin a question is from, as far as Naqel knows it: a job's, its engine's; one while signing in, the service's
+    // The plugin a resolver comes from: an engine's, or one a plugin added
+    internal string? PluginIdOf(string resolver) =>
+        PluginIdOf(registrations => registrations.AddedResolvers.Any(added => added.Name == resolver) || registrations.Engines.Any(engine => engine.Name == resolver));
+
+    // The plugin a question is from, as far as Naqel knows it: a job's, its resolver's; one while signing in, the service's
     internal InteractionInfo InteractionInfoOf(PendingInteraction pending) => new(pending.Id, pending.Request, pending.Asked)
     {
         PluginId = pending.Request.JobId is { } jobId
-            ? Manager.Find(jobId) is { } job ? PluginIdOf(registrations => registrations.Engines.Any(engine => engine.Name == job.Engine)) : null
+            ? Manager.Find(jobId) is { } job ? PluginIdOf(job.Resolver) : null
             : pending.Service is { } service ? PluginIdOf(registrations => registrations.AccountProviders.Any(provider => provider.Service == service)) : null
     };
 
@@ -426,10 +445,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         }
     }
 
-    // Whether the engines changed since this was last asked, as a plugin loaded or unloaded
+    // Whether the engines or the resolvers changed since this was last asked, as a plugin loaded or unloaded, or their order did
     internal bool RefreshEngines()
     {
-        var names = string.Join('\n', Manager.Engines.Select(engine => engine.Name));
+        var names = string.Join('\n', [.. Manager.Engines.Select(engine => engine.Name), "", .. Manager.Resolvers.Select(resolver => resolver.Name)]);
         var changed = _engineNames != null && names != _engineNames;
         _engineNames = names;
         return changed;

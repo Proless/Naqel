@@ -8,7 +8,7 @@ test.use({ baseURL: servers.open })
 // that couldn't continue says why. The list is answered here, with the jobs as the server links them.
 const jobs = [
   job('d1', 'Completed', 'https://example.test/film.torrent', 'film.torrent', 20e3, 20e3, 0, { engine: 'naqel', completed: new Date().toISOString(), data: { continuedAs: 't1' } }),
-  job('t1', 'Transferring', 'location://downloads/film.torrent', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', data: { continuedFrom: 'd1' } }),
+  job('t1', 'Transferring', 'location://downloads/film.torrent', 'film.mkv', 400e6, 1.4e9, 3e6, { engine: 'bittorrent', resolver: 'bittorrent', data: { continuedFrom: 'd1' } }),
   job('d2', 'Completed', 'https://example.test/other.torrent', 'other.torrent', 20e3, 20e3, 0, {
     engine: 'naqel',
     destination: 'location://cloud/',

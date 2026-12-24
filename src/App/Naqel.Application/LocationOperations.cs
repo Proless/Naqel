@@ -24,7 +24,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task<LocationInfo> AddAsync(AddLocationRequest request, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (app.LocationEntries.Any(entry => entry.Stored.Name == request.Name))
+        if (request.Name == KeptFiles.Location || app.LocationEntries.Any(entry => entry.Stored.Name == request.Name))
         {
             throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.exists", ("name", request.Name));
         }

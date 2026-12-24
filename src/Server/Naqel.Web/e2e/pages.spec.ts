@@ -52,7 +52,7 @@ async function answerSearch(page: Page): Promise<Asked[]> {
   })
   // New looks at the link it's handed
   await page.route('**/api/v1/jobs/inspect', (route) =>
-    route.fulfill({ json: { engine: 'ytdlp', view: { ...view([]), title: 'Cats at the window', facts: [{ key: 'duration', title: 'Duration', kind: 'Duration', number: 212 }] } } }),
+    route.fulfill({ json: { resolver: 'ytdlp', view: { ...view([]), title: 'Cats at the window', facts: [{ key: 'duration', title: 'Duration', kind: 'Duration', number: 212 }] } } }),
   )
   return asked
 }

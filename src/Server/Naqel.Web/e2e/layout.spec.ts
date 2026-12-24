@@ -10,7 +10,7 @@ async function beside(one: Locator, other: Locator): Promise<boolean> {
   return a.y < b.y + b.height && b.y < a.y + a.height && (a.x + a.width <= b.x || b.x + b.width <= a.x)
 }
 const video = {
-  engine: 'ytdlp',
+  resolver: 'ytdlp',
   view: {
     title: 'Me at the zoo',
     facts: [{ key: 'duration', title: 'Duration', kind: 'Duration', number: 79 }],

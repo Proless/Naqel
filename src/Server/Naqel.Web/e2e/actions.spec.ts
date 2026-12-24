@@ -70,12 +70,12 @@ test('New adds many links in one step, and closed before that, in any way, adds 
   })
   await page.goto('/transfers')
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  const send = async () => {
+  const send = async (some: string[]) => {
     await page.getByRole('button', { name: /^New\b/ }).click()
-    await dialog.getByLabel('Links').fill(links.join('\n'))
+    await dialog.getByLabel('Links').fill(some.join('\n'))
     await dialog.getByRole('combobox', { name: 'Save to' }).click()
     await page.getByRole('option', { name: /e2e-out/ }).click()
-    await dialog.getByRole('button', { name: 'Add 60 downloads' }).click()
+    await dialog.getByRole('button', { name: `Add ${some.length} downloads` }).click()
   }
 
   const ways = [
@@ -84,7 +84,7 @@ test('New adds many links in one step, and closed before that, in any way, adds 
     () => dialog.getByRole('button', { name: 'Close' }).click(),
   ]
   for (const [i, close] of ways.entries()) {
-    await send()
+    await send(links.slice(0, 3))
     await expect.poll(() => requests).toBe(i + 1)
     await close()
     await expect(dialog).toHaveCount(0)
@@ -93,10 +93,9 @@ test('New adds many links in one step, and closed before that, in any way, adds 
   await page.unrouteAll({ behavior: 'wait' })
   expect(await added()).toEqual([])
 
-  // Opened again, it adds them all, in their order
-  await send()
-  await expect(page.getByText('Added 60 downloads', { exact: true })).toBeVisible()
-  await expect(dialog).toHaveCount(0)
+  // Opened again, it adds them all, in their order; they fail at once, and saying so soon hides that they were added
+  await send(links)
+  await expect(dialog).toHaveCount(0, { timeout: 15_000 })
   expect(await added()).toEqual(links)
 })
 

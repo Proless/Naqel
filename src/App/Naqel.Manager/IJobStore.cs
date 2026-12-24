@@ -30,6 +30,11 @@ public interface IJobStore
     Task DeleteAsync(string jobId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forgets all the engine's state for a job, but not the job.
+    /// </summary>
+    Task ClearEngineStateAsync(string jobId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The engine's value under <paramref name="key"/> for a job, or <c>null</c>.
     /// </summary>
     Task<string?> GetEngineStateAsync(string jobId, string key, CancellationToken cancellationToken);

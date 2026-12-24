@@ -66,6 +66,7 @@ public sealed class DatabaseTests : IAsyncLifetime
         Reference = new Uri("https://example.test/files/a b.bin"),
         Destination = new Uri("location://downloads/"),
         Engine = "naqel",
+        Resolver = "real-debrid",
         State = state,
         Added = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.FromHours(1)),
         Completed = state == JobState.Completed ? new DateTimeOffset(2026, 11, 21, 10, 5, 0, TimeSpan.Zero) : null,

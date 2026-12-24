@@ -18,6 +18,8 @@ internal sealed class JobRow
 
     public string Engine { get; set; } = "";
 
+    public string Resolver { get; set; } = "";
+
     public string? EngineJobId { get; set; }
 
     public JobState State { get; set; }

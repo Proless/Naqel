@@ -1,3 +1,5 @@
+using Naqel.Plugins;
+
 namespace Naqel.Manager;
 
 /// <summary>
@@ -16,6 +18,11 @@ public sealed class NaqelEngineOptions
     /// choose from: sites' and formats', as a protocol's resolver knows no more of a link than its address.
     /// </summary>
     public IList<ISourceResolver> ShownResolvers { get; } = new List<ISourceResolver>();
+
+    /// <summary>
+    /// The resolvers the user can choose for a job by name.
+    /// </summary>
+    public IList<TransferResolver> AddedResolvers { get; } = new List<TransferResolver>();
 
     /// <summary>
     /// The resolvers that turn a job's destination into targets, in order.

@@ -55,6 +55,15 @@ public sealed class MemoryJobStore : IJobStore
         lock (_lock)
         {
             _jobs.RemoveAll(kept => kept.Job.Id == jobId);
+            return ClearEngineStateAsync(jobId, cancellationToken);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task ClearEngineStateAsync(string jobId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
             foreach (var key in _state.Keys.Where(key => key.JobId == jobId).ToList())
             {
                 _state.Remove(key);

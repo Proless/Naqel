@@ -1,7 +1,10 @@
 {
   "name": "Real-Debrid",
-  "description": "Lädt Links zu Filehostern wie 1fichier und Rapidgator und deren Ordner über Ihr Real-Debrid-Konto herunter.",
+  "description": "Lädt Links zu Filehostern wie 1fichier und Rapidgator, deren Ordner und Torrents über Ihr Real-Debrid-Konto herunter.",
   "services": {
+    "real-debrid": { "title": "Real-Debrid" }
+  },
+  "resolvers": {
     "real-debrid": { "title": "Real-Debrid" }
   },
   "settings": {
@@ -15,7 +18,7 @@
     },
     "excluded": {
       "title": "Ausgenommene Domains",
-      "description": "Links zu diesen Domains und ihren Subdomains werden nicht über Real-Debrid heruntergeladen, eine pro Zeile."
+      "description": "Links zu diesen Domains und ihren Subdomains laufen nur dort über Real-Debrid, wo Sie es auswählen, eine pro Zeile."
     }
   },
   "actions": {
@@ -53,6 +56,17 @@
     "gone": "Die Datei ist bei {host} nicht mehr verfügbar",
     "blocked": "Real-Debrid bietet diese Datei nicht an",
     "unsupported": "Real-Debrid unterstützt {host} nicht",
+    "tooBig": "Das ist größer, als Real-Debrid annimmt",
+    "notATorrent": "Das ist kein Torrent, den Real-Debrid lesen kann",
+    "torrentActive": "Real-Debrid lädt diesen Torrent schon für Sie herunter",
+    "torrentReading": "Real-Debrid ermittelt noch, was der Torrent enthält",
+    "torrentQueued": "Der Torrent wartet bei Real-Debrid, bis er an der Reihe ist",
+    "torrentDownloading": "Real-Debrid lädt den Torrent herunter: {progress} %",
+    "torrentPreparing": "Real-Debrid bereitet die Dateien des Torrents vor",
+    "torrentDead": "Niemand teilt diesen Torrent mehr, daher kann Real-Debrid ihn nicht herunterladen",
+    "torrentVirus": "Real-Debrid hat im Torrent einen Virus gefunden",
+    "magnetFailed": "Real-Debrid konnte nicht ermitteln, was der Magnet-Link enthält",
+    "torrentFailed": "Real-Debrid konnte den Torrent nicht herunterladen",
     "down": "Real-Debrid erreicht {host} gerade nicht",
     "limit": "Das Limit von Real-Debrid für {host} ist aufgebraucht",
     "fairUse": "Das Fair-Use-Limit von Real-Debrid ist aufgebraucht",

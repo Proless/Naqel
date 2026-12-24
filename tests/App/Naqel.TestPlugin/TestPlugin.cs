@@ -59,6 +59,8 @@ public sealed class TestPlugin : INaqelPlugin
         registry.AddAction(new PluginAction("try", "Try it") { EntryKind = "greeter" }, (values, _) =>
             Task.FromResult($"{values["words"]}{(values.TryGetValue("signature", out var signature) ? $" ({signature.Length} signed)" : "")}"));
         registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer, context.Accounts), ResolverRole.Site);
+        // Under another id, as a test installs it too, it's another resolver
+        registry.AddResolver(new TransferResolver(context.Manifest.Id == "Naqel.TestPlugin" ? "courier" : $"courier-{context.Manifest.Id}", "Courier") { Sources = new CourierResolver(context.Accounts), TakesByItself = link => link.AbsolutePath.StartsWith("express", StringComparison.Ordinal) });
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
         registry.AddObserver(new Repeater(context.Jobs, Path.Combine(context.DataDirectory, "refused.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id));
@@ -289,6 +291,33 @@ public sealed class GreetingResolver(IPluginSettings settings, IPluginEntries gr
         var content = Encoding.UTF8.GetBytes(text);
         var name = reference.AbsolutePath + ".txt";
         yield return new ResolvedSource(StreamSource.From(new MemoryStream(content), name, content.Length), "", new SourceInfo { Name = name, Length = content.Length });
+    }
+}
+
+/// <summary>
+/// Brings what <c>greeting:</c> links and torrent files lead to instead of whoever else would, once it's chosen, or by itself
+/// for those that start with <c>express</c>: a file that says so. <c>greeting:refused</c> it can't bring, and for
+/// <c>greeting:signed</c> it needs an account.
+/// </summary>
+public sealed class CourierResolver(IAccounts accounts) : ISourceResolver
+{
+    public bool CanResolve(Uri reference) => reference.Scheme == "greeting" || reference.AbsolutePath.EndsWith(".torrent", StringComparison.Ordinal);
+
+    public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        if (reference.AbsolutePath == "refused")
+        {
+            throw new TransferException("The courier won't bring it", TransferErrorKind.NotFound, side: TransferSide.Source);
+        }
+        if (reference.AbsolutePath == "signed" && accounts.OfService("cloud").Count == 0)
+        {
+            throw new TransferException("Sign in first", TransferErrorKind.Unauthorized, side: TransferSide.Source);
+        }
+        var words = reference.Scheme == "greeting" ? $"Brought {reference.AbsolutePath}"
+            : $"Brought {Encoding.UTF8.GetString(await context.Get<ILinkReader>()!.ReadAsync(reference, 1_000, cancellationToken))}";
+        var content = Encoding.UTF8.GetBytes(words);
+        yield return new ResolvedSource(StreamSource.From(new MemoryStream(content), "brought.txt", content.Length), "", new SourceInfo { Name = "brought.txt", Length = content.Length });
     }
 }
 

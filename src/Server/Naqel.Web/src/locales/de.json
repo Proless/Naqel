@@ -194,7 +194,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (vorübergehend)",
       "nextTry": "Nächster Versuch: {time}",
-      "handOverProblem": "Konnte nicht mit einer anderen Engine fortgesetzt werden",
+      "handOverProblem": "Konnte nicht mit einem anderen Resolver fortgesetzt werden",
       "direction": "Typ",
       "from": "Von",
       "to": "Nach",
@@ -227,7 +227,9 @@
       "remove": "Entfernen",
       "overview": "Übersicht",
       "views": "Was sie zeigt",
-      "viewStale": "Nicht aktuell: {reason}"
+      "viewStale": "Nicht aktuell: {reason}",
+      "resolver": "Resolver",
+      "retryWith": "Mit {resolver} erneut versuchen"
     },
     "uploadLink": {
       "empty": "Geben Sie einen Link ein.",
@@ -281,24 +283,25 @@
       "addedDownloads": "{count, plural, one {Download hinzugefügt} other {# Downloads hinzugefügt}}",
       "addedTransfers": "{count, plural, one {Übertragung hinzugefügt} other {# Übertragungen hinzugefügt}}",
       "chooseFiles": "Dateien wählen…",
-      "engine": "Engine",
       "automatic": "Automatisch",
-      "automaticHelp": "Jeder Link geht an die Engine für das, worauf er verweist.",
-      "engineHelp": "Sie nimmt jeden Link, auch Seiten von Websites, die sie nicht kennt.",
+      "automaticHelp": "Jeder Link geht an den ersten Resolver, der ihn annimmt, in der Reihenfolge aus den Einstellungen.",
       "asSetting": "Wie in den Einstellungen",
       "on": "Ein",
       "off": "Aus",
-      "engineOwnLinks": "Sie nimmt nur die Links, die sie kennt; die anderen werden nicht hinzugefügt, mit dem Grund.",
       "inspecting": "Der Link wird geprüft …",
       "mayBePage": "Das sieht nach einer Webseite aus. So hinzugefügt, wird nur die Seite selbst gespeichert.",
-      "lookWith": "Mit {engine} nach Videos suchen",
-      "foundNothing": "{engine} hat dort nichts gefunden: {reason}",
+      "lookWith": "Mit {resolver} nach Videos suchen",
+      "foundNothing": "{resolver} hat dort nichts gefunden: {reason}",
       "pageItself": "Die Seite selbst herunterladen",
       "moreOptions": "Weitere Optionen",
       "fewerOptions": "Weniger Optionen",
       "chooseSome": "Wählen Sie für {link} mindestens eines unter {what}.",
       "byRules": "Nach Ihren Regeln",
-      "byRulesHelp": "Jede geht dorthin, wo die erste passende Regel es vorgibt, sonst an den Standardspeicherort."
+      "byRulesHelp": "Jede geht dorthin, wo die erste passende Regel es vorgibt, sonst an den Standardspeicherort.",
+      "resolver": "Resolver",
+      "resolverHelp": "Er nimmt jeden Link, auch Seiten von Websites, die er nicht kennt.",
+      "resolverOwnLinks": "Er nimmt nur die Links, die er kennt; die anderen werden nicht hinzugefügt, mit Begründung.",
+      "torrentFile": "Torrent-Datei …"
     },
     "toolbar": {
       "selectedTransfers": "Ausgewählte Übertragungen",
@@ -754,6 +757,13 @@
         "year": "Jahr",
         "month": "Monat"
       }
+    },
+    "resolvers": {
+      "title": "Resolver",
+      "description": "Ein Resolver holt, was hinter einem Link steckt, etwa Real-Debrid oder BitTorrent. Wählen Sie unter „Neu“ keinen aus, wird der erste in dieser Reihenfolge verwendet, der den Link annimmt.",
+      "up": "Nach oben: {resolver}",
+      "down": "Nach unten: {resolver}",
+      "failed": "Die Reihenfolge konnte nicht gespeichert werden"
     }
   },
   "about": {
@@ -819,9 +829,12 @@
       "linkNotAbsolute": "Geben Sie einen vollständigen Link ein, etwa https://…",
       "noDestination": "Wählen Sie ein Ziel, oder legen Sie einen Standardspeicherort fest",
       "writeMode": "Wenn eine Datei schon vorhanden ist, behält eine Übertragung beide, ersetzt sie oder schlägt fehl",
-      "noSuchEngine": "Die Engine {engine} ist nicht verfügbar",
-      "engineDoesntHandle": "Die Engine {engine} nimmt {link} nicht an",
-      "nothingUploads": "Speichern in {destination} nicht möglich: Hochladen zu {scheme}-Links wird nicht unterstützt"
+      "nothingUploads": "Speichern in {destination} nicht möglich: Hochladen zu {scheme}-Links wird nicht unterstützt",
+      "noSuchResolver": "Der Resolver {resolver} ist nicht verfügbar",
+      "resolverDoesntTake": "{resolver} nimmt {link} nicht an",
+      "fileName": "{name} ist kein gültiger Dateiname",
+      "fileNotTaken": "Nichts kann {name} öffnen. Installieren Sie ein Plugin für solche Dateien und versuchen Sie es dann erneut",
+      "fileTooBig": "{name} ist größer als {most} MB"
     },
     "locations": {
       "noKind": "Speicherart {kind} ist nicht verfügbar. Installieren Sie ein Plugin, das sie bereitstellt",
@@ -883,7 +896,8 @@
       "ruleFolder": "{folder} ist kein Ordner in einem Speicherort",
       "ruleName": "Ein Ordner kann {name} nicht enthalten",
       "ruleSite": "{site} ist keine Website wie example.com",
-      "ruleType": "Unbekannter Dateityp"
+      "ruleType": "Unbekannter Dateityp",
+      "resolverOrder": "Jeder Resolver hat einen Platz in der Reihenfolge"
     },
     "access": {
       "noPassword": "Dieser Server hat kein Passwort",
@@ -896,6 +910,9 @@
       "passwordEmpty": "Das Passwort darf nicht leer sein",
       "keyName": "Geben Sie einen Namen mit höchstens 100 Zeichen ein",
       "keyNotFound": "API-Schlüssel {id} existiert nicht"
+    },
+    "resolvers": {
+      "tooManyLinks": "Höchstens {most} Links auf einmal"
     }
   },
   "views": {

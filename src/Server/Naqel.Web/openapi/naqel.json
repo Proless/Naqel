@@ -183,7 +183,7 @@
         "tags": [
           "Jobs"
         ],
-        "summary": "Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it has.",
+        "summary": "Has the resolver a job for a link would go to look at it first, such as for a video's title and the qualities it has.",
         "operationId": "InspectLink",
         "requestBody": {
           "content": {
@@ -205,6 +205,81 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/files": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Keeps a small file from the user's own device, such as a torrent file, and says the link to add a job for it by.",
+        "operationId": "KeepFile",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptFile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobId}/resolver": {
+      "put": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Has a job that doesn't run go to another resolver, starting over.",
+        "operationId": "SetJobResolver",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetResolverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -1686,7 +1761,7 @@
         "tags": [
           "Engines"
         ],
-        "summary": "The engines that run jobs, in the order they're offered new ones: those of plugins first, Naqel's own last.",
+        "summary": "The engines that run jobs: those of plugins first, Naqel's own last.",
         "operationId": "ListEngines",
         "responses": {
           "200": {
@@ -1697,6 +1772,64 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/EngineInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resolvers": {
+      "get": {
+        "tags": [
+          "Resolvers"
+        ],
+        "summary": "The resolvers, which say how Naqel gets at what a link leads to, in the order a new job is offered to them.",
+        "operationId": "ListResolvers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResolverInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resolvers/find": {
+      "post": {
+        "tags": [
+          "Resolvers"
+        ],
+        "summary": "Which resolvers take each of some links, to choose from, and the one each goes to while none is chosen.",
+        "operationId": "FindResolvers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindResolversRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkResolvers"
                   }
                 }
               }
@@ -1995,12 +2128,12 @@
               }
             ]
           },
-          "engine": {
+          "resolver": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The name of the engine to run it (string EngineInfo.Name): one that handles the link, or one that can be\nchosen for any link (bool EngineCapabilities.AnyLink), such as the video engine for a page; `null`\nfor the first engine that handles it."
+            "description": "The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be\nchosen for any link (bool ResolverInfo.AnyLink), such as the video engine's for a page; `null`\nfor the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder)."
           },
           "settings": {
             "type": "object",
@@ -2010,7 +2143,7 @@
                 "type": "string"
               }
             },
-            "description": "The job's own settings (IReadOnlyList&lt;SettingDefinition&gt; EngineInfo.JobSettings) for each engine that may run it, by the engine's\nname, such as a video's quality; the job keeps those of the engine that runs it, and the engine decides the rest."
+            "description": "The job's own settings (IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.JobSettings) for each resolver it may go to, by the resolver's\nname, such as a video's quality; the job keeps those of the one it goes to, and its engine decides the rest."
           }
         },
         "description": "A job to add."
@@ -2302,13 +2435,6 @@
               "$ref": "#/components/schemas/EngineFact"
             },
             "description": "What it has to say about itself now, such as its port."
-          },
-          "jobSettings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SettingDefinition"
-            },
-            "description": "The settings a job of the engine can have of its own, such as a video's quality, chosen when it's added\n(IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its plugin's catalogs."
           }
         },
         "description": "An engine, as a UI shows it."
@@ -2370,16 +2496,40 @@
         ],
         "description": "What a file is, by its name's extension."
       },
+      "FindResolversRequest": {
+        "required": [
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The links"
+          },
+          "destination": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where they're to go, or `null` while that isn't known; a resolver for destinations takes none then.",
+            "format": "uri"
+          }
+        },
+        "description": "Links to find the resolvers of."
+      },
       "InspectedLink": {
         "required": [
-          "engine",
+          "resolver",
           "view"
         ],
         "type": "object",
         "properties": {
-          "engine": {
+          "resolver": {
             "type": "string",
-            "description": "The engine's name (string EngineInfo.Name)"
+            "description": "The resolver's name (string ResolverInfo.Name)"
           },
           "view": {
             "oneOf": [
@@ -2387,13 +2537,13 @@
                 "type": "null"
               },
               {
-                "description": "What it found, and how a job for the link can download it, as the engine shows it, or `null` when\n            it has nothing to say before the job runs: then IReadOnlyList&lt;SettingDefinition&gt; EngineInfo.JobSettings are those it can have",
+                "description": "What it found, and how a job for the link can download it, or `null` when it has nothing to say\n            before the job runs: then IReadOnlyList&lt;SettingDefinition&gt; ResolverInfo.JobSettings are those it can have",
                 "$ref": "#/components/schemas/PluginView"
               }
             ]
           }
         },
-        "description": "What the engine that would run a job for a link found out about it."
+        "description": "What the resolver a job for a link would go to found out about it."
       },
       "InspectLinkRequest": {
         "required": [
@@ -2406,19 +2556,19 @@
             "description": "The link",
             "format": "uri"
           },
-          "engine": {
+          "resolver": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The name of the engine to look at it, as in string? AddJobRequest.Engine; `null` for the first engine\nthat handles it."
+            "description": "The name of the resolver to look at it, as in string? AddJobRequest.Resolver; `null` for the first that\ntakes it."
           },
           "settings": {
             "type": "object",
             "additionalProperties": {
               "type": "string"
             },
-            "description": "What's chosen for the job so far, by the keys of the engine's settings for a job; empty the first time."
+            "description": "What's chosen for the job so far, by the keys of the resolver's settings for a job; empty the first time."
           }
         },
         "description": "A link to look at before a job is added for it."
@@ -2658,6 +2808,10 @@
             "type": "string",
             "description": "The name of the engine that runs the job (string ITransferEngine.Name)."
           },
+          "resolver": {
+            "type": "string",
+            "description": "The name of the resolver that says how to get at what the job transfers (string TransferResolver.Name), or the\nengine's, when it takes the link itself."
+          },
           "state": {
             "description": "Where the job stands.",
             "$ref": "#/components/schemas/JobState"
@@ -2871,6 +3025,44 @@
           }
         },
         "description": "What a job is doing now, as its engine shows it."
+      },
+      "KeptFile": {
+        "required": [
+          "link"
+        ],
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "description": "The link to add a job for it by",
+            "format": "uri"
+          }
+        },
+        "description": "A file kept from the user's own device."
+      },
+      "LinkResolvers": {
+        "required": [
+          "names",
+          "automatic"
+        ],
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of those that take it when they're chosen, in order; not of those that can be chosen for any\n            link (bool ResolverInfo.AnyLink) without knowing this one"
+          },
+          "automatic": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the one a job for it goes to while none is chosen, or `null` when none takes it"
+          }
+        },
+        "description": "The resolvers of one link."
       },
       "LocationInfo": {
         "required": [
@@ -3152,9 +3344,16 @@
             "description": "What a new job's writes do when a file is there already, unless it says otherwise: keep both, the new file\nunder another name such as `a (1).txt`, replace it, or fail.",
             "$ref": "#/components/schemas/WriteMode"
           },
+          "resolverOrder": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the resolvers (string ResolverInfo.Name) in the order a job goes to the first that takes its link,\nwhile none is chosen for it; empty for Naqel's own order. One that isn't named, as its plugin is new, comes before\nNaqel's own, and a name nothing has now is kept for when its plugin is back."
+          },
           "handOverToEngines": {
             "type": "boolean",
-            "description": "Whether a job's finished files that another engine takes continue as that engine's jobs, into the same\ndestination, such as a torrent file downloaded over HTTP as a torrent."
+            "description": "Whether a job's finished files that another resolver takes continue as its jobs, into the same\ndestination, such as a torrent file downloaded over HTTP as a torrent."
           },
           "pluginSources": {
             "type": "array",
@@ -3688,6 +3887,47 @@
       "ReadOnlyMemoryOfbyte": {
         "type": "string"
       },
+      "ResolverInfo": {
+        "required": [
+          "name",
+          "title",
+          "engine"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its stable name, which each of its jobs has as string JobInfo.Resolver, such as `real-debrid`"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its name, to show, such as `Real-Debrid`"
+          },
+          "engine": {
+            "type": "string",
+            "description": "The name of the engine that runs its jobs; its own name for an engine's own"
+          },
+          "pluginId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the plugin it comes from, or `null` for Naqel's own."
+          },
+          "anyLink": {
+            "type": "boolean",
+            "description": "Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the\njob fails when it can't."
+          },
+          "jobSettings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingDefinition"
+            },
+            "description": "The settings a job of it can have of its own, such as a video's quality, chosen when it's added\n(IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its engine's plugin's\ncatalogs."
+          }
+        },
+        "description": "A resolver, as a UI shows it."
+      },
       "RunPluginActionRequest": {
         "type": "object",
         "properties": {
@@ -3739,6 +3979,19 @@
           }
         },
         "description": "A service accounts can be signed in to."
+      },
+      "SetResolverRequest": {
+        "required": [
+          "resolver"
+        ],
+        "type": "object",
+        "properties": {
+          "resolver": {
+            "type": "string",
+            "description": "The resolver's name (string ResolverInfo.Name)"
+          }
+        },
+        "description": "Which resolver a job is to go to."
       },
       "SettingCondition": {
         "required": [
@@ -3990,6 +4243,10 @@
           }
         },
         "description": "A kind of storage a location can be."
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
       },
       "TableCell": {
         "type": "object",
@@ -4636,6 +4893,9 @@
     },
     {
       "name": "Engines"
+    },
+    {
+      "name": "Resolvers"
     },
     {
       "name": "Access"

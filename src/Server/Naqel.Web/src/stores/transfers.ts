@@ -6,16 +6,16 @@ import type { NaqelEvent } from '../api/events'
 import { activity, apply, counts, matches, outcome, type JobFilter, type WriteMode } from '../lib/jobs'
 
 /**
- * How transfers are added: what they do with a file that's there (the setting's unless given), the engine chosen for
+ * How transfers are added: what they do with a file that's there (the setting's unless given), the resolver chosen for
  * them (the first that takes each link unless given), and their labels.
  */
-export type AddOptions = { writeMode?: WriteMode; engine?: string; labels?: string[] }
+export type AddOptions = { writeMode?: WriteMode; resolver?: string; labels?: string[] }
 
-/** A transfer's own settings for each engine that may run it, by the engine's name. */
-export type EngineSettings = Record<string, Record<string, string>>
+/** A transfer's own settings for each resolver it may go to, by the resolver's name. */
+export type ResolverSettings = Record<string, Record<string, string>>
 
-/** A transfer to add: what it reads, where it goes, its own settings, and its engine where it's another than the others'. */
-export type NewTransfer = { reference: string; destination?: string; settings?: EngineSettings; engine?: string }
+/** A transfer to add: what it reads, where it goes, its own settings, and its resolver where it's another than the others'. */
+export type NewTransfer = { reference: string; destination?: string; settings?: ResolverSettings; resolver?: string }
 
 /** Nothing for a transfer that was added; otherwise why it wasn't, and the error's code, such as UnsupportedLink when no plugin handles it. */
 export type Added = { error?: string; code?: NaqelErrorCode }
@@ -53,12 +53,12 @@ export const useTransfers = defineStore('transfers', () => {
    * Adds transfers in one step, each from what it reads to where it goes, or where the rules say without that, as the options say, with its own
    * settings where it has any; says for each, in their order, whether it was added, or why not. Stopped by the signal before that step, it adds none.
    */
-  async function addAll(transfers: NewTransfer[], { writeMode, engine, labels }: AddOptions = {}, signal?: AbortSignal): Promise<Added[]> {
-    const body = transfers.map(({ reference, destination, settings, engine: own }) => ({
+  async function addAll(transfers: NewTransfer[], { writeMode, resolver, labels }: AddOptions = {}, signal?: AbortSignal): Promise<Added[]> {
+    const body = transfers.map(({ reference, destination, settings, resolver: own }) => ({
       reference,
       destination,
       writeMode,
-      engine: own ?? engine,
+      resolver: own ?? resolver,
       labels: labels?.length ? labels : undefined,
       settings,
     }))
@@ -79,6 +79,18 @@ export const useTransfers = defineStore('transfers', () => {
     take,
     get: (id: string) => byId.get(id),
     addAll,
+    /** Keeps a file from this device with the server, such as a torrent file, and gives the link to add it by */
+    keepFile: async (file: File): Promise<string> =>
+      dataOf(
+        await api.POST('/api/v1/jobs/files', {
+          params: { query: { name: file.name } },
+          // The file as it is, which the description can only call a stream
+          body: file as never,
+          bodySerializer: (body) => body as unknown as Blob,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        }),
+      ).link,
+    setResolver: (id: string, resolver: string) => api.PUT('/api/v1/jobs/{jobId}/resolver', { ...path(id), body: { resolver } }),
     pause: (id: string) => api.POST('/api/v1/jobs/{jobId}/pause', path(id)),
     resume: (id: string) => api.POST('/api/v1/jobs/{jobId}/resume', path(id)),
     remove: (id: string, deleteData: boolean) =>

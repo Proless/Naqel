@@ -1,0 +1,52 @@
+using Naqel.Plugins;
+
+namespace Naqel.Manager;
+
+/// <summary>
+/// A resolver as jobs go to it: an engine, for the links it takes itself, or a plugin's <see cref="TransferResolver"/>, whose
+/// jobs Naqel's own engine runs.
+/// </summary>
+public sealed class JobResolver
+{
+    internal JobResolver(ITransferEngine engine, TransferResolver? added = null)
+    {
+        Engine = engine;
+        Added = added;
+    }
+
+    /// <summary>Its name, which its jobs keep (<see cref="JobInfo.Resolver"/>).</summary>
+    public string Name => Added?.Name ?? Engine.Name;
+
+    /// <summary>Its name, to show, in English.</summary>
+    public string Title => Added?.Title ?? Engine.Title;
+
+    /// <summary>The engine that runs its jobs.</summary>
+    public ITransferEngine Engine { get; }
+
+    /// <summary>What a plugin added, or <c>null</c> for an engine.</summary>
+    public TransferResolver? Added { get; }
+
+    /// <summary>Whether the user can choose it for a link it doesn't know (<see cref="EngineCapabilities.AnyLink"/>).</summary>
+    public bool AnyLink => Added == null && Engine.Capabilities.AnyLink;
+
+    /// <summary>The settings a job of it can have of its own.</summary>
+    public IReadOnlyList<SettingDefinition> JobSettings => Engine.JobSettings;
+
+    /// <summary>
+    /// Whether it takes a transfer when it's chosen for it.
+    /// </summary>
+    /// <param name="reference">The link</param>
+    /// <param name="destination">Where it goes, or <c>null</c> while that isn't known, as before the rules said</param>
+    public bool Takes(Uri reference, Uri? destination = null) =>
+        (Added?.Sources?.CanResolve(reference) ?? Engine.CanHandle(reference)) && (Added?.Targets == null || destination != null && Added.Targets.CanResolve(destination));
+
+    /// <summary>Whether it takes a transfer while no resolver is chosen for it, when it's its turn.</summary>
+    public bool TakesByItself(Uri reference, Uri? destination = null) => Takes(reference, destination) && Added?.TakesByItself?.Invoke(reference) != false;
+
+    /// <summary>Where a job for <paramref name="reference"/> gets its content from, as it says.</summary>
+    internal JobHost? HostOf(Uri reference) => Added?.Sources is { } sources ? (sources as ISiteHost)?.HostOf(reference) : Engine.HostOf(reference);
+
+    /// <summary>What it finds at a link before a job is added for it (<see cref="ITransferEngine.InspectAsync"/>).</summary>
+    public Task<PluginView?> InspectAsync(Uri reference, IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken) =>
+        Added?.Sources is { } sources && Engine is NaqelEngine own ? own.InspectWithAsync(sources, reference, cancellationToken) : Engine.InspectAsync(reference, settings, cancellationToken);
+}

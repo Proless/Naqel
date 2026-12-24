@@ -105,13 +105,13 @@ public sealed class RealDebridAccountTests
     public async Task Signing_out_ends_the_token_there_and_the_links_are_no_longer_taken()
     {
         await using var run = await StartAsync("alice");
-        Assert.True(Assert.Single(run.Plugin.SourceResolvers).CanResolve(new Uri("https://hoster.test/a")));
+        Assert.True(run.Resolver.TakesByItself!(new Uri("https://hoster.test/a")));
 
         await run.Manager.Accounts.SignOutAsync("real-debrid", "5", Token);
 
         Assert.Equal(1, run.Service.CountOf("disable_access_token"));
         Assert.Empty(run.Service.Tokens);
-        Assert.False(run.Plugin.SourceResolvers[0].CanResolve(new Uri("https://hoster.test/a")));
+        Assert.False(run.Resolver.TakesByItself(new Uri("https://hoster.test/a")));
     }
 
     [Fact]

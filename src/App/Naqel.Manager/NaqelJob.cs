@@ -83,7 +83,7 @@ internal sealed class NaqelJob : IEngineJob
         foreach (var file in await LoadFilesAsync(token).ConfigureAwait(false))
         {
             var info = new SourceInfo { Name = file.Name, Length = file.Length };
-            var target = await Resolve.TargetAsync(_request.Destination, file.SavedAs ?? file.Path, info, _engine.TargetResolvers, Context, token).ConfigureAwait(false);
+            var target = await Resolve.TargetAsync(_request.Destination, file.SavedAs ?? file.Path, info, _engine.TargetsFor(_request.Resolver), Context, token).ConfigureAwait(false);
             if (done.TryGetValue(file.Path, out var finished))
             {
                 // Where the storage says it wrote the file; one that doesn't say wrote the path asked for, unless it kept
@@ -211,6 +211,7 @@ internal sealed class NaqelJob : IEngineJob
     // Resolvers can ask the user about this job through it, and write with the job's mode
     private ResolveContext Context => ResolveContext.Default
         .With(new JobContext(Id, _engine.Host.InteractionFor(Id)))
+        .With(_engine.Reader)
         .With(new StorageResolveOptions { Mode = _request.WriteMode })
         .With(new FileResolveOptions { Conflict = ConflictOf(_request.WriteMode) });
 
@@ -231,16 +232,13 @@ internal sealed class NaqelJob : IEngineJob
 
             // The whole reference first, so the job knows all its files and their size before moving any
             var items = new List<ResolvedSource>();
-            var context = Context;
-            var sources = Tracked(_engine.SourceResolvers);
-            var targets = Tracked(_engine.TargetResolvers);
+            var sources = Tracked(_engine.SourcesFor(_request.Resolver));
+            var targets = Tracked(_engine.TargetsFor(_request.Resolver));
+            // Only those chosen, which the resolver can see too, for a service that has to be told which files to get
             var chosen = LinkFiles.ChosenOf(_request.Settings);
+            var context = chosen == null ? Context : Context.WithFilter(item => chosen.Contains(LinkFiles.IdOf(item)));
             await foreach (var item in Resolve.SourcesAsync(_request.Reference, sources, context, cancellationToken: token).ConfigureAwait(false))
             {
-                if (chosen?.Contains(LinkFiles.IdOf(item)) == false)
-                {
-                    continue;
-                }
                 Use(item.Source);
                 // A single file needs its name before its target is known, such as to go into a folder of a storage; a
                 // resolver that didn't describe it, to save a request, leaves that to this one request

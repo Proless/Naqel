@@ -1,5 +1,6 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
 import { t } from '../i18n'
+import { together } from '../lib/together'
 import type { Complete, InteractionInfo, JobInfo, JobSnapshot, JobState } from './client'
 import type { components } from './schema'
 
@@ -37,6 +38,9 @@ export interface EventsFollower {
 
 const retryDelays = [1000, 2000, 5000, 10000]
 
+// Events that come within this are taken in together, so the lists are drawn once for them
+const TOGETHER_MS = 100
+
 /**
  * Follows the server's events over SignalR until the returned function stops it, connecting again after the
  * connection is lost, and listing everything again each time, so nothing missed in between stays missed.
@@ -51,6 +55,7 @@ export function followEvents(follower: EventsFollower, url = '/api/v1/events'): 
     follower.onStatus('connecting')
     await connection.start()
     let waiting: NaqelEvent[] | undefined = []
+    const live = together<NaqelEvent>((events) => events.forEach((event) => follower.onEvent(event)), TOGETHER_MS)
     await new Promise<void>((resolve, reject) => {
       connection!.onclose((error) => reject(error ?? new Error(t('errors.connectionClosed'))))
       connection!.stream<NaqelEvent | null>('Subscribe').subscribe({
@@ -69,13 +74,14 @@ export function followEvents(follower: EventsFollower, url = '/api/v1/events'): 
           } else if (waiting) {
             waiting.push(item)
           } else {
-            follower.onEvent(item)
+            live.add(item)
           }
         },
         error: (error) => reject(error),
         complete: () => resolve(),
       })
-    })
+      // What still waits is listed anew with everything else
+    }).finally(() => live.stop())
   }
 
   async function run(): Promise<void> {

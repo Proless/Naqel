@@ -35,14 +35,25 @@ public interface IJobOperations
     Task<IReadOnlyList<AddJobResult>> AddManyAsync(IReadOnlyList<AddJobRequest> requests, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Has the engine that would run a job for a link look at it first, such as for a video's title and the qualities it
+    /// Has the resolver a job for a link would go to look at it first, such as for a video's title and the qualities it
     /// has, without adding a job.
     /// </summary>
-    /// <returns>The engine, and what it found, if it has anything to say before a job runs</returns>
-    /// <exception cref="NaqelException">Nothing handles the link, or its engine can't read it
-    /// (<see cref="NaqelErrorCode.UnsupportedLink"/>, or as the engine says), such as for want of an account at the
+    /// <returns>The resolver, and what it found, if it has anything to say before a job runs</returns>
+    /// <exception cref="NaqelException">Nothing takes the link, or its resolver can't read it
+    /// (<see cref="NaqelErrorCode.UnsupportedLink"/>, or as the resolver says), such as for want of an account at the
     /// service its plugin signs in to (<see cref="NaqelErrorCode.SignInNeeded"/>)</exception>
     Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Keeps a small file from the user's own device, such as a torrent file, which a server can't read by itself, so a job
+    /// can be added for it by the link this answers. It's deleted once its job is removed, or after a day without one.
+    /// </summary>
+    /// <param name="name">The file's name, such as <c>ubuntu.torrent</c></param>
+    /// <param name="content">What's in it, of 20 MB at most</param>
+    /// <param name="cancellationToken">Stops keeping it</param>
+    /// <exception cref="NaqelException">No resolver takes such a file (<see cref="NaqelErrorCode.UnsupportedLink"/>), or it's
+    /// too big or not a file's name (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
+    Task<KeptFile> KeepFileAsync(string name, Stream content, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// What a job is doing now, in more detail than its progress, as its engine shows it, such as a torrent's peers and
@@ -61,6 +72,14 @@ public interface IJobOperations
     /// Continues a paused job, or tries a failed one again; it waits in the queue for its turn.
     /// </summary>
     Task ResumeAsync(string jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Has a job that doesn't run go to another resolver, such as one that failed with the first: it starts over in the
+    /// queue, without what it transferred before and the settings chosen for the first.
+    /// </summary>
+    /// <exception cref="NaqelException">It runs or completed (<see cref="NaqelErrorCode.InvalidState"/>), or the resolver
+    /// doesn't take its link (<see cref="NaqelErrorCode.UnsupportedLink"/>)</exception>
+    Task SetResolverAsync(string jobId, string resolver, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stops a job for good and forgets it. With <paramref name="deleteData"/>, what it transferred is deleted too.
@@ -92,22 +111,34 @@ public sealed record AddJobResult(JobInfo? Job, NaqelError? Error);
 public sealed record InspectLinkRequest(Uri Reference)
 {
     /// <summary>
-    /// The name of the engine to look at it, as in <see cref="AddJobRequest.Engine"/>; <c>null</c> for the first engine
-    /// that handles it.
+    /// The name of the resolver to look at it, as in <see cref="AddJobRequest.Resolver"/>; <c>null</c> for the first that
+    /// takes it.
     /// </summary>
-    public string? Engine { get; init; }
+    public string? Resolver { get; init; }
 
-    /// <summary>What's chosen for the job so far, by the keys of the engine's settings for a job; empty the first time.</summary>
+    /// <summary>What's chosen for the job so far, by the keys of the resolver's settings for a job; empty the first time.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>
-/// What the engine that would run a job for a link found out about it.
+/// What the resolver a job for a link would go to found out about it.
 /// </summary>
-/// <param name="Engine">The engine's name (<see cref="EngineInfo.Name"/>)</param>
-/// <param name="View">What it found, and how a job for the link can download it, as the engine shows it, or <c>null</c> when
-/// it has nothing to say before the job runs: then <see cref="EngineInfo.JobSettings"/> are those it can have</param>
-public sealed record InspectedLink(string Engine, PluginView? View);
+/// <param name="Resolver">The resolver's name (<see cref="ResolverInfo.Name"/>)</param>
+/// <param name="View">What it found, and how a job for the link can download it, or <c>null</c> when it has nothing to say
+/// before the job runs: then <see cref="ResolverInfo.JobSettings"/> are those it can have</param>
+public sealed record InspectedLink(string Resolver, PluginView? View);
+
+/// <summary>
+/// Which resolver a job is to go to.
+/// </summary>
+/// <param name="Resolver">The resolver's name (<see cref="ResolverInfo.Name"/>)</param>
+public sealed record SetResolverRequest(string Resolver);
+
+/// <summary>
+/// A file kept from the user's own device.
+/// </summary>
+/// <param name="Link">The link to add a job for it by</param>
+public sealed record KeptFile(Uri Link);
 
 /// <summary>
 /// What a job is doing now, as its engine shows it.
@@ -140,15 +171,15 @@ public sealed record AddJobRequest(Uri Reference)
     public WriteMode? WriteMode { get; init; }
 
     /// <summary>
-    /// The name of the engine to run it (<see cref="EngineInfo.Name"/>): one that handles the link, or one that can be
-    /// chosen for any link (<see cref="EngineCapabilities.AnyLink"/>), such as the video engine for a page; <c>null</c>
-    /// for the first engine that handles it.
+    /// The name of the resolver for it (<see cref="ResolverInfo.Name"/>): one that takes the link, or one that can be
+    /// chosen for any link (<see cref="ResolverInfo.AnyLink"/>), such as the video engine's for a page; <c>null</c>
+    /// for the first that takes it, in the user's order (<see cref="NaqelSettings.ResolverOrder"/>).
     /// </summary>
-    public string? Engine { get; init; }
+    public string? Resolver { get; init; }
 
     /// <summary>
-    /// The job's own settings (<see cref="EngineInfo.JobSettings"/>) for each engine that may run it, by the engine's
-    /// name, such as a video's quality; the job keeps those of the engine that runs it, and the engine decides the rest.
+    /// The job's own settings (<see cref="ResolverInfo.JobSettings"/>) for each resolver it may go to, by the resolver's
+    /// name, such as a video's quality; the job keeps those of the one it goes to, and its engine decides the rest.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Settings { get; init; } =
         new Dictionary<string, IReadOnlyDictionary<string, string>>();

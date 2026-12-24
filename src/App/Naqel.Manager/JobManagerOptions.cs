@@ -9,9 +9,16 @@ public sealed class JobManagerOptions
 {
     /// <summary>
     /// The engines, in order: a new job goes to the first that handles its reference, so engines for particular
-    /// protocols come before Naqel's own engine, which handles anything its resolvers do.
+    /// protocols come before Naqel's own engine, which handles anything its resolvers do. The resolvers plugins added to
+    /// that one go right before it.
     /// </summary>
     public IList<ITransferEngine> Engines { get; } = new List<ITransferEngine>();
+
+    /// <summary>
+    /// The names of the resolvers in the order the user wants a new job to go to the first that takes it
+    /// (<see cref="JobManager.ResolverOrder"/>); empty for the engines' order.
+    /// </summary>
+    public IReadOnlyList<string> ResolverOrder { get; set; } = [];
 
     /// <summary>
     /// What follows the jobs' events.

@@ -60,7 +60,14 @@ public sealed record NaqelSettings
     public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
 
     /// <summary>
-    /// Whether a job's finished files that another engine takes continue as that engine's jobs, into the same
+    /// The names of the resolvers (<see cref="ResolverInfo.Name"/>) in the order a job goes to the first that takes its link,
+    /// while none is chosen for it; empty for Naqel's own order. One that isn't named, as its plugin is new, comes before
+    /// Naqel's own, and a name nothing has now is kept for when its plugin is back.
+    /// </summary>
+    public IReadOnlyList<string> ResolverOrder { get; init; } = [];
+
+    /// <summary>
+    /// Whether a job's finished files that another resolver takes continue as its jobs, into the same
     /// destination, such as a torrent file downloaded over HTTP as a torrent.
     /// </summary>
     public bool HandOverToEngines { get; init; } = true;

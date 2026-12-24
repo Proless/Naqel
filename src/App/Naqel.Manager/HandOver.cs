@@ -3,9 +3,9 @@ using Naqel.Plugins;
 namespace Naqel.Manager;
 
 /// <summary>
-/// Continues a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, which
+/// Continues a job's finished files that another resolver takes, such as a torrent file downloaded over HTTP, which
 /// BitTorrent takes: when a job completes, each finished file, as a link into the job's destination, is offered to the
-/// engines but the job's own and Naqel's, which would only copy it, and the first that takes it gets a new job into the
+/// resolvers but the job's own and Naqel's, which would only copy it, and the first that takes it gets a new job into the
 /// same destination, unless the rules have another for it. Both jobs keep the other's id in their data. The manager hands it the jobs that complete while
 /// handing over is on, in order, apart from the jobs' own work, so continuing never fails or delays the job it continues;
 /// a file that couldn't be continued says why in the job's data.
@@ -25,9 +25,8 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
         foreach (var file in job.Progress.Files.Where(file => file.Done))
         {
             var reference = new Uri(job.Destination, Escaped(PathOf(file)));
-            var engine = manager.Engines.FirstOrDefault(engine =>
-                engine.Name != job.Engine && engine.Name != NaqelEngine.EngineName && engine.CanHandle(reference));
-            if (engine == null)
+            var resolver = manager.TakersOf(reference, job.Destination).FirstOrDefault(resolver => resolver.Name != job.Resolver && resolver.Name != NaqelEngine.EngineName);
+            if (resolver == null)
             {
                 continue;
             }
@@ -35,7 +34,7 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
             {
                 // One the rules placed goes on where they say for what it holds, or else beside the file it continues
                 var byRules = job.Data.ContainsKey(JobData.ByRules);
-                var next = await manager.AddAsync(JobManager.Prepare(engine, reference, job.Destination, byRules ? job.Labels : null, writeMode: job.WriteMode,
+                var next = await manager.AddAsync(JobManager.Prepare(resolver, reference, job.Destination, byRules ? job.Labels : null, writeMode: job.WriteMode,
                     data: byRules ? new Dictionary<string, string> { [JobData.ByRules] = "true" } : null), cancellationToken).ConfigureAwait(false);
                 await manager.SetDataAsync(next.Id, JobData.ContinuedFrom, job.Id, cancellationToken).ConfigureAwait(false);
                 continued.Add(next.Id);

@@ -19,6 +19,12 @@ public sealed record JobInfo
     /// <summary>The name of the engine that runs the job (<see cref="ITransferEngine.Name"/>).</summary>
     public required string Engine { get; init; }
 
+    /// <summary>
+    /// The name of the resolver that says how to get at what the job transfers (<see cref="TransferResolver.Name"/>), or the
+    /// engine's, when it takes the link itself.
+    /// </summary>
+    public string Resolver { get; init; } = "";
+
     /// <summary>Where the job stands.</summary>
     public JobState State { get; init; } = JobState.Queued;
 

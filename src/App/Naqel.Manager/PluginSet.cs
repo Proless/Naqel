@@ -21,6 +21,7 @@ public sealed class PluginSet
             .OrderBy(entry => entry.Role).ThenBy(entry => entry.index).ThenBy(entry => entry.order).Select(entry => entry.Resolver)];
         ShownResolvers = [.. plugins.SelectMany(plugin => plugin.Registrations.Sources)
             .Where(entry => entry.Role != ResolverRole.Protocol && entry.Resolver is not StorageLocations).Select(entry => entry.Resolver)];
+        AddedResolvers = [.. plugins.SelectMany(plugin => plugin.Registrations.AddedResolvers)];
         Engines = [.. plugins.SelectMany(plugin => plugin.Registrations.Engines)];
         Observers = [.. plugins.SelectMany(plugin => plugin.Registrations.Observers)];
         CompletionSteps = [.. plugins.SelectMany(plugin => plugin.Registrations.CompletionSteps)];
@@ -61,6 +62,9 @@ public sealed class PluginSet
     /// </summary>
     public IReadOnlyList<ISourceResolver> ShownResolvers { get; }
 
+    /// <summary>The resolvers plugins brought that the user can choose by name.</summary>
+    public IReadOnlyList<TransferResolver> AddedResolvers { get; }
+
     /// <summary>The engines plugins brought, which go before Naqel's own.</summary>
     public IReadOnlyList<ITransferEngine> Engines { get; }
 
@@ -93,6 +97,10 @@ public sealed class PluginSet
         foreach (var resolver in TargetResolvers)
         {
             options.TargetResolvers.Add(resolver);
+        }
+        foreach (var resolver in AddedResolvers)
+        {
+            options.AddedResolvers.Add(resolver);
         }
     }
 
@@ -138,6 +146,18 @@ public sealed class PluginSet
         {
             ArgumentNullException.ThrowIfNull(resolver);
             Registrations.Targets.Add((role, resolver));
+        }
+
+        public void AddResolver(TransferResolver resolver)
+        {
+            ArgumentNullException.ThrowIfNull(resolver);
+            ArgumentException.ThrowIfNullOrEmpty(resolver.Name);
+            ArgumentException.ThrowIfNullOrEmpty(resolver.Title);
+            if (resolver.Sources == null && resolver.Targets == null)
+            {
+                throw new ArgumentException($"The resolver {resolver.Name} resolves neither links nor destinations", nameof(resolver));
+            }
+            Registrations.ResolverList.Add(resolver);
         }
 
         public void AddStorageKind(string kind, string title, IReadOnlyList<SettingDefinition> settings, Func<IReadOnlyDictionary<string, string>, IStorage> create)
@@ -251,6 +271,8 @@ public sealed class PluginRegistrations
 
     internal List<StorageKind> Kinds { get; } = [];
 
+    internal List<TransferResolver> ResolverList { get; } = [];
+
     internal List<ITransferEngine> EngineList { get; } = [];
 
     internal List<IJobObserver> ObserverList { get; } = [];
@@ -271,6 +293,9 @@ public sealed class PluginRegistrations
 
     /// <summary>Its kinds of storage.</summary>
     public IReadOnlyList<StorageKind> StorageKinds => Kinds;
+
+    /// <summary>Its resolvers the user can choose by name.</summary>
+    public IReadOnlyList<TransferResolver> AddedResolvers => ResolverList;
 
     /// <summary>Its engines.</summary>
     public IReadOnlyList<ITransferEngine> Engines => EngineList;

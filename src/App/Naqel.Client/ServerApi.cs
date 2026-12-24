@@ -42,7 +42,11 @@ internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
     {
         await beforeSending().ConfigureAwait(false);
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
-        if (body != null)
+        if (body is Stream file)
+        {
+            request.Content = new StreamContent(file) { Headers = { ContentType = new("application/octet-stream") } };
+        }
+        else if (body != null)
         {
             request.Content = JsonContent.Create(body, body.GetType(), options: NaqelJson.Options);
         }

@@ -420,7 +420,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         _swarm = await Swarm.StartAsync(_temp, Album);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), engineSettings: Files("1,2"), cancellationToken: Token);
+        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files("1,2"), cancellationToken: Token);
         await UntilAsync(manager, job.Id, JobState.Completed);
 
         var done = manager.Find(job.Id)!;
@@ -442,7 +442,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
         await manager.StartAsync(Token);
 
-        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), engineSettings: Files(files), cancellationToken: Token);
+        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files(files), cancellationToken: Token);
         await UntilAsync(manager, job.Id, JobState.Failed);
 
         Assert.Contains("of the torrent", manager.Find(job.Id)!.Error!.Message, StringComparison.Ordinal);
@@ -460,7 +460,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         Assert.Equal(Swarm.FolderName, view.Title);
         Assert.Equal(["disc", "cover.jpg"], Assert.IsType<ItemsBlock>(Assert.Single(view.Blocks)).Items.Select(item => item.Title));
 
-        var job = await manager.AddAsync(Swarm.MagnetLink, new Uri("location://downloads/"), engineSettings: Files("0"), cancellationToken: Token);
+        var job = await manager.AddAsync(Swarm.MagnetLink, new Uri("location://downloads/"), resolverSettings: Files("0"), cancellationToken: Token);
         await UntilAsync(manager, job.Id, JobState.Completed);
         Assert.Equal(["disc/one.bin"], manager.Find(job.Id)!.Progress.Files.Select(file => file.Path));
         Assert.Equal(Swarm.Files[0].Content, await File.ReadAllBytesAsync(Path.Combine(Downloads, Swarm.FolderName, "disc", "one.bin"), Token));
@@ -479,7 +479,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         await using (var manager = Manager(options, placement: rules))
         {
             await manager.StartAsync(Token);
-            var job = await manager.AddAsync(magnet ? Swarm.MagnetLink : new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), engineSettings: Files("0,2"),
+            var job = await manager.AddAsync(magnet ? Swarm.MagnetLink : new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files("0,2"),
                 data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
             await UntilAsync(manager, job.Id, JobState.Completed);
 

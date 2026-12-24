@@ -7,6 +7,31 @@ using System.Text.Json;
 namespace Naqel.Plugin.RealDebrid.Tests;
 
 /// <summary>
+/// A torrent, as it is in the swarm and, once it's added, at Real-Debrid.
+/// </summary>
+public sealed record FakeTorrent(string Name, params (string Path, byte[] Content)[] Files)
+{
+    public string Hash { get; init; } = "c9e15763f722f23e98a29decdfae341b98d53056";
+
+    /// <summary>Whether Real-Debrid has it already, so it's downloaded as soon as its files are selected.</summary>
+    public bool Cached { get; init; }
+
+    /// <summary>Whether its files come packed in one.</summary>
+    public bool Packed { get; init; }
+
+    /// <summary>How often it's asked for before its files are known, for a magnet link.</summary>
+    public int Conversion { get; set; }
+
+    public string State { get; set; } = "";
+
+    public int Progress { get; set; }
+
+    public int[] Selected { get; set; } = [];
+
+    public string[] Links { get; set; } = [];
+}
+
+/// <summary>
 /// Real-Debrid as a handler: its API, its sign-in for open-source apps and the servers it hands files out from, answering
 /// as the real one does (https://api.real-debrid.com, and what it answered when asked on 2026-12-23), for the file hosts'
 /// links a test gives it. Each file handed out is at another server, with an ETag of its own.
@@ -16,6 +41,8 @@ public sealed class FakeRealDebrid : HttpMessageHandler
     private readonly ConcurrentQueue<(string Path, IReadOnlyDictionary<string, string> Form, string? Token)> _asked = [];
     private readonly ConcurrentQueue<(Uri Link, long From, string? Authorization)> _reads = [];
     private int _handedOut;
+    private int _torrents;
+    private int _links;
     private int _tokens;
     private int _open;
 
@@ -33,6 +60,15 @@ public sealed class FakeRealDebrid : HttpMessageHandler
 
     /// <summary>The number of the error every request with a token is refused with, by the token's account.</summary>
     public ConcurrentDictionary<string, int> AccountRefusals { get; } = [];
+
+    /// <summary>The torrents there are, by their magnet links and by what's in their torrent files, and what's in each.</summary>
+    public Dictionary<string, FakeTorrent> Swarm { get; } = [];
+
+    /// <summary>Whether adding a torrent that's in the account already answers that one's id instead of another.</summary>
+    public bool AnswersKnown { get; set; }
+
+    /// <summary>The torrents in the account, by Real-Debrid's ids for them.</summary>
+    public ConcurrentDictionary<string, FakeTorrent> Torrents { get; } = [];
 
     /// <summary>Whether Naqel runs on an address Real-Debrid refuses, but for remote traffic.</summary>
     public bool RefusesAddress { get; set; }
@@ -73,6 +109,10 @@ public sealed class FakeRealDebrid : HttpMessageHandler
             return Read(request);
         }
         var form = request.Content == null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+        if (request.Content?.Headers.ContentType?.MediaType == "application/x-bittorrent")
+        {
+            form = "file=" + WebUtility.UrlEncode(form);
+        }
         var fields = (form.Length > 0 ? form : request.RequestUri.Query.TrimStart('?')).Split('&', StringSplitOptions.RemoveEmptyEntries)
             .Select(field => field.Split('=', 2)).ToDictionary(field => WebUtility.UrlDecode(field[0]), field => WebUtility.UrlDecode(field[1]));
         var token = request.Headers.Authorization?.Parameter;
@@ -122,6 +162,10 @@ public sealed class FakeRealDebrid : HttpMessageHandler
         {
             return Error(403, refused);
         }
+        if (path.StartsWith("torrents/", StringComparison.Ordinal))
+        {
+            return AnswerTorrent(path.Split('/')[1], path.Split('/').ElementAtOrDefault(2) ?? "", form);
+        }
         switch (path)
         {
             case "user":
@@ -158,6 +202,77 @@ public sealed class FakeRealDebrid : HttpMessageHandler
             default:
                 return Error(404, 3, "unknown_ressource");
         }
+    }
+
+    // As documented: adding answers an id, everything else is asked by it
+    private HttpResponseMessage AnswerTorrent(string operation, string id, Dictionary<string, string> form)
+    {
+        if (operation is "addMagnet" or "addTorrent")
+        {
+            if (!Swarm.TryGetValue(form.GetValueOrDefault("magnet") ?? form["file"], out var known))
+            {
+                return Error(400, 30, "torrent_file_invalid");
+            }
+            if (AnswersKnown && Torrents.FirstOrDefault(torrent => torrent.Value.Hash == known.Hash).Key is { } there)
+            {
+                return new HttpResponseMessage(HttpStatusCode.Created) { Content = Json(new { id = there, uri = "" }).Content };
+            }
+            var added = $"T{Interlocked.Increment(ref _torrents)}";
+            Torrents[added] = known with { State = operation == "addMagnet" ? "magnet_conversion" : "waiting_files_selection", Selected = [], Links = [] };
+            return new HttpResponseMessage(HttpStatusCode.Created) { Content = Json(new { id = added, uri = $"https://api.real-debrid.com/rest/1.0/torrents/info/{added}" }).Content };
+        }
+        if (!Torrents.TryGetValue(id, out var torrent))
+        {
+            return Error(404, 7, "unknown_ressource");
+        }
+        switch (operation)
+        {
+            case "info":
+                // Its files aren't known the first times it's asked for a magnet link
+                if (torrent.State == "magnet_conversion" && torrent.Conversion-- <= 0)
+                {
+                    torrent.State = "waiting_files_selection";
+                }
+                var known = torrent.State is not ("magnet_conversion" or "magnet_error");
+                return Json(new
+                {
+                    id, filename = torrent.Name, original_filename = torrent.Name, hash = torrent.Hash, bytes = 0, original_bytes = 0, host = "real-debrid.com", split = 2000, progress = torrent.Progress,
+                    status = torrent.State, added = "2026-12-24T10:00:00.000Z",
+                    files = known ? torrent.Files.Select((file, i) => new { id = i + 1, path = file.Path, bytes = file.Content.Length, selected = torrent.Selected.Contains(i + 1) ? 1 : 0 }).ToArray() : [],
+                    links = torrent.Links
+                });
+            case "selectFiles":
+                torrent.Selected = form["files"] == "all" ? [.. Enumerable.Range(1, torrent.Files.Length)] : [.. form["files"].Split(',').Select(int.Parse)];
+                torrent.State = "downloading";
+                if (torrent.Cached)
+                {
+                    Finish(id);
+                }
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            case "delete":
+                Torrents.TryRemove(id, out _);
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            default:
+                return Error(404, 3, "unknown_ressource");
+        }
+    }
+
+    /// <summary>Has a torrent downloaded: a link of Real-Debrid's own for each file, or for all packed together.</summary>
+    public void Finish(string id)
+    {
+        var torrent = Torrents[id];
+        var files = torrent.Files.Where((_, i) => torrent.Selected.Contains(i + 1)).Select(file => (Name: file.Path.Split('/')[^1], file.Content)).ToList();
+        if (torrent.Packed)
+        {
+            files = [($"{torrent.Name}.rar", [.. files.SelectMany(file => file.Content)])];
+        }
+        torrent.Links = [.. files.Select(file =>
+        {
+            var link = $"https://real-debrid.com/d/{Interlocked.Increment(ref _links):0000000000000}";
+            Files[link] = file;
+            return link;
+        })];
+        (torrent.State, torrent.Progress) = ("downloaded", 100);
     }
 
     // A file at one of its servers: ranges, and an ETag that's the server's own

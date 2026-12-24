@@ -522,8 +522,6 @@ Naqel.Plugins.JobToAdd.Labels.get -> System.Collections.Generic.IReadOnlyList<st
 Naqel.Plugins.JobToAdd.Labels.init -> void
 Naqel.Plugins.JobToAdd.WriteMode.get -> Naqel.Storage.WriteMode?
 Naqel.Plugins.JobToAdd.WriteMode.init -> void
-Naqel.Plugins.JobToAdd.Engine.get -> string?
-Naqel.Plugins.JobToAdd.Engine.init -> void
 Naqel.Plugins.JobToAdd.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
 Naqel.Plugins.JobToAdd.Settings.init -> void
 Naqel.Plugins.JobToAdd.Deconstruct(out System.Uri! Reference) -> void
@@ -595,3 +593,32 @@ Naqel.Plugins.ItemMove.PathOf(System.Uri! reference) -> string?
 Naqel.Plugins.ITransferEngine.FilesOfAsync(Naqel.Plugins.JobRequest! request, string! engineJobId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
 Naqel.Plugins.ItemMove.Shown(string? shown, string! path) -> string?
 Naqel.Plugins.ITransferEngine.FilesMovedAsync(Naqel.Plugins.JobRequest! request, string! engineJobId, Naqel.Plugins.ItemMove! move, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Plugins.ILinkReader
+Naqel.Plugins.TransferResolver.Title.get -> string!
+Naqel.Plugins.TransferResolver.Title.init -> void
+Naqel.Plugins.TransferResolver
+override Naqel.Plugins.TransferResolver.ToString() -> string!
+static Naqel.Plugins.TransferResolver.operator !=(Naqel.Plugins.TransferResolver? left, Naqel.Plugins.TransferResolver? right) -> bool
+Naqel.Plugins.TransferResolver.Name.get -> string!
+static Naqel.Plugins.TransferResolver.operator ==(Naqel.Plugins.TransferResolver? left, Naqel.Plugins.TransferResolver? right) -> bool
+override Naqel.Plugins.TransferResolver.GetHashCode() -> int
+override Naqel.Plugins.TransferResolver.Equals(object? obj) -> bool
+Naqel.Plugins.TransferResolver.Name.init -> void
+Naqel.Plugins.TransferResolver.Equals(Naqel.Plugins.TransferResolver? other) -> bool
+Naqel.Plugins.TransferResolver.<Clone>$() -> Naqel.Plugins.TransferResolver!
+Naqel.Plugins.TransferResolver.Deconstruct(out string! Name, out string! Title) -> void
+Naqel.Plugins.TransferResolver.TransferResolver(string! Name, string! Title) -> void
+Naqel.Plugins.TransferResolver.Sources.get -> Naqel.ISourceResolver?
+Naqel.Plugins.TransferResolver.Sources.init -> void
+Naqel.Plugins.TransferResolver.Targets.get -> Naqel.ITargetResolver?
+Naqel.Plugins.TransferResolver.Targets.init -> void
+Naqel.Plugins.TransferResolver.TakesByItself.get -> System.Func<System.Uri!, bool>?
+Naqel.Plugins.TransferResolver.TakesByItself.init -> void
+Naqel.Plugins.JobRequest.Resolver.init -> void
+Naqel.Plugins.JobRequest.Resolver.get -> string!
+Naqel.Plugins.JobInfo.Resolver.get -> string!
+Naqel.Plugins.JobInfo.Resolver.init -> void
+Naqel.Plugins.IPluginRegistry.AddResolver(Naqel.Plugins.TransferResolver! resolver) -> void
+Naqel.Plugins.ILinkReader.ReadAsync(System.Uri! link, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<byte[]!>!
+Naqel.Plugins.JobToAdd.Resolver.init -> void
+Naqel.Plugins.JobToAdd.Resolver.get -> string?

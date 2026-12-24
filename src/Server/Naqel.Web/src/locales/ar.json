@@ -194,7 +194,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (مؤقت)",
       "nextTry": "المحاولة التالية: {time}",
-      "handOverProblem": "تعذّرت المتابعة بمحرّك آخر",
+      "handOverProblem": "تعذّرت المتابعة عبر مُحلِّل آخر",
       "direction": "النوع",
       "from": "من",
       "to": "إلى",
@@ -227,7 +227,9 @@
       "remove": "إزالة",
       "overview": "نظرة عامة",
       "views": "ما تعرضه",
-      "viewStale": "ليست محدّثة: {reason}"
+      "viewStale": "ليست محدّثة: {reason}",
+      "resolver": "المُحلِّل",
+      "retryWith": "إعادة المحاولة عبر {resolver}"
     },
     "uploadLink": {
       "empty": "أدخل رابطًا.",
@@ -281,24 +283,25 @@
       "addedDownloads": "{count, plural, one {أُضيف تنزيل} two {أُضيف تنزيلان} few {أُضيفت # تنزيلات} many {أُضيف # تنزيلًا} other {أُضيف # تنزيل}}",
       "addedTransfers": "{count, plural, one {أُضيفت عملية نقل} two {أُضيفت عمليتا نقل} few {أُضيفت # عمليات نقل} many {أُضيفت # عملية نقل} other {أُضيفت # عملية نقل}}",
       "chooseFiles": "اختيار الملفات…",
-      "engine": "المحرّك",
       "automatic": "تلقائي",
-      "automaticHelp": "يذهب كل رابط إلى المحرّك المناسب لما يشير إليه.",
-      "engineHelp": "يأخذ أي رابط، حتى صفحات المواقع التي لا يعرفها.",
+      "automaticHelp": "يذهب كل رابط إلى أول مُحلِّل يقبله، بالترتيب المحدد في الإعدادات.",
       "asSetting": "كما في الإعدادات",
       "on": "تشغيل",
       "off": "إيقاف",
-      "engineOwnLinks": "يأخذ الروابط التي يعرفها فقط؛ ولا تُضاف الأخرى، مع ذكر السبب.",
       "inspecting": "يُفحص الرابط…",
       "mayBePage": "يبدو هذا صفحة ويب. عند إضافته كما هو، تُحفظ الصفحة نفسها فقط.",
-      "lookWith": "البحث عن فيديوهات باستخدام {engine}",
-      "foundNothing": "لم يجد {engine} شيئًا هناك: {reason}",
+      "lookWith": "البحث عن فيديوهات باستخدام {resolver}",
+      "foundNothing": "لم يجد {resolver} شيئًا هناك: {reason}",
       "pageItself": "تنزيل الصفحة نفسها",
       "moreOptions": "خيارات أكثر",
       "fewerOptions": "خيارات أقل",
       "chooseSome": "اختر عنصرًا واحدًا على الأقل من {what} لـ {link}.",
       "byRules": "حسب قواعدك",
-      "byRulesHelp": "تذهب كل عملية إلى حيث تحدد أول قاعدة مناسبة، وإلا فإلى الموقع الافتراضي."
+      "byRulesHelp": "تذهب كل عملية إلى حيث تحدد أول قاعدة مناسبة، وإلا فإلى الموقع الافتراضي.",
+      "resolver": "المُحلِّل",
+      "resolverHelp": "يأخذ أي رابط، حتى صفحات المواقع التي لا يعرفها.",
+      "resolverOwnLinks": "يأخذ الروابط التي يعرفها فقط؛ ولا تُضاف الأخرى، مع ذكر السبب.",
+      "torrentFile": "ملف تورنت…"
     },
     "toolbar": {
       "selectedTransfers": "عمليات النقل المحددة",
@@ -754,6 +757,13 @@
         "year": "السنة",
         "month": "الشهر"
       }
+    },
+    "resolvers": {
+      "title": "المُحلِّلات",
+      "description": "المُحلِّل يجلب ما وراء الرابط، مثل Real-Debrid أو BitTorrent. ما لم تختر واحدًا في «جديد»، يُستخدم أول مُحلِّل يقبل الرابط بهذا الترتيب.",
+      "up": "نقل لأعلى: {resolver}",
+      "down": "نقل لأسفل: {resolver}",
+      "failed": "تعذّر حفظ الترتيب"
     }
   },
   "about": {
@@ -819,9 +829,12 @@
       "linkNotAbsolute": "أدخل رابطًا كاملًا، مثل https://…",
       "noDestination": "اختر وجهة، أو عيّن موقعًا افتراضيًا",
       "writeMode": "إذا كان الملف موجودًا من قبل، فإن عملية النقل تُبقي على كليهما أو تستبدله أو تفشل",
-      "noSuchEngine": "المحرّك {engine} غير متاح",
-      "engineDoesntHandle": "المحرّك {engine} لا يقبل {link}",
-      "nothingUploads": "تعذّر الحفظ في {destination}: الرفع إلى روابط {scheme} غير مدعوم"
+      "nothingUploads": "تعذّر الحفظ في {destination}: الرفع إلى روابط {scheme} غير مدعوم",
+      "noSuchResolver": "المُحلِّل {resolver} غير متاح",
+      "resolverDoesntTake": "لا يقبل {resolver} الرابط {link}",
+      "fileName": "{name} ليس اسم ملف صالحًا",
+      "fileNotTaken": "لا شيء يستطيع فتح {name}. ثبّت إضافة لمثل هذه الملفات، ثم أعد المحاولة",
+      "fileTooBig": "حجم {name} أكبر من {most} م.ب"
     },
     "locations": {
       "noKind": "نوع التخزين {kind} غير متاح. ثبّت إضافة توفّره",
@@ -883,7 +896,8 @@
       "ruleFolder": "{folder} ليس مجلدًا في موقع",
       "ruleName": "لا يمكن أن يحتوي المجلد على {name}",
       "ruleSite": "{site} ليس موقع ويب مثل example.com",
-      "ruleType": "نوع ملف غير معروف"
+      "ruleType": "نوع ملف غير معروف",
+      "resolverOrder": "لكل مُحلِّل مكان واحد في الترتيب"
     },
     "access": {
       "noPassword": "ليس لهذا الخادم كلمة مرور",
@@ -896,6 +910,9 @@
       "passwordEmpty": "لا يمكن أن تكون كلمة المرور فارغة",
       "keyName": "أدخل اسمًا من 100 حرف كحد أقصى",
       "keyNotFound": "مفتاح API {id} غير موجود"
+    },
+    "resolvers": {
+      "tooManyLinks": "{most} رابط كحد أقصى في المرة الواحدة"
     }
   },
   "views": {

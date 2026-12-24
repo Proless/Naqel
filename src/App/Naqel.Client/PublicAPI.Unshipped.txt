@@ -1,1 +1,2 @@
 #nullable enable
+Naqel.Client.NaqelClient.Resolvers.get -> Naqel.Contracts.IResolverOperations!

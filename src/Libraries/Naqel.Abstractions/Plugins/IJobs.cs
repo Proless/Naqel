@@ -39,11 +39,12 @@ public sealed record JobToAdd(Uri Reference)
     /// <summary>What its writes do when a file is there already, or <c>null</c> for the user's setting.</summary>
     public WriteMode? WriteMode { get; init; }
 
-    /// <summary>The name of the engine to run it, or <c>null</c> for the first that handles it.</summary>
-    public string? Engine { get; init; }
+    /// <summary>The name of the resolver for it, an engine's or a <see cref="TransferResolver"/>'s, or <c>null</c> for the
+    /// first that takes it, in the user's order.</summary>
+    public string? Resolver { get; init; }
 
     /// <summary>
-    /// The job's own settings (<see cref="ITransferEngine.JobSettings"/>) for each engine that may run it, by the engine's
+    /// The job's own settings (<see cref="ITransferEngine.JobSettings"/>) for each resolver it may go to, by the resolver's
     /// name, such as a video's quality.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Settings { get; init; } =

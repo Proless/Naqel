@@ -5,28 +5,41 @@ using Naqel.Plugins;
 namespace Naqel.Plugin.RealDebrid;
 
 /// <summary>
-/// Turns links to the file hosts Real-Debrid supports into its downloads, while there's an account: a file's link into
-/// the file, and a folder's, or a link container's, into every file in it. It checks each link for its name and size,
-/// which costs nothing, and leaves fetching the file to its source.
+/// Turns links to the file hosts Real-Debrid supports into its downloads: a file's link into the file, and a folder's, or
+/// a link container's, into every file in it; and a magnet link or a torrent file into the torrent's files, which
+/// Real-Debrid downloads first. It checks each host's link for its name and size, which costs nothing, and leaves fetching
+/// the file to its source.
 /// </summary>
-internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, HttpTransport transport, IAccounts accounts, Func<string, string?> setting, Texts texts)
+internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Torrents torrents, HttpTransport transport, IAccounts accounts, Func<string, string?> setting, Texts texts)
     : ISourceResolver, ISiteHost
 {
     // How many links are checked at once: a folder's one after another would take a while
     private const int ChecksAtOnce = 8;
 
     /// <inheritdoc />
-    /// <remarks>Without an account, the links are left to whoever else takes them, such as HTTP.</remarks>
+    /// <remarks>
+    /// Without an account it takes torrents all the same, once the user chose it for one, to say that it needs one; but no
+    /// links to file hosts, as only Real-Debrid says which it supports, and it isn't asked before the user signed in to it.
+    /// </remarks>
     public bool CanResolve(Uri reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        if (accounts.OfService(RealDebridApi.Service).Count == 0)
+        if (Torrents.IsTorrent(reference))
+        {
+            return true;
+        }
+        if (!HasAccount)
         {
             return false;
         }
         hosters.KeepFresh();
-        return hosters.KindOf(reference) != LinkKind.None && !IsExcluded(reference);
+        return hosters.KindOf(reference) != LinkKind.None;
     }
+
+    /// <summary>Whether a link it takes may go to it without the user choosing it for that: with an account, and not at an excluded domain.</summary>
+    public bool TakesByItself(Uri reference) => HasAccount && !IsExcluded(reference);
+
+    private bool HasAccount => accounts.OfService(RealDebridApi.Service).Count > 0;
 
     /// <inheritdoc />
     /// <remarks>Whatever the file host, the content comes from Real-Debrid.</remarks>
@@ -37,6 +50,19 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Htt
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(context);
+        if (!HasAccount)
+        {
+            throw new TransferException(texts.Of("notSignedIn"), TransferErrorKind.Unauthorized, side: TransferSide.Source);
+        }
+        if (Torrents.IsTorrent(reference))
+        {
+            foreach (var file in await TorrentAsync(reference, context, cancellationToken).ConfigureAwait(false))
+            {
+                yield return file;
+            }
+            yield break;
+        }
         var kind = hosters.KindOf(reference);
         var links = kind switch
         {
@@ -72,6 +98,72 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Htt
                 };
             }
         }
+    }
+
+    // A torrent's files, by their places in it; for a job, only those chosen are fetched, by Real-Debrid too
+    private async Task<IEnumerable<ResolvedSource>> TorrentAsync(Uri reference, ResolveContext context, CancellationToken cancellationToken)
+    {
+        var reader = context.Get<ILinkReader>();
+        if (context.Get<JobContext>()?.JobId is not { } jobId)
+        {
+            var found = await torrents.LookAsync(reference, reader, cancellationToken).ConfigureAwait(false);
+            return PlacesOf(found).Select(file => new ResolvedSource(new TorrentSource(found, file.File, () => torrents.NotYet(found)), file.Path, file.Info));
+        }
+
+        // The files chosen are those the job keeps when they come out of here
+        bool IsChosen((TorrentFile File, string Path, SourceInfo Info) file) =>
+            context.Filter?.Invoke(new ResolvedSource(NoSource.Instance, file.Path, file.Info)) != false;
+        var torrent = await torrents.OfJobAsync(jobId, reference, reader, info =>
+        {
+            var chosen = PlacesOf(info).Where(IsChosen).Select(file => file.File.Id).ToList();
+            return chosen.Count == info.Files.Count || chosen.Count == 0 ? null : chosen;
+        }, cancellationToken).ConfigureAwait(false);
+        var files = PlacesOf(torrent).Where(file => file.File.IsSelected).ToList();
+        if (!Torrents.IsReady(torrent))
+        {
+            // Shown already, with their sizes; reading the first says how far Real-Debrid is, and the job waits
+            return files.Select(file => new ResolvedSource(new TorrentSource(torrent, file.File, () => torrents.NotYet(torrent)), file.Path, file.Info));
+        }
+        if (torrent.Links.Count == files.Count)
+        {
+            return files.Select((file, i) => new ResolvedSource(SourceOf(torrent, file.File, torrent.Links[i], jobId), file.Path, file.Info));
+        }
+        // Many small files can come packed in fewer: each of those is where one of its files would be, under its own name
+        return torrent.Links.Count > 0 && torrent.Links.Count < files.Count
+            ? torrent.Links.Select((link, i) => new ResolvedSource(new HosterSource(link, null, api, transport, () => Remote), files[i].Path) { NameIsPlaceholder = true })
+            : throw new TransferException(texts.Of("torrentFailed"), TransferErrorKind.Protocol, side: TransferSide.Source);
+    }
+
+    private TorrentSource SourceOf(TorrentInfo torrent, TorrentFile file, Uri link, string jobId) =>
+        new(torrent, file, new HosterSource(link, null, api, transport, () => Remote), () => torrents.ForgetAsync(jobId, CancellationToken.None));
+
+    // Each file of a torrent with where it goes: one alone by its name, and several in a folder of the torrent's name
+    private static List<(TorrentFile File, string Path, SourceInfo Info)> PlacesOf(TorrentInfo torrent)
+    {
+        var files = torrent.Files.Select(file => (File: file, Parts: file.Path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(part => SafeName(part) ?? "_").ToList())).ToList();
+        if (files is [var only])
+        {
+            var name = only.Parts.LastOrDefault() ?? SafeName(torrent.Name) ?? "torrent";
+            return [(only.File, "", new SourceInfo { Name = name, Length = only.File.Length })];
+        }
+        var folder = SafeName(torrent.Name) ?? "torrent";
+        // Where every path starts with the torrent's name already, it isn't said twice
+        var within = files.All(file => file.Parts.Count > 1 && file.Parts[0] == folder) ? 1 : 0;
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return
+        [
+            .. files.Select(file =>
+            {
+                var inside = file.Parts.Skip(within).DefaultIfEmpty($"{file.File.Id}").ToList();
+                var place = string.Join('/', inside.SkipLast(1).Prepend(folder));
+                var name = inside[^1];
+                for (var i = 1; !taken.Add($"{place}/{name}"); i++)
+                {
+                    name = $"{Path.GetFileNameWithoutExtension(inside[^1])} ({i}){Path.GetExtension(inside[^1])}";
+                }
+                return (file.File, $"{place}/{name}", new SourceInfo { Name = name, Length = file.File.Length });
+            })
+        ];
     }
 
     // What's known of a file, or null where Real-Debrid doesn't check links for this address but may still fetch them

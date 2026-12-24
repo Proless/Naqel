@@ -1,7 +1,10 @@
 {
   "name": "Real-Debrid",
-  "description": "ينزّل روابط مواقع استضافة الملفات، مثل 1fichier وRapidgator، ومجلداتها عبر حسابك في Real-Debrid.",
+  "description": "ينزّل روابط مواقع استضافة الملفات، مثل 1fichier وRapidgator، ومجلداتها وملفات التورنت عبر حسابك في Real-Debrid.",
   "services": {
+    "real-debrid": { "title": "Real-Debrid" }
+  },
+  "resolvers": {
     "real-debrid": { "title": "Real-Debrid" }
   },
   "settings": {
@@ -15,7 +18,7 @@
     },
     "excluded": {
       "title": "النطاقات المستثناة",
-      "description": "لا تُنزَّل روابط هذه النطاقات ونطاقاتها الفرعية عبر Real-Debrid، نطاق واحد في كل سطر."
+      "description": "لا تمر روابط هذه النطاقات ونطاقاتها الفرعية عبر Real-Debrid إلا حيث تختاره، نطاق واحد في كل سطر."
     }
   },
   "actions": {
@@ -53,6 +56,17 @@
     "gone": "لم يعد الملف متاحًا على {host}",
     "blocked": "لا يوفّر Real-Debrid هذا الملف",
     "unsupported": "لا يدعم Real-Debrid الموقع {host}",
+    "tooBig": "هذا أكبر مما يقبله Real-Debrid",
+    "notATorrent": "هذا ليس تورنتًا يستطيع Real-Debrid قراءته",
+    "torrentActive": "ينزّل Real-Debrid هذا التورنت لك بالفعل",
+    "torrentReading": "ما زال Real-Debrid يتبيّن محتوى التورنت",
+    "torrentQueued": "ينتظر التورنت دوره لدى Real-Debrid",
+    "torrentDownloading": "ينزّل Real-Debrid التورنت: {progress}%",
+    "torrentPreparing": "يحضّر Real-Debrid ملفات التورنت",
+    "torrentDead": "لم يعد أحد يشارك هذا التورنت، لذا لا يستطيع Real-Debrid تنزيله",
+    "torrentVirus": "عثر Real-Debrid على فيروس في التورنت",
+    "magnetFailed": "لم يستطع Real-Debrid معرفة محتوى الرابط المغناطيسي",
+    "torrentFailed": "لم يستطع Real-Debrid تنزيل التورنت",
     "down": "لا يستطيع Real-Debrid الوصول إلى {host} الآن",
     "limit": "استُنفد حد Real-Debrid للموقع {host}",
     "fairUse": "استُنفد حد الاستخدام العادل في Real-Debrid",
