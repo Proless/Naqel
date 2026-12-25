@@ -4,6 +4,7 @@
 |---|---|
 | [requirements/srs.md](requirements/srs.md) | What Naqel must do and how well: numbered requirements with their status and the tests that verify them |
 | [architecture/app.md](architecture/app.md) | The app: layers, the two implementations, plugin kinds, contracts, and the phases with what's built |
+| [architecture/redesign-plan.md](architecture/redesign-plan.md) | The plan for phase 20: the names, plugin categories and pages of the new web UI, step by step |
 | [architecture/ui-frameworks.md](architecture/ui-frameworks.md) | Evaluating the UI frameworks for one UI on desktop, server and Android, with a recommendation |
 | [architecture/libraries.md](architecture/libraries.md) | The libraries: the engine, the contracts for protocols, the public API, and the guarantees the tests pin down |
 | [guides/development.md](guides/development.md) | Setting up, building and running every part |
