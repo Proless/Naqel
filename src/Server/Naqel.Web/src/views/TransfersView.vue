@@ -4,7 +4,7 @@ import { useActiveElement, useLocalStorage, useMagicKeys, useMediaQuery, wheneve
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { NaqelError, type JobInfo } from '../api/client'
+import { type JobInfo } from '../api/client'
 import AddBar from '../components/transfers/AddBar.vue'
 import NewTransferDialog from '../components/transfers/NewTransferDialog.vue'
 import TransferDetails from '../components/transfers/TransferDetails.vue'
@@ -16,6 +16,7 @@ import { arrange, canPause, canResume, type JobSort } from '../lib/actions'
 import { copyText } from '../lib/clipboard'
 import { bytes } from '../lib/format'
 import { directions, goes, jobFilters, matches, needsSignIn, totalSize, type Direction, type JobFilter, type TransferFilter } from '../lib/jobs'
+import { messageOf } from '../lib/errors'
 import { useSignIn } from '../composables/useSignIn'
 import { useAccounts } from '../stores/accounts'
 import { useDesktop } from '../stores/desktop'
@@ -139,7 +140,7 @@ async function attempt(what: 'pause' | 'resume' | 'remove' | 'copy', task: () =>
   try {
     await task()
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t(`transfers.failed.${what}`), description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t(`transfers.failed.${what}`), description: messageOf(error) })
   }
 }
 const pause = (list: JobInfo[]) => attempt('pause', () => Promise.all(list.filter((job) => canPause(job.state)).map((job) => transfers.pause(job.id))))

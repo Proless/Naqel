@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NaqelError } from '../../api/client'
 import { joinParts } from '../../i18n'
 import type { LocationInfo } from '../../lib/locations'
 import { draftOf, fileTypes, folderNames, ruleFrom, type DestinationRule, type RuleDraft } from '../../lib/rules'
+import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
 import { useServer } from '../../stores/server'
 import { useTransfers } from '../../stores/transfers'
@@ -61,7 +61,7 @@ async function save(): Promise<void> {
     await props.run(ruleFrom(draft.value, props.rule?.enabled ?? true))
     open.value = false
   } catch (error) {
-    problem.value = error instanceof NaqelError ? error.message : String(error)
+    problem.value = messageOf(error)
   } finally {
     saving.value = false
   }

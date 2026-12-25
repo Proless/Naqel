@@ -1,12 +1,13 @@
 import { useToast } from '@nuxt/ui/composables'
 import { useDocumentVisibility } from '@vueuse/core'
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
-import { api, dataOf, NaqelError } from '../api/client'
+import { api, dataOf } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
 import { itemsChoices } from '../lib/inspections'
 import { pagePrefix, type PageAnswer } from '../lib/pages'
 import type { SettingDraft } from '../lib/settings'
 import { actionTitle, fieldsOf, viewDrafts, viewValues, type PluginView, type ViewAction } from '../lib/views'
+import { messageOf } from '../lib/errors'
 
 /** How often a live page is asked for again while it's shown. */
 export const PAGE_VIEW_MS = 2000
@@ -83,7 +84,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     } catch (failure) {
       if (asked.signal.aborted) return
       // Once it's shown, what's there stays
-      if (first) failed.value = failure instanceof Error ? failure.message : String(failure)
+      if (first) failed.value = messageOf(failure)
     } finally {
       if (asking === asked) {
         asking = null
@@ -108,7 +109,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
         color: 'error',
         icon: 'i-lucide-circle-x',
         title: actionTitle(pluginId.value, pagePrefix(page.value), action),
-        description: failure instanceof NaqelError ? failure.message : String(failure),
+        description: messageOf(failure),
       })
     } finally {
       if (on === opened) {

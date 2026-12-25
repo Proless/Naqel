@@ -13,6 +13,7 @@ import { jobName } from '../../lib/format'
 import { itemsChoices } from '../../lib/inspections'
 import { settingError, shownDrafts, type SettingDraft } from '../../lib/settings'
 import { blocksOf, defaultAction, fieldsOf, knownBlocks, viewDrafts, viewValues, type ViewAction } from '../../lib/views'
+import { messageOf } from '../../lib/errors'
 import { useTransfers } from '../../stores/transfers'
 import { useQuestions } from '../../stores/questions'
 import { pluginMessages, translatePluginMessage } from '../../i18n/plugins'
@@ -96,7 +97,7 @@ async function send(action: ViewAction | null): Promise<void> {
     await questions.answer(question.value.id, action?.key ?? null, action ? viewValues(drafts.value, view.value, chosen.value) : {})
     chosenId.value = null
   } catch (error) {
-    problem.value = error instanceof NaqelError ? error.message : String(error)
+    problem.value = messageOf(error)
     if (error instanceof NaqelError && error.code === 'NotFound') {
       toast.add({ color: 'info', icon: 'i-lucide-info', title: t('questions.alreadyAnswered') })
     }

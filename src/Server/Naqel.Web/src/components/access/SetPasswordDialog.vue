@@ -5,8 +5,8 @@ import { useToast } from '@nuxt/ui/composables'
 import { ref, watch } from 'vue'
 import PasswordInput from './PasswordInput.vue'
 import PasswordStrength from './PasswordStrength.vue'
-import { NaqelError } from '../../api/client'
 import { useServer } from '../../stores/server'
+import { messageOf } from '../../lib/errors'
 
 const { t } = useI18n()
 
@@ -68,7 +68,7 @@ async function save(): Promise<void> {
         : { color: 'success', icon: 'i-lucide-circle-check', title: t('access.setPassword.nowSet'), description: t('access.setPassword.nowSetDescription') },
     )
   } catch (error) {
-    const message = error instanceof NaqelError ? error.message : String(error)
+    const message = messageOf(error)
     // The server says when the current password is wrong
     errors.value = changing.value && /current password/i.test(message) ? { current: t('access.setPassword.wrongCurrent') } : { form: message }
   } finally {

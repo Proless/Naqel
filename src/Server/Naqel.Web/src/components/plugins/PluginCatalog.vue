@@ -2,9 +2,9 @@
 import { useI18n } from 'vue-i18n'
 import { onMounted, ref } from 'vue'
 import ItemRow from '../common/ItemRow.vue'
-import { NaqelError } from '../../api/client'
 import { usePluginInstall } from '../../composables/usePluginInstall'
 import { packageAction, type PluginPackage } from '../../lib/plugins'
+import { messageOf } from '../../lib/errors'
 import { usePlugins } from '../../stores/plugins'
 
 // The catalog: searches the plugin sources, and installs or updates what it finds, at once. Searched as it opens, for
@@ -25,7 +25,7 @@ async function search(): Promise<void> {
   try {
     await plugins.search(query.value.trim())
   } catch (failure) {
-    searchError.value = failure instanceof NaqelError ? failure.message : String(failure)
+    searchError.value = messageOf(failure)
   } finally {
     searching.value = false
   }

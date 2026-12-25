@@ -1,8 +1,9 @@
 import { useToast } from '@nuxt/ui/composables'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NaqelError, wasCutOff, type JobInfo } from '../api/client'
+import { wasCutOff, type JobInfo } from '../api/client'
 import { needsSignIn } from '../lib/jobs'
+import { messageOf } from '../lib/errors'
 import { useAccounts } from '../stores/accounts'
 import { useQuestions } from '../stores/questions'
 import { useResolvers } from '../stores/resolvers'
@@ -37,7 +38,7 @@ export function useSignIn() {
           color: 'error',
           icon: 'i-lucide-circle-x',
           title: t('accounts.signInFailed', { service: accounts.titleOf(service) }),
-          description: failure instanceof NaqelError ? failure.message : String(failure),
+          description: messageOf(failure),
         })
       }
       return false

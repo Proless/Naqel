@@ -2,8 +2,8 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NaqelError } from '../../api/client'
 import { movedOrder } from '../../lib/resolvers'
+import { messageOf } from '../../lib/errors'
 import { useResolvers } from '../../stores/resolvers'
 import { useSettings } from '../../stores/settings'
 
@@ -22,7 +22,7 @@ async function move(name: string, by: -1 | 1): Promise<void> {
   try {
     await settings.save({ ...settings.current, resolverOrder: movedOrder(settings.current.resolverOrder, names.value, name, by) })
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('settings.resolvers.failed'), description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('settings.resolvers.failed'), description: messageOf(error) })
   } finally {
     saving.value = false
   }

@@ -2,9 +2,9 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NaqelError } from '../../api/client'
 import { placeOf } from '../../lib/destinations'
 import { ruleSubject, ruleTarget, type DestinationRule } from '../../lib/rules'
+import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
 import RuleDialog from './RuleDialog.vue'
@@ -30,7 +30,7 @@ async function change(next: DestinationRule[]): Promise<void> {
   try {
     await keep(next)
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('settings.rules.failed'), description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('settings.rules.failed'), description: messageOf(error) })
   } finally {
     saving.value = false
   }

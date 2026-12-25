@@ -6,6 +6,7 @@ import PasswordInput from '../components/access/PasswordInput.vue'
 import Wordmark from '../components/layout/Wordmark.vue'
 import { NaqelError } from '../api/client'
 import { useServer } from '../stores/server'
+import { messageOf } from '../lib/errors'
 
 const server = useServer()
 const router = useRouter()
@@ -32,9 +33,7 @@ async function signIn(): Promise<void> {
         ? t('signIn.wrong')
         : error instanceof NaqelError && error.code === 'TooManyRequests'
           ? t('signIn.tooMany')
-          : error instanceof Error
-            ? error.message
-            : String(error)
+          : messageOf(error)
   } finally {
     signingIn.value = false
   }

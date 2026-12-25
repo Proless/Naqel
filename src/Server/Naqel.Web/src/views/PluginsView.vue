@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref } from 'vue'
-import { NaqelError, serverMessage } from '../api/client'
+import { serverMessage } from '../api/client'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
@@ -14,6 +14,7 @@ import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
 import { useEngines } from '../stores/engines'
 import { factsLine } from '../lib/facts'
+import { messageOf } from '../lib/errors'
 import { useServer } from '../stores/server'
 import { translatePlugin } from '../i18n/plugins'
 
@@ -51,7 +52,6 @@ onMounted(() => {
 const adding = ref(false)
 const { installing, install } = usePluginInstall()
 
-const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure.message : String(failure))
 const subtitle = computed(() =>
   plugins.loaded && plugins.installed.length > 0 ? t('plugins.installedCount', { count: plugins.installed.length }) : undefined,
 )

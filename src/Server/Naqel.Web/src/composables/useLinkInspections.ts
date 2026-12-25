@@ -5,6 +5,7 @@ import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingCho
 import type { NewTransfer } from '../lib/jobs'
 import type { SettingDraft } from '../lib/settings'
 import { fieldsOf, separableItems, type ItemsBlock, type PluginView } from '../lib/views'
+import { messageOf } from '../lib/errors'
 import { useResolvers } from '../stores/resolvers'
 import type { useLinkResolvers } from './useLinkResolvers'
 
@@ -110,7 +111,7 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
       draft(state)
     } catch (failure) {
       if (stop.signal.aborted) return
-      const reason = failure instanceof Error ? failure.message : String(failure)
+      const reason = messageOf(failure)
       state.signInTo = failure instanceof NaqelError ? failure.service : null
       if (state.asked && !state.signInTo && !takersOf(link).includes(state.asked)) {
         // Only tried on it: it goes on as it was before

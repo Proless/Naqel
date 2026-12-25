@@ -2,6 +2,7 @@ import { useDocumentVisibility } from '@vueuse/core'
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { PluginView } from '../lib/views'
+import { messageOf } from '../lib/errors'
 
 /** How often a transfer's view is asked for again while it's shown. */
 export const JOB_VIEW_MS = 2000
@@ -33,7 +34,7 @@ export function useJobView(jobId: Ref<string | null>, active: Ref<boolean>) {
       error.value = null
     } catch (failure) {
       if (asking.signal.aborted) return
-      error.value = failure instanceof Error ? failure.message : String(failure)
+      error.value = messageOf(failure)
     }
     if (!asking.signal.aborted) next = setTimeout(() => void ask(id, asking), JOB_VIEW_MS)
   }

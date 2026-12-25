@@ -3,7 +3,6 @@ import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
-import { NaqelError } from '../api/client'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
@@ -13,6 +12,7 @@ import { copyText } from '../lib/clipboard'
 import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
 import { describeSettings, spaceText, type LocationInfo, type LocationSpace } from '../lib/locations'
+import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
 import { useSettings } from '../stores/settings'
@@ -31,7 +31,7 @@ async function load(): Promise<void> {
   try {
     await locations.load()
   } catch (failure) {
-    error.value = failure instanceof NaqelError ? failure.message : String(failure)
+    error.value = messageOf(failure)
   }
 }
 onMounted(load)
@@ -70,7 +70,7 @@ async function makeDefault(location: LocationInfo): Promise<void> {
     await settings.save({ ...settings.current, defaultDestination: location.uri })
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.madeDefault', { name: location.name }) })
   } catch (failure) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('locations.defaultFailed'), description: failure instanceof NaqelError ? failure.message : String(failure) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('locations.defaultFailed'), description: messageOf(failure) })
   }
 }
 

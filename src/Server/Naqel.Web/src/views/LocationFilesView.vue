@@ -4,7 +4,6 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { NaqelError } from '../api/client'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
@@ -16,6 +15,7 @@ import { cleanFolder } from '../lib/destinations'
 import { folderOf, iconOf, pathIn } from '../lib/files'
 import { absoluteTime, bytes, relativeTime } from '../lib/format'
 import { spaceText, type LocationItem, type LocationSpace, type TrashedItem } from '../lib/locations'
+import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 
 // What's in a location, a folder at a time, the folder in the address (?path=), to tidy up: new folders, and files and
@@ -37,7 +37,6 @@ const open = (folder: string) => void router.push({ query: folder ? { path: fold
 const items = ref<LocationItem[] | null>(null)
 const trash = ref<TrashedItem[] | null>(null)
 const problem = ref<string | null>(null)
-const messageOf = (error: unknown) => (error instanceof NaqelError ? error.message : String(error))
 
 // Only the last folder asked for shows, however long each takes; one asked for again stays as it is until then
 let asked = 0

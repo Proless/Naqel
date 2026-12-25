@@ -1,8 +1,8 @@
 import { useToast } from '@nuxt/ui/composables'
 import { ref } from 'vue'
-import { NaqelError } from '../api/client'
 import { t } from '../i18n'
 import type { LocationTest } from '../lib/locations'
+import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 
 /**
@@ -30,7 +30,7 @@ export function useLocationTest() {
         color: 'error',
         icon: 'i-lucide-circle-x',
         title: name ? t('locations.testing.failed', { name }) : t('locations.testing.failedNew'),
-        description: failure instanceof NaqelError ? failure.message : String(failure),
+        description: messageOf(failure),
       })
     } finally {
       running.value = false

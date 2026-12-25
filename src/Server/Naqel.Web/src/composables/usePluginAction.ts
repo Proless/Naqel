@@ -1,8 +1,8 @@
 import { useToast } from '@nuxt/ui/composables'
 import { ref } from 'vue'
-import { NaqelError } from '../api/client'
 import { translatePlugin } from '../i18n/plugins'
 import type { PluginAction } from '../lib/plugins'
+import { messageOf } from '../lib/errors'
 import { usePlugins } from '../stores/plugins'
 
 /**
@@ -36,7 +36,7 @@ export function usePluginAction() {
       const message = await plugins.runAction(pluginId, action.key, values, entry)
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: message })
     } catch (failure) {
-      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: titleOf(pluginId, action), description: failure instanceof NaqelError ? failure.message : String(failure) })
+      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: titleOf(pluginId, action), description: messageOf(failure) })
     } finally {
       running.value = null
     }
