@@ -25,7 +25,7 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
         foreach (var file in job.Progress.Files.Where(file => file.Done))
         {
             var reference = new Uri(job.Destination, Escaped(PathOf(file)));
-            var resolver = manager.TakersOf(reference, job.Destination).FirstOrDefault(resolver => resolver.Name != job.Resolver && resolver.Name != NaqelEngine.EngineName);
+            var resolver = manager.Resolvers.TakersOf(reference, job.Destination).FirstOrDefault(resolver => resolver.Name != job.Resolver && resolver.Name != NaqelEngine.EngineName);
             if (resolver == null)
             {
                 continue;
@@ -36,7 +36,7 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
                 var byRules = job.Data.ContainsKey(JobData.ByRules);
                 var data = byRules ? job.Data.Where(kept => kept.Key is JobData.ByRules or JobData.Folder).ToDictionary() : [];
                 data[JobData.ContinuedFrom] = job.Id;
-                var next = await manager.AddAsync(JobManager.Prepare(resolver, reference, job.Destination, byRules ? job.Labels : null, writeMode: job.WriteMode, data: data), cancellationToken).ConfigureAwait(false);
+                var next = await manager.AddAsync(PreparedJob.Create(resolver, reference, job.Destination, byRules ? job.Labels : null, writeMode: job.WriteMode, data: data), cancellationToken).ConfigureAwait(false);
                 continued.Add(next.Id);
             }
             catch (Exception ex) when (ex is ArgumentException or TransferException or InvalidOperationException)

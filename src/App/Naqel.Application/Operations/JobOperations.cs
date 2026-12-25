@@ -192,10 +192,10 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
 
     private JobResolver ResolverFor(Uri reference, Uri? destination, string? name)
     {
-        var chosen = name == null ? null : app.Manager.Resolvers.FirstOrDefault(resolver => resolver.Name == name) ?? throw Errors.Invalid("jobs.noSuchResolver", ("resolver", name));
+        var chosen = name == null ? null : app.Manager.Resolvers.Find(name) ?? throw Errors.Invalid("jobs.noSuchResolver", ("resolver", name));
         try
         {
-            return app.Manager.ResolverFor(reference, destination, name);
+            return app.Manager.Resolvers.Match(reference, destination, name);
         }
         catch (TransferException) when (chosen != null)
         {

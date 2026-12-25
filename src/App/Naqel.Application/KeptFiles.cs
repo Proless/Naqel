@@ -51,7 +51,7 @@ internal sealed class KeptFiles(NaqelApp app, string directory) : IJobObserver
         var folder = Guid.NewGuid().ToString("N")[..12];
         var link = StorageLocations.UriOf(Location, $"{folder}/{name}", folder: false);
         // Naqel's own would only copy it
-        if (!app.Manager.Resolvers.Any(resolver => resolver.Name != NaqelEngine.EngineName && resolver.Takes(link)))
+        if (!app.Manager.Resolvers.All.Any(resolver => resolver.Name != NaqelEngine.EngineName && resolver.Takes(link)))
         {
             throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.fileNotTaken", ("name", name));
         }

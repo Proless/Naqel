@@ -16,7 +16,7 @@ public sealed class JobManagerOptions
 
     /// <summary>
     /// The names of the resolvers in the order the user wants a new job to go to the first that takes it
-    /// (<see cref="JobManager.ResolverOrder"/>); empty for the engines' order.
+    /// (<see cref="ResolverCatalog.Order"/>); empty for the engines' order.
     /// </summary>
     public IReadOnlyList<string> ResolverOrder { get; set; } = [];
 

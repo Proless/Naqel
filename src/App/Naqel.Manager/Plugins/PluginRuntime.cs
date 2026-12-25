@@ -59,7 +59,7 @@ public sealed class PluginRuntime
             return null;
         }
         var registrations = plugin.Registrations;
-        var names = _manager.Resolvers.Select(resolver => resolver.Name).ToHashSet(StringComparer.Ordinal);
+        var names = _manager.Resolvers.All.Select(resolver => resolver.Name).ToHashSet(StringComparer.Ordinal);
         if (registrations.Engines.FirstOrDefault(engine => names.Contains(engine.Name)) is { } taken)
         {
             _host.Reject(plugin, $"It brings an engine {taken.Name}, which Naqel has already");

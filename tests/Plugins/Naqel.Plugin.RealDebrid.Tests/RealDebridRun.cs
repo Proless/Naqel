@@ -118,7 +118,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
     /// <summary>What the plugin's action answers.</summary>
     public Task<string> CheckAccountAsync() => _plugin!.RunActionAsync(_plugin.Actions.Single(action => action.Key == "check"), new Dictionary<string, string>(), Token);
 
-    public Task<PluginView?> InspectAsync(string link, string? resolver = null) => Manager.ResolverFor(new Uri(link), name: resolver).InspectAsync(new Uri(link), new Dictionary<string, string>(), Token);
+    public Task<PluginView?> InspectAsync(string link, string? resolver = null) => Manager.Resolvers.Match(new Uri(link), name: resolver).InspectAsync(new Uri(link), new Dictionary<string, string>(), Token);
 
     public async Task<JobInfo> StateAsync(string jobId, JobState state)
     {

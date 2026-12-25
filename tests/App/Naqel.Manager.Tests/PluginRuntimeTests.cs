@@ -132,7 +132,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         Assert.Equal((Id, "Its engine idle-naqel.testplugin couldn't start: Told not to start"), (failure.Manifest!.Id, failure.Reason));
         Assert.Empty(host.Current.Plugins);
         Assert.Equal(["naqel"], manager.Engines.Select(engine => engine.Name));
-        Assert.Equal(["naqel"], manager.Resolvers.Select(resolver => resolver.Name));
+        Assert.Equal(["naqel"], manager.Resolvers.All.Select(resolver => resolver.Name));
         await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token));
         // Naqel goes on without it, and its observers hear nothing more
         var job = await manager.AddAsync(new Uri("file://" + Path.Combine(Plugins, Id, PluginManifest.FileName)), Output, cancellationToken: Token);

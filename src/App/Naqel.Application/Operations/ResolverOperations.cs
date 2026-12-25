@@ -8,7 +8,7 @@ internal sealed class ResolverOperations(NaqelApp app) : IResolverOperations
     private const int MostLinks = 10_000;
 
     public Task<IReadOnlyList<ResolverInfo>> ListAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ResolverInfo>>([.. app.Manager.Resolvers.Select(resolver => new ResolverInfo(resolver.Name, resolver.Title, resolver.Engine.Name)
+        Task.FromResult<IReadOnlyList<ResolverInfo>>([.. app.Manager.Resolvers.All.Select(resolver => new ResolverInfo(resolver.Name, resolver.Title, resolver.Engine.Name)
         {
             PluginId = app.PluginIdOf(resolver.Name),
             AnyLink = resolver.AnyLink,
@@ -22,7 +22,7 @@ internal sealed class ResolverOperations(NaqelApp app) : IResolverOperations
         {
             throw Errors.Invalid("resolvers.tooManyLinks", ("most", MostLinks));
         }
-        var resolvers = app.Manager.Resolvers;
+        var resolvers = app.Manager.Resolvers.All;
         return Task.FromResult<IReadOnlyList<LinkResolvers>>([.. request.Links.Select(link => link is { IsAbsoluteUri: true }
             ? new LinkResolvers([.. resolvers.Where(resolver => resolver.Takes(link, request.Destination)).Select(resolver => resolver.Name)],
                 resolvers.FirstOrDefault(resolver => resolver.TakesByItself(link, request.Destination))?.Name)

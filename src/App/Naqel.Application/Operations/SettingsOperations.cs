@@ -85,7 +85,7 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
             await app.Manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, CancellationToken.None).ConfigureAwait(false);
         }
         app.Manager.HandsOver = settings.HandOverToEngines;
-        app.Manager.ResolverOrder = kept.ResolverOrder;
+        app.Manager.Resolvers.Order = kept.ResolverOrder;
         if (app.RefreshEngines())
         {
             app.Events.Publish(new EnginesChanged { Time = app.Now });
