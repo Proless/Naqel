@@ -17,8 +17,8 @@ public sealed class RealDebridPluginTests : IDisposable
     [
         ("prompts.signIn.title", "Sign in to Real-Debrid"),
         ("prompts.signIn.text", "Open Real-Debrid's page, sign in there if it asks, and allow the code {code}. This closes by itself then."),
-        ("prompts.signIn.notYet.title", "Not allowed yet"), ("prompts.signIn.notYet.text", "Real-Debrid doesn't have your answer yet."),
-        ("prompts.signIn.actions.page.title", "Open the page"), ("prompts.signIn.actions.check.title", "I've allowed it")
+        ("prompts.signIn.notYet.title", "Not allowed yet"), ("prompts.signIn.notYet.text", "Real-Debrid hasn't confirmed the code yet."),
+        ("prompts.signIn.actions.page.title", "Open the page"), ("prompts.signIn.actions.check.title", "Continue")
     ];
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelRealDebridPluginTests", Guid.NewGuid().ToString("N"));
@@ -59,7 +59,7 @@ public sealed class RealDebridPluginTests : IDisposable
         var resolver = Assert.Single(set.AddedResolvers);
         Assert.Equal(("real-debrid", "Real-Debrid"), (resolver.Name, resolver.Title));
         Assert.True(resolver.Sources!.CanResolve(new Uri("magnet:?xt=urn:btih:abc")));
-        Assert.False(resolver.TakesByItself!(new Uri("magnet:?xt=urn:btih:abc")));
+        Assert.False(resolver.HandlesAutomatically!(new Uri("magnet:?xt=urn:btih:abc")));
         PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Texts.English.Select(text => (text.Key, text.Value))], Prompt);
         Assert.False(File.Exists(Path.Combine(Output, "Naqel.Abstractions.dll")));
     }

@@ -29,7 +29,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task<LocationInfo> AddAsync(AddLocationRequest request, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Name == KeptFiles.Location || Registry.Find(request.Name) != null)
+        if (request.Name == StoredFiles.Location || Registry.Find(request.Name) != null)
         {
             throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.exists", ("name", request.Name));
         }
@@ -344,7 +344,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     }
 
     private static async Task<StorageItem> FindAsync(IStorage storage, string name, string path, CancellationToken cancellationToken) =>
-        await StoredAsync(path, () => storage.GetAsync(path, cancellationToken)).ConfigureAwait(false) ?? throw Errors.NotFound("locations.nothingThere", ("path", path), ("name", name));
+        await StoredAsync(path, () => storage.GetAsync(path, cancellationToken)).ConfigureAwait(false) ?? throw Errors.NotFound("locations.pathNotFound", ("path", path), ("name", name));
 
     private static async Task<(StorageItem Item, TrashedItem Trashed)> TrashedAsync(IStorage storage, string id, CancellationToken cancellationToken) =>
         await Trash.ReadAsync(storage, id ?? "", cancellationToken).ConfigureAwait(false) ?? throw Errors.NotFound("locations.notInTrash");
@@ -391,7 +391,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
         catch (TransferException ex) when (ex.Kind == TransferErrorKind.AlreadyExists)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.somethingThere", ex, ("path", path));
+            throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.pathExists", ex, ("path", path));
         }
         catch (TransferException ex)
         {

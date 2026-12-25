@@ -704,15 +704,15 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var video = Field(found, "videoFormat");
         Assert.Equal(["303", "137", "136", "18"], video.Choices);
         Assert.Equal(("303", "1080p · webm · vp9 · 303", "360p · mp4 · avc1+mp4a · 18"), (video.Default, video.ChoiceTitles["303"], video.ChoiceTitles["18"]));
-        Assert.Equal(["formats"], video.ShownWhen!.Values);
+        Assert.Equal(["formats"], video.VisibleWhen!.Values);
         var audio = Field(found, "audioFormat");
         Assert.Equal(["251", "140"], audio.Choices);
         Assert.Equal(("251", "m4a · mp4a · 130 kbps · en · 140"), (audio.Default, audio.ChoiceTitles["140"]));
-        Assert.Equal(["formats", "audio"], audio.ShownWhen!.Values);
+        Assert.Equal(["formats", "audio"], audio.VisibleWhen!.Values);
 
         Assert.Equal(["auto", "mp4", "mkv", "webm"], Field(found, "container").Choices);
-        Assert.Equal(["best", "1080p", "720p", "360p", "formats"], Field(found, "container").ShownWhen!.Values);
-        Assert.Equal(["audio"], Field(found, "audioFile").ShownWhen!.Values);
+        Assert.Equal(["best", "1080p", "720p", "360p", "formats"], Field(found, "container").VisibleWhen!.Values);
+        Assert.Equal(["audio"], Field(found, "audioFile").VisibleWhen!.Values);
         // Its subtitles, by their languages' own names, and the one made from the sound; no chat, translation or expression
         var subtitles = Field(found, "subtitles");
         Assert.True(subtitles.Multiple);
@@ -790,7 +790,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var presets = Field(first, "preset");
         Assert.Equal(["none", "music", "anywhere", "archive", "tv"], presets.Choices);
         Assert.Equal("tv", presets.Default);
-        Assert.Equal(["None", "Music", "Plays everywhere", "Archive", "For the TV"], presets.Choices.Select(choice => presets.ChoiceTitles[choice]));
+        Assert.Equal(["None", "Music", "Maximum compatibility", "Archive", "For the TV"], presets.Choices.Select(choice => presets.ChoiceTitles[choice]));
         Assert.Equal(("720p", "mkv", "en"), (Field(first, "quality").Default, Field(first, "container").Default, Field(first, "subtitles").Default));
         // A preset says whether it's the video or its sound
         Assert.Equal(["best", "1080p", "720p", "360p", "formats"], Field(first, "quality").Choices);
@@ -918,7 +918,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         _entries.Vanishing = "own";
         var gone = await manager.AddAsync(Clip, Downloads, resolverSettings: Own(("preset", "own")), cancellationToken: Token);
         var failed = await UntilAsync(manager, gone.Id, JobState.Failed);
-        Assert.Equal(("messages.noPreset", "The preset it was added with is gone"), (failed.Error!.Key, failed.Error.Message));
+        Assert.Equal(("messages.noPreset", "The preset no longer exists"), (failed.Error!.Key, failed.Error.Message));
     }
 
     [Fact]
@@ -1095,11 +1095,11 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         var language = Field(found, "audioLanguage");
         Assert.Equal(["any", "de-DE", "en"], language.Choices);
-        Assert.Equal(("de-DE", "As the site plays it", "Deutsch (Deutschland)", "English"), (language.Default, language.ChoiceTitles["any"], language.ChoiceTitles["de-DE"], language.ChoiceTitles["en"]));
+        Assert.Equal(("de-DE", "Default", "Deutsch (Deutschland)", "English"), (language.Default, language.ChoiceTitles["any"], language.ChoiceTitles["de-DE"], language.ChoiceTitles["en"]));
         // Its own sound first, though the other is better
         Assert.Equal(["2", "3"], Field(found, "audioFormat").Choices);
         Assert.Subset(Fields(found).Select(setting => setting.Key).ToHashSet(), new HashSet<string> { "chapters", "split", "segments", "segmentKinds" });
-        Assert.Equal(["mark", "remove"], Field(found, "segmentKinds").ShownWhen!.Values);
+        Assert.Equal(["mark", "remove"], Field(found, "segmentKinds").VisibleWhen!.Values);
     }
 
     [Fact]

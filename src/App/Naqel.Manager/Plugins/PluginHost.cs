@@ -28,7 +28,7 @@ public sealed class PluginHost
     private readonly PluginHostOptions _options;
     private readonly List<(PluginManifest Manifest, Action<IPluginRegistry> Register)> _builtIn = [];
     private readonly AccountsProxy _accounts = new();
-    private volatile Func<string, JobToAdd, CancellationToken, Task<JobInfo>>? _addJob;
+    private volatile Func<string, NewJob, CancellationToken, Task<JobInfo>>? _addJob;
     private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PluginEntries> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _lock = new();
@@ -90,7 +90,7 @@ public sealed class PluginHost
     /// Lets the plugins add jobs (<see cref="IPluginContext.Jobs"/>) through <paramref name="add"/>, which gets the
     /// plugin's id and the job. Until then, a plugin that adds one is refused.
     /// </summary>
-    public void Bind(Func<string, JobToAdd, CancellationToken, Task<JobInfo>> add) => _addJob = add ?? throw new ArgumentNullException(nameof(add));
+    public void Bind(Func<string, NewJob, CancellationToken, Task<JobInfo>> add) => _addJob = add ?? throw new ArgumentNullException(nameof(add));
 
     /// <summary>
     /// Loads the installed plugins and what the host built in, once, as Naqel starts.
@@ -482,7 +482,7 @@ public sealed class PluginHost
     // The accounts exist once the manager does, which needs the plugins first
     private sealed class Jobs(PluginHost host, string pluginId) : IJobs
     {
-        public Task<JobInfo> AddAsync(JobToAdd job, CancellationToken cancellationToken)
+        public Task<JobInfo> AddAsync(NewJob job, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(job);
             return (host._addJob ?? throw new InvalidOperationException("Naqel is still starting"))(pluginId, job, cancellationToken);

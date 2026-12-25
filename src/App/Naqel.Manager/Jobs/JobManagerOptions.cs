@@ -46,7 +46,7 @@ public sealed class JobManagerOptions
     /// Whether a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, continue
     /// as that engine's jobs, into the same destination.
     /// </summary>
-    public bool HandOver { get; set; } = true;
+    public bool StartFollowUps { get; set; } = true;
 
     /// <summary>
     /// What says where the jobs go that the rules place (<see cref="JobData.ByRules"/>), or <c>null</c> to leave each where

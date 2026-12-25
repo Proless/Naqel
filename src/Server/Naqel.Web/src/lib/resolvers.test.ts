@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ResolverInfo } from '../stores/resolvers'
 import { choicesFor, movedOrder } from './resolvers'
 
-const resolver = (name: string, anyLink = false): ResolverInfo => ({ name, title: name, engine: name, pluginId: null, anyLink, jobSettings: [] })
+const resolver = (name: string, acceptsAnyLink = false): ResolverInfo => ({ name, title: name, engine: name, pluginId: null, acceptsAnyLink, jobSettings: [] })
 const all = [resolver('bittorrent'), resolver('ytdlp', true), resolver('real-debrid'), resolver('naqel')]
 
 describe('the resolvers to choose from', () => {

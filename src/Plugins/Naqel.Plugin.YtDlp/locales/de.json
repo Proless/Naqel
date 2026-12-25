@@ -118,13 +118,13 @@
       "description": "In einem Ordner mit dem Namen des Videos, etwa die Lieder eines Albums, wo es Kapitel hat."
     },
     "beside": {
-      "title": "Daneben speichern",
-      "description": "Eigene Dateien neben der des Videos, wie Medienserver sie lesen.",
+      "title": "Als separate Dateien speichern",
+      "description": "Neben der Videodatei, wie Medienserver sie lesen.",
       "choices": {
         "thumbnail": "Vorschaubild",
         "subtitles": "Untertitel",
         "description": "Beschreibung",
-        "info": "Alles, was darüber bekannt ist (JSON)"
+        "info": "Metadaten (JSON)"
       }
     },
     "options": {
@@ -132,7 +132,7 @@
       "description": "yt-dlps eigene, für alles ohne Feld, etwa --proxy http://host:3128 oder --sleep-interval 5. Die, die Programme starten oder andere Dateien erreichen könnten, werden weggelassen."
     },
     "easy": {
-      "title": "YouTube schonen",
+      "title": "Anfragen an YouTube begrenzen",
       "description": "Macht zwischen den Videos einer Playlist oder eines Kanals und zwischen vielen Übertragungen 10 bis 20 Sekunden Pause, wie yt-dlp rät, damit YouTube Sie nicht abweist."
     }
   },
@@ -145,12 +145,12 @@
   "entryKinds": {
     "preset": {
       "title": "Vorlage",
-      "description": "Wie Videos heruntergeladen und gespeichert werden, in „Neu“ auf einmal zu wählen, neben Naqels eigenen: Musik, Läuft überall und Archiv.",
+      "description": "Wie Videos heruntergeladen und gespeichert werden, in „Neu“ auf einmal zu wählen, neben Naqels eigenen: Musik, Maximale Kompatibilität und Archiv.",
       "settings": {
         "quality": {
           "title": "Qualität",
           "choices": {
-            "setting": "Wie in den Einstellungen",
+            "setting": "Standard",
             "best": "Beste",
             "audio": "Nur Ton",
             "2160p": "Bis 2160p",
@@ -243,13 +243,13 @@
           "description": "In einem Ordner mit dem Namen des Videos, etwa die Lieder eines Albums, wo es Kapitel hat."
         },
         "beside": {
-          "title": "Daneben speichern",
-          "description": "Eigene Dateien neben der des Videos, wie Medienserver sie lesen.",
+          "title": "Als separate Dateien speichern",
+          "description": "Neben der Videodatei, wie Medienserver sie lesen.",
           "choices": {
             "thumbnail": "Vorschaubild",
             "subtitles": "Untertitel",
             "description": "Beschreibung",
-            "info": "Alles, was darüber bekannt ist (JSON)"
+            "info": "Metadaten (JSON)"
           }
         },
         "options": {
@@ -270,7 +270,7 @@
       "choices": {
         "none": "Keine",
         "music": "Musik",
-        "anywhere": "Läuft überall",
+        "anywhere": "Maximale Kompatibilität",
         "archive": "Archiv"
       }
     },
@@ -378,7 +378,7 @@
     "audioLanguage": {
       "title": "Sprache des Tons",
       "choices": {
-        "any": "Wie die Website es abspielt"
+        "any": "Standard"
       }
     },
     "split": {
@@ -386,13 +386,13 @@
       "description": "In einem Ordner mit dem Namen des Videos, etwa die Lieder eines Albums, wo es Kapitel hat."
     },
     "beside": {
-      "title": "Daneben speichern",
-      "description": "Eigene Dateien neben der des Videos, wie Medienserver sie lesen.",
+      "title": "Als separate Dateien speichern",
+      "description": "Neben der Videodatei, wie Medienserver sie lesen.",
       "choices": {
         "thumbnail": "Vorschaubild",
         "subtitles": "Untertitel",
         "description": "Beschreibung",
-        "info": "Alles, was darüber bekannt ist (JSON)"
+        "info": "Metadaten (JSON)"
       }
     },
     "options": {
@@ -459,7 +459,7 @@
     "notADomain": "{domain} ist keine Domain, wie etwa youtube.com",
     "updated": "yt-dlp {version} ist bereit",
     "noQuery": "Geben Sie ein, wonach gesucht werden soll",
-    "notAVideo": "Das ist kein Link zu einem Video",
+    "notAVideo": "Kein Video-Link",
     "noSuchButton": "Die Seite hat keine Schaltfläche {button}",
     "signInCanceled": "Die Anmeldung wurde abgebrochen",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
@@ -468,14 +468,14 @@
     "noPassword": "Geben Sie den Benutzernamen und das Passwort ein",
     "noBrowser": "Wählen Sie einen Browser",
     "notInBrowser": "{browser} hat keine Cookies für {site}. Melden Sie sich zuerst dort bei der Website an.",
-    "noCookies": "Das sind keine Cookies. Fügen Sie ein, was eine Erweiterung als cookies.txt oder JSON exportiert hat, oder den Cookie-Header einer Anfrage.",
+    "noCookies": "Ungültige Cookies. Fügen Sie ein, was eine Erweiterung als cookies.txt oder JSON exportiert hat, oder den Cookie-Header einer Anfrage.",
     "otherCookies": "Keines dieser Cookies ist für {site}",
     "oldCookies": "Diese Cookies für {site} sind abgelaufen. Melden Sie sich erneut bei der Website an und exportieren Sie sie neu.",
     "notALanguage": "{language} ist kein Code einer Sprache, wie etwa en",
     "notInAName": "Ein Dateiname kann {field} nicht enthalten",
     "notAPath": "{name} ist kein Name in dem Ordner, in dem gespeichert wird",
     "sameName": "Jedes Video hätte denselben Namen: Fügen Sie Titel, Nummer oder ID hinzu",
-    "noPreset": "Die Vorlage, mit der sie hinzugefügt wurde, gibt es nicht mehr",
+    "noPreset": "Die Vorlage existiert nicht mehr",
     "notATime": "{time} ist keine Zeit im Video, wie etwa 1:30",
     "notAPart": "Der Teil zum Herunterladen endet, bevor er beginnt",
     "optionsTaken": "yt-dlp nimmt diese Optionen an.",

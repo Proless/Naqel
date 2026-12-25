@@ -33,11 +33,11 @@
       "text": "Öffnen Sie die Seite von Real-Debrid, melden Sie sich dort an, falls nötig, und erlauben Sie den Code {code}. Diese Frage schließt sich dann von selbst.",
       "notYet": {
         "title": "Noch nicht erlaubt",
-        "text": "Real-Debrid hat Ihre Antwort noch nicht."
+        "text": "Real-Debrid hat den Code noch nicht bestätigt."
       },
       "actions": {
         "page": { "title": "Seite öffnen" },
-        "check": { "title": "Ich habe ihn erlaubt" }
+        "check": { "title": "Weiter" }
       }
     }
   },
@@ -56,14 +56,14 @@
     "gone": "Die Datei ist bei {host} nicht mehr verfügbar",
     "blocked": "Real-Debrid bietet diese Datei nicht an",
     "unsupported": "Real-Debrid unterstützt {host} nicht",
-    "tooBig": "Das ist größer, als Real-Debrid annimmt",
-    "notATorrent": "Das ist kein Torrent, den Real-Debrid lesen kann",
+    "tooBig": "Größer, als Real-Debrid erlaubt",
+    "notATorrent": "Real-Debrid kann diesen Torrent nicht lesen",
     "torrentActive": "Real-Debrid lädt diesen Torrent schon für Sie herunter",
     "torrentReading": "Real-Debrid ermittelt noch, was der Torrent enthält",
-    "torrentQueued": "Der Torrent wartet bei Real-Debrid, bis er an der Reihe ist",
+    "torrentQueued": "In der Warteschlange von Real-Debrid",
     "torrentDownloading": "Real-Debrid lädt den Torrent herunter: {progress} %",
     "torrentPreparing": "Real-Debrid bereitet die Dateien des Torrents vor",
-    "torrentDead": "Niemand teilt diesen Torrent mehr, daher kann Real-Debrid ihn nicht herunterladen",
+    "torrentDead": "Dieser Torrent hat keine Seeds, daher kann Real-Debrid ihn nicht herunterladen",
     "torrentVirus": "Real-Debrid hat im Torrent einen Virus gefunden",
     "magnetFailed": "Real-Debrid konnte nicht ermitteln, was der Magnet-Link enthält",
     "torrentFailed": "Real-Debrid konnte den Torrent nicht herunterladen",

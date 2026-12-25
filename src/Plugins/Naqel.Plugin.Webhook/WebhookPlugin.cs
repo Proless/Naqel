@@ -64,27 +64,27 @@ public sealed class WebhookPlugin : INaqelPlugin
             {
                 Description = "Sent as Authorization: Bearer and the token.",
                 Required = true,
-                ShownWhen = new SettingCondition(AuthenticationSetting, ["bearer"])
+                VisibleWhen = new SettingCondition(AuthenticationSetting, ["bearer"])
             },
             new SettingDefinition(UserSetting, "User name", SettingKind.Text)
             {
                 Required = true,
-                ShownWhen = new SettingCondition(AuthenticationSetting, ["basic"])
+                VisibleWhen = new SettingCondition(AuthenticationSetting, ["basic"])
             },
             new SettingDefinition(PasswordSetting, "Password", SettingKind.Secret)
             {
-                ShownWhen = new SettingCondition(AuthenticationSetting, ["basic"])
+                VisibleWhen = new SettingCondition(AuthenticationSetting, ["basic"])
             },
             new SettingDefinition(HeaderSetting, "Header name", SettingKind.Text)
             {
                 Description = "Such as X-Api-Key.",
                 Required = true,
-                ShownWhen = new SettingCondition(AuthenticationSetting, ["header"])
+                VisibleWhen = new SettingCondition(AuthenticationSetting, ["header"])
             },
             new SettingDefinition(HeaderValueSetting, "Header value", SettingKind.Secret)
             {
                 Required = true,
-                ShownWhen = new SettingCondition(AuthenticationSetting, ["header"])
+                VisibleWhen = new SettingCondition(AuthenticationSetting, ["header"])
             },
             .. TransferNotification.WhenSettings()
         ])

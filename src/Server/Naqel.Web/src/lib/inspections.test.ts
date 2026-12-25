@@ -4,10 +4,10 @@ import type { PluginView } from './views'
 import type { SettingDefinition } from './settings'
 
 const setting = (key: string, kind: SettingDefinition['kind'], more: Partial<SettingDefinition> = {}): SettingDefinition => ({
-  key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null, advanced: false, ...more,
+  key, title: key, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null, advanced: false, ...more,
 })
 const quality = (choices: string[], value: string | null = 'best') => setting('quality', 'Choice', { choices, default: value })
-const subtitles = setting('subtitles', 'Choice', { choices: ['de', 'en'], multiple: true, shownWhen: { key: 'quality', values: ['best'] } })
+const subtitles = setting('subtitles', 'Choice', { choices: ['de', 'en'], multiple: true, visibleWhen: { key: 'quality', values: ['best'] } })
 
 describe('a link that may be to a web page', () => {
   it("ends in no file's extension, or in a page's", () => {
@@ -30,14 +30,14 @@ describe("the form for a link's transfer", () => {
 
   it('leaves a choice without a default to the settings until one is chosen', () => {
     const drafts = inspectionDrafts([quality(['best', '720p'], null)], null)
-    expect(drafts[0]!.definition.choiceTitles[drafts[0]!.value]).toBe('As in the settings')
+    expect(drafts[0]!.definition.choiceTitles[drafts[0]!.value]).toBe('Default')
     expect(inspectionValues(drafts)).toEqual({})
     drafts[0]!.value = '720p'
     expect(inspectionValues(drafts)).toEqual({ quality: '720p' })
   })
 
   it('sends nothing for a field that was emptied, but not for one that starts empty', () => {
-    const chosen = (value: string | null) => ({ ...subtitles, default: value, shownWhen: null })
+    const chosen = (value: string | null) => ({ ...subtitles, default: value, visibleWhen: null })
     const drafts = inspectionDrafts([chosen('de,en')], null)
     expect(inspectionValues(drafts)).toEqual({ subtitles: 'de,en' })
     drafts[0]!.value = ''

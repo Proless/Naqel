@@ -193,7 +193,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (vorübergehend)",
       "nextTry": "Nächster Versuch: {time}",
-      "handOverProblem": "Konnte nicht mit einem anderen Resolver fortgesetzt werden",
+      "followUpProblem": "Konnte nicht mit einem anderen Resolver fortgesetzt werden",
       "direction": "Typ",
       "from": "Von",
       "to": "Nach",
@@ -225,7 +225,8 @@
       "resume": "Fortsetzen",
       "remove": "Entfernen",
       "overview": "Übersicht",
-      "views": "Was sie zeigt",
+      "sections": "Abschnitte",
+      "byRules": "Durch Regeln festgelegt",
       "viewStale": "Nicht aktuell: {reason}",
       "resolver": "Resolver",
       "retryWith": "Mit {resolver} erneut versuchen"
@@ -257,7 +258,7 @@
       "from": "Von",
       "chooseFrom": "Speicherort wählen",
       "picked": "Ausgewählt",
-      "leaveOut": "{name} weglassen",
+      "remove": "{name} entfernen",
       "to": "Nach",
       "chooseTo": "Speicherort oder Link wählen",
       "link": "Link",
@@ -284,19 +285,19 @@
       "chooseFiles": "Dateien wählen…",
       "automatic": "Automatisch",
       "automaticHelp": "Jeder Link geht an den ersten Resolver, der ihn annimmt, in der Reihenfolge aus den Einstellungen.",
-      "asSetting": "Wie in den Einstellungen",
+      "default": "Standard",
       "on": "Ein",
       "off": "Aus",
-      "inspecting": "Der Link wird geprüft …",
+      "analyzing": "Link wird analysiert …",
       "mayBePage": "Das sieht nach einer Webseite aus. So hinzugefügt, wird nur die Seite selbst gespeichert.",
       "lookWith": "Mit {resolver} nach Videos suchen",
-      "foundNothing": "{resolver} hat dort nichts gefunden: {reason}",
+      "noResults": "Keine Ergebnisse von {resolver}: {reason}",
       "pageItself": "Die Seite selbst herunterladen",
       "moreOptions": "Weitere Optionen",
       "fewerOptions": "Weniger Optionen",
       "chooseSome": "Wählen Sie für {link} mindestens eines unter {what}.",
-      "byRules": "Nach Ihren Regeln",
-      "byRulesHelp": "Jede geht dorthin, wo die erste passende Regel es vorgibt, sonst an den Standardspeicherort.",
+      "useRules": "Regeln verwenden",
+      "useRulesHelp": "Jede geht dorthin, wo die erste passende Regel es vorgibt, sonst an den Standardspeicherort.",
       "addAs": "Hinzufügen als",
       "asOne": "Eine Übertragung",
       "asEach": "Je eine Übertragung",
@@ -330,7 +331,7 @@
       "transfer": "Übertragung",
       "done": "Fortschritt",
       "shown": "{shown, number} von {of, number} angezeigt",
-      "savesTo": "Downloads werden gespeichert in"
+      "defaultLocation": "Standardspeicherort: {location}"
     },
     "remove": {
       "one": "{name} entfernen?",
@@ -356,7 +357,7 @@
     "Waiting": "Wartet",
     "Running": "Läuft",
     "Retrying": "Neuer Versuch",
-    "Done": "Fertig",
+    "Done": "Abgeschlossen",
     "Failed": "Fehlgeschlagen"
   },
   "errorKinds": {
@@ -423,12 +424,10 @@
       "saved": "{name} gespeichert"
     },
     "testing": {
-      "works": "{name} funktioniert",
-      "worksNew": "Der Ort funktioniert",
+      "works": "Verbindung erfolgreich",
       "written": "Naqel hat seinen Ordner aufgelistet, dort eine Datei geschrieben und sie wieder gelöscht.",
       "read": "Naqel hat seinen Ordner aufgelistet. In diese Art von Speicher wird beim Testen nicht geschrieben.",
-      "failed": "{name} funktioniert nicht",
-      "failedNew": "Der Ort funktioniert nicht"
+      "failed": "Verbindung fehlgeschlagen"
     },
     "browser": {
       "folder": "Ordner",
@@ -440,7 +439,7 @@
     },
     "folder": {
       "label": "Ordner",
-      "none": "Der Speicherort selbst",
+      "none": "Keiner",
       "choose": "Ordner auswählen",
       "title": "Ordner in {location} auswählen",
       "recent": "Zuletzt verwendet",
@@ -542,7 +541,7 @@
     },
     "pluginSettings": {
       "loading": "Einstellungen werden geladen",
-      "noneTitle": "Nichts einzustellen",
+      "noneTitle": "Keine Einstellungen",
       "noneDescription": "Dieses Plugin hat keine Einstellungen.",
       "hint": "Lassen Sie ein Feld leer, um den Standardwert zu verwenden.",
       "undo": "Änderungen verwerfen",
@@ -634,7 +633,7 @@
         "good": "Gut",
         "strong": "Stark"
       },
-      "notSame": "Die beiden Passwörter stimmen nicht überein.",
+      "mismatch": "Die Passwörter stimmen nicht überein.",
       "wrongCurrent": "Falsches Passwort.",
       "changed": "Passwort geändert",
       "changedDescription": "Andere Sitzungen werden abgemeldet. API-Schlüssel bleiben gültig.",
@@ -688,8 +687,8 @@
       "noDefault": "Keiner",
       "newLocation": "Neuer Speicherort…",
       "whenThere": "Wenn die Datei existiert",
-      "handOver": "Heruntergeladene Torrent-Dateien öffnen",
-      "handOverDescription": "Als Torrents im selben Speicherort starten.",
+      "followUps": "Heruntergeladene Torrent-Dateien öffnen",
+      "followUpsDescription": "Als Torrents im selben Speicherort starten.",
       "undo": "Änderungen verwerfen",
       "save": "Speichern",
       "saved": "Einstellungen gespeichert",
@@ -751,7 +750,7 @@
       "down": "Nach unten: {rule}",
       "editOne": "Bearbeiten: {rule}",
       "remove": "Entfernen: {rule}",
-      "gone": "Der Speicherort existiert nicht mehr",
+      "locationNotFound": "Speicherort nicht gefunden",
       "failed": "Die Regeln konnten nicht gespeichert werden",
       "types": {
         "Video": "Videos",
@@ -864,15 +863,15 @@
       "readFailed": "Der Ort konnte nicht gelesen werden: {reason}",
       "writeFailed": "Der Ort kann gelesen, aber nicht beschrieben werden: {reason}",
       "testTimedOut": "Der Ort hat nicht innerhalb von {seconds} Sekunden geantwortet",
-      "spaceFailed": "Der Ort konnte nicht gefragt werden, wie viel Platz er hat: {reason}",
+      "spaceFailed": "Der freie Speicherplatz konnte nicht abgerufen werden: {reason}",
       "cantMove": "Dateien am Speicherort {name} können nicht verschoben oder umbenannt werden",
       "cantDelete": "Dateien am Speicherort {name} können nicht gelöscht werden",
       "cantCreateFolders": "Am Speicherort {name} kann es keine leeren Ordner geben",
-      "nothingThere": "{path} gibt es am Speicherort {name} nicht",
-      "somethingThere": "Unter {path} gibt es schon etwas",
+      "pathNotFound": "{path} wurde am Speicherort {name} nicht gefunden",
+      "pathExists": "{path} ist bereits vorhanden",
       "intoItself": "{path} kann nicht in sich selbst verschoben werden",
       "notInTrash": "Es ist nicht mehr im Papierkorb",
-      "failed": "Am Speicherort ist das fehlgeschlagen: {reason}",
+      "failed": "Der Vorgang ist fehlgeschlagen: {reason}",
       "inUse": "{name} wird von {count, plural, one {einer Übertragung} other {# Übertragungen}} verwendet, die noch nicht abgeschlossen sind ({transfers}). Warten Sie, bis sie fertig sind, oder entfernen Sie sie, und versuchen Sie es dann erneut.",
       "shared": "{name} wird noch geteilt ({transfers}). Pausieren oder entfernen Sie zuerst die Übertragung und versuchen Sie es dann erneut."
     },
@@ -942,7 +941,7 @@
       "close": "{name} schließen"
     },
     "table": {
-      "empty": "Gerade gibt es nichts anzuzeigen.",
+      "empty": "Keine Daten",
       "unknown": "Unbekannt",
       "actions": "Aktionen",
       "rowAction": "{action}: {row}"

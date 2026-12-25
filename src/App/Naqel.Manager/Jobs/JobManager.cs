@@ -39,7 +39,7 @@ public sealed class JobManager : IAsyncDisposable
     // since
     private readonly StorageLocations _locations;
     private readonly bool _localFiles;
-    private volatile bool _handsOver;
+    private volatile bool _startFollowUps;
     private readonly IJobPlacement? _placement;
     // The jobs the rules place, read by their engines while the manager holds its lock
     private readonly ConcurrentDictionary<string, ManagedJob> _byRules = new(StringComparer.Ordinal);
@@ -58,8 +58,8 @@ public sealed class JobManager : IAsyncDisposable
     private volatile ITransferEngine[] _engines;
     private EngineHost? _engineHost;
     private Task? _reportLoop;
-    // Completed jobs whose finished files may continue with another engine, in the order they completed (HandOver)
-    private ObserverQueue? _handOver;
+    // Completed jobs whose finished files may continue with another engine, in the order they completed (FollowUpStarter)
+    private ObserverQueue? _followUps;
 
     /// <summary>
     /// A manager for the engines, observers, completion steps and store in <paramref name="options"/>.
@@ -70,7 +70,7 @@ public sealed class JobManager : IAsyncDisposable
         _locations = options.Locations;
         _localFiles = options.LocalFiles;
         _initialObservers = [.. options.Observers];
-        _handsOver = options.HandOver;
+        _startFollowUps = options.StartFollowUps;
         _placement = options.Placement;
         if (options.Engines.Count == 0)
         {
@@ -119,12 +119,12 @@ public sealed class JobManager : IAsyncDisposable
 
     /// <summary>
     /// Whether a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, continue
-    /// as that engine's jobs (<see cref="JobManagerOptions.HandOver"/>). Changes take effect for jobs that complete after.
+    /// as that engine's jobs (<see cref="JobManagerOptions.StartFollowUps"/>). Changes take effect for jobs that complete after.
     /// </summary>
-    public bool HandsOver
+    public bool StartFollowUps
     {
-        get => _handsOver;
-        set => _handsOver = value;
+        get => _startFollowUps;
+        set => _startFollowUps = value;
     }
 
     /// <summary>
@@ -184,7 +184,7 @@ public sealed class JobManager : IAsyncDisposable
             _observers.Add(new ObserverQueue(observer, OnObserverFailed, _shutdown.Token));
         }
         _initialObservers = null;
-        _handOver = new ObserverQueue(new HandOver(this), OnObserverFailed, _shutdown.Token);
+        _followUps = new ObserverQueue(new FollowUpStarter(this), OnObserverFailed, _shutdown.Token);
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -223,7 +223,7 @@ public sealed class JobManager : IAsyncDisposable
     /// <param name="limits">The job's own limits, if any</param>
     /// <param name="writeMode">What the job's writes do when a file is there already</param>
     /// <param name="resolver">The name of the resolver for it, one that takes <paramref name="reference"/> or can be
-    /// chosen for any link (<see cref="JobResolver.AnyLink"/>), or <c>null</c> for the first that takes it</param>
+    /// chosen for any link (<see cref="JobResolver.AcceptsAnyLink"/>), or <c>null</c> for the first that takes it</param>
     /// <param name="resolverSettings">The job's own settings (<see cref="JobResolver.JobSettings"/>) for each resolver
     /// it may go to, by the resolver's name; the job keeps those of the one it goes to</param>
     /// <param name="data">What to keep with the job from the start (<see cref="JobInfo.Data"/>), if anything</param>
@@ -680,9 +680,9 @@ public sealed class JobManager : IAsyncDisposable
         {
             await observer.StopAsync().ConfigureAwait(false);
         }
-        if (_handOver != null)
+        if (_followUps != null)
         {
-            await _handOver.StopAsync().ConfigureAwait(false);
+            await _followUps.StopAsync().ConfigureAwait(false);
         }
         foreach (var engine in _engines)
         {
@@ -957,9 +957,9 @@ public sealed class JobManager : IAsyncDisposable
             observer.Post(jobEvent);
         }
         // Whether a job's files continue is decided as it completes
-        if (jobEvent.Kind == JobEventKind.Completed && _handsOver)
+        if (jobEvent.Kind == JobEventKind.Completed && _startFollowUps)
         {
-            _handOver?.Post(jobEvent);
+            _followUps?.Post(jobEvent);
         }
     }
 

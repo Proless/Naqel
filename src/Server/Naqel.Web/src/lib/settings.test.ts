@@ -11,7 +11,7 @@ const definition = (kind: SettingDefinition['kind'], more: Partial<SettingDefini
   choiceTitles: {},
   choiceFacts: {},
   multiple: false,
-  shownWhen: null,
+  visibleWhen: null,
   required: false,
   multiline: false,
   group: null,
@@ -70,8 +70,8 @@ describe('a setting being edited', () => {
 
 describe('a setting that applies only while another has some values', () => {
   const authentication = draftOf(definition('Choice', { key: 'authentication', default: 'none', choices: ['none', 'bearer', 'basic'] }))
-  const token = draftOf(definition('Secret', { key: 'token', required: true, shownWhen: { key: 'authentication', values: ['bearer'] } }))
-  const user = draftOf(definition('Text', { key: 'user', shownWhen: { key: 'authentication', values: ['basic'] } }))
+  const token = draftOf(definition('Secret', { key: 'token', required: true, visibleWhen: { key: 'authentication', values: ['bearer'] } }))
+  const user = draftOf(definition('Text', { key: 'user', visibleWhen: { key: 'authentication', values: ['basic'] } }))
 
   it('is shown only then, with the other at its default until it is chosen', () => {
     const drafts = [authentication, { ...token, value: 't0ken' }, { ...user, value: 'naqel' }]

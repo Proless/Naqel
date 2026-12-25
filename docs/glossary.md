@@ -8,7 +8,7 @@ The words Naqel uses for what it shows, one for each thing, the same in every pl
 
 ## Never in the UI
 
-Words that mean nothing to someone using Naqel, or always mean one of the terms below. The English catalog never has them; `src/Server/Naqel.Web/src/locales/catalog.test.ts` reads this list and fails on any of them.
+Words and phrases that mean nothing to someone using Naqel, always mean one of the terms below, or are said the usual way instead: *Use rules*, *Default*, *Recent*, *Unknown*, *No results*, *already exists*. The English catalog never has them; `src/Server/Naqel.Web/src/locales/catalog.test.ts` reads this list and fails on any of them.
 
 <!-- never -->
 - job, jobs
@@ -25,6 +25,13 @@ Words that mean nothing to someone using Naqel, or always mean one of the terms 
 - question, questions
 - interaction, interactions
 - catalog
+- hand over, handed over
+- by your rules
+- as in the settings
+- used before
+- not known
+- found nothing
+- something at
 <!-- /never -->
 
 The *Avoid* column of each term is the same for that thing alone: *delete* is avoided for *remove* but is a term of its own, so it's checked by review, not the test.
@@ -80,7 +87,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 |---|---|---|---|---|---|---|
 | location | A named place transfers read from and save to: a folder, or a service's storage. | storage location, storage, drive | `LocationInfo`, `location://` | موقع | Speicherort | |
 | default location | Where downloads go when nothing says. | default destination, default folder | `DefaultDestination` | الموقع الافتراضي | Standardspeicherort | |
-| rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New*, *By your rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
+| rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New*, *Use rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
 | file type | What a file is, by its name: a video, music, a picture, a document, an archive, a program, or another. | kind, category, format | `FileType` | نوع الملف | Dateityp | *Type* alone is a transfer's. |
 | Files (of a location) | A location's page, with what's in it, to rename, move and delete. | file manager, browser, explorer | `LocationFilesView` | الملفات | Dateien | |
 | trash | Where what's deleted in a location waits, in the location, until it's restored or *deleted permanently*. | recycle bin, bin, wastebasket | `TrashedItem`, `.naqel-trash` | سلة المهملات | Papierkorb | |
@@ -114,14 +121,14 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | file host | A site that keeps files for others to download, such as 1fichier. | hoster, one-click host, provider | `Hosters` | موقع استضافة ملفات | Filehoster | German says *Filehoster*. |
 | remote traffic | What Real-Debrid calls downloads to a server or a VPN, which it counts apart. | server mode, proxy | `remote` | حركة البيانات عن بُعد | Remote-Traffic | As Real-Debrid calls it. |
 | Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
-| preset | How yt-dlp downloads and saves a video, chosen at once in *New*: Naqel's own, *Music*, *Plays everywhere* and *Archive*, or the user's. | profile, template, mode | `Preset` | إعداد مسبق (pl. إعدادات مسبقة) | Vorlage | |
+| preset | How yt-dlp downloads and saves a video, chosen at once in *New*: Naqel's own, *Music*, *Maximum compatibility* and *Archive*, or the user's. | profile, template, mode | `Preset` | إعداد مسبق (pl. إعدادات مسبقة) | Vorlage | |
 | extra options | yt-dlp's own options, typed as on its command line, for what has no field. Those that could do harm are *left out*. | flags, arguments, parameters | `ExtraOptions` | خيارات إضافية | Zusätzliche Optionen | |
 | More options | What *New* shows of a link's options only once asked for. | advanced | `SettingDefinition.Advanced` | خيارات أكثر | Weitere Optionen | |
 | cover | A video's thumbnail, put into its file, as players show it. | artwork, thumbnail | `cover` | الغلاف | Cover | A picture shown in the UI stays a thumbnail. |
 | chapters | The parts a video is made of, named, to jump between in a player. | sections, markers | `chapters` | الفصول | Kapitel | |
 | playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer or one for each video. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |
 | quality | Which of a video's formats is downloaded: the best, up to a height such as 1080p, or audio only. | resolution, format | `quality` | الجودة | Qualität | |
-| format | One of the files a site offers for a video, of its picture, its sound or both, which *Pick the formats* chooses between. | stream, codec | `videoFormat`, `audioFormat` | صيغة | Format | |
+| format | One of the files a site offers for a video, of its picture, its sound or both, which *Choose the formats* chooses between. | stream, codec | `videoFormat`, `audioFormat` | صيغة | Format | |
 | subtitles | A video's text in a language, put into its file. | captions, subs | `subtitles` | الترجمة | Untertitel | |
 | look at (a link) | What an engine does with a link in *New*, before its transfer is added, to show what's there and what it can download. | inspect, probe, query, scan | `InspectAsync`, `PluginView` | يفحص | prüfen | |
 | domain | A site's address without `https://` or a path, such as youtube.com; its subdomains go with it. *Excluded domains* are those a plugin leaves alone, *More domains* those it takes besides its own. | host, site, URL | `sites`, `excluded` | نطاق | Domain | |

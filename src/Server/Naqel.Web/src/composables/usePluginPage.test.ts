@@ -31,7 +31,7 @@ vi.mock('../api/client', () => {
               imageType: null,
               facts: [],
               blocks: [
-                { type: 'fields', fields: [{ key: 'query', title: 'Search for', kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null }] },
+                { type: 'fields', fields: [{ key: 'query', title: 'Search for', kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null }] },
                 { type: 'actions', actions: [{ key: 'search', title: 'Search', kind: 'Primary', url: null }] },
               ],
               refreshOn: [],

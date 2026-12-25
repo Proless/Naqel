@@ -116,7 +116,7 @@ public sealed record Preset(string Id, string Title)
         ["thumbnail"] = "Thumbnail",
         ["subtitles"] = "Subtitles",
         ["description"] = "Description",
-        ["info"] = "All that's known of it (JSON)"
+        ["info"] = "Metadata (JSON)"
     };
 
     /// <summary>
@@ -125,7 +125,7 @@ public sealed record Preset(string Id, string Title)
     public static IReadOnlyList<Preset> BuiltIn { get; } =
     [
         new(Music, "Music") { Quality = VideoQuality.Audio, AudioFile = "m4a", Cover = true, Details = true, Chapters = true, Name = "{title}" },
-        new("anywhere", "Plays everywhere") { Quality = VideoQuality.OfHeight(1080), Codec = "h264", StandardRange = true, Container = "mp4", Cover = true, Details = true, Chapters = true },
+        new("anywhere", "Maximum compatibility") { Quality = VideoQuality.OfHeight(1080), Codec = "h264", StandardRange = true, Container = "mp4", Cover = true, Details = true, Chapters = true },
         new("archive", "Archive") { Quality = VideoQuality.Best, Container = "mkv", Subtitles = [AllSubtitles], Cover = true, Details = true, Chapters = true }
     ];
 
@@ -215,7 +215,7 @@ public sealed record Preset(string Id, string Title)
     /// <summary>What the user sets a preset of their own up with.</summary>
     public static EntryKind Kind { get; } = new(KindName, "Preset", Definitions(Level.Preset))
     {
-        Description = "How videos are downloaded and saved, to choose at once in New, beside Naqel's own: Music, Plays everywhere and Archive."
+        Description = "How videos are downloaded and saved, to choose at once in New, beside Naqel's own: Music, Maximum compatibility and Archive."
     };
 
     /// <summary>The plugin's settings for what neither a preset nor a transfer says.</summary>
@@ -336,9 +336,9 @@ public sealed record Preset(string Id, string Title)
         var qualityTitles = VideoQuality.ChoiceTitles.Where(title => qualities.Contains(title.Key)).ToDictionary();
         if (isPreset)
         {
-            qualityTitles[AsSetting] = "As in the settings";
+            qualityTitles[AsSetting] = "Default";
         }
-        // As in the settings can be either
+        // The default can be either
         var video = isPreset ? new SettingCondition(QualityKey, [.. qualities.Where(quality => quality != VideoQuality.Audio)]) : null;
         var audio = isPreset ? new SettingCondition(QualityKey, [AsSetting, VideoQuality.Audio]) : null;
         var cut = level == Level.Plugin ? null : new SettingCondition(SegmentsKey, [MarkSegments, RemoveSegments]);
@@ -358,14 +358,14 @@ public sealed record Preset(string Id, string Title)
                 Default = AnyCodec,
                 Choices = Codecs,
                 ChoiceTitles = new Dictionary<string, string> { [AnyCodec] = "Any", ["h264"] = "H.264", ["h265"] = "H.265", ["vp9"] = "VP9", ["av01"] = "AV1" },
-                ShownWhen = video
+                VisibleWhen = video
             },
             new(ContainerKey, "Save as", SettingKind.Choice)
             {
                 Default = DownloadChoices.AnyContainer,
                 Choices = DownloadChoices.Containers,
                 ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.AnyContainer] = "As it comes" },
-                ShownWhen = video
+                VisibleWhen = video
             },
             new(AudioFileKey, "Save audio as", SettingKind.Choice)
             {
@@ -373,7 +373,7 @@ public sealed record Preset(string Id, string Title)
                 Default = DownloadChoices.OriginalAudio,
                 Choices = DownloadChoices.AudioFiles,
                 ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.OriginalAudio] = "As it comes" },
-                ShownWhen = audio
+                VisibleWhen = audio
             },
             new(AudioLanguageKey, "Audio language", SettingKind.Text)
             {
@@ -382,14 +382,14 @@ public sealed record Preset(string Id, string Title)
             new(SubtitlesKey, "Subtitles", SettingKind.Text)
             {
                 Description = "The codes of the languages to put into the file, such as en, de, or all.",
-                ShownWhen = video
+                VisibleWhen = video
             },
             new(NameKey, "File name", SettingKind.Text)
             {
                 Description = "Of {title}, {artist}, {channel}, {date}, {number} in the playlist, {site} and {id}; a / makes a folder.",
                 Default = VideoName.Default
             },
-            new(StandardRangeKey, "No HDR", SettingKind.Boolean) { Description = "For screens that don't show it well.", Default = "false", ShownWhen = video },
+            new(StandardRangeKey, "No HDR", SettingKind.Boolean) { Description = "For screens that don't show it well.", Default = "false", VisibleWhen = video },
             new(CoverKey, "Cover", SettingKind.Boolean) { Description = "Puts the thumbnail into the file. WebM can't hold one.", Default = on },
             new(DetailsKey, "Details", SettingKind.Boolean) { Description = "Puts the title, channel, date and description into the file.", Default = on },
             new(ChaptersKey, "Chapters", SettingKind.Boolean) { Description = "Puts them into the file, to jump between in the player.", Default = on },
@@ -408,11 +408,11 @@ public sealed record Preset(string Id, string Title)
                 ChoiceTitles = SegmentKinds,
                 Multiple = true,
                 Required = isPreset,
-                ShownWhen = cut
+                VisibleWhen = cut
             },
-            new(BesideKey, "Keep beside it", SettingKind.Choice)
+            new(BesideKey, "Save as separate files", SettingKind.Choice)
             {
-                Description = "Files of their own next to the video's, as media servers read them.",
+                Description = "Next to the video's file, as media servers read them.",
                 Choices = [.. BesideKinds.Keys],
                 ChoiceTitles = BesideKinds,
                 Multiple = true
@@ -432,7 +432,7 @@ public sealed record Preset(string Id, string Title)
         [
             .. settings.Where(setting => setting.Key is not (QualityKey or ContainerKey or AudioFileKey or SubtitlesKey))
                 .Select(setting => setting.Key == AudioLanguageKey
-                    ? new SettingDefinition(AudioLanguageKey, "Audio language", SettingKind.Choice) { ChoiceTitles = new Dictionary<string, string> { [AnyLanguage] = "As the site plays it" } }
+                    ? new SettingDefinition(AudioLanguageKey, "Audio language", SettingKind.Choice) { ChoiceTitles = new Dictionary<string, string> { [AnyLanguage] = "Default" } }
                     : setting with { Default = null, Advanced = true })
         ];
     }

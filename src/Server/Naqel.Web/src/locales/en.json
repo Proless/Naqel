@@ -193,7 +193,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (temporary)",
       "nextTry": "Next try: {time}",
-      "handOverProblem": "Couldn't continue with another resolver",
+      "followUpProblem": "Couldn't continue with another resolver",
       "direction": "Type",
       "from": "From",
       "to": "To",
@@ -225,7 +225,8 @@
       "resume": "Resume",
       "remove": "Remove",
       "overview": "Overview",
-      "views": "What it shows",
+      "sections": "Sections",
+      "byRules": "Set by rules",
       "viewStale": "Not up to date: {reason}",
       "resolver": "Resolver",
       "retryWith": "Retry with {resolver}"
@@ -257,7 +258,7 @@
       "from": "From",
       "chooseFrom": "Choose a location",
       "picked": "Selected",
-      "leaveOut": "Leave out {name}",
+      "remove": "Remove {name}",
       "to": "To",
       "chooseTo": "Choose a location or a link",
       "link": "Link",
@@ -284,19 +285,19 @@
       "chooseFiles": "Choose files…",
       "automatic": "Automatic",
       "automaticHelp": "Each link goes to the first resolver that takes it, in the order set in Settings.",
-      "asSetting": "As in the settings",
+      "default": "Default",
       "on": "On",
       "off": "Off",
-      "inspecting": "Looking at the link…",
+      "analyzing": "Analyzing the link…",
       "mayBePage": "This looks like a web page. Added as it is, only the page itself is saved.",
       "lookWith": "Look for videos with {resolver}",
-      "foundNothing": "{resolver} found nothing there: {reason}",
+      "noResults": "No results from {resolver}: {reason}",
       "pageItself": "Download the page itself",
       "moreOptions": "More options",
       "fewerOptions": "Fewer options",
       "chooseSome": "Choose at least one in {what} for {link}.",
-      "byRules": "By your rules",
-      "byRulesHelp": "Each goes where the first rule that fits says, or to the default location.",
+      "useRules": "Use rules",
+      "useRulesHelp": "Each goes where the first rule that fits says, or to the default location.",
       "addAs": "Add as",
       "asOne": "One transfer",
       "asEach": "One for each",
@@ -330,7 +331,7 @@
       "transfer": "Transfer",
       "done": "Progress",
       "shown": "Showing {shown, number} of {of, number}",
-      "savesTo": "Downloads save to"
+      "defaultLocation": "Default location: {location}"
     },
     "remove": {
       "one": "Remove {name}?",
@@ -356,7 +357,7 @@
     "Waiting": "Waiting",
     "Running": "Running",
     "Retrying": "Retrying",
-    "Done": "Done",
+    "Done": "Completed",
     "Failed": "Failed"
   },
   "errorKinds": {
@@ -423,12 +424,10 @@
       "saved": "{name} saved"
     },
     "testing": {
-      "works": "{name} works",
-      "worksNew": "The location works",
+      "works": "Connection successful",
       "written": "Naqel listed its folder, wrote a file there and deleted it again.",
       "read": "Naqel listed its folder. This kind of storage isn't written to when tested.",
-      "failed": "{name} doesn't work",
-      "failedNew": "The location doesn't work"
+      "failed": "Connection failed"
     },
     "browser": {
       "folder": "Folder",
@@ -440,10 +439,10 @@
     },
     "folder": {
       "label": "Folder",
-      "none": "The location itself",
+      "none": "None",
       "choose": "Choose a folder",
       "title": "Choose a folder in {location}",
-      "recent": "Used before",
+      "recent": "Recent",
       "new": "New folder",
       "newPlaceholder": "Name",
       "add": "Add folder",
@@ -542,7 +541,7 @@
     },
     "pluginSettings": {
       "loading": "Loading settings",
-      "noneTitle": "Nothing to set",
+      "noneTitle": "No settings",
       "noneDescription": "This plugin has no settings.",
       "hint": "Leave a field empty to use its default.",
       "undo": "Undo changes",
@@ -634,7 +633,7 @@
         "good": "Good",
         "strong": "Strong"
       },
-      "notSame": "The two passwords aren't the same.",
+      "mismatch": "The passwords don't match.",
       "wrongCurrent": "Incorrect password.",
       "changed": "Password changed",
       "changedDescription": "Other sessions will be signed out. API keys stay valid.",
@@ -688,8 +687,8 @@
       "noDefault": "None",
       "newLocation": "New location…",
       "whenThere": "If the file exists",
-      "handOver": "Open downloaded torrent files",
-      "handOverDescription": "Start them as torrents in the same location.",
+      "followUps": "Open downloaded torrent files",
+      "followUpsDescription": "Start them as torrents in the same location.",
       "undo": "Undo changes",
       "save": "Save",
       "saved": "Settings saved",
@@ -751,7 +750,7 @@
       "down": "Move down: {rule}",
       "editOne": "Edit: {rule}",
       "remove": "Remove: {rule}",
-      "gone": "Its location doesn't exist anymore",
+      "locationNotFound": "Location not found",
       "failed": "Couldn't save the rules",
       "types": {
         "Video": "Videos",
@@ -864,15 +863,15 @@
       "readFailed": "Couldn't read the location: {reason}",
       "writeFailed": "The location can be read, but not written: {reason}",
       "testTimedOut": "The location didn't answer within {seconds} seconds",
-      "spaceFailed": "Couldn't ask the location how much room it has: {reason}",
+      "spaceFailed": "Couldn't get the free space: {reason}",
       "cantMove": "Files in location {name} can't be moved or renamed",
       "cantDelete": "Files in location {name} can't be deleted",
       "cantCreateFolders": "Location {name} can't have empty folders",
-      "nothingThere": "There's no {path} in location {name}",
-      "somethingThere": "There's already something at {path}",
+      "pathNotFound": "{path} not found in location {name}",
+      "pathExists": "{path} already exists",
       "intoItself": "{path} can't be moved into itself",
       "notInTrash": "It isn't in the trash anymore",
-      "failed": "The location couldn't do it: {reason}",
+      "failed": "The operation failed: {reason}",
       "inUse": "{name} is used by {count, plural, one {a transfer} other {# transfers}} not yet completed ({transfers}). Wait until they finish, or remove them, then try again.",
       "shared": "{name} is still being seeded ({transfers}). Pause or remove the transfer first, then try again."
     },
@@ -930,7 +929,7 @@
       "keyNotFound": "API key {id} doesn't exist"
     },
     "resolvers": {
-      "tooManyLinks": "At most {most} links at once"
+      "tooManyLinks": "Maximum of {most} links at once"
     }
   },
   "views": {
@@ -942,8 +941,8 @@
       "close": "Close {name}"
     },
     "table": {
-      "empty": "Nothing to show now.",
-      "unknown": "Not known",
+      "empty": "No data",
+      "unknown": "Unknown",
       "actions": "Actions",
       "rowAction": "{action}: {row}"
     }

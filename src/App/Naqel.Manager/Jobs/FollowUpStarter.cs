@@ -3,14 +3,14 @@ using Naqel.Plugins;
 namespace Naqel.Manager;
 
 /// <summary>
-/// Continues a job's finished files that another resolver takes, such as a torrent file downloaded over HTTP, which
-/// BitTorrent takes: when a job completes, each finished file, as a link into the job's destination, is offered to the
-/// resolvers but the job's own and Naqel's, which would only copy it, and the first that takes it gets a new job into the
-/// same destination, unless the rules have another for it. Both jobs keep the other's id in their data. The manager hands it the jobs that complete while
-/// handing over is on, in order, apart from the jobs' own work, so continuing never fails or delays the job it continues;
-/// a file that couldn't be continued says why in the job's data.
+/// Starts the follow-ups of a completed job, for its finished files that another resolver can handle, such as a torrent
+/// file downloaded over HTTP, which BitTorrent can: when a job completes, each finished file, as a link into the job's destination, is offered to the
+/// resolvers but the job's own and Naqel's, which would only copy it, and the first that can handle it gets a new job into
+/// the same destination, unless the rules have another for it. Both jobs keep the other's id in their data. The manager
+/// gives it the jobs that complete while follow-ups are on, in order, apart from the jobs' own work, so a follow-up never
+/// fails or delays the job it follows; a file that couldn't be continued says why in the job's data.
 /// </summary>
-internal sealed class HandOver(JobManager manager) : IJobObserver
+internal sealed class FollowUpStarter(JobManager manager) : IJobObserver
 {
     public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
     {
@@ -25,7 +25,7 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
         foreach (var file in job.Progress.Files.Where(file => file.Done))
         {
             var reference = new Uri(job.Destination, Escaped(PathOf(file)));
-            var resolver = manager.Resolvers.TakersOf(reference, job.Destination).FirstOrDefault(resolver => resolver.Name != job.Resolver && resolver.Name != NaqelEngine.EngineName);
+            var resolver = manager.Resolvers.FindHandlers(reference, job.Destination).FirstOrDefault(resolver => resolver.Name != job.Resolver && resolver.Name != NaqelEngine.EngineName);
             if (resolver == null)
             {
                 continue;
@@ -50,7 +50,7 @@ internal sealed class HandOver(JobManager manager) : IJobObserver
         }
         if (problems.Count > 0)
         {
-            await manager.SetDataAsync(job.Id, JobData.HandOverProblem, string.Join('\n', problems), cancellationToken).ConfigureAwait(false);
+            await manager.SetDataAsync(job.Id, JobData.FollowUpProblem, string.Join('\n', problems), cancellationToken).ConfigureAwait(false);
         }
     }
 

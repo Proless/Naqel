@@ -50,7 +50,7 @@ function check(field?: 'repeated'): boolean {
     found.password = t('access.setPassword.enter')
   }
   if (repeated.value !== password.value) {
-    found.repeated = t('access.setPassword.notSame')
+    found.repeated = t('access.setPassword.mismatch')
   }
   errors.value = found
   return Object.keys(found).length === 0

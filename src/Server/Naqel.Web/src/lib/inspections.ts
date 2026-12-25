@@ -4,12 +4,12 @@ import type { NewTransfer } from './jobs'
 import { draftOf, isChanged, settingError, shownDrafts, valuesOf, type SettingDefinition, type SettingDraft } from './settings'
 import { chosenAgain, itemsBlocks, itemsValue, leavesOf, type ItemsBlock, type PluginView } from './views'
 
-// The choice of one that has no default: whatever the plugin's settings say
-const AS_SETTING = '__setting__'
+// The value of *Default* in a choice that has none of its own: whatever the plugin's settings say
+const SETTINGS_DEFAULT = '__setting__'
 
 /**
  * The fields for a link's transfer, from the settings its engine offers for it, in its plugin's words: each from its
- * default, a choice without one from As in the settings, or as chosen before where the engine looked again and that can
+ * default, a choice without one from *Default*, or as chosen before where the engine looked again and that can
  * still be chosen. A secret isn't one a transfer chooses, nor a choice with nothing to choose from.
  */
 export function inspectionDrafts(definitions: readonly SettingDefinition[], pluginId: string | null, before: readonly SettingDraft[] = []): SettingDraft[] {
@@ -19,7 +19,7 @@ export function inspectionDrafts(definitions: readonly SettingDefinition[], plug
       const translated = translateSetting(definition, pluginId, 'jobSettings')
       const draft =
         translated.kind === 'Choice' && translated.default == null && !translated.multiple
-          ? draftOf({ ...translated, default: AS_SETTING, choices: [AS_SETTING, ...translated.choices], choiceTitles: { ...translated.choiceTitles, [AS_SETTING]: t('transfers.adding.asSetting') } })
+          ? draftOf({ ...translated, default: SETTINGS_DEFAULT, choices: [SETTINGS_DEFAULT, ...translated.choices], choiceTitles: { ...translated.choiceTitles, [SETTINGS_DEFAULT]: t('transfers.adding.default') } })
           : draftOf(translated)
       const chosen = before.find((each) => each.definition.key === definition.key)
       const kept = chosen && isChanged(chosen) ? { ...draft, value: chosen.value } : draft
@@ -46,7 +46,7 @@ export function inspectionValues(drafts: readonly SettingDraft[], view?: PluginV
   const shown = shownDrafts(drafts)
   const untouched = new Set(shown.filter((draft) => draft.definition.advanced && !isChanged(draft)).map((draft) => draft.definition.key))
   const emptied = shown.filter((draft) => draft.value === '' && draft.definition.default).map((draft) => [draft.definition.key, ''] as const)
-  const fields = [...Object.entries(valuesOf([...drafts])).filter(([key, value]) => value !== AS_SETTING && !untouched.has(key)), ...emptied]
+  const fields = [...Object.entries(valuesOf([...drafts])).filter(([key, value]) => value !== SETTINGS_DEFAULT && !untouched.has(key)), ...emptied]
   const items = itemsBlocks(view).flatMap((block) => {
     const value = itemsValue(block, chosen[block.key] ?? [])
     return value === undefined ? [] : [[block.key, value] as const]

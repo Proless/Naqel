@@ -150,12 +150,12 @@ public sealed class VideoDescription
             {
                 Choices = containers,
                 Default = containers.Contains(preset.Container) ? preset.Container : DownloadChoices.AnyContainer,
-                ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
+                VisibleWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
             });
         }
         if (qualities.Contains(VideoQuality.Audio))
         {
-            form.Add(Of(YtDlpEngine.AudioFileSetting) with { Default = preset.AudioFile, ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, [VideoQuality.Audio]) });
+            form.Add(Of(YtDlpEngine.AudioFileSetting) with { Default = preset.AudioFile, VisibleWhen = new SettingCondition(YtDlpEngine.QualitySetting, [VideoQuality.Audio]) });
         }
         if (withPicture.Count > 0 && Subtitles() is { Count: > 0 } subtitles)
         {
@@ -164,7 +164,7 @@ public sealed class VideoDescription
                 Choices = [.. subtitles.Select(subtitle => subtitle.Language)],
                 Default = string.Join(',', subtitles.Select(subtitle => subtitle.Language).Where(language => !language.EndsWith(SubtitleOriginal, StringComparison.Ordinal) && preset.Wants(language))) is { Length: > 0 } wanted ? wanted : null,
                 ChoiceTitles = subtitles.ToDictionary(subtitle => subtitle.Language, subtitle => subtitle.Title, StringComparer.Ordinal),
-                ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
+                VisibleWhen = new SettingCondition(YtDlpEngine.QualitySetting, withPicture)
             });
         }
         if (IsUnknown && !preset.IsAudio)
@@ -212,7 +212,7 @@ public sealed class VideoDescription
             Default = formats[0].Id,
             ChoiceTitles = formats.ToDictionary(format => format.Id, format => format.Title, StringComparer.Ordinal),
             ChoiceFacts = formats.ToDictionary(format => format.Id, IReadOnlyList<EngineFact> (format) => FactsOf(format, format.Size), StringComparer.Ordinal),
-            ShownWhen = new SettingCondition(YtDlpEngine.QualitySetting, qualities)
+            VisibleWhen = new SettingCondition(YtDlpEngine.QualitySetting, qualities)
         };
     }
 
@@ -238,7 +238,7 @@ public sealed class VideoDescription
                 yield return setting with
                 {
                     Default = value,
-                    ShownWhen = setting.Key is Preset.CodecKey or Preset.StandardRangeKey ? picture : setting.ShownWhen
+                    VisibleWhen = setting.Key is Preset.CodecKey or Preset.StandardRangeKey ? picture : setting.VisibleWhen
                 };
             }
         }

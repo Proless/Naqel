@@ -69,10 +69,10 @@ export function resultOf(draft: SettingDraft): string | null {
 
 /**
  * Whether a setting applies, and so is shown, with what's typed in its set: always, unless it's shown only while another
- * has some values (`shownWhen`), such as a token while the authentication is a bearer token.
+ * has some values (`visibleWhen`), such as a token while the authentication is a bearer token.
  */
 export function isShown(draft: SettingDraft, drafts: readonly SettingDraft[]): boolean {
-  const condition = draft.definition.shownWhen
+  const condition = draft.definition.visibleWhen
   if (!condition) return true
   const other = drafts.find((each) => each.definition.key === condition.key)
   return other !== undefined && condition.values.includes(other.value)

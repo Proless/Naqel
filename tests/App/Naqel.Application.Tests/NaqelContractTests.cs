@@ -250,7 +250,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal("slow", (await naqel.Jobs.GetAsync(idle.Id, Token)).Settings["pace"]);
         Assert.Equal(("naqel", "idle-naqel.testplugin"), (direct.Resolver, idle.Resolver));
         var resolver = Assert.Single(await naqel.Resolvers.ListAsync(Token), resolver => resolver.Name == "idle-naqel.testplugin");
-        Assert.True(resolver.AnyLink);
+        Assert.True(resolver.AcceptsAnyLink);
         Assert.Equal([("pace", "Slowly"), ("parts", null)], resolver.JobSettings.Select(setting => (setting.Key, setting.ChoiceTitles.GetValueOrDefault("slow"))));
 
         // An engine that isn't there, one that doesn't take the link, and settings it doesn't have are refused
@@ -693,7 +693,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
         // Files another engine takes continue with it unless the user says otherwise
-        Assert.True((await naqel.Settings.GetAsync(Token)).HandOverToEngines);
+        Assert.True((await naqel.Settings.GetAsync(Token)).StartFollowUps);
         // The UI's look is the same wherever it's shown: the Kufic ledger as the system is, until it's chosen
         var defaults = await naqel.Settings.GetAsync(Token);
         Assert.Equal(("kufic", ColorScheme.System, (string?)null), (defaults.Design, defaults.Scheme, defaults.Language));
@@ -706,7 +706,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
             MaxBytesPerSecond = 1_000_000,
             DefaultDestination = ToDownloads,
             PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
-            HandOverToEngines = false,
+            StartFollowUps = false,
             WriteMode = WriteMode.Overwrite,
             Design = "plain",
             Scheme = ColorScheme.Dark,
@@ -1090,7 +1090,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         naqel = await StartAsync();
         Assert.Equal("films/new", (await naqel.Locations.RestoreAsync("downloads", folder.Id, Token)).Path);
         WriteFile("downloads/films/new/film.mkv", "another");
-        Assert.Equal("locations.somethingThere", await KeyOfAsync(() => naqel.Locations.RestoreAsync("downloads", film.Id, Token)));
+        Assert.Equal("locations.pathExists", await KeyOfAsync(() => naqel.Locations.RestoreAsync("downloads", film.Id, Token)));
         File.Delete(Path.Combine(Downloads, "films", "new", "film.mkv"));
         await naqel.Locations.RestoreAsync("downloads", film.Id, Token);
         Assert.Equal(["films/new/film.mkv", "films/new/notes.txt"], await NamesAsync(naqel, "downloads", "films/new"));
@@ -1118,10 +1118,10 @@ public abstract class NaqelContractTests : IAsyncLifetime
         WriteFile("downloads/a.txt", "a");
         WriteFile("downloads/folder/b.txt", "b");
 
-        Assert.Equal("locations.somethingThere", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("a.txt", "folder"), Token)));
+        Assert.Equal("locations.pathExists", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("a.txt", "folder"), Token)));
         Assert.Equal("locations.intoItself", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("folder", "folder/deeper"), Token)));
-        Assert.Equal("locations.nothingThere", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", "gone.txt", Token)));
-        Assert.Equal("locations.somethingThere", await KeyOfAsync(() => naqel.Locations.CreateFolderAsync("downloads", "folder", Token)));
+        Assert.Equal("locations.pathNotFound", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", "gone.txt", Token)));
+        Assert.Equal("locations.pathExists", await KeyOfAsync(() => naqel.Locations.CreateFolderAsync("downloads", "folder", Token)));
         foreach (var path in new[] { "", "/", "../out", "folder/../../out" })
         {
             Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", path, Token)));
@@ -1787,9 +1787,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
         InstallTestPlugin();
         var naqel = await StartAsync(localFiles: false);
         await FolderAsync(naqel, "downloads", Downloads);
-        string[] Kept() => Directory.GetFiles(Path.Combine(Data, "kept-files"), "*", SearchOption.AllDirectories);
+        string[] Kept() => Directory.GetFiles(Path.Combine(Data, "stored-files"), "*", SearchOption.AllDirectories);
 
-        var kept = await naqel.Jobs.KeepFileAsync("my torrent #1.torrent", new MemoryStream("seven"u8.ToArray()), Token);
+        var kept = await naqel.Jobs.StoreFileAsync("my torrent #1.torrent", new MemoryStream("seven"u8.ToArray()), Token);
         Assert.Equal("my torrent #1.torrent", Path.GetFileName(Assert.Single(Kept())));
         var job = await naqel.Jobs.AddAsync(new AddJobRequest(kept.Link) { Destination = ToDownloads, Resolver = "courier" }, Token);
         await CompletedAsync(naqel, job.Id);
@@ -1811,7 +1811,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         async Task<(NaqelErrorCode, string?)> RefusedAsync(string name, int length)
         {
-            var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.KeepFileAsync(name, new MemoryStream(new byte[length]), Token));
+            var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Jobs.StoreFileAsync(name, new MemoryStream(new byte[length]), Token));
             return (refused.Code, refused.Key);
         }
     }
@@ -2050,7 +2050,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         var kind = Assert.Single(Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == Plugin).EntryKinds);
         Assert.Equal(("greeter", "Greeter", "words, style, signature"), (kind.Kind, kind.Title, string.Join(", ", kind.Settings.Select(setting => setting.Key))));
-        Assert.Equal(("Signed", "style", "signed"), (kind.Settings[1].ChoiceTitles["signed"], kind.Settings[2].ShownWhen!.Key, Assert.Single(kind.Settings[2].ShownWhen!.Values)));
+        Assert.Equal(("Signed", "style", "signed"), (kind.Settings[1].ChoiceTitles["signed"], kind.Settings[2].VisibleWhen!.Key, Assert.Single(kind.Settings[2].VisibleWhen!.Values)));
         Assert.Empty(await naqel.Plugins.ListEntriesAsync(Plugin, Token));
 
         // Plain, a signature doesn't apply and isn't kept; signed, it's needed, kept encrypted and never shown

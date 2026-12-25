@@ -98,7 +98,7 @@ public interface IPluginOperations
 
     /// <summary>
     /// Adds an entry to one of a loaded plugin's lists, such as a webhook. A setting not given has its default; one
-    /// that doesn't apply (<see cref="SettingDefinition.ShownWhen"/>) isn't kept.
+    /// that doesn't apply (<see cref="SettingDefinition.VisibleWhen"/>) isn't kept.
     /// </summary>
     /// <exception cref="NaqelException">The plugin isn't loaded (<see cref="NaqelErrorCode.NotFound"/>); it has no
     /// such kind of entry, the name is empty, a setting is unknown, missing or not valid for it

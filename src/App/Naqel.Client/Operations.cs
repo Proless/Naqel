@@ -21,11 +21,11 @@ internal sealed class JobOperations(ServerApi api) : IJobOperations
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) =>
         api.SendAsync<InspectedLink>(HttpMethod.Post, "jobs/inspect", request, cancellationToken);
 
-    public Task<KeptFile> KeepFileAsync(string name, Stream content, CancellationToken cancellationToken = default)
+    public Task<StoredFile> StoreFileAsync(string name, Stream content, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(content);
-        return api.SendAsync<KeptFile>(HttpMethod.Post, $"jobs/files?name={Value(name)}", content, cancellationToken);
+        return api.SendAsync<StoredFile>(HttpMethod.Post, $"jobs/files?name={Value(name)}", content, cancellationToken);
     }
 
     public Task SetResolverAsync(string jobId, string resolver, CancellationToken cancellationToken = default) =>

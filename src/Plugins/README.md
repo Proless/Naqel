@@ -32,8 +32,8 @@ In *New*, yt-dlp looks at each link it takes as it's typed, and shows what it fo
 | Field | What it offers |
 |---|---|
 | Preset | How to download and save it, all at once: Naqel's own or one of yours ([presets](#presets)). The other fields start from it, and what you change wins |
-| Quality | *Best*, each height the video has, with its size and a high frame rate, *Audio only*, and *Pick the formats*. It starts from the plugin's setting, or the nearest the video has |
-| Video format, Audio format | Every format yt-dlp lists, for *Pick the formats*; the audio's for *Audio only* too |
+| Quality | *Best*, each height the video has, with its size and a high frame rate, *Audio only*, and *Choose the formats*. It starts from the plugin's setting, or the nearest the video has |
+| Video format, Audio format | Every format yt-dlp lists, for *Choose the formats*; the audio's for *Audio only* too |
 | Save as | As it comes, MP4, MKV, or WebM where the video has formats that fit in one; for *Audio only*, as it comes, M4A, MP3 or Opus |
 | Subtitles | The languages the video has, any number of them, put into its file |
 | Audio language | Where the video has its sound in several, such as dubbed ones on YouTube |
@@ -66,7 +66,7 @@ What can be said of how a video is downloaded and saved is the same in three pla
 | Cover, Details, Chapters | Puts the thumbnail, the title, channel, date and description, and the chapters into the file |
 | A file for each chapter | Instead of one, in a folder of the video's name, such as an album's songs, where the video has chapters |
 | Sponsors and more, Which parts | On YouTube, cuts out sponsors, reminders to subscribe, intros and the like, or marks them as chapters, as viewers reported them to [SponsorBlock](https://sponsor.ajay.app), which yt-dlp then asks, naming the video only in part |
-| Keep beside it | Files of their own next to the video's, as media servers read them: its thumbnail, subtitles (those named, or all), description, or all that's known of it as JSON |
+| Save as separate files | Files of their own next to the video's, as media servers read them: its thumbnail, subtitles (those named, or all), description, or its metadata as JSON |
 | Extra options | yt-dlp's own, for everything else, as on its command line, over as many lines as you like |
 
 **Extra options** are any of [yt-dlp's](https://github.com/yt-dlp/yt-dlp#usage-and-options) that say how to reach a site, what to choose or what becomes of the file, such as:
@@ -87,7 +87,7 @@ A preset says all of them at once. Naqel has three:
 | Preset | What it does |
 |---|---|
 | Music | The sound alone, as M4A, which needs no converting on YouTube, with its cover, artist and chapters, named by its title |
-| Plays everywhere | Up to 1080p in MP4, as H.264 and AAC and without HDR, where the video has it so, as every TV and phone plays |
+| Maximum compatibility | Up to 1080p in MP4, as H.264 and AAC and without HDR, where the video has it so, as every TV and phone plays |
 | Archive | The best there is in MKV, with the cover, the details, the chapters and all subtitles |
 
 Add your own under *Preset* in the plugin's settings. With *For every transfer*, one is used for each transfer that chooses no other, also one added without *New*.
@@ -109,7 +109,7 @@ What hasn't begun yet is left out by itself. Each goes into a folder of the play
 
 **One transfer, or one for each:** under *Add as* on the card, a playlist or a channel is one transfer, or one for each video chosen, to pause, retry and remove by itself, with the same options and into the same folder. *One for each* adds only the videos listed, the first 100, and they have no `{number}`, as a video alone isn't at a place in a list.
 
-**Going easy on YouTube:** with a playlist or a channel, and from the sixth transfer within ten minutes, yt-dlp pauses 10 to 20 seconds before each video and a little between its requests, its own advice so YouTube doesn't turn you away. *Go easy on YouTube* in the settings switches that off. Naqel's limit of transfers per site, in *Settings* › *Transfers*, counts all of YouTube's addresses as one.
+**Limiting requests to YouTube:** with a playlist or a channel, and from the sixth transfer within ten minutes, yt-dlp pauses 10 to 20 seconds before each video and a little between its requests, its own advice so YouTube doesn't turn you away. *Limit requests to YouTube* in the settings switches that off. Naqel's limit of transfers per site, in *Settings* › *Transfers*, counts all of YouTube's addresses as one.
 
 Links to YouTube Music start with the preset *Music*, unless one of yours is for every transfer.
 

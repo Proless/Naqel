@@ -19,7 +19,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     /// <summary>
     /// Adds a job a plugin adds itself, as the user's are, with what's wrong in the plugin contracts' terms.
     /// </summary>
-    internal async Task<JobInfo> AddForPluginAsync(string pluginId, JobToAdd job, CancellationToken cancellationToken)
+    internal async Task<JobInfo> AddForPluginAsync(string pluginId, NewJob job, CancellationToken cancellationToken)
     {
         try
         {
@@ -209,6 +209,6 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         return app.Manager.SetResolverAsync(jobId, resolver, cancellationToken);
     });
 
-    public Task<KeptFile> KeepFileAsync(string name, Stream content, CancellationToken cancellationToken = default) =>
-        Errors.Guard(() => app.KeptFiles.KeepAsync(name, content, cancellationToken));
+    public Task<StoredFile> StoreFileAsync(string name, Stream content, CancellationToken cancellationToken = default) =>
+        Errors.Guard(() => app.StoredFiles.StoreAsync(name, content, cancellationToken));
 }

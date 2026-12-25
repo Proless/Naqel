@@ -10,7 +10,7 @@ public static class SettingValues
 {
     /// <summary>
     /// <paramref name="values"/> for <paramref name="definitions"/>, with their defaults for those not given, and none for
-    /// a setting that doesn't apply (<see cref="SettingDefinition.ShownWhen"/>); values no definition names are left out.
+    /// a setting that doesn't apply (<see cref="SettingDefinition.VisibleWhen"/>); values no definition names are left out.
     /// </summary>
     public static Dictionary<string, string> Resolve(IReadOnlyList<SettingDefinition> definitions, IReadOnlyDictionary<string, string> values)
     {
@@ -57,7 +57,7 @@ public static class SettingValues
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(values);
-        return definition.ShownWhen is not { } condition
+        return definition.VisibleWhen is not { } condition
             || (values.TryGetValue(condition.Key, out var value) && condition.Values.Contains(value, StringComparer.Ordinal));
     }
 }

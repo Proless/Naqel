@@ -74,7 +74,7 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await page.goto('/transfers?add=location%3A%2F%2Fe2e-in%2Fhello.bin')
   const adding = page.getByRole('dialog', { name: 'New transfer' })
   const saveTo = adding.getByRole('combobox', { name: 'Save to' })
-  await expect(saveTo).toContainText('By your rules')
+  await expect(saveTo).toContainText('Use rules')
   await expect(adding.getByRole('textbox', { name: 'Folder' })).toHaveCount(0)
   await expect(adding.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
   await adding.getByRole('button', { name: 'work', exact: true }).click()
@@ -87,7 +87,7 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await expect(row(page, placed.id).getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(row(page, placed.id)).toContainText('location://e2e-out/sorted/work/Programs/')
   await row(page, placed.id).getByRole('button', { name: 'hello.bin', exact: true }).click()
-  await expect(page.getByTestId('details')).toContainText('By your rules')
+  await expect(page.getByTestId('details')).toContainText('Set by rules')
   await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: /^New\b/ }).click()
@@ -109,7 +109,7 @@ test('rules are moved, turned off, edited and removed, and one whose location is
 
   await page.goto('/settings/transfers')
   const items = page.getByTestId('rules').getByRole('listitem')
-  await expect(items.nth(1)).toContainText("Its location doesn't exist anymore")
+  await expect(items.nth(1)).toContainText("Location not found")
   await expect(items.nth(1)).toContainText('Every transfer')
   await items.nth(1).getByRole('button', { name: 'Move up: Every transfer' }).click()
   await expect(items.nth(0)).toContainText('e2e-gone/two')

@@ -137,7 +137,7 @@ public sealed class YtDlpEngine : ITransferEngine
     public string Title => "yt-dlp";
 
     /// <inheritdoc />
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AnyLink = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AcceptsAnyLink = true };
 
     /// <inheritdoc />
     /// <remarks>
@@ -223,7 +223,7 @@ public sealed class YtDlpEngine : ITransferEngine
         var chosen = settings.GetValueOrDefault(PresetSetting) switch
         {
             Preset.None => null,
-            { Length: > 0 } id => Presets.FirstOrDefault(preset => preset.Id == id) ?? throw new RefusedChoiceException("noPreset", "The preset it was added with is gone"),
+            { Length: > 0 } id => Presets.FirstOrDefault(preset => preset.Id == id) ?? throw new RefusedChoiceException("noPreset", "The preset no longer exists"),
             // A link to YouTube Music is to a song
             _ => Presets.FirstOrDefault(preset => preset.IsDefault) ?? (YouTube.IsMusic(reference) ? Preset.BuiltIn.Single(preset => preset.Id == Preset.Music) : null)
         };

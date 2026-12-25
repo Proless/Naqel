@@ -30,5 +30,5 @@ public sealed record TransferResolver(string Name, string Title)
     /// Whether a link it takes may go to it while the user chose no resolver, when it's its turn, or <c>null</c> for always:
     /// not while its account is missing, say. Asked as often as <see cref="ISourceResolver.CanResolve"/>, and as quick.
     /// </summary>
-    public Func<Uri, bool>? TakesByItself { get; init; }
+    public Func<Uri, bool>? HandlesAutomatically { get; init; }
 }

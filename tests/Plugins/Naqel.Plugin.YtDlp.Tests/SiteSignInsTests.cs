@@ -126,7 +126,7 @@ public sealed class SiteSignInsTests : IAsyncLifetime
     [Theory]
     [InlineData("nowhere", "cookies", "a=b", "nowhere isn't a domain, such as youtube.com")]
     [InlineData("not*a*domain.com", "cookies", "a=b", "not*a*domain.com isn't a domain, such as youtube.com")]
-    [InlineData("vimeo.com", "cookies", "my password", "Those aren't cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request.")]
+    [InlineData("vimeo.com", "cookies", "my password", "Invalid cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request.")]
     [InlineData("vimeo.com", "cookies", YouTubeCookies, "None of these cookies are for vimeo.com")]
     [InlineData("vimeo.com", "cookies", ".vimeo.com\tTRUE\t/\tTRUE\t1700000000\tvimeo\told", "These cookies for vimeo.com have expired. Sign in to the site again, and export them anew.")]
     [InlineData("youtube.com", "password", "secret", "yt-dlp can't sign in to youtube.com with a password. Use its cookies instead.")]
@@ -186,7 +186,7 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         Assert.Equal(("browser", "firefox"), (Field(asked, "method").Default, Field(asked, "browser").Default));
         // Each field only for its way of signing in
         Assert.Equal(["browser:browser", "cookies:cookies", "user:password", "password:password"],
-            asked.Request.View.Blocks.OfType<FieldsBlock>().Single().Fields.Where(field => field.ShownWhen != null).Select(field => $"{field.Key}:{Assert.Single(field.ShownWhen!.Values)}"));
+            asked.Request.View.Blocks.OfType<FieldsBlock>().Single().Fields.Where(field => field.VisibleWhen != null).Select(field => $"{field.Key}:{Assert.Single(field.VisibleWhen!.Values)}"));
         Directory.Delete(Path.Combine(_temp, "firefox"));
 
         _manager.Prompts.Respond(asked.Id, new PromptResponse("signIn") { Values = new Dictionary<string, string> { ["site"] = "", ["method"] = "cookies" } });

@@ -20,14 +20,14 @@ public interface IJobs
     /// <exception cref="ArgumentException">Its destination isn't one Naqel saves to, there's no default one, or a setting
     /// can't have its value</exception>
     /// <exception cref="InvalidOperationException">Naqel is still starting, as while the plugin registers</exception>
-    Task<JobInfo> AddAsync(JobToAdd job, CancellationToken cancellationToken);
+    Task<JobInfo> AddAsync(NewJob job, CancellationToken cancellationToken);
 }
 
 /// <summary>
 /// A job for a plugin to add (<see cref="IJobs.AddAsync"/>); what it doesn't say is as the user's settings say.
 /// </summary>
 /// <param name="Reference">What to transfer, such as a link</param>
-public sealed record JobToAdd(Uri Reference)
+public sealed record NewJob(Uri Reference)
 {
     /// <summary>Where to put it, such as <c>location://downloads/</c>, or <c>null</c> for where the user's rules
     /// say, or else the default location.</summary>

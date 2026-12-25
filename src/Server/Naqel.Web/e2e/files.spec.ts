@@ -49,7 +49,7 @@ test('files and folders are made, renamed, moved and deleted, and restored from 
   await expect(naming).toContainText("A name can't contain / or \\.")
   await naming.getByLabel('Name').fill('new')
   await naming.getByRole('button', { name: 'Create folder' }).click()
-  await expect(naming).toContainText("There's already something at new")
+  await expect(naming).toContainText("new already exists")
   await naming.getByLabel('Name').fill('sorted')
   await naming.getByLabel('Name').press('Enter')
   await expect(naming).toHaveCount(0)

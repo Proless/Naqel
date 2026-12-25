@@ -36,7 +36,7 @@ public sealed record ResolverInfo(string Name, string Title, string Engine)
     /// Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the
     /// job fails when it can't.
     /// </summary>
-    public bool AnyLink { get; init; }
+    public bool AcceptsAnyLink { get; init; }
 
     /// <summary>
     /// The settings a job of it can have of its own, such as a video's quality, chosen when it's added
@@ -60,6 +60,6 @@ public sealed record FindResolversRequest(IReadOnlyList<Uri> Links)
 /// The resolvers of one link.
 /// </summary>
 /// <param name="Names">The names of those that take it when they're chosen, in order; not of those that can be chosen for any
-/// link (<see cref="ResolverInfo.AnyLink"/>) without knowing this one</param>
+/// link (<see cref="ResolverInfo.AcceptsAnyLink"/>) without knowing this one</param>
 /// <param name="Automatic">The name of the one a job for it goes to while none is chosen, or <c>null</c> when none takes it</param>
 public sealed record LinkResolvers(IReadOnlyList<string> Names, string? Automatic);

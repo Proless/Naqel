@@ -169,7 +169,7 @@ async function copy(): Promise<void> {
           size="sm"
           variant="link"
           :ui="{ trigger: 'px-2 sm:px-3', label: 'font-medium' }"
-          :aria-label="t('transfers.details.views')"
+          :aria-label="t('transfers.details.sections')"
           data-testid="details-tabs"
         />
         <section v-if="shownGroup" class="details__section" :data-group="shownGroup.key">
@@ -219,12 +219,12 @@ async function copy(): Promise<void> {
               </AppButton>
             </div>
             <UAlert
-              v-if="job.data.handOverProblem"
+              v-if="job.data.followUpProblem"
               color="warning"
               variant="subtle"
               icon="i-lucide-triangle-alert"
-              :title="t('transfers.details.handOverProblem')"
-              :description="job.data.handOverProblem"
+              :title="t('transfers.details.followUpProblem')"
+              :description="job.data.followUpProblem"
               data-testid="hand-over-problem"
             />
           </section>
@@ -239,7 +239,7 @@ async function copy(): Promise<void> {
             </div>
             <div class="details__fact details__fact--wide">
               <dt>{{ t('transfers.details.to') }}</dt>
-              <dd><bdi class="numeric">{{ job.destination }}</bdi><span v-if="job.data.byRules" class="details__by-rules"> · {{ t('transfers.adding.byRules') }}</span></dd>
+              <dd><bdi class="numeric">{{ job.destination }}</bdi><span v-if="job.data.byRules" class="details__by-rules"> · {{ t('transfers.details.byRules') }}</span></dd>
             </div>
             <div class="details__fact">
               <dt>{{ t('transfers.details.direction') }}</dt>

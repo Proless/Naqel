@@ -105,9 +105,9 @@ public sealed class SearchPageTests : IAsyncDisposable
     [Theory]
     [InlineData(SearchPage.SearchAction, "", null, "noQuery", "Type what to search for")]
     [InlineData(SearchPage.SearchAction, "   ", null, "noQuery", "Type what to search for")]
-    [InlineData(SearchPage.DownloadAction, "", null, "notAVideo", "That isn't a video's link")]
-    [InlineData(SearchPage.DownloadAction, "", "file:///etc/passwd", "notAVideo", "That isn't a video's link")]
-    [InlineData(SearchPage.DownloadAction, "", "not a link", "notAVideo", "That isn't a video's link")]
+    [InlineData(SearchPage.DownloadAction, "", null, "notAVideo", "Not a video link")]
+    [InlineData(SearchPage.DownloadAction, "", "file:///etc/passwd", "notAVideo", "Not a video link")]
+    [InlineData(SearchPage.DownloadAction, "", "not a link", "notAVideo", "Not a video link")]
     [InlineData("upload", "cats", null, "noSuchButton", "The page has no button upload")]
     public async Task What_it_cant_do_is_refused_in_Naqels_language_without_running_yt_dlp(string action, string query, string? row, string key, string english)
     {

@@ -33,11 +33,11 @@
       "text": "افتح صفحة Real-Debrid، وسجّل الدخول فيها إن طُلب ذلك، واسمح بالرمز {code}. يُغلق هذا السؤال بعدها من تلقاء نفسه.",
       "notYet": {
         "title": "لم يُسمح به بعد",
-        "text": "لم تصل إجابتك إلى Real-Debrid بعد."
+        "text": "لم يؤكّد Real-Debrid الرمز بعد."
       },
       "actions": {
         "page": { "title": "فتح الصفحة" },
-        "check": { "title": "سمحتُ به" }
+        "check": { "title": "متابعة" }
       }
     }
   },
@@ -56,14 +56,14 @@
     "gone": "لم يعد الملف متاحًا على {host}",
     "blocked": "لا يوفّر Real-Debrid هذا الملف",
     "unsupported": "لا يدعم Real-Debrid الموقع {host}",
-    "tooBig": "هذا أكبر مما يقبله Real-Debrid",
-    "notATorrent": "هذا ليس تورنتًا يستطيع Real-Debrid قراءته",
+    "tooBig": "أكبر مما يسمح به Real-Debrid",
+    "notATorrent": "لا يستطيع Real-Debrid قراءة هذا التورنت",
     "torrentActive": "ينزّل Real-Debrid هذا التورنت لك بالفعل",
     "torrentReading": "ما زال Real-Debrid يتبيّن محتوى التورنت",
-    "torrentQueued": "ينتظر التورنت دوره لدى Real-Debrid",
+    "torrentQueued": "في قائمة الانتظار لدى Real-Debrid",
     "torrentDownloading": "ينزّل Real-Debrid التورنت: {progress}%",
     "torrentPreparing": "يحضّر Real-Debrid ملفات التورنت",
-    "torrentDead": "لم يعد أحد يشارك هذا التورنت، لذا لا يستطيع Real-Debrid تنزيله",
+    "torrentDead": "لا توجد بذور لهذا التورنت، لذا لا يستطيع Real-Debrid تنزيله",
     "torrentVirus": "عثر Real-Debrid على فيروس في التورنت",
     "magnetFailed": "لم يستطع Real-Debrid معرفة محتوى الرابط المغناطيسي",
     "torrentFailed": "لم يستطع Real-Debrid تنزيل التورنت",

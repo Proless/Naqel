@@ -77,7 +77,7 @@ public sealed class ContractJsonTests
                         Choices = ["none", "bearer"],
                         ChoiceTitles = new Dictionary<string, string> { ["bearer"] = "Bearer token" }
                     },
-                    new SettingDefinition("token", "Token", SettingKind.Secret) { Required = true, ShownWhen = new SettingCondition("authentication", ["bearer"]) }
+                    new SettingDefinition("token", "Token", SettingKind.Secret) { Required = true, VisibleWhen = new SettingCondition("authentication", ["bearer"]) }
                 ]) { Description = "Gets the transfers" }
             ]
         };
@@ -103,7 +103,7 @@ public sealed class ContractJsonTests
         Assert.Equal("seeding", RoundTrip(new SettingDefinition("ratio", "Ratio", SettingKind.Number) { Group = "seeding" }).Group);
         Assert.Equal(("webhook", "Webhook", "Gets the transfers"), (kind.Kind, kind.Title, kind.Description));
         Assert.Equal("Bearer token", kind.Settings[0].ChoiceTitles["bearer"]);
-        Assert.Equal(("authentication", "bearer"), (kind.Settings[1].ShownWhen!.Key, Assert.Single(kind.Settings[1].ShownWhen!.Values)));
+        Assert.Equal(("authentication", "bearer"), (kind.Settings[1].VisibleWhen!.Key, Assert.Single(kind.Settings[1].VisibleWhen!.Values)));
         Assert.Equal(("e1", "webhook", "Home", "bearer", "token"), (back.Id, back.Kind, back.Name, back.Settings["authentication"], Assert.Single(back.Secrets)));
         Assert.Equal(("webhook", "Home", "t"), (request.Kind, request.Name, request.Settings["token"]));
         Assert.Equal("Home", RoundTrip(new UpdatePluginEntryRequest("Home")).Name);
@@ -119,19 +119,19 @@ public sealed class ContractJsonTests
         });
         var engine = RoundTrip(new EngineInfo("ytdlp", "Video")
         {
-            Capabilities = new EngineCapabilities { AnyLink = true }
+            Capabilities = new EngineCapabilities { AcceptsAnyLink = true }
         });
         var resolver = RoundTrip(new ResolverInfo("ytdlp", "Video", "ytdlp")
         {
-            AnyLink = true,
+            AcceptsAnyLink = true,
             PluginId = "Naqel.Plugin.YtDlp",
             JobSettings = [new SettingDefinition("quality", "Quality", SettingKind.Choice) { Choices = ["best", "720"] }]
         });
         var response = RoundTrip(new PromptResponse("download") { Values = new Dictionary<string, string> { ["quality"] = "720p" } });
 
         Assert.Equal(("ytdlp", "720"), (request.Resolver, request.Settings["ytdlp"]["quality"]));
-        Assert.True(engine.Capabilities.AnyLink);
-        Assert.Equal(("ytdlp", true, "Naqel.Plugin.YtDlp"), (resolver.Engine, resolver.AnyLink, resolver.PluginId));
+        Assert.True(engine.Capabilities.AcceptsAnyLink);
+        Assert.Equal(("ytdlp", true, "Naqel.Plugin.YtDlp"), (resolver.Engine, resolver.AcceptsAnyLink, resolver.PluginId));
         Assert.Equal(["best", "720"], Assert.Single(resolver.JobSettings).Choices);
         var found = RoundTrip(new LinkResolvers(["bittorrent", "real-debrid"], "bittorrent"));
         Assert.Equal(("bittorrent,real-debrid", "bittorrent"), (string.Join(',', found.Names), found.Automatic));

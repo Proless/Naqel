@@ -7,7 +7,7 @@ test.use({ baseURL: servers.open })
 
 const search = '/pages/Naqel.Plugin.YtDlp/search'
 const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
-const query = { key: 'query', title: 'Search for', kind: 'Text', description: null, default: '', choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: false, multiline: false, group: null }
+const query = { key: 'query', title: 'Search for', kind: 'Text', description: null, default: '', choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null }
 const buttons = { type: 'actions', actions: [{ key: 'search', title: 'Search', kind: 'Primary' }] }
 const text = (number: number | null, value: string | null = null) => ({ number, text: value })
 const found = (id: string, title: string, channel: string, seconds: number, views: number, image = true) => ({

@@ -280,7 +280,7 @@ public sealed class JobManagerTests : IAsyncDisposable
     [Fact]
     public async Task A_job_goes_to_the_engine_named_when_it_handles_the_link_or_can_be_chosen_for_any()
     {
-        var videos = new FakeEngine("videos", "https") { Handles = reference => reference.Host == "videos.test", Capabilities = new EngineCapabilities { AnyLink = true } };
+        var videos = new FakeEngine("videos", "https") { Handles = reference => reference.Host == "videos.test", Capabilities = new EngineCapabilities { AcceptsAnyLink = true } };
         var torrents = new FakeEngine("torrents", "magnet");
         var direct = new FakeEngine("naqel", "https");
         var manager = await StartAsync(Options(videos, torrents, direct));
@@ -470,7 +470,7 @@ public sealed class JobManagerTests : IAsyncDisposable
         var naqel = new FakeEngine("naqel", "location");
         var torrents = TorrentEngine();
         var options = Options(torrents, naqel);
-        options.HandOver = false;
+        options.StartFollowUps = false;
         var manager = await StartAsync(options);
         var downloads = new Uri("location://downloads/");
 
@@ -480,7 +480,7 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         // A torrent whose content holds a torrent file doesn't start itself again, and Naqel's own engine, which takes
         // any file in a location, would only copy it
-        manager.HandsOver = true;
+        manager.StartFollowUps = true;
         var torrent = await manager.AddAsync(new Uri("location://inbox/b.torrent"), downloads, cancellationToken: Token);
         torrents.Job(torrent.Id).Complete("inner.torrent");
         await StateAsync(manager, torrent.Id, JobState.Completed);
@@ -506,8 +506,8 @@ public sealed class JobManagerTests : IAsyncDisposable
         var download = await manager.AddAsync(Link(1), new Uri("location://cloud/"), cancellationToken: Token);
         naqel.Job(download.Id).Complete("film.torrent");
 
-        await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.HandOverProblem), "the download says why it couldn't continue");
-        Assert.StartsWith("film.torrent: It can't save to location links", manager.Find(download.Id)!.Data[JobData.HandOverProblem], StringComparison.Ordinal);
+        await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.FollowUpProblem), "the download says why it couldn't continue");
+        Assert.StartsWith("film.torrent: It can't save to location links", manager.Find(download.Id)!.Data[JobData.FollowUpProblem], StringComparison.Ordinal);
         Assert.Equal(JobState.Completed, manager.Find(download.Id)!.State);
         Assert.Single(manager.Jobs);
     }

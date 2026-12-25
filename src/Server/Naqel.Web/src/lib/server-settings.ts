@@ -16,7 +16,7 @@ export interface TransferFields {
   /** What a new transfer does when a file is there already, unless it says otherwise. */
   writeMode: WriteMode
   /** Whether a finished file another engine takes continues with it, such as a torrent file with BitTorrent. */
-  handOverToEngines: boolean
+  startFollowUps: boolean
 }
 
 export function transferFields(settings: NaqelSettings): TransferFields {
@@ -27,7 +27,7 @@ export function transferFields(settings: NaqelSettings): TransferFields {
     speedLimit: settings.maxBytesPerSecond > 0 ? Math.round(settings.maxBytesPerSecond / 1000) : null,
     defaultDestination: settings.defaultDestination,
     writeMode: settings.writeMode,
-    handOverToEngines: settings.handOverToEngines,
+    startFollowUps: settings.startFollowUps,
   }
 }
 
@@ -51,7 +51,7 @@ export function withTransfers(settings: NaqelSettings, fields: TransferFields): 
     maxBytesPerSecond: (fields.speedLimit ?? 0) * 1000,
     defaultDestination: fields.defaultDestination,
     writeMode: fields.writeMode,
-    handOverToEngines: fields.handOverToEngines,
+    startFollowUps: fields.startFollowUps,
   }
 }
 

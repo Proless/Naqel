@@ -11,7 +11,7 @@ internal sealed class ResolverOperations(NaqelApp app) : IResolverOperations
         Task.FromResult<IReadOnlyList<ResolverInfo>>([.. app.Manager.Resolvers.All.Select(resolver => new ResolverInfo(resolver.Name, resolver.Title, resolver.Engine.Name)
         {
             PluginId = app.PluginIdOf(resolver.Name),
-            AnyLink = resolver.AnyLink,
+            AcceptsAnyLink = resolver.AcceptsAnyLink,
             JobSettings = resolver.JobSettings
         })]);
 
@@ -24,8 +24,8 @@ internal sealed class ResolverOperations(NaqelApp app) : IResolverOperations
         }
         var resolvers = app.Manager.Resolvers.All;
         return Task.FromResult<IReadOnlyList<LinkResolvers>>([.. request.Links.Select(link => link is { IsAbsoluteUri: true }
-            ? new LinkResolvers([.. resolvers.Where(resolver => resolver.Takes(link, request.Destination)).Select(resolver => resolver.Name)],
-                resolvers.FirstOrDefault(resolver => resolver.TakesByItself(link, request.Destination))?.Name)
+            ? new LinkResolvers([.. resolvers.Where(resolver => resolver.CanHandle(link, request.Destination)).Select(resolver => resolver.Name)],
+                resolvers.FirstOrDefault(resolver => resolver.HandlesAutomatically(link, request.Destination))?.Name)
             : new LinkResolvers([], null))]);
     });
 }

@@ -164,12 +164,12 @@ internal sealed class RealDebridAccounts(HttpClient client, Hosters hosters, Tex
             new ActionsBlock(
             [
                 new ViewAction("page", "Open the page") { Url = page, Kind = ActionKind.Primary },
-                new ViewAction("check", "I've allowed it")
+                new ViewAction("check", "Continue")
             ])
         ];
         if (notYet)
         {
-            blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Not allowed yet") { Text = "Real-Debrid doesn't have your answer yet.", Key = "prompts.signIn.notYet" });
+            blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Not allowed yet") { Text = "Real-Debrid hasn't confirmed the code yet.", Key = "prompts.signIn.notYet" });
         }
         return new PromptRequest("prompts.signIn", "Sign in to Real-Debrid", new PluginView { Blocks = blocks });
     }

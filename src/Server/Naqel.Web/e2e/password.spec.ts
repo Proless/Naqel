@@ -31,7 +31,7 @@ test("the banner's Set password gives the server one, and the banner goes", asyn
   await expect(strength).toHaveText('Strength: Weak')
   await dialog.getByLabel('Password again', { exact: true }).fill('other')
   await dialog.getByRole('button', { name: 'Set password' }).click()
-  await expect(dialog.getByText("The two passwords aren't the same.")).toBeVisible()
+  await expect(dialog.getByText("The passwords don't match.")).toBeVisible()
 
   await dialog.getByLabel('Password again', { exact: true }).fill('short')
   await dialog.getByRole('button', { name: 'Set password' }).click()

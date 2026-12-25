@@ -62,7 +62,7 @@ const save = async (rule: DestinationRule) => void (await keep(editing.value ===
         <div class="rule__text">
           <span class="rule__subject">{{ ruleSubject(rule) }}</span>
           <span class="rule__target"><UIcon name="i-lucide-corner-down-right" class="shrink-0 rtl:-scale-x-100" aria-hidden="true" /> <bdi class="rule__path numeric">{{ ruleTarget(rule) }}</bdi></span>
-          <span v-if="isGone(rule)" class="rule__gone"><UIcon name="i-lucide-triangle-alert" aria-hidden="true" /> {{ t('settings.rules.gone') }}</span>
+          <span v-if="isGone(rule)" class="rule__gone"><UIcon name="i-lucide-triangle-alert" aria-hidden="true" /> {{ t('settings.rules.locationNotFound') }}</span>
         </div>
         <div class="rule__actions">
           <AppButton kind="quiet" size="sm" icon="i-lucide-arrow-up" :disabled="index === 0 || saving" :aria-label="t('settings.rules.up', { rule: ruleSubject(rule) })" @click="move(index, -1)" />
