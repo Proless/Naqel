@@ -250,7 +250,7 @@ public sealed class PluginHost
 
     /// <summary>
     /// Changes some of a plugin's settings, each to a value or to its default with <c>null</c>, keeping them in the
-    /// settings store; the plugin hears of each through <see cref="IPluginSettings.Changed"/> once all are kept.
+    /// settings store, all or none; the plugin hears of each through <see cref="IPluginSettings.Changed"/> once all are kept.
     /// </summary>
     public async Task SetSettingsAsync(string pluginId, IReadOnlyDictionary<string, string?> changes, CancellationToken cancellationToken = default)
     {
@@ -262,11 +262,8 @@ public sealed class PluginHost
             _settings.TryGetValue(pluginId, out settings);
         }
         var definitions = settings?.Definitions ?? [];
-        foreach (var (key, value) in changes)
-        {
-            var secret = definitions.FirstOrDefault(definition => definition.Key == key)?.Kind == SettingKind.Secret;
-            await _options.Settings.SetAsync(pluginId, key, value, secret, cancellationToken).ConfigureAwait(false);
-        }
+        await _options.Settings.SetAsync(pluginId, [.. changes.Select(change => new SettingChange(change.Key, change.Value,
+            Secret: definitions.FirstOrDefault(definition => definition.Key == change.Key)?.Kind == SettingKind.Secret))], cancellationToken).ConfigureAwait(false);
         settings?.Set(changes);
     }
 

@@ -12,12 +12,18 @@ public interface ISettingsStore
     Task<IReadOnlyDictionary<string, string>> GetAllAsync(string scope, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Keeps a value, or deletes it when <paramref name="value"/> is <c>null</c>.
+    /// Keeps values, or deletes them, all in one step: where that fails or is cancelled, every one stays as it was.
     /// </summary>
     /// <param name="scope">The scope, such as a plugin's id</param>
-    /// <param name="key">The setting's key</param>
-    /// <param name="value">The value, or <c>null</c> to delete it</param>
-    /// <param name="secret">Whether the value is secret, such as a password, and kept encrypted</param>
-    /// <param name="cancellationToken">Stops keeping it</param>
-    Task SetAsync(string scope, string key, string? value, bool secret, CancellationToken cancellationToken);
+    /// <param name="changes">The values, each of another key; the scope's others stay as they are</param>
+    /// <param name="cancellationToken">Stops keeping them</param>
+    Task SetAsync(string scope, IReadOnlyCollection<SettingChange> changes, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// A setting's new value, for an <see cref="ISettingsStore"/> to keep.
+/// </summary>
+/// <param name="Key">The setting's key</param>
+/// <param name="Value">The value, or <c>null</c> to delete it</param>
+/// <param name="Secret">Whether the value is secret, such as a password, and kept encrypted</param>
+public sealed record SettingChange(string Key, string? Value, bool Secret = false);

@@ -197,9 +197,9 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             throw Errors.Invalid("plugins.settingsRefused", ("reason", ex.Message));
         }
         await app.Host.SetSettingsAsync(plugin.Manifest.Id, values, cancellationToken).ConfigureAwait(false);
-        // One may be how many jobs run at once from the plugin's site
-        await app.Manager.CheckQueueAsync(cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new PluginsChanged { Time = app.Now });
+        // One may be how many jobs run at once from the plugin's site, whether or not the caller still waits
+        await app.Manager.CheckQueueAsync(CancellationToken.None).ConfigureAwait(false);
     }, cancellationToken);
 
     public Task<PluginActionResult> RunActionAsync(string pluginId, string action, RunPluginActionRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>

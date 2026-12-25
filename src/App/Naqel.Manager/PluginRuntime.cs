@@ -77,13 +77,14 @@ public sealed class PluginRuntime
             return null;
         }
 
+        // All of it or none: the caller may stop waiting, but the plugin isn't left with half of what it brings
         foreach (var provider in registrations.AccountProviders)
         {
             _manager.Accounts.AddProvider(provider);
         }
         foreach (var observer in registrations.Observers)
         {
-            await _manager.AddObserverAsync(observer, cancellationToken).ConfigureAwait(false);
+            await _manager.AddObserverAsync(observer, CancellationToken.None).ConfigureAwait(false);
         }
         foreach (var step in registrations.CompletionSteps)
         {
@@ -92,9 +93,86 @@ public sealed class PluginRuntime
         UseCurrentResolvers();
         foreach (var engine in registrations.Engines.Reverse())
         {
-            await _manager.AddEngineAsync(engine, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await _manager.AddEngineAsync(engine, CancellationToken.None).ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // A plugin's engine can fail in any way; the plugin is listed with why
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                await RejectAsync(plugin, engine, ex).ConfigureAwait(false);
+                return null;
+            }
         }
         return plugin;
+    }
+
+    /// <summary>
+    /// Takes back what the plugins registered whose engines couldn't start with the manager
+    /// (<see cref="JobManager.FailedEngines"/>), and lists them as failed: once, after Naqel started. They're tried again when
+    /// it starts next.
+    /// </summary>
+    /// <returns>Whether there were any</returns>
+    /// <exception cref="InvalidOperationException">One is built into the host, which can't do without it</exception>
+    public async Task<bool> RejectFailedAsync()
+    {
+        foreach (var (engine, reason) in _manager.FailedEngines)
+        {
+            var plugin = _host.Current.Plugins.FirstOrDefault(plugin => plugin.Registrations.Engines.Contains(engine));
+            if (plugin is { Directory: null })
+            {
+                throw new InvalidOperationException($"The engine {engine.Name} couldn't start: {reason.Message}", reason);
+            }
+            if (plugin != null)
+            {
+                await RejectAsync(plugin, engine, reason).ConfigureAwait(false);
+            }
+        }
+        return _manager.FailedEngines.Count > 0;
+    }
+
+    // Takes back all a plugin registered, as its engine can't start, and lists it with why
+    private async Task RejectAsync(LoadedPlugin plugin, ITransferEngine failed, Exception reason)
+    {
+        foreach (var engine in plugin.Registrations.Engines)
+        {
+            if (_manager.Engines.Contains(engine))
+            {
+                await _manager.RemoveEngineAsync(engine.Name).ConfigureAwait(false);
+                continue;
+            }
+            try
+            {
+                await engine.DisposeAsync().ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // It never ran, so there's nothing it could still keep
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                // As good as gone
+            }
+        }
+        _host.Reject(plugin, $"Its engine {failed.Name} couldn't start: {reason.Message}");
+        UseCurrentResolvers();
+        await TakeBackAsync(plugin.Registrations, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    // What a plugin registered with the manager, but for its engines
+    private async Task TakeBackAsync(PluginRegistrations registrations, CancellationToken cancellationToken)
+    {
+        foreach (var step in registrations.CompletionSteps)
+        {
+            _manager.RemoveCompletionStep(step);
+        }
+        foreach (var provider in registrations.AccountProviders)
+        {
+            _manager.Accounts.RemoveProvider(provider);
+        }
+        foreach (var observer in registrations.Observers)
+        {
+            await _manager.RemoveObserverAsync(observer, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -148,18 +226,7 @@ public sealed class PluginRuntime
             throw;
         }
 
-        foreach (var step in registrations.CompletionSteps)
-        {
-            _manager.RemoveCompletionStep(step);
-        }
-        foreach (var provider in registrations.AccountProviders)
-        {
-            _manager.Accounts.RemoveProvider(provider);
-        }
-        foreach (var observer in registrations.Observers)
-        {
-            await _manager.RemoveObserverAsync(observer, cancellationToken).ConfigureAwait(false);
-        }
+        await TakeBackAsync(registrations, cancellationToken).ConfigureAwait(false);
         _host.Unload(id, disable);
         UseCurrentResolvers();
         return plugin;

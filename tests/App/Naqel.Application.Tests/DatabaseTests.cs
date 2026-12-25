@@ -172,11 +172,9 @@ public sealed class DatabaseTests : IAsyncLifetime
     public async Task Settings_are_kept_by_scope_and_secret_ones_only_encrypted()
     {
         var database = await OpenAsync();
-        await database.Settings.SetAsync("plugin", "greeting", "hello", secret: false, Token);
-        await database.Settings.SetAsync("plugin", "token", "s3cret-value", secret: true, Token);
-        await database.Settings.SetAsync("other", "greeting", "hi", secret: false, Token);
-        await database.Settings.SetAsync("plugin", "gone", "soon", secret: false, Token);
-        await database.Settings.SetAsync("plugin", "gone", null, secret: false, Token);
+        await database.Settings.SetAsync("plugin", [new("greeting", "hi"), new("token", "s3cret-value", Secret: true), new("gone", "soon")], Token);
+        await database.Settings.SetAsync("other", [new("greeting", "hi")], Token);
+        await database.Settings.SetAsync("plugin", [new("gone", null), new("greeting", "hello"), new("never", null)], Token);
 
         var values = await database.Settings.GetAllAsync("plugin", Token);
 

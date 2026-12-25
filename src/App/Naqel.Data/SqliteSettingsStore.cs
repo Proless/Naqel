@@ -20,18 +20,21 @@ internal sealed class SqliteSettingsStore(NaqelDatabase database) : ISettingsSto
         return values;
     }
 
-    public Task SetAsync(string scope, string key, string? value, bool secret, CancellationToken cancellationToken) => database.WriteAsync(async context =>
+    public Task SetAsync(string scope, IReadOnlyCollection<SettingChange> changes, CancellationToken cancellationToken) => database.WriteAsync(async context =>
     {
-        var row = await context.Settings.FirstOrDefaultAsync(row => row.Scope == scope && row.Key == key, cancellationToken).ConfigureAwait(false);
-        if (value == null)
+        var keys = changes.Select(change => change.Key).ToList();
+        var rows = await context.Settings.Where(row => row.Scope == scope && keys.Contains(row.Key)).ToDictionaryAsync(row => row.Key, cancellationToken).ConfigureAwait(false);
+        foreach (var (key, value, secret) in changes)
         {
-            if (row != null)
+            var row = rows.GetValueOrDefault(key);
+            if (value == null)
             {
-                context.Settings.Remove(row);
+                if (row != null)
+                {
+                    context.Settings.Remove(row);
+                }
+                continue;
             }
-        }
-        else
-        {
             if (row == null)
             {
                 row = new SettingRow { Scope = scope, Key = key };
@@ -40,6 +43,7 @@ internal sealed class SqliteSettingsStore(NaqelDatabase database) : ISettingsSto
             row.Value = secret ? database.Protector.Protect(value) : value;
             row.Secret = secret;
         }
+        // In one transaction
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }, cancellationToken);
 }

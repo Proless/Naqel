@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Naqel.Contracts;
 using Naqel.Data;
@@ -222,20 +223,23 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal async Task SaveSettingsAsync(NaqelSettings settings, CancellationToken cancellationToken)
     {
-        var store = Database.Settings;
-        await store.SetAsync(SettingsScope, "maxActiveJobs", settings.MaxActiveJobs.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "maxActiveJobsPerHost", settings.MaxActiveJobsPerHost.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "connectionsPerJob", settings.ConnectionsPerJob.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "defaultDestination", settings.DefaultDestination?.OriginalString, secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "rules", JsonSerializer.Serialize(settings.Rules, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "writeMode", settings.WriteMode.ToString(), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "resolverOrder", JsonSerializer.Serialize(settings.ResolverOrder, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "handOverToEngines", settings.HandOverToEngines ? "true" : "false", secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "pluginSources", JsonSerializer.Serialize(settings.PluginSources, NaqelJson.Options), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "design", settings.Design, secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "scheme", settings.Scheme.ToString(), secret: false, cancellationToken).ConfigureAwait(false);
-        await store.SetAsync(SettingsScope, "language", settings.Language, secret: false, cancellationToken).ConfigureAwait(false);
+        // All or none, so what's saved is always what the user once chose
+        await Database.Settings.SetAsync(SettingsScope,
+        [
+            new("maxActiveJobs", settings.MaxActiveJobs.ToString(CultureInfo.InvariantCulture)),
+            new("maxActiveJobsPerHost", settings.MaxActiveJobsPerHost.ToString(CultureInfo.InvariantCulture)),
+            new("connectionsPerJob", settings.ConnectionsPerJob.ToString(CultureInfo.InvariantCulture)),
+            new("maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(CultureInfo.InvariantCulture)),
+            new("defaultDestination", settings.DefaultDestination?.OriginalString),
+            new("rules", JsonSerializer.Serialize(settings.Rules, NaqelJson.Options)),
+            new("writeMode", settings.WriteMode.ToString()),
+            new("resolverOrder", JsonSerializer.Serialize(settings.ResolverOrder, NaqelJson.Options)),
+            new("handOverToEngines", settings.HandOverToEngines ? "true" : "false"),
+            new("pluginSources", JsonSerializer.Serialize(settings.PluginSources, NaqelJson.Options)),
+            new("design", settings.Design),
+            new("scheme", settings.Scheme.ToString()),
+            new("language", settings.Language)
+        ], cancellationToken).ConfigureAwait(false);
         lock (_lock)
         {
             if (!SearchedAddresses(_settings.PluginSources).SequenceEqual(SearchedAddresses(settings.PluginSources), StringComparer.Ordinal))
@@ -314,8 +318,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _host.Bind(((JobOperations)Jobs).AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         KeptFiles.Sweep();
-        RefreshEngines();
         _runtime = new PluginRuntime(_host, _manager, engine);
+        if (await _runtime.RejectFailedAsync().ConfigureAwait(false))
+        {
+            RefreshLocations();
+        }
+        RefreshEngines();
         await MakeDefaultLocationAsync(cancellationToken).ConfigureAwait(false);
         if (_settings.MaxBytesPerSecond > 0)
         {
@@ -352,19 +360,19 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     {
         var values = await Database.Settings.GetAllAsync(SettingsScope, cancellationToken).ConfigureAwait(false);
         var settings = new NaqelSettings { PluginSources = _options.DefaultPluginSources };
-        if (values.TryGetValue("maxActiveJobs", out var maxActiveJobs) && int.TryParse(maxActiveJobs, System.Globalization.CultureInfo.InvariantCulture, out var jobs) && jobs > 0)
+        if (values.TryGetValue("maxActiveJobs", out var maxActiveJobs) && int.TryParse(maxActiveJobs, CultureInfo.InvariantCulture, out var jobs) && jobs > 0)
         {
             settings = settings with { MaxActiveJobs = jobs };
         }
-        if (values.TryGetValue("maxActiveJobsPerHost", out var maxPerHost) && int.TryParse(maxPerHost, System.Globalization.CultureInfo.InvariantCulture, out var perHost) && perHost >= 0)
+        if (values.TryGetValue("maxActiveJobsPerHost", out var maxPerHost) && int.TryParse(maxPerHost, CultureInfo.InvariantCulture, out var perHost) && perHost >= 0)
         {
             settings = settings with { MaxActiveJobsPerHost = perHost };
         }
-        if (values.TryGetValue("connectionsPerJob", out var perJob) && int.TryParse(perJob, System.Globalization.CultureInfo.InvariantCulture, out var connections) && connections > 0)
+        if (values.TryGetValue("connectionsPerJob", out var perJob) && int.TryParse(perJob, CultureInfo.InvariantCulture, out var connections) && connections > 0)
         {
             settings = settings with { ConnectionsPerJob = connections };
         }
-        if (values.TryGetValue("maxBytesPerSecond", out var maxBytes) && long.TryParse(maxBytes, System.Globalization.CultureInfo.InvariantCulture, out var bytes) && bytes >= 0)
+        if (values.TryGetValue("maxBytesPerSecond", out var maxBytes) && long.TryParse(maxBytes, CultureInfo.InvariantCulture, out var bytes) && bytes >= 0)
         {
             settings = settings with { MaxBytesPerSecond = bytes };
         }
@@ -533,7 +541,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         try
         {
             var now = await Catalog.InstallBundledAsync(bundled, offered, cancellationToken).ConfigureAwait(false);
-            await Database.Settings.SetAsync(SettingsScope, "bundledPlugins", JsonSerializer.Serialize(now), secret: false, cancellationToken).ConfigureAwait(false);
+            await Database.Settings.SetAsync(SettingsScope, [new("bundledPlugins", JsonSerializer.Serialize(now))], cancellationToken).ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // Naqel starts without them rather than not at all; the catalog can install them
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -575,7 +583,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             await Settings.SetAsync(CurrentSettings with { DefaultDestination = StorageLocations.UriOf(Name) }, cancellationToken).ConfigureAwait(false);
         }
-        await Database.Settings.SetAsync(SettingsScope, Made, "true", secret: false, cancellationToken).ConfigureAwait(false);
+        await Database.Settings.SetAsync(SettingsScope, [new(Made, "true")], cancellationToken).ConfigureAwait(false);
     }
 
     // The plugins the user turned off
@@ -586,7 +594,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     }
 
     internal async Task SaveDisabledAsync(IEnumerable<string> disabled, CancellationToken cancellationToken) =>
-        await Database.Settings.SetAsync(SettingsScope, "disabledPlugins", JsonSerializer.Serialize(disabled.Order(StringComparer.Ordinal).ToList()), secret: false, cancellationToken).ConfigureAwait(false);
+        await Database.Settings.SetAsync(SettingsScope, [new("disabledPlugins", JsonSerializer.Serialize(disabled.Order(StringComparer.Ordinal).ToList()))], cancellationToken).ConfigureAwait(false);
 
     // A few times a second, the progress of the jobs that moved since the last report
     private async Task ReportProgressAsync()
@@ -613,9 +621,14 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
                         moved.Add(new JobProgress(job.Id, job.Progress));
                     }
                 }
-                foreach (var gone in last.Keys.Where(id => !jobs.Any(job => job.Id == id)).ToList())
+                // Every job is in it now, so there are more only where some are gone
+                if (last.Count > jobs.Count)
                 {
-                    last.Remove(gone);
+                    var there = jobs.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+                    foreach (var gone in last.Keys.Where(id => !there.Contains(id)).ToList())
+                    {
+                        last.Remove(gone);
+                    }
                 }
                 if (moved.Count > 0)
                 {

@@ -91,6 +91,14 @@ public abstract class NaqelContractTests : IAsyncLifetime
         return full;
     }
 
+    // The lines of a file the plugin may be writing to at that moment, which on Windows can't be opened as usual then
+    private static string[] LinesOf(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(file);
+        return reader.ReadToEnd().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    }
+
     private static async Task<NaqelErrorCode> CodeOfAsync(Func<Task> operation) => (await Assert.ThrowsAsync<NaqelException>(operation)).Code;
 
     private static async Task<string?> KeyOfAsync(Func<Task> operation) => (await Assert.ThrowsAsync<NaqelException>(operation)).Key;
@@ -405,9 +413,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.True(File.Exists(Path.Combine(Downloads, "repeated.txt")));
 
         var refused = Path.Combine(Data, "plugin-data", "Naqel.TestPlugin", "refused.txt");
-        await Eventually.Async(() => File.Exists(refused) && File.ReadAllLines(refused).Length == 3, "the refused ones said why");
-        Assert.Equal(["TransferException", "ArgumentException", "ArgumentException"], File.ReadAllLines(refused).Select(line => line.Split(':')[0]));
-        Assert.Contains("Location missing doesn't exist", File.ReadAllLines(refused)[2], StringComparison.Ordinal);
+        await Eventually.Async(() => File.Exists(refused) && LinesOf(refused).Length == 3, "the refused ones said why");
+        Assert.Equal(["TransferException", "ArgumentException", "ArgumentException"], LinesOf(refused).Select(line => line.Split(':')[0]));
+        Assert.Contains("Location missing doesn't exist", LinesOf(refused)[2], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -714,6 +722,78 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(settings with { PluginSources = back.PluginSources, Rules = back.Rules, ResolverOrder = back.ResolverOrder }, back);
         Assert.Equal(settings.PluginSources, back.PluginSources);
         Assert.True(File.Exists(Path.Combine(Data, "naqel.db")));
+    }
+
+    #endregion
+
+    #region Changes that fail
+
+    // The database refuses a setting of this key, as when its disk is full halfway
+    private async Task RefuseAsync(string key)
+    {
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(Data, "naqel.db")};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            CREATE TRIGGER RefuseNew BEFORE INSERT ON Settings WHEN NEW.Key = '{key}' BEGIN SELECT RAISE(ABORT, 'refused'); END;
+            CREATE TRIGGER RefuseOld BEFORE UPDATE ON Settings WHEN NEW.Key = '{key}' BEGIN SELECT RAISE(ABORT, 'refused'); END;
+            """;
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    [Fact]
+    public async Task Settings_that_cant_be_saved_change_nothing()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, Design = "plain" }, Token);
+        var before = await naqel.Settings.GetAsync(Token);
+        await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:one")) { Destination = ToDownloads }, Token);
+        var waiting = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:two")) { Destination = ToDownloads }, Token);
+        // The last of them
+        await RefuseAsync("scheme");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveJobs = 5, Design = "kufic", Scheme = ColorScheme.Dark }, Token));
+
+        var after = await naqel.Settings.GetAsync(Token);
+        Assert.Equal((1, "plain"), (after.MaxActiveJobs, after.Design));
+        // Nor does Naqel do as the new ones say
+        await Task.Delay(100, Token);
+        Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(waiting.Id, Token)).State);
+        // Or has any of them when it starts next
+        await StopAsync(naqel);
+        after = await (await StartAsync()).Settings.GetAsync(Token);
+        Assert.Equal((1, "plain", ColorScheme.System), (after.MaxActiveJobs, after.Design, after.Scheme));
+    }
+
+    [Fact]
+    public async Task A_plugin_whose_engine_cant_start_doesnt_keep_naqel_from_starting()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        const string plugin = "Naqel.TestPlugin";
+        await naqel.Plugins.SetSettingsAsync(plugin, new Dictionary<string, string?> { ["greeting"] = "no engine" }, Token);
+        await StopAsync(naqel);
+
+        naqel = await StartAsync();
+
+        var listed = Assert.Single(await naqel.Plugins.ListAsync(Token), listed => listed.Id == plugin);
+        Assert.Equal((PluginStatus.Failed, "Its engine idle-naqel.testplugin couldn't start: Told not to start"), (listed.Status, listed.Problem));
+        Assert.Equal(["naqel"], (await naqel.Engines.ListAsync(Token)).Select(engine => engine.Name));
+    }
+
+    [Fact]
+    public async Task A_plugins_settings_that_cant_be_saved_change_none_of_them()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        const string plugin = "Naqel.TestPlugin";
+        await RefuseAsync("fail");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Plugins.SetSettingsAsync(plugin, new Dictionary<string, string?> { ["greeting"] = "hi", ["fail"] = "false" }, Token));
+
+        Assert.Empty(await DatabaseColumnAsync($"SELECT Value FROM Settings WHERE Scope = '{plugin}'"));
     }
 
     #endregion

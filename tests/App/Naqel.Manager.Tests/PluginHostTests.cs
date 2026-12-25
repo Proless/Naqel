@@ -168,7 +168,7 @@ public sealed class PluginHostTests : IAsyncDisposable
     {
         Install("test-plugin");
         var settings = new RecordingSettingsStore();
-        await settings.SetAsync("Naqel.TestPlugin", "greeting", "hi", secret: false, Token);
+        await settings.SetAsync("Naqel.TestPlugin", [new("greeting", "hi")], Token);
         var host = Host(settings);
 
         var set = await host.LoadAsync(Token);
@@ -288,10 +288,10 @@ public sealed class PluginHostTests : IAsyncDisposable
 
         public Task<IReadOnlyDictionary<string, string>> GetAllAsync(string scope, CancellationToken cancellationToken) => _inner.GetAllAsync(scope, cancellationToken);
 
-        public Task SetAsync(string scope, string key, string? value, bool secret, CancellationToken cancellationToken)
+        public Task SetAsync(string scope, IReadOnlyCollection<SettingChange> changes, CancellationToken cancellationToken)
         {
-            Kept.Add((key, secret));
-            return _inner.SetAsync(scope, key, value, secret, cancellationToken);
+            Kept.AddRange(changes.Select(change => (change.Key, change.Secret)));
+            return _inner.SetAsync(scope, changes, cancellationToken);
         }
     }
 
@@ -310,7 +310,7 @@ public sealed class PluginHostTests : IAsyncDisposable
         File.WriteAllText(Path.Combine(Install("f-broken", id: "Broken"), PluginManifest.FileName), "{ not json");
         Install("g-failing", id: "Failing");
         var settings = new MemorySettingsStore();
-        await settings.SetAsync("Failing", "fail", "true", secret: false, Token);
+        await settings.SetAsync("Failing", [new("fail", "true")], Token);
         Directory.CreateDirectory(Path.Combine(Plugins, ".pending"));
 
         var set = await Host(settings).LoadAsync(Token);

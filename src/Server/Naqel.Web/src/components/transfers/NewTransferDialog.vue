@@ -216,6 +216,13 @@ const unhandled = computed(() => {
   return query ? { query, reason: t('transfers.adding.unhandledUpload', { scheme: query }) } : null
 })
 
+// Where New starts from, as far as that's known: the settings' ways, and the first locations there are
+const starts = () => ({
+  writeMode: settings.current?.writeMode ?? ('KeepBoth' as WriteMode),
+  destination: hasRules.value ? RULES : (server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value),
+  source: sources.value.find((choice) => choice.value !== NEW)?.value,
+})
+
 // Also when it's open from the start, as when links handed over open the transfers with it
 watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, undefined]) => {
   if (!isOpen) return
@@ -234,16 +241,20 @@ watch([open, () => props.links], async ([isOpen, links], [wasOpen] = [false, und
   problem.value = null
   picked.clear()
   link.value = ''
-  writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
   labels.value = []
   resolver.value = AUTOMATIC
-  // Opened with the page, as by links handed over, it's there before the settings are, which say where things go
-  const early = settings.current === null
-  await Promise.all([locations.load().catch(() => undefined), until(() => settings.current).toBeTruthy({ timeout: 5000 })])
-  if (early) writeMode.value = settings.current?.writeMode ?? 'KeepBoth'
-  destination.value = hasRules.value ? RULES : server.defaultDestination ?? destinations.value.find((choice) => choice.value !== PICK && choice.value !== NEW)?.value
-  source.value = sources.value.find((choice) => choice.value !== NEW)?.value
   to.value = undefined
+  const before = starts()
+  writeMode.value = before.writeMode
+  destination.value = before.destination
+  source.value = before.source
+  // Opened with the page, as by links handed over, it's there before the settings are, which say where things go; what was
+  // chosen meanwhile stays
+  await Promise.all([locations.load().catch(() => undefined), until(() => settings.current).toBeTruthy({ timeout: 5000 })])
+  const now = starts()
+  if (writeMode.value === before.writeMode) writeMode.value = now.writeMode
+  if (destination.value === before.destination) destination.value = now.destination
+  if (source.value === before.source) source.value = now.source
 }, { immediate: true })
 
 function onDrop(event: DragEvent): void {
