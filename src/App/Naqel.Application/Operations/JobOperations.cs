@@ -85,15 +85,15 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         // plugin's are
         var resolver = ResolverFor(request.Reference, request.Destination, request.Resolver);
         // Where the rules say, by what's known now, and again once the engine knows what the job holds
-        var byRules = request.Destination == null && app.CurrentSettings.Rules.Count > 0;
+        var byRules = request.Destination == null && app.AppSettings.Current.Rules.Count > 0;
         var destination = request.Destination
             ?? app.Rules.Find(request.Reference, resolver.Engine, request.Labels, content: null)
-            ?? app.CurrentSettings.DefaultDestination
+            ?? app.AppSettings.Current.DefaultDestination
             ?? throw Errors.Invalid("jobs.noDestination");
         destination = DestinationRules.In(destination, request.Folder);
         CheckDestination(destination, resolver);
         // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
-        var writeMode = request.WriteMode ?? app.CurrentSettings.WriteMode;
+        var writeMode = request.WriteMode ?? app.AppSettings.Current.WriteMode;
         if (!Enum.IsDefined(writeMode))
         {
             throw Errors.Invalid("jobs.writeMode");
@@ -102,7 +102,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         var limits = request.Limits ?? JobLimits.None;
         if (limits.MaxConnections == null)
         {
-            limits = limits with { MaxConnections = app.CurrentSettings.ConnectionsPerJob };
+            limits = limits with { MaxConnections = app.AppSettings.Current.ConnectionsPerJob };
         }
         if (request.Settings.GetValueOrDefault(resolver.Name) is { } settings)
         {

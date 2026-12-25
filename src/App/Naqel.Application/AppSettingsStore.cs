@@ -1,0 +1,118 @@
+using System.Globalization;
+using System.Text.Json;
+using Naqel.Contracts;
+using Naqel.Manager;
+using Naqel.Storage;
+
+namespace Naqel.Application;
+
+/// <summary>
+/// What Naqel keeps for itself: the user's settings (<see cref="NaqelSettings"/>), as they are now and in the store, the
+/// plugins turned off, and what it has done once already.
+/// </summary>
+/// <param name="store">Where it's kept</param>
+/// <param name="defaultSources">The plugin sources until the user changes them</param>
+internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<PluginSource> defaultSources)
+{
+    private const string Scope = "naqel";
+    private const string DisabledPlugins = "disabledPlugins";
+    private const string BundledPlugins = "bundledPlugins";
+    private const string DefaultLocationMade = "defaultLocationMade";
+
+    // Each setting by its key: how it's kept, and what's read back, which leaves the default for what isn't one
+    private static readonly Field[] Fields =
+    [
+        new("maxActiveJobs", settings => Text(settings.MaxActiveJobs),
+            (settings, text) => TryNumber(text, out var number) && number is > 0 and <= int.MaxValue ? settings with { MaxActiveJobs = (int)number } : settings),
+        new("maxActiveJobsPerHost", settings => Text(settings.MaxActiveJobsPerHost),
+            (settings, text) => TryNumber(text, out var number) && number is >= 0 and <= int.MaxValue ? settings with { MaxActiveJobsPerHost = (int)number } : settings),
+        new("connectionsPerJob", settings => Text(settings.ConnectionsPerJob),
+            (settings, text) => TryNumber(text, out var number) && number is > 0 and <= int.MaxValue ? settings with { ConnectionsPerJob = (int)number } : settings),
+        new("maxBytesPerSecond", settings => Text(settings.MaxBytesPerSecond),
+            (settings, text) => TryNumber(text, out var number) && number >= 0 ? settings with { MaxBytesPerSecond = number } : settings),
+        new("handOverToEngines", settings => settings.HandOverToEngines ? "true" : "false",
+            (settings, text) => bool.TryParse(text, out var handsOver) ? settings with { HandOverToEngines = handsOver } : settings),
+        new("defaultDestination", settings => settings.DefaultDestination?.OriginalString,
+            (settings, text) => Uri.TryCreate(text, UriKind.Absolute, out var destination) ? settings with { DefaultDestination = destination } : settings),
+        new("rules", settings => Json(settings.Rules),
+            (settings, text) => ReadList<DestinationRule>(text) is { } rules ? settings with { Rules = rules } : settings),
+        new("resolverOrder", settings => Json(settings.ResolverOrder),
+            (settings, text) => ReadList<string>(text) is { } order ? settings with { ResolverOrder = order } : settings),
+        new("writeMode", settings => settings.WriteMode.ToString(),
+            (settings, text) => TryEnum<WriteMode>(text, out var mode) ? settings with { WriteMode = mode } : settings),
+        new("pluginSources", settings => Json(settings.PluginSources),
+            (settings, text) => ReadList<PluginSource>(text) is { } sources ? settings with { PluginSources = sources } : settings),
+        new("design", settings => settings.Design,
+            (settings, text) => SettingsOperations.IsDesignId(text) ? settings with { Design = text } : settings),
+        new("scheme", settings => settings.Scheme.ToString(),
+            (settings, text) => TryEnum<ColorScheme>(text, out var scheme) ? settings with { Scheme = scheme } : settings),
+        new("language", settings => settings.Language,
+            (settings, text) => SettingsOperations.IsLanguageTag(text) ? settings with { Language = text } : settings)
+    ];
+
+    private volatile NaqelSettings _current = new() { PluginSources = defaultSources };
+
+    /// <summary>The user's settings as they are now, from any thread.</summary>
+    public NaqelSettings Current => _current;
+
+    /// <summary>Reads the user's settings, as Naqel starts.</summary>
+    public async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        var values = await store.GetAllAsync(Scope, cancellationToken).ConfigureAwait(false);
+        _current = Fields.Aggregate(new NaqelSettings { PluginSources = defaultSources }, (settings, field) => values.TryGetValue(field.Key, out var text) ? field.Read(settings, text) : settings);
+    }
+
+    /// <summary>Keeps the user's settings, all or none, so what's saved is always what the user once chose.</summary>
+    public async Task SaveAsync(NaqelSettings settings, CancellationToken cancellationToken)
+    {
+        await store.SetAsync(Scope, [.. Fields.Select(field => new SettingChange(field.Key, field.Write(settings)))], cancellationToken).ConfigureAwait(false);
+        _current = settings;
+    }
+
+    /// <summary>The ids of the plugins the user turned off.</summary>
+    public async Task<IReadOnlyList<string>> LoadDisabledPluginsAsync(CancellationToken cancellationToken) =>
+        await ReadAsync<List<string>>(DisabledPlugins, cancellationToken).ConfigureAwait(false) ?? [];
+
+    public Task SaveDisabledPluginsAsync(IEnumerable<string> ids, CancellationToken cancellationToken) =>
+        WriteAsync(DisabledPlugins, ids.Order(StringComparer.Ordinal).ToList(), cancellationToken);
+
+    /// <summary>The version of each plugin that comes with Naqel it has offered already, by the plugin's id.</summary>
+    public async Task<IReadOnlyDictionary<string, string>> LoadBundledPluginsAsync(CancellationToken cancellationToken) =>
+        await ReadAsync<Dictionary<string, string>>(BundledPlugins, cancellationToken).ConfigureAwait(false) ?? [];
+
+    public Task SaveBundledPluginsAsync(IReadOnlyDictionary<string, string> offered, CancellationToken cancellationToken) => WriteAsync(BundledPlugins, offered, cancellationToken);
+
+    /// <summary>Whether Naqel has made its first location, which it does only once.</summary>
+    public Task<bool> IsDefaultLocationMadeAsync(CancellationToken cancellationToken) => ReadAsync<bool>(DefaultLocationMade, cancellationToken);
+
+    public Task SetDefaultLocationMadeAsync(CancellationToken cancellationToken) => WriteAsync(DefaultLocationMade, true, cancellationToken);
+
+    private async Task<T?> ReadAsync<T>(string key, CancellationToken cancellationToken) =>
+        (await store.GetAllAsync(Scope, cancellationToken).ConfigureAwait(false)).TryGetValue(key, out var text) ? JsonSerializer.Deserialize<T>(text) : default;
+
+    private Task WriteAsync<T>(string key, T value, CancellationToken cancellationToken) =>
+        store.SetAsync(Scope, [new(key, JsonSerializer.Serialize(value))], cancellationToken);
+
+    private static string Text(long number) => number.ToString(CultureInfo.InvariantCulture);
+
+    private static bool TryNumber(string text, out long number) => long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
+
+    private static bool TryEnum<T>(string text, out T value) where T : struct, Enum => Enum.TryParse(text, out value) && Enum.IsDefined(value);
+
+    private static string Json<T>(IReadOnlyList<T> list) => JsonSerializer.Serialize(list, NaqelJson.Options);
+
+    // A list as it was kept; null for what can't be read, such as one kept before its items had names
+    private static List<T>? ReadList<T>(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<T>>(json, NaqelJson.Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record Field(string Key, Func<NaqelSettings, string?> Write, Func<NaqelSettings, string, NaqelSettings> Read);
+}

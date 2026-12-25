@@ -22,7 +22,7 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
     {
         var sites = SitesOf(reference, engine);
         var type = content == null ? null : FileTypes.Of(content.Files);
-        foreach (var rule in app.CurrentSettings.Rules.Where(rule => rule.Enabled))
+        foreach (var rule in app.AppSettings.Current.Rules.Where(rule => rule.Enabled))
         {
             var site = rule.Sites.FirstOrDefault(site => sites.Any(host => IsIn(host, site)));
             var label = rule.Labels.FirstOrDefault(label => labels.Contains(label, StringComparer.OrdinalIgnoreCase));
