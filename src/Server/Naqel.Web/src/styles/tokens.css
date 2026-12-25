@@ -167,6 +167,8 @@
   --col-size-sm: 72px;
   --col-progress: 160px;
   --col-actions: 76px;
+  --col-select: 44px;
+  --col-type: 116px;
   --filter-width: 210px;
   --filter-min-width: 140px;
   --details-width: clamp(400px, 28vw, 560px);

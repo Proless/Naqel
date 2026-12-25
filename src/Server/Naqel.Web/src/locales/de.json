@@ -163,9 +163,9 @@
       }
     },
     "failed": {
-      "pause": "Pausieren fehlgeschlagen",
-      "resume": "Fortsetzen fehlgeschlagen",
-      "remove": "Entfernen fehlgeschlagen",
+      "pause": "{count, plural, one {Übertragung konnte} other {# Übertragungen konnten}} nicht pausiert werden",
+      "resume": "{count, plural, one {Übertragung konnte} other {# Übertragungen konnten}} nicht fortgesetzt werden",
+      "remove": "{count, plural, one {Übertragung konnte} other {# Übertragungen konnten}} nicht entfernt werden",
       "copy": "Link konnte nicht kopiert werden"
     },
     "linkCopied": "Link kopiert",
@@ -187,6 +187,20 @@
       "copyLink": "Link kopieren",
       "remove": "Aus der Liste entfernen",
       "removeAndDelete": "Entfernen und Dateien löschen"
+    },
+    "table": {
+      "name": "Name",
+      "type": "Typ",
+      "from": "Von",
+      "to": "Nach",
+      "state": "Status",
+      "reason": "Grund",
+      "size": "Größe",
+      "actions": "Aktionen",
+      "select": "{name} auswählen",
+      "selectAll": "Alle {count, number} auswählen",
+      "selected": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+      "clear": "Auswahl aufheben"
     },
     "details": {
       "limitsChanged": "Begrenzungen geändert",
@@ -237,6 +251,7 @@
       "noServer": "„{text}“ enthält keinen Servernamen."
     },
     "sorts": {
+      "default": "Standardreihenfolge",
       "newest": "Neueste zuerst",
       "oldest": "Älteste zuerst",
       "name": "Name",

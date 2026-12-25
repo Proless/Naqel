@@ -86,10 +86,9 @@ export function useTransfer(source: () => JobInfo) {
     return error ? translatePluginMessage(pluginId.value, error.key, error.message, error.arguments) : t('transfers.row.failedWithoutWhy')
   })
   const prompt = computed(() => prompts.forJob(job.value.id))
-  /** What it needs the user for: the site, and what's asked or why it failed. */
-  const attention = computed(() =>
-    joinParts(siteOf(job.value) || resolvers.titleOf(job.value.resolver), prompt.value ? prompts.titleOf(prompt.value) : job.value.state === 'Failed' ? failure.value : statusText(job.value)),
-  )
+  /** What it needs the user for: what's asked, or why it failed; and with its site. */
+  const reason = computed(() => (prompt.value ? prompts.titleOf(prompt.value) : job.value.state === 'Failed' ? failure.value : statusText(job.value)))
+  const attention = computed(() => joinParts(siteOf(job.value) || resolvers.titleOf(job.value.resolver), reason.value))
 
   /** Where it stands, in a few words. */
   const status = computed(() => {
@@ -151,6 +150,7 @@ export function useTransfer(source: () => JobInfo) {
     bar,
     waiting,
     failure,
+    reason,
     attention,
     status,
     needsAccount,

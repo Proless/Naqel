@@ -57,7 +57,10 @@ export function attentionItems(jobs: readonly JobInfo[]): AttentionItem[] {
   const alike = new Map<string, JobInfo[]>()
   for (const job of jobs) {
     const key = failureKey(job)
-    if (key !== null) alike.set(key, [...(alike.get(key) ?? []), job])
+    if (key === null) continue
+    const others = alike.get(key)
+    if (others) others.push(job)
+    else alike.set(key, [job])
   }
   const items: AttentionItem[] = []
   const combined = new Set<string>()

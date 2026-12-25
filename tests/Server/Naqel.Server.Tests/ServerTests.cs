@@ -324,7 +324,7 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal("Naqel", document.GetProperty("info").GetProperty("title").GetString());
         string[] expected =
         [
-            "GetInfo", "ListJobs", "GetSpeedHistory", "GetJob", "GetJobView", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels", "StoreFile", "SetJobResolver", "ListResolvers", "FindResolvers",
+            "GetInfo", "ListJobs", "GetSpeedHistory", "GetJob", "GetJobView", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "PauseJobs", "ResumeJobs", "RemoveJobs", "SetJobLimits", "SetJobLabels", "StoreFile", "SetJobResolver", "ListResolvers", "FindResolvers",
             "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationSpace", "RemoveLocation", "BrowseLocation",
             "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListPrompts", "RespondToPrompt",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",

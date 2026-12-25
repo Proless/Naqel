@@ -53,6 +53,16 @@ internal static class JobEndpoints
             Endpoints.Done(naqel.Jobs.ResumeAsync(jobId, cancellationToken)))
             .WithName("ResumeJob").WithSummary("Continues a paused job, or tries a failed one again.");
 
+        jobs.MapPost("/pause", (string[] jobIds, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.PauseManyAsync(jobIds, cancellationToken))
+            .WithName("PauseJobs").WithSummary("Pauses several jobs, each by itself, and says which it couldn't, and why.");
+
+        jobs.MapPost("/resume", (string[] jobIds, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.ResumeManyAsync(jobIds, cancellationToken))
+            .WithName("ResumeJobs").WithSummary("Continues several jobs, or tries them again, each by itself, and says which it couldn't, and why.");
+
+        jobs.MapPost("/remove", (string[] jobIds, INaqel naqel, CancellationToken cancellationToken, bool deleteData = false) =>
+            naqel.Jobs.RemoveManyAsync(jobIds, deleteData, cancellationToken))
+            .WithName("RemoveJobs").WithSummary("Stops several jobs for good and forgets them, each by itself, and says which it couldn't, and why; with deleteData, what they transferred is deleted too.");
+
         jobs.MapDelete("/{jobId}", (string jobId, INaqel naqel, CancellationToken cancellationToken, bool deleteData = false) =>
             Endpoints.Done(naqel.Jobs.RemoveAsync(jobId, deleteData, cancellationToken)))
             .WithName("RemoveJob").WithSummary("Stops a job for good and forgets it; with deleteData, what it transferred is deleted too.");

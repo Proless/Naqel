@@ -72,6 +72,10 @@ export const manyJobs = (now = Date.now()) => [
   ...Array.from({ length: 60 }, (_, i) => job(`c${i}`, 'Completed', `https://media.example.org/song-${i}.flac`, `song-${i}.flac`, 30e6, 30e6, 0, { completed: new Date(now - i * 60_000).toISOString() })),
 ]
 
+/** As many transfers in the queue as asked for, for a list of thousands. */
+export const queuedJobs = (count: number) =>
+  Array.from({ length: count }, (_, i) => job(`q${i}`, i % 50 === 7 ? 'Paused' : 'Queued', `https://data.example.org/part-${i}.parquet`, `part-${i}.parquet`, i % 50 === 7 ? 105e6 : 0, 250e6))
+
 /** Takes what New adds in the server's place, saying of each that it was added, or `error`; what was sent goes in the list it answers. */
 export async function takeAdded<T = unknown>(page: import('@playwright/test').Page, error: { code: string; message: string } | null = null): Promise<T[]> {
   const taken: T[] = []

@@ -163,9 +163,9 @@
       }
     },
     "failed": {
-      "pause": "Couldn't pause",
-      "resume": "Couldn't resume",
-      "remove": "Couldn't remove",
+      "pause": "Couldn't pause {count, plural, one {the transfer} other {# transfers}}",
+      "resume": "Couldn't resume {count, plural, one {the transfer} other {# transfers}}",
+      "remove": "Couldn't remove {count, plural, one {the transfer} other {# transfers}}",
       "copy": "Couldn't copy the link"
     },
     "linkCopied": "Link copied",
@@ -187,6 +187,20 @@
       "copyLink": "Copy link",
       "remove": "Remove from list",
       "removeAndDelete": "Remove and delete files"
+    },
+    "table": {
+      "name": "Name",
+      "type": "Type",
+      "from": "From",
+      "to": "To",
+      "state": "State",
+      "reason": "Reason",
+      "size": "Size",
+      "actions": "Actions",
+      "select": "Select {name}",
+      "selectAll": "Select all {count, number}",
+      "selected": "{count, plural, one {# selected} other {# selected}}",
+      "clear": "Clear selection"
     },
     "details": {
       "limitsChanged": "Limits changed",
@@ -237,6 +251,7 @@
       "noServer": "“{text}” has no server name."
     },
     "sorts": {
+      "default": "Default order",
       "newest": "Newest first",
       "oldest": "Oldest first",
       "name": "Name",

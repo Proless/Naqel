@@ -77,9 +77,22 @@ public interface IJobOperations
     Task PauseAsync(string jobId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Pauses several jobs, each by itself: one that can't be paused keeps none of the others from it. Cancelled, those not
+    /// reached yet stay as they are.
+    /// </summary>
+    /// <returns>Those that couldn't be paused, and why; none when all are</returns>
+    Task<IReadOnlyList<JobFailure>> PauseManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Continues a paused job, or tries a failed one again; it waits in the queue for its turn.
     /// </summary>
     Task ResumeAsync(string jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Continues several jobs, or tries them again, each by itself, as <see cref="PauseManyAsync"/> pauses them.
+    /// </summary>
+    /// <returns>Those that couldn't be continued, and why; none when all are</returns>
+    Task<IReadOnlyList<JobFailure>> ResumeManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Has a job that doesn't run go to another resolver, such as one that failed with the first: it starts over in the
@@ -93,6 +106,13 @@ public interface IJobOperations
     /// Stops a job for good and forgets it. With <paramref name="deleteData"/>, what it transferred is deleted too.
     /// </summary>
     Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stops several jobs for good and forgets them, each by itself, as <see cref="PauseManyAsync"/> pauses them. With
+    /// <paramref name="deleteData"/>, what they transferred is deleted too.
+    /// </summary>
+    /// <returns>Those that couldn't be removed, and why; none when all are</returns>
+    Task<IReadOnlyList<JobFailure>> RemoveManyAsync(IReadOnlyCollection<string> jobIds, bool deleteData = false, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Changes a job's own limits, also while it runs.
@@ -118,6 +138,13 @@ public sealed record SpeedSample(DateTimeOffset Time, double BytesPerSecond);
 /// <param name="Job">The job, as it was added, or <c>null</c> when it wasn't</param>
 /// <param name="Error">Why it wasn't added, or <c>null</c> when it was</param>
 public sealed record AddJobResult(JobInfo? Job, NaqelError? Error);
+
+/// <summary>
+/// One of several jobs that something couldn't be done with.
+/// </summary>
+/// <param name="JobId">The job</param>
+/// <param name="Error">Why it couldn't</param>
+public sealed record JobFailure(string JobId, NaqelError Error);
 
 /// <summary>
 /// A link to look at before a job is added for it.

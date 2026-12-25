@@ -92,9 +92,9 @@ test('a transfer that failed for want of an account is signed in to from its row
   ]
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: failed }))
   const resumed: string[] = []
-  await page.route('**/api/v1/jobs/*/resume', (route) => {
-    resumed.push(new URL(route.request().url()).pathname)
-    return route.fulfill({ status: 204 })
+  await page.route('**/api/v1/jobs/resume', (route) => {
+    resumed.push(...(route.request().postDataJSON() as string[]))
+    return route.fulfill({ json: [] })
   })
   await page.goto('/transfers')
   const row = page.locator('[data-job="f1"]')
@@ -118,5 +118,5 @@ test('a transfer that failed for want of an account is signed in to from its row
   await expect(prompt(page).getByLabel('Site')).toHaveValue('youtube.com')
   await prompt(page).getByLabel('Cookies', { exact: true }).fill(cookies('youtube.com'))
   await prompt(page).getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect.poll(() => resumed).toEqual(['/api/v1/jobs/f1/resume'])
+  await expect.poll(() => resumed).toEqual(['f1'])
 })

@@ -1221,6 +1221,110 @@ public sealed class JobManagerTests : IAsyncDisposable
 
     #endregion
 
+    #region Several at once
+
+    [Fact]
+    public async Task Pausing_several_starts_none_of_them_in_the_place_of_those_that_ran()
+    {
+        var engine = new FakeEngine();
+        var options = Options(engine);
+        options.MaxActiveJobs = 2;
+        var manager = await StartAsync(options);
+        var added = await manager.AddManyAsync([.. Enumerable.Range(1, 6).Select(n => manager.Prepare(Link(n), Destination))], Token);
+        await EventuallyAsync(() => engine.Jobs.Count == 2, "the first two started");
+
+        // All but the last, the running ones named first
+        var failed = await manager.PauseManyAsync([.. added.Take(5).Select(job => job.Id)], Token);
+
+        Assert.Empty(failed);
+        Assert.All(added.Take(5), job => Assert.Equal(JobState.Paused, manager.Find(job.Id)!.State));
+        await EventuallyAsync(() => engine.Jobs.Count == 3, "the one left started");
+        Assert.Equal([Link(1), Link(2), Link(6)], engine.Jobs.Select(job => job.Request.Reference));
+    }
+
+    [Fact]
+    public async Task Several_paused_jobs_continue_in_their_order()
+    {
+        var engine = new FakeEngine();
+        var options = Options(engine);
+        options.MaxActiveJobs = 1;
+        var manager = await StartAsync(options);
+        var added = await manager.AddManyAsync([.. Enumerable.Range(1, 3).Select(n => manager.Prepare(Link(n), Destination))], Token);
+        await EventuallyAsync(() => engine.Jobs.Count == 1, "the first started");
+        Assert.Empty(await manager.PauseManyAsync([.. added.Select(job => job.Id)], Token));
+
+        Assert.Empty(await manager.ResumeManyAsync([.. added.Skip(1).Select(job => job.Id)], Token));
+
+        await EventuallyAsync(() => engine.Jobs.Count == 2, "the second started");
+        Assert.Equal(Link(2), engine.Jobs[1].Request.Reference);
+        Assert.Equal([JobState.Paused, JobState.Queued], new[] { added[0], added[2] }.Select(job => manager.Find(job.Id)!.State));
+    }
+
+    [Fact]
+    public async Task One_of_several_that_cant_be_removed_keeps_none_of_the_others_from_it()
+    {
+        var keeps = new FakeEngine("keeps", "keeps") { Capabilities = new EngineCapabilities { Pause = true } };
+        var engine = new FakeEngine();
+        var manager = await StartAsync(Options(engine, keeps));
+        var first = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        var kept = await manager.AddAsync(new Uri("keeps://host/a"), Destination, cancellationToken: Token);
+        var last = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+
+        var failed = await manager.RemoveManyAsync([first.Id, "missing", kept.Id, last.Id, last.Id], deleteData: true, Token);
+
+        Assert.Equal(2, failed.Count);
+        Assert.IsType<KeyNotFoundException>(failed["missing"]);
+        Assert.IsType<NotSupportedException>(failed[kept.Id]);
+        Assert.Equal(kept.Id, Assert.Single(manager.Jobs).Id);
+        Assert.All(new[] { first, last }, job => Assert.True(engine.Job(job.Id).RemovedWithData));
+    }
+
+    [Fact]
+    public async Task What_changes_of_several_is_kept_in_few_steps_and_then_said()
+    {
+        var store = new FlakyStore();
+        var options = Options(new FakeEngine());
+        options.Store = store;
+        options.MaxActiveJobs = 1;
+        var manager = await StartAsync(options);
+        var ids = (await manager.AddManyAsync([.. Enumerable.Range(1, 300).Select(n => manager.Prepare(Link(n), Destination))], Token)).Select(job => job.Id).ToList();
+        await StateAsync(manager, ids[0], JobState.Preparing);
+        var before = store.Writes;
+
+        Assert.Empty(await manager.PauseManyAsync(ids, Token));
+        // One for each job would wait for the disk 300 times
+        Assert.InRange(store.Writes - before, 1, 100);
+        Assert.All(await store.LoadAsync(Token), kept => Assert.Equal(JobState.Paused, kept.Job.State));
+
+        before = store.Writes;
+        Assert.Empty(await manager.RemoveManyAsync(ids, cancellationToken: Token));
+        Assert.InRange(store.Writes - before, 1, 100);
+        Assert.Empty(await store.LoadAsync(Token));
+        Assert.Empty(manager.Jobs);
+    }
+
+    [Fact]
+    public async Task Pausing_several_cancelled_while_the_manager_is_busy_pauses_none()
+    {
+        var gate = new TaskCompletionSource();
+        var engine = new FakeEngine();
+        var manager = await StartAsync(Options(engine));
+        var job = await manager.AddAsync(Link(1), Destination, cancellationToken: Token);
+        engine.AddGate = gate.Task;
+        var busy = manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var pausing = manager.PauseManyAsync([job.Id], cancel.Token);
+
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pausing);
+
+        gate.SetResult();
+        await busy;
+        Assert.NotEqual(JobState.Paused, manager.Find(job.Id)!.State);
+    }
+
+    #endregion
+
     /// <summary>
     /// A store that fails one save when asked to, like a disk that's briefly full.
     /// </summary>
@@ -1230,6 +1334,9 @@ public sealed class JobManagerTests : IAsyncDisposable
 
         public bool FailNextSave { get; set; }
 
+        /// <summary>How often jobs were kept or forgotten, one or several at a time.</summary>
+        public int Writes { get; private set; }
+
         public Task<IReadOnlyList<StoredJob>> LoadAsync(CancellationToken cancellationToken) => _inner.LoadAsync(cancellationToken);
 
         public Task AddAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken)
@@ -1238,10 +1345,11 @@ public sealed class JobManagerTests : IAsyncDisposable
             return _inner.AddAsync(jobs, cancellationToken);
         }
 
-        public Task SaveAsync(StoredJob job, CancellationToken cancellationToken)
+        public Task SaveAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken)
         {
             FailIfAsked();
-            return _inner.SaveAsync(job, cancellationToken);
+            Writes++;
+            return _inner.SaveAsync(jobs, cancellationToken);
         }
 
         private void FailIfAsked()
@@ -1253,7 +1361,11 @@ public sealed class JobManagerTests : IAsyncDisposable
             }
         }
 
-        public Task DeleteAsync(string jobId, CancellationToken cancellationToken) => _inner.DeleteAsync(jobId, cancellationToken);
+        public Task DeleteAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken)
+        {
+            Writes++;
+            return _inner.DeleteAsync(jobIds, cancellationToken);
+        }
 
         public Task ClearEngineStateAsync(string jobId, CancellationToken cancellationToken) => _inner.ClearEngineStateAsync(jobId, cancellationToken);
 

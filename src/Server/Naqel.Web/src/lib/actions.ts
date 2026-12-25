@@ -1,6 +1,7 @@
 import type { JobInfo, JobState } from '../api/client'
 import { t } from '../i18n'
 import { jobName } from './format'
+import type { Group } from './groups'
 
 /** Whether a job can be paused now, as on the desktop. */
 export function canPause(state: JobState): boolean {
@@ -10,6 +11,11 @@ export function canPause(state: JobState): boolean {
 /** Whether a job can be resumed, or tried again when it failed. */
 export function canResume(state: JobState): boolean {
   return state === 'Paused' || state === 'Failed'
+}
+
+/** Whether a job can be made to go on, also one that waits to be tried again, which is then tried now. */
+export function canContinue(job: JobInfo): boolean {
+  return canResume(job.state) || job.waitsUntil != null
 }
 
 /** The links in what was pasted, typed or dropped: one or more, split by lines or spaces, each once. */
@@ -27,9 +33,10 @@ export function parseLinks(text: string): { links: string[]; invalid: string[] }
   return { links, invalid }
 }
 
-export type JobSort = 'newest' | 'oldest' | 'name' | 'size'
+export type JobSort = 'default' | 'newest' | 'oldest' | 'name' | 'size'
 
 export const jobSorts: { value: JobSort; readonly label: string }[] = [
+  { value: 'default', get label() { return t('transfers.sorts.default') } },
   { value: 'newest', get label() { return t('transfers.sorts.newest') } },
   { value: 'oldest', get label() { return t('transfers.sorts.oldest') } },
   { value: 'name', get label() { return t('transfers.sorts.name') } },
@@ -42,12 +49,19 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'bas
 const when = (job: JobInfo) => job.completed ?? job.added ?? ''
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-/** The jobs whose name or link has the search in it, in the order asked for. */
-export function arrange(jobs: JobInfo[], search: string, sort: JobSort): JobInfo[] {
-  const needle = search.trim().toLocaleLowerCase()
-  const found = needle
-    ? jobs.filter((job) => jobName(job).toLocaleLowerCase().includes(needle) || job.reference.toLocaleLowerCase().includes(needle))
-    : [...jobs]
+/** The jobs whose name or link has the search in it. */
+export function search(jobs: JobInfo[], text: string): JobInfo[] {
+  const needle = text.trim().toLocaleLowerCase()
+  return needle ? jobs.filter((job) => jobName(job).toLocaleLowerCase().includes(needle) || job.reference.toLocaleLowerCase().includes(needle)) : jobs
+}
+
+/**
+ * The jobs of a group, given as they were added, in the order asked for. By default the next to start is the queue's first, and
+ * the newest every other group's.
+ */
+export function arrange(jobs: readonly JobInfo[], group: Group, sort: JobSort): JobInfo[] {
+  const found = [...jobs]
+  if (sort === 'default' && group === 'queue') return found
   const size = (job: JobInfo) => job.progress.total ?? job.progress.transferred
   switch (sort) {
     case 'oldest':

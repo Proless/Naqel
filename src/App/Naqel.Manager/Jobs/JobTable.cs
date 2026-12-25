@@ -18,6 +18,7 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
     private volatile JobInfo[] _published = [];
+    private Together? _together;
     private bool _open;
     private bool _closed;
 
@@ -132,9 +133,71 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
     }
 
     /// <summary>Keeps a job as it is now; only under the lock.</summary>
-    public Task SaveAsync(ManagedJob job) => store.SaveAsync(job.Stored, shutdown);
+    public Task SaveAsync(ManagedJob job)
+    {
+        if (_together is { } together)
+        {
+            together.Changed.Add(job);
+            return Task.CompletedTask;
+        }
+        return store.SaveAsync([job.Stored], shutdown);
+    }
+
+    /// <summary>Forgets a job that <see cref="All"/> no longer has, and emits that it's gone; only under the lock.</summary>
+    public async Task ForgetAsync(ManagedJob job)
+    {
+        if (_together is { } together)
+        {
+            together.Changed.Remove(job);
+            together.Removed.Add(job.Info.Id);
+        }
+        else
+        {
+            await store.DeleteAsync([job.Info.Id], shutdown).ConfigureAwait(false);
+        }
+        Emit(JobEventKind.Removed, job);
+    }
 
     /// <summary>Emits what happened to a job; only under the lock, so the events are in order.</summary>
-    public void Emit(JobEventKind kind, ManagedJob job, JobState? previous = null) =>
-        Emitted?.Invoke(new JobEvent(kind, job.Info, Now) { PreviousState = previous });
+    public void Emit(JobEventKind kind, ManagedJob job, JobState? previous = null)
+    {
+        var happened = new JobEvent(kind, job.Info, Now) { PreviousState = previous };
+        if (_together is { } together)
+        {
+            together.Events.Add(happened);
+        }
+        else
+        {
+            Emitted?.Invoke(happened);
+        }
+    }
+
+    /// <summary>
+    /// Makes changes to several jobs that are kept in one step once all are made, as keeping each by itself waits for the disk
+    /// each time, and only then emits what happened; only under the lock.
+    /// </summary>
+    public async Task TogetherAsync(Func<Task> change)
+    {
+        var together = _together = new Together([], [], []);
+        try
+        {
+            await change().ConfigureAwait(false);
+        }
+        finally
+        {
+            _together = null;
+            if (together.Changed.Count > 0)
+            {
+                await store.SaveAsync([.. together.Changed.Select(job => job.Stored)], shutdown).ConfigureAwait(false);
+            }
+            if (together.Removed.Count > 0)
+            {
+                await store.DeleteAsync(together.Removed, shutdown).ConfigureAwait(false);
+            }
+            together.Events.ForEach(happened => Emitted?.Invoke(happened));
+        }
+    }
+
+    // What changes made together leave to do at their end
+    private sealed record Together(HashSet<ManagedJob> Changed, List<string> Removed, List<JobEvent> Events);
 }

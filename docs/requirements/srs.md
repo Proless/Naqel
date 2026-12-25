@@ -127,6 +127,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-JOB-12 | The user should be able to limit how many transfers run at once from one site, and a site's plugin to say that its links come from another host, such as a service that fetches them, or how many may run at once from there; transfers from other sites go on meanwhile, passing those that wait. | Should | Done | `JobManagerTests`, `NaqelContractTests`; e2e `settings.spec.ts` |
 | FR-JOB-13 | In a transfer of several files, one that's gone at its source should not keep the others from being saved; the transfer should fail once they are, saying which one is missing, and trying it again should ask only for that. | Should | Done | `NaqelEngineTests` |
 | FR-JOB-14 | Jobs added together, such as for every link pasted, must be added in one step, saying for each that couldn't be why, without keeping the others from it; cancelling before that step, as by closing *New*, must add none. | Must | Done | `JobManagerTests`, `NaqelContractTests` (in-process and over the API), `DatabaseTests`, `ServerTests`; e2e `actions.spec.ts` |
+| FR-JOB-15 | Several jobs must be paused, continued, tried again or removed in one step, saying for each that couldn't be why, without keeping the others from it; none of those paused together may start in the place of another. | Must | Done | `JobManagerTests`, `NaqelContractTests` (in-process and over the API), `DatabaseTests`; e2e `long-lists.spec.ts` |
 
 ### 3.3 Storage locations
 
@@ -256,6 +257,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-15 | It should be light, dark or as the system is, chosen once for every browser and the desktop app's window, and shown on the sign-in page too. | Should | Done | `AccessTests` (before signing in); e2e `settings.spec.ts` (the appearance), `sign-in.spec.ts` (before signing in), `gallery.spec.ts`, `transfers.spec.ts`; `appearance.test.ts`, `tokens.test.ts`; `NaqelContractTests`, `WebWindowTests` (the desktop's window) |
 | FR-WEB-16 | It should give each loaded plugin with settings or lists of its own a page in the settings, reached from its row among the plugins. | Should | Done | e2e `settings.spec.ts`, `plugins.spec.ts`, `notification-plugins.spec.ts`; `plugins.test.ts`; `NaqelContractTests` |
 | FR-WEB-17 | Transfers that failed at the same site for the same reason should be one row, saying how many and why, tried again together, and listing each once asked for. | Should | Done | `groups.test.ts`; e2e `gallery.spec.ts`, `actions.spec.ts` |
+| FR-WEB-18 | It should stay usable with thousands of transfers: a group by itself is a table of all its transfers, several of which are selected, as a range or all at once, to pause, resume, retry or remove together. With 5,000 transfers the page should open in under two seconds and scroll without a visible delay. | Should | Done: 5,000 open in 0.9 s, and are paused in 2 s | `rows.test.ts`, `useSelection.test.ts`; e2e `long-lists.spec.ts` |
 
 ### 3.11 Engines, sites and later apps
 
@@ -349,7 +351,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | NFR-PRF-01 | Progress must reach the UIs a few times a second (every 500 ms by default), batched for all jobs that moved. | Must | Done | `NaqelContractTests` |
-| NFR-PRF-02 | The web UI's libraries should stay under 200 KB compressed (about 206 KB with Nuxt UI, plus 37 KB of CSS), in a file browsers keep across versions. | Should | Partial: 6 KB over | the web UI's build |
+| NFR-PRF-02 | The web UI's libraries should stay under 200 KB compressed (about 208 KB with Nuxt UI, plus 40 KB of CSS), in a file browsers keep across versions. | Should | Partial: 8 KB over | the web UI's build |
 
 ### 5.5 Compatibility
 

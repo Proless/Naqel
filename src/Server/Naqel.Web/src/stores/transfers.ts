@@ -53,6 +53,7 @@ export const useTransfers = defineStore('transfers', () => {
     )
   }
 
+  const reasons = (failures: components['schemas']['JobFailure'][]) => failures.map(({ error }) => serverMessage(error.key, error.arguments, error.message))
   const path = (id: string) => ({ params: { path: { jobId: id } } })
 
   return {
@@ -75,10 +76,10 @@ export const useTransfers = defineStore('transfers', () => {
         }),
       ).link,
     setResolver: (id: string, resolver: string) => api.PUT('/api/v1/jobs/{jobId}/resolver', { ...path(id), body: { resolver } }),
-    pause: (id: string) => api.POST('/api/v1/jobs/{jobId}/pause', path(id)),
-    resume: (id: string) => api.POST('/api/v1/jobs/{jobId}/resume', path(id)),
-    remove: (id: string, deleteData: boolean) =>
-      api.DELETE('/api/v1/jobs/{jobId}', { params: { path: { jobId: id }, query: { deleteData } } }),
+    /** Pauses transfers, each by itself, in one request; says of each that couldn't be why. So do resuming and removing. */
+    pause: async (ids: string[]) => reasons(dataOf(await api.POST('/api/v1/jobs/pause', { body: ids }))),
+    resume: async (ids: string[]) => reasons(dataOf(await api.POST('/api/v1/jobs/resume', { body: ids }))),
+    remove: async (ids: string[], deleteData: boolean) => reasons(dataOf(await api.POST('/api/v1/jobs/remove', { params: { query: { deleteData } }, body: ids }))),
     setLimits: (id: string, limits: components['schemas']['JobLimits']) =>
       api.PUT('/api/v1/jobs/{jobId}/limits', { ...path(id), body: limits }),
     setLabels: (id: string, labels: string[]) => api.PUT('/api/v1/jobs/{jobId}/labels', { ...path(id), body: labels }),
