@@ -202,7 +202,7 @@ public sealed class FileEndpointTests : IDisposable
     public async Task Two_files_of_one_name_written_at_the_same_time_are_both_kept_whole(bool firstFails)
     {
         var target = FileTarget.InDirectory(_temp.Path, conflict: FileConflict.KeepBoth);
-        var (one, two) = (Content(9_000), Content(7_000).Reverse().ToArray());
+        var (one, two) = (Content(9_000), Content(7_000).Select(each => (byte)~each).ToArray());
         await using var first = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Name = "same.bin", Length = one.Length }), Token);
         await first.WritePartAsync(new ByteRange(0, 4_000), new MemoryStream(one, 0, 4_000), Token);
         await using var second = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Name = "same.bin", Length = two.Length }), Token);
