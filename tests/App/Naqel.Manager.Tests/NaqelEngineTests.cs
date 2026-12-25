@@ -444,8 +444,8 @@ public sealed class NaqelEngineTests : IAsyncDisposable
 
         await manager.RemoveAsync(job.Id, deleteData, Token);
 
-        // What finished stays unless it's to go too, which a plain folder's files don't
-        Assert.Equal(located && deleteData ? [] : ["a.bin"], FilesIn(root));
+        // What finished stays unless it's to go too
+        Assert.Equal(deleteData ? [] : ["a.bin"], FilesIn(root));
         Assert.Empty(Directory.GetDirectories(root));
         Assert.Null(await _store.GetEngineStateAsync(job.Id, "checkpoint:sub/big.bin", Token));
     }
@@ -507,26 +507,62 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Removing_a_job_that_kept_both_files_deletes_its_own_and_one_outside_a_storage_is_kept()
+    public async Task Removing_a_job_that_kept_both_files_deletes_only_its_own_in_a_location_and_a_folder()
     {
         var shared = Location("shared");
-        Directory.CreateDirectory(shared);
-        File.WriteAllBytes(Path.Combine(shared, "a.txt"), [42]);
+        var output = Path.Combine(_temp, "out");
+        foreach (var there in new[] { shared, output })
+        {
+            Directory.CreateDirectory(there);
+            File.WriteAllBytes(Path.Combine(there, "a.txt"), [42]);
+        }
         var folder = Folder(("a.txt", 100));
         var manager = await StartAsync();
-        var plain = await manager.AddAsync(new Uri(folder), Output, cancellationToken: Token);
+        var plain = await manager.AddAsync(new Uri(folder), Output, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
         var beside = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("shared"), writeMode: WriteMode.KeepBoth, cancellationToken: Token);
         await StateAsync(manager, plain.Id, JobState.Completed);
         await StateAsync(manager, beside.Id, JobState.Completed);
         Assert.Equal(["a (1).txt", "a.txt"], FilesIn(shared));
+        Assert.Equal(["a (1).txt", "a.txt"], FilesIn(output));
 
         await manager.RemoveAsync(plain.Id, deleteData: true, Token);
         await manager.RemoveAsync(beside.Id, deleteData: true, Token);
 
-        // A plain folder isn't a storage that can delete; the storage said where the job's file went
-        Assert.Equal(["a.txt"], FilesIn(Path.Combine(_temp, "out")));
-        Assert.Equal(["a.txt"], FilesIn(shared));
-        Assert.Equal([42], File.ReadAllBytes(Path.Combine(shared, "a.txt")));
+        // Where each was written, whoever the file under the name asked for belongs to
+        foreach (var there in new[] { shared, output })
+        {
+            Assert.Equal(["a.txt"], FilesIn(there));
+            Assert.Equal([42], File.ReadAllBytes(Path.Combine(there, "a.txt")));
+        }
+    }
+
+    [Fact]
+    public async Task Removing_a_job_with_its_data_deletes_its_files_from_a_folder_of_the_computer_with_the_folders_made_for_them()
+    {
+        var output = Path.Combine(_temp, "out");
+        var folder = Folder(("a.txt", 100), ("sub/deep/b.txt", 2_000));
+        var single = Path.Combine(_temp, "single.txt");
+        File.WriteAllBytes(single, [1, 2, 3]);
+        var manager = await StartAsync();
+        var job = await manager.AddAsync(new Uri(folder), Output, cancellationToken: Token);
+        // One its destination names itself, beside something else
+        var named = await manager.AddAsync(new Uri(single), new Uri(Path.Combine(_temp, "named", "renamed.txt")), cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Completed);
+        await StateAsync(manager, named.Id, JobState.Completed);
+        Assert.Equal(["renamed.txt"], FilesIn(Path.Combine(_temp, "named")));
+        File.WriteAllBytes(Path.Combine(output, "not-this-jobs.txt"), [1]);
+        // One the user deleted already
+        File.Delete(Path.Combine(output, "a.txt"));
+
+        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        await manager.RemoveAsync(named.Id, deleteData: true, Token);
+
+        Assert.Equal(["not-this-jobs.txt"], FilesIn(output));
+        Assert.Empty(Directory.GetDirectories(output));
+        Assert.Empty(FilesIn(Path.Combine(_temp, "named")));
+        // What they were copied from stays
+        Assert.Equal(["a.txt", "sub/deep/b.txt"], FilesIn(folder));
+        Assert.True(File.Exists(single));
     }
 
     [Theory]
