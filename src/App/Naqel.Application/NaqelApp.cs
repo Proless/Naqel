@@ -621,9 +621,14 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
                         moved.Add(new JobProgress(job.Id, job.Progress));
                     }
                 }
-                foreach (var gone in last.Keys.Where(id => !jobs.Any(job => job.Id == id)).ToList())
+                // Every job is in it now, so there are more only where some are gone
+                if (last.Count > jobs.Count)
                 {
-                    last.Remove(gone);
+                    var there = jobs.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+                    foreach (var gone in last.Keys.Where(id => !there.Contains(id)).ToList())
+                    {
+                        last.Remove(gone);
+                    }
                 }
                 if (moved.Count > 0)
                 {
