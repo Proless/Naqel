@@ -228,24 +228,24 @@ internal sealed partial class App : Avalonia.Application
         _window.Activate();
     }
 
-    // Stops Naqel before the app ends, so the jobs keep where they are for the next start
+    // Stops Naqel before the app ends, so the jobs keep where they are for the next start; it ends also when that fails
     private async Task QuitAsync()
     {
+        if (_quitting)
+        {
+            return;
+        }
         _quitting = true;
         _window?.Hide();
-        if (_followed != null)
-        {
-            await _followed.DisposeAsync().ConfigureAwait(true);
-        }
-        if (_server != null)
-        {
-            await _server.DisposeAsync().ConfigureAwait(true);
-        }
-        (_keys as IDisposable)?.Dispose();
-        if (_naqel != null)
-        {
-            await _naqel.DisposeAsync().ConfigureAwait(true);
-        }
+        await Stopping.AllAsync(Stopping.Patience,
+            () => _followed?.DisposeAsync() ?? default,
+            () => _server?.DisposeAsync() ?? default,
+            () =>
+            {
+                (_keys as IDisposable)?.Dispose();
+                return default;
+            },
+            () => _naqel?.DisposeAsync() ?? default).ConfigureAwait(false);
         Dispatcher.UIThread.Post(() => _desktop?.Shutdown());
     }
 
