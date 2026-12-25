@@ -41,7 +41,7 @@ public sealed class PluginRuntime
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         var engines = _host.Find(id)?.Registrations.Engines.Select(engine => engine.Name).ToHashSet(StringComparer.Ordinal) ?? [];
-        return [.. _manager.Jobs.Where(job => JobManager.IsRunning(job.State) &&
+        return [.. _manager.Jobs.Where(job => job.State.IsRunning() &&
             (engines.Contains(job.Engine) ||
              job.Engine == NaqelEngine.EngineName && _engine.PluginsUsedBy(job.Id).Contains(id, StringComparer.OrdinalIgnoreCase)))];
     }

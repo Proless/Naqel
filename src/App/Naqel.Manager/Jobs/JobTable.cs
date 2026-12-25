@@ -18,6 +18,8 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
     private volatile JobInfo[] _published = [];
+    private bool _open;
+    private bool _closed;
 
     /// <summary>The jobs, in the order they were added; only under the lock.</summary>
     public List<ManagedJob> All { get; } = [];
@@ -63,6 +65,54 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
         await action().ConfigureAwait(false);
         return true;
     }, cancellationToken);
+
+    /// <summary>
+    /// Does something as <see cref="UnderLockAsync{T}(Func{Task{T}}, CancellationToken)"/> does, once the manager has started
+    /// and until it stops.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The manager hasn't started</exception>
+    /// <exception cref="ObjectDisposedException">The manager stopped</exception>
+    public Task<T> WhileRunningAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken) => UnderLockAsync(() =>
+    {
+        ThrowIfClosed();
+        return _open ? action() : throw new InvalidOperationException("Start the manager first");
+    }, cancellationToken);
+
+    /// <inheritdoc cref="WhileRunningAsync{T}(Func{Task{T}}, CancellationToken)"/>
+    public Task WhileRunningAsync(Func<Task> action, CancellationToken cancellationToken) => WhileRunningAsync(async () =>
+    {
+        await action().ConfigureAwait(false);
+        return true;
+    }, cancellationToken);
+
+    /// <summary>
+    /// Has the manager start with <paramref name="start"/>, once, after which it runs.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">It started already</exception>
+    /// <exception cref="ObjectDisposedException">It stopped</exception>
+    public Task OpenAsync(Func<Task> start, CancellationToken cancellationToken) => UnderLockAsync(async () =>
+    {
+        ThrowIfClosed();
+        if (_open)
+        {
+            throw new InvalidOperationException("The manager already started");
+        }
+        await start().ConfigureAwait(false);
+        _open = true;
+    }, cancellationToken);
+
+    /// <summary>
+    /// Has the manager stop taking commands, for good.
+    /// </summary>
+    /// <returns>Whether it still did</returns>
+    public Task<bool> CloseAsync() => UnderLockAsync(() =>
+    {
+        var before = _closed;
+        _closed = true;
+        return Task.FromResult(!before);
+    }, CancellationToken.None);
+
+    private void ThrowIfClosed() => ObjectDisposedException.ThrowIf(_closed, typeof(JobManager));
 
     /// <summary>Changes a job, keeps it, and emits the event; only under the lock.</summary>
     public async Task ChangeAsync(ManagedJob job, JobInfo changed, JobEventKind kind)
