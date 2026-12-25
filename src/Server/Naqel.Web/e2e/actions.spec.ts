@@ -56,6 +56,25 @@ test('New adds links to a location, and keeps those it could not add with why', 
   await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
 })
 
+test("New says in the UI's language that Naqel can't be reached, and adds the links once it can", async ({ page }) => {
+  await page.goto('/transfers')
+  await expect(page.getByText('No transfers yet')).toBeVisible()
+  await page.keyboard.press('n')
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
+  await page.route('**/api/v1/jobs/batch', (route) => route.abort('connectionrefused'))
+  await dialog.getByRole('button', { name: 'Add download' }).click()
+
+  // Not the browser's own "Failed to fetch"
+  await expect(dialog.getByText("Can't reach Naqel. Check the connection, then try again.")).toBeVisible()
+  await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
+
+  await page.unroute('**/api/v1/jobs/batch')
+  await dialog.getByRole('button', { name: 'Add download' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('[data-job]')).toHaveCount(1)
+})
+
 test('New keeps where to save that was chosen while it was still loading', async ({ page }) => {
   await page.goto('/transfers')
   await expect(page.getByText('No transfers yet')).toBeVisible()
