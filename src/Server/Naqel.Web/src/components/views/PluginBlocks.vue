@@ -14,7 +14,6 @@ import ViewTable from './ViewTable.vue'
 // its own (`alone`), as the group's says what it is. In a page's view (`prefix`, the key its buttons' words are
 // under), its buttons and its tables' rows' are pressed (`press`), one at a time (`pressing`); a prompt's buttons are
 // its dialog's, which draws its other blocks without any.
-// Parts: part-view-blocks, part-view-facts, part-view-group, part-view-form
 type Pressing = { action: string; row: string | null } | null
 const props = withDefaults(
   defineProps<{ blocks: readonly ViewBlock[]; pluginId: string | null; chosen?: Record<string, string[]>; alone?: boolean; prefix?: string | null; pressing?: Pressing }>(),
@@ -48,7 +47,7 @@ const tones = {
 </script>
 
 <template>
-  <div class="view-blocks part-view-blocks">
+  <div class="view-blocks">
     <template v-for="(block, index) in blocks" :key="index">
       <p v-if="block.type === 'text'" class="view-blocks__text" dir="auto">{{ textOf(block) }}</p>
       <UAlert
@@ -61,13 +60,13 @@ const tones = {
         :data-notice="block.key ?? undefined"
         :ui="{ title: 'text-(--color-text) font-semibold', description: 'text-(--color-text)', icon: tones[block.tone].iconClass }"
       />
-      <dl v-else-if="block.type === 'facts'" class="view-blocks__facts part-view-facts">
+      <dl v-else-if="block.type === 'facts'" class="view-blocks__facts">
         <div v-for="fact in block.facts" :key="fact.key">
           <dt>{{ factTitle(fact, pluginId) }}</dt>
-          <dd class="numeric">{{ factValue(fact, pluginId) }}</dd>
+          <dd>{{ factValue(fact, pluginId) }}</dd>
         </div>
       </dl>
-      <div v-else-if="block.type === 'fields' && index === firstFields && formActions" class="view-blocks__form part-view-form">
+      <div v-else-if="block.type === 'fields' && index === firstFields && formActions" class="view-blocks__form">
         <div class="view-blocks__form-fields"><slot name="fields" /></div>
         <ViewActions :actions="formActions.actions" :plugin-id="pluginId" :prefix="prefix!" :pressing="pressing" @press="emit('press', $event, null)" />
       </div>
@@ -96,7 +95,7 @@ const tones = {
         :pressing="pressing"
         @press="(action, row) => emit('press', action, row)"
       />
-      <section v-else-if="block.type === 'group'" class="view-blocks__group part-view-group" :data-group="block.key">
+      <section v-else-if="block.type === 'group'" class="view-blocks__group" :data-group="block.key">
         <h4 class="view-blocks__heading">{{ groupTitle(block) }}</h4>
         <PluginBlocks
           :blocks="block.blocks"

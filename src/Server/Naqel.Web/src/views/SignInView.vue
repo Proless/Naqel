@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import PasswordInput from '../components/access/PasswordInput.vue'
-import Wordmark from '../components/layout/Wordmark.vue'
+import AppLogo from '../components/layout/AppLogo.vue'
 import { NaqelError } from '../api/client'
 import { useServer } from '../stores/server'
 import { messageOf } from '../lib/errors'
@@ -41,76 +41,56 @@ async function signIn(): Promise<void> {
 </script>
 
 <template>
-  <!-- In the side bar's colours, under the design's ornament, with the form on a raised sheet; a design decorates it as
-       part-sign-in, part-sign-in-ornament, part-sign-in__card and part-sign-in__brand -->
-  <main class="part-sign-in">
-    <div class="part-sign-in-ornament" aria-hidden="true"><div class="ornament" /></div>
-    <UCard class="sign-in__card" :ui="{ root: 'part-sign-in__card' }">
-      <!-- The desktop app's window is signed in by the app; outside it, there's nothing to sign in with -->
-      <div v-if="server.access?.desktop" class="sign-in__form" data-testid="desktop-only">
-        <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">{{ t('app.name') }}</span></div>
-        <h1 class="sign-in__title headline">{{ t('signIn.desktopTitle') }}</h1>
-        <p class="sign-in__text">{{ t('signIn.desktopText') }}</p>
-      </div>
-      <form v-else class="sign-in__form" novalidate @submit.prevent="signIn">
-        <div class="part-sign-in__brand"><Wordmark /><span class="sr-only">{{ t('app.name') }}</span></div>
-        <h1 class="sign-in__title headline">{{ t('signIn.title') }}</h1>
-        <UFormField :label="t('signIn.password')" :error="problem ?? undefined">
-          <PasswordInput v-model="password" autocomplete="current-password" autofocus />
-        </UFormField>
-        <AppButton type="submit" block :loading="signingIn">{{ t('signIn.submit') }}</AppButton>
-      </form>
-    </UCard>
+  <main class="sign-in">
+    <AppLogo />
+    <!-- The desktop app's window is signed in by the app; outside it, there's nothing to sign in with -->
+    <div v-if="server.access?.desktop" class="sign-in__sheet" data-testid="desktop-only">
+      <h1 class="sign-in__title headline">{{ t('signIn.desktopTitle') }}</h1>
+      <p class="sign-in__text">{{ t('signIn.desktopText') }}</p>
+    </div>
+    <form v-else class="sign-in__sheet" novalidate @submit.prevent="signIn">
+      <h1 class="sign-in__title headline">{{ t('signIn.title') }}</h1>
+      <UFormField :label="t('signIn.password')" :error="problem ?? undefined">
+        <PasswordInput v-model="password" autocomplete="current-password" autofocus />
+      </UFormField>
+      <AppButton type="submit" block :loading="signingIn">{{ t('signIn.submit') }}</AppButton>
+    </form>
   </main>
 </template>
 
 <style scoped>
-.part-sign-in {
-  position: relative;
-  isolation: isolate;
+.sign-in {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  gap: var(--space-6);
+  min-height: 100dvh;
   padding: var(--space-4);
-  background: var(--color-nav);
+  background: var(--color-surface-side);
 }
-.part-sign-in-ornament {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
+.sign-in > * {
+  animation: reveal-in var(--duration-reveal) var(--ease-reveal) backwards;
 }
-.part-sign-in-ornament .ornament {
-  --ornament-color: var(--color-nav-ornament);
-  position: absolute;
-  inset: 0;
+.sign-in > :nth-child(2) {
+  animation-delay: var(--stagger);
 }
-.sign-in__card {
-  width: 100%;
-  max-width: var(--form-width);
-  animation: reveal-in var(--duration-reveal) var(--ease-reveal) both;
-}
-:deep(.part-sign-in__card) {
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-lg);
-}
-.sign-in__form {
+.sign-in__sheet {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4) var(--space-2) var(--space-2);
-}
-.part-sign-in__brand {
-  padding-bottom: var(--space-4);
-  border-bottom: var(--line-thin) solid var(--color-border);
+  width: 100%;
+  max-width: var(--form-width);
+  padding: var(--space-6);
+  border: var(--line-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-md);
 }
 .sign-in__title {
-  margin-top: var(--space-2);
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
 }
 .sign-in__text {
-  margin-top: calc(-1 * var(--space-3));
   color: var(--color-text-muted);
 }
 </style>

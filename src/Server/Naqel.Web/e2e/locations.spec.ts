@@ -21,7 +21,7 @@ test('a location is added, checked before it is sent, and removed after asking',
   await expect(list.locator('[data-location="e2e-in"]')).toContainText('location://e2e-in/')
   await expect(list.locator('[data-location="e2e-in"]')).toContainText(servers.input)
 
-  await page.getByRole('button', { name: 'New location' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const dialog = page.getByRole('dialog', { name: 'New location' })
   await expect(dialog).toBeVisible()
 
@@ -93,7 +93,7 @@ test('a location is tested from its row, and what is typed from its dialog befor
   await expect(toast(page, 'Connection successful')).toBeVisible()
   await expect(toastDescription(page, 'Naqel listed its folder, wrote a file there and deleted it again.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'New location' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const dialog = page.getByRole('dialog', { name: 'New location' })
   await dialog.getByLabel('Name').fill('films')
   // A file isn't a folder to save into
@@ -128,7 +128,7 @@ test('a location added elsewhere shows without reloading', async ({ page, reques
 test('a WebDAV location is added with its URL, user name and password, which is never shown again', async ({ page, request }) => {
   await request.delete('/api/v1/locations/cloud')
   await page.goto('/locations')
-  await page.getByRole('button', { name: 'New location' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const dialog = page.getByRole('dialog', { name: 'New location' })
   await dialog.getByRole('combobox').click()
   await page.getByRole('option', { name: 'WebDAV' }).click()
@@ -154,7 +154,7 @@ test('a WebDAV location is added with its URL, user name and password, which is 
 test('an SFTP location is added with a password, its host key learned, then signs in with a key and refuses another host key', async ({ page, request }) => {
   await request.delete('/api/v1/locations/nas')
   await page.goto('/locations')
-  await page.getByRole('button', { name: 'New location' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const dialog = page.getByRole('dialog', { name: 'New location' })
   await dialog.getByRole('combobox').click()
   await page.getByRole('option', { name: 'SFTP' }).click()

@@ -85,7 +85,7 @@ async function save(): Promise<void> {
         <UIcon name="i-lucide-lock" class="source__lock" />
         <div class="source__fixed">
           <span class="source__name">{{ t('plugins.sources.bundled') }}</span>
-          <bdi class="source__address numeric">{{ bundled.address }}</bdi>
+          <bdi class="source__address">{{ bundled.address }}</bdi>
         </div>
       </li>
       <li v-for="(row, index) in rows" :key="index" class="source" :data-source="row.address">
@@ -100,7 +100,6 @@ async function save(): Promise<void> {
               :placeholder="feedExample"
               dir="ltr"
               class="w-full"
-              :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }"
               @blur="nameIfEmpty(row)"
             />
           </UFormField>

@@ -33,7 +33,7 @@ import {
 
 // One transfer, as a line of a list with a gutter: its number in the gutter (where its check box shows on hover), its
 // file, which way it goes, its state as a marker in words and colour, turning while it's at work, what it's doing, how
-// far it got as a line, and what can be done with it. A design decorates it as part-list-row and part-list-number.
+// far it got as a line, and what can be done with it.
 const props = defineProps<{ job: JobInfo; number: number; now: Date; selected: boolean; selecting: boolean; compact: boolean; prompted: boolean; needsAccount: boolean }>()
 const emit = defineEmits<{
   select: [selected: boolean]
@@ -171,7 +171,7 @@ function onClick(event: MouseEvent): void {
 
 <template>
   <li
-    class="row part-list-row"
+    class="row"
     :class="{ 'row--compact': compact, 'row--selected': selected, 'row--selecting': selecting, 'row--done': done, 'row--failed': state === 'Failed' }"
     :data-job="job.id"
     :data-state="job.state"
@@ -179,7 +179,7 @@ function onClick(event: MouseEvent): void {
     @click="onClick"
   >
     <div class="row__margin">
-      <span class="row__number part-list-number numeric tabular" aria-hidden="true">{{ String(number).padStart(3, '0') }}</span>
+      <span class="row__number" aria-hidden="true">{{ String(number).padStart(3, '0') }}</span>
       <UCheckbox
         class="row__check"
         :model-value="selected"
@@ -195,13 +195,13 @@ function onClick(event: MouseEvent): void {
         <UTooltip :text="way.label">
           <span class="row__way" role="img" :aria-label="way.label"><UIcon :name="way.icon" aria-hidden="true" /></span>
         </UTooltip>
-        <StatusMarker :tone="tone" :label="statusText(job)" :turning="tone === 'accent'" size="sm" />
-        <p v-if="compact" class="row__meta row__meta--inline tabular" :class="{ 'row__meta--error': state === 'Failed' }">
+        <StatusMarker :tone="tone" :label="statusText(job)" :busy="tone === 'accent'" />
+        <p v-if="compact" class="row__meta row__meta--inline" :class="{ 'row__meta--error': state === 'Failed' }">
           {{ state === 'Failed' ? failure : meta }}
         </p>
       </div>
       <template v-if="!compact">
-        <p class="row__meta tabular" :class="{ 'row__meta--error': state === 'Failed' }">
+        <p class="row__meta" :class="{ 'row__meta--error': state === 'Failed' }">
           <template v-if="state === 'Failed'">{{ failure }}</template>
           <template v-else>{{ meta }}<template v-if="facts"> · {{ facts }}</template></template>
           <template v-if="state === 'Completed' && completed">
@@ -209,7 +209,7 @@ function onClick(event: MouseEvent): void {
             <UTooltip :text="absoluteTime(completed)">
               <time :datetime="job.completed ?? undefined" tabindex="0">{{ relativeTime(completed, now) }}</time>
             </UTooltip>
-            · <bdi class="numeric">{{ job.destination }}</bdi>
+            · <bdi>{{ job.destination }}</bdi>
           </template>
         </p>
         <!-- One that failed for want of an account is a sign-in away from going on -->
@@ -217,7 +217,7 @@ function onClick(event: MouseEvent): void {
         <ProgressLine v-if="bar" class="row__bar" :value="barValue" :state="bar" :label="name" />
       </template>
     </div>
-    <span class="row__value tabular">
+    <span class="row__value">
       <template v-if="share !== null && state !== 'Queued'"
         ><template v-for="(part, index) in percentParts(share)" :key="index"
           ><span v-if="part.sign" class="row__percent">{{ part.text }}</span><template v-else>{{ part.text }}</template></template
@@ -237,7 +237,7 @@ function onClick(event: MouseEvent): void {
 </template>
 
 <style scoped>
-/* A line of the ledger: the margin with its number, what the line is about, how far, and what can be done */
+/* What the line is about, how far, and what can be done */
 .row {
   display: grid;
   grid-template-columns: var(--list-gutter-width) minmax(0, 1fr) auto auto;
@@ -246,7 +246,7 @@ function onClick(event: MouseEvent): void {
   min-height: var(--row-height);
   padding-block: var(--space-3);
   padding-inline: 0 var(--space-3);
-  border-bottom: var(--line-thin) solid var(--color-list-rule);
+  border-bottom: var(--line-thin) solid var(--color-divider);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
@@ -327,7 +327,7 @@ function onClick(event: MouseEvent): void {
 }
 .row__name:hover {
   text-decoration: underline;
-  text-decoration-color: var(--color-list-gutter);
+  text-decoration-color: var(--color-border-strong);
   text-underline-offset: var(--underline-offset);
 }
 .row__way {

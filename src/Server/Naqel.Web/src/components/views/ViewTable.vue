@@ -11,7 +11,6 @@ import { actionLooks, actionTitle, type TableBlock, type TableCell, type TableCo
 // whose title says it. A row's picture, such as a found video's, is at the start of its head; in a page's view
 // (`prefix`, the key its words are under), its buttons are at its end, each named for screen readers with the row's
 // head, as there's one on every row.
-// Parts: part-view-table
 const props = withDefaults(
   defineProps<{ block: TableBlock; pluginId: string | null; titled?: boolean; prefix?: string | null; pressing?: { action: string; row: string | null } | null }>(),
   { titled: false, prefix: null, pressing: null },
@@ -38,7 +37,7 @@ const cellText = (column: TableColumn, cell: TableCell) => valueOf(column.kind, 
 </script>
 
 <template>
-  <div class="view-table part-view-table" :data-table="block.key">
+  <div class="view-table" :data-table="block.key">
     <p v-if="block.rows.length === 0" class="view-table__empty">
       <span v-if="titled" class="view-table__title">{{ title }}</span>
       {{ empty }}

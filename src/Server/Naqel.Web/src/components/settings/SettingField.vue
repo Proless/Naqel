@@ -103,7 +103,6 @@ const placeholder = computed(() =>
       :maxrows="12"
       :placeholder="placeholder"
       class="w-full"
-      :ui="{ base: 'numeric' }"
       @blur="emit('blur')"
     />
     <PasswordInput v-else-if="definition.kind === 'Secret'" v-model="value" autocomplete="off" :placeholder="placeholder" @blur="emit('blur')" />

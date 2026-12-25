@@ -49,10 +49,6 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             throw Errors.Invalid("settings.resolverOrder");
         }
-        if (!IsDesignId(settings.Design))
-        {
-            throw Errors.Invalid("settings.design");
-        }
         if (!Enum.IsDefined(settings.WriteMode))
         {
             throw Errors.Invalid("settings.writeMode");
@@ -95,14 +91,10 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
 
     private static string KeyOf(DestinationRule rule) => System.Text.Json.JsonSerializer.Serialize(rule with { Enabled = true }, NaqelJson.Options);
 
-    // A design's id, as the UI names its designs' folders: short, and safe in an attribute
     // A language tag as the UI matches it: a language of two or three letters, and optionally a region or script
     internal static bool IsLanguageTag([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? tag) =>
         tag is { Length: >= 2 and <= 35 } && LanguageTag().IsMatch(tag);
 
     [System.Text.RegularExpressions.GeneratedRegex("^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial System.Text.RegularExpressions.Regex LanguageTag();
-
-    internal static bool IsDesignId([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? id) =>
-        id is { Length: > 0 and <= 64 } && char.IsAsciiLetterLower(id[0]) && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
 }

@@ -19,9 +19,6 @@ export const servers = {
 }
 
 /** Where screenshots for people to look at go, as well as the failures'. */
-/** The plugins that come with Naqel with a page of their own in Settings, by name: all but WebDAV and SFTP, which have nothing to set. */
-export const pluginPages = ['BitTorrent', 'Gotify', 'HTTP', 'ntfy', 'Real-Debrid', 'Webhook', 'yt-dlp']
-
 export const screenshots = `${process.env.NAQEL_RESULTS ?? 'test-results'}/screenshots`
 
 /** Waits until what animates once (a dialog opening, a drawer sliding in) has finished, before a screenshot. */
@@ -55,23 +52,14 @@ export async function feedOnly(request: import('@playwright/test').APIRequestCon
   }
 }
 
-/** Naqel's design, scheme and language on a server, as Settings changes them; a test that changes them puts them back after. */
+/** Naqel's scheme and language on a server, as Settings changes them; a test that changes them puts them back after. */
 export async function setAppearance(
   request: import('@playwright/test').APIRequestContext,
-  appearance: { design?: string; scheme?: string; language?: string | null },
+  appearance: { scheme?: string; language?: string | null },
 ): Promise<void> {
   const settings = (await (await request.get('/api/v1/settings')).json()) as Record<string, unknown>
   const changed = await request.put('/api/v1/settings', { data: { ...settings, ...appearance } })
   if (!changed.ok()) {
     throw new Error(`Setting the appearance failed: ${changed.status()} ${await changed.text()}`)
   }
-}
-
-/** Shows a page in a design and scheme without changing the server's settings, for screenshots of every design. */
-export async function showIn(page: import('@playwright/test').Page, design: string, scheme = 'System'): Promise<void> {
-  await page.route('**/api/v1/settings', async (route) => {
-    if (route.request().method() !== 'GET') return route.continue()
-    const settings = (await (await route.fetch()).json()) as Record<string, unknown>
-    await route.fulfill({ json: { ...settings, design, scheme } })
-  })
 }

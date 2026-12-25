@@ -19,7 +19,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
   test.use({ baseURL: servers.plugins })
 
   test("a plugin's settings are changed on its page in Settings, and cleared back to their default", async ({ page, request }) => {
-    await page.goto('/plugins')
+    await page.goto('/settings/plugins')
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
     await expect(row).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)
@@ -28,11 +28,8 @@ test.describe.serial('on a server with the HTTP plugin', () => {
 
     await row.getByRole('link', { name: 'Settings' }).click()
     await expect(page).toHaveURL(`/settings/plugins/${http}`)
-    const menu = page.getByRole('navigation', { name: 'Settings pages' })
-    await expect(menu.getByRole('link', { name: 'HTTP' })).toHaveAttribute('aria-current', 'page')
-    await expect(menu.getByRole('link', { name: 'Plugins' })).not.toHaveAttribute('aria-current', 'page')
     const panel = page.getByTestId('plugin-settings')
-    await expect(panel.getByRole('heading', { name: 'HTTP' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'HTTP', level: 1 })).toBeVisible()
     const field = panel.getByLabel('User-Agent')
     await expect(field).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled()
@@ -74,7 +71,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
   })
 
   test('a plugin is turned off and on again at once', async ({ page, request }) => {
-    await page.goto('/plugins')
+    await page.goto('/settings/plugins')
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
     const use = row.getByRole('switch', { name: 'Enable HTTP' })
 
@@ -89,8 +86,6 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     // Its page is gone from Settings while it's off
     await page.goto(`/settings/plugins/${http}`)
     await expect(page).toHaveURL('/settings/plugins')
-    await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name: 'HTTP' })).toHaveCount(0)
-    await page.goto('/plugins')
 
     await use.click()
     await expect(use).toBeChecked()
@@ -100,7 +95,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
 
   test('the catalog says what is installed, a plugin is removed at once after asking, and added again', async ({ page, request }) => {
     await feedOnly(request)
-    await page.goto('/plugins')
+    await page.goto('/settings/plugins')
     // Add plugin opens the catalog, searched for everything; the plugins that come with Naqel are its first source, so
     // a removed one can come back without the internet
     await page.getByTestId('add-plugin').click()
@@ -122,7 +117,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     // The others that come with Naqel stay
     // Each in its category, in the same order everywhere, and no category without a plugin
     await expect(page.getByTestId('plugins').getByRole('heading')).toHaveText(['Protocols', 'Media', 'File hosts', 'Storage', 'Notifications'])
-    await expect(page.getByTestId('plugins').getByRole('list', { name: 'Storage' }).locator('[data-plugin]')).toHaveCount(2)
+    await expect(page.getByTestId('plugins').getByRole('region', { name: 'Storage' }).locator('[data-plugin]')).toHaveCount(2)
     const others = ['Naqel.Plugin.BitTorrent', 'Naqel.Plugin.WebDav', 'Naqel.Plugin.Sftp', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook', 'Naqel.Plugin.YtDlp', 'Naqel.Plugin.RealDebrid']
     await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(others.length)
     for (const other of others) await expect(page.getByTestId('plugins').locator(`[data-plugin="${other}"]`)).toBeVisible()
@@ -147,7 +142,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await page.route('**/api/v1/plugins/updates', (route) =>
       route.fulfill({ json: [{ id: http, version: '9.0.0', title: 'HTTP', description: null, authors: 'Proless', source: '/app/plugins', compatible: true }] }),
     )
-    await page.goto('/plugins')
+    await page.goto('/settings/plugins')
     const row = page.getByTestId('plugins').locator(`[data-plugin="${http}"]`)
     const update = row.getByRole('button', { name: 'Update HTTP to 9.0.0' })
     await expect(update).toHaveText('Update to 9.0.0')
@@ -163,7 +158,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await feedOnly(request)
     expect((await request.delete(`/api/v1/plugins/${http}`)).ok()).toBeTruthy()
     await page.goto('/transfers')
-    await page.getByRole('button', { name: /^New\b/ }).click()
+    await page.getByTestId('new-transfer').click()
     const dialog = page.getByRole('dialog', { name: 'New transfer' })
     await dialog.getByLabel('Links').fill('https://example.test/a.iso')
     await dialog.getByRole('button', { name: 'Add download' }).click()

@@ -42,8 +42,6 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => TryEnum<WriteMode>(text, out var mode) ? settings with { WriteMode = mode } : settings),
         new("pluginSources", settings => Json(settings.PluginSources),
             (settings, text) => ReadList<PluginSource>(text) is { } sources ? settings with { PluginSources = sources } : settings),
-        new("design", settings => settings.Design,
-            (settings, text) => SettingsOperations.IsDesignId(text) ? settings with { Design = text } : settings),
         new("scheme", settings => settings.Scheme.ToString(),
             (settings, text) => TryEnum<ColorScheme>(text, out var scheme) ? settings with { Scheme = scheme } : settings),
         new("language", settings => settings.Language,

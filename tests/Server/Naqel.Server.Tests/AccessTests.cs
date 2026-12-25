@@ -122,21 +122,19 @@ public sealed class AccessTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Before_signing_in_the_ui_learns_the_design_scheme_and_language_it_shows_itself_in()
+    public async Task Before_signing_in_the_ui_learns_the_scheme_and_language_it_shows_itself_in()
     {
         var server = Start(ConfiguredPassword);
         var owner = server.Api();
         Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(owner, ConfiguredPassword));
         var settings = await owner.GetAsync<JsonElement>("settings");
         var changed = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(settings.GetRawText())!;
-        changed["design"] = JsonSerializer.SerializeToElement("plain");
         changed["scheme"] = JsonSerializer.SerializeToElement("Dark");
         changed["language"] = JsonSerializer.SerializeToElement("ar");
         Assert.True((await owner.PutAsync("settings", changed)).IsSuccessStatusCode);
 
         var ui = (await server.Api().GetAsync<JsonElement>("auth")).GetProperty("ui");
 
-        Assert.Equal("plain", ui.GetProperty("design").GetString());
         Assert.Equal("Dark", ui.GetProperty("scheme").GetString());
         Assert.Equal("ar", ui.GetProperty("language").GetString());
     }

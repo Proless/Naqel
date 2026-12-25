@@ -639,20 +639,14 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Accounts.SignInAsync("nobody", cancellationToken: Token)));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("Kufic")]
-    [InlineData("1st")]
-    [InlineData("plain design")]
-    [InlineData("\"><script>")]
-    public async Task A_design_is_named_by_lowercase_letters_digits_and_hyphens(string design)
+    [Fact]
+    public async Task A_scheme_is_one_there_is()
     {
         var naqel = await StartAsync();
 
-        Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { Design = design }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { Scheme = (ColorScheme)7 }, Token)));
-        Assert.Equal("a-design-2", (await naqel.Settings.SetAsync(new NaqelSettings { Design = "a-design-2" }, Token)).Design);
-        Assert.Equal("a-design-2", (await naqel.Settings.GetAsync(Token)).Design);
+        Assert.Equal(ColorScheme.Light, (await naqel.Settings.SetAsync(new NaqelSettings { Scheme = ColorScheme.Light }, Token)).Scheme);
+        Assert.Equal(ColorScheme.Light, (await naqel.Settings.GetAsync(Token)).Scheme);
     }
 
     [Fact]
@@ -694,9 +688,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await FolderAsync(naqel, "downloads", Downloads);
         // Files another engine takes continue with it unless the user says otherwise
         Assert.True((await naqel.Settings.GetAsync(Token)).StartFollowUps);
-        // The UI's look is the same wherever it's shown: the Kufic ledger as the system is, until it's chosen
+        // The UI's look is the same wherever it's shown: as the system is, until it's chosen
         var defaults = await naqel.Settings.GetAsync(Token);
-        Assert.Equal(("kufic", ColorScheme.System, (string?)null), (defaults.Design, defaults.Scheme, defaults.Language));
+        Assert.Equal((ColorScheme.System, (string?)null), (defaults.Scheme, defaults.Language));
         // A file that's there is kept, the new one beside it, until the user says otherwise
         Assert.Equal(WriteMode.KeepBoth, defaults.WriteMode);
         var settings = new NaqelSettings
@@ -708,7 +702,6 @@ public abstract class NaqelContractTests : IAsyncLifetime
             PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
             StartFollowUps = false,
             WriteMode = WriteMode.Overwrite,
-            Design = "plain",
             Scheme = ColorScheme.Dark,
             Language = "ar",
         };
@@ -756,24 +749,24 @@ public abstract class NaqelContractTests : IAsyncLifetime
         InstallTestPlugin();
         var naqel = await StartAsync();
         await FolderAsync(naqel, "downloads", Downloads);
-        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, Design = "plain" }, Token);
+        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, WriteMode = WriteMode.Fail }, Token);
         var before = await naqel.Settings.GetAsync(Token);
         await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:one")) { Destination = ToDownloads }, Token);
         var waiting = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:two")) { Destination = ToDownloads }, Token);
         // The last of them
         await RefuseAsync("scheme");
 
-        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveJobs = 5, Design = "kufic", Scheme = ColorScheme.Dark }, Token));
+        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveJobs = 5, WriteMode = WriteMode.Overwrite, Scheme = ColorScheme.Dark }, Token));
 
         var after = await naqel.Settings.GetAsync(Token);
-        Assert.Equal((1, "plain"), (after.MaxActiveJobs, after.Design));
+        Assert.Equal((1, WriteMode.Fail), (after.MaxActiveJobs, after.WriteMode));
         // Nor does Naqel do as the new ones say
         await Task.Delay(100, Token);
         Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(waiting.Id, Token)).State);
         // Or has any of them when it starts next
         await StopAsync(naqel);
         after = await (await StartAsync()).Settings.GetAsync(Token);
-        Assert.Equal((1, "plain", ColorScheme.System), (after.MaxActiveJobs, after.Design, after.Scheme));
+        Assert.Equal((1, WriteMode.Fail, ColorScheme.System), (after.MaxActiveJobs, after.WriteMode, after.Scheme));
     }
 
     [Fact]

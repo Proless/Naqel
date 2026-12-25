@@ -200,25 +200,25 @@ A location's files, the plugins' pages, *Sign in* and *About* get the new look w
 
 Each step is a branch of its own, merged into `main` once it builds and its tests and checks pass. Naqel works after every step, and the test instance is updated with each.
 
-### 20a. Prompt and response
+### 20a. Prompt and response (done)
 
 - Rename everything in section 2, with its tests, the glossary, the SRS, the architecture and the plugins' README.
 - Make the OpenAPI description, the web UI's types and the public API lists anew.
 - **Done when** a search for the old names finds nothing but the glossary's *Avoid* columns and the changelog.
 
-### 20b. Plugin categories
+### 20b. Plugin categories (done)
 
 - Add the category to the manifest, the build targets, the package's tags, the catalog, the contracts and the API. Give each plugin that comes with Naqel its category.
 - Group the installed and the available plugins by category in today's UI already, so the step can be tried on its own.
 - **Tests:** a plugin with a category, without one and with an unknown one, installed and from a source; a build with a wrong category fails; the list in C# and in the build targets is the same.
 
-### 20c. Other names and texts
+### 20c. Other names and texts (done)
 
 - Change everything in section 4, in English, Arabic and German, and the glossary with it.
 - Correct the example texts in the UI design guide that speak of downloads where transfers are meant, such as *No downloads yet*.
 - **Tests:** the catalog test refuses the replaced words that are always wrong.
 
-### 20d. One design
+### 20d. One design (done)
 
 - New tokens for light and dark, the fonts, the logo in the web UI, the desktop app's icon and window, and a page icon, which is missing today.
 - Remove *Kufic ledger* and *Plain*, the `designs` folder, the setting, its field in the API and its database column.
@@ -266,7 +266,7 @@ Each step is a branch of its own, merged into `main` once it builds and its test
 | FR-WEB-17 (new) | Combined failures |
 | FR-WEB-18 (new) | Long lists, with the target from section 5 |
 
-NFR-PRF-02 stays as it is: the web UI's libraries are at about 195 KB of the 200 KB allowed. The table for long lists could pass that, so 20f measures it, and I ask before going over.
+NFR-PRF-02 stays as it is. Measured in 20d, the web UI's libraries were at 244 KB, not the 195 KB the SRS said, and are at 206 KB without Nuxt UI's dashboard, 6 KB over the 200 KB allowed. 20f and 20i measure again.
 
 ## 8. Not part of it
 

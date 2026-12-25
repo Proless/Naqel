@@ -1,55 +1,30 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { NavGroup } from '../lib/nav'
 import { usePlugins } from '../stores/plugins'
-import { useServer } from '../stores/server'
 import { useTransfers } from '../stores/transfers'
 
+/** A section of the UI: where it goes, and how many of what it holds are under way. */
+export interface Section {
+  label: string
+  icon: string
+  to: string
+  count?: number
+}
+
 /**
- * The side bar's sections, in groups (9d): the transfers and the plugins' pages, such as yt-dlp's search; managing the
- * places they use, the plugins, the accounts and, on a server, who may use it; and at its foot the settings and what
- * Naqel is. Counts are the transfers under way.
+ * What the side bar and a phone's bar lead to: the transfers, with how many are under way, and the plugins' pages, such as
+ * yt-dlp's search; and the settings. The locations are between them, each its own way.
  */
 export function useSections() {
-  const server = useServer()
   const transfers = useTransfers()
   const plugins = usePlugins()
   const { t } = useI18n()
 
-  const sections = computed<NavGroup[]>(() => [
-    {
-      label: t('nav.main'),
-      items: [
-        {
-          label: t('nav.transfers'),
-          icon: 'i-lucide-arrow-down-up',
-          to: '/transfers',
-          count: transfers.counts.active,
-          busy: transfers.activity.transferring,
-        },
-        ...plugins.pages.map((page) => ({ label: page.title, icon: page.icon, to: page.to })),
-      ],
-    },
-    {
-      label: t('nav.management'),
-      items: [
-        { label: t('nav.locations'), icon: 'i-lucide-folder', to: '/locations' },
-        { label: t('nav.plugins'), icon: 'i-lucide-puzzle', to: '/plugins' },
-        { label: t('nav.accounts'), icon: 'i-lucide-user', to: '/accounts' },
-        // The desktop's window has no password or keys
-        ...(server.access?.desktop ? [] : [{ label: t('nav.access'), icon: 'i-lucide-shield', to: '/access' }]),
-      ],
-    },
+  const sections = computed<Section[]>(() => [
+    { label: t('nav.transfers'), icon: 'i-lucide-arrow-down-up', to: '/transfers', count: transfers.counts.active || undefined },
+    ...plugins.pages.map((page) => ({ label: page.title, icon: page.icon, to: page.to })),
   ])
+  const settings = computed<Section>(() => ({ label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' }))
 
-  const more = computed<NavGroup[]>(() => [
-    {
-      items: [
-        { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' },
-        { label: t('nav.about'), icon: 'i-lucide-info', to: '/about' },
-      ],
-    },
-  ])
-
-  return { sections, more }
+  return { sections, settings }
 }

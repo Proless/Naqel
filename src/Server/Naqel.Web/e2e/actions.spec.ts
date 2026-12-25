@@ -85,7 +85,7 @@ test('New keeps where to save that was chosen while it was still loading', async
     await going
     await route.continue()
   })
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   const saveTo = dialog.getByRole('combobox', { name: 'Save to' })
   await saveTo.click()
@@ -118,7 +118,7 @@ test('New adds many links in one step, and closed before that, in any way, adds 
   await page.goto('/transfers')
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   const send = async (some: string[]) => {
-    await page.getByRole('button', { name: /^New\b/ }).click()
+    await page.getByTestId('new-transfer').click()
     await dialog.getByLabel('Links').fill(some.join('\n'))
     await dialog.getByRole('combobox', { name: 'Save to' }).click()
     await page.getByRole('option', { name: /e2e-out/ }).click()
@@ -166,7 +166,7 @@ test('transfers that fail are one notice, which counts them and keeps off an ope
   await page.screenshot({ path: `${screenshots}/failed-notice.png` })
 
   // It goes while New is open, and those that fail meanwhile wait, so New's buttons can be pressed
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await expect(dialog).toBeVisible()
   await expect(notice).toHaveCount(0)
@@ -190,7 +190,7 @@ test('transfers that fail are one notice, which counts them and keeps off an ope
 test('New saves into a folder of a location, typed, found or a new one, and offers it again', async ({ page, request }) => {
   const destinations = async () => ((await (await request.get('/api/v1/jobs')).json()) as { destination: string }[]).map((job) => job.destination)
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
@@ -219,7 +219,7 @@ test('New saves into a folder of a location, typed, found or a new one, and offe
   expect(saved.map((item) => item.name)).toContain('hello.bin')
 
   // There now, it's found by opening folders, and among those used before
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /e2e-out/ }).click()
   await dialog.getByRole('button', { name: 'Choose a folder' }).click()
@@ -248,7 +248,7 @@ test('New says what a transfer does with a file that is there, from the setting 
   expect(settings.writeMode).toBe('KeepBoth')
 
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   const mode = dialog.getByRole('combobox', { name: 'If the file exists' })
   await expect(mode).toContainText('Keep both')
@@ -318,7 +318,7 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
 test('New sends files picked in a location to another, and the list shows them by way and location', async ({ page }) => {
   await page.goto('/transfers')
   await expect(page.getByText('No transfers yet')).toBeVisible()
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByRole('tab', { name: 'Files' }).click()
   await dialog.getByRole('combobox', { name: 'From' }).click()

@@ -444,8 +444,6 @@ Naqel.Contracts.ColorScheme.System = 0 -> Naqel.Contracts.ColorScheme
 Naqel.Contracts.ColorScheme
 Naqel.Contracts.ColorScheme.Light = 1 -> Naqel.Contracts.ColorScheme
 Naqel.Contracts.ColorScheme.Dark = 2 -> Naqel.Contracts.ColorScheme
-Naqel.Contracts.NaqelSettings.Design.get -> string!
-Naqel.Contracts.NaqelSettings.Design.init -> void
 Naqel.Contracts.NaqelSettings.Scheme.get -> Naqel.Contracts.ColorScheme
 Naqel.Contracts.NaqelSettings.Scheme.init -> void
 Naqel.Contracts.IPluginOperations.GetUpdatesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PluginPackage!>!>!

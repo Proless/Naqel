@@ -90,7 +90,7 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await expect(page.getByTestId('details')).toContainText('Set by rules')
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   await adding.getByLabel('Links').fill('location://e2e-in/hello.bin')
   await adding.getByRole('button', { name: 'work', exact: true }).click()
   await saveTo.click()

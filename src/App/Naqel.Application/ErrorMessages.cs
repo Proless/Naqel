@@ -85,7 +85,6 @@ internal static partial class ErrorMessages
         ["settings.ruleSite"] = "{site} isn't a site, such as example.com",
         ["settings.ruleType"] = "Unknown file type",
         ["settings.resolverOrder"] = "Each resolver has one place in the order",
-        ["settings.design"] = "Unknown design",
         ["settings.scheme"] = "The color mode must be System, Light or Dark",
         ["settings.writeMode"] = "When a file is there already, a transfer keeps both, replaces it or fails",
         ["settings.language"] = "Unknown language",

@@ -2,9 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.Media.Imaging;
 using Naqel.Application;
+using Naqel.Contracts;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
 using Naqel.Desktop.Integration;
@@ -88,8 +90,7 @@ internal sealed partial class App : Avalonia.Application
                 DefaultLocation = KnownFolders.Downloads()
             };
             _naqel = await Task.Run(() => NaqelApp.StartAsync(options)).ConfigureAwait(true);
-            // The app uses Naqel's language setting, as the page does; DesktopEvents follows it as it changes
-            Localizer.SetLanguage((await _naqel.Settings.GetAsync().ConfigureAwait(true)).Language);
+            Use(await _naqel.Settings.GetAsync().ConfigureAwait(true));
             // Naqel's API, events and web UI on the loopback address, for the window to show
             _server = await DesktopServer.StartAsync(_naqel, options, Path.Combine(AppContext.BaseDirectory, "wwwroot")).ConfigureAwait(true);
             var notifier = SystemNotifier.Create(SaveIcon(command.DataDirectory));
@@ -105,7 +106,7 @@ internal sealed partial class App : Avalonia.Application
                     notifier?.TryShow(title, message);
                 }
             });
-            var local = new DesktopEvents(_naqel, notify);
+            var local = new DesktopEvents(_naqel, notify) { OnSettings = settings => Dispatcher.UIThread.Post(() => Use(settings)) };
             local.Start();
             _window.Open(_server, _bridge, command.DataDirectory, services.OpenUrlAsync);
             // This computer's Naqel or one of the servers, whichever was shown last. The app follows this
@@ -138,6 +139,20 @@ internal sealed partial class App : Avalonia.Application
         {
             ShowProblem(Localizer.Format("app.couldntStart", ("problem", ex.Message)));
         }
+    }
+
+    /// <summary>
+    /// Speaks this computer's Naqel's language, and is light or dark as it is, as the page does.
+    /// </summary>
+    internal void Use(NaqelSettings settings)
+    {
+        Localizer.SetLanguage(settings.Language);
+        RequestedThemeVariant = settings.Scheme switch
+        {
+            ColorScheme.Light => ThemeVariant.Light,
+            ColorScheme.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default
+        };
     }
 
     private void ShowProblem(string problem) => _window?.ShowProblem(problem);

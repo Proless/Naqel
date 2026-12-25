@@ -179,14 +179,14 @@ function menu(item: LocationItem): DropdownMenuItem[] {
     </PageHeader>
 
     <ItemList v-if="inTrash" :label="t('files.trash')" :loaded="trash !== null" :count="trash?.length ?? 0" :error="problem" data-testid="trash" @retry="load">
-      <li v-for="item in trash" :key="item.id" class="file part-list-row" :data-item="item.path">
+      <li v-for="item in trash" :key="item.id" class="file" :data-item="item.path">
         <UIcon :name="iconOf(item)" class="file__icon" aria-hidden="true" />
         <div class="file__text">
           <bdi class="file__name">{{ item.name }}</bdi>
-          <span class="file__about"><bdi class="numeric">{{ item.path }}</bdi></span>
+          <span class="file__about"><bdi>{{ item.path }}</bdi></span>
           <span class="file__about">
             <span :title="absoluteTime(new Date(item.deleted))">{{ t('files.deleted', { when: relativeTime(new Date(item.deleted)) }) }}</span>
-            <span v-if="item.size !== null" class="tabular"> · {{ bytes(item.size) }}</span>
+            <span v-if="item.size !== null" > · {{ bytes(item.size) }}</span>
           </span>
         </div>
         <div class="file__actions">
@@ -205,21 +205,21 @@ function menu(item: LocationItem): DropdownMenuItem[] {
           <UCheckbox v-if="items?.length" v-model="all" :aria-label="t('files.selectAll')" />
           <FolderTrail :location="name" :path="path" @open="open" />
           <div v-if="chosen.length > 0" class="bar__chosen" role="group" :aria-label="t('files.selected', { count: chosen.length })">
-            <span class="bar__count tabular">{{ t('files.selected', { count: chosen.length }) }}</span>
+            <span class="bar__count">{{ t('files.selected', { count: chosen.length }) }}</span>
             <AppButton v-if="location?.canMove" kind="secondary" size="sm" icon="i-lucide-folder-input" @click="askMove(chosen)">{{ t('files.move') }}</AppButton>
             <AppButton v-if="location?.canTrash" kind="danger-quiet" size="sm" icon="i-lucide-trash-2" @click="remove(chosen)">{{ t('files.delete') }}</AppButton>
           </div>
           <AppButton v-else kind="quiet" size="sm" icon="i-lucide-refresh-cw" class="bar__refresh" :aria-label="t('files.refresh')" :title="t('files.refresh')" @click="load" />
         </div>
       </template>
-      <li v-for="item in items" :key="item.path" class="file part-list-row" :data-item="item.path">
+      <li v-for="item in items" :key="item.path" class="file" :data-item="item.path">
         <UCheckbox :model-value="selected.has(item.path)" :aria-label="t('files.select', { name: item.name })" @update:model-value="(on) => select(item, on === true)" />
         <UIcon :name="iconOf(item)" class="file__icon" aria-hidden="true" />
         <div class="file__text">
           <AppButton v-if="item.isFolder" kind="link" class="file__name p-0" @click="open(item.path)"><bdi>{{ item.name }}</bdi></AppButton>
           <bdi v-else class="file__name">{{ item.name }}</bdi>
           <span v-if="item.size !== null || item.modified !== null" class="file__about">
-            <span v-if="item.size !== null" class="tabular">{{ bytes(item.size) }}</span>
+            <span v-if="item.size !== null" >{{ bytes(item.size) }}</span>
             <span v-if="item.size !== null && item.modified !== null"> · </span>
             <span v-if="item.modified !== null" :title="absoluteTime(new Date(item.modified))">{{ relativeTime(new Date(item.modified)) }}</span>
           </span>
@@ -249,9 +249,6 @@ function menu(item: LocationItem): DropdownMenuItem[] {
 </template>
 
 <style scoped>
-.page {
-  max-width: var(--content-max-width);
-}
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -280,7 +277,7 @@ function menu(item: LocationItem): DropdownMenuItem[] {
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
-  border-bottom: var(--line-thin) solid var(--color-list-rule);
+  border-bottom: var(--line-thin) solid var(--color-divider);
 }
 .file:last-child {
   border-bottom: none;

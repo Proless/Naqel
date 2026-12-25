@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { ensureLocations, pluginPages, screenshots, servers, setAppearance, settled, showIn } from './servers'
+import { ensureLocations, screenshots, servers, setAppearance, settled } from './servers'
 
 type Settings = { maxActiveJobs: number; maxActiveJobsPerHost: number; connectionsPerJob: number; maxBytesPerSecond: number; defaultDestination: string | null; startFollowUps: boolean; pluginSources: Source[] }
 type Source = { name: string; address: string; enabled: boolean; builtIn: boolean }
@@ -7,21 +7,19 @@ type Source = { name: string; address: string; enabled: boolean; builtIn: boolea
 const settingsOf = async (request: APIRequestContext) => (await (await request.get('/api/v1/settings')).json()) as Settings
 const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', { hasText: text })
 
-// The settings are a page each, at its own address, chosen in a menu of their own beside the page, and above it as tabs
-// on a narrow screen
+// The settings are a page each, at its own address, chosen in a menu of their own beside the page, which on a narrow
+// screen is a page itself
 test.describe('the settings pages', () => {
   test.use({ baseURL: servers.open })
-  const menu = (page: Page) => page.getByRole('navigation', { name: 'Settings pages' })
+  const menu = (page: Page) => page.getByRole('navigation', { name: 'Settings' })
+  const pages = ['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language', 'About']
 
   test('are chosen in their menu, each at its address, and /settings and a page there isn\'t show the first', async ({ page }) => {
     await page.goto('/settings')
     await expect(page).toHaveURL(/\/settings\/transfers$/)
-    // The plugins with settings of their own each have a page, below Plugins
-    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Plugins', ...pluginPages, 'Appearance', 'Language'])
+    await expect(menu(page).getByRole('link')).toHaveText(pages)
     await expect(menu(page).getByRole('link', { name: 'Transfers' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByTestId('transfers')).toBeVisible()
-    // The side bar's Settings stays chosen on every page of them
-    await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
 
     // The menu stands beside the page
     const side = (await menu(page).boundingBox())!
@@ -31,11 +29,9 @@ test.describe('the settings pages', () => {
 
     await menu(page).getByRole('link', { name: 'Appearance' }).click()
     await expect(page).toHaveURL(/\/settings\/appearance$/)
-    await expect(page.getByRole('region', { name: 'Appearance' })).toBeVisible()
+    await expect(page.getByTestId('appearance')).toBeVisible()
     await expect(page.getByTestId('transfers')).toHaveCount(0)
     await expect(menu(page).getByRole('link', { name: 'Appearance' })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
-    await expect(page).toHaveTitle('Settings – Naqel')
     await settled(page)
     await page.screenshot({ path: `${screenshots}/settings-appearance.png` })
 
@@ -43,58 +39,52 @@ test.describe('the settings pages', () => {
     await expect(page.getByTestId('transfers')).toBeVisible()
     await page.goto('/settings/nothing')
     await expect(page).toHaveURL(/\/settings\/transfers$/)
-    // And Settings in the side bar from another page leads back to them
-    await page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'About' }).click()
-    await page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Settings' }).click()
-    await expect(page.getByTestId('transfers')).toBeVisible()
   })
 
-  test('are tabs above the page on a narrow screen', async ({ page }) => {
+  test('have a menu of their own on a narrow screen, which each leads back to', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 })
-    await page.goto('/settings/language')
-    const tabs = (await menu(page).boundingBox())!
-    const section = (await page.getByRole('region', { name: 'Language' }).boundingBox())!
-    expect(tabs.y + tabs.height).toBeLessThanOrEqual(section.y)
-    const [first, last] = [(await menu(page).getByRole('link').first().boundingBox())!, (await menu(page).getByRole('link').last().boundingBox())!]
-    expect(Math.abs(first.y - last.y)).toBeLessThan(2)
+    await page.goto('/settings')
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+    await expect(menu(page).getByRole('link')).toHaveText(pages)
+    // With what the side bar has at its foot on a wide screen
+    await expect(page.getByTestId('status')).toHaveText('Connected')
+    await expect(page.getByTestId('theme')).toBeVisible()
     await settled(page)
-    await page.screenshot({ path: `${screenshots}/settings-tabs.png` })
+    await page.screenshot({ path: `${screenshots}/settings-menu.png` })
+
+    await menu(page).getByRole('link', { name: 'Language' }).click()
+    await expect(page.getByTestId('language')).toBeVisible()
+    await expect(menu(page)).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+    await page.getByRole('link', { name: 'Back to Settings' }).click()
+    await expect(menu(page)).toBeVisible()
   })
 
-  test("list the plugins' pages on Plugins' page on a narrow screen, where the tabs don't", async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 900 })
+  test('have a page for each plugin with settings, reached from its row, and one for the plugin sources', async ({ page }) => {
     await page.goto('/settings/plugins')
-    await expect(menu(page).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Appearance', 'Language'])
-    const list = page.getByRole('region', { name: 'Plugin settings' })
-    await expect(list.getByRole('link')).toHaveCount(pluginPages.length)
-    await settled(page)
-    await page.screenshot({ path: `${screenshots}/settings-plugins-narrow.png`, fullPage: true })
-    await list.getByRole('link', { name: /^ntfy/ }).click()
-    await expect(page).toHaveURL('/settings/plugins/Naqel.Plugin.Ntfy')
-    await expect(page.getByTestId('plugin-settings').getByRole('heading', { name: 'ntfy', exact: true })).toBeVisible()
+    await page.locator('[data-plugin="Naqel.Plugin.BitTorrent"]').getByRole('link', { name: 'Settings' }).click()
+    await expect(page).toHaveURL('/settings/plugins/Naqel.Plugin.BitTorrent')
+    await expect(page).toHaveTitle('BitTorrent – Plugins – Naqel')
+    await expect(page.getByRole('heading', { name: 'BitTorrent', level: 1 })).toBeVisible()
     await expect(menu(page).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
-  })
-
-  test("have a page for each plugin with settings, beside the others", async ({ page }) => {
-    await page.goto('/settings/plugins/Naqel.Plugin.BitTorrent')
-    await expect(menu(page).getByRole('link', { name: 'BitTorrent' })).toHaveAttribute('aria-current', 'page')
     const settings = page.getByTestId('plugin-settings')
-    await expect(settings.getByRole('heading', { name: 'BitTorrent' })).toBeVisible()
-    // Its settings in its groups' sections, saved together at the end of the last
+    // Its settings in its groups' sheets, saved together at the end of the last
     await expect(settings.getByRole('region', { name: 'Seeding' }).getByLabel('Seeding ratio')).toBeVisible()
     await expect(settings.getByRole('region', { name: 'Network' }).getByLabel('Port', { exact: true })).toBeVisible()
     await expect(settings.getByRole('region', { name: 'Network' }).getByRole('button', { name: 'Save settings' })).toBeVisible()
     await expect(settings.getByRole('region', { name: 'BitTorrent' }).getByRole('button', { name: 'Save settings' })).toHaveCount(0)
-    // On a wide screen the menu has them, so Plugins' page doesn't list them again
-    await menu(page).getByRole('link', { name: 'Plugins' }).click()
-    await expect(page.getByRole('region', { name: 'Plugin sources' })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Plugin settings' })).toHaveCount(0)
-    // A plugin without a page, such as WebDAV, which has nothing to set, is sent to Plugins'
-    await page.goto('/settings/plugins/Naqel.Plugin.WebDav')
-    await expect(page).toHaveURL(/\/settings\/plugins$/)
-    await page.goto('/settings/plugins/Naqel.Plugin.BitTorrent')
     await settled(page)
     await page.screenshot({ path: `${screenshots}/settings-plugin.png`, fullPage: true })
+    await page.getByRole('link', { name: 'Back to Plugins' }).click()
+    await expect(page).toHaveURL('/settings/plugins')
+
+    await page.getByTestId('plugin-sources').click()
+    await expect(page.getByRole('heading', { name: 'Plugin sources', level: 1 })).toBeVisible()
+    await expect(menu(page).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
+    // A plugin without a page, such as WebDAV, which has nothing to set, is sent to the plugins
+    await page.goto('/settings/plugins/Naqel.Plugin.WebDav')
+    await expect(page).toHaveURL(/\/settings\/plugins$/)
   })
 })
 
@@ -113,7 +103,6 @@ test.describe("Naqel's settings", () => {
 
   test('the transfers settings are checked, saved and undone, and follow a change from elsewhere', async ({ page, request }) => {
     await page.goto('/settings')
-    await expect(page).toHaveTitle('Settings – Naqel')
     const section = page.getByTestId('transfers')
     const atOnce = section.getByLabel('Simultaneous transfers', { exact: true })
     await expect(atOnce).toHaveValue(String(before.maxActiveJobs))
@@ -154,11 +143,7 @@ test.describe("Naqel's settings", () => {
   })
 
   test('the plugin sources are listed after the one that comes with Naqel, and added, named, turned off and checked', async ({ page, request }) => {
-    // Plugins' cog leads to their page in Settings, where the sources are one section
-    await page.goto('/plugins')
-    await page.getByRole('link', { name: 'Settings for plugins' }).click()
-    await expect(page).toHaveURL(/\/settings\/plugins$/)
-    await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
+    await page.goto('/settings/plugin-sources')
     const section = page.getByRole('region', { name: 'Plugin sources' })
     await expect(section.getByTestId('bundled-source')).toContainText('Built-in')
     await expect(section.getByTestId('bundled-source')).toContainText('/app/plugins')
@@ -198,40 +183,33 @@ test.describe("Naqel's settings", () => {
   })
 })
 
-// FR-WEB-15: the design and light or dark, chosen once for every browser and the desktop app's window
+// FR-WEB-15: light or dark, chosen once for every browser and the desktop app's window
 test.describe('the appearance', () => {
   test.use({ baseURL: servers.actions })
-  test.afterEach(({ request }) => setAppearance(request, { design: 'kufic', scheme: 'System' }))
+  test.afterEach(({ request }) => setAppearance(request, { scheme: 'System' }))
 
   test('is chosen in Settings, takes effect at once, and shows in every browser', async ({ page, browser }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/settings/appearance')
     const html = page.locator('html')
     const appearance = page.getByTestId('appearance')
-    await expect(html).toHaveAttribute('data-design', 'kufic')
-    await expect(appearance.getByRole('radio', { name: /Kufic ledger/ })).toBeChecked()
+    await expect(html).not.toHaveClass(/\bdark\b/)
     await expect(appearance.getByRole('radio', { name: 'System', exact: true })).toBeChecked()
     const other = await browser.newPage({ colorScheme: 'light', baseURL: servers.actions })
     await other.goto('/transfers')
-    await expect(other.locator('html')).toHaveAttribute('data-design', 'kufic')
-
-    await appearance.getByRole('radio', { name: /Plain/ }).click()
-
-    await expect(html).toHaveAttribute('data-design', 'plain')
-    await expect(appearance.getByRole('radio', { name: /Plain/ })).toBeChecked()
-    // The other browser follows the settings' event, and draws Plain's parts: the default wordmark, not the Kufic ledger's
-    await expect(other.locator('html')).toHaveAttribute('data-design', 'plain')
-    await expect(other.locator('.part-nav-brand .wordmark__name')).toHaveText('Naqel')
-    await expect(other.locator('.part-nav-brand [lang="ar"]')).toHaveCount(0)
+    await expect(other.getByTestId('status')).toHaveText('Connected')
 
     await appearance.getByRole('radio', { name: 'Dark' }).click()
+
     await expect(html).toHaveClass(/\bdark\b/)
+    await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked()
+    // The other browser follows the settings' event
     await expect(other.locator('html')).toHaveClass(/\bdark\b/)
     // And again after a reload
     await page.reload()
-    await expect(html).toHaveAttribute('data-design', 'plain')
+    await expect(html).toHaveClass(/\bdark\b/)
     await settled(page)
-    await page.screenshot({ path: `${screenshots}/settings-plain-dark.png`, fullPage: true })
+    await page.screenshot({ path: `${screenshots}/settings-appearance-dark.png`, fullPage: true })
     await other.close()
   })
 })
@@ -247,7 +225,7 @@ test.describe('the language', () => {
     // A German browser gets German
     await expect(field.getByRole('combobox')).toHaveText('Browser-Standard (Deutsch)')
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sprache')
 
     await field.getByRole('combobox').click()
     await page.getByRole('option', { name: 'English', exact: true }).click()
@@ -272,7 +250,7 @@ test.describe("a password from the server's configuration", () => {
     await page.getByLabel('Password', { exact: true }).fill(servers.password)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/sign-in/)
-    await page.goto('/access')
+    await page.goto('/settings/access')
     const section = page.getByTestId('password-state')
     await expect(section).toContainText('The server has a password.')
     await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible()
@@ -283,7 +261,7 @@ test.describe("a password from the server's configuration", () => {
 test.describe('on a phone, in dark', () => {
   test.use({ baseURL: servers.open, viewport: { width: 375, height: 812 }, colorScheme: 'dark' })
 
-  for (const section of ['locations', 'locations/downloads', 'plugins', 'accounts', 'access', 'settings', 'settings/plugins', 'about']) {
+  for (const section of ['locations', 'locations/downloads', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugins/Naqel.Plugin.BitTorrent', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'settings/about']) {
     test(`${section} fits without scrolling sideways`, async ({ page }) => {
       await page.goto(`/${section}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -304,32 +282,29 @@ test.describe('in Arabic', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('عمليات النقل')
-    const side = await page.locator('.part-nav').first().boundingBox()
+    const side = await page.getByRole('navigation', { name: 'الأقسام' }).boundingBox()
     expect(side!.x).toBeGreaterThan((page.viewportSize()!.width - side!.width) / 2)
     await page.goto('/settings/language')
     await expect(page.getByTestId('language').getByRole('combobox')).toHaveText('افتراضي المتصفح (\u2068العربية\u2069)')
   })
 })
 
-// Every page on a phone, in every design and every language but English (whose are above): German's long words and
-// Arabic's right to left both fit without scrolling sideways (NFR-USA-07, NFR-USA-08)
+// Every page on a phone, in every language but English (whose are above): German's long words and Arabic's right to left
+// both fit without scrolling sideways (NFR-USA-07, NFR-USA-08)
 for (const [language, locale, dir] of [['arabic', 'ar-EG', 'rtl'], ['german', 'de-DE', 'ltr']] as const) {
-  for (const design of ['kufic', 'plain']) {
-    test.describe(`on a phone, in ${language}, in ${design}`, () => {
-      test.use({ baseURL: servers.open, locale, viewport: { width: 375, height: 812 } })
+  test.describe(`on a phone, in ${language}`, () => {
+    test.use({ baseURL: servers.open, locale, viewport: { width: 375, height: 812 } })
 
-      for (const section of ['transfers', 'locations', 'locations/downloads', 'locations/downloads?trash', 'plugins', 'accounts', 'access', 'settings', 'settings/plugins', 'about']) {
-        test(`${section} fits without scrolling sideways`, async ({ page }) => {
-          await showIn(page, design)
-          await page.goto(`/${section}`)
-          await expect(page.locator('html')).toHaveAttribute('dir', dir)
-          await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-          await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
-          await settled(page)
-          await page.screenshot({ path: `${screenshots}/${language}-${design}-phone-${section.replace(/[/?]/g, '-')}.png`, fullPage: true })
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-        })
-      }
-    })
-  }
+    for (const section of ['transfers', 'locations', 'locations/downloads', 'locations/downloads?trash', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'settings/about']) {
+      test(`${section} fits without scrolling sideways`, async ({ page }) => {
+        await page.goto(`/${section}`)
+        await expect(page.locator('html')).toHaveAttribute('dir', dir)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+        await settled(page)
+        await page.screenshot({ path: `${screenshots}/${language}-phone-${section.replace(/[/?]/g, '-')}.png`, fullPage: true })
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+      })
+    }
+  })
 }

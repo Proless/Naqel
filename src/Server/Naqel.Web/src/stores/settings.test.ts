@@ -10,17 +10,17 @@ describe("the settings the UI shows itself in", () => {
     const settings = useSettings()
     expect(settings.ui).toBeNull()
 
-    settings.takeUi({ design: 'plain', scheme: 'Dark', language: 'de' })
+    settings.takeUi({ scheme: 'Dark', language: 'de' })
 
-    expect(settings.ui).toEqual({ design: 'plain', scheme: 'Dark', language: 'de' })
+    expect(settings.ui).toEqual({ scheme: 'Dark', language: 'de' })
   })
 
   it("are the settings' own once they arrive", () => {
     const settings = useSettings()
-    settings.takeUi({ design: 'plain', scheme: 'Dark', language: 'de' })
+    settings.takeUi({ scheme: 'Dark', language: 'de' })
 
-    settings.take({ type: 'settings', settings: { design: 'kufic', scheme: 'Light', language: 'ar' } as NaqelSettings } as never)
+    settings.take({ type: 'settings', settings: { scheme: 'Light', language: 'ar' } as NaqelSettings } as never)
 
-    expect(settings.ui).toMatchObject({ design: 'kufic', scheme: 'Light', language: 'ar' })
+    expect(settings.ui).toMatchObject({ scheme: 'Light', language: 'ar' })
   })
 })

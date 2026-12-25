@@ -8,7 +8,7 @@ import { useResolvers } from '../../stores/resolvers'
 import { useSettings } from '../../stores/settings'
 
 // The resolvers in the order a transfer goes to the first that takes its link while none is chosen for it: moved up and down,
-// saved at once. Parts: part-entries, part-entry.
+// saved at once.
 const resolvers = useResolvers()
 const settings = useSettings()
 const toast = useToast()
@@ -31,9 +31,9 @@ async function move(name: string, by: -1 | 1): Promise<void> {
 
 <template>
   <USkeleton v-if="!settings.current || names.length === 0" class="h-24 w-full" />
-  <ol v-else class="resolvers part-entries" data-testid="resolver-order">
-    <li v-for="(name, index) in names" :key="name" class="resolver part-entry" :data-resolver="name">
-      <span class="resolver__place tabular">{{ index + 1 }}</span>
+  <ol v-else class="resolvers" data-testid="resolver-order">
+    <li v-for="(name, index) in names" :key="name" class="resolver" :data-resolver="name">
+      <span class="resolver__place">{{ index + 1 }}</span>
       <span class="resolver__title">{{ resolvers.titleOf(name) }}</span>
       <AppButton kind="quiet" size="sm" icon="i-lucide-arrow-up" :disabled="index === 0 || saving" :aria-label="t('settings.resolvers.up', { resolver: resolvers.titleOf(name) })" @click="move(name, -1)" />
       <AppButton kind="quiet" size="sm" icon="i-lucide-arrow-down" :disabled="index === names.length - 1 || saving" :aria-label="t('settings.resolvers.down', { resolver: resolvers.titleOf(name) })" @click="move(name, 1)" />

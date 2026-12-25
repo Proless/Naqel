@@ -113,13 +113,14 @@ public sealed class SwitcherTests : IAsyncLifetime
     }
 
     [Fact]
-    public Task The_switcher_names_what_is_shown_and_offers_this_computer_the_servers_and_adding_one() => TestApp.Session.Dispatch(async () =>
+    public Task The_switcher_names_what_is_shown_and_offers_this_computer_the_servers_and_adding_one() => TestApp.RunAsync(async () =>
     {
         var server = _servers.Start(password: null);
         var (switcher, _) = Switcher(server);
         await switcher.AddAsync("NAS", server.Server.BaseAddress.AbsoluteUri, null, Token);
         var shownServers = new List<ServerConnection?>();
         var button = new SwitcherButton(switcher, shownServers.Add);
+        using var shown = new Shown(button);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         Assert.Contains("NAS", Text(button));
@@ -133,21 +134,22 @@ public sealed class SwitcherTests : IAsyncLifetime
         Assert.Contains("This computer", Text(button));
         button.Items[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Equal([null], shownServers);
-    }, Token);
+    });
 
     [Fact]
-    public Task The_servers_panel_adds_one_says_why_it_cant_and_forgets_one_after_asking() => TestApp.Session.Dispatch(async () =>
+    public Task The_servers_panel_adds_one_says_why_it_cant_and_forgets_one_after_asking() => TestApp.RunAsync(async () =>
     {
         var server = _servers.Start(Password);
         var (switcher, _) = Switcher(server);
         var closed = 0;
         var panel = new ServersPanel(switcher, () => closed++);
+        using var shown = new Shown(panel);
         var (name, address, password, submit, problem, list) = panel.Parts;
 
         address.Text = "ftp://nas";
         await panel.SubmitAsync();
         Assert.True(problem.IsVisible);
-        Assert.Contains("isn't a server's address", problem.Text, StringComparison.Ordinal);
+        Assert.Contains("isn't a valid address", problem.Text, StringComparison.Ordinal);
 
         address.Text = server.Server.BaseAddress.AbsoluteUri;
         await panel.SubmitAsync();
@@ -160,7 +162,7 @@ public sealed class SwitcherTests : IAsyncLifetime
         Assert.Equal("NAS", switcher.Current?.Name);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         var row = Assert.Single(list.Children.OfType<Border>());
-        Assert.Contains(Texts(row), text => text.Contains("with a key", StringComparison.Ordinal));
+        Assert.Contains(Texts(row), text => text.Contains("API key", StringComparison.Ordinal));
 
         // Forgetting asks first
         Click(row, "Forget");
@@ -174,10 +176,10 @@ public sealed class SwitcherTests : IAsyncLifetime
         Assert.False(address.IsEffectivelyVisible);
         Assert.True(password.IsEffectivelyVisible);
         Assert.Equal("Sign in", submit.Content);
-    }, Token);
+    });
 
     [Fact]
-    public Task The_window_says_why_a_server_cant_be_shown_with_what_can_be_done() => TestApp.Session.Dispatch(() =>
+    public Task The_window_says_why_a_server_cant_be_shown_with_what_can_be_done() => TestApp.RunAsync(() =>
     {
         var window = new WebWindow();
         window.Show();
@@ -204,8 +206,21 @@ public sealed class SwitcherTests : IAsyncLifetime
         {
             window.Close();
         }
-        return Task.CompletedTask;
-    }, Token);
+    });
+
+    // A control in a window, as it has text to read only once it's laid out
+    private sealed class Shown : IDisposable
+    {
+        private readonly Window _window;
+
+        public Shown(Control control)
+        {
+            _window = new Window { Content = control };
+            _window.Show();
+        }
+
+        public void Dispose() => _window.Close();
+    }
 
     private static string Text(Control control) => string.Join(" ", Texts(control));
 

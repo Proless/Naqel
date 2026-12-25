@@ -6,41 +6,38 @@ Modern UI guidelines for the Naqel web app (Vue 3). The goal is an interface tha
 
 ## How Naqel applies these guidelines
 
-The guidelines and the mockup above are where the web UI's design started; the web UI follows their rules as closely as the app allows, with a look of its own, the *Kufic ledger*, in place of their sample values. Where it differs, and why:
+The guidelines and the mockup above are where the web UI's design started; it follows their rules, with values and a layout of its own. Phase 20 is redesigning it page by page ([the plan](../architecture/redesign-plan.md)), and rewrites this guide at its end. Where the web UI differs from the guidelines, and why:
 
-- **Tokens** follow the design contract, named by role rather than the guidelines' names below. In `src/Server/Naqel.Web/src`:
-  - `designs/contract.ts` names the tokens every design gives values to: colours for light and for dark (surfaces, text, the accent, a list's rule and gutter, the side bar's `--color-nav-…`, the ornaments' colours, status), shadows, fonts by use (`--font-heading`, `--font-body`, `--font-numeric`) and their letter spacing, radius, the ornament's tile and the markers' shape, and motion.
-  - `designs/<id>/tokens.css` has a design's values, under `:root[data-design='<id>']` and its `.dark`; `designs/contract.test.ts` fails when one is missing, misspelt, or not set again for dark.
-  - `styles/tokens.css` has what every design shares: the type scale, spacing, layers, layout, lines and the sizes of small things.
+- **Tokens** are in `src/Server/Naqel.Web/src/styles/tokens.css`, named by role rather than the guidelines' names below: the colours for light (`:root`) and for dark (`:root.dark`), the fonts, the type scale, spacing, radius, lines, sizes, layers and motion, and last Nuxt UI's own variables (`--ui-*`), set from them.
+  - **The palette:** cool grey-green pages, white sheets with a tinted strip for their heading, one petrol accent, and status colours apart from it. In dark, raised surfaces are lighter than the page.
+  - `styles/tokens.test.ts` fails when a colour is missing in dark, when text isn't legible on what it lies on (AA, in both), and when nothing uses a token.
   - Stylelint, in `npm run check`, fails on a colour, a length or a duration written in a component instead of a token.
-  - The Kufic ledger's values (`designs/kufic`): parchment pages and lighter sheets, lapis ink, one copper accent, and status colours apart from it (malachite, ochre, carmine, lapis blue), every pair at AA contrast or better. In dark, raised surfaces are lighter than the page.
-  - Plain's values (`designs/plain`): neutral greys, one blue accent, the system's own fonts, a side bar as light as the page in light, no ornaments and round markers, every pair at AA contrast or better; it has no stylesheet or parts of its own, so it shows every part as it is by default.
-  - The design is `data-design` on `<html>`, and dark the class `dark` on it, both set by `composables/useAppearance.ts` from Naqel's settings (`design` and `scheme`), and before they arrive from what the browser showed last (`naqel-appearance`), which `index.html` reads before anything draws. *Settings* has the choice; the header's switch sets light or dark.
+  - Dark is the class `dark` on `<html>`, set by `composables/useAppearance.ts` from Naqel's setting (`scheme`), and before it arrives from what the browser showed last (`naqel-scheme`), which `index.html` reads before anything draws. *Settings* › *Appearance* has the choice, and the side bar's switch sets light or dark.
 - **Components** are Nuxt UI's rather than a library of our own (§4, §7.2), themed by the tokens; icons are Lucide's through Nuxt UI (`i-lucide-*`), bundled. Buttons are chosen by role (`AppButton`: primary, secondary, quiet, danger, danger-quiet, link) and dialogs by size (`AppDialog`: small for a prompt or a confirmation, large, 672px, for a form of two columns, wide, 896px, for two panes or a catalog), as §4.1's variants are, so the same role looks the same everywhere.
-- **The layout** is Nuxt UI's dashboard, as a ledger:
-  - **The side bar** (the Kufic ledger's spine): lapis, in both themes, with the wordmark at its top and a girih pattern at its foot. The version is in About.
-  - **The header** (its running head): a thin bar above the page with what's running and the connection.
-  - **The page header** (its masthead): each page opens with its group, its title in Kufi and a double rule.
-  - **Below 1024px,** the side bar is a drawer rather than folded to icons.
-  - **What a design draws:** components give each part its structure and a `part-…` class; the Kufic ledger draws its rules, ornaments and double rules on them in `designs/kufic/design.css`, and its own wordmark.
-  - **Decoration** stays in this frame and never colours state.
+- **How Nuxt UI's components are drawn** beyond their colours, such as a control's height and what casts a shadow, is in `styles/theme.ts`.
+- **The layout** is a side bar beside the page:
+  - **The side bar** (`layout/SideBar.vue`, 248px): Naqel's logo, the transfers and the plugins' pages, the locations, each leading to its files, and at its foot the settings, the connection, light or dark, and signing out. The section shown is raised, white on the side bar's grey.
+  - **Below 1024px,** a bar at the bottom (`layout/BottomBar.vue`) has the sections, and the settings' menu is a page of its own, with what the side bar has at its foot. No drawer: every section is one tap away.
+  - **The page header** (`layout/PageHeader.vue`): the title, what the page holds, and its actions at the end. On a phone it's a bar at the top, with the logo, or the way back to the page it belongs to; actions that would squeeze the title go below it.
+  - **What a page holds** is on sheets (`common/PageSheet.vue`), raised, each with a strip for its title, how many it holds, what it's about and its actions. A sheet the page's title says enough about has no strip.
+- **The logo** is three transfers filling up, on a petrol tile: `src/assets/logo.svg`, which is the browser tab's icon too, and which the desktop app draws again for its window and tray (`AppIcon.cs`).
 - **Forms and sections use the width they have,** rather than one field below another, and become one column where there's no room, as on a phone:
   - **A page's settings** are rows, a line between them: the label and what it's about on one side, the control on the other.
   - **A dialog's fields** are a grid of two, with what belongs together beside each other, such as a server and its port; a field of several lines, or one left over, takes the whole width.
   - **What to choose and how** are two panes, as in *New*: the links or files beside where they go.
   - **An item's options** are a line of chips, each a small control with its name in it, as a video's quality on its card.
-  - **A page's section** has its title beside its sheet, and short sections stand beside each other, as in *About* and *Accounts*. Beside the settings' menu, which takes that room, the title is above.
+  - **A page's sections** are sheets, one below another, each with its title in its strip.
   - **Facts** are a grid of a small term over its value, as in a transfer's details; a link takes the whole width.
   - **A plugin's table,** such as a torrent's peers, is a table where its sheet has room, numbers at the end of their cells, and on a phone a row below another, each value under its column's title; a running transfer's groups, such as *Peers* and *Trackers*, are tabs of its details beside *Overview*.
-  - **A plugin's page,** such as yt-dlp's *Search videos*, is in the side bar under *Main*, with its plugin's title and icon; its view is on one sheet, a form's buttons beside its fields where there's room, at their foot, Enter in a field pressing the first primary one, and a table's buttons at the end of each row, named for screen readers with the row's head. A row's picture is at its start, beside its head. One button is pressed at a time, busy until the plugin responds; what it hands over opens *New* on top of the page.
+  - **A plugin's page,** such as yt-dlp's *Search videos*, is in the side bar below the transfers, with its plugin's title and icon; its view is on one sheet, a form's buttons beside its fields where there's room, at their foot, Enter in a field pressing the first primary one, and a table's buttons at the end of each row, named for screen readers with the row's head. A row's picture is at its start, beside its head. One button is pressed at a time, busy until the plugin responds; what it hands over opens *New* on top of the page.
   - **Lists stay lists:** transfers, locations and plugins are rows, as their states and sizes are compared down the page; the catalog, which is picked from, has two columns.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
-- **Fonts:** Reem Kufi for titles and the figures that matter, Readex Pro for text and Martian Mono for links and numbers. All three are bundled with the UI by the design's folder, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
-- **The header** shows how many transfers are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not finished or failed.
-- **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, response required, paused, finishing, seeding, completed, failed), as numbered lines of a ledger:
-  - **The margin:** each line's number sits in the list's gutter (`ListSheet`), which the Kufic ledger draws as a copper margin; it's neutral, green when done and red when failed, as colour shows state only, and its check box takes its place on hover.
-  - **The state:** a `StatusMarker`, its marker in the design's shape (the Kufic ledger's seal: an eight-pointed star) with the state's word, turning while the transfer is at work; the details show the same.
-  - **Progress:** a `ProgressLine`, in the rows and the details alike; the Kufic ledger draws it as a ruled line in copper with a glowing nib.
+- **Fonts:** Funnel Display for titles, Funnel Sans for text, with figures of one width, and Readex Pro for Arabic in both. They're bundled with the UI, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
+- **The counts:** the transfers' page shows how many are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not completed or failed.
+- **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, response required, paused, finishing, seeding, completed, failed):
+  - **The start:** each row's number, in its state's colour, whose check box takes its place on hover.
+  - **The state:** a `StatusMarker`, a dot with the state's word, pulsing while the transfer is at work; the details show the same.
+  - **Progress:** a `ProgressLine`, in the rows and the details alike.
   - **A completed row** shows the storage location it went to, as the server has no "folder to show"; "Show in folder" belongs to the desktop app.
 - **Not yet built:** the command palette (§4.12) and shortcuts besides N for New; `@tanstack/vue-virtual` once lists can grow into the hundreds. The queue position of a waiting download isn't known to the UI, so it says "Waiting in the queue".
 

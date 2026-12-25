@@ -2,73 +2,90 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import AppLogo from './AppLogo.vue'
 
-// A section's header: the side bar's group above it in small capitals, its title, what it holds below, its main action
-// on the right, and a rule under all of it. A design decorates it as part-page-header, with part-page-header__overline
-// for the group.
+// A page's header: its title, what it holds below, and its actions at the end. Below 1024px it's a bar at the top,
+// with Naqel's mark before the title, or the way back to the page it belongs to (the route's meta.parent); a page no
+// menu leads to has that way on any screen (parent.always).
 defineProps<{ title: string; subtitle?: string }>()
-const route = useRoute()
 const { t } = useI18n()
-// The route's group is a key in the catalog, as its title is
-const above = computed(() => typeof route.meta.group === 'string' ? t(route.meta.group) : null)
+const route = useRoute()
+const back = computed(() => route.meta.parent)
 </script>
 
 <template>
-  <header class="part-page-header">
-    <div class="part-page-header__text">
-      <p v-if="above" class="part-page-header__overline caps">{{ above }}</p>
-      <h1 class="part-page-header__title headline">{{ title }}</h1>
-      <p v-if="subtitle" class="part-page-header__subtitle tabular">{{ subtitle }}</p>
+  <header class="page-header">
+    <AppButton
+      v-if="back"
+      kind="quiet"
+      icon="i-lucide-arrow-left"
+      :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
+      :to="back.to"
+      :aria-label="t('common.backTo', { page: t(back.title) })"
+      class="page-header__back"
+      :class="{ 'page-header__back--always': back.always }"
+    />
+    <RouterLink v-else to="/" class="page-header__logo" :aria-label="t('app.name')"><AppLogo mark-only /></RouterLink>
+    <div class="page-header__text">
+      <h1 class="page-header__title headline">{{ title }}</h1>
+      <p v-if="subtitle" class="page-header__subtitle">{{ subtitle }}</p>
     </div>
-    <div class="part-page-header__actions"><slot /></div>
+    <div v-if="$slots.default" class="page-header__actions"><slot /></div>
   </header>
 </template>
 
 <style scoped>
-.part-page-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-  padding-bottom: var(--space-4);
-  border-bottom: var(--line-thin) solid var(--color-border-strong);
-}
-.part-page-header__text {
-  min-width: 0;
-}
-.part-page-header__overline {
+.page-header {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-1);
-  color: var(--color-accent-strong);
+  gap: var(--space-3);
+  min-height: var(--control-lg);
+  margin-bottom: var(--space-4);
 }
-.part-page-header__title {
-  font-size: var(--text-3xl);
-  line-height: var(--leading-tight);
+.page-header__logo,
+.page-header__back:not(.page-header__back--always) {
+  display: none;
+}
+.page-header__text {
+  flex: 1;
+  min-width: 0;
+}
+.page-header__title {
+  font-size: var(--text-2xl);
   overflow-wrap: anywhere;
 }
-.part-page-header__subtitle {
-  margin-top: var(--space-1);
+.page-header__subtitle {
   color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
-.part-page-header__actions {
+.page-header__actions {
   display: flex;
   flex: none;
+  align-items: center;
   gap: var(--space-2);
 }
-@media (max-width: 639px) {
-  /* Actions that don't fit beside the title go below it, and below each other */
-  .part-page-header,
-  .part-page-header__actions {
+@media (max-width: 1023px) {
+  .page-header {
+    /* The actions go below a title they leave too little room */
     flex-wrap: wrap;
+    margin: calc(-1 * var(--space-5)) calc(-1 * var(--page-padding)) var(--space-4);
+    padding: var(--space-2) var(--page-padding);
+    border-bottom: var(--line-thin) solid var(--color-border);
+    background: var(--color-surface-raised);
   }
-  .part-page-header__actions {
+  .page-header__logo,
+  .page-header__back:not(.page-header__back--always) {
+    display: inline-flex;
+  }
+  .page-header__text {
+    flex-basis: var(--title-min-width);
+  }
+  .page-header__title {
+    font-size: var(--text-xl);
+  }
+  .page-header__actions {
     flex: 0 1 auto;
-  }
-  .part-page-header__title {
-    font-size: var(--text-2xl);
+    flex-wrap: wrap;
   }
 }
 </style>

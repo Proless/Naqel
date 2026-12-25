@@ -5,11 +5,10 @@ import { screenshots, servers, settled } from './servers'
 const toast = (page: Page, title: string) => page.locator('[data-slot="title"]', { hasText: title })
 const toastDescription = (page: Page, text: string) => page.locator('[data-slot="description"]', { hasText: text })
 
-// Its page in Settings, through the settings' menu
+// Its page in Settings, through its row
 async function openSettings(page: Page, plugin: string) {
   await page.goto('/settings/plugins')
-  const name = { 'Naqel.Plugin.Ntfy': 'ntfy', 'Naqel.Plugin.Gotify': 'Gotify', 'Naqel.Plugin.Webhook': 'Webhook' }[plugin]!
-  await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name, exact: true }).click()
+  await page.locator(`[data-plugin="${plugin}"]`).getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(`/settings/plugins/${plugin}`)
   return page.getByTestId('plugin-settings')
 }
@@ -24,10 +23,9 @@ test('ntfy, Gotify and webhooks come with Naqel as plugins of their own, each a 
     ['Naqel.Plugin.Webhook', 'Webhook', 'Webhook', ['URL', 'Authentication']],
   ] as const) {
     await openSettings(page, plugin)
-    // The plugin's section, and its list's, with nothing of its own to set
-    // (a webhook's list is called as its plugin is)
-    await expect(page.getByRole('heading', { name, level: 2, exact: true }).first()).toBeVisible()
-    await expect(page.getByRole('heading', { name: kind, level: 2, exact: true }).last()).toBeVisible()
+    // Only the sheet of its list, with nothing of its own to set
+    await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([kind])
     await expect(page.getByLabel('When a transfer completes')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Save settings' })).toHaveCount(0)
     await page.getByRole('button', { name: `Add ${kind}` }).click()

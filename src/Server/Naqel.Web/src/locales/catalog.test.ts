@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { describe, expect, it } from 'vitest'
-import { designs } from '../designs'
 import { jobFilters } from '../lib/jobs'
 import { pluginCategories } from '../lib/plugins'
 import { supportedLanguages } from '../i18n'
@@ -57,12 +56,11 @@ const written = new Set(code.flatMap(({ text }) => [...text.matchAll(/'([a-z][a-
 const patterns = code.flatMap(({ text }) =>
   [...text.matchAll(/\bt\(\s*`([^`]+)`/g)].map((match) => new RegExp(`^${match[1]!.replace(/\./g, '\\.').replace(/\$\{[^}]+\}$/, '.+').replace(/\$\{[^}]+\}/g, '[^.]+')}$`)),
 )
-// Of those, the families that must be whole, from what the UI can show: every state, direction, unit and design
+// Of those, the families that must be whole, from what the UI can show: every state, direction and unit
 const made = new Set([
   ...['Queued', 'Waiting', 'Preparing', 'Checking', 'Transferring', 'AwaitingResponse', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'].map((state) => `states.${state}`),
   ...['download', 'upload', 'copy'].map((direction) => `directions.${direction}`),
   ...['B', 'KB', 'MB', 'GB', 'TB'].map((unit) => `units.${unit}`),
-  ...designs.flatMap((design) => [`designs.${design.id}.name`, `designs.${design.id}.description`]),
   // Each filter's empty list has a title; only All's has a description, what to do
   ...jobFilters.flatMap((filter) => [`transfers.filters.${filter}`, `transfers.empty.${filter}.title`]),
   'transfers.empty.all.description',

@@ -3261,10 +3261,6 @@
             },
             "description": "Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or\nfolders of packages, each with a name and turned on or off."
           },
-          "design": {
-            "type": "string",
-            "description": "The design the UI is drawn in, by its id, such as `kufic`: lowercase letters, digits and hyphens, starting\nwith a letter. The UI knows its designs; one it doesn't know is drawn in its first."
-          },
           "scheme": {
             "description": "Whether the UI is light, dark, or as the system it's shown on is.",
             "$ref": "#/components/schemas/ColorScheme"
@@ -4460,16 +4456,11 @@
       },
       "UiSettings": {
         "required": [
-          "design",
           "scheme",
           "language"
         ],
         "type": "object",
         "properties": {
-          "design": {
-            "type": "string",
-            "description": "The design the UI is drawn in, by its id"
-          },
           "scheme": {
             "description": "Whether the UI is light, dark, or as the system it's shown on is",
             "$ref": "#/components/schemas/ColorScheme"

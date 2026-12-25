@@ -1,19 +1,17 @@
 <!doctype html>
-<!-- The design the UI is drawn in (src/designs) -->
-<html lang="en" data-design="kufic">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg" />
     <title>Naqel</title>
     <script>
-      // The design and scheme this browser showed last, before anything draws, so the page doesn't flash another; Naqel's
-      // settings say which they are once they arrive (src/composables/useAppearance.ts)
+      // Light or dark, as this browser showed it last, before anything draws, so the page doesn't flash; Naqel's settings
+      // say which once they arrive (src/composables/useAppearance.ts)
       try {
-        var last = JSON.parse(localStorage.getItem('naqel-appearance') || 'null')
-        if (last && /^[a-z][a-z0-9-]*$/.test(last.design)) document.documentElement.dataset.design = last.design
-        var dark = last && last.scheme === 'Dark' || ((!last || last.scheme === 'System') && matchMedia('(prefers-color-scheme: dark)').matches)
-        if (dark) document.documentElement.classList.add('dark')
+        var scheme = localStorage.getItem('naqel-scheme')
+        if (scheme === 'Dark' || (scheme !== 'Light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
       } catch (e) {}
       // The language and its direction too, as this browser spoke it last (src/composables/useLanguage.ts)
       try {

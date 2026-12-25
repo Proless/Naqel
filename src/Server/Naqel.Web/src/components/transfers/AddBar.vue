@@ -42,7 +42,7 @@ function onDrop(event: DragEvent): void {
     @dragleave="over = false"
     @drop.prevent="onDrop"
   >
-    <UIcon name="i-lucide-feather" class="add-bar__icon" aria-hidden="true" />
+    <UIcon name="i-lucide-link" class="add-bar__icon" aria-hidden="true" />
     <input
       dir="auto"
       v-model="text"
@@ -57,17 +57,16 @@ function onDrop(event: DragEvent): void {
 </template>
 
 <style scoped>
-/* A slip to write a link on: a copper edge, a quill, and a ruled line it's written on */
+/* A field for a link, as wide as the page, with New beside it */
 .add-bar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   margin-bottom: var(--space-5);
   padding-block: var(--space-2);
-  padding-inline: var(--space-4) var(--space-2);
+  padding-inline: var(--space-3) var(--space-2);
   border: var(--line-thin) solid var(--color-border);
-  border-inline-start: var(--line-thick) solid var(--color-accent);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-sm);
   transition:
@@ -92,19 +91,13 @@ function onDrop(event: DragEvent): void {
   min-width: 0;
   height: var(--control-md);
   border: 0;
-  border-bottom: var(--line-thin) solid var(--color-list-rule);
   outline: none;
   background: transparent;
   color: var(--color-text);
-  font-family: var(--font-numeric);
-  font-stretch: var(--font-numeric-stretch);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 .add-bar__input::placeholder {
   color: var(--color-text-subtle);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-style: italic;
 }
 @media (max-width: 639px) {
   .add-bar__input {

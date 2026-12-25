@@ -1,13 +1,12 @@
 <script setup lang="ts">
-// One thing in an ItemList: a tile with its icon, in the design's marker shape, its name with badges beside it, lines
-// about it below, and what can be done with it on the right, which wraps below on a phone. A design decorates it as
-// part-list-row and part-list-tile.
+// One thing in a list: a tile with its icon, its name with badges beside it, lines about it below, and what can be done
+// with it at the end, which wraps below on a phone
 defineProps<{ icon: string; title: string; muted?: boolean }>()
 </script>
 
 <template>
-  <li class="item-row part-list-row" :class="{ 'item-row--muted': muted }">
-    <span class="item-row__tile part-list-tile" aria-hidden="true"><UIcon :name="icon" /></span>
+  <li class="item-row" :class="{ 'item-row--muted': muted }">
+    <span class="item-row__tile" aria-hidden="true"><UIcon :name="icon" /></span>
     <div class="item-row__main">
       <div class="item-row__head">
         <span class="item-row__title">{{ title }}</span>
@@ -23,25 +22,26 @@ defineProps<{ icon: string; title: string; muted?: boolean }>()
 .item-row {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-height: var(--row-height);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: var(--line-thin) solid var(--color-list-rule);
+  margin-inline: var(--space-4);
+  padding-block: var(--space-3);
 }
-.item-row:last-child {
-  border-bottom: none;
+.item-row + .item-row {
+  border-top: var(--line-thin) solid var(--color-divider);
 }
 .item-row__tile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--tile-lg);
-  height: var(--tile-lg);
+  width: var(--tile-md);
+  height: var(--tile-md);
   flex: none;
-  clip-path: var(--marker-shape);
+  align-self: flex-start;
+  border-radius: var(--radius-md);
   background: var(--color-accent-soft);
   color: var(--color-accent-strong);
-  font-size: var(--icon-md);
+  font-size: var(--icon-lg);
 }
 .item-row--muted .item-row__tile {
   background: var(--color-surface-muted);
@@ -51,26 +51,28 @@ defineProps<{ icon: string; title: string; muted?: boolean }>()
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .item-row__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-0-5) var(--space-2);
 }
 .item-row__title {
   font-size: var(--text-base);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
+}
+.item-row--muted .item-row__title {
+  color: var(--color-text-muted);
 }
 .item-row__meta {
   display: flex;
   flex-direction: column;
-  gap: var(--space-0-5);
   color: var(--color-text-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 .item-row__actions {

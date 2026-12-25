@@ -26,7 +26,7 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s prom
     await route.fulfill({ status: 204 })
   })
 
-  await page.goto('/accounts')
+  await page.goto('/settings/accounts')
   const account = page.getByTestId('accounts').locator('[data-account="cloud/u-1"]')
   await expect(account).toContainText('sam@example.test')
   await expect(account).toContainText('Example Cloud')

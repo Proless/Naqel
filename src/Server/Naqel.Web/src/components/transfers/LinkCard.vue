@@ -79,7 +79,7 @@ function chooseItems(key: string, chosen: string[]): void {
       <header class="link-card__header">
         <div class="link-card__what">
           <p v-if="view?.title" class="link-card__title" dir="auto">{{ view.title }}</p>
-          <p v-else class="link-card__link numeric" dir="ltr">{{ state.link }}</p>
+          <p v-else class="link-card__link" dir="ltr">{{ state.link }}</p>
           <p v-if="facts" class="link-card__facts">{{ facts }}</p>
           <p v-if="state.slow" class="link-card__facts link-card__looking" role="status">
             <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />{{ t('transfers.adding.analyzing') }}

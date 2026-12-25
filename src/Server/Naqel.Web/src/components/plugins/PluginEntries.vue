@@ -9,7 +9,7 @@ import { translatePlugin, translateSetting } from '../../i18n/plugins'
 
 // A plugin's list of one kind of entry, such as its webhooks, in a section of its settings page, which titles it: each
 // by its name and its first setting, such as the URL, to edit or remove, and a button to add one. The page lists them
-// again after each change. Parts: part-entries, part-entry.
+// again after each change.
 const props = defineProps<{ plugin: PluginInfo; kind: EntryKind; entries: PluginEntry[] }>()
 const pluginId = computed(() => props.plugin.id)
 const emit = defineEmits<{ changed: [] }>()
@@ -40,12 +40,12 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <div class="entries part-entries" :data-testid="`entries-${kind.kind}`">
+  <div class="entries" :data-testid="`entries-${kind.kind}`">
     <ul v-if="entries.length > 0" class="entries__list">
-      <li v-for="entry in entries" :key="entry.id" class="entry part-entry">
+      <li v-for="entry in entries" :key="entry.id" class="entry">
         <div class="entry__text">
           <bdi class="entry__name">{{ entry.name }}</bdi>
-          <bdi v-if="entrySummary(worded, entry)" class="entry__summary numeric">{{ entrySummary(worded, entry) }}</bdi>
+          <bdi v-if="entrySummary(worded, entry)" class="entry__summary">{{ entrySummary(worded, entry) }}</bdi>
         </div>
         <AppButton kind="quiet" size="sm" icon="i-lucide-pencil" :aria-label="t('plugins.entries.edit', { name: entry.name })" @click="edit(entry)" />
         <AppButton kind="danger-quiet" size="sm" icon="i-lucide-trash-2" :aria-label="t('plugins.entries.remove', { name: entry.name })" @click="askRemove(entry)" />
