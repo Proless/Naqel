@@ -112,6 +112,10 @@ export function onUnauthorized(listener: () => void): () => void {
 }
 
 const failures: Middleware = {
+  // No answer came, which the browser says in words of its own, always in English; one that was stopped on purpose stays so
+  onError({ error }) {
+    return error instanceof TypeError ? new Error(t('errors.unreachable'), { cause: error }) : undefined
+  },
   async onResponse({ response }) {
     if (response.ok) {
       return undefined
@@ -124,7 +128,10 @@ const failures: Middleware = {
   },
 }
 
-/** The server's REST API, typed from its OpenAPI description; a failed request throws a NaqelError. */
+/**
+ * The server's REST API, typed from its OpenAPI description; a failed request throws a NaqelError, and one the server never
+ * answered an Error that says so.
+ */
 export const api = createClient<paths>({ baseUrl: '', credentials: 'same-origin' })
 api.use(failures)
 

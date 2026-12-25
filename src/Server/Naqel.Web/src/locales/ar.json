@@ -816,6 +816,7 @@
     "tooMany": "محاولات كثيرة جدًا. حاول مجددًا بعد دقيقة.",
     "serverAnswered": "خطأ في الخادم {status, number} {text}",
     "desktopOnly": "متاح في تطبيق سطح المكتب فقط",
+    "unreachable": "تعذّر الوصول إلى Naqel. تحقق من الاتصال، ثم حاول مجددًا.",
     "connectionClosed": "انقطع الاتصال"
   },
   "server": {
