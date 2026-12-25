@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Threading.Channels;
 using Naqel.Plugins;
 using Naqel.Storage;
@@ -31,6 +32,10 @@ public sealed class JobManager : IAsyncDisposable
 
     /// <summary>How long a job is tried again and again without moving anything before it fails.</summary>
     public static readonly TimeSpan LongestWait = TimeSpan.FromDays(7);
+
+    // For how many of its jobs, and how long, a command on several keeps everything else waiting at a time
+    private const int MostInTurn = 200;
+    private static readonly TimeSpan s_longestTurn = TimeSpan.FromMilliseconds(100);
 
     // Where the rules placed a job, among its engine's state, so it stays there however the rules change
     private const string PlacedKey = "naqel.placed";
@@ -206,10 +211,14 @@ public sealed class JobManager : IAsyncDisposable
         FailedEngines = failed;
         _engines = [.. _engines.Where(engine => failed.All(failure => failure.Engine != engine))];
 
-        foreach (var stored in await _store.LoadAsync(cancellationToken).ConfigureAwait(false))
+        var kept = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
+        await _jobs.TogetherAsync(async () =>
         {
-            await RestoreAsync(stored, cancellationToken).ConfigureAwait(false);
-        }
+            foreach (var stored in kept)
+            {
+                await RestoreAsync(stored, cancellationToken).ConfigureAwait(false);
+            }
+        }).ConfigureAwait(false);
         await _schedule.StartQueuedAsync().ConfigureAwait(false);
     }, cancellationToken);
 
@@ -313,7 +322,17 @@ public sealed class JobManager : IAsyncDisposable
     /// <exception cref="KeyNotFoundException">There's no such job</exception>
     /// <exception cref="InvalidOperationException">The job is finishing, completed or failed</exception>
     /// <exception cref="NotSupportedException">The job's engine can't pause</exception>
-    public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) => WithJobAsync(jobId, async job =>
+    public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) => WithJobAsync(jobId, PauseAsync, cancellationToken);
+
+    /// <summary>
+    /// Pauses several jobs, each as <see cref="PauseAsync(string, CancellationToken)"/> does: those that wait first, so none
+    /// of them starts in the place of one that was running.
+    /// </summary>
+    /// <returns>For those that couldn't be paused, by their ids, why</returns>
+    public Task<IReadOnlyDictionary<string, Exception>> PauseManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default) =>
+        WithJobsAsync(jobIds, PauseAsync, cancellationToken);
+
+    private async Task PauseAsync(ManagedJob job)
     {
         switch (job.Info.State)
         {
@@ -337,7 +356,7 @@ public sealed class JobManager : IAsyncDisposable
         // One that waited to be tried again waits for the user instead
         var paused = job.Info with { State = JobState.Paused, WaitsUntil = null, Error = job.Info.WaitsUntil == null ? job.Info.Error : null };
         await _jobs.ChangeAsync(job, paused, JobEventKind.StateChanged).ConfigureAwait(false);
-    }, cancellationToken);
+    }
 
     /// <summary>
     /// Continues a paused job, or tries a failed one again, or one that waits to be tried again; it waits in the queue for
@@ -345,7 +364,16 @@ public sealed class JobManager : IAsyncDisposable
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such job</exception>
     /// <exception cref="InvalidOperationException">The job completed</exception>
-    public Task ResumeAsync(string jobId, CancellationToken cancellationToken = default) => WithJobAsync(jobId, async job =>
+    public Task ResumeAsync(string jobId, CancellationToken cancellationToken = default) => WithJobAsync(jobId, ResumeAsync, cancellationToken);
+
+    /// <summary>
+    /// Continues several jobs, each as <see cref="ResumeAsync(string, CancellationToken)"/> does.
+    /// </summary>
+    /// <returns>For those that couldn't be continued, by their ids, why</returns>
+    public Task<IReadOnlyDictionary<string, Exception>> ResumeManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default) =>
+        WithJobsAsync(jobIds, ResumeAsync, cancellationToken);
+
+    private async Task ResumeAsync(ManagedJob job)
     {
         switch (job.Info.State)
         {
@@ -365,7 +393,7 @@ public sealed class JobManager : IAsyncDisposable
                 await _jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = null }, JobEventKind.StateChanged).ConfigureAwait(false);
                 break;
         }
-    }, cancellationToken);
+    }
 
     /// <summary>
     /// Has a job that doesn't run go to another resolver, such as one that failed with the first: it starts over in the
@@ -420,7 +448,17 @@ public sealed class JobManager : IAsyncDisposable
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such job</exception>
     /// <exception cref="NotSupportedException">The job's engine can't delete what it transferred</exception>
-    public Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default) => WithJobAsync(jobId, async job =>
+    public Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default) =>
+        WithJobAsync(jobId, job => RemoveAsync(job, deleteData), cancellationToken);
+
+    /// <summary>
+    /// Removes several jobs, each as <see cref="RemoveAsync(string, bool, CancellationToken)"/> does.
+    /// </summary>
+    /// <returns>For those that couldn't be removed, by their ids, why</returns>
+    public Task<IReadOnlyDictionary<string, Exception>> RemoveManyAsync(IReadOnlyCollection<string> jobIds, bool deleteData = false, CancellationToken cancellationToken = default) =>
+        WithJobsAsync(jobIds, job => RemoveAsync(job, deleteData), cancellationToken);
+
+    private async Task RemoveAsync(ManagedJob job, bool deleteData)
     {
         if (deleteData && job.Engine is { Capabilities.DeleteData: false } engine)
         {
@@ -446,9 +484,8 @@ public sealed class JobManager : IAsyncDisposable
             await _folders.DeleteEmptyAsync(job.Info, _jobs.All.Select(other => other.Info), _shutdown.Token).ConfigureAwait(false);
         }
         _byRules.TryRemove(job.Info.Id, out _);
-        await _store.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
-        _jobs.Emit(JobEventKind.Removed, job);
-    }, cancellationToken);
+        await _jobs.ForgetAsync(job).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// What a job is doing now, as its engine shows it (<see cref="IEngineJob.GetViewAsync"/>); <c>null</c> when its
@@ -700,6 +737,43 @@ public sealed class JobManager : IAsyncDisposable
             await action(ManagedJobOf(jobId)).ConfigureAwait(false);
             await _schedule.StartQueuedAsync().ConfigureAwait(false);
         }, cancellationToken);
+    }
+
+    // A command on several jobs, those that don't run first. The lock is let go every so often, so that what else happens
+    // isn't held up by thousands of them, or by files that take long to delete; cancelled, those not reached yet stay as
+    // they are
+    private async Task<IReadOnlyDictionary<string, Exception>> WithJobsAsync(IReadOnlyCollection<string> jobIds, Func<ManagedJob, Task> action, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(jobIds);
+        var running = Jobs.Where(job => job.State.IsActive()).Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+        var left = new Queue<string>(jobIds.Distinct(StringComparer.Ordinal).OrderBy(running.Contains));
+        var failed = new Dictionary<string, Exception>(StringComparer.Ordinal);
+        try
+        {
+            while (left.Count > 0)
+            {
+                await _jobs.WhileRunningAsync(() => _jobs.TogetherAsync(async () =>
+                {
+                    var began = Stopwatch.GetTimestamp();
+                    for (var i = 0; i < MostInTurn && Stopwatch.GetElapsedTime(began) < s_longestTurn && left.TryDequeue(out var jobId); i++)
+                    {
+                        try
+                        {
+                            await action(ManagedJobOf(jobId)).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (!_shutdown.IsCancellationRequested)
+                        {
+                            failed[jobId] = ex;
+                        }
+                    }
+                }), cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _reports.Writer.TryWrite(new QueueChanged());
+        }
+        return failed;
     }
 
     private ManagedJob ManagedJobOf(string jobId) =>

@@ -387,6 +387,127 @@
         }
       }
     },
+    "/api/v1/jobs/pause": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Pauses several jobs, each by itself, and says which it couldn't, and why.",
+        "operationId": "PauseJobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobFailure"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/resume": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Continues several jobs, or tries them again, each by itself, and says which it couldn't, and why.",
+        "operationId": "ResumeJobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobFailure"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/remove": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Stops several jobs for good and forgets them, each by itself, and says which it couldn't, and why; with deleteData, what they transferred is deleted too.",
+        "operationId": "RemoveJobs",
+        "parameters": [
+          {
+            "name": "deleteData",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobFailure"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{jobId}/limits": {
       "put": {
         "tags": [
@@ -2658,6 +2779,24 @@
           }
         },
         "description": "Why a job failed, in the same terms as a failed transfer, whatever engine ran it."
+      },
+      "JobFailure": {
+        "required": [
+          "jobId",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "The job"
+          },
+          "error": {
+            "description": "Why it couldn't",
+            "$ref": "#/components/schemas/NaqelError"
+          }
+        },
+        "description": "One of several jobs that something couldn't be done with."
       },
       "JobFile": {
         "required": [

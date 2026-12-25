@@ -185,10 +185,12 @@ test('transfers that fail are one notice, which counts them and keeps off an ope
   await expect(notice).toHaveText(['file-15.iso failed'], { timeout: 30_000 })
   await page.locator('li', { has: notice }).getByRole('button', { name: 'Show' }).click()
   await expect(page).toHaveURL(/\/transfers\?group=attention$/)
-  // They failed alike, so they're one row, which lists them
+  // They failed alike, so they're one row of the overview, which lists them, and each its own of their group's table
+  await expect(page.locator('[data-job]')).toHaveCount(16)
+  await page.getByTestId('groups').getByRole('link', { name: 'Overview' }).click()
   await expect(page.getByTestId('alike')).toContainText('16 transfers failed')
   await page.getByTestId('alike').getByRole('button', { name: 'Show the transfers' }).click()
-  await expect(page.locator('[data-job]')).toHaveCount(16)
+  await expect(page.getByTestId('alike').locator('[data-job]')).toHaveCount(16)
 })
 
 test('New saves into a folder of a location, typed, found or a new one, and offers it again', async ({ page, request }) => {
@@ -406,13 +408,13 @@ test('the page searches and sorts, and changes the speed limit of all', async ({
   const queue = page.getByTestId('group-queue').locator('[data-job]')
   await expect(queue).toHaveCount(2)
 
-  // Newest first by default, and kept once chosen
-  await expect(queue.first()).toHaveAttribute('data-job', second)
+  // The next to start is the queue's first by default; another order is kept once chosen
+  await expect(queue.first()).toHaveAttribute('data-job', first)
   await page.getByRole('combobox', { name: 'Sort' }).click()
-  await page.getByRole('option', { name: 'Oldest first' }).click()
-  await expect(queue.first()).toHaveAttribute('data-job', first)
+  await page.getByRole('option', { name: 'Newest first' }).click()
+  await expect(queue.first()).toHaveAttribute('data-job', second)
   await page.reload()
-  await expect(queue.first()).toHaveAttribute('data-job', first)
+  await expect(queue.first()).toHaveAttribute('data-job', second)
 
   await page.getByLabel('Filter by name').fill('nothing like it')
   await expect(page.getByText('No matching transfers')).toBeVisible()

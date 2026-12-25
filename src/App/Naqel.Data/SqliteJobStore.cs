@@ -29,18 +29,22 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         }, cancellationToken);
     }
 
-    public Task SaveAsync(StoredJob job, CancellationToken cancellationToken)
+    public Task SaveAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(jobs);
+        var ids = jobs.Select(job => job.Job.Id).ToList();
         return database.WriteAsync(async context =>
         {
-            var row = await context.Jobs.FirstOrDefaultAsync(row => row.Id == job.Job.Id, cancellationToken).ConfigureAwait(false);
-            if (row == null)
+            var rows = await context.Jobs.Where(row => ids.Contains(row.Id)).ToDictionaryAsync(row => row.Id, cancellationToken).ConfigureAwait(false);
+            foreach (var job in jobs)
             {
-                row = new JobRow { Id = job.Job.Id };
-                context.Jobs.Add(row);
+                if (!rows.TryGetValue(job.Job.Id, out var row))
+                {
+                    row = new JobRow { Id = job.Job.Id };
+                    context.Jobs.Add(row);
+                }
+                Fill(row, job);
             }
-            Fill(row, job);
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
     }
@@ -65,10 +69,12 @@ internal sealed class SqliteJobStore(NaqelDatabase database) : IJobStore
         row.Error = info.Error == null ? null : DataJson.Write(info.Error);
     }
 
-    public Task DeleteAsync(string jobId, CancellationToken cancellationToken) => database.WriteAsync(async context =>
+    public Task DeleteAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken) => database.WriteAsync(async context =>
     {
-        await context.Jobs.Where(row => row.Id == jobId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        await context.EngineState.Where(row => row.JobId == jobId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await context.Jobs.Where(row => jobIds.Contains(row.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await context.EngineState.Where(row => jobIds.Contains(row.JobId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }, cancellationToken);
 
     public Task ClearEngineStateAsync(string jobId, CancellationToken cancellationToken) => database.WriteAsync(context =>

@@ -162,11 +162,27 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.PauseAsync(jobId, cancellationToken));
 
+    public Task<IReadOnlyList<JobFailure>> PauseManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default) =>
+        FailuresOfAsync(() => app.Manager.PauseManyAsync(jobIds, cancellationToken));
+
     public Task ResumeAsync(string jobId, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.ResumeAsync(jobId, cancellationToken));
 
+    public Task<IReadOnlyList<JobFailure>> ResumeManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default) =>
+        FailuresOfAsync(() => app.Manager.ResumeManyAsync(jobIds, cancellationToken));
+
     public Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.RemoveAsync(jobId, deleteData, cancellationToken));
+
+    public Task<IReadOnlyList<JobFailure>> RemoveManyAsync(IReadOnlyCollection<string> jobIds, bool deleteData = false, CancellationToken cancellationToken = default) =>
+        FailuresOfAsync(() => app.Manager.RemoveManyAsync(jobIds, deleteData, cancellationToken));
+
+    // What a command on several jobs couldn't do, each said as if the command had been for that job alone
+    private static async Task<IReadOnlyList<JobFailure>> FailuresOfAsync(Func<Task<IReadOnlyDictionary<string, Exception>>> command)
+    {
+        var failed = await Errors.Guard(command).ConfigureAwait(false);
+        return [.. failed.Select(failure => new JobFailure(failure.Key, NaqelError.Of(Errors.Of(failure.Value))))];
+    }
 
     public Task SetLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.SetJobLimitsAsync(jobId, limits, cancellationToken));

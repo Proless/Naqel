@@ -3,6 +3,7 @@ import { useActiveElement, useLocalStorage, useMagicKeys, useMediaQuery, wheneve
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import type { JobInfo } from '../api/client'
 import PageHeader from '../components/layout/PageHeader.vue'
 import AddBar from '../components/transfers/AddBar.vue'
 import GroupTabs from '../components/transfers/GroupTabs.vue'
@@ -11,10 +12,11 @@ import RemoveDialog from '../components/transfers/RemoveDialog.vue'
 import TransferDetails from '../components/transfers/TransferDetails.vue'
 import TransferFilters from '../components/transfers/TransferFilters.vue'
 import TransferGroup from '../components/transfers/TransferGroup.vue'
+import TransferTable from '../components/transfers/TransferTable.vue'
 import PageSheet from '../components/common/PageSheet.vue'
 import { provideTransferActions } from '../composables/useTransferActions'
 import { useWide } from '../composables/useWide'
-import { arrange, type JobSort } from '../lib/actions'
+import { arrange, search as found, type JobSort } from '../lib/actions'
 import { byGroup, groups, type Group } from '../lib/groups'
 import { matches, transferTypes, type TransferFilter, type TransferType } from '../lib/jobs'
 import { useDesktop } from '../stores/desktop'
@@ -45,9 +47,9 @@ const filter = computed<TransferFilter>({
   },
 })
 const search = ref('')
-const sort = useLocalStorage<JobSort>('naqel-sort', 'newest')
-const filtered = computed(() => transfers.all.filter((job) => matches(filter.value, job)))
-const grouped = computed(() => byGroup(arrange(filtered.value, search.value, sort.value)))
+const sort = useLocalStorage<JobSort>('naqel-transfers-sort', 'default')
+const matching = computed(() => byGroup(found(transfers.all.filter((job) => matches(filter.value, job)), search.value)))
+const grouped = computed(() => Object.fromEntries(groups.map((each) => [each, arrange(matching.value[each], each, sort.value)])) as Record<Group, JobInfo[]>)
 const counts = computed(() => Object.fromEntries(groups.map((each) => [each, grouped.value[each].length])) as Record<Group, number>)
 const some = computed(() => groups.some((each) => counts.value[each] > 0))
 const narrowed = computed(() => search.value.trim() !== '' || filter.value.type !== null || filter.value.location !== null)
@@ -111,14 +113,11 @@ watch(
       </div>
     </PageSheet>
     <div v-else class="groups" data-testid="jobs">
-      <template v-for="each in groups" :key="each">
-        <TransferGroup
-          v-if="counts[each] > 0 && (group === null || group === each)"
-          :group="each"
-          :jobs="grouped[each]"
-          :queued="each === 'in-progress' ? grouped.queue : undefined"
-          :limit="group === null ? limits[each] : undefined"
-        />
+      <TransferTable v-if="group && counts[group] > 0" :key="group" :group="group" :jobs="grouped[group]" :queued="grouped.queue" />
+      <template v-if="!group">
+        <template v-for="each in groups" :key="each">
+          <TransferGroup v-if="counts[each] > 0" :group="each" :jobs="grouped[each]" :queued="grouped.queue" :limit="limits[each]" />
+        </template>
       </template>
       <PageSheet v-if="group ? counts[group] === 0 : !some" :label="t('nav.transfers')">
         <UEmpty

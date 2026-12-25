@@ -34,28 +34,20 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     /// <summary>Starts following Naqel's events, from now on.</summary>
     public void Start() => _following = FollowAsync();
 
-    /// <summary>Pauses every download that can be.</summary>
+    /// <summary>Pauses every transfer that can be; one that just ended needn't be.</summary>
     public async Task PauseAllAsync()
     {
-        foreach (var job in await naqel.Jobs.ListAsync(_stopping.Token).ConfigureAwait(false))
-        {
-            if (job.State is not (JobState.Paused or JobState.Completed or JobState.Seeding or JobState.Failed or JobState.Finishing))
-            {
-                await naqel.Jobs.PauseAsync(job.Id, _stopping.Token).ConfigureAwait(false);
-            }
-        }
+        var jobs = await naqel.Jobs.ListAsync(_stopping.Token).ConfigureAwait(false);
+        await naqel.Jobs.PauseManyAsync(
+            [.. jobs.Where(job => job.State is not (JobState.Paused or JobState.Completed or JobState.Seeding or JobState.Failed or JobState.Finishing)).Select(job => job.Id)],
+            _stopping.Token).ConfigureAwait(false);
     }
 
-    /// <summary>Resumes every paused download.</summary>
+    /// <summary>Resumes every paused transfer.</summary>
     public async Task ResumeAllAsync()
     {
-        foreach (var job in await naqel.Jobs.ListAsync(_stopping.Token).ConfigureAwait(false))
-        {
-            if (job.State == JobState.Paused)
-            {
-                await naqel.Jobs.ResumeAsync(job.Id, _stopping.Token).ConfigureAwait(false);
-            }
-        }
+        var jobs = await naqel.Jobs.ListAsync(_stopping.Token).ConfigureAwait(false);
+        await naqel.Jobs.ResumeManyAsync([.. jobs.Where(job => job.State == JobState.Paused).Select(job => job.Id)], _stopping.Token).ConfigureAwait(false);
     }
 
     /// <summary>What the user is told of an event, if anything.</summary>

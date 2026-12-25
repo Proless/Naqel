@@ -31,32 +31,40 @@ public sealed class MemoryJobStore : IJobStore
     }
 
     /// <inheritdoc />
-    public Task SaveAsync(StoredJob job, CancellationToken cancellationToken)
+    public Task SaveAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(jobs);
         lock (_lock)
         {
-            var index = _jobs.FindIndex(kept => kept.Job.Id == job.Job.Id);
-            if (index >= 0)
+            foreach (var job in jobs)
             {
-                _jobs[index] = job;
-            }
-            else
-            {
-                _jobs.Add(job);
+                var index = _jobs.FindIndex(kept => kept.Job.Id == job.Job.Id);
+                if (index >= 0)
+                {
+                    _jobs[index] = job;
+                }
+                else
+                {
+                    _jobs.Add(job);
+                }
             }
         }
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public Task DeleteAsync(string jobId, CancellationToken cancellationToken)
+    public Task DeleteAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(jobIds);
         lock (_lock)
         {
-            _jobs.RemoveAll(kept => kept.Job.Id == jobId);
-            return ClearEngineStateAsync(jobId, cancellationToken);
+            _jobs.RemoveAll(kept => jobIds.Contains(kept.Job.Id));
+            foreach (var key in _state.Keys.Where(key => jobIds.Contains(key.JobId)).ToList())
+            {
+                _state.Remove(key);
+            }
         }
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />

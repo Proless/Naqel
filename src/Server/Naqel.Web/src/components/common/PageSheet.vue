@@ -38,7 +38,8 @@ const heading = useId()
 
   /* What's on it fits its width rather than the window's: @container sheet (…) */
   container: sheet / inline-size;
-  overflow: hidden;
+  /* Clipped rather than hidden, so what's sticky on it stays in the window */
+  overflow: clip;
   border: var(--line-thin) solid var(--sheet-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface-raised);

@@ -653,6 +653,34 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Several_jobs_are_paused_resumed_and_removed_in_one_step_saying_which_couldnt_be()
+    {
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        var results = await naqel.Jobs.AddManyAsync(
+            [.. "ab".Select(name => new AddJobRequest(new Uri(WriteFile($"in/{name}.txt", $"{name}"))) { Destination = ToDownloads })], Token);
+        string[] ids = [.. results.Select(result => result.Job!.Id)];
+        foreach (var id in ids)
+        {
+            await CompletedAsync(naqel, id);
+        }
+
+        var paused = await naqel.Jobs.PauseManyAsync([ids[0], "missing"], Token);
+        var resumed = await naqel.Jobs.ResumeManyAsync([ids[1]], Token);
+
+        Assert.Equal([(ids[0], NaqelErrorCode.InvalidState), ("missing", NaqelErrorCode.NotFound)], paused.Select(failure => (failure.JobId, failure.Error.Code)));
+        Assert.All(paused, failure => Assert.NotEmpty(failure.Error.Message));
+        Assert.Equal([(ids[1], NaqelErrorCode.InvalidState)], resumed.Select(failure => (failure.JobId, failure.Error.Code)));
+
+        Assert.Empty(await naqel.Jobs.RemoveManyAsync([ids[0]], cancellationToken: Token));
+        Assert.True(File.Exists(Path.Combine(Downloads, "a.txt")));
+        Assert.Empty(await naqel.Jobs.RemoveManyAsync([ids[1]], deleteData: true, Token));
+        Assert.False(File.Exists(Path.Combine(Downloads, "b.txt")));
+        Assert.Empty(await naqel.Jobs.ListAsync(Token));
+        Assert.Empty(await naqel.Jobs.PauseManyAsync([], Token));
+    }
+
+    [Fact]
     public async Task What_cant_be_done_fails_with_a_code_that_says_why()
     {
         var naqel = await StartAsync();

@@ -101,7 +101,9 @@ test('of a long list the page shows the first of each group, and one group with 
 
   await group(page, 'completed').getByRole('link', { name: 'Show all 60' }).click()
   await expect(page).toHaveURL(/\/transfers\?group=completed$/)
-  await expect(page.locator('[data-job]')).toHaveCount(60)
+  // All of its, in a table that draws those in view
+  await expect(page.getByRole('table', { name: 'Completed' })).toHaveAttribute('aria-rowcount', '61')
+  await expect(page.locator('[data-job]').first()).toContainText('song-0.flac')
   const groups = page.getByTestId('groups')
   await expect(groups.getByRole('link', { name: /^Completed/ })).toHaveAttribute('aria-current', 'page')
   await expect(groups.getByRole('link', { name: 'Queue 40' })).toBeVisible()

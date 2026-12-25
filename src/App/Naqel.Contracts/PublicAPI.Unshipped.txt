@@ -506,3 +506,20 @@ Naqel.Contracts.SpeedSample.<Clone>$() -> Naqel.Contracts.SpeedSample!
 Naqel.Contracts.SpeedSample.Deconstruct(out System.DateTimeOffset Time, out double BytesPerSecond) -> void
 Naqel.Contracts.IJobOperations.GetSpeedHistoryAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.SpeedSample!>!>!
 Naqel.Contracts.SpeedSample.SpeedSample(System.DateTimeOffset Time, double BytesPerSecond) -> void
+Naqel.Contracts.JobFailure.Error.get -> Naqel.Contracts.NaqelError!
+Naqel.Contracts.JobFailure.Error.init -> void
+Naqel.Contracts.JobFailure.JobId.get -> string!
+Naqel.Contracts.JobFailure.JobId.init -> void
+Naqel.Contracts.JobFailure
+override Naqel.Contracts.JobFailure.ToString() -> string!
+static Naqel.Contracts.JobFailure.operator !=(Naqel.Contracts.JobFailure? left, Naqel.Contracts.JobFailure? right) -> bool
+static Naqel.Contracts.JobFailure.operator ==(Naqel.Contracts.JobFailure? left, Naqel.Contracts.JobFailure? right) -> bool
+override Naqel.Contracts.JobFailure.GetHashCode() -> int
+override Naqel.Contracts.JobFailure.Equals(object? obj) -> bool
+Naqel.Contracts.JobFailure.Equals(Naqel.Contracts.JobFailure? other) -> bool
+Naqel.Contracts.JobFailure.<Clone>$() -> Naqel.Contracts.JobFailure!
+Naqel.Contracts.JobFailure.Deconstruct(out string! JobId, out Naqel.Contracts.NaqelError! Error) -> void
+Naqel.Contracts.IJobOperations.PauseManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! jobIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobFailure!>!>!
+Naqel.Contracts.IJobOperations.ResumeManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! jobIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobFailure!>!>!
+Naqel.Contracts.IJobOperations.RemoveManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! jobIds, bool deleteData = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobFailure!>!>!
+Naqel.Contracts.JobFailure.JobFailure(string! JobId, Naqel.Contracts.NaqelError! Error) -> void

@@ -32,7 +32,7 @@ export const useSpeeds = defineStore('speeds', () => {
       if (!loaded) return
       if (event === null) {
         void load().catch(() => undefined)
-      } else if (event.type === 'progress' || event.type === 'job') {
+      } else if (event.type === 'progress' || (event.type === 'job' && [event.job.state, event.previousState].includes('Transferring'))) {
         const time = Date.parse(event.time)
         ahead = time - Date.now()
         all.value = withSpeed(all.value, time, transfers.activity.bytesPerSecond)

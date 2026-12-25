@@ -153,6 +153,9 @@ public sealed class ContractJsonTests
         Assert.Null(results[1].Job);
         var back = results[1].Error!;
         Assert.Equal((NaqelErrorCode.SignInNeeded, "Sign in first", "jobs.key", "a", "video"), (back.Code, back.Message, back.Key, back.Arguments["name"], back.Service));
+
+        var failure = Assert.Single(RoundTrip<IReadOnlyList<JobFailure>>([new JobFailure("j1", NaqelError.Of(error))]));
+        Assert.Equal(("j1", NaqelErrorCode.SignInNeeded, "Sign in first"), (failure.JobId, failure.Error.Code, failure.Error.Message));
     }
 
     [Theory]

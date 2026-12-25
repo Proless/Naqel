@@ -60,6 +60,9 @@ internal static class Errors
     public static NaqelException Invalid(string key, params (string Name, object? Value)[] arguments) =>
         ErrorMessages.Create(NaqelErrorCode.InvalidArgument, key, arguments);
 
+    /// <summary>What went wrong, as an operation says it.</summary>
+    public static NaqelException Of(Exception exception) => exception as NaqelException ?? Map(exception) ?? new(NaqelErrorCode.Failed, exception.Message, exception);
+
     // Cancelling stays cancelling; whatever else fails, an operation says so with a NaqelException
     private static NaqelException? Map(Exception exception) => exception switch
     {

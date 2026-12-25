@@ -231,10 +231,10 @@ Each step is a branch of its own, merged into `main` once it builds and its test
 - The speed history and the free space on the server.
 - **Tests:** which state belongs to which group, and what's combined; each type of transfer in each group.
 
-### 20f. Long lists
+### 20f. Long lists (done)
 
 - A group's table, selecting several, and the actions on several transfers in the contracts, the API and the client.
-- Measure with 5,000 transfers and compare with the target.
+- Measure with 5,000 transfers and compare with the target. Measured: the page opens in 0.9 seconds, so nothing is loaded in pages; pausing all took 29 seconds, waiting for the disk once for each, and takes 2 since they're kept in one step.
 
 ### 20g. New transfer
 
@@ -266,7 +266,7 @@ Each step is a branch of its own, merged into `main` once it builds and its test
 | FR-WEB-17 (new) | Combined failures |
 | FR-WEB-18 (new) | Long lists, with the target from section 5 |
 
-NFR-PRF-02 stays as it is. Measured in 20d, the web UI's libraries were at 244 KB, not the 195 KB the SRS said, and are at 206 KB without Nuxt UI's dashboard, 6 KB over the 200 KB allowed. 20f and 20i measure again.
+NFR-PRF-02 stays as it is. Measured in 20d, the web UI's libraries were at 244 KB, not the 195 KB the SRS said, and are at 206 KB without Nuxt UI's dashboard, 6 KB over the 200 KB allowed. In 20f they're at 208 KB; 20i measures again.
 
 ## 8. Not part of it
 

@@ -23,7 +23,7 @@ const pausable = computed(() => props.jobs.some((job) => canPause(job.state)))
   <SpeedGraph />
   <p v-if="speed[0]" class="speed headline" data-testid="speed"><bdi>{{ speed[0] }}<span class="speed__unit">&nbsp;{{ speed[1] }}</span></bdi></p>
   <span class="limit"><SpeedLimit /></span>
-  <AppButton v-if="pausable" kind="secondary" icon="i-lucide-pause" :aria-label="t('transfers.group.pauseAll')" @click="actions.pauseAll(jobs, queued)">
+  <AppButton v-if="pausable" kind="secondary" icon="i-lucide-pause" :aria-label="t('transfers.group.pauseAll')" @click="actions.pause([...jobs, ...queued])">
     <span class="pause__word">{{ t('transfers.group.pauseAll') }}</span>
   </AppButton>
 </template>

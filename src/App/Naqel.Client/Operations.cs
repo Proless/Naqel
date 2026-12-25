@@ -40,11 +40,20 @@ internal sealed class JobOperations(ServerApi api) : IJobOperations
     public Task PauseAsync(string jobId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Post, $"jobs/{Segment(jobId)}/pause", cancellationToken);
 
+    public Task<IReadOnlyList<JobFailure>> PauseManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<JobFailure>>(HttpMethod.Post, "jobs/pause", jobIds, cancellationToken);
+
     public Task ResumeAsync(string jobId, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Post, $"jobs/{Segment(jobId)}/resume", cancellationToken);
 
+    public Task<IReadOnlyList<JobFailure>> ResumeManyAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<JobFailure>>(HttpMethod.Post, "jobs/resume", jobIds, cancellationToken);
+
     public Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"jobs/{Segment(jobId)}?deleteData={(deleteData ? "true" : "false")}", cancellationToken);
+
+    public Task<IReadOnlyList<JobFailure>> RemoveManyAsync(IReadOnlyCollection<string> jobIds, bool deleteData = false, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<JobFailure>>(HttpMethod.Post, $"jobs/remove?deleteData={(deleteData ? "true" : "false")}", jobIds, cancellationToken);
 
     public Task SetLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Put, $"jobs/{Segment(jobId)}/limits", cancellationToken, limits);

@@ -183,6 +183,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 |---|---|
 | Open *Settings*, choose each page in its menu, and make the window narrow | Each page has its own address, such as `/settings/appearance`, and the back button returns to the one before; below 1024px the menu is a page of its own, which each page's arrow leads back to |
 | Change *Simultaneous transfers* to 1 and add three downloads | One runs, two wait in the queue |
+| Choose *Show all* below a group, or a group's name above it, select one with its box and another with Shift held, then pause and remove them | A table of all of the group's; all between the two are selected, and what's done with them is where the heading was, also after scrolling; none of the others that wait starts in their place while they're paused together |
 | Set a speed limit | The total speed stays under it |
 | On the server, before anything else: *Set password* in the banner, typing a few passwords first | Under the field, how strong each looks, from weak to strong; any is taken. The banner goes; another browser has to sign in |
 | On the server, in *Settings* › *Access*: change the password, make an API key, remove it | Each works at once; changing needs the current password, and signing in elsewhere needs the new one; a key is shown once, and a removed one stops working |

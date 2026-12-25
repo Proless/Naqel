@@ -20,14 +20,14 @@ public interface IJobStore
     Task AddAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Keeps <paramref name="job"/>, replacing what was kept for it before.
+    /// Keeps jobs, replacing what was kept for each before, in one step: all of them, or none when it fails.
     /// </summary>
-    Task SaveAsync(StoredJob job, CancellationToken cancellationToken);
+    Task SaveAsync(IReadOnlyCollection<StoredJob> jobs, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Forgets a job and the engine's state for it.
+    /// Forgets jobs and the engines' state for them, in one step.
     /// </summary>
-    Task DeleteAsync(string jobId, CancellationToken cancellationToken);
+    Task DeleteAsync(IReadOnlyCollection<string> jobIds, CancellationToken cancellationToken);
 
     /// <summary>
     /// Forgets all the engine's state for a job, but not the job.

@@ -30,11 +30,12 @@ The guidelines and the mockup above are where the web UI's design started; it fo
   - **Facts** are a grid of a small term over its value, as in a transfer's details; a link takes the whole width.
   - **A plugin's table,** such as a torrent's peers, is a table where its sheet has room, numbers at the end of their cells, and on a phone a row below another, each value under its column's title; a running transfer's groups, such as *Peers* and *Trackers*, are tabs of its details beside *Overview*.
   - **A plugin's page,** such as yt-dlp's *Search videos*, is in the side bar below the transfers, with its plugin's title and icon; its view is on one sheet, a form's buttons beside its fields where there's room, at their foot, Enter in a field pressing the first primary one, and a table's buttons at the end of each row, named for screen readers with the row's head. A row's picture is at its start, beside its head. One button is pressed at a time, busy until the plugin responds; what it hands over opens *New* on top of the page.
-  - **Lists stay lists:** transfers, locations and plugins are rows, as their states and sizes are compared down the page; the catalog, which is picked from, has two columns.
+  - **Lists stay lists:** transfers in their overview, locations and plugins are rows, as their states and sizes are compared down the page; the catalog, which is picked from, has two columns.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
 - **Fonts:** Funnel Display for titles, Funnel Sans for text, with figures of one width, and Readex Pro for Arabic in both. They're bundled with the UI, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
 - **The counts:** the side bar's *Transfers* counts everything not completed, and each group's heading how many it has.
-- **The groups** are the transfers by what they need, each a sheet with an icon and a tint of its own in its strip: *Needs attention* in the danger colour, *In progress* in the accent, *Queue* in blue, and *Completed* plain. The strip has what's done with all of them, and a sheet its first few rows, with *Show all* at its foot.
+- **The groups** are the transfers by what they need, each a sheet with an icon and a tint of its own in its strip: *Needs attention* in the danger colour, *In progress* in the accent, *Queue* in blue, and *Completed* plain. The strip has what's done with all of them, and a sheet its first few rows, with *Show all* at its foot, which leads to the group by itself.
+- **A group by itself** is a table (`TransferTable`): a box to select each, its name, type, from and to, state and size, and its actions, a line each. Its columns are as wide as they say, whatever is in them, as other rows are drawn while it scrolls, and go as the sheet gets narrower; on a phone the state is below the name. The heading's strip becomes *3 selected* with what can be done with those, in the accent's tint, and stays at the top of the window.
 - **Rows** are of three kinds, by what's asked of them, with the app's real states (queued, preparing, checking, transferring, response required, paused, finishing, seeding, completed, failed):
   - **One that needs attention** (`AttentionRow`): the reason in words and the button for it, in the danger colour, the only filled one of a row. Three or more that failed alike are one row (`AlikeRow`).
   - **One in progress** (`TransferRow`): its speed large, as that's what's watched, and its parts as its progress (`ProgressLine` with `segments`); one line each (`TransferLine`) from the sixth on.
@@ -42,7 +43,7 @@ The guidelines and the mockup above are where the web UI's design started; it fo
   - **What a row has no room for** goes as its sheet gets narrower: the size, then where from and to; on a phone what's left is below the name.
 - **The details** are beside the list from 1280px, 400 to 560px wide, their strip in the tint of the transfer's group, and over it as a slideover below that.
 - **The graph** of the speed is one line over the last five minutes, now at its end, without axes, as the speed beside it is its scale; the pointer reads any moment of it.
-- **Not yet built:** the command palette (§4.12) and shortcuts besides N for New; `@tanstack/vue-virtual` once lists can grow into the hundreds.
+- **Not yet built:** the command palette (§4.12) and shortcuts besides N for New.
 
 The guidelines as given:
 
