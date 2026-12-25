@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.Json;
 using Naqel.Contracts;
 using Naqel.Data;
 using Naqel.Files;
@@ -21,8 +19,6 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     /// <summary>The kind of storage location that's a folder of this computer.</summary>
     public const string FolderKind = "folder";
 
-    private const string SettingsScope = "naqel";
-
     private readonly NaqelAppOptions _options;
     private readonly string _data;
     private readonly CancellationTokenSource _stopping = new();
@@ -32,29 +28,34 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private string? _engineNames;
     private PluginHost? _host;
     private PluginRuntime? _runtime;
-    private PluginCatalog? _catalog;
-    private NaqelSettings _settings = new();
     private AppEnvironment? _environment;
-    private List<LocationEntry> _locationEntries = [];
     private Task? _progress;
     private bool _disposed;
+    // As the contracts have them, and as Naqel itself uses them
+    private readonly JobOperations _jobs;
+    private readonly LocationOperations _locations;
+    private readonly InteractionOperations _interactions;
 
     private NaqelApp(NaqelAppOptions options, string data, NaqelDatabase database)
     {
         _options = options;
         _data = data;
         Database = database;
+        AppSettings = new AppSettingsStore(database.Settings, options.DefaultPluginSources);
+        PluginSources = new PluginSources(PluginsDirectory, options.BundledPlugins, AppSettings);
         Events = new EventHub(capacity: 10_000);
-        Jobs = new JobOperations(this);
-        Locations = new LocationOperations(this);
-        Interactions = new InteractionOperations(this);
+        LocationRegistry = new LocationRegistry(database, StorageLocations, () => PluginSet.StorageKinds);
+        Jobs = _jobs = new JobOperations(this);
+        Locations = _locations = new LocationOperations(this);
+        Interactions = _interactions = new InteractionOperations(this);
         Accounts = new AccountOperations(this);
         Plugins = new PluginOperations(this);
         Engines = new EngineOperations(this);
         Resolvers = new ResolverOperations(this);
-        KeptFiles = new KeptFiles(this, Path.Combine(data, "kept-files"));
+        KeptFiles = new KeptFiles(Path.Combine(data, "kept-files"), () => Manager, options.TimeProvider);
         Settings = new SettingsOperations(this);
-        Rules = new DestinationRules(this);
+        Destinations = new Destinations(StorageLocations, () => PluginSet, options.LocalFiles);
+        Rules = new DestinationRules(AppSettings, Destinations, options.TimeProvider);
     }
 
     /// <inheritdoc />
@@ -87,6 +88,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal EventHub Events { get; }
 
+    internal AppSettingsStore AppSettings { get; }
+
+    internal PluginSources PluginSources { get; }
+
+    internal LocationRegistry LocationRegistry { get; }
+
     internal KeptFiles KeptFiles { get; }
 
     internal JobManager Manager => _manager ?? throw new InvalidOperationException("Naqel didn't start");
@@ -103,42 +110,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal DateTimeOffset Now => _options.TimeProvider.GetUtcNow();
 
-    internal DateTimeOffset LocalNow => _options.TimeProvider.GetLocalNow();
+    internal Destinations Destinations { get; }
 
     internal DestinationRules Rules { get; }
-
-    internal NaqelSettings CurrentSettings
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _settings;
-            }
-        }
-    }
-
-    internal PluginCatalog Catalog
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _catalog ?? throw new InvalidOperationException("Naqel didn't start");
-            }
-        }
-    }
-
-    internal IReadOnlyList<LocationEntry> LocationEntries
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _locationEntries;
-            }
-        }
-    }
 
     /// <summary>
     /// Starts Naqel on its data folder: opens the database, loads the plugins, brings back the storage locations and
@@ -223,50 +197,18 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal async Task SaveSettingsAsync(NaqelSettings settings, CancellationToken cancellationToken)
     {
-        // All or none, so what's saved is always what the user once chose
-        await Database.Settings.SetAsync(SettingsScope,
-        [
-            new("maxActiveJobs", settings.MaxActiveJobs.ToString(CultureInfo.InvariantCulture)),
-            new("maxActiveJobsPerHost", settings.MaxActiveJobsPerHost.ToString(CultureInfo.InvariantCulture)),
-            new("connectionsPerJob", settings.ConnectionsPerJob.ToString(CultureInfo.InvariantCulture)),
-            new("maxBytesPerSecond", settings.MaxBytesPerSecond.ToString(CultureInfo.InvariantCulture)),
-            new("defaultDestination", settings.DefaultDestination?.OriginalString),
-            new("rules", JsonSerializer.Serialize(settings.Rules, NaqelJson.Options)),
-            new("writeMode", settings.WriteMode.ToString()),
-            new("resolverOrder", JsonSerializer.Serialize(settings.ResolverOrder, NaqelJson.Options)),
-            new("handOverToEngines", settings.HandOverToEngines ? "true" : "false"),
-            new("pluginSources", JsonSerializer.Serialize(settings.PluginSources, NaqelJson.Options)),
-            new("design", settings.Design),
-            new("scheme", settings.Scheme.ToString()),
-            new("language", settings.Language)
-        ], cancellationToken).ConfigureAwait(false);
-        lock (_lock)
-        {
-            if (!SearchedAddresses(_settings.PluginSources).SequenceEqual(SearchedAddresses(settings.PluginSources), StringComparer.Ordinal))
-            {
-                _catalog = new PluginCatalog(PluginsDirectory, CatalogSources(settings.PluginSources));
-            }
-            _settings = settings;
-        }
+        await AppSettings.SaveAsync(settings, cancellationToken).ConfigureAwait(false);
         // The plugins speak the language the settings choose, from their next word on
         _environment?.SetLanguage(settings.Language);
     }
 
-    internal void SetLocationEntries(List<LocationEntry> entries)
-    {
-        lock (_lock)
-        {
-            _locationEntries = entries;
-        }
-    }
-
     private async Task StartCoreAsync(CancellationToken cancellationToken)
     {
-        _settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
-        _catalog = new PluginCatalog(PluginsDirectory, CatalogSources(_settings.PluginSources));
-        await InstallBundledAsync(cancellationToken).ConfigureAwait(false);
+        await AppSettings.LoadAsync(cancellationToken).ConfigureAwait(false);
+        await PluginSources.InstallBundledAsync(cancellationToken).ConfigureAwait(false);
+        var settings = AppSettings.Current;
 
-        _environment = new AppEnvironment(_options.Version, _settings.Language);
+        _environment = new AppEnvironment(_options.Version, settings.Language);
         _host = new PluginHost(new PluginHostOptions
         {
             PluginsDirectory = PluginsDirectory,
@@ -280,9 +222,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             _host.AddBuiltIn(builtIn.Id, builtIn.Register);
         }
-        var set = await _host.LoadAsync(await LoadDisabledAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-        SetLocationEntries([.. (await Database.LoadLocationsAsync(cancellationToken).ConfigureAwait(false)).Select(stored => new LocationEntry(stored, Problem: null))]);
-        RefreshLocations();
+        var set = await _host.LoadAsync(await AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        await LocationRegistry.LoadAsync(cancellationToken).ConfigureAwait(false);
         KeptFiles.Start(StorageLocations);
 
         var engineOptions = new NaqelEngineOptions();
@@ -293,10 +234,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Secrets = Database.Secrets,
             Locations = StorageLocations,
             LocalFiles = _options.LocalFiles,
-            MaxActiveJobs = _settings.MaxActiveJobs,
-            MaxActiveJobsPerHost = _settings.MaxActiveJobsPerHost,
-            HandOver = _settings.HandOverToEngines,
-            ResolverOrder = _settings.ResolverOrder,
+            MaxActiveJobs = settings.MaxActiveJobs,
+            MaxActiveJobsPerHost = settings.MaxActiveJobsPerHost,
+            HandOver = settings.HandOverToEngines,
+            ResolverOrder = settings.ResolverOrder,
             Placement = Rules,
             TimeProvider = _options.TimeProvider
         };
@@ -307,7 +248,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         set.ApplyTo(managerOptions);
 
         _manager = new JobManager(managerOptions);
-        _manager.Interactions.Asked += question => Events.Publish(new InteractionAsked { Time = Now, Interaction = InteractionInfoOf(question) });
+        _manager.Interactions.Asked += question => Events.Publish(new InteractionAsked { Time = Now, Interaction = _interactions.ToInfo(question) });
         _manager.Interactions.Ended += question => Events.Publish(new InteractionEnded { Time = Now, InteractionId = question.Id });
         // An observer that fails, such as a plugin's notifications, fails nothing else, but says why where warnings go
         _manager.ObserverFailed += (observer, jobEvent, exception) => System.Diagnostics.Trace.TraceWarning(
@@ -315,21 +256,21 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _manager.Faulted += exception => System.Diagnostics.Trace.TraceWarning($"Naqel couldn't take in what an engine or a question said, or an engine that files moved: {exception.Message}");
         // Before the jobs that go on start, as a plugin may need an account for them, such as to take their links at all
         _host.Bind(_manager.Accounts);
-        _host.Bind(((JobOperations)Jobs).AddForPluginAsync);
+        _host.Bind(_jobs.AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         KeptFiles.Sweep();
         _runtime = new PluginRuntime(_host, _manager, engine);
         if (await _runtime.RejectFailedAsync().ConfigureAwait(false))
         {
-            RefreshLocations();
+            LocationRegistry.Refresh();
         }
         RefreshEngines();
-        await MakeDefaultLocationAsync(cancellationToken).ConfigureAwait(false);
-        if (_settings.MaxBytesPerSecond > 0)
+        await _locations.MakeDefaultAsync(_options.DefaultLocation, cancellationToken).ConfigureAwait(false);
+        if (settings.MaxBytesPerSecond > 0)
         {
-            await _manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = _settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
+            await _manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
         }
-        _progress = Task.Run(ReportProgressAsync, CancellationToken.None);
+        _progress = Task.Run(() => new ProgressReporter(_manager, Events, _options.TimeProvider, _options.ProgressInterval).RunAsync(_stopping.Token), CancellationToken.None);
     }
 
     private void RegisterBuiltIn(IPluginRegistry registry)
@@ -356,74 +297,6 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         }
     }
 
-    private async Task<NaqelSettings> LoadSettingsAsync(CancellationToken cancellationToken)
-    {
-        var values = await Database.Settings.GetAllAsync(SettingsScope, cancellationToken).ConfigureAwait(false);
-        var settings = new NaqelSettings { PluginSources = _options.DefaultPluginSources };
-        if (values.TryGetValue("maxActiveJobs", out var maxActiveJobs) && int.TryParse(maxActiveJobs, CultureInfo.InvariantCulture, out var jobs) && jobs > 0)
-        {
-            settings = settings with { MaxActiveJobs = jobs };
-        }
-        if (values.TryGetValue("maxActiveJobsPerHost", out var maxPerHost) && int.TryParse(maxPerHost, CultureInfo.InvariantCulture, out var perHost) && perHost >= 0)
-        {
-            settings = settings with { MaxActiveJobsPerHost = perHost };
-        }
-        if (values.TryGetValue("connectionsPerJob", out var perJob) && int.TryParse(perJob, CultureInfo.InvariantCulture, out var connections) && connections > 0)
-        {
-            settings = settings with { ConnectionsPerJob = connections };
-        }
-        if (values.TryGetValue("maxBytesPerSecond", out var maxBytes) && long.TryParse(maxBytes, CultureInfo.InvariantCulture, out var bytes) && bytes >= 0)
-        {
-            settings = settings with { MaxBytesPerSecond = bytes };
-        }
-        if (values.TryGetValue("handOverToEngines", out var handOver) && bool.TryParse(handOver, out var handsOver))
-        {
-            settings = settings with { HandOverToEngines = handsOver };
-        }
-        if (values.TryGetValue("defaultDestination", out var destination) && Uri.TryCreate(destination, UriKind.Absolute, out var uri))
-        {
-            settings = settings with { DefaultDestination = uri };
-        }
-        if (values.TryGetValue("rules", out var rules) && ReadList<DestinationRule>(rules) is { } places)
-        {
-            settings = settings with { Rules = places };
-        }
-        if (values.TryGetValue("resolverOrder", out var order) && ReadList<string>(order) is { } names)
-        {
-            settings = settings with { ResolverOrder = names };
-        }
-        if (values.TryGetValue("writeMode", out var mode) && Enum.TryParse<WriteMode>(mode, out var writeMode) && Enum.IsDefined(writeMode))
-        {
-            settings = settings with { WriteMode = writeMode };
-        }
-        if (values.TryGetValue("pluginSources", out var sources) && ReadList<PluginSource>(sources) is { } list)
-        {
-            settings = settings with { PluginSources = list };
-        }
-        if (values.TryGetValue("design", out var design) && SettingsOperations.IsDesignId(design))
-        {
-            settings = settings with { Design = design };
-        }
-        if (values.TryGetValue("scheme", out var scheme) && Enum.TryParse<ColorScheme>(scheme, out var colorScheme) && Enum.IsDefined(colorScheme))
-        {
-            settings = settings with { Scheme = colorScheme };
-        }
-        if (values.TryGetValue("language", out var language) && SettingsOperations.IsLanguageTag(language))
-        {
-            settings = settings with { Language = language };
-        }
-        return settings;
-    }
-
-    // The engines as the manager has them now, each with the plugin it comes from
-    internal IReadOnlyList<EngineInfo> EngineInfos() =>
-        [.. Manager.Engines.Select(engine => new EngineInfo(engine.Name, engine.Title)
-        {
-            Capabilities = engine.Capabilities,
-            Facts = FactsOf(engine),
-            PluginId = PluginIdOf(registrations => registrations.Engines.Contains(engine))
-        })];
-
     // The plugin that registered something, whose catalogs word what it says; null for Naqel's own
     internal string? PluginIdOf(Func<PluginRegistrations, bool> registered) =>
         PluginSet.Plugins.FirstOrDefault(plugin => registered(plugin.Registrations))?.Manifest.Id is { } id && id != BuiltInId ? id : null;
@@ -432,27 +305,6 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal string? PluginIdOf(string resolver) =>
         PluginIdOf(registrations => registrations.AddedResolvers.Any(added => added.Name == resolver) || registrations.Engines.Any(engine => engine.Name == resolver));
 
-    // The plugin a question is from, as far as Naqel knows it: a job's, its resolver's; one while signing in, the service's
-    internal InteractionInfo InteractionInfoOf(PendingInteraction pending) => new(pending.Id, pending.Request, pending.Asked)
-    {
-        PluginId = pending.Request.JobId is { } jobId
-            ? Manager.Find(jobId) is { } job ? PluginIdOf(job.Resolver) : null
-            : pending.Service is { } service ? PluginIdOf(registrations => registrations.AccountProviders.Any(provider => provider.Service == service)) : null
-    };
-
-    // An engine's facts, or none when it fails to say, which mustn't stop the others' or the jobs' progress
-    private static IReadOnlyList<EngineFact> FactsOf(ITransferEngine engine)
-    {
-        try
-        {
-            return engine.Facts;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return [];
-        }
-    }
-
     // Whether the engines or the resolvers changed since this was last asked, as a plugin loaded or unloaded, or their order did
     internal bool RefreshEngines()
     {
@@ -460,206 +312,6 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         var changed = _engineNames != null && names != _engineNames;
         _engineNames = names;
         return changed;
-    }
-
-    // Makes each location's storage through the plugin that offers its kind now: as Naqel starts, and whenever a plugin
-    // loads or unloads. A location whose kind no plugin offers, or whose storage can't be made, stays kept and listed,
-    // and works again once its plugin is back. Says whether a location changed.
-    internal bool RefreshLocations()
-    {
-        var kinds = PluginSet.StorageKinds;
-        var changed = false;
-        var entries = new List<LocationEntry>();
-        foreach (var entry in LocationEntries)
-        {
-            var stored = entry.Stored;
-            var kind = kinds.FirstOrDefault(kind => kind.Kind == stored.Kind);
-            if (kind != null && kind == entry.Kind)
-            {
-                entries.Add(entry);
-                continue;
-            }
-            changed = true;
-            StorageLocations.Remove(stored.Name);
-            if (kind == null)
-            {
-                entries.Add(new LocationEntry(stored, $"{stored.Kind} storage isn't available. Install a plugin that provides it"));
-                continue;
-            }
-            try
-            {
-                StorageLocations.Add(stored.Name, kind.Create(LocationOperations.AllSettings(stored)));
-                entries.Add(new LocationEntry(stored, Problem: null, kind));
-            }
-#pragma warning disable CA1031 // A plugin's storage can fail in any way; the location is listed with why
-            catch (Exception ex)
-#pragma warning restore CA1031
-            {
-                entries.Add(new LocationEntry(stored, $"Couldn't set up the storage: {ex.Message}"));
-            }
-        }
-        SetLocationEntries(entries);
-        return changed;
-    }
-
-    // The folder of plugins that comes with Naqel goes first, so a removed one can be installed again without the network
-    // The addresses the catalog searches: the folder of plugins that come with Naqel, then the sources turned on
-    private List<string> CatalogSources(IReadOnlyList<PluginSource> sources) =>
-        BundledSource is { } bundled ? [bundled.Address, .. SearchedAddresses(sources)] : SearchedAddresses(sources);
-
-    private static List<string> SearchedAddresses(IReadOnlyList<PluginSource> sources) =>
-        [.. sources.Where(source => source.Enabled).Select(source => source.Address)];
-
-    /// <summary>The folder of plugins that come with Naqel, as a source, or <c>null</c> without one.</summary>
-    internal PluginSource? BundledSource =>
-        _options.BundledPlugins is { } bundled && Directory.Exists(bundled) ? new PluginSource("Naqel", Path.GetFullPath(bundled)) { BuiltIn = true } : null;
-
-    // Sources as they were kept; null for what can't be read, such as a list kept before sources had names
-    private static List<T>? ReadList<T>(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<List<T>>(json, NaqelJson.Options);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    // Each plugin that comes with Naqel, once, and newer versions of them; staged, so they load with the others
-    private async Task InstallBundledAsync(CancellationToken cancellationToken)
-    {
-        if (_options.BundledPlugins is not { } bundled || !Directory.Exists(bundled))
-        {
-            return;
-        }
-        var values = await Database.Settings.GetAllAsync(SettingsScope, cancellationToken).ConfigureAwait(false);
-        var offered = values.TryGetValue("bundledPlugins", out var text) && JsonSerializer.Deserialize<Dictionary<string, string>>(text) is { } known
-            ? known
-            : [];
-        try
-        {
-            var now = await Catalog.InstallBundledAsync(bundled, offered, cancellationToken).ConfigureAwait(false);
-            await Database.Settings.SetAsync(SettingsScope, [new("bundledPlugins", JsonSerializer.Serialize(now))], cancellationToken).ConfigureAwait(false);
-        }
-#pragma warning disable CA1031 // Naqel starts without them rather than not at all; the catalog can install them
-        catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
-        {
-            System.Diagnostics.Trace.TraceWarning($"The plugins that come with Naqel couldn't be installed: {ex.Message}");
-        }
-    }
-
-    // The Downloads location, made once, on the first start that can make it, and the default unless one is set
-    private async Task MakeDefaultLocationAsync(CancellationToken cancellationToken)
-    {
-        const string Made = "defaultLocationMade";
-        const string Name = "downloads";
-        if (_options.DefaultLocation is not { } folder)
-        {
-            return;
-        }
-        var values = await Database.Settings.GetAllAsync(SettingsScope, cancellationToken).ConfigureAwait(false);
-        if (values.ContainsKey(Made))
-        {
-            return;
-        }
-        if (LocationEntries.All(entry => entry.Stored.Name != Name))
-        {
-            try
-            {
-                Directory.CreateDirectory(folder);
-                await Locations.AddAsync(new AddLocationRequest(Name, FolderKind) { Settings = new Dictionary<string, string> { ["path"] = Path.GetFullPath(folder) } }, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NaqelException)
-            {
-                // Tried again on the next start
-                System.Diagnostics.Trace.TraceWarning($"The location {Name} couldn't be made at {folder}: {ex.Message}");
-                return;
-            }
-        }
-        if (CurrentSettings.DefaultDestination == null)
-        {
-            await Settings.SetAsync(CurrentSettings with { DefaultDestination = StorageLocations.UriOf(Name) }, cancellationToken).ConfigureAwait(false);
-        }
-        await Database.Settings.SetAsync(SettingsScope, [new(Made, "true")], cancellationToken).ConfigureAwait(false);
-    }
-
-    // The plugins the user turned off
-    internal async Task<IReadOnlyList<string>> LoadDisabledAsync(CancellationToken cancellationToken)
-    {
-        var values = await Database.Settings.GetAllAsync(SettingsScope, cancellationToken).ConfigureAwait(false);
-        return values.TryGetValue("disabledPlugins", out var text) && JsonSerializer.Deserialize<List<string>>(text) is { } list ? list : [];
-    }
-
-    internal async Task SaveDisabledAsync(IEnumerable<string> disabled, CancellationToken cancellationToken) =>
-        await Database.Settings.SetAsync(SettingsScope, [new("disabledPlugins", JsonSerializer.Serialize(disabled.Order(StringComparer.Ordinal).ToList()))], cancellationToken).ConfigureAwait(false);
-
-    // A few times a second, the progress of the jobs that moved since the last report
-    private async Task ReportProgressAsync()
-    {
-        var last = new Dictionary<string, JobSnapshot>(StringComparer.Ordinal);
-        var lastFacts = new Dictionary<string, IReadOnlyList<EngineFact>>(StringComparer.Ordinal);
-        using var timer = new PeriodicTimer(_options.ProgressInterval, _options.TimeProvider);
-        try
-        {
-            while (await timer.WaitForNextTickAsync(_stopping.Token).ConfigureAwait(false))
-            {
-                var jobs = Manager.Jobs;
-                var moved = new List<JobProgress>();
-                foreach (var job in jobs)
-                {
-                    if (last.TryGetValue(job.Id, out var before) && ReferenceEquals(before, job.Progress))
-                    {
-                        continue;
-                    }
-                    last[job.Id] = job.Progress;
-                    // A job just added has no progress yet; its JobChanged said so
-                    if (before != null || !ReferenceEquals(job.Progress, JobSnapshot.Empty))
-                    {
-                        moved.Add(new JobProgress(job.Id, job.Progress));
-                    }
-                }
-                // Every job is in it now, so there are more only where some are gone
-                if (last.Count > jobs.Count)
-                {
-                    var there = jobs.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
-                    foreach (var gone in last.Keys.Where(id => !there.Contains(id)).ToList())
-                    {
-                        last.Remove(gone);
-                    }
-                }
-                if (moved.Count > 0)
-                {
-                    Events.Publish(new JobsProgressed { Time = Now, Jobs = moved });
-                }
-
-                // And the engines whose facts changed
-                var changed = new List<EngineFacts>();
-                foreach (var engine in Manager.Engines)
-                {
-                    var facts = FactsOf(engine);
-                    if (lastFacts.TryGetValue(engine.Name, out var before) && before.SequenceEqual(facts))
-                    {
-                        continue;
-                    }
-                    lastFacts[engine.Name] = facts;
-                    if (before != null || facts.Count > 0)
-                    {
-                        changed.Add(new EngineFacts(engine.Name, facts));
-                    }
-                }
-                if (changed.Count > 0)
-                {
-                    Events.Publish(new EnginesProgressed { Time = Now, Engines = changed });
-                }
-            }
-        }
-        catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
-        {
-            // Stopping
-        }
     }
 
     /// <summary>
@@ -674,8 +326,3 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         }
     }
 }
-
-/// <summary>
-/// A storage location as kept, and why it isn't available, if it isn't, or the kind its storage was made with.
-/// </summary>
-internal sealed record LocationEntry(StoredLocation Stored, string? Problem, StorageKind? Kind = null);

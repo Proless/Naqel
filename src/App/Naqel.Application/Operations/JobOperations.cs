@@ -85,15 +85,15 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         // plugin's are
         var resolver = ResolverFor(request.Reference, request.Destination, request.Resolver);
         // Where the rules say, by what's known now, and again once the engine knows what the job holds
-        var byRules = request.Destination == null && app.CurrentSettings.Rules.Count > 0;
+        var byRules = request.Destination == null && app.AppSettings.Current.Rules.Count > 0;
         var destination = request.Destination
             ?? app.Rules.Find(request.Reference, resolver.Engine, request.Labels, content: null)
-            ?? app.CurrentSettings.DefaultDestination
+            ?? app.AppSettings.Current.DefaultDestination
             ?? throw Errors.Invalid("jobs.noDestination");
-        destination = DestinationRules.In(destination, request.Folder);
-        CheckDestination(destination, resolver);
+        destination = Destinations.FolderIn(destination, request.Folder);
+        app.Destinations.Check(destination, resolver);
         // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
-        var writeMode = request.WriteMode ?? app.CurrentSettings.WriteMode;
+        var writeMode = request.WriteMode ?? app.AppSettings.Current.WriteMode;
         if (!Enum.IsDefined(writeMode))
         {
             throw Errors.Invalid("jobs.writeMode");
@@ -102,12 +102,10 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         var limits = request.Limits ?? JobLimits.None;
         if (limits.MaxConnections == null)
         {
-            limits = limits with { MaxConnections = app.CurrentSettings.ConnectionsPerJob };
+            limits = limits with { MaxConnections = app.AppSettings.Current.ConnectionsPerJob };
         }
-        if (request.Settings.GetValueOrDefault(resolver.Name) is { } settings)
-        {
-            CheckSettings(resolver, settings);
-        }
+        var settings = request.Settings.GetValueOrDefault(resolver.Name) ?? new Dictionary<string, string>();
+        CheckSettings(resolver, settings);
         var data = new Dictionary<string, string>();
         if (addedBy != null)
         {
@@ -125,7 +123,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             data[JobData.Title] = title.Length <= LongestTitle ? title : title[..LongestTitle];
         }
-        return app.Manager.Prepare(request.Reference, destination, request.Labels, limits, writeMode, resolver.Name, request.Settings, data);
+        return PreparedJob.Create(resolver, request.Reference, destination, request.Labels, limits, writeMode, settings, data);
     }
 
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
@@ -213,30 +211,4 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
 
     public Task<KeptFile> KeepFileAsync(string name, Stream content, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.KeptFiles.KeepAsync(name, content, cancellationToken));
-
-    // Saving to a location that isn't there, to a local path where Naqel doesn't save to local paths, or where nothing
-    // can save to, such as a link no plugin uploads to, fails now rather than when the job starts. A server uploads to
-    // links as the desktop app does; only its own files are out of reach, except through its locations.
-    internal void CheckDestination(Uri destination, JobResolver? resolver = null)
-    {
-        if (!destination.IsAbsoluteUri)
-        {
-            throw Errors.Invalid("jobs.destinationNotAbsolute", ("destination", destination));
-        }
-        if (destination.Scheme == StorageLocations.Scheme)
-        {
-            if (destination.Host == KeptFiles.Location || !app.StorageLocations.TryLocate(destination, out _, out _))
-            {
-                throw Errors.Invalid("jobs.noSuchLocation", ("name", destination.Host));
-            }
-        }
-        else if (destination.IsFile && !app.Options.LocalFiles)
-        {
-            throw Errors.Invalid("jobs.locationsOnly", ("destination", destination));
-        }
-        else if (resolver?.Added?.Targets?.CanResolve(destination) != true && !app.PluginSet.TargetResolvers.Any(known => known.CanResolve(destination)))
-        {
-            throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.nothingUploads", ("destination", destination), ("scheme", destination.Scheme));
-        }
-    }
 }

@@ -24,7 +24,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         plugins.AddRange(set.Failures.Select(failure =>
             (failure.Manifest is { } manifest ? From(manifest) : new PluginInfo(Path.GetFileName(failure.Directory), Path.GetFileName(failure.Directory), ""))
             with { Status = PluginStatus.Failed, Problem = failure.Reason, ProblemKey = OtherContract(failure)?.Key, ProblemArguments = OtherContract(failure)?.Arguments }));
-        foreach (var change in app.Catalog.Pending)
+        foreach (var change in app.PluginSources.Catalog.Pending)
         {
             var index = plugins.FindIndex(plugin => plugin.Id.Equals(change.Id, StringComparison.OrdinalIgnoreCase));
             if (index >= 0)
@@ -40,11 +40,11 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     }
 
     public Task<IReadOnlyList<PluginSource>> ListSourcesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<PluginSource>>(app.BundledSource is { } bundled ? [bundled, .. app.CurrentSettings.PluginSources] : app.CurrentSettings.PluginSources);
+        Task.FromResult<IReadOnlyList<PluginSource>>(app.PluginSources.Bundled is { } bundled ? [bundled, .. app.AppSettings.Current.PluginSources] : app.AppSettings.Current.PluginSources);
 
     public Task<IReadOnlyList<PluginPackage>> SearchAsync(string query = "", CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
-        var entries = await app.Catalog.SearchAsync(query, cancellationToken).ConfigureAwait(false);
+        var entries = await app.PluginSources.Catalog.SearchAsync(query, cancellationToken).ConfigureAwait(false);
         return (IReadOnlyList<PluginPackage>)[.. entries.Select(entry => new PluginPackage(entry.Id, entry.Version, entry.Title)
         {
             Description = entry.Description,
@@ -63,7 +63,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             {
                 continue;
             }
-            var newest = await app.Catalog.FindUpdateAsync(plugin.Id, plugin.PendingVersion ?? plugin.Version, cancellationToken).ConfigureAwait(false);
+            var newest = await app.PluginSources.Catalog.FindUpdateAsync(plugin.Id, plugin.PendingVersion ?? plugin.Version, cancellationToken).ConfigureAwait(false);
             if (newest != null)
             {
                 updates.Add(new PluginPackage(newest.Id, newest.Version, newest.Title)
@@ -88,7 +88,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             CheckNotInUse(loaded);
         }
-        var manifest = await app.Catalog.InstallAsync(pluginId, version, cancellationToken).ConfigureAwait(false);
+        var manifest = await app.PluginSources.Catalog.InstallAsync(pluginId, version, cancellationToken).ConfigureAwait(false);
         var id = manifest.Id;
         var disabled = app.PluginSet.Disabled.Any(plugin => plugin.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
         if (loaded != null)
@@ -116,14 +116,14 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             await UnloadAsync(loaded.Manifest.Id, disable: false, cancellationToken).ConfigureAwait(false);
         }
-        app.Catalog.Remove(pluginId);
+        app.PluginSources.Catalog.Remove(pluginId);
         if (loaded?.UsesNativeFiles != true)
         {
             PluginCatalog.ApplyPending(app.PluginsDirectory, pluginId);
         }
         app.Host.Forget(pluginId);
-        var disabled = await app.LoadDisabledAsync(cancellationToken).ConfigureAwait(false);
-        await app.SaveDisabledAsync(disabled.Where(id => !id.Equals(pluginId, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
+        var disabled = await app.AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false);
+        await app.AppSettings.SaveDisabledPluginsAsync(disabled.Where(id => !id.Equals(pluginId, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
         Changed();
     }, cancellationToken);
 
@@ -135,8 +135,8 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         }
         var manifest = app.PluginSet.Disabled.FirstOrDefault(plugin => plugin.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase))
             ?? throw Errors.NotFound("plugins.notTurnedOff", ("id", pluginId));
-        var disabled = await app.LoadDisabledAsync(cancellationToken).ConfigureAwait(false);
-        await app.SaveDisabledAsync(disabled.Where(id => !id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
+        var disabled = await app.AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false);
+        await app.AppSettings.SaveDisabledPluginsAsync(disabled.Where(id => !id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
         await app.Runtime.LoadAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
         Changed();
     }, cancellationToken);
@@ -162,8 +162,8 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
                 ?? throw Errors.NotFound("plugins.notInstalled", ("id", pluginId));
             app.Host.Disable(id);
         }
-        var disabled = await app.LoadDisabledAsync(cancellationToken).ConfigureAwait(false);
-        await app.SaveDisabledAsync([.. disabled.Where(known => !known.Equals(id, StringComparison.OrdinalIgnoreCase)), id], cancellationToken).ConfigureAwait(false);
+        var disabled = await app.AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false);
+        await app.AppSettings.SaveDisabledPluginsAsync([.. disabled.Where(known => !known.Equals(id, StringComparison.OrdinalIgnoreCase)), id], cancellationToken).ConfigureAwait(false);
         Changed();
     }, cancellationToken);
 
@@ -330,13 +330,8 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             throw Errors.Invalid("plugins.entryName");
         }
-        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
-        var resolved = EntryValues(plugin, kind, given, kept, "plugins.entryRefused");
-        return new StoredPluginEntry(id, kind.Kind, name)
-        {
-            Settings = resolved.Where(value => !secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal),
-            Secrets = resolved.Where(value => secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal)
-        };
+        var (settings, secrets) = SettingRules.Split(kind.Settings, EntryValues(plugin, kind, given, kept, "plugins.entryRefused"));
+        return new StoredPluginEntry(id, kind.Kind, name) { Settings = settings, Secrets = secrets };
     }
 
     // An entry's values as given, checked, by the plugin too, with the defaults and without what doesn't apply; a secret
@@ -345,16 +340,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     private static Dictionary<string, string> EntryValues(LoadedPlugin plugin, EntryKind kind, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept,
         string refused)
     {
-        ArgumentNullException.ThrowIfNull(given);
-        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
-        var values = given.Where(value => value.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
-        foreach (var (key, value) in kept ?? new Dictionary<string, string>())
-        {
-            if (secret.Contains(key) && !given.ContainsKey(key))
-            {
-                values[key] = value;
-            }
-        }
+        var values = SettingRules.WithKeptSecrets(kind.Settings, given, kept);
         SettingRules.CheckAll(kind.Settings, values);
         var resolved = SettingValues.Resolve(kind.Settings, values);
         try
@@ -397,16 +383,14 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
 
     private static NaqelException InUse(string name, IReadOnlyList<JobInfo> jobs)
     {
-        // The first few links, and an ellipsis for any more
-        var links = string.Join(", ", jobs.Take(3).Select(job => job.Reference.OriginalString)) + (jobs.Count > 3 ? ", …" : "");
-        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", jobs.Count), ("links", links));
+        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", jobs.Count), ("links", Errors.FirstFew(jobs, job => job.Reference.OriginalString)));
     }
 
     // The plugins changed, and with them maybe the storage kinds the locations use, and the engines
     private void Changed()
     {
         app.Events.Publish(new PluginsChanged { Time = app.Now });
-        if (app.RefreshLocations())
+        if (app.LocationRegistry.Refresh())
         {
             app.Events.Publish(new LocationsChanged { Time = app.Now });
         }

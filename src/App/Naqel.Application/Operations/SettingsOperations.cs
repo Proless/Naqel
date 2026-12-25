@@ -5,7 +5,7 @@ namespace Naqel.Application;
 
 internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperations
 {
-    public Task<NaqelSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(app.CurrentSettings);
+    public Task<NaqelSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(app.AppSettings.Current);
 
     public Task<NaqelSettings> SetAsync(NaqelSettings settings, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
@@ -24,10 +24,10 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
         if (settings.DefaultDestination is { } destination)
         {
-            ((JobOperations)app.Jobs).CheckDestination(destination);
+            app.Destinations.Check(destination);
         }
         // A rule kept already stays as it is, also once its location is gone, so other settings can still be changed
-        var known = app.CurrentSettings.Rules.Select(KeyOf).ToHashSet(StringComparer.Ordinal);
+        var known = app.AppSettings.Current.Rules.Select(KeyOf).ToHashSet(StringComparer.Ordinal);
         settings = settings with { Rules = [.. settings.Rules.Select(rule => known.Contains(KeyOf(rule)) ? rule : app.Rules.Checked(rule))] };
         if (settings.PluginSources.Any(source => string.IsNullOrWhiteSpace(source.Address)))
         {
@@ -66,7 +66,7 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
             throw Errors.Invalid("settings.language");
         }
 
-        var before = app.CurrentSettings;
+        var before = app.AppSettings.Current;
         var kept = settings with { PluginSources = [.. settings.PluginSources.Select(source => source with { Name = source.Name.Trim(), Address = source.Address.Trim() })] };
         await app.SaveSettingsAsync(kept, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
