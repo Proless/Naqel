@@ -84,6 +84,40 @@ test('links the app hands over open in New, joining those there', async ({ page 
   await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc')
 })
 
+test("what's chosen in one tab of New stays while the other shows, and goes once New is closed", async ({ page }) => {
+  await desktop(page, true)
+  await fakeApp(page)
+  await page.goto('/transfers')
+  await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('ready')
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  await dialog.getByLabel('Links').fill('https://example.test/a.iso')
+  await dialog.getByTestId('write-mode').click()
+  await page.getByRole('option', { name: 'Replace' }).click()
+
+  await dialog.getByRole('tab', { name: 'Files' }).click()
+  await dialog.getByRole('combobox', { name: 'To' }).click()
+  await page.getByRole('option', { name: 'Upload link…' }).click()
+  await dialog.getByLabel('Link').fill('https://dav.example.test/files/')
+  // It's for both
+  await expect(dialog.getByTestId('write-mode')).toContainText('Replace')
+
+  // Links handed over meanwhile join those there, and show
+  await handOver(page, ['https://example.test/b.iso'])
+  await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nhttps://example.test/b.iso')
+  await expect(dialog.getByRole('button', { name: 'Add 2 downloads' })).toBeVisible()
+  await dialog.getByRole('tab', { name: 'Files' }).click()
+  await expect(dialog.getByLabel('Link')).toHaveValue('https://dav.example.test/files/')
+
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  await expect(dialog.getByLabel('Links')).toHaveValue('')
+  await expect(dialog.getByTestId('write-mode')).toContainText('Keep both')
+  await dialog.getByRole('tab', { name: 'Files' }).click()
+  await expect(dialog.getByRole('combobox', { name: 'To' })).toContainText('Choose a location or a link')
+})
+
 test('New saves links to a folder picked on the computer', async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)

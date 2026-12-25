@@ -44,7 +44,7 @@ const AT_ONCE = 3
  * it. A link to what may be a web page, which none knows, can be looked at by one that takes any link, once the user says so.
  * Looking stops for a link that's gone, and for all of them once New closes or another resolver is chosen for all.
  */
-export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | undefined>, active: Ref<boolean>, takersOf: ReturnType<typeof useLinkResolvers>['takersOf']) {
+export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | undefined>, takersOf: ReturnType<typeof useLinkResolvers>['takersOf']) {
   const resolvers = useResolvers()
   const byLink = reactive(new Map<string, InspectedLinkState>())
   const running = new Map<string, AbortController>()
@@ -149,10 +149,10 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
 
   // New can open with links before the resolvers and the plugins' translations are here, and the language can change
   watch([pluginMessages, () => resolvers.all.map((each) => each.name).join()], () => [...byLink.values()].filter((state) => state.resolver).forEach(draft))
-  watch([active, resolver], () => [...byLink.keys()].forEach(forget))
-  watch([links, resolver, active], () => {
+  watch(resolver, () => [...byLink.keys()].forEach(forget))
+  watch([links, resolver], () => {
     clearTimeout(typing)
-    const now = active.value ? links.value : []
+    const now = links.value
     ;[...byLink.keys()].filter((link) => !now.includes(link)).forEach(forget)
     if (now.some((link) => !byLink.has(link))) typing = setTimeout(sync, TYPING_MS)
   }, { immediate: true })

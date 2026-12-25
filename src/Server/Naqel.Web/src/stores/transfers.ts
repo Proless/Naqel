@@ -1,18 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, shallowRef } from 'vue'
-import { api, dataOf, serverMessage, type JobInfo, type NaqelErrorCode } from '../api/client'
+import { api, dataOf, serverMessage, type JobInfo } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, matches, type JobFilter, type NewTransfer, type WriteMode } from '../lib/jobs'
+import { activity, apply, counts, matches, type Added, type JobFilter, type NewTransfer, type WriteMode } from '../lib/jobs'
 
 /**
  * How transfers are added: what they do with a file that's there (the setting's unless given), the resolver chosen for
  * them (the first that takes each link unless given), and their labels.
  */
 export type AddOptions = { writeMode?: WriteMode; resolver?: string; labels?: string[] }
-
-/** Nothing for a transfer that was added; otherwise why it wasn't, and the error's code, such as UnsupportedLink when no plugin handles it. */
-export type Added = { error?: string; code?: NaqelErrorCode }
 
 /**
  * The server's jobs, its transfers in every direction, in the order they were added: listed whole, then kept up to date by the events. Each job is
