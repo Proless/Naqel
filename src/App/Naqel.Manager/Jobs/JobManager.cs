@@ -35,8 +35,6 @@ public sealed class JobManager : IAsyncDisposable
     // Where the rules placed a job, among its engine's state, so it stays there however the rules change
     private const string PlacedKey = "naqel.placed";
 
-    private const string StepDataPrefix = "naqel.step.";
-
     // What the options held, copied, so the manager keeps no reference to them, nor through them to a plugin unloaded
     // since
     private readonly StorageLocations _locations;
@@ -50,6 +48,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly IJobStore _store;
     private readonly JobTable _jobs;
     private readonly FileMoves _moves;
+    private readonly CompletionRunner _completion;
     private readonly Channel<ManagerMessage> _reports = Channel.CreateUnbounded<ManagerMessage>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Interactions _interactions;
     private readonly Accounts _accounts;
@@ -57,9 +56,7 @@ public sealed class JobManager : IAsyncDisposable
     // Goes off when the first of the jobs that wait may be tried again
     private readonly ITimer _waits;
     private readonly List<ObserverQueue> _observers = [];
-    private readonly ConcurrentDictionary<Task, bool> _steps = new();
     private volatile ITransferEngine[] _engines;
-    private volatile ICompletionStep[] _completionSteps;
     private EngineHost? _engineHost;
     private Task? _reportLoop;
     // Completed jobs whose finished files may continue with another engine, in the order they completed (HandOver)
@@ -91,9 +88,9 @@ public sealed class JobManager : IAsyncDisposable
         _jobs = new JobTable(_store, _time, _shutdown.Token);
         _jobs.Emitted += Dispatch;
         _moves = new FileMoves(_jobs, OnFaulted);
+        _completion = new CompletionRunner(_jobs, options.CompletionSteps, ScheduleAsync);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
-        _completionSteps = [.. options.CompletionSteps];
         _maxActiveJobs = options.MaxActiveJobs;
         _maxActiveJobsPerHost = options.MaxActiveJobsPerHost;
         _interactions = new Interactions(options.TimeProvider, jobId => _reports.Writer.TryWrite(new AttentionChange(jobId)));
@@ -358,7 +355,7 @@ public sealed class JobManager : IAsyncDisposable
             case JobState.Paused or JobState.Failed when job.Engine == null:
                 throw new InvalidOperationException($"The engine {job.Info.Engine} isn't available");
             case JobState.Failed when job.Info.Progress.ContentComplete:
-                await BeginFinishingAsync(job).ConfigureAwait(false);
+                await _completion.BeginAsync(job).ConfigureAwait(false);
                 break;
             case JobState.Queued when job.Info.WaitsUntil != null:
                 job.WaitingSince = null;
@@ -549,7 +546,7 @@ public sealed class JobManager : IAsyncDisposable
     public Task SetDataAsync(string jobId, string key, string? value, CancellationToken cancellationToken = default) => WithJobAsync(jobId, async job =>
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
-        await _jobs.ChangeDataAsync(job, job.Info with { Data = WithData(job.Info.Data, [new(key, value)]) }).ConfigureAwait(false);
+        await _jobs.ChangeDataAsync(job, job.Info with { Data = JobData.With(job.Info.Data, [new(key, value)]) }).ConfigureAwait(false);
     }, cancellationToken);
 
     /// <summary>
@@ -644,10 +641,7 @@ public sealed class JobManager : IAsyncDisposable
     public void AddCompletionStep(ICompletionStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        lock (_steps)
-        {
-            _completionSteps = [.. _completionSteps, step];
-        }
+        _completion.Add(step);
     }
 
     /// <summary>
@@ -656,10 +650,7 @@ public sealed class JobManager : IAsyncDisposable
     public void RemoveCompletionStep(ICompletionStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        lock (_steps)
-        {
-            _completionSteps = [.. _completionSteps.Where(known => known != step)];
-        }
+        _completion.Remove(step);
     }
 
     /// <summary>
@@ -680,7 +671,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             await _reportLoop.ConfigureAwait(false);
         }
-        await Task.WhenAll(_steps.Keys).ConfigureAwait(false);
+        await _completion.StoppedAsync().ConfigureAwait(false);
         foreach (var observer in _observers)
         {
             await observer.StopAsync().ConfigureAwait(false);
@@ -754,7 +745,7 @@ public sealed class JobManager : IAsyncDisposable
         await _jobs.SaveAsync(job).ConfigureAwait(false);
         if (state == JobState.Finishing)
         {
-            StartSteps(job);
+            _completion.Start(job);
         }
     }
 
@@ -1005,7 +996,7 @@ public sealed class JobManager : IAsyncDisposable
         if (snapshot.ContentComplete)
         {
             job.Info = info;
-            await BeginFinishingAsync(job).ConfigureAwait(false);
+            await _completion.BeginAsync(job).ConfigureAwait(false);
         }
         else if (snapshot.State == JobState.Failed)
         {
@@ -1044,96 +1035,6 @@ public sealed class JobManager : IAsyncDisposable
         {
             var state = job.EngineState.IsActive() ? job.EngineState : JobState.Preparing;
             await _jobs.ChangeAsync(job, job.Info with { State = state }, JobEventKind.StateChanged).ConfigureAwait(false);
-        }
-    }
-
-    private async Task BeginFinishingAsync(ManagedJob job)
-    {
-        await _jobs.ChangeAsync(job, job.Info with { State = JobState.Finishing, Error = null }, JobEventKind.StateChanged).ConfigureAwait(false);
-        StartSteps(job);
-    }
-
-    private void StartSteps(ManagedJob job)
-    {
-        var finishing = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-        job.Finishing = finishing;
-        var steps = Task.Run(() => RunStepsAsync(job, finishing), CancellationToken.None);
-        _steps[steps] = true;
-        _ = steps.ContinueWith(done => _steps.TryRemove(done, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-    }
-
-    // The steps run outside the lock, so other jobs go on meanwhile; what they did is kept under it
-    private async Task RunStepsAsync(ManagedJob job, CancellationTokenSource finishing)
-    {
-        try
-        {
-            foreach (var step in _completionSteps)
-            {
-                var before = await _jobs.UnderLockAsync(() => Task.FromResult(job.Info), finishing.Token).ConfigureAwait(false);
-                if (before.Data.ContainsKey(StepDataPrefix + step.Name))
-                {
-                    continue;
-                }
-
-                var context = new CompletionContext(before);
-                Exception? failure = null;
-                try
-                {
-                    await step.RunAsync(context, finishing.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (finishing.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    failure = ex;
-                }
-
-                var goesOn = await _jobs.UnderLockAsync(async () =>
-                {
-                    var changes = context.TakeChanges().ToList();
-                    if (failure == null)
-                    {
-                        changes.Add(new(StepDataPrefix + step.Name, "done"));
-                    }
-                    job.Info = job.Info with { Data = WithData(job.Info.Data, changes) };
-                    if (failure != null)
-                    {
-                        // Its content is complete, so there's nothing to wait for in the queue
-                        await _jobs.ChangeAsync(job, job.Info with { State = JobState.Failed, Error = JobError.From(failure) }, JobEventKind.Failed).ConfigureAwait(false);
-                        return false;
-                    }
-                    await _jobs.SaveAsync(job).ConfigureAwait(false);
-                    return true;
-                }, finishing.Token).ConfigureAwait(false);
-                if (!goesOn)
-                {
-                    return;
-                }
-            }
-
-            await _jobs.UnderLockAsync(async () =>
-            {
-                var state = job.EngineState == JobState.Seeding ? JobState.Seeding : JobState.Completed;
-                // A job that completed before, such as a seeding one after a restart, doesn't complete again
-                var kind = job.Info.Completed == null ? JobEventKind.Completed : JobEventKind.StateChanged;
-                await _jobs.ChangeAsync(job, job.Info with { State = state, Completed = job.Info.Completed ?? _jobs.Now }, kind).ConfigureAwait(false);
-                await ScheduleAsync().ConfigureAwait(false);
-            }, finishing.Token).ConfigureAwait(false);
-        }
-        // Shutting down cancels finishing a moment after the saves see it, as CancelAsync tells linked sources later
-        catch (OperationCanceledException) when (finishing.IsCancellationRequested || _shutdown.IsCancellationRequested)
-        {
-            // Removed, or shutting down: a step that didn't finish runs again on the next start
-        }
-        finally
-        {
-            if (job.Finishing == finishing)
-            {
-                job.Finishing = null;
-            }
-            finishing.Dispose();
         }
     }
 
@@ -1192,22 +1093,5 @@ public sealed class JobManager : IAsyncDisposable
         {
             // A handler's own failure mustn't stop the manager
         }
-    }
-
-    private static Dictionary<string, string> WithData(IReadOnlyDictionary<string, string> data, IEnumerable<KeyValuePair<string, string?>> changes)
-    {
-        var updated = new Dictionary<string, string>(data, StringComparer.Ordinal);
-        foreach (var (key, value) in changes)
-        {
-            if (value == null)
-            {
-                updated.Remove(key);
-            }
-            else
-            {
-                updated[key] = value;
-            }
-        }
-        return updated;
     }
 }
