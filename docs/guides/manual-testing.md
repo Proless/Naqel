@@ -78,6 +78,7 @@ Links to try with:
 | Add the slow one, pause it, resume it | It stops and continues where it was, not from the start |
 | Set its speed limit in the details while it runs | Its speed follows within a few seconds |
 | Remove a completed one with *Also delete* | The row goes, and so does its file |
+| Pause a download halfway and remove it without *Also delete* | Nothing of it is left in the downloads folder, no `.naqel-part` either |
 | Add a link that doesn't exist, such as `https://example.com/nothing.bin` | It fails, saying why, with a toast that stays until it's closed |
 | Add several links that don't exist, then open *New* | One toast counts those that failed; it goes while *New* is open, and is back once it's closed |
 

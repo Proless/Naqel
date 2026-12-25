@@ -204,6 +204,7 @@ public sealed class CheckpointTests : IDisposable
         var part = Assert.Single(checkpoint.Parts);
         Assert.Equal(new ByteRange(0, 10_000), part.Range);
         Assert.Equal(3_000, part.Completed);
+        Assert.False(target.Session.Aborted);
         // Taken while the transfer ran, the checkpoint already knew the same
         Assert.Equal(3_000, live?.Completed);
     }
@@ -223,7 +224,7 @@ public sealed class CheckpointTests : IDisposable
 
     [Theory]
     [MemberData(nameof(NoCheckpointCases))]
-    public async Task There_is_no_checkpoint_when_the_transfer_cant_be_continued(string reason)
+    public async Task There_is_no_checkpoint_when_the_transfer_cant_be_continued_and_nothing_is_left_of_it(string reason)
     {
         var stalls = new List<StallingStream>();
         var target = reason == "target can't resume" ? new MemoryTarget { Capabilities = new() { ResumableParts = true } } : new MemoryTarget();
@@ -233,6 +234,8 @@ public sealed class CheckpointTests : IDisposable
         var (operation, _) = await CancelWhenStalledAsync(source, target, stalls, options);
 
         Assert.Null(operation.GetCheckpoint());
+        // Nothing would find it again to continue or delete it
+        Assert.True(target.Session.Aborted);
     }
 
     #endregion

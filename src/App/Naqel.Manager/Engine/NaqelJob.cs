@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Naqel.Files;
@@ -16,6 +17,9 @@ internal sealed class NaqelJob : IEngineJob
     private const string FilesKey = "files";
     private const string DoneKey = "done";
     private const string CheckpointKey = "checkpoint:";
+
+    // How long removing a job may take to delete what's left of its unfinished files, such as in a location that's offline
+    private static readonly TimeSpan s_longestDiscard = TimeSpan.FromSeconds(5);
 
     private readonly NaqelEngine _engine;
     private readonly Lock _lock = new();
@@ -70,26 +74,50 @@ internal sealed class NaqelJob : IEngineJob
         await StopAsync().ConfigureAwait(false);
         if (deleteData)
         {
-            await DeleteDataAsync(cancellationToken).ConfigureAwait(false);
+            await DeleteDataAsync(finished: true, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            // Nothing else would find what's left of an unfinished file, but nobody asked for its files to be deleted either,
+            // so where that can't be reached now, the job goes all the same
+            using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limited.CancelAfter(s_longestDiscard);
+            try
+            {
+                await DeleteDataAsync(finished: false, limited.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                Trace.TraceWarning($"What's left of the job {Id} couldn't be deleted: {ex.Message}");
+            }
         }
         _engine.Forget(this);
     }
 
     // Each file goes to the target it went to before: an unfinished one's target discards what it kept through its own
-    // abort, and a finished one is deleted where its storage can delete it
-    private async Task DeleteDataAsync(CancellationToken token)
+    // abort, and a finished one is deleted where its storage can delete it, if they're to be. The folders made for them,
+    // empty then, go too, but not the one the job saves to.
+    private async Task DeleteDataAsync(bool finished, CancellationToken token)
     {
         var done = await LoadDoneAsync(token).ConfigureAwait(false);
+        var (folders, within) = Folders();
+        var emptied = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in await LoadFilesAsync(token).ConfigureAwait(false))
         {
+            var saved = done.GetValueOrDefault(file.Path);
+            if (saved != null && !finished)
+            {
+                continue;
+            }
+            emptied.Add(ParentOf(saved?.StoragePath ?? PathIn(within, file)));
             var info = new SourceInfo { Name = file.Name, Length = file.Length };
             var target = await Resolve.TargetAsync(_request.Destination, file.SavedAs ?? file.Path, info, _engine.TargetsFor(_request.Resolver), Context, token).ConfigureAwait(false);
-            if (done.TryGetValue(file.Path, out var finished))
+            if (saved != null)
             {
                 // Where the storage says it wrote the file; one that doesn't say wrote the path asked for, unless it kept
                 // both, when that path names someone else's file
                 if (target is StorageTarget { Storage: IStorageDelete deleter } kept &&
-                    (finished.StoragePath ?? (kept.Mode == WriteMode.KeepBoth ? null : kept.Path)) is { } path &&
+                    (saved.StoragePath ?? (kept.Mode == WriteMode.KeepBoth ? null : kept.Path)) is { } path &&
                     await kept.Storage.GetAsync(path, token).ConfigureAwait(false) is { IsFolder: false } item)
                 {
                     await deleter.DeleteAsync(item, token).ConfigureAwait(false);
@@ -114,7 +142,32 @@ internal sealed class NaqelJob : IEngineJob
                 }
             }
         }
+
+        foreach (var folder in emptied)
+        {
+            try
+            {
+                await (folders?.DeleteEmptyFoldersAsync(folder, within, token) ?? Task.CompletedTask).ConfigureAwait(false);
+            }
+            catch (TransferException ex)
+            {
+                // The files are gone, which is what was asked for
+                Trace.TraceWarning($"The empty folder {folder} of the job {Id} couldn't be deleted: {ex.Message}");
+            }
+        }
     }
+
+    // The storage its files' folders are in, where it has any of their own, and the folder there the job saves to
+    private (IStorageFolders? Storage, string Within) Folders()
+    {
+        if (_engine.Host.TryLocate(_request.Destination, out var storage, out var folder))
+        {
+            return (storage as IStorageFolders, folder);
+        }
+        return (_request.Destination.IsFile && _engine.Host.LocalPath(_request.Destination) is { } local ? new FileStorage(local) : null, "");
+    }
+
+    private static string ParentOf(string path) => path.LastIndexOf('/') is >= 0 and var slash ? path[..slash] : "";
 
     /// <summary>Where its files are in the location it saves to: where the storage said it wrote them, or where they go.</summary>
     public async Task<IReadOnlyList<string>> FilesAsync(CancellationToken token)

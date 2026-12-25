@@ -232,6 +232,33 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
             ?? throw new TransferException($"The server said it made '{folder}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// WebDAV deletes a folder with everything in it, so what comes into it between asking whether it's empty and deleting
+    /// it goes too.
+    /// </remarks>
+    public async Task<bool> DeleteEmptyFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        var folder = SafePath(path);
+        if (folder.Length == 0 || await GetAsync(folder, cancellationToken).ConfigureAwait(false) is { IsFolder: false })
+        {
+            return false;
+        }
+        var (status, body, _) = await PropFindAsync(UriOf(folder, folder: true), depth: 1, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+        if (status == HttpStatusCode.NotFound)
+        {
+            return true;
+        }
+        // Empty only when the server answers with the folder and nothing else, not even what a listing leaves out as it has
+        // no path here
+        if (Parse(body, out var answered) is not [{ IsFolder: true } found] || answered != 1 || found.Path != folder)
+        {
+            return false;
+        }
+        await DeleteAsync(found, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     private async Task<StorageItem> MoveOrCopyAsync(HttpMethod method, StorageItem item, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -306,7 +333,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         {
             (status, body, _) = await PropFindAsync(UriOf(path, folder: true), depth, side, cancellationToken).ConfigureAwait(false);
         }
-        return status == HttpStatusCode.NotFound ? null : Parse(body);
+        return status == HttpStatusCode.NotFound ? null : Parse(body, out _);
     }
 
     private async Task<(HttpStatusCode Status, string Body, bool Redirected)> PropFindAsync(Uri uri, int depth, TransferSide side, CancellationToken cancellationToken)
@@ -337,8 +364,9 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         return (response.StatusCode, body, redirected);
     }
 
-    // Each response of a multistatus as an item, with the properties the server found for it
-    private List<StorageItem> Parse(string body)
+    // Each response of a multistatus as an item, with the properties the server found for it, and how many it answered with,
+    // as one outside the storage is left out
+    private List<StorageItem> Parse(string body, out int answered)
     {
         XDocument document;
         try
@@ -350,8 +378,10 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
             throw new TransferException($"The server's listing isn't XML: {ex.Message}", TransferErrorKind.Protocol, side: TransferSide.Source, innerException: ex);
         }
         var items = new List<StorageItem>();
+        answered = 0;
         foreach (var response in document.Descendants(Dav + "response"))
         {
+            answered++;
             if (response.Element(Dav + "href")?.Value is not { Length: > 0 } href || PathOf(href) is not { } path)
             {
                 continue;

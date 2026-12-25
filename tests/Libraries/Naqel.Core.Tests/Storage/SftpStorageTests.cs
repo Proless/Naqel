@@ -1,6 +1,7 @@
 extern alias sftp;
 
 using Naqel.Core.Tests.Fakes;
+using Naqel.Files;
 using sftp::Naqel.Sftp;
 using Naqel.Storage;
 
@@ -176,6 +177,25 @@ public sealed class SftpStorageTests
     }
 
     [Fact]
+    public async Task Two_files_of_one_name_written_at_the_same_time_are_both_kept_whole()
+    {
+        using var storage = Storage();
+        var target = storage.OpenWrite("a.txt", WriteMode.KeepBoth, null);
+        await using var first = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 2 }), Token);
+        await first.WritePartAsync(new ByteRange(0, 1), new MemoryStream([1]), Token);
+        await using var second = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 1 }), Token);
+        await second.WritePartAsync(new ByteRange(0, 1), new MemoryStream([3]), Token);
+
+        await first.WritePartAsync(new ByteRange(1, 1), new MemoryStream([2]), Token);
+        await first.CompleteAsync(Token);
+        await second.CompleteAsync(Token);
+
+        Assert.Equal(["a (1).txt", "a.txt"], _server.PathsUnder("files"));
+        Assert.Equal([1, 2], _server.FileAt("files/a.txt"));
+        Assert.Equal([3], _server.FileAt("files/a (1).txt"));
+    }
+
+    [Fact]
     public async Task Replacing_a_file_works_without_openssh_s_rename_too()
     {
         var server = new FakeSftpServer { PosixRename = false };
@@ -219,6 +239,24 @@ public sealed class SftpStorageTests
         Assert.Equal(("a/new folder", true), (made.Path, made.IsFolder));
         Assert.Equal(TransferErrorKind.AlreadyExists, again.Kind);
         Assert.Equal(["a", "a/new folder"], _server.PathsUnder("files"));
+    }
+
+    [Fact]
+    public async Task An_empty_folder_is_deleted_and_one_with_anything_in_it_is_kept()
+    {
+        _server.AddFile("files/shows/one/a.txt", [1]);
+        // Not in the storage's listing, but there
+        _server.AddFile("files/shows/two/b.bin" + FileTarget.PartialExtension, [2]);
+        using var storage = Storage();
+        await storage.CreateFolderAsync("new", Token);
+
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one/a.txt", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/two", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("", Token));
+        Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
+        Assert.True(await storage.DeleteEmptyFolderAsync("new", Token));
+        Assert.Equal(["shows", "shows/one", "shows/one/a.txt", "shows/two", "shows/two/b.bin" + FileTarget.PartialExtension], _server.PathsUnder("files"));
     }
 
     [Fact]

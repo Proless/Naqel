@@ -292,7 +292,54 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
             Assert.Equal(["2026", "An album", "covers", "disc", "music"], Directory.GetDirectories(Downloads, "*", SearchOption.AllDirectories).Select(folder => Path.GetFileName(folder)!).Order(StringComparer.Ordinal));
             await manager.RemoveAsync(id, deleteData: true, Token);
         }
+        // With its own folder, not the one the user had it saved in or moved a file of it to
         Assert.Empty(Directory.GetFiles(Downloads, "*", SearchOption.AllDirectories));
+        Assert.Equal(["2026", "covers", "music"], Directory.GetDirectories(Downloads, "*", SearchOption.AllDirectories).Select(folder => Path.GetFileName(folder)!).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_torrent_removed_with_its_files_leaves_no_folder_of_its_own_but_one_with_something_else_in_it(bool restarted)
+    {
+        _swarm = await Swarm.StartAsync(_temp, Album);
+        var options = new BitTorrentOptions { SeedRatio = 0 };
+        var manager = Manager(options);
+        try
+        {
+            await manager.StartAsync(Token);
+            // Also with a file left out
+            foreach (var into in new[] { "", "kept/" })
+            {
+                var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/" + into), resolverSettings: Files("0,2"), cancellationToken: Token);
+                await UntilAsync(manager, job.Id, JobState.Completed);
+                await RemoveAsync(job.Id, into);
+            }
+
+            async Task RemoveAsync(string id, string into)
+            {
+                var folder = Path.Combine(Downloads, into, Swarm.FolderName);
+                Assert.True(File.Exists(Path.Combine(folder, "disc", "one.bin")));
+                if (into.Length > 0)
+                {
+                    await File.WriteAllTextAsync(Path.Combine(folder, "notes.txt"), "mine", Token);
+                }
+                if (restarted)
+                {
+                    await manager.DisposeAsync();
+                    manager = Manager(options);
+                    await manager.StartAsync(Token);
+                }
+                await manager.RemoveAsync(id, deleteData: true, Token);
+            }
+        }
+        finally
+        {
+            await manager.DisposeAsync();
+        }
+
+        Assert.Equal(["kept", "kept/album", "kept/album/notes.txt"],
+            Directory.GetFileSystemEntries(Downloads, "*", SearchOption.AllDirectories).Select(entry => Path.GetRelativePath(Downloads, entry).Replace('\\', '/')).Order(StringComparer.Ordinal));
     }
 
     [Fact]

@@ -123,11 +123,8 @@ public sealed class FileTarget : ITransferTarget
             }
             else
             {
-                path = ApplyConflict(ResolvePath(request.Source));
+                using var file = CreatePartial(ResolvePath(request.Source), out path);
                 partial = path + PartialExtension;
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-
-                using var file = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
                 if (request.Source.Length is long length)
                 {
                     // Reserve the space up front: parallel parts write at their offsets, and a full disk fails early
@@ -166,6 +163,24 @@ public sealed class FileTarget : ITransferTarget
         return string.Equals(System.IO.Path.GetDirectoryName(token), System.IO.Path.TrimEndingDirectorySeparator(directory), comparison);
     }
 
+    // The partial file for the path wanted, or for the one that's free instead
+    private FileStream CreatePartial(string wanted, out string path)
+    {
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(wanted)!);
+        while (true)
+        {
+            path = ApplyConflict(wanted);
+            try
+            {
+                return new FileStream(path + PartialExtension, Conflict == FileConflict.KeepBoth ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            }
+            catch (IOException) when (Conflict == FileConflict.KeepBoth && File.Exists(path + PartialExtension))
+            {
+                // Another transfer has just started to write a file of that name: the next free one
+            }
+        }
+    }
+
     private string ResolvePath(SourceInfo source)
     {
         if (_file != null)
@@ -179,7 +194,8 @@ public sealed class FileTarget : ITransferTarget
 
     private string ApplyConflict(string path)
     {
-        if (!File.Exists(path))
+        // With both to be kept, one another transfer is writing, or goes on with later, counts as there
+        if (!File.Exists(path) && !(Conflict == FileConflict.KeepBoth && File.Exists(path + PartialExtension)))
         {
             return path;
         }

@@ -46,12 +46,13 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
 
         await storage.MakeFoldersAsync(connection, SftpStorage.Parent(path), cancellationToken).ConfigureAwait(false);
         var written = path;
-        if (mode != WriteMode.Overwrite && await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) != null)
+        if (mode == WriteMode.Fail && await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) != null)
         {
-            if (mode == WriteMode.Fail)
-            {
-                throw AlreadyExists(path);
-            }
+            throw AlreadyExists(path);
+        }
+        // With both to be kept, one another transfer is writing, or goes on with later, counts as there
+        if (mode == WriteMode.KeepBoth && !await IsFreeAsync(storage, connection, path, cancellationToken).ConfigureAwait(false))
+        {
             written = await FreePathAsync(storage, connection, path, cancellationToken).ConfigureAwait(false);
         }
         var partial = written + FileTarget.PartialExtension;
@@ -83,13 +84,16 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
         for (var number = 1; ; number++)
         {
             var candidate = RelativePath.Combine(parent, $"{stem} ({number.ToString(CultureInfo.InvariantCulture)}){extension}");
-            if (await connection.GetAsync(storage.FullPath(candidate), cancellationToken).ConfigureAwait(false) == null &&
-                await connection.GetAsync(storage.FullPath(candidate + FileTarget.PartialExtension), cancellationToken).ConfigureAwait(false) == null)
+            if (await IsFreeAsync(storage, connection, candidate, cancellationToken).ConfigureAwait(false))
             {
                 return candidate;
             }
         }
     }
+
+    private static async Task<bool> IsFreeAsync(SftpStorage storage, ISftpConnection connection, string path, CancellationToken cancellationToken) =>
+        await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) == null &&
+        await connection.GetAsync(storage.FullPath(path + FileTarget.PartialExtension), cancellationToken).ConfigureAwait(false) == null;
 
     internal static TransferException AlreadyExists(string path) =>
         new($"There's a file '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);

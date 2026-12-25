@@ -115,7 +115,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 |---|---|---|---|---|
 | FR-JOB-01 | The user must be able to add a job from a link, to a destination or the default one, with labels and limits. | Must | Done | `NaqelContractTests` (in-process and over the API) |
 | FR-JOB-02 | Jobs must wait in a queue and start as many at once as the settings allow. | Must | Done | `JobManagerTests` |
-| FR-JOB-03 | The user must be able to pause, resume, retry a failed job, and remove a job, optionally with its data. | Must | Done | `JobManagerTests`, `NaqelContractTests` |
+| FR-JOB-03 | The user must be able to pause, resume, retry a failed job, and remove a job, optionally with its data: the files it saved, and the folders made for them that are empty then. What's left of an unfinished file that nothing else can go on with must go either way. | Must | Done | `JobManagerTests`, `NaqelEngineTests`, `NaqelContractTests`, `BitTorrentPluginTests` |
 | FR-JOB-04 | A job must show its state, progress, speed, time left, files, and each file's parts. | Must | Done | `NaqelEngineTests`; e2e `actions.spec.ts`, `gallery.spec.ts` |
 | FR-JOB-05 | The user should be able to change a job's speed limit and connections while it runs. | Should | Done | `NaqelEngineTests`, `NaqelContractTests` |
 | FR-JOB-06 | A link no engine or resolver handles must be refused when it's added, saying why. | Must | Done | `NaqelContractTests` |

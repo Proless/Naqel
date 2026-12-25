@@ -178,6 +178,44 @@ public sealed class FileStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task An_empty_folder_is_deleted_and_one_with_anything_in_it_is_kept()
+    {
+        Create("shows/one/a.txt");
+        // Not in the storage's listing, but there
+        Create("shows/two/b.bin" + FileTarget.PartialExtension);
+        var storage = new FileStorage(Root);
+        await storage.CreateFolderAsync("new/inner: 1", Token);
+
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one/a.txt", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/two", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("new", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("", Token));
+        Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
+        // Found under the safe name it was made with
+        Assert.True(await storage.DeleteEmptyFolderAsync("new/inner: 1", Token));
+        Assert.Equal(["new", "shows", "shows/one", "shows/one/a.txt", "shows/two"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
+        Assert.True(File.Exists(Path.Combine(Root, "shows", "two", "b.bin" + FileTarget.PartialExtension)));
+    }
+
+    [Fact]
+    public async Task Empty_folders_are_deleted_up_to_the_first_with_something_in_it_or_the_one_theyre_in()
+    {
+        Create("music/note.txt");
+        var storage = new FileStorage(Root);
+        await storage.CreateFolderAsync("music/band/album/cd 1", Token);
+        await storage.CreateFolderAsync("films/a/b", Token);
+        await storage.CreateFolderAsync("films2", Token);
+
+        await storage.DeleteEmptyFoldersAsync("music/band/album/cd 1", "", Token);
+        await storage.DeleteEmptyFoldersAsync("films/a/b", "films", Token);
+        // Its name only starts as the other's
+        await storage.DeleteEmptyFoldersAsync("films2", "films", Token);
+
+        Assert.Equal(["films", "films2", "music", "music/note.txt"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
+    }
+
+    [Fact]
     public async Task Moving_onto_something_fails_and_the_storages_own_folder_cant_be_deleted()
     {
         Create("a.txt");

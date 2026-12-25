@@ -174,6 +174,28 @@ public sealed class WebDavStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task An_empty_folder_is_deleted_and_one_with_anything_in_it_is_kept()
+    {
+        _server.AddFile("shows/one/a.txt", [1]);
+        var storage = Storage();
+        await storage.CreateFolderAsync("new", Token);
+
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one/a.txt", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("", Token));
+        Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
+        Assert.True(await storage.DeleteEmptyFolderAsync("new", Token));
+        Assert.Equal(["shows", "shows/one", "shows/one/a.txt"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
+        // Something's in it, even if Naqel can't say what
+        await storage.CreateFolderAsync("odd", Token);
+        _server.StrayHref = "/elsewhere/file.txt";
+        Assert.False(await storage.DeleteEmptyFolderAsync("odd", Token));
+        // WebDAV deletes a folder with all that's in it, so it's never asked to unless there's nothing
+        Assert.Equal(["DELETE /remote.php/dav/files/me/new/"], _server.Requests.Where(request => request.StartsWith("DELETE", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task Moving_onto_something_fails_and_the_storages_own_folder_cant_be_deleted()
     {
         _server.AddFile("a.txt", [1]);

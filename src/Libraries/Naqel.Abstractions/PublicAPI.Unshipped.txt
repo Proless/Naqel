@@ -637,3 +637,6 @@ Naqel.Plugins.ItemsBlock.ListSettings.get -> System.Collections.Generic.IReadOnl
 Naqel.Plugins.ItemsBlock.HasMore.get -> bool
 Naqel.Plugins.ItemsBlock.HasMore.init -> void
 Naqel.Plugins.ViewItem.Folder.init -> void
+Naqel.Storage.StorageFoldersExtensions
+static Naqel.Storage.StorageFoldersExtensions.DeleteEmptyFoldersAsync(this Naqel.Storage.IStorageFolders! storage, string! folder, string! within, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Storage.IStorageFolders.DeleteEmptyFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!

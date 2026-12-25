@@ -19,7 +19,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 - `JobRequest.WriteMode` and `JobInfo.WriteMode`: what a job's writes do with a file that's there already, keep both unless it says otherwise, so an engine that writes files itself can do as the job says.
 - `IEngineHost.PlaceAsync`: an engine asks where a job's content goes once it knows what the job holds (`JobContent`: its `ContentFile`s, and values such as a video's `channel`) and before it saves any of it, as the user can have rules for that; an engine that doesn't ask saves where the job was added to go.
 - `ITransferEngine.FilesOfAsync` and `FilesMovedAsync`: an engine says which files a job has in the location it saves to, and finds them where the user moved them (`ItemMove`), such as to delete them with the job. Without them, an engine's jobs lose track of files moved in Naqel's file manager.
-- `IStorageFolders`: a storage that can make an empty folder (`CreateFolderAsync`).
+- `IStorageFolders`: a storage that can make an empty folder (`CreateFolderAsync`) and delete one only when nothing is in it (`DeleteEmptyFolderAsync`); `DeleteEmptyFoldersAsync` does so for a folder and those it's in, such as after deleting the files they were made for.
 - `PathPattern`: a path with names in braces for what's known of a thing, such as `films/{channel}`, each part made one name every system takes, whatever is put in (`Fill`, `FillSegment`, `NamesIn`, and `SafeName` for a single name).
 - `StorageMetadata.Path`: the key under which a storage's write says the path it wrote, in its session's metadata, which differs from the one asked for when it kept both files or had to change a name; `IStorage.OpenWrite` asks for it.
 - `IPluginRegistry.AddStorageKind` with `prepare`: a kind of storage makes a location's settings ready before it's added or changed, such as with an SFTP server's host key learned on first use, or refuses them, saying why.
@@ -57,7 +57,9 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 
 ### Naqel.Core
 
-- `FileStorage` makes empty folders (`IStorageFolders`).
+- A transfer that fails or is cancelled without a checkpoint to continue it from, as its source has no version or ranges, discards what it wrote, where it left a partial file nothing would find again. So does one that starts over, as its content changed, with what the checkpoint in its store was for.
+- `FileTarget` with `FileConflict.KeepBoth` keeps two files of one name apart also when both are written at the same time, the second under the next free name, where they wrote into one partial file before.
+- `FileStorage` makes empty folders, and deletes them (`IStorageFolders`).
 - `RetryPolicy.MaxRequestedDelay`: the longest delay the other side may ask for before a transfer fails at once instead of waiting, for a caller that waits by itself, such as a queue. None by default, as before.
 - `FileStorage` says how much room is free on the disk its folder is on, or would be on once it's made (`IStorageSpace`).
 - `StorageResolveOptions`: what a write does with a file that's there for one resolution, instead of `StorageTargetResolver.Mode`, passed with `ResolveContext.With`, as `FileResolveOptions` does for `FileTargetResolver`.

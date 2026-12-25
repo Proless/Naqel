@@ -14,3 +14,4 @@ Naqel.Storage.StorageResolveOptions.Mode.init -> void
 Naqel.RetryPolicy.MaxRequestedDelay.init -> void
 Naqel.RetryPolicy.MaxRequestedDelay.get -> System.TimeSpan?
 Naqel.Files.FileStorage.CreateFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
+Naqel.Files.FileStorage.DeleteEmptyFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!

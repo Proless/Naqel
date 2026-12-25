@@ -153,10 +153,10 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         {
             // MonoTorrent takes where the files themselves go, which for several is a folder of the torrent's name
             var files = Path.GetFullPath(Path.Combine(folder, Path.GetRelativePath(Manager.SavePath, Manager.ContainingDirectory)));
-            var before = Manager.ContainingDirectory;
+            var before = Folders();
             await StopTorrentAsync().ConfigureAwait(false);
             await Manager.MoveFilesAsync(files, overWriteExisting: false).ConfigureAwait(false);
-            DeleteEmptyFolders(before);
+            DeleteEmpty(before);
             _request = _request with { Destination = destination };
             if (runs)
             {
@@ -186,12 +186,44 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         _request = _request with { Destination = destination };
     }
 
-    // The torrent's own folder where it was, which MonoTorrent leaves with its folders when it moves the files out of it
-    private void DeleteEmptyFolders(string folder)
+    /// <summary>
+    /// The folders its files are in now, with those they're in, below the one it saves to: the torrent's own, and none for
+    /// a file the user moved elsewhere. MonoTorrent leaves them when it moves or deletes the files (<see cref="DeleteEmpty"/>).
+    /// </summary>
+    public IReadOnlyList<string> Folders()
     {
-        if (Manager.Files.Count > 1 && Directory.Exists(folder) && !Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any())
+        if (_engine.Host.LocalPath(_request.Destination) is not { } destination)
         {
-            Directory.Delete(folder, recursive: true);
+            return [];
+        }
+        var within = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination)) + Path.DirectorySeparatorChar;
+        var folders = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in Manager.Files)
+        {
+            for (var folder = Path.GetDirectoryName(file.FullPath); folder != null && folder.StartsWith(within, StringComparison.Ordinal) && folders.Add(folder);)
+            {
+                folder = Path.GetDirectoryName(folder);
+            }
+        }
+        return [.. folders];
+    }
+
+    /// <summary>Deletes those of its folders nothing is in anymore; one that can't be deleted stays, as it's only a folder.</summary>
+    public static void DeleteEmpty(IReadOnlyList<string> folders)
+    {
+        // The innermost first, which their own may be empty without
+        foreach (var folder in folders.OrderByDescending(folder => folder.Length))
+        {
+            try
+            {
+                if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+                {
+                    Directory.Delete(folder);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 

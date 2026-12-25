@@ -227,6 +227,42 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// A link to a folder elsewhere stays, whatever is in it.
+    /// </remarks>
+    public Task<bool> DeleteEmptyFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        var full = FullPath(path);
+        if (full == Root)
+        {
+            return Task.FromResult(false);
+        }
+        if (!Directory.Exists(full) && !File.Exists(full))
+        {
+            // As it was made, under a name every OS takes
+            full = WritePath(path);
+        }
+        try
+        {
+            if (!Directory.Exists(full))
+            {
+                return Task.FromResult(!File.Exists(full));
+            }
+            if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0 || Directory.EnumerateFileSystemEntries(full).Any())
+            {
+                return Task.FromResult(false);
+            }
+            // Never with what's in it, should something have come into it just now
+            Directory.Delete(full, recursive: false);
+        }
+        catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
+        {
+            throw error;
+        }
+        return Task.FromResult(true);
+    }
+
+    /// <inheritdoc />
     public Task<StorageItem> CopyAsync(StorageItem file, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);

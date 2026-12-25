@@ -29,7 +29,9 @@ public interface IEngineJob
 
     /// <summary>
     /// Stops the job for good and forgets it, deleting what it transferred when <paramref name="deleteData"/> is set and
-    /// the engine can (<see cref="EngineCapabilities.DeleteData"/>).
+    /// the engine can (<see cref="EngineCapabilities.DeleteData"/>), with the folders it made for that, once they're empty,
+    /// but not the job's destination. What nothing could use once the job is gone, such as part of a file under a name of
+    /// the engine's own, it deletes either way.
     /// </summary>
     Task RemoveAsync(bool deleteData, CancellationToken cancellationToken);
 

@@ -47,6 +47,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly IJobStore _store;
     private readonly JobTable _jobs;
     private readonly FileMoves _moves;
+    private readonly JobFolders _folders;
     private readonly JobSchedule _schedule;
     private readonly CompletionRunner _completion;
     private readonly Channel<ManagerMessage> _reports = Channel.CreateUnbounded<ManagerMessage>(new UnboundedChannelOptions { SingleReader = true });
@@ -83,6 +84,7 @@ public sealed class JobManager : IAsyncDisposable
         _jobs = new JobTable(_store, options.TimeProvider, _shutdown.Token);
         _jobs.Emitted += Dispatch;
         _moves = new FileMoves(_jobs, OnFaulted);
+        _folders = new JobFolders(_locations, _localFiles);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
         _schedule = new JobSchedule(_jobs, Resolvers, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
@@ -412,8 +414,9 @@ public sealed class JobManager : IAsyncDisposable
     }
 
     /// <summary>
-    /// Stops a job for good and forgets it. With <paramref name="deleteData"/>, its engine also deletes what it
-    /// transferred.
+    /// Stops a job for good and forgets it, with what its engine can't use anymore of an unfinished one. With
+    /// <paramref name="deleteData"/>, its engine also deletes what it transferred. The folders made for what's deleted go
+    /// with it, once they're empty.
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such job</exception>
     /// <exception cref="NotSupportedException">The job's engine can't delete what it transferred</exception>
@@ -438,6 +441,10 @@ public sealed class JobManager : IAsyncDisposable
             await job.EngineJob.RemoveAsync(deleteData, _shutdown.Token).ConfigureAwait(false);
         }
         _jobs.All.Remove(job);
+        if (deleteData || !job.Info.IsCompleted())
+        {
+            await _folders.DeleteEmptyAsync(job.Info, _jobs.All.Select(other => other.Info), _shutdown.Token).ConfigureAwait(false);
+        }
         _byRules.TryRemove(job.Info.Id, out _);
         await _store.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
         _jobs.Emit(JobEventKind.Removed, job);

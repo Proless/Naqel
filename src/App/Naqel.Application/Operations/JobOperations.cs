@@ -114,10 +114,10 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         if (byRules)
         {
             data[JobData.ByRules] = "true";
-            if (request.Folder.Length > 0)
-            {
-                data[JobData.Folder] = request.Folder;
-            }
+        }
+        if (request.Folder.Length > 0)
+        {
+            data[JobData.Folder] = request.Folder;
         }
         if (request.Title?.Trim() is { Length: > 0 } title)
         {
