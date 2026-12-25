@@ -57,6 +57,26 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task A_plugins_category_is_read_from_its_tags_in_a_source_and_its_manifest_once_installed_also_one_Naqel_doesnt_know()
+    {
+        PluginPackages.Write(Feed, "Acme.Disk", "1.0.0", category: PluginCategories.Storage);
+        PluginPackages.Write(Feed, "Acme.None", "1.0.0");
+        PluginPackages.Write(Feed, "Acme.Other", "1.0.0", category: "teleport");
+        var catalog = Catalog();
+
+        var found = await catalog.SearchAsync(cancellationToken: Token);
+        foreach (var entry in found)
+        {
+            await catalog.InstallAsync(entry.Id, cancellationToken: Token);
+        }
+        PluginCatalog.ApplyPending(Plugins);
+
+        (string, string?)[] expected = [("Acme.Disk", "storage"), ("Acme.None", null), ("Acme.Other", "teleport")];
+        Assert.Equal(expected, found.OrderBy(entry => entry.Id, StringComparer.Ordinal).Select(entry => (entry.Id, entry.Category)));
+        Assert.Equal(expected, catalog.Installed.Select(manifest => (manifest.Id, manifest.Category)));
+    }
+
+    [Fact]
     public async Task A_search_lists_the_newest_version_whatever_order_the_disk_has_them_in()
     {
         // Enough of them that some come in the wrong order on any disk

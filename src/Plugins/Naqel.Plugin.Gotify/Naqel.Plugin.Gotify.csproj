@@ -9,6 +9,7 @@
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>Gotify</Title>
 		<Description>Sends a notification to Gotify servers of your choice when a transfer completes or fails.</Description>
+		<NaqelPluginCategory>notification</NaqelPluginCategory>
 	</PropertyGroup>
 
 	<ItemGroup>

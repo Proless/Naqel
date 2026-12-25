@@ -9,6 +9,7 @@
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>Webhook</Title>
 		<Description>Sends each transfer that completes or fails as JSON to webhooks of your choice, each with its own URL and authentication.</Description>
+		<NaqelPluginCategory>notification</NaqelPluginCategory>
 	</PropertyGroup>
 
 	<ItemGroup>

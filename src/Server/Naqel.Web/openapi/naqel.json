@@ -3560,6 +3560,13 @@
             ],
             "description": "Who made it."
           },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it's mostly for, one of PluginCategories, by which the UIs group plugins; `null`, or one the\nUI doesn't know, is uncategorized."
+          },
           "builtIn": {
             "type": "boolean",
             "description": "Whether it's part of Naqel, rather than installed."
@@ -3671,6 +3678,13 @@
               "string"
             ],
             "description": "Who made it."
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it's mostly for, one of PluginCategories, or `null`."
           },
           "source": {
             "type": "string",

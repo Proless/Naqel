@@ -50,6 +50,7 @@ public sealed class HttpPluginTests : IDisposable
         // Its version is its own, as its assembly has it
         Assert.StartsWith(System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(Output, manifest.Assembly)).Version!.ToString(3), manifest.Version, StringComparison.Ordinal);
         Assert.Equal("Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.", manifest.Description);
+        Assert.Equal(PluginCategories.Protocol, manifest.Category);
         Assert.True(File.Exists(Path.Combine(Output, manifest.Assembly)));
     }
 

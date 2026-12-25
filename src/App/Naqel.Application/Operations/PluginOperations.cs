@@ -49,6 +49,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             Description = entry.Description,
             Authors = entry.Authors,
+            Category = entry.Category,
             Source = entry.Source,
             Compatible = entry.Compatible
         })];
@@ -70,6 +71,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
                 {
                     Description = newest.Description,
                     Authors = newest.Authors,
+                    Category = newest.Category,
                     Source = newest.Source,
                     Compatible = true
                 });
@@ -424,7 +426,8 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     private static PluginInfo From(PluginManifest manifest) => new(manifest.Id, manifest.Name, manifest.Version)
     {
         Description = manifest.Description,
-        Authors = manifest.Authors
+        Authors = manifest.Authors,
+        Category = manifest.Category
     };
 
     public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> GetTranslationsAsync(string language, CancellationToken cancellationToken = default)

@@ -493,6 +493,18 @@
     },
     "removeTitle": "إزالة {name}؟",
     "removeDescription": "ستتوقف المواقع والحسابات التي تستخدمها عن العمل.",
+    "categories": {
+      "protocol": "البروتوكولات",
+      "media": "الوسائط",
+      "file-host": "مواقع استضافة الملفات",
+      "storage": "التخزين",
+      "search": "البحث",
+      "automation": "الأتمتة",
+      "processing": "المعالجة",
+      "notification": "الإشعارات",
+      "integration": "التكاملات",
+      "none": "غير مصنّفة"
+    },
     "badges": {
       "removedOnRestart": "تُزال عند إعادة التشغيل",
       "updatesOnRestart": "تُحدَّث إلى {version} عند إعادة التشغيل",

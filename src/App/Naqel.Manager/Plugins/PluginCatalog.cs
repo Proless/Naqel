@@ -19,7 +19,8 @@ namespace Naqel.Manager;
 /// <item>has the tags <see cref="PackageTag"/> and <see cref="AbstractionsTagPrefix"/> followed by the version of
 /// <c>Naqel.Abstractions</c> it's built against, so a search can tell which fit (<see cref="PluginContract.Supports(string)"/>)
 /// without downloading them. That's a tag rather than a dependency, as a plugin package has none: the catalog installs
-/// it alone;</item>
+/// it alone. One in a category (<see cref="PluginCategories"/>) has the tag <see cref="CategoryTagPrefix"/> followed by
+/// it too;</item>
 /// <item>has its <see cref="PluginManifest.FileName"/> at the package's root, whose id is the package's id;</item>
 /// <item>has its assemblies in a <c>plugin/</c> folder: its own, and those of every library it uses, since the catalog
 /// installs one package, not its dependencies. Naqel brings <c>Naqel.Abstractions</c> itself.</item>
@@ -37,6 +38,11 @@ public sealed class PluginCatalog
     /// such as <c>naqel-abstractions-1.0.0</c>.
     /// </summary>
     public const string AbstractionsTagPrefix = "naqel-abstractions-";
+
+    /// <summary>
+    /// The start of the tag that says which category a plugin package is in, such as <c>naqel-category-storage</c>.
+    /// </summary>
+    public const string CategoryTagPrefix = "naqel-category-";
 
     private const string PendingFolder = ".pending";
     private const string TrashFolder = ".trash";
@@ -133,8 +139,7 @@ public sealed class PluginCatalog
             // A folder lists every version of each, in the disk's order, where a feed lists only the newest
             foreach (var package in results.GroupBy(found => found.Identity.Id, StringComparer.OrdinalIgnoreCase).Select(versions => versions.MaxBy(found => found.Identity.Version)!))
             {
-                var tags = (package.Tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries);
-                if (!tags.Contains(PackageTag, StringComparer.OrdinalIgnoreCase) || entries.Any(entry => entry.Id.Equals(package.Identity.Id, StringComparison.OrdinalIgnoreCase)))
+                if (!TagsOf(package.Tags).Contains(PackageTag, StringComparer.OrdinalIgnoreCase) || entries.Any(entry => entry.Id.Equals(package.Identity.Id, StringComparison.OrdinalIgnoreCase)))
                 {
                     continue;
                 }
@@ -174,15 +179,24 @@ public sealed class PluginCatalog
     /// <summary>
     /// The version of <c>Naqel.Abstractions</c> a package's tags say it's built against, or <c>null</c>.
     /// </summary>
-    public static string? AbstractionsVersionOf(string? tags) =>
-        (tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries)
-            .FirstOrDefault(tag => tag.StartsWith(AbstractionsTagPrefix, StringComparison.OrdinalIgnoreCase))?[AbstractionsTagPrefix.Length..];
+    public static string? AbstractionsVersionOf(string? tags) => AfterPrefix(tags, AbstractionsTagPrefix);
+
+    /// <summary>
+    /// The category a package's tags say it's in, or <c>null</c>; it may be one this Naqel doesn't know.
+    /// </summary>
+    public static string? CategoryOf(string? tags) => AfterPrefix(tags, CategoryTagPrefix);
+
+    // What follows a prefix in the first tag that starts with it
+    private static string? AfterPrefix(string? tags, string prefix) =>
+        TagsOf(tags).FirstOrDefault(tag => tag.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && tag.Length > prefix.Length)?[prefix.Length..];
+
+    private static string[] TagsOf(string? tags) => (tags ?? "").Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries);
 
     private static bool Fits(IPackageSearchMetadata package) => PluginContract.Supports(AbstractionsVersionOf(package.Tags));
 
     private static CatalogEntry EntryOf(IPackageSearchMetadata package, string source) =>
         new(package.Identity.Id, package.Identity.Version.ToNormalizedString(), package.Title is { Length: > 0 } title ? title : package.Identity.Id,
-            package.Description, package.Authors, source, Fits(package));
+            package.Description, package.Authors, CategoryOf(package.Tags), source, Fits(package));
 
     // The newest version of a plugin in a source that this Naqel's contracts support
     private static async Task<IPackageSearchMetadata?> NewestFittingAsync(string source, string id, CancellationToken cancellationToken)

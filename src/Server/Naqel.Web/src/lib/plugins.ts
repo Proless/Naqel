@@ -9,6 +9,25 @@ export type PluginPackage = Complete<components['schemas']['PluginPackage']>
 export type SettingGroup = Complete<components['schemas']['SettingGroup']>
 export type PluginAction = Complete<components['schemas']['PluginAction']>
 
+/** The categories a plugin can say it's in, in the order they show; any other, or none, is uncategorized, shown last. */
+export const pluginCategories = ['protocol', 'media', 'file-host', 'storage', 'search', 'automation', 'processing', 'notification', 'integration'] as const
+
+/** Plugins of one category, installed or in the catalog. */
+export interface PluginGroup<T> {
+  category: string
+  title: string
+  plugins: T[]
+}
+
+/** Plugins by their categories, those without any left out, each category's in the order they came. */
+export function byCategory<T extends { category: string | null }>(plugins: readonly T[]): PluginGroup<T>[] {
+  const known = (category: string | null) => pluginCategories.some((each) => each === category)
+  return [
+    ...pluginCategories.map((category) => ({ category, title: t(`plugins.categories.${category}`), plugins: plugins.filter((plugin) => plugin.category === category) })),
+    { category: 'none', title: t('plugins.categories.none'), plugins: plugins.filter((plugin) => !known(plugin.category)) },
+  ].filter((group) => group.plugins.length > 0)
+}
+
 /** A section of a plugin's settings page: a group's settings and the actions shown with them, or null's, those in none. */
 export interface SettingsSection<T> {
   group: SettingGroup | null

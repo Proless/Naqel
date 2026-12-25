@@ -1749,6 +1749,11 @@ export interface components {
             description?: null | string;
             /** @description Who made it. */
             authors?: null | string;
+            /**
+             * @description What it's mostly for, one of PluginCategories, by which the UIs group plugins; `null`, or one the
+             *     UI doesn't know, is uncategorized.
+             */
+            category?: null | string;
             /** @description Whether it's part of Naqel, rather than installed. */
             builtIn?: boolean;
             /** @description Whether it's loaded. */
@@ -1797,6 +1802,8 @@ export interface components {
             description?: null | string;
             /** @description Who made it. */
             authors?: null | string;
+            /** @description What it's mostly for, one of PluginCategories, or `null`. */
+            category?: null | string;
             /** @description The source it's from. */
             source?: string;
             /** @description Whether it's built for this Naqel, so it can be installed. */

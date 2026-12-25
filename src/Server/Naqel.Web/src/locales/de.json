@@ -493,6 +493,18 @@
     },
     "removeTitle": "{name} entfernen?",
     "removeDescription": "Speicherorte und Konten, die es verwenden, funktionieren dann nicht mehr.",
+    "categories": {
+      "protocol": "Protokolle",
+      "media": "Medien",
+      "file-host": "Filehoster",
+      "storage": "Speicher",
+      "search": "Suche",
+      "automation": "Automatisierung",
+      "processing": "Verarbeitung",
+      "notification": "Benachrichtigungen",
+      "integration": "Integrationen",
+      "none": "Nicht kategorisiert"
+    },
     "badges": {
       "removedOnRestart": "Wird beim Neustart entfernt",
       "updatesOnRestart": "Wird beim Neustart auf {version} aktualisiert",

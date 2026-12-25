@@ -10,6 +10,7 @@
 		<VersionPrefix>0.1.4</VersionPrefix>
 		<Title>HTTP</Title>
 		<Description>Downloads and uploads over HTTP and HTTPS, with parallel parts and resuming.</Description>
+		<NaqelPluginCategory>protocol</NaqelPluginCategory>
 	</PropertyGroup>
 
 	<ItemGroup>

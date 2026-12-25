@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import ItemRow from '../common/ItemRow.vue'
+import ListGroup from '../common/ListGroup.vue'
 import { usePluginInstall } from '../../composables/usePluginInstall'
-import { packageAction, type PluginPackage } from '../../lib/plugins'
+import { byCategory, packageAction, type PluginPackage } from '../../lib/plugins'
 import { messageOf } from '../../lib/errors'
 import { usePlugins } from '../../stores/plugins'
 
-// The catalog: searches the plugin sources, and installs or updates what it finds, at once. Searched as it opens, for
-// what it's given, such as a link's scheme that nothing handles, or for everything.
+// The catalog: searches the plugin sources, and installs or updates what it finds, by category, at once. Searched as it opens,
+// for what it's given, such as a link's scheme that nothing handles, or for everything.
 const props = defineProps<{ query?: string }>()
 const emit = defineEmits<{ installed: [plugin: PluginPackage] }>()
 const plugins = usePlugins()
 const { t } = useI18n()
 const { installing, install: installPackage } = usePluginInstall()
+
+const groups = computed(() => byCategory(plugins.found ?? []))
 
 const query = ref(props.query ?? '')
 const searching = ref(false)
@@ -59,28 +62,30 @@ async function install(found: PluginPackage): Promise<void> {
       class="py-10"
     />
     <ul v-else class="catalog__rows" data-testid="catalog">
-      <ItemRow v-for="found in plugins.found" :key="`${found.source}/${found.id}`" icon="i-lucide-package" :title="found.title" :data-package="found.id">
-        <template #badges>
-          <span class="tabular version">{{ found.version }}</span>
-          <UBadge v-if="!found.compatible" color="neutral" variant="soft" class="rounded-full">{{ t('plugins.found.notForThisVersion') }}</UBadge>
-        </template>
-        <span v-if="found.description">{{ found.description }}</span>
-        <span
-          >{{ found.authors ? t('plugins.found.idBy', { id: found.id, authors: found.authors }) : found.id }} · {{ t('plugins.found.from') }}
-          <span>{{ plugins.sourceName(found.source) }}</span></span
-        >
-        <template #actions>
-          <AppButton
-            :kind="packageAction(found, plugins.all).enabled ? 'primary' : 'quiet'"
-            :disabled="!packageAction(found, plugins.all).enabled"
-            :loading="installing === found.id"
-            :aria-label="t('plugins.found.action', { action: packageAction(found, plugins.all).label, title: found.title })"
-            @click="install(found)"
+      <ListGroup v-for="group in groups" :key="group.category" :title="group.title" :data-category="group.category">
+        <ItemRow v-for="found in group.plugins" :key="`${found.source}/${found.id}`" icon="i-lucide-package" :title="found.title" :data-package="found.id">
+          <template #badges>
+            <span class="tabular version">{{ found.version }}</span>
+            <UBadge v-if="!found.compatible" color="neutral" variant="soft" class="rounded-full">{{ t('plugins.found.notForThisVersion') }}</UBadge>
+          </template>
+          <span v-if="found.description">{{ found.description }}</span>
+          <span
+            >{{ found.authors ? t('plugins.found.idBy', { id: found.id, authors: found.authors }) : found.id }} · {{ t('plugins.found.from') }}
+            <span>{{ plugins.sourceName(found.source) }}</span></span
           >
-            {{ packageAction(found, plugins.all).label }}
-          </AppButton>
-        </template>
-      </ItemRow>
+          <template #actions>
+            <AppButton
+              :kind="packageAction(found, plugins.all).enabled ? 'primary' : 'quiet'"
+              :disabled="!packageAction(found, plugins.all).enabled"
+              :loading="installing === found.id"
+              :aria-label="t('plugins.found.action', { action: packageAction(found, plugins.all).label, title: found.title })"
+              @click="install(found)"
+            >
+              {{ packageAction(found, plugins.all).label }}
+            </AppButton>
+          </template>
+        </ItemRow>
+      </ListGroup>
     </ul>
   </section>
 </template>
@@ -106,8 +111,6 @@ async function install(found: PluginPackage): Promise<void> {
   padding: var(--space-4);
 }
 .catalog__rows {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-wide-min-width)), 1fr));
   margin: 0;
   padding: 0;
   list-style: none;

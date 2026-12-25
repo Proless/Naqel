@@ -172,6 +172,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-PLG-19 | A plugin should be able to offer actions with its settings or its entries, such as sending a test notification from ntfy, Gotify or a webhook, run with the values typed, saved or not, and saying what happened. | Should | Done (`Naqel.Abstractions` 2.0) | `PluginHostTests`, `NaqelContractTests`, `NtfyPluginTests`, `GotifyPluginTests`, `WebhookPluginTests`; `plugins.test.ts`; e2e `notification-plugins.spec.ts` |
 | FR-PLG-20 | A plugin should be able to have pages of its own in the side bar, each with its title and an icon, showing a view of data blocks with buttons, on a table's rows too, each asking the plugin again with what's typed; links a page hands over should open *New*, never be added by the page itself, and a live page should be asked for again every few seconds while it's shown and in sight. | Should | Done (`Naqel.Abstractions` 2.0) | `PluginHostTests`, `NaqelContractTests`; `pages.test.ts`, `usePluginPage.test.ts`; e2e `pages.spec.ts`, `navigation.spec.ts`, `pseudo.spec.ts` |
 | FR-PLG-21 | A plugin should be able to add transfers of its own, such as links another program hands over, as the user's are, checked and with the settings' defaults, each saying in its details which plugin added it. | Should | Done (`Naqel.Abstractions` 2.0) | `NaqelContractTests`; e2e `engines.spec.ts` |
+| FR-PLG-22 | A plugin should be able to say what it's mostly for, one of a fixed list of categories, and plugins, installed or in a source, should be listed by category; one that names none, or one Naqel doesn't know, should be listed as uncategorized, and a wrong one should fail the plugin's build. | Should | Done (`Naqel.Abstractions` 2.0) | `PluginCategoryTests`, `PluginCatalogTests`, `NaqelContractTests`; `plugins.test.ts`; e2e `plugins.spec.ts` |
 
 ### 3.5 Accounts and prompts
 
@@ -305,7 +306,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | Events | The contracts' events as a SignalR stream | `/api/v1/events`, method `Subscribe` |
 | Access | Signing in, the password and API keys | `/api/v1/auth` |
 | Plugin contract | `INaqelPlugin`, `IPluginRegistry` and the contracts a plugin implements; contract version `PluginContract.Version`, which is `Naqel.Abstractions`' own, by semantic versioning | `src/Libraries/Naqel.Abstractions` (`Plugins/`) |
-| Plugin packages | NuGet packages tagged `naqel-plugin` and `naqel-abstractions-<version>`, a manifest at the root, assemblies in `plugin/` | [libraries](../architecture/app.md#65-plugins-in-naqelabstractions) |
+| Plugin packages | NuGet packages tagged `naqel-plugin`, `naqel-abstractions-<version>` and, with a category, `naqel-category-<category>`, a manifest at the root, assemblies in `plugin/` | [libraries](../architecture/app.md#65-plugins-in-naqelabstractions) |
 | Libraries | `Naqel.Core` and `Naqel.Http` on NuGet, their public API listed in `PublicAPI.*.txt` | `src/Libraries` |
 | Data folder | `naqel.db`, `plugins`, `plugin-data`, `keys`; on the server also `server-access.json`, `server-keys` | [deployment](../guides/deployment.md) |
 | Operating system | Tray, notifications, autostart, link handlers, one instance per data folder | `src/Desktop/Naqel.Desktop/Integration` |

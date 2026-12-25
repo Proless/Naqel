@@ -10,6 +10,7 @@
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>WebDAV</Title>
 		<Description>Folders on WebDAV servers, such as Nextcloud, ownCloud and many NAS, as locations.</Description>
+		<NaqelPluginCategory>storage</NaqelPluginCategory>
 	</PropertyGroup>
 
 	<ItemGroup>

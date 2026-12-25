@@ -16,6 +16,11 @@
 		<Using Include="Xunit" />
 	</ItemGroup>
 
+	<!-- What Naqel.Abstractions' package brings a plugin's build -->
+	<ItemGroup>
+		<None Include="..\..\..\src\Libraries\Naqel.Abstractions\build\Naqel.Abstractions.targets" Link="plugin-targets\Naqel.Abstractions.targets" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\App\Naqel.Manager\Naqel.Manager.csproj" />
 		<!-- Built first, but not referenced: the tests copy it into a plugins folder and load it from there -->

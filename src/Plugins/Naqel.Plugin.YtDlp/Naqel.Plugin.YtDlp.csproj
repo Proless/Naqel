@@ -10,6 +10,7 @@
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>yt-dlp</Title>
 		<Description>Downloads videos and their sound from YouTube, Vimeo and more than 1,600 other sites with yt-dlp, which it gets and keeps up to date by itself, and searches YouTube for them.</Description>
+		<NaqelPluginCategory>media</NaqelPluginCategory>
 		<PackageTags>video youtube yt-dlp audio</PackageTags>
 	</PropertyGroup>
 

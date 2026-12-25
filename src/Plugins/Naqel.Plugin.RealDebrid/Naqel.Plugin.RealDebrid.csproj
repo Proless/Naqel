@@ -10,6 +10,7 @@
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>Real-Debrid</Title>
 		<Description>Downloads links to file hosts, such as 1fichier and Rapidgator, their folders, and torrents through your Real-Debrid account.</Description>
+		<NaqelPluginCategory>file-host</NaqelPluginCategory>
 		<PackageTags>real-debrid debrid hoster file-host torrent magnet</PackageTags>
 	</PropertyGroup>
 

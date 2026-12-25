@@ -673,3 +673,16 @@ Naqel.Plugins.PageResponse.Links.get -> System.Collections.Generic.IReadOnlyList
 Naqel.Plugins.PageResponse.Links.init -> void
 Naqel.Plugins.PageResponse.Message.get -> string?
 Naqel.Plugins.PageResponse.Message.init -> void
+const Naqel.Plugins.PluginCategories.FileHost = "file-host" -> string!
+const Naqel.Plugins.PluginCategories.Automation = "automation" -> string!
+const Naqel.Plugins.PluginCategories.Processing = "processing" -> string!
+const Naqel.Plugins.PluginCategories.Notification = "notification" -> string!
+const Naqel.Plugins.PluginCategories.Integration = "integration" -> string!
+const Naqel.Plugins.PluginCategories.Protocol = "protocol" -> string!
+const Naqel.Plugins.PluginCategories.Media = "media" -> string!
+const Naqel.Plugins.PluginCategories.Search = "search" -> string!
+Naqel.Plugins.PluginCategories
+const Naqel.Plugins.PluginCategories.Storage = "storage" -> string!
+static Naqel.Plugins.PluginCategories.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.PluginManifest.Category.get -> string?
+Naqel.Plugins.PluginManifest.Category.init -> void

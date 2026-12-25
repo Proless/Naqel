@@ -157,6 +157,12 @@ public sealed record PluginInfo(string Id, string Name, string Version)
     /// <summary>Who made it.</summary>
     public string? Authors { get; init; }
 
+    /// <summary>
+    /// What it's mostly for, one of <see cref="PluginCategories"/>, by which the UIs group plugins; <c>null</c>, or one the
+    /// UI doesn't know, is uncategorized.
+    /// </summary>
+    public string? Category { get; init; }
+
     /// <summary>Whether it's part of Naqel, rather than installed.</summary>
     public bool BuiltIn { get; init; }
 
@@ -238,6 +244,9 @@ public sealed record PluginPackage(string Id, string Version, string Title)
 
     /// <summary>Who made it.</summary>
     public string? Authors { get; init; }
+
+    /// <summary>What it's mostly for, one of <see cref="PluginCategories"/>, or <c>null</c>.</summary>
+    public string? Category { get; init; }
 
     /// <summary>The source it's from.</summary>
     public string Source { get; init; } = "";
