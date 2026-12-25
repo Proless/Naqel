@@ -406,7 +406,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     private void Changed()
     {
         app.Events.Publish(new PluginsChanged { Time = app.Now });
-        if (app.RefreshLocations())
+        if (app.LocationRegistry.Refresh())
         {
             app.Events.Publish(new LocationsChanged { Time = app.Now });
         }
