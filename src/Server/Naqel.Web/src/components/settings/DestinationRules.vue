@@ -10,7 +10,7 @@ import { useSettings } from '../../stores/settings'
 import RuleDialog from './RuleDialog.vue'
 
 // The rules for where transfers go that are added without choosing, the first that fits first: each says what it's for
-// and where to, and is turned on or off, moved, edited and removed, saved at once. Parts: part-entries, part-entry.
+// and where to, and is turned on or off, moved, edited and removed, saved at once.
 const settings = useSettings()
 const locations = useLocations()
 const toast = useToast()
@@ -55,13 +55,13 @@ const save = async (rule: DestinationRule) => void (await keep(editing.value ===
 
 <template>
   <USkeleton v-if="!settings.current" class="h-24 w-full" />
-  <div v-else class="rules part-entries">
+  <div v-else class="rules">
     <ol v-if="rules.length > 0" class="rules__list">
-      <li v-for="(rule, index) in rules" :key="index" class="rule part-entry" :class="{ 'rule--off': !rule.enabled }">
+      <li v-for="(rule, index) in rules" :key="index" class="rule" :class="{ 'rule--off': !rule.enabled }">
         <USwitch :model-value="rule.enabled" :disabled="saving" :aria-label="t('settings.rules.use', { rule: ruleSubject(rule) })" @update:model-value="(on: boolean) => change(replaced(index, { ...rule, enabled: on }))" />
         <div class="rule__text">
           <span class="rule__subject">{{ ruleSubject(rule) }}</span>
-          <span class="rule__target"><UIcon name="i-lucide-corner-down-right" class="shrink-0 rtl:-scale-x-100" aria-hidden="true" /> <bdi class="rule__path numeric">{{ ruleTarget(rule) }}</bdi></span>
+          <span class="rule__target"><UIcon name="i-lucide-corner-down-right" class="shrink-0 rtl:-scale-x-100" aria-hidden="true" /> <bdi class="rule__path">{{ ruleTarget(rule) }}</bdi></span>
           <span v-if="isGone(rule)" class="rule__gone"><UIcon name="i-lucide-triangle-alert" aria-hidden="true" /> {{ t('settings.rules.locationNotFound') }}</span>
         </div>
         <div class="rule__actions">

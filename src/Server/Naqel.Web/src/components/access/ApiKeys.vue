@@ -70,7 +70,7 @@ const removeOpen = ref(false)
     <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('access.keys.listFailed')" :description="error" :actions="[{ label: t('common.tryAgain'), color: 'neutral', variant: 'outline', onClick: load }]" />
     <div v-else-if="!keys.loaded" aria-busy="true" :aria-label="t('access.keys.loading')"><USkeleton class="h-10 w-full" /></div>
     <p v-else-if="keys.all.length === 0" class="keys__empty">
-      {{ t('access.keys.none') }}<template v-if="!server.access?.passwordSet"> {{ t('access.keys.noneWithoutPassword') }}</template>
+      {{ t('access.keys.none') }} <template v-if="!server.access?.passwordSet">{{ t('access.keys.noneWithoutPassword') }}</template>
     </p>
     <ul v-else class="keys__list">
       <li v-for="key in keys.all" :key="key.id" class="keys__key" :data-key="key.name">
@@ -102,7 +102,7 @@ const removeOpen = ref(false)
   >
     <template #body>
       <div v-if="made" class="made">
-        <UInput :model-value="made.key" dir="auto" readonly :aria-label="t('access.keys.theKey')" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" @focus="($event.target as HTMLInputElement).select()" />
+        <UInput :model-value="made.key" dir="auto" readonly :aria-label="t('access.keys.theKey')" class="w-full" @focus="($event.target as HTMLInputElement).select()" />
         <AppButton kind="secondary" icon="i-lucide-copy" @click="copy">{{ t('access.keys.copy') }}</AppButton>
       </div>
       <form v-else id="new-key" novalidate @submit.prevent="create">

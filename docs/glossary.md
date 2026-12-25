@@ -156,12 +156,11 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
-| Naqel | The app. Written in Latin letters everywhere but its Arabic wordmark, ناقل. | | | ناقل | Naqel | A name: don't translate it. |
+| Naqel | The app. Written in Latin letters everywhere but beside its logo in Arabic, ناقل. | | | ناقل | Naqel | A name: don't translate it. |
 | server | Naqel run as a service of its own, with the web UI. | host, instance, backend | `Naqel.Server` | خادم | Server | |
 | desktop app | Naqel on the user's computer, with its window and tray icon. | client, desktop client | `Naqel.Desktop` | تطبيق سطح المكتب | Desktop-App | |
 | settings | Naqel's own choices, in *Settings*. | options, preferences | `NaqelSettings` | الإعدادات | Einstellungen | |
-| appearance | The design, and light or dark. | theme, look | | المظهر | Darstellung | |
-| design | How Naqel is drawn: the Kufic ledger, or Plain. | theme, skin, style | `Design` | التصميم | Design | |
+| appearance | Whether the UI is light or dark: its color mode. | theme, look | | المظهر | Darstellung | |
 | color mode | Whether the UI is *Light*, *Dark* or follows the *System*. | scheme, light or dark, theme | `ColorScheme` | وضع الألوان (فاتح، داكن، النظام) | Farbmodus (Hell, Dunkel, System) | |
 | browser default | The language the browser asks for, until one is chosen. | as the browser | `language: null` | افتراضي المتصفح | Browser-Standard | |
 | notification | A message Naqel sends to a service, such as ntfy or Gotify, when a transfer completes or fails. | alert, push, message | `Naqel.Plugin.Ntfy`, `Naqel.Plugin.Gotify`, `Naqel.Plugin.Webhook` | إشعار | Benachrichtigung | |

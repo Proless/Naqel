@@ -78,12 +78,6 @@ public sealed record NaqelSettings
     /// </summary>
     public IReadOnlyList<PluginSource> PluginSources { get; init; } = [];
 
-    /// <summary>
-    /// The design the UI is drawn in, by its id, such as <c>kufic</c>: lowercase letters, digits and hyphens, starting
-    /// with a letter. The UI knows its designs; one it doesn't know is drawn in its first.
-    /// </summary>
-    public string Design { get; init; } = "kufic";
-
     /// <summary>Whether the UI is light, dark, or as the system it's shown on is.</summary>
     public ColorScheme Scheme { get; init; } = ColorScheme.System;
 

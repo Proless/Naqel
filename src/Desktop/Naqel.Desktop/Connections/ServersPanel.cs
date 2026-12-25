@@ -21,7 +21,7 @@ internal sealed class ServersPanel : UserControl
     private readonly TextBox _address = new() { PlaceholderText = "http://nas:8080" };
     private readonly TextBox _password = new() { PasswordChar = '●' };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly Button _submit = new();
+    private readonly Button _submit = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Button _back = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _nameLabel = new() { FontSize = 12 };
     private readonly TextBlock _addressLabel = new() { FontSize = 12 };
@@ -38,6 +38,8 @@ internal sealed class ServersPanel : UserControl
         _switcher = switcher;
         // Semi's colours, so they follow light and dark
         _problem.Bind(TextBlock.ForegroundProperty, _problem.GetResourceObservable("SemiColorDanger"));
+        // The panel's one action, filled with the accent
+        _submit.Bind(ThemeProperty, _submit.GetResourceObservable("SolidButton"));
         _submit.Click += async (_, _) => await SubmitAsync().ConfigureAwait(true);
         _password.KeyDown += async (_, e) =>
         {

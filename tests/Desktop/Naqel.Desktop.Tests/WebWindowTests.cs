@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
+using Naqel.Contracts;
 
 namespace Naqel.Desktop.Tests;
 
@@ -12,10 +14,8 @@ namespace Naqel.Desktop.Tests;
 /// </summary>
 public sealed class WebWindowTests
 {
-    private static HeadlessUnitTestSession Session => TestApp.Session;
-
     [Fact]
-    public Task Its_title_bar_takes_the_pointer_so_it_drags_the_window() => Session.Dispatch(() =>
+    public Task Its_title_bar_takes_the_pointer_so_it_drags_the_window() => TestApp.RunAsync(() =>
     {
         var window = new WebWindow();
         window.Show();
@@ -33,6 +33,31 @@ public sealed class WebWindowTests
         {
             window.Close();
         }
-        return Task.CompletedTask;
-    }, TestContext.Current.CancellationToken);
+    });
+
+    /// <summary>
+    /// The window around the page is light or dark as Naqel's settings say, whatever the system is, in the page's
+    /// own colours.
+    /// </summary>
+    [Fact]
+    public Task Its_window_is_light_or_dark_as_the_settings_say_in_the_pages_colours() => TestApp.RunAsync(() =>
+    {
+        var app = (App)Avalonia.Application.Current!;
+        var window = new WebWindow();
+        window.Show();
+        try
+        {
+            foreach (var (scheme, page) in new[] { (ColorScheme.Dark, "#0F1414"), (ColorScheme.Light, "#EDF1F0") })
+            {
+                app.Use(new NaqelSettings { Scheme = scheme });
+                Assert.Equal(Color.Parse(page), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
+            }
+        }
+        finally
+        {
+            window.Close();
+            app.Use(new NaqelSettings());
+            Localization.Localizer.SetLanguage("en");
+        }
+    });
 }

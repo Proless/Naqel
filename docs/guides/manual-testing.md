@@ -64,10 +64,10 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
-| Open *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid, all loaded and switched on |
+| Open *Settings* › *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid, all loaded and switched on |
 | Open *Locations* | `downloads`, marked *Default*: your Downloads folder on the desktop, `/downloads` on the server |
-| Look at the side bar | *Main*: Transfers, with a count; *Management*: Locations, Plugins, Accounts, and Access on the server only; *Settings* and *About* at the foot |
-| Open *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
+| Look at the side bar | *Transfers*, with a count, *Search videos*, the locations with *New location*, and at the foot *Settings*, whether it's connected, and the switch between light and dark |
+| Open *Settings* › *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
 
 ### Downloading over HTTP (both)
 
@@ -86,11 +86,11 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
-| Add a magnet link with *New* | It's a BitTorrent transfer, in *Transfers* with the others: the torrent's facts in its row (seeds, peers, ratio) and all of them in its details, with engine *BitTorrent*; BitTorrent's row in *Plugins* shows its port and DHT nodes |
+| Add a magnet link with *New* | It's a BitTorrent transfer, in *Transfers* with the others: the torrent's facts in its row (seeds, peers, ratio) and all of them in its details, with engine *BitTorrent*; BitTorrent's row in *Settings* › *Plugins* shows its port and DHT nodes |
 | Paste a magnet link of a torrent of several files, such as a distribution's set of images or an album under a free licence, in *New* | After a few seconds its card shows its name, size and files in their folders, all selected; leave some out, and the size follows. Added, only those download, the transfer's size and its files are theirs, and it seeds and completes once they're done. A magnet link no peer answers for says its files aren't known yet |
 | Wait for it to finish | It seeds until it has uploaded as much as it downloaded, then completes; for a quicker test set *Seeding ratio* to 0 in *Settings* › *Plugins* › *BitTorrent* |
 | Open a running torrent's details | Beside *Overview*, the tabs *Peers*, *Trackers* and *Torrent*: the peers connected now, with their clients, how much each has and the speeds, changing every two seconds while it's open; the trackers, *Working* once one answered, with the seeds and peers it counts, or why one fails; the torrent's info hash, pieces and how much of it is here. On a phone, each peer is a block of its values; in Arabic, the tabs and columns run right to left, the addresses still read left to right |
-| Open *Search videos* in the side bar, search for something, and choose *Download* on a video | The page under *Main*, its title in the browser's tab; Enter in the field searches; the videos found, each with its picture, channel, length and views, then *New* on top of the page with the video's link, where it's looked at as any link is; closing *New* leaves the results as they were. With nothing typed, a toast says what to type. On a phone, each video is a block with its picture beside its title and *Download* below; in Arabic, its picture is on the right |
+| Open *Search videos* in the side bar, search for something, and choose *Download* on a video | The page below *Transfers*, its title in the browser's tab; Enter in the field searches; the videos found, each with its picture, channel, length and views, then *New* on top of the page with the video's link, where it's looked at as any link is; closing *New* leaves the results as they were. With nothing typed, a toast says what to type. On a phone, each video is a block with its picture beside its title and *Download* below; in Arabic, its picture is on the right |
 | Add the distribution's `.torrent` link (over HTTP) | The `.torrent` file downloads on *Direct*, then a torrent starts on *BitTorrent*; the download's details say *Continued as* the torrent, and the torrent's *Continues* the download; the `.torrent` file stays |
 | Turn off *Open downloaded torrent files* in *Settings* › *Transfers*, and add another `.torrent` link | Only the file downloads |
 | Pause a torrent, quit Naqel (or restart the container), start it again, resume | It continues where it was, not from the start |
@@ -102,7 +102,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 
 | Do | Expect |
 |---|---|
-| In *Accounts*, press *Sign in* for Real-Debrid | A prompt with a code, whose *Open the page* opens Real-Debrid with it filled in. Once you allow it there, the prompt closes by itself within seconds, and the account is listed by its user name |
+| In *Settings* › *Accounts*, press *Sign in* for Real-Debrid | A prompt with a code, whose *Open the page* opens Real-Debrid with it filled in. Once you allow it there, the prompt closes by itself within seconds, and the account is listed by its user name |
 | In *Settings* › *Plugins* › *Real-Debrid*, press *Check the account* | It says whose it is and until when it's premium |
 | Paste a file host's link into *New* | A card with the file's name and size, resolver *Real-Debrid*, with *Direct* to choose instead. On a server, Real-Debrid refuses the address instead, saying to turn on *Remote traffic*; with that on there's no card, and the link can be added |
 | Add it | It downloads from Real-Debrid under the file's own name, over several connections. Pausing and resuming it, also after a restart, goes on where it was |
@@ -145,7 +145,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Download a video with chapters with *A file for each chapter*, and another with *Save as separate files* › *Subtitles* | A folder of the video's name with a file for each; the video with its subtitles as files next to it |
 | Paste a link to a YouTube channel | Its newest 100 videos, with *From the channel*, *At most* 100 and *Leave out*. With *At most* 3 it downloads three, with a pause between them, into a folder of the channel's name |
 | On a server YouTube turns away, or with a video for members only, paste its link into *New* | The card says that it wants a sign-in, with *Sign in*, whose prompt names the site. With the cookies of an account you could do without, exported as it says, the card becomes the video's, and it downloads. The same from a failed transfer's *Sign in and retry* |
-| Sign in to *Video sites (yt-dlp)* in *Accounts* with cookies of another site, or with a user name and password for youtube.com | It asks again, saying that none of the cookies are for the site, or that yt-dlp takes no password there |
+| Sign in to *Video sites (yt-dlp)* in *Settings* › *Accounts* with cookies of another site, or with a user name and password for youtube.com | It asks again, saying that none of the cookies are for the site, or that yt-dlp takes no password there |
 | In the desktop app, with Firefox signed in to a site, sign in with *A browser on this computer* | The site's videos for members download; after signing out in Firefox, and ten minutes, they no longer do |
 | Press *Update yt-dlp* in yt-dlp's settings | It says the version that's ready |
 | Add `not a domain` to *Excluded domains* and save | It's refused, saying it isn't a domain |
@@ -172,19 +172,19 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | In *New* › *Files*, pick a file in a location and send it to another | A copy, which shows as such in the list and can be filtered by way and location |
 | Download the same link into the same location twice, then again with *If the file exists* set to *Replace* in *New*, and once more after choosing *Fail the transfer* in *Settings* › *Transfers* | The second is saved beside the first, as `name (1).ext`; the third replaces the first; the fourth fails, saying the file is there, and *New* starts from the setting. Each transfer's details say what it does. Removing the second with its files deletes `name (1).ext` only |
 | On the desktop, pick files of the computer in *New* › *Files*, or save links to *A folder on this computer…* | The system's file and folder pickers open, and the transfer uses what was picked; removed with *Also delete*, what it saved is gone from the folder, and the files picked stay |
-| Remove BitTorrent in *Plugins*, then add a magnet link | It's refused, with *Find a plugin for magnet links*, which opens the catalog searched for it; install BitTorrent from there and add the link again |
-| Turn a plugin off and on in *Plugins* | It's off at once, and on again at once, without a restart |
+| Remove BitTorrent in *Settings* › *Plugins*, then add a magnet link | It's refused, with *Find a plugin for magnet links*, which opens the catalog searched for it; install BitTorrent from there and add the link again |
+| Turn a plugin off and on in *Settings* › *Plugins* | It's off at once, and on again at once, without a restart |
 
 ### Settings, access and the look (both, access on the server)
 
 | Do | Expect |
 |---|---|
-| Open *Settings*, choose each page in its menu, and make the window narrow | Each page has its own address, such as `/settings/appearance`, and the back button returns to the one before; below 1024px the menu is a row of tabs above the page |
+| Open *Settings*, choose each page in its menu, and make the window narrow | Each page has its own address, such as `/settings/appearance`, and the back button returns to the one before; below 1024px the menu is a page of its own, which each page's arrow leads back to |
 | Change *Simultaneous transfers* to 1 and add three downloads | One runs, two wait in the queue |
 | Set a speed limit | The total speed stays under it |
 | On the server, before anything else: *Set password* in the banner, typing a few passwords first | Under the field, how strong each looks, from weak to strong; any is taken. The banner goes; another browser has to sign in |
-| On the server, in *Access*: change the password, make an API key, remove it | Each works at once; changing needs the current password, and signing in elsewhere needs the new one; a key is shown once, and a removed one stops working |
-| Switch the theme in the bar above, and make the window narrow (or open the server on a phone) | Light and dark both read well; below 1024px the side bar is a drawer behind ☰, and nothing scrolls sideways |
+| On the server, in *Settings* › *Access*: change the password, make an API key, remove it | Each works at once; changing needs the current password, and signing in elsewhere needs the new one; a key is shown once, and a removed one stops working |
+| Switch to dark at the side bar's foot, and make the window narrow (or open the server on a phone) | Light and dark both read well, and in the desktop app the title bar changes with the page; below 1024px the sections are a bar at the bottom, and nothing scrolls sideways |
 | In *Settings* › *Language*, choose Deutsch, and make the window narrow | Everything is in German, and the long words wrap rather than scroll sideways |
 | In *Settings* › *Language*, choose العربية, then open a transfer's details | Everything is in Arabic and mirrored: the side bar on the right, the details opening on the left, progress filling from the right; links and paths read as they're written, such as `location://downloads/` |
 
@@ -209,8 +209,8 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Use the tray's *Pause all* | It pauses the server's transfers, as the server is shown |
 | Click a magnet link while the server is shown | It opens in the server's *New* |
 | Switch back to *This computer* | This computer's transfers, as they were |
-| Change the server's password in its *Access*, then open it again from the switcher | The app's key still works, as changing the password keeps the keys; *Servers…* › *Forget* removes the server, and its key there |
+| Change the server's password in its *Settings* › *Access*, then open it again from the switcher | The app's key still works, as changing the password keeps the keys; *Servers…* › *Forget* removes the server, and its key there |
 
 ## When something's wrong
 
-Note what you did, what you expected and what happened, the version from *About*, the system (Windows or which Linux), and what the terminal or `docker logs` said; a screenshot helps. Report it in the repository's [issues](https://github.com/Proless/Naqel/issues), or fix it in a pull request with a test that fails without the fix ([contributing](../../CONTRIBUTING.md)).
+Note what you did, what you expected and what happened, the version from *Settings* › *About*, the system (Windows or which Linux), and what the terminal or `docker logs` said; a screenshot helps. Report it in the repository's [issues](https://github.com/Proless/Naqel/issues), or fix it in a pull request with a test that fails without the fix ([contributing](../../CONTRIBUTING.md)).

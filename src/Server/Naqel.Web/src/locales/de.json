@@ -4,15 +4,13 @@
   },
   "title": {
     "section": "{section} – Naqel",
+    "page": "{page} – {section} – Naqel",
     "running": "({running, number}) Naqel",
     "runningShare": "({running, number}) Naqel – {share, number, ::percent}"
   },
   "nav": {
     "sections": "Bereiche",
     "more": "Mehr",
-    "main": "Start",
-    "management": "Verwaltung",
-    "naqel": "Naqel",
     "transfers": "Übertragungen",
     "locations": "Speicherorte",
     "plugins": "Plugins",
@@ -45,7 +43,8 @@
     "cancel": "Abbrechen",
     "tryAgain": "Erneut versuchen",
     "listFailed": "{what} konnten nicht aufgelistet werden",
-    "loading": "{what}, wird geladen"
+    "loading": "{what}, wird geladen",
+    "backTo": "Zurück zu {page}"
   },
   "states": {
     "Queued": "In der Warteschlange",
@@ -71,16 +70,6 @@
     "seconds": "{seconds, number} Sek.",
     "left": "noch {duration}"
   },
-  "designs": {
-    "kufic": {
-      "name": "Kufisches Kontobuch",
-      "description": "Pergament, Lapislazuli und Kupfer, mit kufischen Titeln und einem Girih-Muster."
-    },
-    "plain": {
-      "name": "Schlicht",
-      "description": "Neutrale Farben und Systemschriften."
-    }
-  },
   "units": {
     "B": "{value, number, ::.#} B",
     "KB": "{value, number, ::.#} kB",
@@ -90,7 +79,6 @@
     "perSecond": "{size}/s"
   },
   "appearance": {
-    "design": "Design",
     "scheme": "Farbmodus",
     "system": "System",
     "light": "Hell",
@@ -450,8 +438,6 @@
     }
   },
   "plugins": {
-    "settingsPage": "Einstellungen für Plugins",
-    "installedCount": "{count, number} installiert",
     "turnOnFailed": "{name} konnte nicht aktiviert werden",
     "turnOffFailed": "{name} konnte nicht deaktiviert werden",
     "remove": "Entfernen",
@@ -573,12 +559,10 @@
     "search": "Suchen"
   },
   "accounts": {
-    "count": "{count, plural, one {# Konto} other {# Konten}}",
     "signedInCount": "{count, plural, =0 {Nicht angemeldet} one {# Konto angemeldet} other {# Konten angemeldet}}",
     "signedInTo": "Bei {service} angemeldet als {account}",
     "signInFailed": "Anmeldung bei {service} fehlgeschlagen",
     "signedIn": "Angemeldet",
-    "services": "Dienste",
     "signOutOf": "Von {name} abmelden",
     "signOut": "Abmelden",
     "empty": {
@@ -673,9 +657,7 @@
     }
   },
   "settings": {
-    "menu": "Einstellungsseiten",
     "transfers": {
-      "title": "Übertragungen",
       "loading": "Einstellungen werden geladen",
       "atOnce": "Gleichzeitige Übertragungen",
       "perSite": "Gleichzeitige Übertragungen pro Website",
@@ -694,14 +676,6 @@
       "saved": "Einstellungen gespeichert",
       "atLeastOne": "Geben Sie mindestens 1 ein.",
       "wholeNumber": "Geben Sie eine ganze Zahl ein, oder lassen Sie das Feld für unbegrenzt leer."
-    },
-    "plugins": {
-      "title": "Plugins"
-    },
-    "pluginSettings": {
-      "title": "Plugin-Einstellungen",
-      "description": "Die Einstellungen jedes Plugins, auf einer eigenen Seite.",
-      "none": "Kein Plugin hat eigene Einstellungen."
     },
     "pluginSources": {
       "title": "Plugin-Quellen",
@@ -906,7 +880,6 @@
       "unnamedSource": "Geben Sie für jede Plugin-Quelle einen Namen ein",
       "builtInSource": "Die integrierte Plugin-Quelle kann nicht geändert werden",
       "sameSource": "{address} ist bereits eine Plugin-Quelle",
-      "design": "Unbekanntes Design",
       "scheme": "Der Farbmodus muss System, Hell oder Dunkel sein",
       "writeMode": "Wenn eine Datei schon vorhanden ist, behält eine Übertragung beide, ersetzt sie oder schlägt fehl",
       "language": "Unbekannte Sprache",

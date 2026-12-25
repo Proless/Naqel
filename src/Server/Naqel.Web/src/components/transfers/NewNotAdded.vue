@@ -13,7 +13,7 @@ const finding = ref(false)
 
 <template>
   <ul v-if="failed.length" class="problems" role="alert">
-    <li v-for="{ what, error } in failed" :key="what"><span class="numeric">{{ what }}</span>: {{ error }}</li>
+    <li v-for="{ what, error } in failed" :key="what"><span>{{ what }}</span>: {{ error }}</li>
   </ul>
   <template v-if="search">
     <AppButton kind="secondary" icon="i-lucide-puzzle" class="self-start" @click="finding = true">{{ t('transfers.adding.findPlugin', { scheme: search }) }}</AppButton>

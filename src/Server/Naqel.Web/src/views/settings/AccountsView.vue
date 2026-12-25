@@ -1,0 +1,101 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import { onMounted, ref } from 'vue'
+import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
+import ItemList from '../../components/common/ItemList.vue'
+import ItemRow from '../../components/common/ItemRow.vue'
+import PageHeader from '../../components/layout/PageHeader.vue'
+import { useSignIn } from '../../composables/useSignIn'
+import { useAccounts, type AccountInfo, type ServiceInfo } from '../../stores/accounts'
+import { messageOf } from '../../lib/errors'
+
+// The accounts the plugins sign in with: those signed in to, to sign out of, and the services
+// the plugins can sign in to. Signing in opens its prompts in their dialog, and lasts until the user has responded.
+const accounts = useAccounts()
+const { t } = useI18n()
+
+const error = ref<string | null>(null)
+async function load(): Promise<void> {
+  error.value = null
+  try {
+    await accounts.load()
+  } catch (failure) {
+    error.value = messageOf(failure)
+  }
+}
+onMounted(load)
+
+function signedInText(service: ServiceInfo): string {
+  const count = accounts.all.filter((account) => account.service === service.service).length
+  return t('accounts.signedInCount', { count })
+}
+
+const { signingIn, signIn } = useSignIn()
+
+const leaving = ref<AccountInfo | null>(null)
+const leaveOpen = ref(false)
+function askSignOut(account: AccountInfo): void {
+  leaving.value = account
+  leaveOpen.value = true
+}
+</script>
+
+<template>
+  <div class="page">
+    <PageHeader :title="t('nav.accounts')" />
+
+    <ItemList :label="t('accounts.signedIn')" titled :loaded="accounts.loaded" :count="accounts.all.length" :error="error" data-testid="accounts" @retry="load">
+      <ItemRow
+        v-for="account in accounts.all"
+        :key="`${account.service}/${account.id}`"
+        icon="i-lucide-user-round"
+        :title="account.name"
+        :data-account="`${account.service}/${account.id}`"
+      >
+        <template #badges>
+          <UBadge color="neutral" variant="soft" class="rounded-full">{{ accounts.titleOf(account.service) }}</UBadge>
+        </template>
+        <span v-if="account.id !== account.name">{{ account.id }}</span>
+        <template #actions>
+          <AppButton kind="secondary" icon="i-lucide-log-out" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :aria-label="t('accounts.signOutOf', { name: account.name })" @click="askSignOut(account)">{{ t('accounts.signOut') }}</AppButton>
+        </template>
+      </ItemRow>
+      <template #empty>
+        <UEmpty
+          icon="i-lucide-user-round"
+          :title="t('accounts.empty.title')"
+          :description="t('accounts.empty.description')"
+          variant="naked"
+          class="py-10"
+        />
+      </template>
+    </ItemList>
+    <ItemList :label="t('accounts.signInToService')" titled :loaded="accounts.loaded" :count="accounts.services.length" data-testid="services">
+      <ItemRow v-for="service in accounts.services" :key="service.service" icon="i-lucide-key-round" :title="accounts.titleOf(service.service)" :data-service="service.service">
+        <span>{{ signedInText(service) }}</span>
+        <template #actions>
+          <AppButton icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn.has(service.service)" :aria-label="t('accounts.signInTo', { service: accounts.titleOf(service.service) })" @click="signIn(service.service)">{{ t('accounts.signIn') }}</AppButton>
+        </template>
+      </ItemRow>
+      <template #empty>
+        <UEmpty
+          icon="i-lucide-key-round"
+          :title="t('accounts.noServices.title')"
+          :description="t('accounts.noServices.description')"
+          :actions="[{ label: t('accounts.noServices.plugins'), icon: 'i-lucide-puzzle', color: 'neutral', variant: 'outline', to: '/settings/plugins' }]"
+          variant="naked"
+          class="py-10"
+        />
+      </template>
+    </ItemList>
+
+    <ConfirmDialog
+      v-model:open="leaveOpen"
+      :title="t('accounts.signOutTitle', { name: leaving?.name })"
+      :description="t('accounts.signOutDescription')"
+      :action="t('accounts.signOut')"
+      danger
+      :run="() => accounts.signOut(leaving!)"
+    />
+  </div>
+</template>

@@ -15,7 +15,6 @@ const settings: NaqelSettings = {
     { name: 'feed', address: '/app/feed', enabled: true, builtIn: false },
     { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false, builtIn: false },
   ],
-  design: 'kufic',
   scheme: 'System',
   language: null,
 }

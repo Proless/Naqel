@@ -24,7 +24,6 @@ import { pluginMessages, translatePluginMessage } from '../../i18n/plugins'
 // what's typed and chosen once the fields are right, and one with a web page opens it. Enter in a field presses its
 // first primary button. It opens by itself for the oldest one waiting, on any page; Later puts that one aside until
 // it's opened again, through the prompts store's show.
-// Parts: part-prompt
 const prompts = usePrompts()
 const transfers = useTransfers()
 const toast = useToast()
@@ -120,7 +119,7 @@ function enter(event: KeyboardEvent): void {
 <template>
   <AppDialog size="md" v-model:open="open" :title="title" :description="job ? t('prompts.for', { name: jobName(job) }) : undefined">
     <template #body>
-      <form v-if="request" class="prompt part-prompt" novalidate @submit.prevent @keydown.enter="enter">
+      <form v-if="request" class="prompt" novalidate @submit.prevent @keydown.enter="enter">
         <div v-if="view?.title || image || facts" class="prompt__about">
           <img v-if="image" :src="image" :alt="view?.title ? '' : t('prompts.image')" class="prompt__image" :class="{ 'prompt__image--beside': view?.title }" />
           <div v-if="view?.title || facts" class="prompt__what">

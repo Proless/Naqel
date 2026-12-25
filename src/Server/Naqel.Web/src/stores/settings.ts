@@ -20,7 +20,7 @@ export const useSettings = defineStore('settings', () => {
 
   return {
     current,
-    /** The design, scheme and language the UI shows itself in: the settings', or before them the server's word */
+    /** The scheme and language the UI shows itself in: the settings', or before them the server's word */
     ui: computed<UiSettings | null>(() => current.value ?? before.value),
     /** Takes what the server says the UI shows itself in, before the settings are known */
     takeUi(ui: UiSettings): void {

@@ -19,7 +19,7 @@ useEndedNotices()
        buttons are at the bottom; tooltips after 400 ms -->
   <UApp :toaster="{ position: dialogOpen ? 'top-center' : dir === 'rtl' ? 'bottom-left' : 'bottom-right', max: 3 }" :tooltip="{ delayDuration: 400 }" :locale="ui">
     <!-- Nothing until the first route is known, so the layout doesn't flash before signing in -->
-    <template v-if="!route.name" />
+    <template v-if="route.matched.length === 0" />
     <RouterView v-else-if="route.meta.bare" />
     <AppShell v-else>
       <RouterView />

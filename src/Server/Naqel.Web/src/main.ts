@@ -1,5 +1,4 @@
 import './styles/main.css'
-import './designs'
 import { _api as iconify } from '@iconify/vue'
 import ui from '@nuxt/ui/vue-plugin'
 import { createPinia } from 'pinia'

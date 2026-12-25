@@ -286,7 +286,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   const magnet = 'magnet:?xt=urn:btih:abc'
   const album = 'magnet:?xt=urn:btih:def&dn=album'
   const file = 'https://example.test/file.iso'
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /downloads/ }).click()
@@ -382,7 +382,7 @@ test('a playlist becomes one transfer, or one for each of its videos, which go i
   })
   const link = 'https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL1'
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByLabel('Links').fill(link)
   const card = dialog.locator(`[data-link="${link}"]`)
@@ -428,7 +428,7 @@ test('the resolver chosen in its segment looks at every link again, and is the o
   })
   const link = 'https://example.test/talk.html'
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /downloads/ }).click()
@@ -476,7 +476,7 @@ test('a link that may be a web page can be looked at for videos, and is the page
   const plain = 'https://plain.example.test/about.html'
   const file = 'https://example.test/file.iso'
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /downloads/ }).click()
@@ -525,7 +525,7 @@ test('a link alone can go to another resolver than the others, and a torrent to 
   const other = 'magnet:?xt=urn:btih:abc&dn=signed-out'
   const file = 'https://example.test/file.iso'
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /downloads/ }).click()
@@ -583,7 +583,7 @@ test('a transfer says which resolver it has, and one that failed starts over wit
 })
 
 test("what an engine says about itself is on its plugin's row, and Direct, Naqel's own, says nothing", async ({ page }) => {
-  await page.goto('/plugins')
+  await page.goto('/settings/plugins')
   const bittorrent = page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]')
   await expect(bittorrent.getByTestId('plugin-status')).toHaveText('Port 6881 · DHT nodes 212')
   await expect(page.getByTestId('plugin-status')).toHaveCount(1)
@@ -608,14 +608,14 @@ test.describe('in German', () => {
     await expect(page.getByTestId('details')).toContainText('Untertitel')
     await page.keyboard.press('Escape')
 
-    await page.goto('/plugins')
+    await page.goto('/settings/plugins')
     const bittorrent = page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.BitTorrent"]')
     await expect(bittorrent.getByTestId('plugin-status')).toHaveText('Port 6881 · DHT-Knoten 212')
     await expect(bittorrent).toContainText('Lädt Magnet-Links und Torrent-Dateien über BitTorrent herunter')
     await bittorrent.getByRole('link', { name: 'Einstellungen' }).click()
     const panel = page.getByTestId('plugin-settings')
     await expect(panel.getByText('Seeding-Verhältnis')).toBeVisible()
-    await expect(panel).toContainText('Lädt Magnet-Links und Torrent-Dateien')
+    await expect(page.locator('.page-header')).toContainText('Lädt Magnet-Links und Torrent-Dateien')
     await expect(panel.getByText('Lokale Peer-Erkennung')).toBeVisible()
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugin-settings-german.png` })

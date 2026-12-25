@@ -65,7 +65,7 @@ async function install(found: PluginPackage): Promise<void> {
       <ListGroup v-for="group in groups" :key="group.category" :title="group.title" :data-category="group.category">
         <ItemRow v-for="found in group.plugins" :key="`${found.source}/${found.id}`" icon="i-lucide-package" :title="found.title" :data-package="found.id">
           <template #badges>
-            <span class="tabular version">{{ found.version }}</span>
+            <span class="version">{{ found.version }}</span>
             <UBadge v-if="!found.compatible" color="neutral" variant="soft" class="rounded-full">{{ t('plugins.found.notForThisVersion') }}</UBadge>
           </template>
           <span v-if="found.description">{{ found.description }}</span>

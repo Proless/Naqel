@@ -14,7 +14,7 @@ import RemoveDialog from '../components/transfers/RemoveDialog.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import { arrange, canPause, canResume, type JobSort } from '../lib/actions'
 import { copyText } from '../lib/clipboard'
-import { bytes } from '../lib/format'
+import { bytes, rate } from '../lib/format'
 import { directions, goes, jobFilters, matches, needsSignIn, totalSize, type Direction, type JobFilter, type TransferFilter } from '../lib/jobs'
 import { messageOf } from '../lib/errors'
 import { useSignIn } from '../composables/useSignIn'
@@ -200,98 +200,106 @@ function respond(job: JobInfo): void {
 </script>
 
 <template>
-  <PageHeader :title="t('nav.transfers')" :subtitle="subtitle">
-    <AppButton icon="i-lucide-plus" size="lg" @click="add()">{{ t('transfers.new') }} <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></AppButton>
-  </PageHeader>
-  <AddBar @add="add" />
-  <div class="filters" role="group" :aria-label="t('transfers.show')">
-    <UTabs
-      :model-value="filter.state"
-      :items="stateTabs"
-      :content="false"
-      :size="narrow ? 'sm' : 'md'"
-      variant="link"
-      :ui="{ list: 'border-b-0', trigger: 'px-2 sm:px-3', label: 'font-medium' }"
-      :aria-label="t('transfers.byState')"
-      class="filters__states"
-      data-testid="states"
-      @update:model-value="(state: string | number) => setFilter({ state: state as JobFilter })"
-    />
-    <div class="filters__more">
+  <div class="page">
+    <PageHeader :title="t('nav.transfers')" :subtitle="subtitle">
+      <span v-if="transfers.activity.running > 0" class="activity" data-testid="activity">
+        <strong>{{ transfers.activity.running }}</strong> {{ t('header.running', { count: transfers.activity.running }) }}<template v-if="transfers.activity.bytesPerSecond > 0"> · <bdi>{{ rate(transfers.activity.bytesPerSecond) }}</bdi></template>
+      </span>
+      <AppButton icon="i-lucide-plus" data-testid="new-transfer" @click="add()">{{ t('transfers.new') }} <UKbd value="N" class="ms-1 hidden sm:inline-flex" /></AppButton>
+    </PageHeader>
+    <AddBar @add="add" />
+    <div class="filters" role="group" :aria-label="t('transfers.show')">
       <UTabs
-        :model-value="filter.direction ?? 'any'"
-        :items="directionItems"
+        :model-value="filter.state"
+        :items="stateTabs"
         :content="false"
-        size="sm"
-        variant="pill"
-        :ui="{ trigger: 'px-2.5', label: narrow ? 'sr-only' : undefined }"
-        :aria-label="t('transfers.direction')"
-        class="filters__types"
-        data-testid="direction"
-        @update:model-value="(way: string | number) => setFilter({ direction: way === 'any' ? null : (way as Direction) })"
+        :size="narrow ? 'sm' : 'md'"
+        variant="link"
+        :ui="{ list: 'border-b-0', trigger: 'shrink-0 px-2 sm:px-3', label: 'font-medium' }"
+        :aria-label="t('transfers.byState')"
+        class="filters__states"
+        data-testid="states"
+        @update:model-value="(state: string | number) => setFilter({ state: state as JobFilter })"
       />
-      <USelect
-        :model-value="filter.location ?? 'any'"
-        :items="locationItems"
-        :aria-label="t('transfers.location')"
-        class="w-44"
-        data-testid="location"
-        @update:model-value="(name) => setFilter({ location: name === 'any' ? null : String(name) })"
-      />
+      <div class="filters__more">
+        <UTabs
+          :model-value="filter.direction ?? 'any'"
+          :items="directionItems"
+          :content="false"
+          size="sm"
+          variant="pill"
+          :ui="{ trigger: 'px-2.5', label: narrow ? 'sr-only' : undefined }"
+          :aria-label="t('transfers.direction')"
+          class="filters__types"
+          data-testid="direction"
+          @update:model-value="(way: string | number) => setFilter({ direction: way === 'any' ? null : (way as Direction) })"
+        />
+        <USelect
+          :model-value="filter.location ?? 'any'"
+          :items="locationItems"
+          :aria-label="t('transfers.location')"
+          class="w-44"
+          data-testid="location"
+          @update:model-value="(name) => setFilter({ location: name === 'any' ? null : String(name) })"
+        />
+      </div>
     </div>
-  </div>
-  <TransferList
-    :jobs="jobs"
-    :loaded="transfers.loaded"
-    :of="transfers.counts.all"
-    :destination="server.defaultDestination"
-    :selected="selected"
-    :compact="density === 'compact'"
-    @select="(id, value) => (value ? selected.add(id) : selected.delete(id))"
-    @open="openDetails"
-    @pause="(job) => pause([job])"
-    @resume="(job) => resume([job])"
-    @respond="respond"
-    @sign-in="signInFor"
-    @copy="copy"
-    @remove="(job, deleteData) => askRemove([job], deleteData)"
-  >
-    <template #toolbar>
-      <TransferToolbar
-        v-if="transfers.loaded && listed.length > 0"
-        v-model:search="search"
-        v-model:sort="sort"
-        v-model:density="density"
-        :shown="jobs.length"
-        :selected="chosen.length"
-        :can-pause="chosen.filter((job) => canPause(job.state)).length"
-        :can-resume="chosen.filter((job) => canResume(job.state)).length"
-        :failed="chosen.filter((job) => job.state === 'Failed').length"
-        @select-all="(value) => (value ? jobs.forEach((job) => selected.add(job.id)) : selected.clear())"
-        @pause="pause(chosen)"
-        @resume="resume(chosen)"
-        @remove="askRemove(chosen)"
-        @clear="selected.clear()"
+    <TransferList
+      :jobs="jobs"
+      :loaded="transfers.loaded"
+      :of="transfers.counts.all"
+      :destination="server.defaultDestination"
+      :selected="selected"
+      :compact="density === 'compact'"
+      @select="(id, value) => (value ? selected.add(id) : selected.delete(id))"
+      @open="openDetails"
+      @pause="(job) => pause([job])"
+      @resume="(job) => resume([job])"
+      @respond="respond"
+      @sign-in="signInFor"
+      @copy="copy"
+      @remove="(job, deleteData) => askRemove([job], deleteData)"
+    >
+      <template #toolbar>
+        <TransferToolbar
+          v-if="transfers.loaded && listed.length > 0"
+          v-model:search="search"
+          v-model:sort="sort"
+          v-model:density="density"
+          :shown="jobs.length"
+          :selected="chosen.length"
+          :can-pause="chosen.filter((job) => canPause(job.state)).length"
+          :can-resume="chosen.filter((job) => canResume(job.state)).length"
+          :failed="chosen.filter((job) => job.state === 'Failed').length"
+          @select-all="(value) => (value ? jobs.forEach((job) => selected.add(job.id)) : selected.clear())"
+          @pause="pause(chosen)"
+          @resume="resume(chosen)"
+          @remove="askRemove(chosen)"
+          @clear="selected.clear()"
+        />
+      </template>
+      <UEmpty v-if="jobs.length === 0 && search" icon="i-lucide-search-x" :title="t('transfers.empty.search.title')" :description="t('transfers.empty.search.description', { search })" variant="naked" class="py-12" />
+      <UEmpty
+        v-else-if="jobs.length === 0 && narrowed"
+        icon="i-lucide-filter-x"
+        :title="t('transfers.empty.narrowed.title')"
+        :actions="[{ label: t('transfers.empty.narrowed.action'), color: 'neutral', variant: 'outline', onClick: () => setFilter({ direction: null, location: null }) }]"
+        variant="naked"
+        class="py-12"
       />
-    </template>
-    <UEmpty v-if="jobs.length === 0 && search" icon="i-lucide-search-x" :title="t('transfers.empty.search.title')" :description="t('transfers.empty.search.description', { search })" variant="naked" class="py-12" />
-    <UEmpty
-      v-else-if="jobs.length === 0 && narrowed"
-      icon="i-lucide-filter-x"
-      :title="t('transfers.empty.narrowed.title')"
-      :actions="[{ label: t('transfers.empty.narrowed.action'), color: 'neutral', variant: 'outline', onClick: () => setFilter({ direction: null, location: null }) }]"
-      variant="naked"
-      class="py-12"
-    />
-    <UEmpty v-else-if="jobs.length === 0" v-bind="empty" variant="naked" size="lg" class="py-12" />
-  </TransferList>
+      <UEmpty v-else-if="jobs.length === 0" v-bind="empty" variant="naked" size="lg" class="py-12" />
+    </TransferList>
 
-  <NewTransferDialog v-model:open="adding" :links="pasted" />
-  <RemoveDialog v-model:open="removeOpen" :jobs="removing" :key="removeDeleting ? 'delete' : 'keep'" :delete-data="removeDeleting" @remove="remove" />
-  <TransferDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" @sign-in="details && signInFor(details)" @show="(id) => (detailsId = id)" />
+    <NewTransferDialog v-model:open="adding" :links="pasted" />
+    <RemoveDialog v-model:open="removeOpen" :jobs="removing" :key="removeDeleting ? 'delete' : 'keep'" :delete-data="removeDeleting" @remove="remove" />
+    <TransferDetails v-model:open="detailsOpen" :job="details" @remove="details && askRemove([details])" @sign-in="details && signInFor(details)" @show="(id) => (detailsId = id)" />
+  </div>
 </template>
 
 <style scoped>
+.activity {
+  color: var(--color-text-muted);
+}
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -300,10 +308,21 @@ function respond(job: JobInfo): void {
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
+.filters__states {
+  max-width: 100%;
+  /* The line under the state chosen hangs below */
+  padding-bottom: var(--space-px);
+  overflow-x: auto;
+}
 .filters__more {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+@media (max-width: 639px) {
+  .activity {
+    display: none;
+  }
 }
 </style>

@@ -44,7 +44,7 @@ test('the order of the resolvers is changed in the settings, and says who gets a
 test("a torrent file of this device is kept with the server, and any other isn't", async ({ page, request }) => {
   const torrent = Buffer.concat([Buffer.from('d4:infod6:lengthi5e4:name9:notes.txt12:piece lengthi16384e6:pieces20:'), Buffer.alloc(20, 7), Buffer.from('ee')])
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /e2e-out/ }).click()

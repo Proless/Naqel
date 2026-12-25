@@ -7,12 +7,13 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Naqel/Themes/Colors.axaml" />
                 <ResourceInclude Source="avares://Naqel/Themes/NaqelWindow.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 
-    <!-- Semi's theme gives the window's own colours, in light and dark -->
+    <!-- Semi's theme draws the controls, in Naqel's colours (Themes/Colors.axaml) -->
     <Application.Styles>
         <semi:SemiTheme Locale="en-US" />
     </Application.Styles>

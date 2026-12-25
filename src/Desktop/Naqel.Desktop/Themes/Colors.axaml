@@ -1,0 +1,86 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The web UI's colours (src/Server/Naqel.Web/src/styles/tokens.css) in place of Semi's, for the title bar, the
+         servers' panel and what shows while Naqel starts, so the window and the page in it are one, light and dark -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <!-- The page, and what is raised on it, such as a menu -->
+            <SolidColorBrush x:Key="SemiColorBackground0" Color="#EDF1F0" />
+            <SolidColorBrush x:Key="SemiColorBackground1" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SemiColorBackground2" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SemiColorBackground3" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SemiColorBackground4" Color="#FFFFFF" />
+            <!-- Text, and quieter text -->
+            <SolidColorBrush x:Key="SemiColorText0" Color="#13201E" />
+            <SolidColorBrush x:Key="SemiColorText1" Color="#4B5A57" />
+            <SolidColorBrush x:Key="SemiColorText2" Color="#5F6E6A" />
+            <!-- Behind a button, on hover and pressed -->
+            <SolidColorBrush x:Key="SemiColorFill0" Color="#1413201E" />
+            <SolidColorBrush x:Key="SemiColorFill1" Color="#2113201E" />
+            <SolidColorBrush x:Key="SemiColorFill2" Color="#2E13201E" />
+            <!-- Lines, and the one around what is typed in -->
+            <SolidColorBrush x:Key="SemiColorBorder" Color="#C9D3D0" />
+            <SolidColorBrush x:Key="SemiColorFocusBorder" Color="#155F57" />
+            <!-- The accent, and text for what failed -->
+            <SolidColorBrush x:Key="SemiColorPrimary" Color="#155F57" />
+            <SolidColorBrush x:Key="SemiColorPrimaryPointerover" Color="#104C45" />
+            <SolidColorBrush x:Key="SemiColorPrimaryActive" Color="#104C45" />
+            <SolidColorBrush x:Key="SemiColorDanger" Color="#A5410F" />
+            <!-- The theme's own names for a field, a button and a filled one -->
+            <SolidColorBrush x:Key="TextBoxDefaultBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextBoxDefaultBorderBrush" Color="#7E8E89" />
+            <SolidColorBrush x:Key="TextBoxPointeroverBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextBoxPointeroverBorderBrush" Color="#7E8E89" />
+            <SolidColorBrush x:Key="TextBoxFocusBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextBoxFocusBorderBrush" Color="#155F57" />
+            <SolidColorBrush x:Key="ButtonDefaultPrimaryForeground" Color="#0F645B" />
+            <SolidColorBrush x:Key="ButtonDefaultBackground" Color="#1413201E" />
+            <SolidColorBrush x:Key="ButtonDefaultPointeroverBackground" Color="#2113201E" />
+            <SolidColorBrush x:Key="ButtonDefaultPressedBackground" Color="#2E13201E" />
+            <SolidColorBrush x:Key="ButtonSolidForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPressedForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryBackground" Color="#155F57" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPointeroverBackground" Color="#104C45" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPressedBackground" Color="#104C45" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryBorderBrush" Color="#155F57" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPointeroverBorderBrush" Color="#104C45" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPressedBorderBrush" Color="#104C45" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="SemiColorBackground0" Color="#0F1414" />
+            <SolidColorBrush x:Key="SemiColorBackground1" Color="#1A2120" />
+            <SolidColorBrush x:Key="SemiColorBackground2" Color="#1A2120" />
+            <SolidColorBrush x:Key="SemiColorBackground3" Color="#232B2A" />
+            <SolidColorBrush x:Key="SemiColorBackground4" Color="#2A3433" />
+            <SolidColorBrush x:Key="SemiColorText0" Color="#E8EEEC" />
+            <SolidColorBrush x:Key="SemiColorText1" Color="#AAB7B4" />
+            <SolidColorBrush x:Key="SemiColorText2" Color="#93A19D" />
+            <SolidColorBrush x:Key="SemiColorFill0" Color="#1FE8EEEC" />
+            <SolidColorBrush x:Key="SemiColorFill1" Color="#2EE8EEEC" />
+            <SolidColorBrush x:Key="SemiColorFill2" Color="#3DE8EEEC" />
+            <SolidColorBrush x:Key="SemiColorBorder" Color="#354140" />
+            <SolidColorBrush x:Key="SemiColorFocusBorder" Color="#46B5A6" />
+            <SolidColorBrush x:Key="SemiColorPrimary" Color="#46B5A6" />
+            <SolidColorBrush x:Key="SemiColorPrimaryPointerover" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="SemiColorPrimaryActive" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="SemiColorDanger" Color="#F0A585" />
+            <SolidColorBrush x:Key="TextBoxDefaultBackground" Color="#1A2120" />
+            <SolidColorBrush x:Key="TextBoxDefaultBorderBrush" Color="#70807C" />
+            <SolidColorBrush x:Key="TextBoxPointeroverBackground" Color="#1A2120" />
+            <SolidColorBrush x:Key="TextBoxPointeroverBorderBrush" Color="#70807C" />
+            <SolidColorBrush x:Key="TextBoxFocusBackground" Color="#1A2120" />
+            <SolidColorBrush x:Key="TextBoxFocusBorderBrush" Color="#46B5A6" />
+            <SolidColorBrush x:Key="ButtonDefaultPrimaryForeground" Color="#74D0C4" />
+            <SolidColorBrush x:Key="ButtonDefaultBackground" Color="#1FE8EEEC" />
+            <SolidColorBrush x:Key="ButtonDefaultPointeroverBackground" Color="#2EE8EEEC" />
+            <SolidColorBrush x:Key="ButtonDefaultPressedBackground" Color="#3DE8EEEC" />
+            <SolidColorBrush x:Key="ButtonSolidForeground" Color="#06201C" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPressedForeground" Color="#06201C" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryBackground" Color="#46B5A6" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPointeroverBackground" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPressedBackground" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryBorderBrush" Color="#46B5A6" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPointeroverBorderBrush" Color="#5FC6B8" />
+            <SolidColorBrush x:Key="ButtonSolidPrimaryPressedBorderBrush" Color="#5FC6B8" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

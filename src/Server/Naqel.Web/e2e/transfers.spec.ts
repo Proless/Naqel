@@ -3,7 +3,7 @@ import { screenshots, servers, setAppearance, settled } from './servers'
 
 test.use({ baseURL: servers.open })
 
-const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Sections' })
+const sections = (page: Page) => page.getByRole('navigation', { name: 'Sections' })
 
 test('downloads show, change and go as they happen, with a toast when one finishes', async ({ page, request }) => {
   await page.goto('/')
@@ -81,19 +81,18 @@ test("light or dark follows the system until it's switched, which every browser 
   }
 })
 
-test('on a phone the side bar is a drawer', async ({ page }) => {
+test('on a phone the sections are a bar at the bottom', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 760 })
-  await page.goto('/settings')
+  await page.goto('/locations')
 
-  await expect(sidebar(page)).toHaveCount(0)
+  const bar = sections(page)
+  await expect(bar.getByRole('link')).toHaveText(['Transfers', 'Search videos', 'Locations', 'Settings'])
+  await expect(bar.getByRole('link', { name: 'Locations' })).toHaveAttribute('aria-current', 'page')
+  const box = (await bar.boundingBox())!
+  expect(Math.round(box.y + box.height)).toBe(760)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/phone.png` })
-  await page.getByRole('button', { name: 'Open sidebar' }).click()
-  await expect(sidebar(page)).toBeVisible()
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/phone-drawer.png` })
-  await sidebar(page).getByRole('link', { name: /Transfers/ }).click()
-  await expect(sidebar(page)).toHaveCount(0)
+  await bar.getByRole('link', { name: 'Transfers' }).click()
   await page.getByTestId('states').getByRole('tab', { name: /Failed/ }).click()
 
   await expect(page).toHaveURL(/\/transfers\?state=failed$/)

@@ -11,7 +11,7 @@ import LocationDialog from '../components/locations/LocationDialog.vue'
 import { copyText } from '../lib/clipboard'
 import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
-import { describeSettings, spaceText, type LocationInfo, type LocationSpace } from '../lib/locations'
+import { describeSettings, iconOf, spaceText, type LocationInfo, type LocationSpace } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
@@ -116,14 +116,14 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
 <template>
   <div class="page">
     <PageHeader :title="t('nav.locations')" :subtitle="subtitle">
-      <AppButton icon="i-lucide-plus" size="lg" :disabled="!locations.loaded" @click="adding = true">{{ t('locations.new') }}</AppButton>
+      <AppButton icon="i-lucide-plus" :disabled="!locations.loaded" @click="adding = true">{{ t('locations.new') }}</AppButton>
     </PageHeader>
 
     <ItemList :label="t('nav.locations')" :loaded="locations.loaded" :count="locations.all.length" :error="error" data-testid="locations" @retry="load">
       <ItemRow
         v-for="location in locations.all"
         :key="location.name"
-        :icon="location.kind === 'folder' ? 'i-lucide-folder' : 'i-lucide-hard-drive'"
+        :icon="iconOf(location)"
         :title="location.name"
         :muted="!location.available"
         :data-location="location.name"
@@ -132,15 +132,15 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           <UBadge v-if="isDefault(location)" color="primary" variant="soft" class="rounded-full">{{ t('locations.default') }}</UBadge>
           <UBadge v-if="!location.available" color="warning" variant="soft" icon="i-lucide-triangle-alert" class="rounded-full">{{ t('locations.unavailable') }}</UBadge>
         </template>
-        <span class="numeric">{{ location.uri }}</span>
+        <span>{{ location.uri }}</span>
         <span v-for="setting in describeSettings(location, locations.kinds)" :key="setting.title">
           {{ kindTitle(location.kind) === setting.title ? setting.title : t('locations.setting', { kind: kindTitle(location.kind), setting: setting.title }) }}:
-          <span class="numeric">{{ setting.value }}</span>
+          <span>{{ setting.value }}</span>
         </span>
-        <span v-if="location.available && spaceText(spaces[location.name])" class="numeric" data-testid="location-space">{{ spaceText(spaces[location.name]) }}</span>
+        <span v-if="location.available && spaceText(spaces[location.name])" data-testid="location-space">{{ spaceText(spaces[location.name]) }}</span>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
         <template #actions>
-          <AppButton v-if="location.available" kind="secondary" icon="i-lucide-folder-open" :to="`/locations/${location.name}`" :aria-label="t('files.openOne', { name: location.name })">{{ t('files.open') }}</AppButton>
+          <AppButton v-if="location.available" kind="secondary" icon="i-lucide-folder-open" :to="{ name: 'location-files', params: { name: location.name } }" :aria-label="t('files.openOne', { name: location.name })">{{ t('files.open') }}</AppButton>
           <UDropdownMenu :items="menu(location)" :content="{ align: 'end' }">
             <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('locations.more', { name: location.name })" />
           </UDropdownMenu>
@@ -153,7 +153,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           :description="t('locations.empty.description')"
           :actions="[{ label: t('locations.new'), icon: 'i-lucide-plus', onClick: () => (adding = true) }]"
           variant="naked"
-          size="lg"
+         
           class="py-12"
         />
       </template>
@@ -173,9 +173,6 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
 </template>
 
 <style scoped>
-.page {
-  max-width: var(--content-max-width);
-}
 .problem {
   color: var(--color-warning);
 }

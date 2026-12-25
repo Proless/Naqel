@@ -1,38 +1,37 @@
 import { expect, test, type Page } from '@playwright/test'
 import { screenshots, servers, settled } from './servers'
 
-// 9d: the sections in groups, and what's missing made where it's needed
+// The sections and the settings' pages, and what's missing made where it's needed
 test.use({ baseURL: servers.open })
 
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Sections' })
 
-test('the side bar groups the sections, with the settings and About at its foot, and stays as it is', async ({ page }) => {
+test('the side bar has the transfers and the plugins\' pages, the locations, and the settings at its foot, which have the rest', async ({ page }) => {
   await page.goto('/transfers')
   const sections = sidebar(page)
-  await expect(sections.getByText('Main', { exact: true })).toBeVisible()
-  await expect(sections.getByText('Management', { exact: true })).toBeVisible()
-  // The plugins' pages under Main, after the transfers
-  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', 'Plugins', 'Accounts', 'Access'])
-  await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link')).toHaveText(['Settings', 'About'])
-  // It doesn't fold to its icons
-  await expect(page.getByRole('button', { name: /Collapse|Expand/ })).toHaveCount(0)
-  expect(Math.round((await page.locator('[id$="-sidebar-sections"]').boundingBox())!.width)).toBe(224)
+  // The plugins' pages after the transfers, and each location, leading to its files, under Locations
+  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', 'downloads', 'Settings'])
+  await expect(sections.getByRole('button', { name: 'New location' })).toBeEnabled()
 
-  for (const [name, path, title, shows] of [
-    ['Search videos', '/pages/Naqel.Plugin.YtDlp/search', 'Search videos', 'plugin-page'],
-    ['Locations', '/locations', 'Locations', 'locations'],
-    ['Plugins', '/plugins', 'Plugins', 'plugins'],
-    ['Accounts', '/accounts', 'Accounts', 'services'],
-    ['Access', '/access', 'Access', 'keys'],
-    ['Settings', '/settings/transfers', 'Settings', 'transfers'],
-    ['About', '/about', 'About', 'naqel'],
+  const settings = page.getByRole('navigation', { name: 'Settings' })
+  for (const [from, name, path, title, tab, shows] of [
+    [sections, 'Search videos', '/pages/Naqel.Plugin.YtDlp/search', 'Search videos', 'Search videos', 'plugin-page'],
+    [sections, 'Locations', '/locations', 'Locations', 'Locations', 'locations'],
+    [sections, 'downloads', '/locations/downloads', 'downloads', 'downloads – Locations', 'files'],
+    [sections, 'Settings', '/settings/transfers', 'Transfers', 'Transfers – Settings', 'transfers'],
+    [settings, 'Plugins', '/settings/plugins', 'Plugins', 'Plugins – Settings', 'plugins'],
+    [settings, 'Accounts', '/settings/accounts', 'Accounts', 'Accounts – Settings', 'services'],
+    [settings, 'Access', '/settings/access', 'Access', 'Access – Settings', 'keys'],
+    [settings, 'About', '/settings/about', 'About', 'About – Settings', 'naqel'],
   ] as const) {
-    await page.getByRole('link', { name, exact: true }).click()
+    await from.getByRole('link', { name, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`${path}$`))
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
     await expect(page.getByTestId(shows)).toBeVisible()
-    await expect(page).toHaveTitle(`${title} – Naqel`)
-    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(page).toHaveTitle(`${tab} – Naqel`)
+    // Only it is current, but in the settings, which stay current in the side bar on each of their pages
+    await expect(sections.locator('[aria-current="page"]')).toHaveText([from === settings ? 'Settings' : name])
+    if (from === settings) await expect(settings.locator('[aria-current="page"]')).toHaveText([name])
   }
   await settled(page)
   await page.screenshot({ path: `${screenshots}/sidebar.png`, fullPage: true })
@@ -40,7 +39,7 @@ test('the side bar groups the sections, with the settings and About at its foot,
 
 test('About says which Naqel it is, links to the project, and lists the libraries with their licences', async ({ page, request }) => {
   const info = (await (await request.get('/api/info')).json()) as { version: string }
-  await page.goto('/about')
+  await page.goto('/settings/about')
   const naqel = page.getByTestId('naqel')
   await expect(naqel).toContainText(info.version)
   await expect(naqel).toContainText('Server')
@@ -64,7 +63,7 @@ test.describe('on a server whose locations change', () => {
   test("a location is made where one's chosen, in New and for the default location", async ({ page, request }) => {
     for (const name of ['e2e-made', 'e2e-default']) await request.delete(`/api/v1/locations/${name}`)
     await page.goto('/transfers')
-    await page.getByRole('button', { name: /^New\b/ }).click()
+    await page.getByTestId('new-transfer').click()
     const dialog = page.getByRole('dialog', { name: 'New transfer' })
     await dialog.getByRole('combobox', { name: 'Save to' }).click()
     await page.getByRole('option', { name: 'New location…' }).click()

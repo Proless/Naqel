@@ -1,55 +1,146 @@
 /*
- * The tokens every design shares: the type scale, spacing, layers, layout and sizes. A design's own values (colours,
- * fonts, radius, shadows, ornaments and motion) are in src/designs/<id>/tokens.css, for the tokens the design contract
- * names; the class dark on <html> switches to dark (see composables/useTheme.ts). Nuxt UI's theme is set
- * from them at the end, so its components follow them too; our own styles use var(--…) only.
+ * Every value the UI is drawn with: colours in light and dark, fonts, sizes, spacing and motion. The class dark on
+ * <html> switches to dark (composables/useAppearance.ts). Nuxt UI's theme is set from them at the end, so its
+ * components follow them too; components use var(--…) only. tokens.test.ts checks that both schemes are whole, that
+ * text is legible on what it lies on, and that each token is used.
  */
 :root {
+  color-scheme: light;
+
+  /* Surfaces: the page, the side bar, the sheets on the page, a sheet's heading strip, and what's muted (hover, a track) */
+  --color-surface-page: #edf1f0;
+  --color-surface-side: #e1e8e6;
+  --color-surface-raised: #ffffff;
+  --color-surface-strip: #f0f4f3;
+  --color-surface-muted: #e6ecea;
+  --color-border: #c9d3d0; /* a sheet's edge */
+  --color-border-strong: #aebbb7; /* a button's */
+  --color-border-field: #7e8e89; /* where something is typed or chosen */
+  --color-divider: #dfe6e3; /* between rows */
+  --color-text: #13201e;
+  --color-text-muted: #4b5a57;
+  --color-text-subtle: #5f6e6a;
+
+  /* The one accent: as a fill, on hover, as text, soft behind what's selected, and text on it; and what's moving */
+  --color-accent: #155f57;
+  --color-accent-hover: #104c45;
+  --color-accent-strong: #0f645b;
+  --color-accent-soft: #cbe8e3;
+  --color-on-accent: #ffffff;
+  --color-moving: #158578;
+
+  /* Status, only for status, always with a word or an icon */
+  --color-success: #0f645b;
+  --color-warning: #7a5200;
+  --color-warning-icon: #b87a0b;
+  --color-warning-soft: #fbf0d9;
+  --color-danger: #a5410f;
+  --color-info: #414b84;
+
+  --color-inverted: #13201e; /* behind a tooltip, whose text is --color-on-accent */
+  --color-overlay: rgba(19, 32, 30, 0.42);
+
+  --shadow-sm: 0 1px 2px rgba(19, 32, 30, 0.1);
+  --shadow-md: 0 1px 3px rgba(19, 32, 30, 0.1);
+  --shadow-lg: 0 18px 44px -14px rgba(19, 32, 30, 0.35);
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --color-surface-page: #0f1414;
+  --color-surface-side: #0a0e0e;
+  --color-surface-raised: #1a2120;
+  --color-surface-strip: #232b2a;
+  --color-surface-muted: #2a3433;
+  --color-border: #354140;
+  --color-border-strong: #4a5856;
+  --color-border-field: #70807c;
+  --color-divider: #2a3433;
+  --color-text: #e8eeec;
+  --color-text-muted: #aab7b4;
+  --color-text-subtle: #93a19d;
+
+  --color-accent: #46b5a6;
+  --color-accent-hover: #5fc6b8;
+  --color-accent-strong: #74d0c4;
+  --color-accent-soft: #1d3a36;
+  --color-on-accent: #06201c;
+  --color-moving: #3db3a3;
+
+  --color-success: #74d0c4;
+  --color-warning: #e6bd66;
+  --color-warning-icon: #e6bd66;
+  --color-warning-soft: #302917;
+  --color-danger: #f0a585;
+  --color-info: #bac3ef;
+
+  --color-inverted: #e8eeec;
+  --color-overlay: rgba(0, 0, 0, 0.62);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 44px -14px rgba(0, 0, 0, 0.7);
+}
+
+:root {
+  /* Fonts, bundled with the UI: Funnel Sans for text and Funnel Display for titles, with Readex Pro for Arabic */
+  --font-body: 'Funnel Sans Variable', 'Readex Pro Variable', sans-serif;
+  --font-heading: 'Funnel Display Variable', 'Readex Pro Variable', sans-serif;
+
   /* Type: the scale, line heights and weights */
-  --text-2xs: 0.6875rem;
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem; /* controls, and what's said about something */
+  --text-md: 0.9375rem; /* the text itself */
+  --text-base: 1rem; /* a thing's name */
+  --text-lg: 1.125rem; /* a sheet's title */
   --text-xl: 1.375rem;
-  --text-2xl: 1.75rem;
-  --text-3xl: 2.25rem;
+  --text-2xl: 1.625rem; /* a page's title */
   --leading-tight: 1.2;
-  --leading-normal: 1.55;
-  --weight-light: 300;
+  --leading-normal: 1.45;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
+  --weight-bold: 700;
 
-  /* Spacing: a 4px scale */
+  /* Spacing: a 4px scale, and steps finer than it, inside small things */
+  --space-px: 1px;
+  --space-0-5: 2px;
   --space-1: 4px;
+  --space-1-5: 6px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px; /* buttons, fields */
+  --radius-lg: 12px; /* sheets */
+  --radius-full: 9999px;
+
+  /* Lines: rules, borders and the strokes of marks */
+  --line-thin: 1px;
+  --line-medium: 2px;
 
   /* Layers */
   --z-sticky: 10;
-  --z-dropdown: 50;
-  --z-overlay: 90;
-  --z-dialog: 100;
-  --z-toast: 200;
 
   /* Layout */
-  --header-height: 52px;
-  --sidebar-width: 224px;
-  --settings-menu-width: 192px;
-  --content-max-width: 1120px;
-  --list-gutter-width: 56px; /* the ledger's numbered margin */
+  --sidebar-width: 248px;
+  --settings-menu-width: 200px;
+  --title-min-width: 10rem; /* a page's title on a phone, before its actions go below it */
+  --content-max-width: 1180px;
   --control-sm: 32px;
   --control-md: 36px;
-  --control-lg: 44px;
+  --control-lg: 42px;
   --row-height: 64px;
-  --list-gutter-width-sm: 40px; /* a list's gutter on a phone */
+  --strip-height: 50px; /* a sheet's heading strip */
+  --bar-height: 60px; /* the bar at the bottom of a phone */
+  --list-gutter-width: 56px; /* a list's column for a number or a check box, and on a phone */
+  --list-gutter-width-sm: 40px;
   --list-col-progress: 52px; /* a list's column of how far */
   --list-col-size: 68px; /* a list's column of sizes */
   --toolbar-height: 56px;
@@ -61,56 +152,38 @@
   --chip-field-width: 80px; /* something short typed in a chip, such as a time */
   --row-thumbnail-width: 96px; /* a picture at a table row's start, such as a found video's */
   --view-fields-min-width: 280px; /* a view's fields, with their buttons beside them where there's room */
-  --section-header-width: 224px; /* a section's title beside what it holds */
   --fact-min-width: 128px; /* the narrowest fact in a grid of them */
   --card-min-width: 200px; /* the narrowest card in a grid of them */
-  --corner-width: 520px; /* the ornament in the page's corner */
-  --corner-height: 360px;
 
-  /* Lines: rules, borders and the strokes of marks */
-  --line-thin: 1px;
-  --line-medium: 2px;
-  --line-thick: 3px;
-
-  /* Steps finer than the spacing scale, inside small things */
-  --space-px: 1px;
-  --space-0-5: 2px;
-  --space-1-5: 6px;
-
-  /* Sizes of small things: marks (dots, stars, a dash), icons and tiles */
-  --mark-sm: 6px;
+  /* Sizes of small things: a dot, icons and tiles */
   --mark-md: 8px;
-  --mark-lg: 10px;
-  --rule-short: 18px; /* the dash before an overline */
   --icon-md: 18px;
   --icon-lg: 20px;
-  --tile-sm: 28px;
   --tile-md: 40px;
-  --tile-lg: 44px;
-  --text-wordmark: 1.875rem;
+  --progress-height: 5px;
 
-  /* Focus, links and glows */
+  /* Focus and links */
   --focus-offset: 2px;
   --underline-offset: 3px;
   --ring-width: 3px; /* a soft ring around what's focused or moving */
-  --glow-width: 5px;
-  --blur-backdrop: 6px;
+
+  /* Motion: quick, and a page's parts settling in one after the other as it opens */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-instant: 0.01ms; /* motion when it's reduced */
-
-
-  /* Focus: the design's accent, half see-through */
-  --color-focus-ring: color-mix(in srgb, var(--color-accent) 50%, transparent);
-
-  color-scheme: light;
-}
-
-:root.dark {
-  color-scheme: dark;
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+  --duration-reveal: 420ms;
+  --duration-pulse: 1.8s; /* a dot, while what it marks goes on */
+  --stagger: 40ms;
+  --reveal-offset: 8px;
 }
 
 /*
  * Nuxt UI's theme, from the tokens: its text, backgrounds, borders, brand and status colours, radius and fonts.
- * Unlayered, so they win over its defaults, and following the tokens into dark.
+ * Unlayered, so they win over its defaults, and following the tokens into dark. How its components are drawn beyond
+ * that is in theme.ts.
  */
 :root {
   --ui-primary: var(--color-accent);
@@ -127,17 +200,16 @@
   --ui-text-inverted: var(--color-on-accent);
 
   --ui-bg: var(--color-surface-raised);
-  --ui-bg-muted: var(--color-surface-page);
+  --ui-bg-muted: var(--color-surface-strip);
   --ui-bg-elevated: var(--color-surface-muted);
   --ui-bg-accented: var(--color-border-strong);
-  --ui-bg-inverted: var(--color-tooltip-bg);
+  --ui-bg-inverted: var(--color-inverted);
 
   --ui-border: var(--color-border);
-  --ui-border-muted: var(--color-border);
+  --ui-border-muted: var(--color-divider);
   --ui-border-accented: var(--color-border-strong);
   --ui-border-inverted: var(--color-text);
 
-  /* Nuxt UI's medium radius is 1.5 of this: 4px, as --radius-md */
+  /* Nuxt UI's medium radius is 1.5 of this: --radius-md */
   --ui-radius: calc(var(--radius-md) / 1.5);
-  --ui-header-height: var(--header-height);
 }

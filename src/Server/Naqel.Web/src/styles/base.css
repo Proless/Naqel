@@ -1,8 +1,10 @@
-/* What the page needs besides Tailwind's reset and Nuxt UI's styles */
+/* What the page needs besides Tailwind's reset and Nuxt UI's styles. Digits are all as wide as each other, so numbers
+   that change don't jump, and stand in columns */
 body {
   font-family: var(--font-body);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
   line-height: var(--leading-normal);
   color: var(--color-text);
   background: var(--color-surface-page);
@@ -15,76 +17,47 @@ body {
   color: var(--color-text);
 }
 
-/* Numbers that change (sizes, percentages, speeds, counts) don't jump */
-.tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-.numeric {
-  font-family: var(--font-numeric);
-  font-stretch: var(--font-numeric-stretch);
-  font-size: var(--font-numeric-size);
-  letter-spacing: var(--tracking-numeric);
-}
-
-/* Small capitals for labels above things: group names, overlines, column heads */
-.caps {
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
-/* Titles in Kufi */
-.headline {
-  font-family: var(--font-heading);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-heading);
-  word-spacing: var(--font-heading-word-spacing);
-}
-
-/* Dialogs and panels title themselves in Kufi, as pages do */
+/* Titles, a dialog's and a panel's too */
+.headline,
 [role='dialog'] h2[data-slot='title'] {
   font-family: var(--font-heading);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+[role='dialog'] h2[data-slot='title'] {
   font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-heading);
-  word-spacing: var(--font-heading-word-spacing);
 }
 
-/*
- * The design's ornament pattern behind something, in the colour of --ornament-color: its tile as a mask, so its colour
- * follows the scheme, larger by --ornament-scale. Put it on a ::before or an element of its own, positioned over what
- * it decorates.
- */
-.ornament {
-  background-color: var(--ornament-color, var(--color-page-ornament));
-  -webkit-mask-image: var(--ornament-pattern);
-  mask-image: var(--ornament-pattern);
-  -webkit-mask-size: calc(var(--ornament-size) * var(--ornament-scale, 1));
-  mask-size: calc(var(--ornament-size) * var(--ornament-scale, 1));
-  pointer-events: none;
+/* A page opens in one movement: its parts settle in one after the other. Only as it first shows; what changes later
+   moves on its own terms. */
+.page > * {
+  animation: reveal-in var(--duration-reveal) var(--ease-reveal) backwards;
+  animation-delay: calc(var(--i, 5) * var(--stagger));
 }
-
-/*
- * A page opens in one movement: what has .reveal settles in like ink, each after the one before, by its --i. Only as
- * it first shows; what changes later moves on its own terms.
- */
+.page > :nth-child(1) {
+  --i: 0;
+}
+.page > :nth-child(2) {
+  --i: 1;
+}
+.page > :nth-child(3) {
+  --i: 2;
+}
+.page > :nth-child(4) {
+  --i: 3;
+}
+.page > :nth-child(5) {
+  --i: 4;
+}
 @keyframes reveal-in {
   from {
     opacity: 0;
     transform: translateY(var(--reveal-offset));
-    filter: blur(var(--reveal-blur));
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
-}
-.reveal {
-  animation: reveal-in var(--duration-reveal) var(--ease-reveal) both;
-  animation-delay: calc(var(--i, 0) * var(--stagger));
 }
 
 @media (prefers-reduced-motion: reduce) {

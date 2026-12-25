@@ -159,7 +159,7 @@ defineExpose<ExposedTab>({ count, toAdd, settle })
             :maxrows="12"
             placeholder="https://example.com/file.iso"
             class="w-full"
-            :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }"
+           
             autofocus
             @drop.prevent="onDrop"
             @dragover.prevent

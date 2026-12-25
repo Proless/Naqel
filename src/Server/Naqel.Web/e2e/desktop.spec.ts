@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { takeAdded } from './jobs'
-import { pluginPages, servers } from './servers'
+import { servers } from './servers'
 
 // The desktop app serves the same UI to its window, on an API with no password or API keys; its answer about access
 // says so, served here by intercepting it
@@ -12,19 +12,18 @@ const desktop = (page: Page, allowed: boolean) =>
 test("the desktop's window shows no password banner, password or API keys", async ({ page }) => {
   await desktop(page, true)
   await page.goto('/settings')
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
   await expect(page.getByTestId('transfers')).toBeVisible()
   await expect(page.getByTestId('no-password')).toHaveCount(0)
   await expect(page.getByTestId('password')).toHaveCount(0)
   await expect(page.getByTestId('keys')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
-  // Nor a section for them, even by its address
-  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', 'Plugins', 'Accounts'])
-  await page.goto('/access')
-  await expect(page).toHaveURL(/\/transfers$/)
+  // Nor a page for them, even by its address
+  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Appearance', 'Language', 'About'])
+  await page.goto('/settings/access')
+  await expect(page).toHaveURL(/\/settings\/transfers$/)
 
   // About says it's the desktop app, and lists the desktop app's libraries too
-  await page.goto('/about')
+  await page.goto('/settings/about')
   await expect(page.getByTestId('naqel')).toContainText('Desktop app')
   await expect(page.getByTestId('libraries')).toContainText('Avalonia')
 })
@@ -89,7 +88,7 @@ test("what's chosen in one tab of New stays while the other shows, and goes once
   await fakeApp(page)
   await page.goto('/transfers')
   await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('ready')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByLabel('Links').fill('https://example.test/a.iso')
   await dialog.getByTestId('write-mode').click()
@@ -111,7 +110,7 @@ test("what's chosen in one tab of New stays while the other shows, and goes once
 
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toHaveCount(0)
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   await expect(dialog.getByLabel('Links')).toHaveValue('')
   await expect(dialog.getByTestId('write-mode')).toContainText('Keep both')
   await dialog.getByRole('tab', { name: 'Files' }).click()
@@ -123,7 +122,7 @@ test('New saves links to a folder picked on the computer', async ({ page }) => {
   await fakeApp(page)
   const added = await takeAdded(page)
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByLabel('Links').fill('https://example.test/a.iso')
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
@@ -139,7 +138,7 @@ test("a folder location's path is picked on the computer", async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/locations')
-  await page.getByRole('button', { name: 'New location' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const dialog = page.getByRole('dialog', { name: 'New location' })
   await dialog.getByRole('button', { name: 'Choose a folder…' }).click()
   await expect(dialog.getByLabel('Folder')).toHaveValue('/home/sam/Downloads')
@@ -149,7 +148,7 @@ test("this computer's options are switched in Settings, and what the system refu
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/settings/desktop')
-  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', ...pluginPages, 'Appearance', 'Language', 'Desktop'])
+  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Appearance', 'Language', 'Desktop', 'About'])
   const computer = page.getByTestId('desktop')
   const start = computer.getByRole('switch', { name: 'Start with the system' })
   await expect(start).not.toBeChecked()
@@ -177,9 +176,9 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await page.goto('/settings/desktop')
   await expect(page).toHaveURL(/\/settings\/transfers$/)
   await expect(page.getByTestId('transfers')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', ...pluginPages, 'Appearance', 'Language'])
+  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language', 'About'])
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   // The server's own default location is chosen, and there's no folder of this computer to pick
   const saveTo = page.getByRole('dialog', { name: 'New transfer' }).getByRole('combobox', { name: 'Save to' })
   await expect(saveTo).toContainText('location://downloads/')

@@ -11,6 +11,11 @@ export type TrashedItem = Complete<components['schemas']['TrashedItem']>
 export type LocationTest = Complete<components['schemas']['LocationTest']>
 export type LocationSpace = components['schemas']['LocationSpace']
 
+/** A location's icon: a folder of the computer Naqel runs on, or another machine. */
+export function iconOf(location: { kind: string }): string {
+  return location.kind === 'folder' ? 'i-lucide-folder' : 'i-lucide-server'
+}
+
 /** How much room a location has, such as 12 GB free of 500 GB; null where its storage can't say. */
 export function spaceText(space: LocationSpace | undefined): string | null {
   if (space?.available == null) return null

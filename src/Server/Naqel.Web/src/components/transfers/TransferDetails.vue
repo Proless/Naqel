@@ -179,8 +179,8 @@ async function copy(): Promise<void> {
         <template v-else>
           <section class="details__section">
             <div class="details__status">
-              <StatusMarker :tone="stateTone(job.state)" :label="statusText(job)" :turning="stateTone(job.state) === 'accent'" size="sm" />
-              <span class="tabular details__muted">
+              <StatusMarker :tone="stateTone(job.state)" :label="statusText(job)" :busy="stateTone(job.state) === 'accent'" />
+              <span class="details__muted">
                 {{
                   job.progress.total === null
                     ? bytes(job.progress.transferred)
@@ -233,13 +233,13 @@ async function copy(): Promise<void> {
             <div class="details__fact details__fact--wide">
               <dt>{{ t('transfers.details.from') }}</dt>
               <dd class="details__link">
-                <bdi class="numeric">{{ job.reference }}</bdi>
+                <bdi>{{ job.reference }}</bdi>
                 <AppButton kind="quiet" icon="i-lucide-copy" size="xs" :aria-label="t('transfers.details.copyLink')" @click="copy" />
               </dd>
             </div>
             <div class="details__fact details__fact--wide">
               <dt>{{ t('transfers.details.to') }}</dt>
-              <dd><bdi class="numeric">{{ job.destination }}</bdi><span v-if="job.data.byRules" class="details__by-rules"> · {{ t('transfers.details.byRules') }}</span></dd>
+              <dd><bdi>{{ job.destination }}</bdi><span v-if="job.data.byRules" class="details__by-rules"> · {{ t('transfers.details.byRules') }}</span></dd>
             </div>
             <div class="details__fact">
               <dt>{{ t('transfers.details.direction') }}</dt>
@@ -289,7 +289,7 @@ async function copy(): Promise<void> {
             <template v-for="fact in job.progress.facts" :key="fact.key">
               <div class="details__fact">
                 <dt>{{ factTitle(fact, engines.pluginOf(job.engine)) }}</dt>
-                <dd class="tabular" :data-fact="fact.key">{{ factValue(fact, engines.pluginOf(job.engine)) }}</dd>
+                <dd :data-fact="fact.key">{{ factValue(fact, engines.pluginOf(job.engine)) }}</dd>
               </div>
             </template>
             <template
@@ -344,7 +344,7 @@ async function copy(): Promise<void> {
               <li v-for="file in job.progress.files" :key="file.path + file.name" class="details__file">
                 <div class="details__file-head">
                   <bdi class="details__file-name">{{ file.path ? `${file.path}/${file.name}` : file.name }}</bdi>
-                  <span class="tabular details__muted">{{ file.length === null ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
+                  <span class="details__muted">{{ file.length === null ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
                 </div>
                 <ProgressLine
                   v-if="!file.done"
@@ -353,7 +353,7 @@ async function copy(): Promise<void> {
                   :label="file.name"
                 />
                 <ol v-if="file.parts.length > 1" class="details__parts" :aria-label="t('transfers.details.parts', { name: file.name })">
-                  <li v-for="(part, index) in file.parts" :key="part.start" class="tabular">
+                  <li v-for="(part, index) in file.parts" :key="part.start" >
                     {{
                       part.length === null
                         ? t('transfers.details.part', { number: index + 1, from: bytes(part.start), state: t(`partStates.${part.state}`), transferred: bytes(part.transferred) })

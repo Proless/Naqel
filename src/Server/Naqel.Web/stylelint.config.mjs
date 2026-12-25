@@ -1,9 +1,8 @@
 // Components draw only with tokens: a colour, a length or a duration written in one is an error. The values
-// live in src/styles/tokens.css, shared by every design, and in each design's folder, which this doesn't check. And
-// they draw with the sides of a line, its start and its end, which turn with its direction, not left and right.
+// live in src/styles/tokens.css, which this doesn't check. And they draw with the sides of a line, its start and its end, which turn with its direction, not left and right.
 /** @type {import('stylelint').Config} */
 export default {
-  ignoreFiles: ['src/styles/tokens.css', 'src/designs/**'],
+  ignoreFiles: ['src/styles/tokens.css'],
   overrides: [{ files: ['**/*.vue'], customSyntax: 'postcss-html' }],
   rules: {
     // Right to left as well as left to right: sides are the start and the end of a line, never left or right

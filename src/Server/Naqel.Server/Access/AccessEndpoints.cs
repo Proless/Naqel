@@ -160,12 +160,11 @@ internal sealed record AccessInfo(bool PasswordSet, bool Allowed, UiSettings Ui)
 /// The settings the UI shows itself in, from Naqel's settings: anyone who reaches the server sees them, so its sign-in
 /// page looks and speaks as the UI does.
 /// </summary>
-/// <param name="Design">The design the UI is drawn in, by its id</param>
 /// <param name="Scheme">Whether the UI is light, dark, or as the system it's shown on is</param>
 /// <param name="Language">The language the UI speaks, or <c>null</c> for the browser's</param>
-internal sealed record UiSettings(string Design, ColorScheme Scheme, string? Language)
+internal sealed record UiSettings(ColorScheme Scheme, string? Language)
 {
-    public static UiSettings Of(NaqelSettings settings) => new(settings.Design, settings.Scheme, settings.Language);
+    public static UiSettings Of(NaqelSettings settings) => new(settings.Scheme, settings.Language);
 }
 
 /// <summary>Signing in with the server's password.</summary>

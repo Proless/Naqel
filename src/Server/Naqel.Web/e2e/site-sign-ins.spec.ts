@@ -18,7 +18,7 @@ test.afterEach(async ({ request }) => {
 })
 
 test('a site is signed in to with its cookies or a password on the accounts page, which says what is wrong with them', async ({ page }) => {
-  await page.goto('/accounts')
+  await page.goto('/settings/accounts')
   await page.getByRole('button', { name: 'Sign in to Video sites (yt-dlp)' }).click()
   const dialog = prompt(page)
   await expect(dialog.getByRole('link', { name: 'How to get cookies' })).toHaveAttribute('target', '_blank')
@@ -62,7 +62,7 @@ test('a link that needs an account is signed in to from its card in New, and the
       : route.fulfill({ status: 422, contentType: 'application/problem+json', json: { code: 'SignInNeeded', detail: `${why} Sign in to the site under Accounts, then retry.`, service: 'ytdlp' } }),
   )
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByLabel('Links').fill(link)
   const card = dialog.locator('[data-link]')

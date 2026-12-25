@@ -9,7 +9,6 @@ import { chosenSize, chosenState, choose, leavesOf, type ItemsBlock, type ViewIt
 
 // A plugin's items to choose from, such as a torrent's files or a playlist's videos: a list, or a tree whose folders
 // open and close, each with a box that chooses it and all it holds; how many are chosen and how big, and all or none.
-// Parts: part-view-items, part-view-items-head, part-view-items-list
 const props = defineProps<{ block: ItemsBlock; pluginId: string | null; chosen: string[] }>()
 const emit = defineEmits<{ 'update:chosen': [string[]] }>()
 const { t } = useI18n()
@@ -55,8 +54,8 @@ const factsOf = (item: ViewItem) => joinParts(...item.facts.slice(0, 2).map((fac
 </script>
 
 <template>
-  <section class="view-items part-view-items" :aria-label="title" :data-items="block.key">
-    <header class="view-items__head part-view-items-head">
+  <section class="view-items" :aria-label="title" :data-items="block.key">
+    <header class="view-items__head">
       <div class="view-items__what">
         <p class="view-items__title">{{ title }}</p>
         <p class="view-items__summary" role="status">{{ summary }}</p>
@@ -64,7 +63,7 @@ const factsOf = (item: ViewItem) => joinParts(...item.facts.slice(0, 2).map((fac
       <AppButton kind="quiet" size="xs" :disabled="chosen.length === leaves.length" @click="setAll(true)">{{ t('views.items.all') }}</AppButton>
       <AppButton kind="quiet" size="xs" :disabled="chosen.length === 0" @click="setAll(false)">{{ t('views.items.none') }}</AppButton>
     </header>
-    <ul class="view-items__list part-view-items-list">
+    <ul class="view-items__list">
       <li v-for="{ item, depth } in rows" :key="item.id" class="view-items__row" :style="{ '--depth': depth }" :data-item="item.id">
         <AppButton
           v-if="item.children.length > 0"
@@ -85,7 +84,7 @@ const factsOf = (item: ViewItem) => joinParts(...item.facts.slice(0, 2).map((fac
           :label="item.title"
           @update:model-value="(value) => toggle(item, value === true)"
         />
-        <span v-if="item.facts.length > 0" class="view-items__facts numeric">{{ factsOf(item) }}</span>
+        <span v-if="item.facts.length > 0" class="view-items__facts">{{ factsOf(item) }}</span>
       </li>
     </ul>
   </section>

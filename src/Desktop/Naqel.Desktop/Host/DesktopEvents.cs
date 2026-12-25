@@ -28,6 +28,9 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
     /// <summary>How long to wait before trying a lost connection again, the first time; the tests make it short.</summary>
     public TimeSpan FirstRetry { get; init; } = Retries[0];
 
+    /// <summary>Told of the Naqel's settings when they change, such as the language and light or dark.</summary>
+    public Action<NaqelSettings>? OnSettings { get; init; }
+
     /// <summary>Starts following Naqel's events, from now on.</summary>
     public void Start() => _following = FollowAsync();
 
@@ -107,10 +110,9 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
                 await foreach (var @event in naqel.SubscribeAsync(_stopping.Token).ConfigureAwait(false))
                 {
                     failures = 0;
-                    // This computer's Naqel settings set the app's language
-                    if (source == null && @event is SettingsChanged settings)
+                    if (@event is SettingsChanged settings)
                     {
-                        Localizer.SetLanguage(settings.Settings.Language);
+                        OnSettings?.Invoke(settings.Settings);
                     }
                     if (NotificationOf(@event) is { } notification)
                     {

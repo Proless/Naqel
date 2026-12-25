@@ -18,7 +18,6 @@ import { usePlugins } from '../stores/plugins'
 // answers, drawn as data as a link's is in New: its fields, two beside each other where there are several, in which
 // Enter presses its first primary button, its buttons and its tables' rows', each sent with what's typed. Links it hands
 // over open New on top of it, so the page stays as it was.
-// Parts: part-plugin-page
 const route = useRoute()
 const plugins = usePlugins()
 const { t } = useI18n()
@@ -58,7 +57,7 @@ watch(links, (now) => {
 <template>
   <div class="page" :data-page="`${pluginId}/${key}`">
     <PageHeader :title="title" :subtitle="entry?.description ?? undefined" />
-    <section class="plugin-page part-plugin-page" data-testid="plugin-page" :aria-label="title" :aria-busy="loading || pressing !== null">
+    <section class="plugin-page" data-testid="plugin-page" :aria-label="title" :aria-busy="loading || pressing !== null">
       <div v-if="loading && !view" class="plugin-page__loading">
         <span class="sr-only" role="status">{{ t('common.loading', { what: title }) }}</span>
         <USkeleton class="h-9 w-full" />
@@ -92,9 +91,6 @@ watch(links, (now) => {
 </template>
 
 <style scoped>
-.page {
-  max-width: var(--content-max-width);
-}
 .plugin-page {
   padding: var(--space-5);
   border: var(--line-thin) solid var(--color-border);

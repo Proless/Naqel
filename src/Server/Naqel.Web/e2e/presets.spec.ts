@@ -94,7 +94,7 @@ test('New starts from a preset, and sends it with what was changed after', async
   const posted = await takeAdded<{ settings: unknown }>(page, { code: 'Failed', message: 'Only a test' })
 
   await page.goto('/transfers')
-  await page.getByRole('button', { name: /^New\b/ }).click()
+  await page.getByTestId('new-transfer').click()
   const dialog = page.getByRole('dialog', { name: 'New transfer' })
   await dialog.getByLabel('Links').fill(link)
   const card = dialog.locator('[data-link]')

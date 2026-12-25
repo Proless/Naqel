@@ -1606,11 +1606,6 @@ export interface components {
              *     folders of packages, each with a name and turned on or off.
              */
             pluginSources?: components["schemas"]["PluginSource"][];
-            /**
-             * @description The design the UI is drawn in, by its id, such as `kufic`: lowercase letters, digits and hyphens, starting
-             *     with a letter. The UI knows its designs; one it doesn't know is drawn in its first.
-             */
-            design?: string;
             /** @description Whether the UI is light, dark, or as the system it's shown on is. */
             scheme?: components["schemas"]["ColorScheme"];
             /**
@@ -2199,8 +2194,6 @@ export interface components {
          *     page looks and speaks as the UI does.
          */
         UiSettings: {
-            /** @description The design the UI is drawn in, by its id */
-            design: string;
             /** @description Whether the UI is light, dark, or as the system it's shown on is */
             scheme: components["schemas"]["ColorScheme"];
             /** @description The language the UI speaks, or `null` for the browser's */

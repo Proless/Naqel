@@ -36,18 +36,15 @@ async function openNew(page: Page): Promise<Locator> {
 }
 
 test('fields are beside each other where there is room', async ({ page }) => {
-  // A setting's name is beside its control, and a section's title beside what it holds
+  // A setting's name is beside its control
   await page.goto('/settings/transfers')
   const settings = page.getByTestId('transfers')
   await expect(settings.getByLabel('Simultaneous transfers', { exact: true })).toBeVisible()
   expect(await beside(settings.getByText('Simultaneous transfers', { exact: true }), settings.getByLabel('Simultaneous transfers', { exact: true }))).toBe(true)
-  await page.goto('/access')
-  expect(await beside(page.getByRole('heading', { name: 'API keys' }), page.getByRole('button', { name: 'New API key' }))).toBe(false)
-  expect((await box(page.getByTestId('keys').locator('.part-section-card'))).x).toBeGreaterThan((await box(page.getByRole('heading', { name: 'API keys' }))).x + 200)
 
   // A dialog's fields are two beside each other, a password beside its user name
   await page.goto('/locations')
-  await page.getByRole('button', { name: 'New location' }).first().click()
+  await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const location = page.getByRole('dialog', { name: 'New location' })
   await location.getByRole('combobox', { name: 'Kind' }).click()
   await page.getByRole('option', { name: 'WebDAV' }).click()
@@ -83,7 +80,7 @@ for (const [name, locale, colorScheme] of [['german', 'de-DE', 'light'], ['arabi
       await page.screenshot({ path: `${screenshots}/phone-new-${name}.png` })
       await card.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${screenshots}/phone-new-card-${name}.png` })
-      await page.goto('/access')
+      await page.goto('/settings/access')
       expect(await fits()).toBe(true)
     })
   })

@@ -62,7 +62,7 @@ watch([() => props.location, path], () => void look(), { immediate: true })
         <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" class="browser__icon" aria-hidden="true" />
         <AppButton kind="link" v-if="item.isFolder" class="browser__name p-0" @click="path = item.path">{{ item.name }}</AppButton>
         <span v-else class="browser__name">{{ item.name }}</span>
-        <span v-if="item.size !== null" class="browser__size tabular">{{ bytes(item.size) }}</span>
+        <span v-if="item.size !== null" class="browser__size">{{ bytes(item.size) }}</span>
       </li>
     </ul>
   </div>

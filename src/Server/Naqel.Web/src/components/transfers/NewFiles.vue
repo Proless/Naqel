@@ -96,7 +96,7 @@ defineExpose<ExposedTab>({ count, toAdd, settle })
         </UFormField>
         <DestinationFolder v-model="to" />
         <UFormField v-if="toLink" :label="t('transfers.adding.link')" :help="t('transfers.adding.linkHelp')">
-          <UInput v-model="link" dir="auto" placeholder="https://dav.example.com/files/" class="w-full" :ui="{ base: 'font-(family-name:--font-numeric) text-xs' }" />
+          <UInput v-model="link" dir="auto" placeholder="https://dav.example.com/files/" class="w-full" />
         </UFormField>
         <slot />
         <div v-if="items.length > 0" class="files__picked" :aria-label="t('transfers.adding.picked')">

@@ -39,7 +39,7 @@ const all = computed<boolean | 'indeterminate'>({
       </div>
     </template>
     <template v-else>
-      <span class="toolbar__count tabular" role="status">{{ t('transfers.toolbar.selected', { count: selected }) }}</span>
+      <span class="toolbar__count" role="status">{{ t('transfers.toolbar.selected', { count: selected }) }}</span>
       <div class="toolbar__end">
         <AppButton kind="secondary" v-if="canPause > 0" icon="i-lucide-pause" @click="emit('pause')">{{ t('transfers.toolbar.pause') }}</AppButton>
         <AppButton kind="secondary" v-if="canResume > 0" :icon="failed === canResume ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" @click="emit('resume')">

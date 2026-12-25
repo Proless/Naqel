@@ -55,7 +55,7 @@ test('the password is changed and removed in Access, and API keys are made and r
   await page.getByLabel('Password', { exact: true }).fill('short')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).not.toHaveURL(/sign-in/)
-  await page.goto('/access')
+  await page.goto('/settings/access')
   await expect(page.getByTestId('password-state')).toContainText('The server has a password.')
 
   // Changing it needs the current one
