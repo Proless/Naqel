@@ -31,4 +31,22 @@ public static class JobData
 
     /// <summary>Why a finished file another engine takes couldn't be continued, a line for each.</summary>
     public const string HandOverProblem = "handOverProblem";
+
+    /// <summary>A job's data with <paramref name="changes"/>, a <c>null</c> deleting what's kept.</summary>
+    internal static Dictionary<string, string> With(IReadOnlyDictionary<string, string> data, IEnumerable<KeyValuePair<string, string?>> changes)
+    {
+        var updated = new Dictionary<string, string>(data, StringComparer.Ordinal);
+        foreach (var (key, value) in changes)
+        {
+            if (value == null)
+            {
+                updated.Remove(key);
+            }
+            else
+            {
+                updated[key] = value;
+            }
+        }
+        return updated;
+    }
 }
