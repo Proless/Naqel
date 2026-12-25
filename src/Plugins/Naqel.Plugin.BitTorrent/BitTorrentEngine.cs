@@ -156,7 +156,7 @@ public sealed class BitTorrentEngine : ITransferEngine
             ListenEndPoints = new Dictionary<string, IPEndPoint> { ["ipv4"] = any },
             DhtEndPoint = _options.Dht ? any : null,
         }.ToSettings();
-        _engine = new ClientEngine(settings);
+        _engine = new ClientEngine(settings, Factories.Default.WithDhtCreator(() => new OnDemandDhtEngine(Factories.Default.CreateDht)));
         _reporting = Task.Run(ReportAsync, CancellationToken.None);
         return Task.CompletedTask;
     }
