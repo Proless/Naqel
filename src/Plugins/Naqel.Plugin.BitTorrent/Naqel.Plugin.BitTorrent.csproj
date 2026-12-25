@@ -11,6 +11,7 @@
 		<VersionPrefix>0.1.4</VersionPrefix>
 		<Title>BitTorrent</Title>
 		<Description>Downloads magnet links and torrent files over BitTorrent, and seeds them, with MonoTorrent.</Description>
+		<NaqelPluginCategory>protocol</NaqelPluginCategory>
 		<PackageTags>bittorrent torrent magnet</PackageTags>
 	</PropertyGroup>
 

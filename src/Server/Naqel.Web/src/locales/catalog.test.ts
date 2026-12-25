@@ -4,6 +4,7 @@ import { IntlMessageFormat } from 'intl-messageformat'
 import { describe, expect, it } from 'vitest'
 import { designs } from '../designs'
 import { jobFilters } from '../lib/jobs'
+import { pluginCategories } from '../lib/plugins'
 import { supportedLanguages } from '../i18n'
 import en from './en.json'
 
@@ -70,6 +71,7 @@ const made = new Set([
   ...['Unknown', 'NotFound', 'AccessDenied', 'Network', 'Timeout', 'Protocol', 'SourceChanged', 'Integrity', 'InsufficientStorage', 'AlreadyExists']
     .concat(['Unsupported', 'Unauthorized', 'RateLimited', 'QuotaExceeded', 'Expired'])
     .map((kind) => `errorKinds.${kind}`),
+  ...[...pluginCategories, 'none'].map((category) => `plugins.categories.${category}`),
   ...['comfortable', 'compact'].map((density) => `transfers.toolbar.${density}`),
   ...['continuedAs', 'continues'].map((link) => `transfers.details.${link}`),
   ...['Overwrite', 'KeepBoth', 'Fail'].flatMap((mode) => ['label', 'description'].map((part) => `transfers.writeModes.${mode}.${part}`)),

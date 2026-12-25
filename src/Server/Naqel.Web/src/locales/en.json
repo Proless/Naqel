@@ -493,6 +493,18 @@
     },
     "removeTitle": "Remove {name}?",
     "removeDescription": "Locations and accounts that use it will stop working.",
+    "categories": {
+      "protocol": "Protocols",
+      "media": "Media",
+      "file-host": "File hosts",
+      "storage": "Storage",
+      "search": "Search",
+      "automation": "Automation",
+      "processing": "Processing",
+      "notification": "Notifications",
+      "integration": "Integrations",
+      "none": "Uncategorized"
+    },
     "badges": {
       "removedOnRestart": "Removed on restart",
       "updatesOnRestart": "Updates to {version} on restart",

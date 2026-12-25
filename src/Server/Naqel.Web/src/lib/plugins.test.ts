@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { canSwitch, catalogQueryFor, entryActions, entrySummary, packageAction, pluginBadge, restartNeeded, settingsSections, withSettingsPages, type EntryKind, type PluginAction, type PluginInfo, type PluginPackage } from './plugins'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { byCategory, canSwitch, catalogQueryFor, entryActions, entrySummary, packageAction, pluginBadge, pluginCategories, restartNeeded, settingsSections, withSettingsPages, type EntryKind, type PluginAction, type PluginInfo, type PluginPackage } from './plugins'
 
 const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   id: 'Naqel.Plugin.Http',
@@ -7,6 +9,7 @@ const plugin = (more: Partial<PluginInfo> = {}): PluginInfo => ({
   version: '1.0.0',
   description: null,
   authors: null,
+  category: null,
   builtIn: false,
   status: 'Loaded',
   problem: null,
@@ -27,11 +30,33 @@ const found = (version: string, compatible = true): PluginPackage => ({
   title: 'HTTP',
   description: null,
   authors: null,
+  category: null,
   source: '/app/feed',
   compatible,
 })
 
 describe('plugins', () => {
+  it('are grouped by category in its order, those with none or an unknown one last, and no category without any', () => {
+    const groups = byCategory([
+      plugin({ id: 'a', category: 'teleport' }),
+      plugin({ id: 'b', category: 'storage' }),
+      plugin({ id: 'c', category: null }),
+      plugin({ id: 'd', category: 'protocol' }),
+      plugin({ id: 'e', category: 'storage' }),
+    ])
+    expect(groups.map((group) => [group.title, group.plugins.map((each) => each.id)])).toEqual([
+      ['Protocols', ['d']],
+      ['Storage', ['b', 'e']],
+      ['Uncategorized', ['a', 'c']],
+    ])
+    expect(byCategory([])).toEqual([])
+  })
+
+  it('have the categories a plugin can be built with', () => {
+    const targets = readFileSync(join(__dirname, '../../../../Libraries/Naqel.Abstractions/build/Naqel.Abstractions.targets'), 'utf8')
+    expect(pluginCategories.join(';')).toBe(/<NaqelPluginCategories>(.+)<\/NaqelPluginCategories>/.exec(targets)?.[1])
+  })
+
   it('need a restart while one installs, updates or is removed', () => {
     expect(restartNeeded([plugin()])).toBe(false)
     expect(restartNeeded([plugin(), plugin({ status: 'Pending' })])).toBe(true)

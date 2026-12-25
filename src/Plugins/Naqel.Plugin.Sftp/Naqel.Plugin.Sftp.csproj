@@ -10,6 +10,7 @@
 		<VersionPrefix>0.1.0</VersionPrefix>
 		<Title>SFTP</Title>
 		<Description>Folders on SSH servers, such as a NAS, a VPS or any Linux machine, as locations, through SFTP.</Description>
+		<NaqelPluginCategory>storage</NaqelPluginCategory>
 	</PropertyGroup>
 
 	<ItemGroup>

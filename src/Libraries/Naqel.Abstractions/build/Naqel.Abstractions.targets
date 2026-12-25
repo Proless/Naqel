@@ -5,6 +5,8 @@
 		the manifest, naqel-plugin.json, in its build output (a plugin folder the app loads) and at its package's root;
 		and a package the app's catalog installs, tagged naqel-plugin and naqel-abstractions-<version>, with its assemblies, every
 		library it uses among them, and its locales/ in plugin/, without Naqel.Abstractions, which the app brings itself.
+		With NaqelPluginCategory, what it's mostly for, one of NaqelPluginCategories below, the manifest has it and the
+		package the tag naqel-category-<category>, by which the app groups plugins.
 		The manifest's id is the PackageId, its name the Title (or the AssemblyName), and its version, description and
 		authors the package's, and the version of Naqel.Abstractions it's built against the one it references: the oldest
 		the plugin needs, which Naqel compares with its own. Without NaqelPlugin, this file does nothing.
@@ -16,6 +18,9 @@
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(Title)</NaqelPluginName>
 		<NaqelPluginName Condition="'$(NaqelPluginName)' == ''">$(AssemblyName)</NaqelPluginName>
 		<NaqelPluginManifest>$(BaseIntermediateOutputPath)naqel-plugin/naqel-plugin.json</NaqelPluginManifest>
+		<!-- PluginCategories in Naqel.Abstractions has the same list -->
+		<NaqelPluginCategories>protocol;media;file-host;storage;search;automation;processing;notification;integration</NaqelPluginCategories>
+		<PackageTags Condition="'$(NaqelPluginCategory)' != ''">naqel-category-$(NaqelPluginCategory) $(PackageTags)</PackageTags>
 		<PackageTags>naqel-plugin $(PackageTags)</PackageTags>
 		<!-- A plugin package isn't a library: no lib/ folder and no dependencies, only the plugin/ folder -->
 		<IncludeBuildOutput>false</IncludeBuildOutput>
@@ -72,8 +77,17 @@
 		</Task>
 	</UsingTask>
 
+	<!-- A misspelled category would only show once the plugin is installed, as uncategorized -->
+	<Target Name="NaqelCheckPluginCategory" Condition="'$(NaqelPlugin)' == 'true' and '$(NaqelPluginCategory)' != ''">
+		<PropertyGroup>
+			<_NaqelKnownCategory>false</_NaqelKnownCategory>
+			<_NaqelKnownCategory Condition="!$(NaqelPluginCategory.Contains(';')) and $([System.String]::Copy(';$(NaqelPluginCategories);').Contains(';$(NaqelPluginCategory);'))">true</_NaqelKnownCategory>
+		</PropertyGroup>
+		<Error Condition="'$(_NaqelKnownCategory)' != 'true'" Text="$(NaqelPluginCategory) isn't a plugin category. NaqelPluginCategory is one of $(NaqelPluginCategories.Replace(';', ', ')), or left out" />
+	</Target>
+
 	<!-- Written once the references are known, for the version of Naqel.Abstractions among them -->
-	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" Condition="'$(NaqelPlugin)' == 'true'">
+	<Target Name="NaqelWritePluginManifest" AfterTargets="ResolveAssemblyReferences" DependsOnTargets="NaqelCheckPluginCategory" Condition="'$(NaqelPlugin)' == 'true'">
 		<Error Condition="'$(PackageId)' == '' or '$(Version)' == ''" Text="A plugin needs a PackageId and a Version for its manifest" />
 		<ItemGroup>
 			<_NaqelAbstractions Include="@(ReferencePath)" Condition="'%(Filename)' == 'Naqel.Abstractions'" />
@@ -94,6 +108,7 @@
 			<_NaqelManifestValue Include="assembly" Value="$(TargetFileName)" />
 			<_NaqelManifestValue Include="description" Value="$(Description)" />
 			<_NaqelManifestValue Include="authors" Value="$(Authors)" />
+			<_NaqelManifestValue Include="category" Value="$(NaqelPluginCategory)" Condition="'$(NaqelPluginCategory)' != ''" />
 		</ItemGroup>
 		<NaqelWriteManifest File="$(NaqelPluginManifest)" Values="@(_NaqelManifestValue)" />
 		<!-- The version alone too, for packing, which can come without building -->

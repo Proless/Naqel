@@ -1616,7 +1616,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(Data, "plugins", "Broken"));
         InstallTestPlugin("Old.Plugin", PluginPackages.NextMajor);
         var feed = Path.Combine(_temp, "feed");
-        PluginPackages.Write(feed, "Other.Plugin", "2.0.0");
+        PluginPackages.Write(feed, "Other.Plugin", "2.0.0", category: PluginCategories.Storage);
         var naqel = await StartAsync();
         await using var events = new EventRecorder(naqel);
         await naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("Feed", feed)] }, Token);
@@ -1625,7 +1625,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var builtIn = Assert.Single(plugins, plugin => plugin.Id == NaqelApp.BuiltInId);
         Assert.True(builtIn.BuiltIn);
         var test = Assert.Single(plugins, plugin => plugin.Id == "Naqel.TestPlugin");
-        Assert.Equal((PluginStatus.Loaded, "1.0.0", false), (test.Status, test.Version, test.BuiltIn));
+        Assert.Equal((PluginStatus.Loaded, "1.0.0", false, null), (test.Status, test.Version, test.BuiltIn, test.Category));
         // Its settings and lists have a page of their own in the UIs; the built-in registrations have none
         Assert.True(test.HasSettings);
         Assert.False(builtIn.HasSettings);
@@ -1640,7 +1640,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal($"Incompatible with this version of Naqel (needs plugin API {PluginPackages.NextMajor}, supported {PluginPackages.Current})", old.Problem);
 
         var found = Assert.Single(await naqel.Plugins.SearchAsync("", Token));
-        Assert.Equal(("Other.Plugin", "2.0.0", true), (found.Id, found.Version, found.Compatible));
+        Assert.Equal(("Other.Plugin", "2.0.0", "storage", true), (found.Id, found.Version, found.Category, found.Compatible));
         await naqel.Plugins.InstallAsync("Other.Plugin", cancellationToken: Token);
         await naqel.Plugins.RemoveAsync("Naqel.TestPlugin", Token);
 
@@ -1648,7 +1648,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.DoesNotContain(plugins, plugin => plugin.Id == "Naqel.TestPlugin");
         Assert.False(Directory.Exists(Path.Combine(Data, "plugins", "Naqel.TestPlugin")));
         var other = Assert.Single(plugins, plugin => plugin.Id == "Other.Plugin");
-        Assert.Equal((PluginStatus.Loaded, "2.0.0", null), (other.Status, other.Version, other.PendingVersion));
+        Assert.Equal((PluginStatus.Loaded, "2.0.0", "storage", null), (other.Status, other.Version, other.Category, other.PendingVersion));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.RemoveAsync(NaqelApp.BuiltInId, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Plugins.DisableAsync(NaqelApp.BuiltInId, Token)));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.RemoveAsync("Never.Installed", Token)));

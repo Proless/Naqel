@@ -108,6 +108,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     const found = adding.getByTestId('catalog').locator(`[data-package="${http}"]`)
     await expect(found).toContainText('Built-in')
     await expect(found.getByRole('button', { name: /^Installed / })).toBeDisabled()
+    await expect(adding.getByTestId('catalog').getByRole('list', { name: 'Protocols' }).locator('[data-package]')).toHaveCount(2)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/add-a-plugin.png` })
     await adding.getByRole('button', { name: 'Done' }).click()
@@ -119,6 +120,9 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove' }).click()
     await expect(row).toHaveCount(0)
     // The others that come with Naqel stay
+    // Each in its category, in the same order everywhere, and no category without a plugin
+    await expect(page.getByTestId('plugins').getByRole('heading')).toHaveText(['Protocols', 'Media', 'File hosts', 'Storage', 'Notifications'])
+    await expect(page.getByTestId('plugins').getByRole('list', { name: 'Storage' }).locator('[data-plugin]')).toHaveCount(2)
     const others = ['Naqel.Plugin.BitTorrent', 'Naqel.Plugin.WebDav', 'Naqel.Plugin.Sftp', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook', 'Naqel.Plugin.YtDlp', 'Naqel.Plugin.RealDebrid']
     await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(others.length)
     for (const other of others) await expect(page.getByTestId('plugins').locator(`[data-plugin="${other}"]`)).toBeVisible()

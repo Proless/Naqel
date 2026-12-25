@@ -7,10 +7,11 @@ import { serverMessage } from '../api/client'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
+import ListGroup from '../components/common/ListGroup.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import PluginCatalogDialog from '../components/plugins/PluginCatalogDialog.vue'
 import { usePluginInstall } from '../composables/usePluginInstall'
-import { canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
+import { byCategory, canSwitch, pluginBadge, type PluginInfo } from '../lib/plugins'
 import { usePlugins } from '../stores/plugins'
 import { useEngines } from '../stores/engines'
 import { factsLine } from '../lib/facts'
@@ -18,7 +19,7 @@ import { messageOf } from '../lib/errors'
 import { useServer } from '../stores/server'
 import { translatePlugin } from '../i18n/plugins'
 
-// The plugins: those installed, turned off and on, how their engines run, and the catalog that installs more; a loaded
+// The plugins: those installed, by category, turned off and on, how their engines run, and the catalog that installs more; a loaded
 // plugin's Settings leads to its page in Settings, and the cog to Settings' page for the plugins, with the sources the
 // catalog searches. Everything takes effect
 // at once; a plugin a running transfer uses can't be taken away until the transfer stops, which the server says when
@@ -33,6 +34,8 @@ const status = (plugin: PluginInfo) => {
 const server = useServer()
 const toast = useToast()
 const { t } = useI18n()
+
+const groups = computed(() => byCategory(plugins.installed))
 
 const error = ref<string | null>(null)
 async function load(): Promise<void> {
@@ -110,53 +113,55 @@ function menu(plugin: PluginInfo): DropdownMenuItem[] {
     />
 
     <ItemList :label="t('plugins.installedPlugins')" :loaded="plugins.loaded" :count="plugins.installed.length" :error="error" data-testid="plugins" @retry="load">
-      <ItemRow
-        v-for="plugin in plugins.installed"
-        :key="plugin.id"
-        icon="i-lucide-puzzle"
-        :title="plugin.name"
-        :muted="plugin.status !== 'Loaded' || plugin.pendingRemoval"
-        :data-plugin="plugin.id"
-      >
-        <template #badges>
-          <span v-if="plugin.version" class="tabular version">{{ plugin.version }}</span>
-          <UBadge v-if="pluginBadge(plugin)" :color="pluginBadge(plugin)!.color" variant="soft" class="rounded-full">{{ pluginBadge(plugin)!.label }}</UBadge>
-        </template>
-        <span v-if="plugin.description">{{ translatePlugin(plugin.id, 'description', plugin.description) }}</span>
-        <!-- One waiting to install is known only by its id until it loads -->
-        <span v-if="plugin.id !== plugin.name || plugin.authors">
-          <bdi v-if="plugin.id !== plugin.name">{{ plugin.id }}</bdi><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">{{ t('plugins.by', { authors: plugin.authors }) }}</template>
-        </span>
-        <span v-if="status(plugin)" class="tabular" data-testid="plugin-status">{{ status(plugin) }}</span>
-        <span v-if="plugin.problem" class="problem">{{ serverMessage(plugin.problemKey, plugin.problemArguments, plugin.problem) }}</span>
-        <template #actions>
-          <USwitch
-            v-if="canSwitch(plugin)"
-            :model-value="plugin.status !== 'Disabled'"
-            :loading="switching === plugin.id"
-            :disabled="switching !== null"
-            :aria-label="t('plugins.use', { name: plugin.name })"
-            data-testid="plugin-switch"
-            @update:model-value="(on: boolean) => setEnabled(plugin, on)"
-          />
-          <AppButton
-            v-if="plugins.updateFor(plugin.id)"
-            kind="primary"
-            icon="i-lucide-arrow-up-circle"
-            :loading="installing === plugin.id"
-            :disabled="installing !== null"
-            :aria-label="t('plugins.updateLabel', { name: plugin.name, version: plugins.updateFor(plugin.id)!.version })"
-            data-testid="plugin-update"
-            @click="install(plugins.updateFor(plugin.id)!)"
-          >
-            {{ t('plugins.updateTo', { version: plugins.updateFor(plugin.id)!.version }) }}
-          </AppButton>
-          <AppButton kind="secondary" v-if="plugin.status === 'Loaded' && plugin.hasSettings" icon="i-lucide-sliders-horizontal" :to="`/settings/plugins/${encodeURIComponent(plugin.id)}`">{{ t('plugins.settings') }}</AppButton>
-          <UDropdownMenu :items="menu(plugin)" :content="{ align: 'end' }">
-            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('plugins.more', { name: plugin.name })" />
-          </UDropdownMenu>
-        </template>
-      </ItemRow>
+      <ListGroup v-for="group in groups" :key="group.category" :title="group.title" :data-category="group.category">
+        <ItemRow
+          v-for="plugin in group.plugins"
+          :key="plugin.id"
+          icon="i-lucide-puzzle"
+          :title="plugin.name"
+          :muted="plugin.status !== 'Loaded' || plugin.pendingRemoval"
+          :data-plugin="plugin.id"
+        >
+          <template #badges>
+            <span v-if="plugin.version" class="tabular version">{{ plugin.version }}</span>
+            <UBadge v-if="pluginBadge(plugin)" :color="pluginBadge(plugin)!.color" variant="soft" class="rounded-full">{{ pluginBadge(plugin)!.label }}</UBadge>
+          </template>
+          <span v-if="plugin.description">{{ translatePlugin(plugin.id, 'description', plugin.description) }}</span>
+          <!-- One waiting to install is known only by its id until it loads -->
+          <span v-if="plugin.id !== plugin.name || plugin.authors">
+            <bdi v-if="plugin.id !== plugin.name">{{ plugin.id }}</bdi><template v-if="plugin.id !== plugin.name && plugin.authors"> · </template><template v-if="plugin.authors">{{ t('plugins.by', { authors: plugin.authors }) }}</template>
+          </span>
+          <span v-if="status(plugin)" class="tabular" data-testid="plugin-status">{{ status(plugin) }}</span>
+          <span v-if="plugin.problem" class="problem">{{ serverMessage(plugin.problemKey, plugin.problemArguments, plugin.problem) }}</span>
+          <template #actions>
+            <USwitch
+              v-if="canSwitch(plugin)"
+              :model-value="plugin.status !== 'Disabled'"
+              :loading="switching === plugin.id"
+              :disabled="switching !== null"
+              :aria-label="t('plugins.use', { name: plugin.name })"
+              data-testid="plugin-switch"
+              @update:model-value="(on: boolean) => setEnabled(plugin, on)"
+            />
+            <AppButton
+              v-if="plugins.updateFor(plugin.id)"
+              kind="primary"
+              icon="i-lucide-arrow-up-circle"
+              :loading="installing === plugin.id"
+              :disabled="installing !== null"
+              :aria-label="t('plugins.updateLabel', { name: plugin.name, version: plugins.updateFor(plugin.id)!.version })"
+              data-testid="plugin-update"
+              @click="install(plugins.updateFor(plugin.id)!)"
+            >
+              {{ t('plugins.updateTo', { version: plugins.updateFor(plugin.id)!.version }) }}
+            </AppButton>
+            <AppButton kind="secondary" v-if="plugin.status === 'Loaded' && plugin.hasSettings" icon="i-lucide-sliders-horizontal" :to="`/settings/plugins/${encodeURIComponent(plugin.id)}`">{{ t('plugins.settings') }}</AppButton>
+            <UDropdownMenu :items="menu(plugin)" :content="{ align: 'end' }">
+              <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('plugins.more', { name: plugin.name })" />
+            </UDropdownMenu>
+          </template>
+        </ItemRow>
+      </ListGroup>
       <template #empty>
         <UEmpty
           icon="i-lucide-puzzle"

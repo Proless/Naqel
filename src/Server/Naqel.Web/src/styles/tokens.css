@@ -63,7 +63,6 @@
   --view-fields-min-width: 280px; /* a view's fields, with their buttons beside them where there's room */
   --section-header-width: 224px; /* a section's title beside what it holds */
   --fact-min-width: 128px; /* the narrowest fact in a grid of them */
-  --card-wide-min-width: 320px; /* the narrowest card with a text and a button */
   --card-min-width: 200px; /* the narrowest card in a grid of them */
   --corner-width: 520px; /* the ornament in the page's corner */
   --corner-height: 360px;

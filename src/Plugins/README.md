@@ -236,6 +236,23 @@ A plugin is a .NET 10 class library with:
 - optionally, pages of its own in the side bar (`AddPage`, a `PluginPage` with a key, a title, an icon and whether it's live), such as yt-dlp's search: it responds to each `PageRequest`, what's typed and the button pressed, with a `PageResponse`, a `PluginView` with buttons (`ActionsBlock`) and buttons on a table's rows (`TableBlock.Actions`), links for *New*, and what happened, in Naqel's language; it never adds transfers itself
 - optionally, prompts for the user while it works, instead of failing (`IUserPrompt`: a job's from `IEngineHost.PromptFor` or the `JobContext` its resolvers get, a sign-in's in `IAccountProvider.SignInAsync`): a `PromptRequest`, a key, a title and a `PluginView`, such as a video with a field of its qualities, whose buttons (`ActionsBlock`) are its responses, one with a `Url` opening a page instead, such as a service's sign-in page. `PromptAsync` waits for the `PromptResponse`, the button pressed, or `null` if the user declined, and what's typed (`Values`); the job awaits the response meanwhile.
 - a reference to `Naqel.Abstractions`, and `<NaqelPlugin>true</NaqelPlugin>` in its project: the package's build targets then write the manifest, `naqel-plugin.json` (its id from `PackageId`, its name from `Title`, its version, description and authors, and the version of `Naqel.Abstractions` it's built against, the oldest it needs), and make `dotnet pack` pack the plugin as the catalog installs it: tagged `naqel-plugin` and `naqel-abstractions-<version>`, with the manifest at its root and every assembly it needs, except `Naqel.Abstractions`, in `plugin/`;
+- optionally, what it's mostly for, `<NaqelPluginCategory>storage</NaqelPluginCategory>` in its project, by which the apps list plugins, installed (from the manifest's `category`) and in a source (from the package's tag, `naqel-category-storage`): one of [the categories](#categories). Any other fails the build; a plugin without one is listed as *Uncategorized*;
 - optionally, its translations into other languages than English: `locales/<language>.json`, packed into `plugin/locales/`, ICU MessageFormat nested by name, with keys from its ids, such as `settings.<key>.title` and `.description`, a choice's `settings.<key>.choices.<value>`, `entryKinds.<kind>.title` and its settings' and actions', `settingGroups.<key>.title`, `actions.<key>.title`, `facts.<key>.title`, `engines.<name>.title`, the settings an engine's transfers choose for themselves (`ITransferEngine.JobSettings`, such as yt-dlp's quality) as `jobSettings.<key>.…`, a page's `pages.<key>.title` and `.description`, its fields as `pages.<key>.fields.<field>.…` and its buttons as `pages.<key>.actions.<action>.title`, a view's groups as `groups.<key>.title` and tables as `tables.<key>.title` and `.empty`, their columns as `tables.<key>.columns.<column>.title` and a text in one as `.values.<text>`, a prompt's `<key>.title`, its fields as `<key>.fields.<field>.…` and its buttons as `<key>.actions.<action>.title`, and `description`. Anything without a translation shows in its English.
 
-`Naqel.Plugin.Http`'s project shows how little that takes. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelabstractions) describes loading, ordering, settings and trust.
+### Categories
+
+| `NaqelPluginCategory` | Shown as | For plugins that |
+|---|---|---|
+| `protocol` | Protocols | add a way to transfer, such as FTP, tus or Usenet |
+| `media` | Media | get videos, music, podcasts or pictures from sites |
+| `file-host` | File hosts | download from file hosts, or through a service for them |
+| `storage` | Storage | add a kind of storage for locations, such as SMB or S3 |
+| `search` | Search | have a page to find something to transfer |
+| `automation` | Automation | add transfers by themselves, such as links another program hands over |
+| `processing` | Processing | do something with files once they're transferred, such as unpacking them or scanning them for viruses |
+| `notification` | Notifications | tell the user or a service what happened |
+| `integration` | Integrations | connect Naqel to another app, such as a media server or a home automation system |
+
+A plugin has one category, the one it's mostly for: yt-dlp also has a page to search, but it's `media`. In code they're the constants of `PluginCategories`.
+
+`Naqel.Plugin.Http`'s project shows how little a plugin takes. [The architecture](../../docs/architecture/app.md#65-plugins-in-naqelabstractions) describes loading, ordering, settings and trust.

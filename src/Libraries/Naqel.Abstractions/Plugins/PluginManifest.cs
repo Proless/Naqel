@@ -35,4 +35,10 @@ public sealed record PluginManifest
 
     /// <summary>Who made it, to show.</summary>
     public string? Authors { get; init; }
+
+    /// <summary>
+    /// What the plugin is mostly for, one of <see cref="PluginCategories"/>, by which the UIs group plugins; <c>null</c>,
+    /// or one this Naqel doesn't know, is uncategorized.
+    /// </summary>
+    public string? Category { get; init; }
 }

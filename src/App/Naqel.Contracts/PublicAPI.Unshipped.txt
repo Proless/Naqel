@@ -485,3 +485,7 @@ Naqel.Contracts.IPromptOperations.RespondAsync(string! promptId, Naqel.Plugins.P
 Naqel.Contracts.PromptInfo.PromptInfo(string! Id, Naqel.Plugins.PromptRequest! Request, System.DateTimeOffset Opened) -> void
 Naqel.Contracts.IPluginOperations.ShowPageAsync(string! pluginId, string! page, Naqel.Plugins.PageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.PageResponse!>!
 Naqel.Contracts.INaqel.Prompts.get -> Naqel.Contracts.IPromptOperations!
+Naqel.Contracts.PluginInfo.Category.get -> string?
+Naqel.Contracts.PluginInfo.Category.init -> void
+Naqel.Contracts.PluginPackage.Category.get -> string?
+Naqel.Contracts.PluginPackage.Category.init -> void
