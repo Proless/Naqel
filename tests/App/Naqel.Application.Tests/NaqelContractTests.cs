@@ -91,6 +91,14 @@ public abstract class NaqelContractTests : IAsyncLifetime
         return full;
     }
 
+    // The lines of a file the plugin may be writing to at that moment, which on Windows can't be opened as usual then
+    private static string[] LinesOf(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(file);
+        return reader.ReadToEnd().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    }
+
     private static async Task<NaqelErrorCode> CodeOfAsync(Func<Task> operation) => (await Assert.ThrowsAsync<NaqelException>(operation)).Code;
 
     private static async Task<string?> KeyOfAsync(Func<Task> operation) => (await Assert.ThrowsAsync<NaqelException>(operation)).Key;
@@ -405,9 +413,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.True(File.Exists(Path.Combine(Downloads, "repeated.txt")));
 
         var refused = Path.Combine(Data, "plugin-data", "Naqel.TestPlugin", "refused.txt");
-        await Eventually.Async(() => File.Exists(refused) && File.ReadAllLines(refused).Length == 3, "the refused ones said why");
-        Assert.Equal(["TransferException", "ArgumentException", "ArgumentException"], File.ReadAllLines(refused).Select(line => line.Split(':')[0]));
-        Assert.Contains("Location missing doesn't exist", File.ReadAllLines(refused)[2], StringComparison.Ordinal);
+        await Eventually.Async(() => File.Exists(refused) && LinesOf(refused).Length == 3, "the refused ones said why");
+        Assert.Equal(["TransferException", "ArgumentException", "ArgumentException"], LinesOf(refused).Select(line => line.Split(':')[0]));
+        Assert.Contains("Location missing doesn't exist", LinesOf(refused)[2], StringComparison.Ordinal);
     }
 
     [Fact]
