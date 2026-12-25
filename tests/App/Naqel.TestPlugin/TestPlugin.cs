@@ -48,7 +48,7 @@ public sealed class TestPlugin : INaqelPlugin
                 Choices = ["plain", "signed"],
                 ChoiceTitles = new Dictionary<string, string> { ["signed"] = "Signed" }
             },
-            new SettingDefinition("signature", "Signature", SettingKind.Secret) { Required = true, ShownWhen = new SettingCondition("style", ["signed"]) }
+            new SettingDefinition("signature", "Signature", SettingKind.Secret) { Required = true, VisibleWhen = new SettingCondition("style", ["signed"]) }
         ]), values =>
         {
             if (values["words"].Contains('!', StringComparison.Ordinal))
@@ -60,7 +60,7 @@ public sealed class TestPlugin : INaqelPlugin
             Task.FromResult($"{values["words"]}{(values.TryGetValue("signature", out var signature) ? $" ({signature.Length} signed)" : "")}"));
         registry.AddSourceResolver(new GreetingResolver(context.Settings, context.Entries, context.Environment, context.Localizer, context.Accounts), ResolverRole.Site);
         // Under another id, as a test installs it too, it's another resolver
-        registry.AddResolver(new TransferResolver(context.Manifest.Id == "Naqel.TestPlugin" ? "courier" : $"courier-{context.Manifest.Id}", "Courier") { Sources = new CourierResolver(context.Accounts), TakesByItself = link => link.AbsolutePath.StartsWith("express", StringComparison.Ordinal) });
+        registry.AddResolver(new TransferResolver(context.Manifest.Id == "Naqel.TestPlugin" ? "courier" : $"courier-{context.Manifest.Id}", "Courier") { Sources = new CourierResolver(context.Accounts), HandlesAutomatically = link => link.AbsolutePath.StartsWith("express", StringComparison.Ordinal) });
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
         registry.AddObserver(new Repeater(context.Jobs, Path.Combine(context.DataDirectory, "refused.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id, context.Settings));
@@ -119,7 +119,7 @@ public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITra
 
     public string Title => "Idle";
 
-    public EngineCapabilities Capabilities { get; } = new() { Pause = true, AnyLink = true, JobViews = true };
+    public EngineCapabilities Capabilities { get; } = new() { Pause = true, AcceptsAnyLink = true, JobViews = true };
 
     private IEngineHost? _host;
 
@@ -396,12 +396,12 @@ public sealed class Repeater(IJobs jobs, string path) : IJobObserver
         {
             return;
         }
-        await jobs.AddAsync(new JobToAdd(new Uri("greeting:repeated")) { Destination = jobEvent.Job.Destination, Labels = ["repeated"] }, cancellationToken);
+        await jobs.AddAsync(new NewJob(new Uri("greeting:repeated")) { Destination = jobEvent.Job.Destination, Labels = ["repeated"] }, cancellationToken);
         foreach (var wrong in new[]
         {
-            new JobToAdd(new Uri("nothing:handles")) { Destination = jobEvent.Job.Destination },
-            new JobToAdd(new Uri("greeting:nowhere")),
-            new JobToAdd(new Uri("greeting:wrong")) { Destination = new Uri("location://missing/") }
+            new NewJob(new Uri("nothing:handles")) { Destination = jobEvent.Job.Destination },
+            new NewJob(new Uri("greeting:nowhere")),
+            new NewJob(new Uri("greeting:wrong")) { Destination = new Uri("location://missing/") }
         })
         {
             try

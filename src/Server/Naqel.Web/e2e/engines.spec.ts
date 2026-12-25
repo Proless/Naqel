@@ -21,7 +21,7 @@ const jobs = [
 ]
 // yt-dlp's settings for a transfer: those whose choices depend on the video have none until it's looked at
 const choice = (key: string, title: string, more: object = {}) => ({ key, title, kind: 'Choice', choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, ...more })
-const quality = choice('quality', 'Quality', { choiceTitles: { best: 'Best', audio: 'Audio only', formats: 'Pick the formats' } })
+const quality = choice('quality', 'Quality', { choiceTitles: { best: 'Best', audio: 'Audio only', formats: 'Choose the formats' } })
 const videoFormat = choice('videoFormat', 'Video format')
 const container = choice('container', 'Save as', { choices: ['auto', 'mp4', 'mkv'], choiceTitles: { auto: 'As it comes' }, default: 'auto' })
 const audioFile = choice('audioFile', 'Save audio as', { choices: ['original', 'mp3'], choiceTitles: { original: 'As it comes' }, default: 'original' })
@@ -30,7 +30,7 @@ const playlist = { key: 'playlist', title: 'Whole playlist', kind: 'Boolean', de
 const pace = { key: 'pace', title: 'Pace', kind: 'Choice', choices: ['slow', 'fast'], choiceTitles: { slow: 'Slowly', fast: 'Fast' } }
 
 // What yt-dlp finds: a video of two heights in a playlist, or the playlist once that's chosen
-const shownWhen = (...values: string[]) => ({ key: 'quality', values })
+const visibleWhen = (...values: string[]) => ({ key: 'quality', values })
 const size = (number: number) => ({ key: 'size', title: 'Size', kind: 'Bytes', number })
 const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 const item = (id: string, title: string, facts: object[], children: object[] = [], link: string | null = null) => ({ id, title, facts, children, chosen: true, link, folder: link ? 'At the zoo' : '' })
@@ -64,10 +64,10 @@ const fieldsOf = (whole: boolean) => [
       default: 'best',
       choiceFacts: whole ? {} : { '1080p': [{ key: 'fps', title: 'Frame rate', kind: 'Text', text: '60 fps' }, size(52e6)], '720p': [size(12e6)] },
     },
-    ...(whole ? [] : [{ ...videoFormat, choices: ['303', '137'], default: '303', choiceTitles: { 303: '1080p · webm · vp9 · 303', 137: '1080p · mp4 · avc1 · 137' }, shownWhen: shownWhen('formats') }]),
-    { ...container, shownWhen: shownWhen('best', '1080p', '720p', 'formats') },
-    { ...audioFile, shownWhen: shownWhen('audio') },
-    { ...subtitles, choices: ['de', 'en'], choiceTitles: { de: 'Deutsch', en: 'English' }, shownWhen: shownWhen('best', '1080p', '720p', 'formats') },
+    ...(whole ? [] : [{ ...videoFormat, choices: ['303', '137'], default: '303', choiceTitles: { 303: '1080p · webm · vp9 · 303', 137: '1080p · mp4 · avc1 · 137' }, visibleWhen: visibleWhen('formats') }]),
+    { ...container, visibleWhen: visibleWhen('best', '1080p', '720p', 'formats') },
+    { ...audioFile, visibleWhen: visibleWhen('audio') },
+    { ...subtitles, choices: ['de', 'en'], choiceTitles: { de: 'Deutsch', en: 'English' }, visibleWhen: visibleWhen('best', '1080p', '720p', 'formats') },
     { ...playlist, default: whole ? 'true' : 'false' },
   ]
 const engines = [
@@ -85,17 +85,17 @@ const engines = [
     name: 'ytdlp',
     title: 'yt-dlp',
     pluginId: 'Naqel.Plugin.YtDlp',
-    capabilities: { pause: true, jobLimits: true, engineLimits: false, deleteData: true, seeding: false, anyLink: true },
+    capabilities: { pause: true, jobLimits: true, engineLimits: false, deleteData: true, seeding: false, acceptsAnyLink: true },
     facts: [],
   },
   { name: 'naqel', title: 'Direct', pluginId: null, capabilities: { pause: true, jobLimits: true, engineLimits: true, deleteData: true, seeding: false }, facts: [] },
 ]
 // Every engine is a resolver for its own links, and Real-Debrid one that Naqel's own engine works for
 const resolvers = [
-  { name: 'bittorrent', title: 'BitTorrent', engine: 'bittorrent', pluginId: 'Naqel.Plugin.BitTorrent', anyLink: false, jobSettings: [pace] },
-  { name: 'ytdlp', title: 'yt-dlp', engine: 'ytdlp', pluginId: 'Naqel.Plugin.YtDlp', anyLink: true, jobSettings: [quality, videoFormat, container, audioFile, subtitles, playlist] },
-  { name: 'real-debrid', title: 'Real-Debrid', engine: 'naqel', pluginId: 'Naqel.Plugin.RealDebrid', anyLink: false, jobSettings: [] },
-  { name: 'naqel', title: 'Direct', engine: 'naqel', pluginId: null, anyLink: false, jobSettings: [] },
+  { name: 'bittorrent', title: 'BitTorrent', engine: 'bittorrent', pluginId: 'Naqel.Plugin.BitTorrent', acceptsAnyLink: false, jobSettings: [pace] },
+  { name: 'ytdlp', title: 'yt-dlp', engine: 'ytdlp', pluginId: 'Naqel.Plugin.YtDlp', acceptsAnyLink: true, jobSettings: [quality, videoFormat, container, audioFile, subtitles, playlist] },
+  { name: 'real-debrid', title: 'Real-Debrid', engine: 'naqel', pluginId: 'Naqel.Plugin.RealDebrid', acceptsAnyLink: false, jobSettings: [] },
+  { name: 'naqel', title: 'Direct', engine: 'naqel', pluginId: null, acceptsAnyLink: false, jobSettings: [] },
 ]
 const resolversOf = (link: string) => (link.startsWith('magnet:') ? ['bittorrent', 'real-debrid'] : link.includes('youtube') ? ['ytdlp', 'naqel'] : ['naqel'])
 
@@ -228,7 +228,7 @@ test("a running torrent's details show its peers, trackers and itself as its eng
   const trackers = details.locator('[data-table="trackers"]')
   await expect(trackers.locator('tbody [data-column="status"]')).toHaveText(['Working', 'Failing'])
   // What a tracker doesn't say isn't known
-  await expect(trackers.locator('[data-row="https://gone.example.net/announce"] [data-column="seeds"]')).toContainText('Not known')
+  await expect(trackers.locator('[data-row="https://gone.example.net/announce"] [data-column="seeds"]')).toContainText('Unknown')
   await expect(trackers.locator('[data-row="https://gone.example.net/announce"] [data-column="message"]')).toHaveText('Connection refused')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/transfer-trackers.png` })
@@ -299,21 +299,21 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   await expect(card(first)).toContainText('yt-dlp')
   await expect(card(first).locator('img')).toHaveJSProperty('complete', true)
   await expect(card(locked).getByRole('alert')).toHaveText('This video is private')
-  await expect(card(magnet).getByRole('combobox', { name: 'Pace' })).toContainText('As in the settings')
+  await expect(card(magnet).getByRole('combobox', { name: 'Pace' })).toContainText('Default')
   await expect(dialog.locator('[data-link]')).toHaveCount(5)
   expect(inspected.map((asked) => asked.reference).sort()).toEqual([first, second, locked, magnet, album, file].sort())
   expect(inspected.every((asked) => asked.resolver === undefined && Object.keys(asked.settings).length === 0)).toBe(true)
 
   // Only the qualities the video has, each with what there is to say about it
   await card(first).getByRole('combobox', { name: 'Quality' }).click()
-  await expect(page.getByRole('option')).toHaveText(['Best', '1080p · 60 fps · 52 MB', '720p · 12 MB', 'Audio only', 'Pick the formats'])
+  await expect(page.getByRole('option')).toHaveText(['Best', '1080p · 60 fps · 52 MB', '720p · 12 MB', 'Audio only', 'Choose the formats'])
   await page.screenshot({ path: `${screenshots}/new-link-qualities.png` })
   // Picking the formats asks which, and only sound has no picture's file or subtitles
   await page.getByRole('option', { name: 'Audio only' }).click()
   await expect(card(first).locator('[data-setting]')).toHaveCount(3)
   await expect(card(first).getByRole('combobox', { name: 'Save audio as' })).toBeVisible()
   await card(first).getByRole('combobox', { name: 'Quality' }).click()
-  await page.getByRole('option', { name: 'Pick the formats' }).click()
+  await page.getByRole('option', { name: 'Choose the formats' }).click()
   await card(first).getByRole('combobox', { name: 'Video format' }).click()
   await page.getByRole('option', { name: /avc1/ }).click()
   await card(first).getByLabel('Subtitles').click()
@@ -493,7 +493,7 @@ test('a link that may be a web page can be looked at for videos, and is the page
   await card(story).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
   await expect(card(story)).toContainText('Me at the zoo')
   await card(plain).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
-  await expect(card(plain)).toContainText('yt-dlp found nothing there: Unsupported URL')
+  await expect(card(plain)).toContainText('No results from yt-dlp: Unsupported URL')
   await expect(card(plain)).toContainText('Direct')
   // The page itself after all, and the video again
   await card(story).getByRole('button', { name: 'Download the page itself' }).click()

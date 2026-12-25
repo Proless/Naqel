@@ -214,8 +214,8 @@
         "tags": [
           "Jobs"
         ],
-        "summary": "Keeps a small file from the user's own device, such as a torrent file, and says the link to add a job for it by.",
-        "operationId": "KeepFile",
+        "summary": "Stores a small file from the user's own device, such as a torrent file, and says the link to add a job for it by.",
+        "operationId": "StoreFile",
         "parameters": [
           {
             "name": "name",
@@ -242,7 +242,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KeptFile"
+                  "$ref": "#/components/schemas/StoredFile"
                 }
               }
             }
@@ -2144,7 +2144,7 @@
               "null",
               "string"
             ],
-            "description": "The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be\nchosen for any link (bool ResolverInfo.AnyLink), such as the video engine's for a page; `null`\nfor the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder)."
+            "description": "The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be\nchosen for any link (bool ResolverInfo.AcceptsAnyLink), such as the video engine's for a page; `null`\nfor the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder)."
           },
           "settings": {
             "type": "object",
@@ -2365,7 +2365,7 @@
             "type": "boolean",
             "description": "Jobs can keep uploading after their content is complete, such as torrents that seed."
           },
-          "anyLink": {
+          "acceptsAnyLink": {
             "type": "boolean",
             "description": "The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such\nas a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't."
           },
@@ -2939,20 +2939,6 @@
         },
         "description": "What a job is doing now, as its engine shows it."
       },
-      "KeptFile": {
-        "required": [
-          "link"
-        ],
-        "type": "object",
-        "properties": {
-          "link": {
-            "type": "string",
-            "description": "The link to add a job for it by",
-            "format": "uri"
-          }
-        },
-        "description": "A file kept from the user's own device."
-      },
       "LinkResolvers": {
         "required": [
           "names",
@@ -2965,7 +2951,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The names of those that take it when they're chosen, in order; not of those that can be chosen for any\n            link (bool ResolverInfo.AnyLink) without knowing this one"
+            "description": "The names of those that take it when they're chosen, in order; not of those that can be chosen for any\n            link (bool ResolverInfo.AcceptsAnyLink) without knowing this one"
           },
           "automatic": {
             "type": [
@@ -3264,7 +3250,7 @@
             },
             "description": "The names of the resolvers (string ResolverInfo.Name) in the order a job goes to the first that takes its link,\nwhile none is chosen for it; empty for Naqel's own order. One that isn't named, as its plugin is new, comes before\nNaqel's own, and a name nothing has now is kept for when its plugin is back."
           },
-          "handOverToEngines": {
+          "startFollowUps": {
             "type": "boolean",
             "description": "Whether a job's finished files that another resolver takes continue as its jobs, into the same\ndestination, such as a torrent file downloaded over HTTP as a torrent."
           },
@@ -3946,7 +3932,7 @@
             ],
             "description": "The id of the plugin it comes from, or `null` for Naqel's own."
           },
-          "anyLink": {
+          "acceptsAnyLink": {
             "type": "boolean",
             "description": "Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the\njob fails when it can't."
           },
@@ -4108,7 +4094,7 @@
             "type": "boolean",
             "description": "Whether a SettingKind.Choice setting can have several of its values at once, such as subtitles in\ntwo languages; its value is then those chosen, separated by commas, so no choice has a comma."
           },
-          "shownWhen": {
+          "visibleWhen": {
             "oneOf": [
               {
                 "type": "null"
@@ -4275,6 +4261,20 @@
           }
         },
         "description": "A kind of storage a location can be."
+      },
+      "StoredFile": {
+        "required": [
+          "link"
+        ],
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "description": "The link to add a job for it by",
+            "format": "uri"
+          }
+        },
+        "description": "A file stored from the user's own device."
       },
       "Stream": {
         "type": "string",

@@ -20,5 +20,5 @@ const isWeb = (link: string) => /^https?:/i.test(link)
 
 /** The resolvers to choose from for a link: those that take it, and for a web address those that can be tried on any. */
 export function choicesFor(link: string, found: LinkResolvers | undefined, all: readonly ResolverInfo[]): string[] {
-  return all.filter((each) => found?.names.includes(each.name) || (each.anyLink && isWeb(link))).map((each) => each.name)
+  return all.filter((each) => found?.names.includes(each.name) || (each.acceptsAnyLink && isWeb(link))).map((each) => each.name)
 }

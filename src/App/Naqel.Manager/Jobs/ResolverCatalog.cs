@@ -60,11 +60,11 @@ public sealed class ResolverCatalog
         ArgumentNullException.ThrowIfNull(reference);
         if (name == null)
         {
-            return TakersOf(reference, destination).FirstOrDefault()
+            return FindHandlers(reference, destination).FirstOrDefault()
                 ?? throw new TransferException($"No engine handles {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
         }
         var named = Find(name) ?? throw new ArgumentException($"There's no resolver {name}", nameof(name));
-        return named.AnyLink || named.Takes(reference, destination)
+        return named.AcceptsAnyLink || named.CanHandle(reference, destination)
             ? named
             : throw new TransferException($"The resolver {name} doesn't take {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
     }
@@ -73,5 +73,5 @@ public sealed class ResolverCatalog
     public JobResolver? Find(string name) => All.FirstOrDefault(resolver => resolver.Name == name);
 
     /// <summary>The resolvers that take a link while none is chosen for it, in order.</summary>
-    internal IEnumerable<JobResolver> TakersOf(Uri reference, Uri? destination) => All.Where(resolver => resolver.TakesByItself(reference, destination));
+    internal IEnumerable<JobResolver> FindHandlers(Uri reference, Uri? destination) => All.Where(resolver => resolver.HandlesAutomatically(reference, destination));
 }

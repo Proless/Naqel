@@ -15,21 +15,21 @@ export function useLocationTest() {
   /** Whether a test is running */
   const running = ref(false)
 
-  async function run(name: string | null, test: () => Promise<LocationTest>): Promise<void> {
+  async function run(test: () => Promise<LocationTest>): Promise<void> {
     running.value = true
     try {
       const result = await test()
       toast.add({
         color: 'success',
         icon: 'i-lucide-circle-check',
-        title: name ? t('locations.testing.works', { name }) : t('locations.testing.worksNew'),
+        title: t('locations.testing.works'),
         description: result.written ? t('locations.testing.written') : t('locations.testing.read'),
       })
     } catch (failure) {
       toast.add({
         color: 'error',
         icon: 'i-lucide-circle-x',
-        title: name ? t('locations.testing.failed', { name }) : t('locations.testing.failedNew'),
+        title: t('locations.testing.failed'),
         description: messageOf(failure),
       })
     } finally {
@@ -40,9 +40,9 @@ export function useLocationTest() {
   return {
     running,
     /** Tries the kept location named. */
-    test: (name: string) => run(name, () => locations.test(name)),
+    test: (name: string) => run(() => locations.test(name)),
     /** Tries what's typed; for a location being changed, its kept secrets where none is typed. */
     testSettings: (kind: string, settings: Record<string, string>, name: string | null) =>
-      run(name, () => locations.testSettings(kind, settings, name)),
+      run(() => locations.testSettings(kind, settings, name)),
   }
 }

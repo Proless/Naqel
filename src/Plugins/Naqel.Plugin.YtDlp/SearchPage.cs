@@ -59,7 +59,7 @@ public sealed class SearchPage(YtDlpEngine engine, IPluginLocalizer localizer)
                 // The link of a video it found, which comes back from the UI
                 if (!Uri.TryCreate(request.Row, UriKind.Absolute, out var link) || (link.Scheme != Uri.UriSchemeHttps && link.Scheme != Uri.UriSchemeHttp))
                 {
-                    throw new ArgumentException(localizer.Format("notAVideo", "That isn't a video's link"));
+                    throw new ArgumentException(localizer.Format("notAVideo", "Not a video link"));
                 }
                 return new PageResponse { Links = [link] };
             default:

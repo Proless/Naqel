@@ -42,7 +42,7 @@ public sealed record SettingDefinition(string Key, string Title, SettingKind Kin
     /// one where it's <see cref="Required"/>, only then. Only for the settings of a kind of entry or of storage, which
     /// are set at once.
     /// </summary>
-    public SettingCondition? ShownWhen { get; init; }
+    public SettingCondition? VisibleWhen { get; init; }
 
     /// <summary>Whether it needs a value before it's used, such as a location's folder.</summary>
     public bool Required { get; init; }

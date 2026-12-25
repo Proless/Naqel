@@ -26,8 +26,8 @@ public sealed class JobResolver
     /// <summary>What a plugin added, or <c>null</c> for an engine.</summary>
     public TransferResolver? Added { get; }
 
-    /// <summary>Whether the user can choose it for a link it doesn't know (<see cref="EngineCapabilities.AnyLink"/>).</summary>
-    public bool AnyLink => Added == null && Engine.Capabilities.AnyLink;
+    /// <summary>Whether the user can choose it for a link it doesn't know (<see cref="EngineCapabilities.AcceptsAnyLink"/>).</summary>
+    public bool AcceptsAnyLink => Added == null && Engine.Capabilities.AcceptsAnyLink;
 
     /// <summary>The settings a job of it can have of its own.</summary>
     public IReadOnlyList<SettingDefinition> JobSettings => Engine.JobSettings;
@@ -59,11 +59,11 @@ public sealed class JobResolver
     /// </summary>
     /// <param name="reference">The link</param>
     /// <param name="destination">Where it goes, or <c>null</c> while that isn't known, as before the rules said</param>
-    public bool Takes(Uri reference, Uri? destination = null) =>
+    public bool CanHandle(Uri reference, Uri? destination = null) =>
         (Added?.Sources?.CanResolve(reference) ?? Engine.CanHandle(reference)) && (Added?.Targets == null || destination != null && Added.Targets.CanResolve(destination));
 
     /// <summary>Whether it takes a transfer while no resolver is chosen for it, when it's its turn.</summary>
-    public bool TakesByItself(Uri reference, Uri? destination = null) => Takes(reference, destination) && Added?.TakesByItself?.Invoke(reference) != false;
+    public bool HandlesAutomatically(Uri reference, Uri? destination = null) => CanHandle(reference, destination) && Added?.HandlesAutomatically?.Invoke(reference) != false;
 
     /// <summary>Where a job for <paramref name="reference"/> gets its content from, as it says.</summary>
     internal JobHost? HostOf(Uri reference) => Added?.Sources is { } sources ? (sources as ISiteHost)?.HostOf(reference) : Engine.HostOf(reference);

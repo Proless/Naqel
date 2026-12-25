@@ -29,11 +29,11 @@ public sealed class RealDebridDownloadTests
     {
         await using var run = await StartAsync();
         run.Settings["excluded"] = "excluded.test";
-        Assert.False(run.Resolver.TakesByItself!(new Uri(link)));
+        Assert.False(run.Resolver.HandlesAutomatically!(new Uri(link)));
 
         await run.SignInAsync("alice");
 
-        Assert.Equal(taken, run.Resolver.Sources!.CanResolve(new Uri(link)) && run.Resolver.TakesByItself(new Uri(link)));
+        Assert.Equal(taken, run.Resolver.Sources!.CanResolve(new Uri(link)) && run.Resolver.HandlesAutomatically(new Uri(link)));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class RealDebridDownloadTests
     [InlineData(20, TransferErrorKind.AccessDenied, "Real-Debrid downloads this only for premium accounts")]
     [InlineData(35, TransferErrorKind.NotFound, "Real-Debrid doesn't offer this file")]
     [InlineData(16, TransferErrorKind.Unsupported, "Real-Debrid doesn't support hoster.test")]
-    [InlineData(29, TransferErrorKind.Unsupported, "This is larger than Real-Debrid takes")]
+    [InlineData(29, TransferErrorKind.Unsupported, "Larger than Real-Debrid allows")]
     [InlineData(27, TransferErrorKind.Protocol, "Real-Debrid refused: refused_for_a_test")]
     public async Task What_trying_again_cant_help_fails_the_job_saying_why(int code, TransferErrorKind kind, string why)
     {
@@ -246,20 +246,20 @@ public sealed class RealDebridDownloadTests
 
         // After a restart they're known without asking, also when they can't be had a day later
         await run.RestartAsync();
-        bool Takes() => run.Resolver.Sources!.CanResolve(new Uri(Link));
-        Assert.True(Takes());
+        bool CanHandle() => run.Resolver.Sources!.CanResolve(new Uri(Link));
+        Assert.True(CanHandle());
         Assert.Equal(1, run.Service.CountOf("hosts/regex"));
         run.Service.Down = true;
         run.Time.Advance(TimeSpan.FromHours(25));
-        Assert.True(Takes());
+        Assert.True(CanHandle());
         await UntilAsync(() => run.Service.CountOf("hosts/regex") == 2, "it was asked again");
-        Assert.True(Takes());
+        Assert.True(CanHandle());
 
         run.Service.Down = false;
         await UntilAsync(() =>
         {
             run.Time.Advance(TimeSpan.FromMinutes(61));
-            return Takes() && run.Service.CountOf("hosts/regexFolder") == 2;
+            return CanHandle() && run.Service.CountOf("hosts/regexFolder") == 2;
         }, "it had them again");
     }
 

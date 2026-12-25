@@ -223,7 +223,7 @@ test('New saves into a folder of a location, typed, found or a new one, and offe
   await dialog.getByRole('combobox', { name: 'Save to' }).click()
   await page.getByRole('option', { name: /e2e-out/ }).click()
   await dialog.getByRole('button', { name: 'Choose a folder' }).click()
-  await expect(finder.getByRole('group', { name: 'Used before' }).getByRole('button')).toHaveText(['films/My 2026'])
+  await expect(finder.getByRole('group', { name: 'Recent' }).getByRole('button')).toHaveText(['films/My 2026'])
   await finder.getByTestId('location-browser').getByRole('button', { name: 'films', exact: true }).click()
   await expect(finder.locator('[data-item="films/My 2026"]')).toBeVisible()
   await finder.getByRole('button', { name: 'Use this folder' }).click()
@@ -412,7 +412,7 @@ test('the toolbar searches, sorts and changes the density', async ({ page, reque
 
 test("a plugin's prompts open, and are responded to or declined", async ({ page }) => {
   const field = (key: string, title: string, kind: string, more: object = {}) => ({
-    key, title, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: true, multiline: false, group: null, ...more,
+    key, title, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: true, multiline: false, group: null, ...more,
   })
   const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
   const asked = new Date().toISOString()

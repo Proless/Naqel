@@ -1,6 +1,6 @@
 # Naqel UI Design Guidelines
 
-Modern UI guidelines for the Naqel web app (Vue 3). The goal is an interface that feels fast, calm and trustworthy, and that puts the user's main tasks (adding, watching and managing downloads) in front.
+Modern UI guidelines for the Naqel web app (Vue 3). The goal is an interface that feels fast, calm and trustworthy, and that puts the user's main tasks (adding, watching and managing transfers) in front.
 
 ![The design the web UI started from: the downloads list with its header, side bar, banner, rows in every state and a toast](images/ui-mockup.webp)
 
@@ -378,7 +378,7 @@ Rules:
 - Auto-hide after 4–6 s; errors stay until dismissed. Pause the timer on hover.
 - Can include one action ("Undo", "Show").
 - Use `role="status"` (info/success) or `role="alert"` (errors).
-- Use them for events the user didn't directly trigger on screen: "ubuntu.iso finished", "3 downloads failed".
+- Use them for events the user didn't directly trigger on screen: "ubuntu.iso finished", "3 transfers failed".
 - Several of the same are one toast that counts them, not a stack.
 - None lies over a dialog's buttons: while one is open, what happens elsewhere waits, and the dialog's own answers show at the top.
 
@@ -386,7 +386,7 @@ Rules:
 
 - Use for confirmations and short forms only. Long forms are pages or drawers.
 - Width 440px (confirm) or 560px (form). Radius `--radius-lg`, `--shadow-lg`, dimmed backdrop.
-- Title says what happens ("Remove 3 downloads?"), body explains consequences, buttons named by action ("Remove", not "OK"). The destructive option is the danger variant.
+- Title says what happens ("Remove 3 transfers?"), body explains consequences, buttons named by action ("Remove", not "OK"). The destructive option is the danger variant.
 - Focus trap, close on `Esc`, return focus to the trigger after closing. Use a headless library for this (see §7).
 
 ### 4.10 Menus, popovers, tooltips
@@ -398,7 +398,7 @@ Rules:
 
 | State | Pattern |
 |---|---|
-| Empty list | Icon or simple illustration, one headline ("No downloads yet"), one sentence, the main action button. Per filter: "Nothing has failed. 🎉" |
+| Empty list | Icon or simple illustration, one headline ("No transfers"), one sentence, the main action button. Per filter: "Nothing has failed. 🎉" |
 | Loading (first load) | Skeleton rows that match the real row layout. No full-page spinner. |
 | Loading (refresh) | Keep old data, show a thin progress line in the toolbar. |
 | Error | Explain what happened in plain words + "Try again" button. Keep technical details behind "Show details". |
@@ -448,7 +448,7 @@ Rules:
 | Icons | `lucide-vue-next` |
 | Utilities | **VueUse** – `useDark`, `useMagicKeys`, `useLocalStorage`, `useIntervalFn`, `useEventListener` |
 | State | Pinia (download store, settings store, UI store) |
-| Routing | Vue Router, one route per sidebar view (`/downloads/active`, …) |
+| Routing | Vue Router, one route per sidebar view (`/transfers`, …) |
 | Lists | `@tanstack/vue-virtual` once lists can exceed a few hundred rows |
 
 ### 7.2 Folder structure
@@ -469,7 +469,7 @@ src/
     useShortcuts.ts
     useFormat.ts      # bytes, speed, relative time
   stores/
-    downloads.ts
+    transfers.ts
     settings.ts
   views/
 ```
@@ -661,7 +661,7 @@ The UI names things and actions; it doesn't explain how Naqel works. Write as a 
 7. Make the password banner actionable ("Set password" → settings field).
 8. Header: show live total speed and active count next to the connection pill.
 9. Add dark mode via tokens + `useDark`.
-10. Add toasts for finished/failed downloads and a `Ctrl/⌘ + K` command palette.
+10. Add toasts for completed and failed transfers and a `Ctrl/⌘ + K` command palette.
 11. Add empty, skeleton, error and disconnected states for every list view.
 12. Run the accessibility checklist (§6) before release.
 

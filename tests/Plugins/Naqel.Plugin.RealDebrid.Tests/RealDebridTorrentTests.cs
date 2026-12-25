@@ -109,12 +109,12 @@ public sealed class RealDebridTorrentTests
 
         await File.WriteAllTextAsync(file, "<html>Sign in first</html>", Token);
         var refused = await Assert.ThrowsAsync<TransferException>(() => run.InspectAsync(file, "real-debrid"));
-        Assert.Equal((TransferErrorKind.Unsupported, "This isn't a torrent Real-Debrid can read"), (refused.Kind, refused.Message));
+        Assert.Equal((TransferErrorKind.Unsupported, "Real-Debrid can't read this torrent"), (refused.Kind, refused.Message));
         Assert.Equal(2, run.Service.CountOf("torrents/addTorrent"));
     }
 
     [Theory]
-    [InlineData("dead", "Nobody shares this torrent anymore, so Real-Debrid can't download it")]
+    [InlineData("dead", "This torrent has no seeds, so Real-Debrid can't download it")]
     [InlineData("virus", "Real-Debrid found a virus in the torrent")]
     [InlineData("error", "Real-Debrid couldn't download the torrent")]
     public async Task One_it_cant_download_fails_saying_why_and_is_added_anew_when_its_retried(string state, string why)

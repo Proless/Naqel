@@ -103,7 +103,7 @@ defineExpose<ExposedTab>({ count, toAdd, settle })
           <UBadge v-for="item in items" :key="item.uri" color="neutral" variant="soft" class="files__chip">
             <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" aria-hidden="true" />
             {{ item.name }}
-            <AppButton kind="link" icon="i-lucide-x" size="xs" class="p-0" :aria-label="t('transfers.adding.leaveOut', { name: item.name })" @click="picked.delete(item.uri)" />
+            <AppButton kind="link" icon="i-lucide-x" size="xs" class="p-0" :aria-label="t('transfers.adding.remove', { name: item.name })" @click="picked.delete(item.uri)" />
           </UBadge>
         </div>
       </template>

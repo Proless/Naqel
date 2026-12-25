@@ -72,7 +72,7 @@ test('New starts from a preset, and sends it with what was changed after', async
             {
               type: 'fields',
               fields: [
-                choice('preset', 'Preset', ['none', 'music', 'anywhere', 'archive', own], preset, { choiceTitles: { none: 'None', music: 'Music', anywhere: 'Plays everywhere', archive: 'Archive', [own]: 'For the TV' } }),
+                choice('preset', 'Preset', ['none', 'music', 'anywhere', 'archive', own], preset, { choiceTitles: { none: 'None', music: 'Music', anywhere: 'Maximum compatibility', archive: 'Archive', [own]: 'For the TV' } }),
                 choice('quality', 'Quality', music ? ['audio'] : ['best', '1080p', '720p', 'audio'], music ? 'audio' : preset === own ? '1080p' : 'best', { choiceTitles: { best: 'Best', audio: 'Audio only' } }),
                 ...(music
                   ? [choice('audioFile', 'Save audio as', ['original', 'm4a', 'mp3'], 'm4a')]

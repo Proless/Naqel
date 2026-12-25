@@ -31,9 +31,9 @@ internal static class JobEndpoints
         jobs.MapPost("/inspect", (InspectLinkRequest request, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.InspectAsync(request, cancellationToken))
             .WithName("InspectLink").WithSummary("Has the resolver a job for a link would go to look at it first, such as for a video's title and the qualities it has.");
 
-        jobs.MapPost("/files", (string name, Stream content, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.KeepFileAsync(name, content, cancellationToken))
+        jobs.MapPost("/files", (string name, Stream content, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.StoreFileAsync(name, content, cancellationToken))
             .Accepts<Stream>("application/octet-stream")
-            .WithName("KeepFile").WithSummary("Keeps a small file from the user's own device, such as a torrent file, and says the link to add a job for it by.");
+            .WithName("StoreFile").WithSummary("Stores a small file from the user's own device, such as a torrent file, and says the link to add a job for it by.");
 
         jobs.MapPut("/{jobId}/resolver", (string jobId, SetResolverRequest request, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Jobs.SetResolverAsync(jobId, request.Resolver, cancellationToken)))

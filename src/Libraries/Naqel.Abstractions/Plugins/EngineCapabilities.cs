@@ -24,7 +24,7 @@ public sealed record EngineCapabilities
     /// The user can choose the engine for a link it doesn't take by itself (<see cref="ITransferEngine.CanHandle"/>), such
     /// as a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't.
     /// </summary>
-    public bool AnyLink { get; init; }
+    public bool AcceptsAnyLink { get; init; }
 
     /// <summary>
     /// Its jobs show what they're doing as views of their own (<see cref="IEngineJob.GetViewAsync"/>), such as a

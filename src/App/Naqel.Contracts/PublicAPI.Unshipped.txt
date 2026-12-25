@@ -371,17 +371,6 @@ override Naqel.Contracts.SetResolverRequest.Equals(object? obj) -> bool
 Naqel.Contracts.SetResolverRequest.Equals(Naqel.Contracts.SetResolverRequest? other) -> bool
 Naqel.Contracts.SetResolverRequest.<Clone>$() -> Naqel.Contracts.SetResolverRequest!
 Naqel.Contracts.SetResolverRequest.Deconstruct(out string! Resolver) -> void
-Naqel.Contracts.KeptFile.Link.get -> System.Uri!
-Naqel.Contracts.KeptFile.Link.init -> void
-Naqel.Contracts.KeptFile
-override Naqel.Contracts.KeptFile.ToString() -> string!
-static Naqel.Contracts.KeptFile.operator !=(Naqel.Contracts.KeptFile? left, Naqel.Contracts.KeptFile? right) -> bool
-static Naqel.Contracts.KeptFile.operator ==(Naqel.Contracts.KeptFile? left, Naqel.Contracts.KeptFile? right) -> bool
-override Naqel.Contracts.KeptFile.GetHashCode() -> int
-override Naqel.Contracts.KeptFile.Equals(object? obj) -> bool
-Naqel.Contracts.KeptFile.Equals(Naqel.Contracts.KeptFile? other) -> bool
-Naqel.Contracts.KeptFile.<Clone>$() -> Naqel.Contracts.KeptFile!
-Naqel.Contracts.KeptFile.Deconstruct(out System.Uri! Link) -> void
 Naqel.Contracts.IResolverOperations
 Naqel.Contracts.ResolverInfo.Engine.get -> string!
 Naqel.Contracts.ResolverInfo.Engine.init -> void
@@ -409,9 +398,7 @@ override Naqel.Contracts.FindResolversRequest.Equals(object? obj) -> bool
 Naqel.Contracts.FindResolversRequest.Equals(Naqel.Contracts.FindResolversRequest? other) -> bool
 Naqel.Contracts.FindResolversRequest.<Clone>$() -> Naqel.Contracts.FindResolversRequest!
 Naqel.Contracts.FindResolversRequest.Deconstruct(out System.Collections.Generic.IReadOnlyList<System.Uri!>! Links) -> void
-Naqel.Contracts.IJobOperations.KeepFileAsync(string! name, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.KeptFile!>!
 Naqel.Contracts.IJobOperations.SetResolverAsync(string! jobId, string! resolver, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-Naqel.Contracts.KeptFile.KeptFile(System.Uri! Link) -> void
 Naqel.Contracts.SetResolverRequest.SetResolverRequest(string! Resolver) -> void
 Naqel.Contracts.InspectedLink.InspectedLink(string! Resolver, Naqel.Plugins.PluginView? View) -> void
 Naqel.Contracts.InspectLinkRequest.Resolver.get -> string?
@@ -428,8 +415,6 @@ Naqel.Contracts.FindResolversRequest.Destination.get -> System.Uri?
 Naqel.Contracts.FindResolversRequest.Destination.init -> void
 Naqel.Contracts.ResolverInfo.PluginId.get -> string?
 Naqel.Contracts.ResolverInfo.PluginId.init -> void
-Naqel.Contracts.ResolverInfo.AnyLink.get -> bool
-Naqel.Contracts.ResolverInfo.AnyLink.init -> void
 Naqel.Contracts.ResolverInfo.JobSettings.init -> void
 Naqel.Contracts.ResolverInfo.JobSettings.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>!
 Naqel.Contracts.NaqelSettings.ResolverOrder.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -489,3 +474,20 @@ Naqel.Contracts.PluginInfo.Category.get -> string?
 Naqel.Contracts.PluginInfo.Category.init -> void
 Naqel.Contracts.PluginPackage.Category.get -> string?
 Naqel.Contracts.PluginPackage.Category.init -> void
+Naqel.Contracts.StoredFile.Link.get -> System.Uri!
+Naqel.Contracts.StoredFile.Link.init -> void
+Naqel.Contracts.StoredFile
+override Naqel.Contracts.StoredFile.ToString() -> string!
+static Naqel.Contracts.StoredFile.operator !=(Naqel.Contracts.StoredFile? left, Naqel.Contracts.StoredFile? right) -> bool
+static Naqel.Contracts.StoredFile.operator ==(Naqel.Contracts.StoredFile? left, Naqel.Contracts.StoredFile? right) -> bool
+override Naqel.Contracts.StoredFile.GetHashCode() -> int
+override Naqel.Contracts.StoredFile.Equals(object? obj) -> bool
+Naqel.Contracts.StoredFile.Equals(Naqel.Contracts.StoredFile? other) -> bool
+Naqel.Contracts.StoredFile.<Clone>$() -> Naqel.Contracts.StoredFile!
+Naqel.Contracts.StoredFile.Deconstruct(out System.Uri! Link) -> void
+Naqel.Contracts.IJobOperations.StoreFileAsync(string! name, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.StoredFile!>!
+Naqel.Contracts.StoredFile.StoredFile(System.Uri! Link) -> void
+Naqel.Contracts.ResolverInfo.AcceptsAnyLink.get -> bool
+Naqel.Contracts.ResolverInfo.AcceptsAnyLink.init -> void
+Naqel.Contracts.NaqelSettings.StartFollowUps.get -> bool
+Naqel.Contracts.NaqelSettings.StartFollowUps.init -> void

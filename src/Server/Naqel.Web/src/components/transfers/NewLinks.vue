@@ -48,7 +48,7 @@ const links = computed(() => parsed.value.links)
 const RULES = '__rules__'
 const { destinations, first, choiceOf, making, made } = useDestinationChoices()
 const hasRules = computed(() => settings.current?.rules.some((rule) => rule.enabled) ?? false)
-const choices = computed(() => [...(hasRules.value ? [{ label: t('transfers.adding.byRules'), value: RULES, icon: 'i-lucide-route' }] : []), ...destinations.value])
+const choices = computed(() => [...(hasRules.value ? [{ label: t('transfers.adding.useRules'), value: RULES, icon: 'i-lucide-route' }] : []), ...destinations.value])
 const chosen = ref<string | undefined>()
 const destination = computed({
   get: () => chosen.value ?? (hasRules.value ? RULES : (server.defaultDestination ?? first.value)),
@@ -70,7 +70,7 @@ const resolverChoices = computed(() => [{ label: t('transfers.adding.automatic')
 const resolverHelp = computed(() =>
   !chosenResolver.value
     ? t('transfers.adding.automaticHelp')
-    : resolvers.all.find((each) => each.name === chosenResolver.value)?.anyLink
+    : resolvers.all.find((each) => each.name === chosenResolver.value)?.acceptsAnyLink
       ? t('transfers.adding.resolverHelp')
       : t('transfers.adding.resolverOwnLinks'),
 )
@@ -95,7 +95,7 @@ async function keepFiles(files: Iterable<File>): Promise<void> {
   keeping.value = true
   problem.value = null
   try {
-    for (const file of files) join(await transfers.keepFile(file))
+    for (const file of files) join(await transfers.storeFile(file))
   } catch (failure) {
     problem.value = messageOf(failure)
   } finally {
@@ -169,7 +169,7 @@ defineExpose<ExposedTab>({ count, toAdd, settle })
         <AppButton kind="link" icon="i-lucide-file-up" class="self-start p-0" :loading="keeping" @click="filePicker?.click()">{{ t('transfers.adding.torrentFile') }}</AppButton>
       </template>
       <template #how>
-        <UFormField :label="t('transfers.adding.saveTo')" :help="byRules ? t('transfers.adding.byRulesHelp') : undefined">
+        <UFormField :label="t('transfers.adding.saveTo')" :help="byRules ? t('transfers.adding.useRulesHelp') : undefined">
           <USelect v-model="picked" :items="choices" :placeholder="saveToHint" class="w-full" />
         </UFormField>
         <DestinationFolder v-model="destination" />

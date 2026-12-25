@@ -37,7 +37,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
     }
 
     /// <summary>Whether a link it takes may go to it without the user choosing it for that: with an account, and not at an excluded domain.</summary>
-    public bool TakesByItself(Uri reference) => HasAccount && !IsExcluded(reference);
+    public bool HandlesAutomatically(Uri reference) => HasAccount && !IsExcluded(reference);
 
     private bool HasAccount => accounts.OfService(RealDebridApi.Service).Count > 0;
 

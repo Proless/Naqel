@@ -10,9 +10,9 @@ public interface ILinkReader
     /// What's in the file.
     /// </summary>
     /// <param name="link">A link to one file that Naqel can download, or that's in one of its locations</param>
-    /// <param name="most">The most bytes it may have</param>
+    /// <param name="maxBytes">The most bytes it may have</param>
     /// <param name="cancellationToken">Stops reading</param>
     /// <exception cref="TransferException">It can't be read, isn't one file, or has more bytes than
-    /// <paramref name="most"/></exception>
-    Task<byte[]> ReadAsync(Uri link, int most, CancellationToken cancellationToken);
+    /// <paramref name="maxBytes"/></exception>
+    Task<byte[]> ReadAsync(Uri link, int maxBytes, CancellationToken cancellationToken);
 }

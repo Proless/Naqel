@@ -70,7 +70,7 @@ public sealed record NaqelSettings
     /// Whether a job's finished files that another resolver takes continue as its jobs, into the same
     /// destination, such as a torrent file downloaded over HTTP as a torrent.
     /// </summary>
-    public bool HandOverToEngines { get; init; } = true;
+    public bool StartFollowUps { get; init; } = true;
 
     /// <summary>
     /// Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or

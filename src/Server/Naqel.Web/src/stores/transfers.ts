@@ -71,7 +71,7 @@ export const useTransfers = defineStore('transfers', () => {
     get: (id: string) => byId.get(id),
     addAll,
     /** Keeps a file from this device with the server, such as a torrent file, and gives the link to add it by */
-    keepFile: async (file: File): Promise<string> =>
+    storeFile: async (file: File): Promise<string> =>
       dataOf(
         await api.POST('/api/v1/jobs/files', {
           params: { query: { name: file.name } },

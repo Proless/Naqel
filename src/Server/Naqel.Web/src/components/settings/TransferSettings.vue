@@ -109,10 +109,10 @@ async function save(): Promise<void> {
         <URadioGroup v-model="fields.writeMode" :items="writeModes" :aria-label="t('settings.transfers.whenThere')" data-testid="write-mode" />
       </UFormField>
       <USwitch
-        v-model="fields.handOverToEngines"
+        v-model="fields.startFollowUps"
         class="field"
-        :label="t('settings.transfers.handOver')"
-        :description="t('settings.transfers.handOverDescription')"
+        :label="t('settings.transfers.followUps')"
+        :description="t('settings.transfers.followUpsDescription')"
       />
     </FieldGroup>
     <LocationDialog v-model:open="makingLocation" @added="locationAdded" />

@@ -137,7 +137,7 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
   // The resolver that can look at a link for videos, where Naqel's own, which takes it, knows nothing of what may be a web page
   function offerOf(state: InspectedLinkState): string | null {
     const direct = resolver.value === undefined && !state.asked && !state.looking && !state.error && !state.view && resolvers.all.some((each) => each.name === state.resolver && each.pluginId === null)
-    return direct && mayBePage(state.link) ? (resolvers.all.find((each) => each.anyLink)?.name ?? null) : null
+    return direct && mayBePage(state.link) ? (resolvers.all.find((each) => each.acceptsAnyLink)?.name ?? null) : null
   }
 
   function ask(link: string, name: string | null): void {

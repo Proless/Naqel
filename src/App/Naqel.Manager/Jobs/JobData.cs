@@ -30,7 +30,7 @@ public static class JobData
     public const string ContinuedFrom = "continuedFrom";
 
     /// <summary>Why a finished file another engine takes couldn't be continued, a line for each.</summary>
-    public const string HandOverProblem = "handOverProblem";
+    public const string FollowUpProblem = "followUpProblem";
 
     /// <summary>A job's data with <paramref name="changes"/>, a <c>null</c> deleting what's kept.</summary>
     internal static Dictionary<string, string> With(IReadOnlyDictionary<string, string> data, IEnumerable<KeyValuePair<string, string?>> changes)

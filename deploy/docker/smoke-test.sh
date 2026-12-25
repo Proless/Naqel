@@ -78,7 +78,7 @@ curl "${api[@]}" -X DELETE "$base/api/v1/jobs/${torrent#* }" >/dev/null || fail 
 echo "a magnet link went to BitTorrent"
 
 # yt-dlp is an engine for any link, before Naqel's own; nothing is added to it, as it would fetch yt-dlp first
-video="$(curl "${api[@]}" "$base/api/v1/engines" | json '" ".join(e["name"] + ("*" if e["capabilities"].get("anyLink") else "") for e in v)')"
+video="$(curl "${api[@]}" "$base/api/v1/engines" | json '" ".join(e["name"] + ("*" if e["capabilities"].get("acceptsAnyLink") else "") for e in v)')"
 case "$video" in *"ytdlp* "*naqel) ;; *) fail "yt-dlp isn't an engine for any link, before Naqel's own: $video" ;; esac
 echo "yt-dlp is an engine for any link: $video"
 

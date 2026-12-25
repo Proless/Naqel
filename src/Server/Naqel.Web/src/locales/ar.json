@@ -193,7 +193,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (مؤقت)",
       "nextTry": "المحاولة التالية: {time}",
-      "handOverProblem": "تعذّرت المتابعة عبر مُحلِّل آخر",
+      "followUpProblem": "تعذّرت المتابعة عبر مُحلِّل آخر",
       "direction": "النوع",
       "from": "من",
       "to": "إلى",
@@ -225,7 +225,8 @@
       "resume": "استئناف",
       "remove": "إزالة",
       "overview": "نظرة عامة",
-      "views": "ما تعرضه",
+      "sections": "الأقسام",
+      "byRules": "بحسب القواعد",
       "viewStale": "ليست محدّثة: {reason}",
       "resolver": "المُحلِّل",
       "retryWith": "إعادة المحاولة عبر {resolver}"
@@ -257,7 +258,7 @@
       "from": "من",
       "chooseFrom": "اختر موقعًا",
       "picked": "المحدد",
-      "leaveOut": "استبعاد {name}",
+      "remove": "إزالة {name}",
       "to": "إلى",
       "chooseTo": "اختر موقعًا أو رابطًا",
       "link": "الرابط",
@@ -284,19 +285,19 @@
       "chooseFiles": "اختيار الملفات…",
       "automatic": "تلقائي",
       "automaticHelp": "يذهب كل رابط إلى أول مُحلِّل يقبله، بالترتيب المحدد في الإعدادات.",
-      "asSetting": "كما في الإعدادات",
+      "default": "الافتراضي",
       "on": "تشغيل",
       "off": "إيقاف",
-      "inspecting": "يُفحص الرابط…",
+      "analyzing": "يُحلَّل الرابط…",
       "mayBePage": "يبدو هذا صفحة ويب. عند إضافته كما هو، تُحفظ الصفحة نفسها فقط.",
       "lookWith": "البحث عن فيديوهات باستخدام {resolver}",
-      "foundNothing": "لم يجد {resolver} شيئًا هناك: {reason}",
+      "noResults": "لا نتائج من {resolver}: {reason}",
       "pageItself": "تنزيل الصفحة نفسها",
       "moreOptions": "خيارات أكثر",
       "fewerOptions": "خيارات أقل",
       "chooseSome": "اختر عنصرًا واحدًا على الأقل من {what} لـ {link}.",
-      "byRules": "حسب قواعدك",
-      "byRulesHelp": "تذهب كل عملية إلى حيث تحدد أول قاعدة مناسبة، وإلا فإلى الموقع الافتراضي.",
+      "useRules": "استخدام القواعد",
+      "useRulesHelp": "تذهب كل عملية إلى حيث تحدد أول قاعدة مناسبة، وإلا فإلى الموقع الافتراضي.",
       "addAs": "الإضافة بوصفها",
       "asOne": "عملية نقل واحدة",
       "asEach": "عملية نقل لكل عنصر",
@@ -330,7 +331,7 @@
       "transfer": "عملية النقل",
       "done": "التقدم",
       "shown": "عرض {shown, number} من {of, number}",
-      "savesTo": "تُحفظ التنزيلات في"
+      "defaultLocation": "الموقع الافتراضي: {location}"
     },
     "remove": {
       "one": "إزالة {name}؟",
@@ -356,7 +357,7 @@
     "Waiting": "منتظر",
     "Running": "جارٍ",
     "Retrying": "إعادة المحاولة",
-    "Done": "تم",
+    "Done": "مكتمل",
     "Failed": "فشل"
   },
   "errorKinds": {
@@ -423,12 +424,10 @@
       "saved": "حُفظ {name}"
     },
     "testing": {
-      "works": "{name} يعمل",
-      "worksNew": "الموقع يعمل",
+      "works": "نجح الاتصال",
       "written": "سرد ناقل مجلده، وكتب فيه ملفًا ثم حذفه.",
       "read": "سرد ناقل مجلده. لا يُكتب في هذا النوع من التخزين عند الاختبار.",
-      "failed": "{name} لا يعمل",
-      "failedNew": "الموقع لا يعمل"
+      "failed": "فشل الاتصال"
     },
     "browser": {
       "folder": "المجلد",
@@ -440,10 +439,10 @@
     },
     "folder": {
       "label": "المجلد",
-      "none": "الموقع نفسه",
+      "none": "بلا",
       "choose": "اختيار مجلد",
       "title": "اختيار مجلد في {location}",
-      "recent": "المستخدمة سابقًا",
+      "recent": "الأخيرة",
       "new": "مجلد جديد",
       "newPlaceholder": "الاسم",
       "add": "إضافة المجلد",
@@ -542,7 +541,7 @@
     },
     "pluginSettings": {
       "loading": "جارٍ تحميل الإعدادات",
-      "noneTitle": "لا شيء لضبطه",
+      "noneTitle": "لا إعدادات",
       "noneDescription": "لا إعدادات لهذه الإضافة.",
       "hint": "اترك الحقل فارغًا لاستخدام قيمته الافتراضية.",
       "undo": "التراجع عن التغييرات",
@@ -634,7 +633,7 @@
         "good": "جيدة",
         "strong": "قوية"
       },
-      "notSame": "كلمتا المرور غير متطابقتين.",
+      "mismatch": "كلمتا المرور غير متطابقتين.",
       "wrongCurrent": "كلمة المرور غير صحيحة.",
       "changed": "تغيّرت كلمة المرور",
       "changedDescription": "سيُسجَّل خروج الجلسات الأخرى. تبقى مفاتيح API صالحة.",
@@ -688,8 +687,8 @@
       "noDefault": "لا شيء",
       "newLocation": "موقع جديد…",
       "whenThere": "إذا كان الملف موجودًا",
-      "handOver": "فتح ملفات التورنت المنزّلة",
-      "handOverDescription": "بدء تنزيلها كتورنت في الموقع نفسه.",
+      "followUps": "فتح ملفات التورنت المنزّلة",
+      "followUpsDescription": "بدء تنزيلها كتورنت في الموقع نفسه.",
       "undo": "التراجع عن التغييرات",
       "save": "حفظ",
       "saved": "حُفظت الإعدادات",
@@ -751,7 +750,7 @@
       "down": "نقل لأسفل: {rule}",
       "editOne": "تعديل: {rule}",
       "remove": "إزالة: {rule}",
-      "gone": "لم يعد موقعها موجودًا",
+      "locationNotFound": "الموقع غير موجود",
       "failed": "تعذّر حفظ القواعد",
       "types": {
         "Video": "فيديوهات",
@@ -864,15 +863,15 @@
       "readFailed": "تعذّرت قراءة الموقع: {reason}",
       "writeFailed": "يمكن القراءة من الموقع، لكن لا يمكن الكتابة فيه: {reason}",
       "testTimedOut": "لم يُجب الموقع خلال {seconds} ثانية",
-      "spaceFailed": "تعذّر سؤال الموقع عن المساحة المتاحة فيه: {reason}",
+      "spaceFailed": "تعذّر الحصول على المساحة المتاحة: {reason}",
       "cantMove": "لا يمكن نقل ملفات الموقع {name} أو إعادة تسميتها",
       "cantDelete": "لا يمكن حذف ملفات الموقع {name}",
       "cantCreateFolders": "لا يمكن أن يحتوي الموقع {name} على مجلدات فارغة",
-      "nothingThere": "لا يوجد {path} في الموقع {name}",
-      "somethingThere": "يوجد شيء في {path} بالفعل",
+      "pathNotFound": "لم يُعثر على {path} في الموقع {name}",
+      "pathExists": "{path} موجود بالفعل",
       "intoItself": "لا يمكن نقل {path} إلى داخل نفسه",
       "notInTrash": "لم يعد في سلة المهملات",
-      "failed": "تعذّر ذلك في الموقع: {reason}",
+      "failed": "فشلت العملية: {reason}",
       "inUse": "{count, plural, zero {{name} مستخدم في عمليات نقل لم تكتمل بعد ({transfers})} one {{name} مستخدم في عملية نقل لم تكتمل بعد ({transfers})} two {{name} مستخدم في عمليتي نقل لم تكتملا بعد ({transfers})} few {{name} مستخدم في # عمليات نقل لم تكتمل بعد ({transfers})} many {{name} مستخدم في # عملية نقل لم تكتمل بعد ({transfers})} other {{name} مستخدم في # عملية نقل لم تكتمل بعد ({transfers})}}. انتظر حتى تنتهي أو أزلها، ثم أعد المحاولة.",
       "shared": "لا تزال مشاركة {name} جارية ({transfers}). أوقف عملية النقل مؤقتًا أو أزلها أولًا، ثم أعد المحاولة."
     },
@@ -942,7 +941,7 @@
       "close": "أغلق {name}"
     },
     "table": {
-      "empty": "لا شيء لعرضه الآن.",
+      "empty": "لا بيانات",
       "unknown": "غير معروف",
       "actions": "الإجراءات",
       "rowAction": "{action}: {row}"

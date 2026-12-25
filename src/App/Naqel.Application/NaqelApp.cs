@@ -52,7 +52,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Plugins = new PluginOperations(this);
         Engines = new EngineOperations(this);
         Resolvers = new ResolverOperations(this);
-        KeptFiles = new KeptFiles(Path.Combine(data, "kept-files"), () => Manager, options.TimeProvider);
+        StoredFiles = new StoredFiles(Path.Combine(data, "stored-files"), () => Manager, options.TimeProvider);
         Settings = new SettingsOperations(this);
         Destinations = new Destinations(StorageLocations, () => PluginSet, options.LocalFiles);
         Rules = new DestinationRules(AppSettings, Destinations, options.TimeProvider);
@@ -94,7 +94,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal LocationRegistry LocationRegistry { get; }
 
-    internal KeptFiles KeptFiles { get; }
+    internal StoredFiles StoredFiles { get; }
 
     internal JobManager Manager => _manager ?? throw new InvalidOperationException("Naqel didn't start");
 
@@ -224,7 +224,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         }
         var set = await _host.LoadAsync(await AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         await LocationRegistry.LoadAsync(cancellationToken).ConfigureAwait(false);
-        KeptFiles.Start(StorageLocations);
+        StoredFiles.Start(StorageLocations);
 
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
@@ -236,7 +236,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             LocalFiles = _options.LocalFiles,
             MaxActiveJobs = settings.MaxActiveJobs,
             MaxActiveJobsPerHost = settings.MaxActiveJobsPerHost,
-            HandOver = settings.HandOverToEngines,
+            StartFollowUps = settings.StartFollowUps,
             ResolverOrder = settings.ResolverOrder,
             Placement = Rules,
             TimeProvider = _options.TimeProvider
@@ -244,7 +244,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         var engine = new NaqelEngine(engineOptions);
         managerOptions.Engines.Add(engine);
         managerOptions.Observers.Add(new EventRelay(Events));
-        managerOptions.Observers.Add(KeptFiles);
+        managerOptions.Observers.Add(StoredFiles);
         set.ApplyTo(managerOptions);
 
         _manager = new JobManager(managerOptions);
@@ -258,7 +258,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _host.Bind(_manager.Accounts);
         _host.Bind(_jobs.AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
-        KeptFiles.Sweep();
+        StoredFiles.Sweep();
         _runtime = new PluginRuntime(_host, _manager, engine);
         if (await _runtime.RejectFailedAsync().ConfigureAwait(false))
         {

@@ -100,8 +100,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Keeps a small file from the user's own device, such as a torrent file, and says the link to add a job for it by. */
-        post: operations["KeepFile"];
+        /** Stores a small file from the user's own device, such as a torrent file, and says the link to add a job for it by. */
+        post: operations["StoreFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1021,7 +1021,7 @@ export interface components {
             writeMode?: null | components["schemas"]["WriteMode"];
             /**
              * @description The name of the resolver for it (string ResolverInfo.Name): one that takes the link, or one that can be
-             *     chosen for any link (bool ResolverInfo.AnyLink), such as the video engine's for a page; `null`
+             *     chosen for any link (bool ResolverInfo.AcceptsAnyLink), such as the video engine's for a page; `null`
              *     for the first that takes it, in the user's order (IReadOnlyList&lt;string&gt; NaqelSettings.ResolverOrder).
              */
             resolver?: null | string;
@@ -1131,7 +1131,7 @@ export interface components {
              * @description The user can choose the engine for a link it doesn't take by itself (bool ITransferEngine.CanHandle(Uri reference)), such
              *     as a video engine for a page of a site it doesn't list; it tries the link, and the job fails when it can't.
              */
-            anyLink?: boolean;
+            acceptsAnyLink?: boolean;
             /**
              * @description Its jobs show what they're doing as views of their own (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken)), such as a
              *     torrent's peers and trackers, which the UIs ask for again and again while they show them.
@@ -1431,19 +1431,11 @@ export interface components {
         JobView: {
             view: null | components["schemas"]["PluginView"];
         };
-        /** @description A file kept from the user's own device. */
-        KeptFile: {
-            /**
-             * Format: uri
-             * @description The link to add a job for it by
-             */
-            link: string;
-        };
         /** @description The resolvers of one link. */
         LinkResolvers: {
             /**
              * @description The names of those that take it when they're chosen, in order; not of those that can be chosen for any
-             *                 link (bool ResolverInfo.AnyLink) without knowing this one
+             *                 link (bool ResolverInfo.AcceptsAnyLink) without knowing this one
              */
             names: string[];
             /** @description The name of the one a job for it goes to while none is chosen, or `null` when none takes it */
@@ -1608,7 +1600,7 @@ export interface components {
              * @description Whether a job's finished files that another resolver takes continue as its jobs, into the same
              *     destination, such as a torrent file downloaded over HTTP as a torrent.
              */
-            handOverToEngines?: boolean;
+            startFollowUps?: boolean;
             /**
              * @description Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
              *     folders of packages, each with a name and turned on or off.
@@ -1954,7 +1946,7 @@ export interface components {
              * @description Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the
              *     job fails when it can't.
              */
-            anyLink?: boolean;
+            acceptsAnyLink?: boolean;
             /**
              * @description The settings a job of it can have of its own, such as a video's quality, chosen when it's added
              *     (IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its engine's plugin's
@@ -2043,7 +2035,7 @@ export interface components {
              *     two languages; its value is then those chosen, separated by commas, so no choice has a comma.
              */
             multiple?: boolean;
-            shownWhen?: null | components["schemas"]["SettingCondition"];
+            visibleWhen?: null | components["schemas"]["SettingCondition"];
             /** @description Whether it needs a value before it's used, such as a location's folder. */
             required?: boolean;
             /**
@@ -2119,6 +2111,14 @@ export interface components {
             settings: components["schemas"]["SettingDefinition"][];
             /** @description The id of the plugin it comes from, whose catalogs word it, or `null` for Naqel's own. */
             pluginId?: null | string;
+        };
+        /** @description A file stored from the user's own device. */
+        StoredFile: {
+            /**
+             * Format: uri
+             * @description The link to add a job for it by
+             */
+            link: string;
         };
         /** Format: binary */
         Stream: string;
@@ -2571,7 +2571,7 @@ export interface operations {
             };
         };
     };
-    KeepFile: {
+    StoreFile: {
         parameters: {
             query: {
                 name: string;
@@ -2592,7 +2592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KeptFile"];
+                    "application/json": components["schemas"]["StoredFile"];
                 };
             };
         };

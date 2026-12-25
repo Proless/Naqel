@@ -152,7 +152,7 @@ public sealed class SiteSignIns : IAccountProvider
             };
             return signIn.Cookies != null || signIn.Password != null
                 ? JsonSerializer.Serialize(signIn)
-                : throw new TransferException($"The sign-in to {account.Id} is gone", TransferErrorKind.Unauthorized, side: TransferSide.Engine);
+                : throw new TransferException($"The account {account.Id} no longer exists", TransferErrorKind.Unauthorized, side: TransferSide.Engine);
         }
         finally
         {
@@ -280,7 +280,7 @@ public sealed class SiteSignIns : IAccountProvider
                 var cookies = SiteCookie.Parse(values.GetValueOrDefault(CookiesField) ?? "", site);
                 if (cookies.Count == 0)
                 {
-                    throw Refused("noCookies", "Those aren't cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request.");
+                    throw Refused("noCookies", "Invalid cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request.");
                 }
                 var own = cookies.Where(cookie => cookie.IsFor(site)).ToList();
                 if (own.Count == 0)
@@ -375,17 +375,17 @@ public sealed class SiteSignIns : IAccountProvider
                     ChoiceTitles = Browsers.Titles.Where(title => browsers.Contains(title.Key)).ToDictionary(),
                     Default = browsers is [var first, ..] ? first : null,
                     Required = true,
-                    ShownWhen = new SettingCondition(MethodField, [BrowserMethod])
+                    VisibleWhen = new SettingCondition(MethodField, [BrowserMethod])
                 },
                 new SettingDefinition(CookiesField, "Cookies", SettingKind.Secret)
                 {
                     Description = "As cookies.txt or JSON, or the Cookie header of a request.",
                     Multiline = true,
                     Required = true,
-                    ShownWhen = new SettingCondition(MethodField, [CookiesMethod])
+                    VisibleWhen = new SettingCondition(MethodField, [CookiesMethod])
                 },
-                new SettingDefinition(UserField, "User name", SettingKind.Text) { Required = true, ShownWhen = new SettingCondition(MethodField, [PasswordMethod]) },
-                new SettingDefinition(PasswordField, "Password", SettingKind.Secret) { Required = true, ShownWhen = new SettingCondition(MethodField, [PasswordMethod]) }
+                new SettingDefinition(UserField, "User name", SettingKind.Text) { Required = true, VisibleWhen = new SettingCondition(MethodField, [PasswordMethod]) },
+                new SettingDefinition(PasswordField, "Password", SettingKind.Secret) { Required = true, VisibleWhen = new SettingCondition(MethodField, [PasswordMethod]) }
             ]),
             new ActionsBlock([new ViewAction("help", "How to get cookies") { Url = site == "youtube.com" ? YouTubeHelp : Help }, new ViewAction(SignInAction, "Sign in") { Kind = ActionKind.Primary }])
         ];

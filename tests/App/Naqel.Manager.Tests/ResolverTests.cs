@@ -24,7 +24,7 @@ public sealed class ResolverTests : IAsyncDisposable
         var options = new NaqelEngineOptions();
         options.SourceResolvers.Add(new FileSourceResolver());
         options.TargetResolvers.Add(new FileTargetResolver());
-        options.AddedResolvers.Add(new TransferResolver("courier", "Courier") { Sources = _courier, TakesByItself = _ => _courier.Open });
+        options.AddedResolvers.Add(new TransferResolver("courier", "Courier") { Sources = _courier, HandlesAutomatically = _ => _courier.Open });
         options.AddedResolvers.Add(new TransferResolver("press", "Press") { Targets = new Press(_temp) });
         _own = new NaqelEngine(options);
     }

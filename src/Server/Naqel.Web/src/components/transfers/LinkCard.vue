@@ -82,7 +82,7 @@ function chooseItems(key: string, chosen: string[]): void {
           <p v-else class="link-card__link numeric" dir="ltr">{{ state.link }}</p>
           <p v-if="facts" class="link-card__facts">{{ facts }}</p>
           <p v-if="state.slow" class="link-card__facts link-card__looking" role="status">
-            <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />{{ t('transfers.adding.inspecting') }}
+            <UIcon name="i-lucide-loader-circle" class="animate-spin" aria-hidden="true" />{{ t('transfers.adding.analyzing') }}
           </p>
         </div>
         <USelect
@@ -105,7 +105,7 @@ function chooseItems(key: string, chosen: string[]): void {
         </div>
       </div>
       <div v-if="offer" class="link-card__offer" data-testid="offer">
-        <p>{{ state.nothing ? t('transfers.adding.foundNothing', { resolver: resolvers.titleOf(state.nothing.resolver), reason: state.nothing.reason }) : t('transfers.adding.mayBePage') }}</p>
+        <p>{{ state.nothing ? t('transfers.adding.noResults', { resolver: resolvers.titleOf(state.nothing.resolver), reason: state.nothing.reason }) : t('transfers.adding.mayBePage') }}</p>
         <AppButton v-if="!state.nothing" kind="link" icon="i-lucide-search" class="p-0" @click="emit('ask', offer)">{{ t('transfers.adding.lookWith', { resolver: resolvers.titleOf(offer) }) }}</AppButton>
       </div>
       <div v-else-if="tried && view" class="link-card__offer">

@@ -64,7 +64,7 @@ public sealed class RealDebridPlugin : INaqelPlugin
         registry.AddAccountProvider(new RealDebridAccounts(client, hosters, texts, time));
         var torrents = new Torrents(api, Path.Combine(context.DataDirectory, "torrents.json"), texts, time);
         var resolver = new RealDebridResolver(api, hosters, torrents, transport, context.Accounts, context.Settings.GetValue, texts);
-        registry.AddResolver(new TransferResolver(RealDebridApi.Service, "Real-Debrid") { Sources = resolver, TakesByItself = resolver.TakesByItself });
+        registry.AddResolver(new TransferResolver(RealDebridApi.Service, "Real-Debrid") { Sources = resolver, HandlesAutomatically = resolver.HandlesAutomatically });
         registry.AddObserver(torrents);
         registry.AddAction(new PluginAction("check", "Check the account") { Description = "Asks Real-Debrid whether it takes the account, and until when it's premium." },
             (_, cancellationToken) => api.DescribeAccountAsync(cancellationToken));

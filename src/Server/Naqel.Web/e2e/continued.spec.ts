@@ -13,7 +13,7 @@ const jobs = [
     engine: 'naqel',
     destination: 'location://cloud/',
     completed: new Date().toISOString(),
-    data: { handOverProblem: 'other.torrent: BitTorrent saves only into folder locations' },
+    data: { followUpProblem: 'other.torrent: BitTorrent saves only into folder locations' },
   }),
 ]
 

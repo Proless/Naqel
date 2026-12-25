@@ -70,7 +70,7 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s prom
             { type: 'text', text: 'Open the page, sign in, and paste the code it shows.', key: null, arguments: {} },
             {
               type: 'fields',
-              fields: [{ key: 'code', title: 'Code from the page', kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: true, multiline: false, group: null }],
+              fields: [{ key: 'code', title: 'Code from the page', kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: true, multiline: false, group: null }],
             },
             {
               type: 'actions',

@@ -7,10 +7,10 @@ namespace Naqel.Manager;
 /// </summary>
 internal sealed class LinkReader(NaqelEngine engine) : ILinkReader
 {
-    public async Task<byte[]> ReadAsync(Uri link, int most, CancellationToken cancellationToken)
+    public async Task<byte[]> ReadAsync(Uri link, int maxBytes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(most);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
         ResolvedSource? only = null;
         await foreach (var source in Resolve.SourcesAsync(link, engine.SourceResolvers, cancellationToken: cancellationToken).ConfigureAwait(false))
         {
@@ -23,10 +23,10 @@ internal sealed class LinkReader(NaqelEngine engine) : ILinkReader
 
         using var read = await only.Source.OpenReadAsync(new ReadRequest(ByteRange.All), cancellationToken).ConfigureAwait(false);
         // One more than it may have, so what's too long shows without reading all of it
-        var buffer = new byte[read.Info.Length > most ? 0 : most + 1L];
+        var buffer = new byte[read.Info.Length > maxBytes ? 0 : maxBytes + 1L];
         var length = await read.Content.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
         return length < buffer.Length
             ? buffer[..length]
-            : throw new TransferException($"The file has more than {most} bytes", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            : throw new TransferException($"The file has more than {maxBytes} bytes", TransferErrorKind.Unsupported, side: TransferSide.Source);
     }
 }

@@ -27,7 +27,7 @@ internal sealed class Destinations(StorageLocations locations, Func<PluginSet> p
         }
         if (destination.Scheme == StorageLocations.Scheme)
         {
-            if (destination.Host == KeptFiles.Location || !locations.TryLocate(destination, out _, out _))
+            if (destination.Host == StoredFiles.Location || !locations.TryLocate(destination, out _, out _))
             {
                 throw Errors.Invalid("jobs.noSuchLocation", ("name", destination.Host));
             }

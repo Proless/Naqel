@@ -17,8 +17,8 @@ public sealed class YtDlpPluginTests : IDisposable
     private static readonly (string Key, string English)[] Messages =
     [
         ("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready"),
-        ("noQuery", "Type what to search for"), ("notAVideo", "That isn't a video's link"), ("noSuchButton", "The page has no button {button}"),
-        ("noPreset", "The preset it was added with is gone"),
+        ("noQuery", "Type what to search for"), ("notAVideo", "Not a video link"), ("noSuchButton", "The page has no button {button}"),
+        ("noPreset", "The preset no longer exists"),
         ("notATime", "{time} isn't a time in the video, such as 1:30"),
         ("notAPart", "The part to download ends before it starts"),
         ("notANumber", "{number} isn't a number of videos"),
@@ -47,7 +47,7 @@ public sealed class YtDlpPluginTests : IDisposable
         ("noPassword", "Enter the user name and the password"),
         ("noBrowser", "Choose a browser"),
         ("notInBrowser", "{browser} has no cookies for {site}. Sign in to the site there first."),
-        ("noCookies", "Those aren't cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request."),
+        ("noCookies", "Invalid cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request."),
         ("otherCookies", "None of these cookies are for {site}"),
         ("oldCookies", "These cookies for {site} have expired. Sign in to the site again, and export them anew.")
     ];
@@ -135,7 +135,7 @@ public sealed class YtDlpPluginTests : IDisposable
 
         var engine = Assert.Single(plugin.Registrations.Engines);
         Assert.Equal((YtDlpEngine.EngineName, "yt-dlp"), (engine.Name, engine.Title));
-        Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AnyLink = true }, engine.Capabilities);
+        Assert.Equal(new EngineCapabilities { Pause = true, JobLimits = true, EngineLimits = true, DeleteData = true, AcceptsAnyLink = true }, engine.Capabilities);
         // A transfer's own: those whose choices depend on the video have none here
         Assert.Equal(["preset", "quality", "videoFormat", "audioFormat", "container", "audioFile", "subtitles", "playlist", "videos", "from", "to",
             "tabs", "first", "leaveOut", "since", "languages", "codec", "audioLanguage", "name", "sdr", "cover", "details", "chapters", "split", "segments", "segmentKinds", "beside", "options"], engine.JobSettings.Select(setting => setting.Key));

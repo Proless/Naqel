@@ -90,7 +90,7 @@ watch(
     </template>
     <footer v-if="loaded && jobs.length > 0" class="transfer-list__footer tabular">
       {{ t('transfers.list.shown', { shown: jobs.length, of }) }}<template v-if="destination">
-        · {{ t('transfers.list.savesTo') }} <bdi class="numeric">{{ destination }}</bdi></template
+        · {{ t('transfers.list.defaultLocation', { location: destination }) }}</template
       >
     </footer>
   </ListSheet>

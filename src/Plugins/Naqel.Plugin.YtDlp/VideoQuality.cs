@@ -40,7 +40,7 @@ public static class VideoQuality
     {
         [Best] = "Best",
         [Audio] = "Audio only",
-        [Formats] = "Pick the formats",
+        [Formats] = "Choose the formats",
         [Ask] = "Ask"
     };
 

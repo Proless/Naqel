@@ -45,15 +45,15 @@ public interface IJobOperations
     Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Keeps a small file from the user's own device, such as a torrent file, which a server can't read by itself, so a job
+    /// Stores a small file from the user's own device, such as a torrent file, which a server can't read by itself, so a job
     /// can be added for it by the link this answers. It's deleted once its job is removed, or after a day without one.
     /// </summary>
     /// <param name="name">The file's name, such as <c>ubuntu.torrent</c></param>
     /// <param name="content">What's in it, of 20 MB at most</param>
-    /// <param name="cancellationToken">Stops keeping it</param>
+    /// <param name="cancellationToken">Stops storing it</param>
     /// <exception cref="NaqelException">No resolver takes such a file (<see cref="NaqelErrorCode.UnsupportedLink"/>), or it's
     /// too big or not a file's name (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
-    Task<KeptFile> KeepFileAsync(string name, Stream content, CancellationToken cancellationToken = default);
+    Task<StoredFile> StoreFileAsync(string name, Stream content, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// What a job is doing now, in more detail than its progress, as its engine shows it, such as a torrent's peers and
@@ -135,10 +135,10 @@ public sealed record InspectedLink(string Resolver, PluginView? View);
 public sealed record SetResolverRequest(string Resolver);
 
 /// <summary>
-/// A file kept from the user's own device.
+/// A file stored from the user's own device.
 /// </summary>
 /// <param name="Link">The link to add a job for it by</param>
-public sealed record KeptFile(Uri Link);
+public sealed record StoredFile(Uri Link);
 
 /// <summary>
 /// What a job is doing now, as its engine shows it.
@@ -181,7 +181,7 @@ public sealed record AddJobRequest(Uri Reference)
 
     /// <summary>
     /// The name of the resolver for it (<see cref="ResolverInfo.Name"/>): one that takes the link, or one that can be
-    /// chosen for any link (<see cref="ResolverInfo.AnyLink"/>), such as the video engine's for a page; <c>null</c>
+    /// chosen for any link (<see cref="ResolverInfo.AcceptsAnyLink"/>), such as the video engine's for a page; <c>null</c>
     /// for the first that takes it, in the user's order (<see cref="NaqelSettings.ResolverOrder"/>).
     /// </summary>
     public string? Resolver { get; init; }

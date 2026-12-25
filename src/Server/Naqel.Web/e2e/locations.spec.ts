@@ -90,7 +90,7 @@ test('a location is tested from its row, and what is typed from its dialog befor
   const input = page.getByTestId('locations').locator('[data-location="e2e-in"]')
   await input.getByRole('button', { name: 'More for e2e-in' }).click()
   await page.getByRole('menuitem', { name: 'Test' }).click()
-  await expect(toast(page, 'e2e-in works')).toBeVisible()
+  await expect(toast(page, 'Connection successful')).toBeVisible()
   await expect(toastDescription(page, 'Naqel listed its folder, wrote a file there and deleted it again.')).toBeVisible()
 
   await page.getByRole('button', { name: 'New location' }).click()
@@ -99,11 +99,11 @@ test('a location is tested from its row, and what is typed from its dialog befor
   // A file isn't a folder to save into
   await dialog.getByLabel('Folder').fill('/etc/hostname')
   await dialog.getByRole('button', { name: 'Test' }).click()
-  await expect(toast(page, "The location doesn't work")).toBeVisible()
+  await expect(toast(page, "Connection failed")).toBeVisible()
   await expect(toastDescription(page, 'The location can be read, but not written')).toBeVisible()
   await dialog.getByLabel('Folder').fill(servers.output)
   await dialog.getByRole('button', { name: 'Test' }).click()
-  await expect(toast(page, 'The location works')).toBeVisible()
+  await expect(toast(page, 'Connection successful').first()).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/test-location.png` })
   // Nothing was kept
@@ -174,7 +174,7 @@ test('an SFTP location is added with a password, its host key learned, then sign
   await expect(nas.getByTestId('location-space')).toHaveText(/ free of /)
   await nas.getByRole('button', { name: 'More for nas' }).click()
   await page.getByRole('menuitem', { name: 'Test' }).click()
-  await expect(toast(page, 'nas works')).toBeVisible()
+  await expect(toast(page, 'Connection successful')).toBeVisible()
   await expect(toastDescription(page, 'Naqel listed its folder, wrote a file there and deleted it again.')).toBeVisible()
 
   // The key, pasted into its field of several lines, signs in without the password
@@ -201,7 +201,7 @@ test('an SFTP location is added with a password, its host key learned, then sign
   expect(other.ok()).toBe(true)
   await nas.getByRole('button', { name: 'More for nas' }).click()
   await page.getByRole('menuitem', { name: 'Test' }).click()
-  await expect(toast(page, "nas doesn't work")).toBeVisible()
+  await expect(toast(page, "Connection failed")).toBeVisible()
   await expect(toastDescription(page, `The server's host key is ${servers.sftpHostKey}`)).toBeVisible()
   await request.delete('/api/v1/locations/nas')
 })

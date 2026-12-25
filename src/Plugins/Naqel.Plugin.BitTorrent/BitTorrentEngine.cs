@@ -442,7 +442,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            throw new TransferException($"There's no torrent file {reference}", TransferErrorKind.NotFound, side: TransferSide.Source, innerException: ex);
+            throw new TransferException($"Torrent file {reference} not found", TransferErrorKind.NotFound, side: TransferSide.Source, innerException: ex);
         }
         try
         {
@@ -463,7 +463,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         }
         catch (TorrentException ex)
         {
-            throw new InvalidOperationException($"This torrent is a transfer already: {ex.Message}", ex);
+            throw new InvalidOperationException($"This torrent has already been added: {ex.Message}", ex);
         }
     }
 
