@@ -74,7 +74,7 @@
     "completed": "Transfer completed",
     "failed": "Transfer failed",
     "failedWhy": "{name}: {problem}",
-    "question": "Naqel needs your answer",
+    "prompt": "Response required",
     "from": "{server}: {title}"
   },
   "pickers": {

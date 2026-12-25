@@ -181,7 +181,7 @@ export function stateTone(state: JobState): Tone {
       return 'success'
     case 'Failed':
       return 'danger'
-    case 'NeedsAttention':
+    case 'AwaitingResponse':
       return 'warning'
     default:
       return 'neutral'
@@ -190,7 +190,7 @@ export function stateTone(state: JobState): Tone {
 
 /** Whether a job moves bytes, or is about to. */
 export function isRunning(state: JobState): boolean {
-  return state === 'Preparing' || state === 'Checking' || state === 'Transferring' || state === 'NeedsAttention'
+  return state === 'Preparing' || state === 'Checking' || state === 'Transferring' || state === 'AwaitingResponse'
 }
 
 /** Whether a job's content is all there. */

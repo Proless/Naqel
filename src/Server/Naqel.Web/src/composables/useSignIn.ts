@@ -5,17 +5,17 @@ import { wasCutOff, type JobInfo } from '../api/client'
 import { needsSignIn } from '../lib/jobs'
 import { messageOf } from '../lib/errors'
 import { useAccounts } from '../stores/accounts'
-import { useQuestions } from '../stores/questions'
+import { usePrompts } from '../stores/prompts'
 import { useResolvers } from '../stores/resolvers'
 
 /**
- * Signs in to a service from anywhere in the UI, its plugin's question opening on the page, and says in a toast how it
+ * Signs in to a service from anywhere in the UI, its plugin's prompt opening on the page, and says in a toast how it
  * went: from the accounts' page, or for a link or a transfer that needs an account.
  */
 export function useSignIn() {
   const accounts = useAccounts()
   const resolvers = useResolvers()
-  const questions = useQuestions()
+  const prompts = usePrompts()
   const toast = useToast()
   const { t } = useI18n()
   const signingIn = ref(new Set<string>())
@@ -32,8 +32,8 @@ export function useSignIn() {
       return true
     } catch (failure) {
       // The user can take longer on the service's page than a proxy lets a quiet request last: signing in goes on while its
-      // question waits, and the account is listed once it's there
-      if (!wasCutOff(failure) || !questions.waiting.some((question) => question.request.jobId === null && question.pluginId === accounts.pluginOf(service))) {
+      // prompt waits, and the account is listed once it's there
+      if (!wasCutOff(failure) || !prompts.waiting.some((prompt) => prompt.request.jobId === null && prompt.pluginId === accounts.pluginOf(service))) {
         toast.add({
           color: 'error',
           icon: 'i-lucide-circle-x',

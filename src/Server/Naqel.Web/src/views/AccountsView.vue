@@ -10,7 +10,7 @@ import { useAccounts, type AccountInfo, type ServiceInfo } from '../stores/accou
 import { messageOf } from '../lib/errors'
 
 // The accounts the plugins sign in with: those signed in to, to sign out of, and the services
-// the plugins can sign in to. Signing in asks its questions in the questions' dialog, and lasts until they're answered.
+// the plugins can sign in to. Signing in opens its prompts in their dialog, and lasts until the user has responded.
 const accounts = useAccounts()
 const { t } = useI18n()
 

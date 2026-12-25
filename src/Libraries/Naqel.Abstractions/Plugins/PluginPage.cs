@@ -2,7 +2,7 @@ namespace Naqel.Plugins;
 
 /// <summary>
 /// A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a
-/// <see cref="PluginView"/> the plugin answers, and its fields and buttons go back to the plugin, which answers with the
+/// <see cref="PluginView"/> of the plugin's, and its fields and buttons go back to the plugin, which responds with the
 /// view as it is then, or with links for the user to add. Its title and description are English: the plugin's catalogs
 /// word them as <c>pages.&lt;key&gt;.title</c> and <c>.description</c>, and its view's fields and buttons as
 /// <c>pages.&lt;key&gt;.fields.&lt;field&gt;.…</c> and <c>pages.&lt;key&gt;.actions.&lt;action&gt;.title</c>.
@@ -82,13 +82,13 @@ public sealed record PageRequest
 }
 
 /// <summary>
-/// What a <see cref="PluginPage"/> answers.
+/// What a <see cref="PluginPage"/> responds with.
 /// </summary>
-public sealed record PageAnswer
+public sealed record PageResponse
 {
     /// <summary>
     /// The page's view as it is now, or <c>null</c> to keep what's shown, as after a button that only hands over links;
-    /// a page that's shown for the first time answers one.
+    /// a page that's shown for the first time responds with one.
     /// </summary>
     public PluginView? View { get; init; }
 

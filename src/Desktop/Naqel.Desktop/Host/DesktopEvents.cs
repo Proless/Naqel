@@ -61,7 +61,7 @@ internal sealed class DesktopEvents(INaqel naqel, Action<string, string> notify,
         JobChanged { Kind: JobEventKind.Completed } changed => (Localizer.Format("notifications.completed"), changed.Job.Title ?? NameOf(changed.Job.Reference)),
         JobChanged { Kind: JobEventKind.Failed } changed => (Localizer.Format("notifications.failed"),
             Localizer.Format("notifications.failedWhy", ("name", changed.Job.Title ?? NameOf(changed.Job.Reference)), ("problem", changed.Job.Error?.Message ?? ""))),
-        InteractionAsked asked => (Localizer.Format("notifications.question"), asked.Interaction.Request.Title),
+        PromptOpened opened => (Localizer.Format("notifications.prompt"), opened.Prompt.Request.Title),
         _ => null
     };
 

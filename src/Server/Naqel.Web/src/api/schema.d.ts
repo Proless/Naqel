@@ -434,15 +434,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/interactions": {
+    "/api/v1/prompts": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The questions waiting for an answer, oldest first. */
-        get: operations["ListInteractions"];
+        /** The open prompts, oldest first. */
+        get: operations["ListPrompts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -451,7 +451,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/interactions/{interactionId}/answer": {
+    "/api/v1/prompts/{promptId}/response": {
         parameters: {
             query?: never;
             header?: never;
@@ -460,8 +460,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answers a waiting question with the button pressed and what's typed; a null action declines it. */
-        post: operations["AnswerInteraction"];
+        /** Responds to an open prompt with the button pressed and what's typed; a null action declines it. */
+        post: operations["RespondToPrompt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -511,7 +511,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Signs in to a service; answers come in while it waits, through the interactions. It goes on when the request ends, and an event tells once the account is there. */
+        /** Signs in to a service; the user's responses come in while it waits, through the prompts. It goes on when the request ends, and an event tells once the account is there. */
         post: operations["SignIn"];
         delete?: never;
         options?: never;
@@ -1231,67 +1231,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** @description The user's answer to an InteractionRequest: the button pressed, and what's typed and chosen in its view. */
-        InteractionAnswer: {
-            /** @description The key of the button pressed; `null` when the user declined */
-            action: null | string;
-            /**
-             * @description What's typed in the view's fields, by key, and the ids chosen of each block of items, separated by commas, as a
-             *     page's request has them; a secret as it's typed.
-             */
-            values?: {
-                [key: string]: string;
-            };
-            /** @description Whether the user declined to answer. */
-            isDeclined?: boolean;
-        };
-        /** @description A question waiting for the user's answer. */
-        InteractionInfo: {
-            /** @description Its id, for answering it */
-            id: string;
-            /** @description What's asked, and about which job */
-            request: components["schemas"]["InteractionRequest"];
-            /**
-             * Format: date-time
-             * @description When it was asked
-             */
-            asked: string;
-            /**
-             * @description The id of the plugin whose catalogs word it: for a question about a job, the plugin of the job's
-             *     engine; for one while signing in, the plugin of the service. `null` where neither is known.
-             */
-            pluginId?: null | string;
-        };
-        /**
-         * @description Something a plugin asks the user, such as a password for a protected link or which quality to download: a question
-         *     and a view, which every UI draws as it draws a view, with fields to fill in and buttons to answer with.
-         */
-        InteractionRequest: {
-            /**
-             * @description Its key in the plugin's catalogs, such as `questions.quality`, under which the UIs word it in
-             *                 their language: `&lt;key&gt;.title`, its fields as `&lt;key&gt;.fields.&lt;field&gt;.…` and its buttons as
-             *                 `&lt;key&gt;.actions.&lt;action&gt;.title`
-             */
-            key: string;
-            /** @description The question, in English, shown where a language has no `&lt;key&gt;.title` */
-            title: string;
-            /**
-             * @description What it's about and how to answer it: a title, a picture and facts, such as a video's, its blocks,
-             *                 such as a text, a captcha's picture or its fields, and its buttons (ActionsBlock, at least one, not in
-             *                 a group), each an answer, which the UIs show as the question's answers, the one pressed being
-             *                 string? InteractionAnswer.Action. A button with a Uri? ViewAction.Url opens its page instead, such as a
-             *                 service's sign-in page.
-             */
-            view: components["schemas"]["PluginView"];
-            /** @description The arguments of its title, by name, as its English has them. */
-            arguments?: {
-                [key: string]: string;
-            };
-            /** @description The job it's about, if any; that job needs attention until the user answers. */
-            jobId?: null | string;
-            /** @description Its buttons that answer it: those of its view's ActionsBlocks, but those that open a page. */
-            answers?: null | components["schemas"]["ViewAction"][];
-        };
         IReadOnlySetOfstring: string[];
         /** @description Why a job failed, in the same terms as a failed transfer, whatever engine ran it. */
         JobError: {
@@ -1487,7 +1426,7 @@ export interface components {
          *     JobState.Queued and JobState.Finishing, which no engine reports.
          * @enum {unknown}
          */
-        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "NeedsAttention" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed";
+        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed";
         /** @description What a job is doing now, as its engine shows it. */
         JobView: {
             view: null | components["schemas"]["PluginView"];
@@ -1708,17 +1647,6 @@ export interface components {
          * @enum {unknown}
          */
         NoticeTone: "Info" | "Warning" | "Danger";
-        /** @description What a PluginPage answers. */
-        PageAnswer: {
-            view?: null | components["schemas"]["PluginView"];
-            /**
-             * @description Links for the user to add, such as a video found: a UI opens its New with them, where the user chooses where they
-             *     go, rather than adding them itself.
-             */
-            links?: string[];
-            /** @description What happened, in Naqel's language, such as `Saved`, or `null` for nothing to say. */
-            message?: null | string;
-        };
         /**
          * @description The icon beside a PluginPage's title, one of those every UI has.
          * @enum {unknown}
@@ -1740,6 +1668,17 @@ export interface components {
              *     `null`.
              */
             row?: null | string;
+        };
+        /** @description What a PluginPage responds with. */
+        PageResponse: {
+            view?: null | components["schemas"]["PluginView"];
+            /**
+             * @description Links for the user to add, such as a video found: a UI opens its New with them, where the user chooses where they
+             *     go, rather than adding them itself.
+             */
+            links?: string[];
+            /** @description What happened, in Naqel's language, such as `Saved`, or `null` for nothing to say. */
+            message?: null | string;
         };
         /**
          * @description What one part of a transfer is doing.
@@ -1865,7 +1804,7 @@ export interface components {
         };
         /**
          * @description A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a
-         *     PluginView the plugin answers, and its fields and buttons go back to the plugin, which answers with the
+         *     PluginView of the plugin's, and its fields and buttons go back to the plugin, which responds with the
          *     view as it is then, or with links for the user to add. Its title and description are English: the plugin's catalogs
          *     word them as `pages.&lt;key&gt;.title` and `.description`, and its view's fields and buttons as
          *     `pages.&lt;key&gt;.fields.&lt;field&gt;.…` and `pages.&lt;key&gt;.actions.&lt;action&gt;.title`.
@@ -1931,6 +1870,67 @@ export interface components {
              *     the UIs ask the plugin again, with everything chosen, when one of them changes.
              */
             refreshOn?: string[];
+        };
+        /** @description An open prompt, waiting for the user's response. */
+        PromptInfo: {
+            /** @description Its id, for responding to it */
+            id: string;
+            /** @description What's asked, and about which job */
+            request: components["schemas"]["PromptRequest"];
+            /**
+             * Format: date-time
+             * @description When it opened
+             */
+            opened: string;
+            /**
+             * @description The id of the plugin whose catalogs word it: for a prompt about a job, the plugin of the job's
+             *     engine; for one while signing in, the plugin of the service. `null` where neither is known.
+             */
+            pluginId?: null | string;
+        };
+        /**
+         * @description What a plugin prompts the user for, such as a password for a protected link or which quality to download: a title
+         *     and a view, which every UI draws as it draws a view, with fields to fill in and buttons to respond with.
+         */
+        PromptRequest: {
+            /**
+             * @description Its key in the plugin's catalogs, such as `prompts.quality`, under which the UIs word it in
+             *                 their language: `&lt;key&gt;.title`, its fields as `&lt;key&gt;.fields.&lt;field&gt;.…` and its buttons as
+             *                 `&lt;key&gt;.actions.&lt;action&gt;.title`
+             */
+            key: string;
+            /** @description Its title, in English, shown where a language has no `&lt;key&gt;.title` */
+            title: string;
+            /**
+             * @description What it's about and how to respond: a title, a picture and facts, such as a video's, its blocks,
+             *                 such as a text, a captcha's picture or its fields, and its buttons (ActionsBlock, at least one, not in
+             *                 a group), each a response, which the UIs show at the prompt's foot, the one pressed being
+             *                 string? PromptResponse.Action. A button with a Uri? ViewAction.Url opens its page instead, such as a
+             *                 service's sign-in page.
+             */
+            view: components["schemas"]["PluginView"];
+            /** @description The arguments of its title, by name, as its English has them. */
+            arguments?: {
+                [key: string]: string;
+            };
+            /** @description The job it's about, if any; that job awaits the response (JobState.AwaitingResponse). */
+            jobId?: null | string;
+            /** @description Its buttons to respond with: those of its view's ActionsBlocks, but those that open a page. */
+            responses?: null | components["schemas"]["ViewAction"][];
+        };
+        /** @description The user's response to a PromptRequest: the button pressed, and what's typed and chosen in its view. */
+        PromptResponse: {
+            /** @description The key of the button pressed; `null` when the user declined */
+            action: null | string;
+            /**
+             * @description What's typed in the view's fields, by key, and the ids chosen of each block of items, separated by commas, as a
+             *     page's request has them; a secret as it's typed.
+             */
+            values?: {
+                [key: string]: string;
+            };
+            /** @description Whether the user declined to respond. */
+            isDeclined?: boolean;
         };
         ReadOnlyMemoryOfbyte: string;
         /** @description A resolver, as a UI shows it. */
@@ -2219,11 +2219,11 @@ export interface components {
             };
         };
         /**
-         * @description A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`, or its question's
+         * @description A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`, or its prompt's
          *     `&lt;key&gt;.actions.&lt;key&gt;.title`.
          */
         ViewAction: {
-            /** @description What it does, unique in its page or question, such as `search` */
+            /** @description What it does, unique in its page or prompt, such as `search` */
             key: string;
             /** @description What it says, in English, such as `Search` */
             title: string;
@@ -2232,7 +2232,7 @@ export interface components {
             /**
              * Format: uri
              * @description A web page (http or https) the button opens in the browser instead, such as a service's sign-in page or a found
-             *     video's own: it neither asks the page again nor answers the question.
+             *     video's own: it neither asks the page again nor responds to the prompt.
              */
             url?: null | string;
         };
@@ -2243,8 +2243,8 @@ export interface components {
         ViewBlock: components["schemas"]["ViewBlockTextBlock"] | components["schemas"]["ViewBlockNoticeBlock"] | components["schemas"]["ViewBlockFactsBlock"] | components["schemas"]["ViewBlockFieldsBlock"] | components["schemas"]["ViewBlockItemsBlock"] | components["schemas"]["ViewBlockTableBlock"] | components["schemas"]["ViewBlockGroupBlock"] | components["schemas"]["ViewBlockActionsBlock"];
         /**
          * @description Buttons, such as a search's: pressing one asks the page again with what's typed in its fields
-         *     (string? PageRequest.Action), or answers a question (string? InteractionAnswer.Action). Only a page's and a
-         *     question's: a UI leaves them out of a link's view and a job's, which nothing would answer.
+         *     (string? PageRequest.Action), or responds to a prompt (string? PromptResponse.Action). Only a page's and a
+         *     prompt's: a UI leaves them out of a link's view and a job's, where nothing would take the response.
          */
         ViewBlockActionsBlock: {
             /** @enum {string} */
@@ -3090,7 +3090,7 @@ export interface operations {
             };
         };
     };
-    ListInteractions: {
+    ListPrompts: {
         parameters: {
             query?: never;
             header?: never;
@@ -3105,23 +3105,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InteractionInfo"][];
+                    "application/json": components["schemas"]["PromptInfo"][];
                 };
             };
         };
     };
-    AnswerInteraction: {
+    RespondToPrompt: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                interactionId: string;
+                promptId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InteractionAnswer"];
+                "application/json": components["schemas"]["PromptResponse"];
             };
         };
         responses: {
@@ -3508,7 +3508,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PageAnswer"];
+                    "application/json": components["schemas"]["PageResponse"];
                 };
             };
         };

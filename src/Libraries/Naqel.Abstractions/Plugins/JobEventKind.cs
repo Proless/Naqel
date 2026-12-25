@@ -11,7 +11,7 @@ public enum JobEventKind
     /// <summary>The job left the queue and its engine started it, the first time or again after a pause.</summary>
     Started,
 
-    /// <summary>The job's state changed, such as to <see cref="JobState.Paused"/> or <see cref="JobState.NeedsAttention"/>.</summary>
+    /// <summary>The job's state changed, such as to <see cref="JobState.Paused"/> or <see cref="JobState.AwaitingResponse"/>.</summary>
     StateChanged,
 
     /// <summary>The job's content is complete and its completion steps ran.</summary>

@@ -3,9 +3,6 @@ Naqel.Plugins.JobError.Key.init -> void
 Naqel.Plugins.JobError.Arguments.init -> void
 Naqel.Plugins.JobError.Key.get -> string?
 Naqel.Plugins.JobError.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-Naqel.Plugins.InteractionRequest.Key.init -> void
-Naqel.Plugins.InteractionRequest.Arguments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-Naqel.Plugins.InteractionRequest.Arguments.init -> void
 Naqel.Plugins.AccountInfo
 Naqel.Plugins.AccountInfo.<Clone>$() -> Naqel.Plugins.AccountInfo!
 Naqel.Plugins.AccountInfo.AccountInfo(string! Service, string! Id, string! Name) -> void
@@ -55,7 +52,6 @@ Naqel.Plugins.ICompletionStep
 Naqel.Plugins.ICompletionStep.Name.get -> string!
 Naqel.Plugins.ICompletionStep.RunAsync(Naqel.Plugins.ICompletionContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Plugins.IEngineHost
-Naqel.Plugins.IEngineHost.InteractionFor(string! jobId) -> Naqel.Plugins.IInteraction!
 Naqel.Plugins.IEngineHost.Report(string! jobId, Naqel.Plugins.JobSnapshot! snapshot) -> void
 Naqel.Plugins.IEngineHost.State.get -> Naqel.Plugins.IEngineState!
 Naqel.Plugins.IEngineJob
@@ -68,8 +64,6 @@ Naqel.Plugins.IEngineJob.Snapshot.get -> Naqel.Plugins.JobSnapshot!
 Naqel.Plugins.IEngineState
 Naqel.Plugins.IEngineState.GetAsync(string! jobId, string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
 Naqel.Plugins.IEngineState.SetAsync(string! jobId, string! key, string? value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-Naqel.Plugins.IInteraction
-Naqel.Plugins.IInteraction.AskAsync(Naqel.Plugins.InteractionRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.InteractionAnswer!>!
 Naqel.Plugins.IJobObserver
 Naqel.Plugins.IJobObserver.OnEventAsync(Naqel.Plugins.JobEvent! jobEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Plugins.INaqelPlugin
@@ -99,24 +93,9 @@ Naqel.Plugins.ITransferEngine.Capabilities.get -> Naqel.Plugins.EngineCapabiliti
 Naqel.Plugins.ITransferEngine.Name.get -> string!
 Naqel.Plugins.ITransferEngine.SetLimitsAsync(Naqel.Plugins.EngineLimits! limits, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Plugins.ITransferEngine.StartAsync(Naqel.Plugins.IEngineHost! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-Naqel.Plugins.InteractionAnswer
-Naqel.Plugins.InteractionAnswer.<Clone>$() -> Naqel.Plugins.InteractionAnswer!
-Naqel.Plugins.InteractionAnswer.Equals(Naqel.Plugins.InteractionAnswer? other) -> bool
-Naqel.Plugins.InteractionAnswer.IsDeclined.get -> bool
-Naqel.Plugins.InteractionRequest
-Naqel.Plugins.InteractionRequest.<Clone>$() -> Naqel.Plugins.InteractionRequest!
-Naqel.Plugins.InteractionRequest.Equals(Naqel.Plugins.InteractionRequest? other) -> bool
-Naqel.Plugins.InteractionRequest.JobId.get -> string?
-Naqel.Plugins.InteractionRequest.JobId.init -> void
-Naqel.Plugins.InteractionRequest.Title.get -> string!
-Naqel.Plugins.InteractionRequest.Title.init -> void
 Naqel.Plugins.JobContext
 Naqel.Plugins.JobContext.<Clone>$() -> Naqel.Plugins.JobContext!
-Naqel.Plugins.JobContext.Deconstruct(out string! JobId, out Naqel.Plugins.IInteraction! Interaction) -> void
 Naqel.Plugins.JobContext.Equals(Naqel.Plugins.JobContext? other) -> bool
-Naqel.Plugins.JobContext.Interaction.get -> Naqel.Plugins.IInteraction!
-Naqel.Plugins.JobContext.Interaction.init -> void
-Naqel.Plugins.JobContext.JobContext(string! JobId, Naqel.Plugins.IInteraction! Interaction) -> void
 Naqel.Plugins.JobContext.JobId.get -> string!
 Naqel.Plugins.JobContext.JobId.init -> void
 Naqel.Plugins.JobError
@@ -255,7 +234,6 @@ Naqel.Plugins.JobState.Checking = 2 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Completed = 8 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Failed = 9 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Finishing = 6 -> Naqel.Plugins.JobState
-Naqel.Plugins.JobState.NeedsAttention = 4 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Paused = 5 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Preparing = 1 -> Naqel.Plugins.JobState
 Naqel.Plugins.JobState.Queued = 0 -> Naqel.Plugins.JobState
@@ -317,12 +295,6 @@ override Naqel.Plugins.EngineCapabilities.ToString() -> string!
 override Naqel.Plugins.EngineLimits.Equals(object? obj) -> bool
 override Naqel.Plugins.EngineLimits.GetHashCode() -> int
 override Naqel.Plugins.EngineLimits.ToString() -> string!
-override Naqel.Plugins.InteractionAnswer.Equals(object? obj) -> bool
-override Naqel.Plugins.InteractionAnswer.GetHashCode() -> int
-override Naqel.Plugins.InteractionAnswer.ToString() -> string!
-override Naqel.Plugins.InteractionRequest.Equals(object? obj) -> bool
-override Naqel.Plugins.InteractionRequest.GetHashCode() -> int
-override Naqel.Plugins.InteractionRequest.ToString() -> string!
 override Naqel.Plugins.JobContext.Equals(object? obj) -> bool
 override Naqel.Plugins.JobContext.GetHashCode() -> int
 override Naqel.Plugins.JobContext.ToString() -> string!
@@ -363,11 +335,6 @@ static Naqel.Plugins.EngineCapabilities.operator ==(Naqel.Plugins.EngineCapabili
 static Naqel.Plugins.EngineLimits.None.get -> Naqel.Plugins.EngineLimits!
 static Naqel.Plugins.EngineLimits.operator !=(Naqel.Plugins.EngineLimits? left, Naqel.Plugins.EngineLimits? right) -> bool
 static Naqel.Plugins.EngineLimits.operator ==(Naqel.Plugins.EngineLimits? left, Naqel.Plugins.EngineLimits? right) -> bool
-static Naqel.Plugins.InteractionAnswer.Declined.get -> Naqel.Plugins.InteractionAnswer!
-static Naqel.Plugins.InteractionAnswer.operator !=(Naqel.Plugins.InteractionAnswer? left, Naqel.Plugins.InteractionAnswer? right) -> bool
-static Naqel.Plugins.InteractionAnswer.operator ==(Naqel.Plugins.InteractionAnswer? left, Naqel.Plugins.InteractionAnswer? right) -> bool
-static Naqel.Plugins.InteractionRequest.operator !=(Naqel.Plugins.InteractionRequest? left, Naqel.Plugins.InteractionRequest? right) -> bool
-static Naqel.Plugins.InteractionRequest.operator ==(Naqel.Plugins.InteractionRequest? left, Naqel.Plugins.InteractionRequest? right) -> bool
 static Naqel.Plugins.JobContext.operator !=(Naqel.Plugins.JobContext? left, Naqel.Plugins.JobContext? right) -> bool
 static Naqel.Plugins.JobContext.operator ==(Naqel.Plugins.JobContext? left, Naqel.Plugins.JobContext? right) -> bool
 static Naqel.Plugins.JobError.From(System.Exception! exception) -> Naqel.Plugins.JobError!

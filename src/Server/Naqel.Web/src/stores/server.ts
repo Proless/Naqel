@@ -12,7 +12,7 @@ import { useEngines } from './engines'
 import { useResolvers } from './resolvers'
 import { usePluginMessages } from './pluginMessages'
 import { useSettings } from './settings'
-import { useQuestions } from './questions'
+import { usePrompts } from './prompts'
 import type { Router } from 'vue-router'
 
 /**
@@ -36,24 +36,24 @@ export const useServer = defineStore('server', () => {
 
   function follow(): void {
     const transfers = useTransfers()
-    const questions = useQuestions()
+    const prompts = usePrompts()
     // The other sections list what they show when they're first opened, and again when it changes
     const sections = [useLocations(), usePlugins(), useAccounts(), useEngines(), useResolvers(), usePluginMessages()]
     stopFollowing?.()
     stopFollowing = followEvents({
       onEvent(event) {
-        questions.take(event)
+        prompts.take(event)
         sections.forEach((section) => section.take(event))
         transfers.take(event)
         ended.take(event)
         settings.take(event)
       },
       load: async () => {
-        const [jobs, waiting] = await Promise.all([api.GET('/api/v1/jobs'), api.GET('/api/v1/interactions'), settings.load()])
+        const [jobs, waiting] = await Promise.all([api.GET('/api/v1/jobs'), api.GET('/api/v1/prompts'), settings.load()])
         const listed = dataOf(jobs)
         transfers.reset(listed)
         ended.reset(listed)
-        questions.reset(dataOf(waiting))
+        prompts.reset(dataOf(waiting))
         // What the other sections show may have changed while the connection was lost
         sections.forEach((section) => section.take(null))
       },

@@ -75,7 +75,7 @@ export function translateSetting<
   }
 }
 
-/** Translates a message a plugin may name by key, such as a question or a job's error; without a key, `fallback`. */
+/** Translates a message a plugin may name by key, such as a prompt or a job's error; without a key, `fallback`. */
 export function translatePluginMessage(pluginId: string | null | undefined, key: string | null | undefined, fallback: string, values?: Record<string, unknown>): string {
   return key ? translatePlugin(pluginId, key, fallback, values) : fallback
 }

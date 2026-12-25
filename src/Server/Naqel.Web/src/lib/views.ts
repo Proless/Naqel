@@ -23,10 +23,10 @@ export type GroupBlock = Complete<components['schemas']['ViewBlockGroupBlock']>
 export type ActionsBlock = Complete<components['schemas']['ViewBlockActionsBlock']>
 export type ViewAction = Complete<components['schemas']['ViewAction']>
 
-/** The kinds of block this UI draws in a link's view; a page's and a question's have buttons too (`interactiveBlocks`). */
+/** The kinds of block this UI draws in a link's view; a page's and a prompt's have buttons too (`interactiveBlocks`). */
 export const knownBlocks = ['text', 'notice', 'facts', 'fields', 'items', 'table', 'group'] as const
 
-/** The kinds a view with buttons draws, a page's or a question's: all a link's view does, and buttons. */
+/** The kinds a view with buttons draws, a page's or a prompt's: all a link's view does, and buttons. */
 export const interactiveBlocks = [...knownBlocks, 'actions'] as const
 
 /** The kinds a running transfer's view draws: it's to look at, so nothing to fill in or choose. */
@@ -129,7 +129,7 @@ export function separableItems(view: PluginView | null | undefined): ItemsBlock 
 
 /**
  * A button's title in its plugin's words, under the key its view's words are (`prefix`): a page's `pages.<page>`, or a
- * question's key, then `.actions.<key>.title`.
+ * prompt's key, then `.actions.<key>.title`.
  */
 export function actionTitle(pluginId: string | null, prefix: string, action: ViewAction): string {
   return translatePlugin(pluginId, `${prefix}.actions.${action.key}.title`, action.title)

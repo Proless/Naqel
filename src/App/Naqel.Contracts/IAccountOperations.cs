@@ -19,8 +19,8 @@ public interface IAccountOperations
 
     /// <summary>
     /// Signs in to an account of <paramref name="service"/>. The service's plugin asks the user what it needs, such as
-    /// to open a sign-in page, through questions (<see cref="INaqel.Interactions"/>), so this returns once they're
-    /// answered.
+    /// to open a sign-in page, through prompts (<see cref="INaqel.Prompts"/>), so this returns once the
+    /// user has responded.
     /// </summary>
     /// <param name="service">The service (<see cref="ServiceInfo.Service"/>)</param>
     /// <param name="reference">The link the account is for, such as one that couldn't be read for want of an account

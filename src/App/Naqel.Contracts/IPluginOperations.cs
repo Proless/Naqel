@@ -131,7 +131,7 @@ public interface IPluginOperations
     /// <exception cref="NaqelException">The plugin isn't loaded, or has no such page (<see cref="NaqelErrorCode.NotFound"/>);
     /// the plugin refuses what's typed (<see cref="NaqelErrorCode.InvalidArgument"/>); it failed, which the message says
     /// (<see cref="NaqelErrorCode.Failed"/>)</exception>
-    Task<PageAnswer> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default);
+    Task<PageResponse> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The loaded plugins' translations into a language, for the UIs to translate what the plugins say:

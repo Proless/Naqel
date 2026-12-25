@@ -3,7 +3,7 @@ import { effectScope, nextTick, ref } from 'vue'
 import { pluginMessages } from '../i18n/plugins'
 import { PAGE_VIEW_MS, usePluginPage } from './usePluginPage'
 
-// The server as a page with a field and a button: each time it's asked, a view whose title counts the questions, or
+// The server as a page with a field and a button: each time it's asked, a view whose title counts the requests, or
 // for a button what its plugin answers; and the toasts the page shows
 const server = vi.hoisted(() => ({
   asked: [] as { page: string; action: string | null; row: string | null; values: Record<string, string> }[],

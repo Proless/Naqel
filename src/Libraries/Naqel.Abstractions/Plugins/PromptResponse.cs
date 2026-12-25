@@ -1,15 +1,15 @@
 namespace Naqel.Plugins;
 
 /// <summary>
-/// The user's answer to an <see cref="InteractionRequest"/>: the button pressed, and what's typed and chosen in its view.
+/// The user's response to a <see cref="PromptRequest"/>: the button pressed, and what's typed and chosen in its view.
 /// </summary>
 /// <param name="Action">The key of the button pressed; <c>null</c> when the user declined</param>
-public sealed record InteractionAnswer(string? Action)
+public sealed record PromptResponse(string? Action)
 {
     /// <summary>
-    /// The user declined to answer.
+    /// The user declined to respond.
     /// </summary>
-    public static InteractionAnswer Declined { get; } = new((string?)null);
+    public static PromptResponse Declined { get; } = new((string?)null);
 
     /// <summary>
     /// What's typed in the view's fields, by key, and the ids chosen of each block of items, separated by commas, as a
@@ -18,7 +18,7 @@ public sealed record InteractionAnswer(string? Action)
     public IReadOnlyDictionary<string, string> Values { get; init; } = new Dictionary<string, string>();
 
     /// <summary>
-    /// Whether the user declined to answer.
+    /// Whether the user declined to respond.
     /// </summary>
     public bool IsDeclined => Action == null;
 }

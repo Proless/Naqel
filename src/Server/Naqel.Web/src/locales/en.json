@@ -53,7 +53,7 @@
     "Preparing": "Preparing",
     "Checking": "Checking",
     "Transferring": "Transferring",
-    "NeedsAttention": "Needs attention",
+    "AwaitingResponse": "Response required",
     "Paused": "Paused",
     "Finishing": "Finishing",
     "Seeding": "Seeding",
@@ -167,7 +167,6 @@
       "retries": "Retries {when}",
       "working": "{state}…",
       "sizeOf": "{transferred} of {total}",
-      "asking": "Needs your answer",
       "pausedAt": "Paused at {size}",
       "pausedAtShare": "Paused at {share, number, ::percent}",
       "finishing": "Finishing…",
@@ -176,7 +175,7 @@
       "completed": "completed",
       "select": "Select {name}",
       "more": "More for {name}",
-      "answer": "Answer",
+      "respond": "Respond",
       "pause": "Pause",
       "retry": "Retry",
       "retryNow": "Retry now",
@@ -805,12 +804,12 @@
       "desktop": "Desktop app"
     }
   },
-  "questions": {
+  "prompts": {
     "for": "For {name}",
     "image": "Image",
     "later": "Later",
     "decline": "Decline",
-    "alreadyAnswered": "This question was already answered"
+    "alreadyResponded": "Already responded"
   },
   "errors": {
     "tooMany": "Too many attempts. Try again in a minute.",
@@ -823,9 +822,9 @@
     "events": {
       "fellBehind": "The connection fell behind. Reload the page."
     },
-    "questions": {
-      "notWaiting": "Question {id} no longer needs an answer",
-      "noButton": "Question {id} has no button {button}"
+    "prompts": {
+      "notWaiting": "Prompt {id} no longer needs a response",
+      "noButton": "Prompt {id} has no button {button}"
     },
     "jobs": {
       "notFound": "Transfer {id} doesn't exist",

@@ -16,8 +16,8 @@ public interface INaqel
     /// <summary>Storage locations: the places jobs save to and read from.</summary>
     ILocationOperations Locations { get; }
 
-    /// <summary>The questions waiting for the user's answer.</summary>
-    IInteractionOperations Interactions { get; }
+    /// <summary>The prompts waiting for the user's response.</summary>
+    IPromptOperations Prompts { get; }
 
     /// <summary>The user's accounts with services.</summary>
     IAccountOperations Accounts { get; }

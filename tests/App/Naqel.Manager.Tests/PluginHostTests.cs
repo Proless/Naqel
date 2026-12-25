@@ -254,23 +254,23 @@ public sealed class PluginHostTests : IAsyncDisposable
         host.AddBuiltIn("naqel.paged", registry =>
         {
             registry.AddPage(new PluginPage("search", "Search", PageIcon.Search), (request, _) =>
-                Task.FromResult(new PageAnswer { Message = $"{request.Action}:{request.Values.GetValueOrDefault("query")}" }));
-            registry.AddPage(new PluginPage("feeds", "Feeds", PageIcon.Feed) { Live = true }, (_, _) => Task.FromResult(new PageAnswer()));
+                Task.FromResult(new PageResponse { Message = $"{request.Action}:{request.Values.GetValueOrDefault("query")}" }));
+            registry.AddPage(new PluginPage("feeds", "Feeds", PageIcon.Feed) { Live = true }, (_, _) => Task.FromResult(new PageResponse()));
         });
         var plugin = Assert.Single((await host.LoadAsync(Token)).Plugins);
         Assert.Equal([("search", false), ("feeds", true)], plugin.Pages.Select(page => (page.Key, page.Live)));
-        var answer = await plugin.ShowPageAsync("search", new PageRequest { Action = "find", Values = new Dictionary<string, string> { ["query"] = "cats" } }, Token);
-        Assert.Equal("find:cats", answer.Message);
+        var response = await plugin.ShowPageAsync("search", new PageRequest { Action = "find", Values = new Dictionary<string, string> { ["query"] = "cats" } }, Token);
+        Assert.Equal("find:cats", response.Message);
         await Assert.ThrowsAsync<KeyNotFoundException>(() => plugin.ShowPageAsync("nothing", new PageRequest(), Token));
 
         foreach (var register in new Action<IPluginRegistry>[]
         {
-            registry => registry.AddPage(new PluginPage("", "Untitled key", PageIcon.Page), (_, _) => Task.FromResult(new PageAnswer())),
-            registry => registry.AddPage(new PluginPage("blank", "", PageIcon.Page), (_, _) => Task.FromResult(new PageAnswer())),
+            registry => registry.AddPage(new PluginPage("", "Untitled key", PageIcon.Page), (_, _) => Task.FromResult(new PageResponse())),
+            registry => registry.AddPage(new PluginPage("blank", "", PageIcon.Page), (_, _) => Task.FromResult(new PageResponse())),
             registry =>
             {
-                registry.AddPage(new PluginPage("search", "Search", PageIcon.Search), (_, _) => Task.FromResult(new PageAnswer()));
-                registry.AddPage(new PluginPage("search", "Again", PageIcon.Search), (_, _) => Task.FromResult(new PageAnswer()));
+                registry.AddPage(new PluginPage("search", "Search", PageIcon.Search), (_, _) => Task.FromResult(new PageResponse()));
+                registry.AddPage(new PluginPage("search", "Again", PageIcon.Search), (_, _) => Task.FromResult(new PageResponse()));
             },
         })
         {

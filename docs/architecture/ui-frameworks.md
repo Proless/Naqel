@@ -74,7 +74,7 @@ With one UI carrying everything, its component library weighs more. Today we bui
 
 ## If A is chosen: the way there
 
-1. **Web UI first:** build 7b and 7c in the web UI (on Nuxt UI, if chosen), reaching the desktop's features: adding links, actions, details with files and parts, questions, locations, plugins, accounts, settings.
+1. **Web UI first:** build 7b and 7c in the web UI (on Nuxt UI, if chosen), reaching the desktop's features: adding links, actions, details with files and parts, prompts, locations, plugins, accounts, settings.
 2. **The desktop host:** the desktop app serves `Naqel.Server`'s API and events on the loopback address, with local files allowed, a random port and a key only its window gets, and only `127.0.0.1` accepted as the host.
 3. **The window:** an Avalonia window with `Avalonia.Controls.WebView` showing the web UI; the bridge for picking folders and for links from a second start; the tray, notifications (from the host's own subscription to the events), autostart and link handling as they are.
 4. **Remove** `Naqel.Presentation`, the Avalonia views and their tests; the desktop's tests become the host's and the bridge's, while the UI's are the browser tests.

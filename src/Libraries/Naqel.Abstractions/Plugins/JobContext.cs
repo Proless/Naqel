@@ -6,5 +6,5 @@ namespace Naqel.Plugins;
 /// shown, before a job is added for it; a resolver that would have to ask then fails, saying what it needs.
 /// </summary>
 /// <param name="JobId">The manager's id for the job</param>
-/// <param name="Interaction">Asks the user; the job needs attention until the user answers</param>
-public sealed record JobContext(string JobId, IInteraction Interaction);
+/// <param name="Prompt">Prompts the user; the job awaits the response until the user gives it</param>
+public sealed record JobContext(string JobId, IUserPrompt Prompt);

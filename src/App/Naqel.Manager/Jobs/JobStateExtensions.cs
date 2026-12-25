@@ -9,7 +9,7 @@ internal static class JobStateExtensions
 {
     /// <summary>Whether a job in this state holds a place among those that transfer at once.</summary>
     public static bool IsActive(this JobState state) =>
-        state is JobState.Preparing or JobState.Checking or JobState.Transferring or JobState.NeedsAttention;
+        state is JobState.Preparing or JobState.Checking or JobState.Transferring or JobState.AwaitingResponse;
 
     /// <summary>Whether a job in this state is running: its engine works on it, or its completion steps run.</summary>
     public static bool IsRunning(this JobState state) => state.IsActive() || state is JobState.Finishing or JobState.Seeding;

@@ -52,7 +52,7 @@ declare module 'vue' {
     PluginSettingsList: typeof import('./src/components/plugins/PluginSettingsList.vue')['default']
     PluginSources: typeof import('./src/components/plugins/PluginSources.vue')['default']
     ProgressLine: typeof import('./src/components/common/ProgressLine.vue')['default']
-    QuestionDialog: typeof import('./src/components/questions/QuestionDialog.vue')['default']
+    PromptDialog: typeof import('./src/components/prompts/PromptDialog.vue')['default']
     RemoveDialog: typeof import('./src/components/transfers/RemoveDialog.vue')['default']
     ResolverOrder: typeof import('./src/components/settings/ResolverOrder.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

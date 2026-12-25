@@ -74,15 +74,15 @@ public sealed class TestPlugin : INaqelPlugin
 /// </summary>
 public static class EchoPage
 {
-    public static Task<PageAnswer> ShowAsync(PageRequest request, CancellationToken cancellationToken)
+    public static Task<PageResponse> ShowAsync(PageRequest request, CancellationToken cancellationToken)
     {
         var text = request.Values.GetValueOrDefault("text", "hello");
         return request.Action switch
         {
-            null => Task.FromResult(new PageAnswer { View = ViewOf(text, said: false) }),
+            null => Task.FromResult(new PageResponse { View = ViewOf(text, said: false) }),
             "say" when text.Trim().Length == 0 => throw new ArgumentException("Say something"),
-            "say" => Task.FromResult(new PageAnswer { View = ViewOf(text, said: true) }),
-            "add" => Task.FromResult(new PageAnswer { Links = [new Uri($"greeting:{request.Row}")], Message = $"Handed over {request.Row}" }),
+            "say" => Task.FromResult(new PageResponse { View = ViewOf(text, said: true) }),
+            "add" => Task.FromResult(new PageResponse { Links = [new Uri($"greeting:{request.Row}")], Message = $"Handed over {request.Row}" }),
             "fail" => throw new InvalidOperationException("It failed on purpose"),
             _ => throw new ArgumentException($"No button {request.Action}")
         };

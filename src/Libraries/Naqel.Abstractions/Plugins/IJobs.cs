@@ -8,7 +8,7 @@ namespace Naqel.Plugins;
 /// <remarks>
 /// A job a plugin adds runs as one the user adds does, and says which plugin added it. A plugin adds only what the user
 /// had it do, such as with a setting: links it only found, such as on its page, go to New, where the user chooses
-/// (<see cref="PageAnswer.Links"/>).
+/// (<see cref="PageResponse.Links"/>).
 /// </remarks>
 public interface IJobs
 {

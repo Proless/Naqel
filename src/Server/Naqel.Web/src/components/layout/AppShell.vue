@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NoPasswordBanner from '../access/NoPasswordBanner.vue'
-import QuestionDialog from '../questions/QuestionDialog.vue'
+import PromptDialog from '../prompts/PromptDialog.vue'
 import AppHeader from './AppHeader.vue'
 import AppNav from './AppNav.vue'
 import { useDesktop } from '../../stores/desktop'
@@ -36,8 +36,8 @@ watch(
           <NoPasswordBanner v-if="server.access && !server.access.passwordSet && !server.access.desktop" />
           <slot />
         </div>
-        <!-- A plugin's question, such as while signing in to an account, opens on whichever page is shown -->
-        <QuestionDialog />
+        <!-- A plugin's prompt, such as while signing in to an account, opens on whichever page is shown -->
+        <PromptDialog />
       </template>
     </UDashboardPanel>
   </UDashboardGroup>

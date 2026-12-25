@@ -168,7 +168,7 @@ public sealed class HostTests
     }
 
     [Fact]
-    public void The_user_is_told_of_downloads_that_end_and_questions()
+    public void The_user_is_told_of_downloads_that_end_and_prompts()
     {
         var job = new JobInfo { Id = "1", Reference = new Uri("https://example.test/files/movie%20night.mkv"), Destination = new Uri("file:///downloads/"), Engine = "naqel" };
         Assert.Equal(("Transfer completed", "movie night.mkv"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Completed, Job = job }));
@@ -177,8 +177,8 @@ public sealed class HostTests
         Assert.Equal(("Transfer completed", "Movie night"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Completed, Job = listed }));
         var failed = job with { Error = new JobError(TransferErrorKind.Network, "The connection was reset", true) };
         Assert.Equal(("Transfer failed", "movie night.mkv: The connection was reset"), DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Failed, Job = failed }));
-        var question = new InteractionInfo("q1", new InteractionRequest("questions.password", "This link needs a password", new PluginView()), DateTimeOffset.UnixEpoch);
-        Assert.Equal(("Naqel needs your answer", "This link needs a password"), DesktopEvents.NotificationOf(new InteractionAsked { Interaction = question }));
+        var prompt = new PromptInfo("q1", new PromptRequest("prompts.password", "This link needs a password", new PluginView()), DateTimeOffset.UnixEpoch);
+        Assert.Equal(("Response required", "This link needs a password"), DesktopEvents.NotificationOf(new PromptOpened { Prompt = prompt }));
         Assert.Null(DesktopEvents.NotificationOf(new JobChanged { Kind = JobEventKind.Started, Job = job }));
         Assert.Null(DesktopEvents.NotificationOf(new LocationsChanged()));
 

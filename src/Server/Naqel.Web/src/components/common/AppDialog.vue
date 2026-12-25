@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useOpenDialog } from '../../composables/useOpenDialogs'
 
-// A dialog by its size, so dialogs of a kind are as wide as each other: small for a question or a confirmation,
+// A dialog by its size, so dialogs of a kind are as wide as each other: small for a prompt or a confirmation,
 // medium, large for a form of two columns, and wide for two panes or a catalog. Everything else is Nuxt UI's modal's. A
 // design decorates it as part-dialog (--<size>). While it's open, the notices keep off it.
 defineOptions({ inheritAttrs: false })

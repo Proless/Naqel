@@ -22,6 +22,8 @@ Words that mean nothing to someone using Naqel, or always mean one of the terms 
 - absolute
 - contract, contracts
 - subscribe
+- question, questions
+- interaction, interactions
 - catalog
 <!-- /never -->
 
@@ -54,7 +56,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | preparing | Finding out what the link holds. | starting, resolving | `Preparing` | قيد التحضير | Wird vorbereitet | |
 | checking | Checking what's saved against what was expected. | verifying, validating | `Checking` | قيد التحقق | Wird geprüft | |
 | transferring | Moving bytes. | downloading, running | `Transferring` | قيد النقل | Wird übertragen | *Downloading* is wrong for uploads and copies. |
-| needs attention | Waiting for an answer to a question. | blocked, waiting | `NeedsAttention` | يحتاج إلى انتباه | Benötigt Aufmerksamkeit | |
+| response required | Waiting for the user's response to a prompt. | blocked, waiting, needs attention | `AwaitingResponse` | الرد مطلوب | Antwort erforderlich | *Needs attention* is the group it's in, with the failed transfers. |
 | paused | Stopped by the user, to go on where it stopped. | stopped, suspended | `Paused` | متوقف مؤقتًا | Pausiert | |
 | finishing | Putting the saved file in its place. | saving, moving | `Finishing` | قيد الإنهاء | Wird abgeschlossen | |
 | seeding | Done, and sharing what it got with others over BitTorrent. | sharing, uploading | `Seeding` | قيد المشاركة | Wird geteilt | |
@@ -139,8 +141,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | strength | How hard a password looks to guess: weak, fair, good or strong. Only shown; any password is taken. | score, security | `passwordStrength` | القوة | Stärke | |
 | user name | Who signs in to a service, such as a WebDAV location's account. | username, login | | اسم المستخدم | Benutzername | |
 | API key | A key an app uses to reach the server instead of the password. | token, secret | `ApiKeyInfo` | مفتاح API | API-Schlüssel | |
-| question | Something a plugin asks, such as a code to sign in. | prompt, interaction, request | `InteractionRequest` | سؤال | Frage | |
-| answer | What the user replies to a question. | response, reply | | إجابة | Antwort | |
+| prompt | What a plugin shows to get something from the user, such as a code to sign in or a video's quality. | question, interaction, request | `PromptRequest` | مطالبة | Eingabeaufforderung | |
+| response, respond | What the user gives back to a prompt: a button pressed, with what's typed and chosen. | answer, reply | `PromptResponse` | رد | Antwort, antworten | |
 
 ## Naqel itself
 

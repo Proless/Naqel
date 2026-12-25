@@ -5,16 +5,16 @@ using Naqel.Plugins;
 namespace Naqel.Manager.Tests;
 
 /// <summary>
-/// Asking the user: a job waits as needing attention until the question is answered, declined or no longer waited for,
+/// Prompting the user: a job awaits the response until the user gives it, declines, or nothing waits for it anymore,
 /// and accounts sign in and get their tokens through their providers.
 /// </summary>
-public sealed class InteractionTests : IAsyncDisposable
+public sealed class PromptTests : IAsyncDisposable
 {
-    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelInteractionTests", Guid.NewGuid().ToString("N"));
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelPromptTests", Guid.NewGuid().ToString("N"));
     private readonly List<JobManager> _managers = [];
     private readonly ProtectedResolver _protected = new("open sesame");
 
-    public InteractionTests()
+    public PromptTests()
     {
         Directory.CreateDirectory(_temp);
         _protected.Files["secret.bin"] = [1, 2, 3];
@@ -75,31 +75,31 @@ public sealed class InteractionTests : IAsyncDisposable
         EventuallyAsync(() => manager.Find(jobId)?.State == state, $"the job is {state}, not {manager.Find(jobId)?.State}");
 
     [Fact]
-    public async Task A_job_waits_as_needing_attention_until_its_question_is_answered()
+    public async Task A_job_awaits_the_response_to_its_prompt()
     {
         var observer = new RecordingObserver();
         var manager = await StartAsync(options => options.Observers.Add(observer));
 
         var job = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.NeedsAttention);
+        await StateAsync(manager, job.Id, JobState.AwaitingResponse);
 
-        var question = Assert.Single(manager.Interactions.Pending);
-        Assert.Equal((job.Id, "questions.password"), (question.Request.JobId, question.Request.Key));
-        Assert.Equal(["open"], question.Request.Answers.Select(button => button.Key));
+        var prompt = Assert.Single(manager.Prompts.Pending);
+        Assert.Equal((job.Id, "prompts.password"), (prompt.Request.JobId, prompt.Request.Key));
+        Assert.Equal(["open"], prompt.Request.Responses.Select(button => button.Key));
 
-        Assert.True(manager.Interactions.Answer(question.Id, ProtectedResolver.Answer("open sesame")));
+        Assert.True(manager.Prompts.Respond(prompt.Id, ProtectedResolver.Response("open sesame")));
         await StateAsync(manager, job.Id, JobState.Completed);
 
-        Assert.Empty(manager.Interactions.Pending);
+        Assert.Empty(manager.Prompts.Pending);
         Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(_temp, "out", "secret.bin")));
-        await EventuallyAsync(() => observer.Events.Any(e => e.Job.State == JobState.NeedsAttention), "the observer heard the job needed attention");
+        await EventuallyAsync(() => observer.Events.Any(e => e.Job.State == JobState.AwaitingResponse), "the observer heard the job awaited a response");
     }
 
     [Fact]
-    public async Task A_host_can_answer_as_soon_as_a_question_is_asked()
+    public async Task A_host_can_respond_as_soon_as_a_prompt_opens()
     {
         var manager = await StartAsync();
-        manager.Interactions.Asked += question => manager.Interactions.Answer(question.Id, ProtectedResolver.Answer("open sesame"));
+        manager.Prompts.Opened += prompt => manager.Prompts.Respond(prompt.Id, ProtectedResolver.Response("open sesame"));
 
         var job = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
 
@@ -107,71 +107,71 @@ public sealed class InteractionTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_question_needs_a_key_and_a_button_that_answers_it()
+    public async Task A_prompt_needs_a_key_and_a_button_to_respond_with()
     {
         var manager = await StartAsync();
         var page = new ViewAction("page", "Open the page") { Url = new Uri("https://cloud.test/") };
         PluginView Buttons(params ViewAction[] buttons) => new() { Blocks = [new ActionsBlock(buttons)] };
 
-        // Asked, a question refused or not would wait for an answer that never comes
-        Task<InteractionAnswer> Ask(string key, PluginView view) =>
-            manager.Interactions.General.AskAsync(new InteractionRequest(key, "Sure?", view), Token).WaitAsync(TimeSpan.FromSeconds(10), Token);
+        // One that isn't refused as it should be would wait for a response that never comes
+        Task<PromptResponse> Prompt(string key, PluginView view) =>
+            manager.Prompts.General.PromptAsync(new PromptRequest(key, "Sure?", view), Token).WaitAsync(TimeSpan.FromSeconds(10), Token);
 
-        // None, only one that opens a page, or one in a group, answers nothing
+        // None, only one that opens a page, or one in a group, is no response
         foreach (var view in new[] { new PluginView(), Buttons(page), new PluginView { Blocks = [new GroupBlock("more", "More", Buttons(new ViewAction("yes", "Yes")).Blocks)] } })
         {
-            await Assert.ThrowsAsync<ArgumentException>(() => Ask("questions.sure", view));
+            await Assert.ThrowsAsync<ArgumentException>(() => Prompt("prompts.sure", view));
         }
-        await Assert.ThrowsAsync<ArgumentException>(() => Ask(" ", Buttons(new ViewAction("yes", "Yes"))));
-        Assert.Empty(manager.Interactions.Pending);
+        await Assert.ThrowsAsync<ArgumentException>(() => Prompt(" ", Buttons(new ViewAction("yes", "Yes"))));
+        Assert.Empty(manager.Prompts.Pending);
 
-        var asking = Ask("questions.sure", Buttons(page, new ViewAction("yes", "Yes")));
-        Assert.Equal(["yes"], Assert.Single(manager.Interactions.Pending).Request.Answers.Select(button => button.Key));
-        manager.Interactions.Answer(manager.Interactions.Pending[0].Id, new InteractionAnswer("yes"));
-        Assert.Equal("yes", (await asking).Action);
+        var prompted = Prompt("prompts.sure", Buttons(page, new ViewAction("yes", "Yes")));
+        Assert.Equal(["yes"], Assert.Single(manager.Prompts.Pending).Request.Responses.Select(button => button.Key));
+        manager.Prompts.Respond(manager.Prompts.Pending[0].Id, new PromptResponse("yes"));
+        Assert.Equal("yes", (await prompted).Action);
     }
 
     [Fact]
-    public async Task A_declined_question_fails_the_job_as_its_plugin_decides()
+    public async Task A_declined_prompt_fails_the_job_as_its_plugin_decides()
     {
         var manager = await StartAsync();
         var job = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
-        await StateAsync(manager, job.Id, JobState.NeedsAttention);
+        await StateAsync(manager, job.Id, JobState.AwaitingResponse);
 
-        manager.Interactions.Answer(manager.Interactions.Pending[0].Id, InteractionAnswer.Declined);
+        manager.Prompts.Respond(manager.Prompts.Pending[0].Id, PromptResponse.Declined);
         await StateAsync(manager, job.Id, JobState.Failed);
 
         Assert.Equal(TransferErrorKind.AccessDenied, manager.Find(job.Id)!.Error!.Kind);
     }
 
     [Fact]
-    public async Task Removing_or_pausing_a_job_stops_waiting_for_its_question_and_resuming_asks_again()
+    public async Task Removing_or_pausing_a_job_closes_its_prompt_and_resuming_prompts_again()
     {
         var manager = await StartAsync();
         var paused = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
         var removed = await manager.AddAsync(new Uri("protected:secret.bin"), new Uri(Path.Combine(_temp, "other") + Path.DirectorySeparatorChar), cancellationToken: Token);
-        await StateAsync(manager, paused.Id, JobState.NeedsAttention);
-        await StateAsync(manager, removed.Id, JobState.NeedsAttention);
-        Assert.Equal(2, manager.Interactions.Pending.Count);
+        await StateAsync(manager, paused.Id, JobState.AwaitingResponse);
+        await StateAsync(manager, removed.Id, JobState.AwaitingResponse);
+        Assert.Equal(2, manager.Prompts.Pending.Count);
 
         await manager.RemoveAsync(removed.Id, cancellationToken: Token);
         await manager.PauseAsync(paused.Id, Token);
 
-        await EventuallyAsync(() => manager.Interactions.Pending.Count == 0, "no question waits any more");
+        await EventuallyAsync(() => manager.Prompts.Pending.Count == 0, "no prompt is open anymore");
         Assert.Equal(JobState.Paused, manager.Find(paused.Id)!.State);
 
         await manager.ResumeAsync(paused.Id, Token);
-        await StateAsync(manager, paused.Id, JobState.NeedsAttention);
+        await StateAsync(manager, paused.Id, JobState.AwaitingResponse);
         Assert.Equal(3, _protected.Asked);
     }
 
     [Fact]
-    public async Task A_job_that_needs_attention_keeps_its_place_in_the_queue()
+    public async Task A_job_awaiting_a_response_keeps_its_place_in_the_queue()
     {
         var manager = await StartAsync(options => options.MaxActiveJobs = 1);
         var first = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
         var second = await manager.AddAsync(new Uri("protected:secret.bin"), Output, cancellationToken: Token);
-        await StateAsync(manager, first.Id, JobState.NeedsAttention);
+        await StateAsync(manager, first.Id, JobState.AwaitingResponse);
 
         await Task.Delay(50, Token);
 
@@ -188,11 +188,11 @@ public sealed class InteractionTests : IAsyncDisposable
             options.AccountProviders.Add(provider);
             options.Secrets = secrets;
         });
-        manager.Interactions.Asked += question =>
+        manager.Prompts.Opened += prompt =>
         {
-            Assert.Equal(("questions.signIn", "Sign in to Cloud"), (question.Request.Key, question.Request.Title));
-            Assert.Null(question.Request.JobId);
-            manager.Interactions.Answer(question.Id, FakeAccountProvider.Answer("code-alice"));
+            Assert.Equal(("prompts.signIn", "Sign in to Cloud"), (prompt.Request.Key, prompt.Request.Title));
+            Assert.Null(prompt.Request.JobId);
+            manager.Prompts.Respond(prompt.Id, FakeAccountProvider.Response("code-alice"));
         };
 
         var account = await manager.Accounts.SignInAsync("cloud", cancellationToken: Token);
@@ -214,7 +214,7 @@ public sealed class InteractionTests : IAsyncDisposable
             options.AccountProviders.Add(provider);
             options.Secrets = secrets;
         });
-        manager.Interactions.Asked += question => manager.Interactions.Answer(question.Id, FakeAccountProvider.Answer("code-bob"));
+        manager.Prompts.Opened += prompt => manager.Prompts.Respond(prompt.Id, FakeAccountProvider.Response("code-bob"));
         await manager.Accounts.SignInAsync("cloud", cancellationToken: Token);
         await manager.DisposeAsync();
 

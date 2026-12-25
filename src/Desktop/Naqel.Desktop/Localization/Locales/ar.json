@@ -74,7 +74,7 @@
     "completed": "اكتملت عملية النقل",
     "failed": "فشلت عملية النقل",
     "failedWhy": "{name}: {problem}",
-    "question": "يحتاج ناقل إلى إجابتك",
+    "prompt": "الرد مطلوب",
     "from": "{server}: {title}"
   },
   "pickers": {

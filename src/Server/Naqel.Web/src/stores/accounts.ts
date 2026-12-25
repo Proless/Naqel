@@ -47,8 +47,8 @@ export const useAccounts = defineStore('accounts', () => {
       return found ? translatePlugin(found.pluginId, `services.${found.service}.title`, found.title) : service
     },
     /**
-     * Signs in to a service. Its plugin asks what it needs, such as to open a sign-in page, as questions, which open
-     * by themselves; this ends once they're answered. It's for a link where one needs the account.
+     * Signs in to a service. Its plugin prompts for what it needs, such as to open a sign-in page, in prompts, which open
+     * by themselves; this ends once the user has responded. It's for a link where one needs the account.
      */
     async signIn(service: string, reference: string | null = null): Promise<AccountInfo> {
       return dataOf(await api.POST('/api/v1/accounts/{service}', { params: { path: { service } }, body: { reference } }))

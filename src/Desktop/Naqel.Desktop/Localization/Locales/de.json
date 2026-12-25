@@ -74,7 +74,7 @@
     "completed": "Übertragung abgeschlossen",
     "failed": "Übertragung fehlgeschlagen",
     "failedWhy": "{name}: {problem}",
-    "question": "Naqel benötigt Ihre Antwort",
+    "prompt": "Antwort erforderlich",
     "from": "{server}: {title}"
   },
   "pickers": {

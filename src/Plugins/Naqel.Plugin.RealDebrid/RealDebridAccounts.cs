@@ -34,9 +34,9 @@ internal sealed class RealDebridAccounts(HttpClient client, Hosters hosters, Tex
     public string Title => "Real-Debrid";
 
     /// <inheritdoc />
-    public async Task<AccountInfo> SignInAsync(Uri? reference, IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
+    public async Task<AccountInfo> SignInAsync(Uri? reference, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(interaction);
+        ArgumentNullException.ThrowIfNull(prompt);
         ArgumentNullException.ThrowIfNull(secrets);
         var device = await GetAsync($"device/code?client_id={OpenSourceClientId}&new_credentials=yes", cancellationToken).ConfigureAwait(false);
         if (RealDebridApi.TextOf(device, "device_code") is not { } deviceCode || RealDebridApi.TextOf(device, "user_code") is not { } userCode)
@@ -47,7 +47,7 @@ internal sealed class RealDebridAccounts(HttpClient client, Hosters hosters, Tex
         var every = TimeSpan.FromSeconds(Math.Max(1, RealDebridApi.NumberOf(device, "interval") ?? 5));
         var until = time.GetUtcNow() + TimeSpan.FromSeconds(RealDebridApi.NumberOf(device, "expires_in") ?? 900);
 
-        var app = await AllowedAsync(interaction, page, userCode, deviceCode, every, until, cancellationToken).ConfigureAwait(false);
+        var app = await AllowedAsync(prompt, page, userCode, deviceCode, every, until, cancellationToken).ConfigureAwait(false);
         var tokens = await TokensAsync(app.Id, app.Secret, deviceCode, cancellationToken).ConfigureAwait(false);
 
         // Whose it is, which the account is kept as
@@ -115,22 +115,22 @@ internal sealed class RealDebridAccounts(HttpClient client, Hosters hosters, Tex
         }
     }
 
-    // Shows the code and the page to allow it on, and asks Real-Debrid every few seconds whether the user did; the question
+    // Shows the code and the page to allow it on, and asks Real-Debrid every few seconds whether the user did; the prompt
     // goes once they have, and its button asks at once
-    private async Task<(string Id, string Secret)> AllowedAsync(IInteraction interaction, Uri page, string userCode, string deviceCode, TimeSpan every, DateTimeOffset until, CancellationToken cancellationToken)
+    private async Task<(string Id, string Secret)> AllowedAsync(IUserPrompt prompt, Uri page, string userCode, string deviceCode, TimeSpan every, DateTimeOffset until, CancellationToken cancellationToken)
     {
         var notYet = false;
         while (true)
         {
             using var asking = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var question = interaction.AskAsync(QuestionOf(page, userCode, notYet), asking.Token);
+            var response = prompt.PromptAsync(PromptOf(page, userCode, notYet), asking.Token);
             try
             {
-                while (!question.IsCompleted)
+                while (!response.IsCompleted)
                 {
-                    await Task.WhenAny(question, Task.Delay(every, time, asking.Token)).ConfigureAwait(false);
+                    await Task.WhenAny(response, Task.Delay(every, time, asking.Token)).ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (question.IsCompletedSuccessfully && question.Result.IsDeclined)
+                    if (response.IsCompletedSuccessfully && response.Result.IsDeclined)
                     {
                         throw new TransferException(texts.Of("signInCanceled"), TransferErrorKind.Unauthorized);
                     }
@@ -144,23 +144,23 @@ internal sealed class RealDebridAccounts(HttpClient client, Hosters hosters, Tex
                         throw new TransferException(texts.Of("signInExpired"), TransferErrorKind.Expired);
                     }
                 }
-                await question.ConfigureAwait(false);
+                await response.ConfigureAwait(false);
                 notYet = true;
             }
             finally
             {
                 await asking.CancelAsync().ConfigureAwait(false);
-                await question.ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).ConfigureAwait(false);
+                await response.ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).ConfigureAwait(false);
             }
         }
     }
 
-    private static InteractionRequest QuestionOf(Uri page, string userCode, bool notYet)
+    private static PromptRequest PromptOf(Uri page, string userCode, bool notYet)
     {
         var code = new Dictionary<string, string> { ["code"] = userCode };
         List<ViewBlock> blocks =
         [
-            new TextBlock($"Open Real-Debrid's page, sign in there if it asks, and allow the code {userCode}. This closes by itself then.") { Key = "questions.signIn.text", Arguments = code },
+            new TextBlock($"Open Real-Debrid's page, sign in there if it asks, and allow the code {userCode}. This closes by itself then.") { Key = "prompts.signIn.text", Arguments = code },
             new ActionsBlock(
             [
                 new ViewAction("page", "Open the page") { Url = page, Kind = ActionKind.Primary },
@@ -169,9 +169,9 @@ internal sealed class RealDebridAccounts(HttpClient client, Hosters hosters, Tex
         ];
         if (notYet)
         {
-            blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Not allowed yet") { Text = "Real-Debrid doesn't have your answer yet.", Key = "questions.signIn.notYet" });
+            blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Not allowed yet") { Text = "Real-Debrid doesn't have your answer yet.", Key = "prompts.signIn.notYet" });
         }
-        return new InteractionRequest("questions.signIn", "Sign in to Real-Debrid", new PluginView { Blocks = blocks });
+        return new PromptRequest("prompts.signIn", "Sign in to Real-Debrid", new PluginView { Blocks = blocks });
     }
 
     // For the code of a device or a refresh token alike, as Real-Debrid has it

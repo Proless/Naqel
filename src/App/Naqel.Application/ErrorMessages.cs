@@ -14,8 +14,8 @@ internal static partial class ErrorMessages
     public static readonly IReadOnlyDictionary<string, string> Templates = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["events.fellBehind"] = "The connection fell behind. Reload the page.",
-        ["questions.notWaiting"] = "Question {id} no longer needs an answer",
-        ["questions.noButton"] = "Question {id} has no button {button}",
+        ["prompts.notWaiting"] = "Prompt {id} no longer needs a response",
+        ["prompts.noButton"] = "Prompt {id} has no button {button}",
         ["jobs.notFound"] = "Transfer {id} doesn't exist",
         ["jobs.destinationNotAbsolute"] = "{destination} isn't a valid destination",
         ["jobs.noSuchLocation"] = "Location {name} doesn't exist",

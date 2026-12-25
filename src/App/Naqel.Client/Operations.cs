@@ -101,13 +101,13 @@ internal sealed class LocationOperations(ServerApi api) : ILocationOperations
         api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}/trash", cancellationToken);
 }
 
-internal sealed class InteractionOperations(ServerApi api) : IInteractionOperations
+internal sealed class PromptOperations(ServerApi api) : IPromptOperations
 {
-    public Task<IReadOnlyList<InteractionInfo>> ListAsync(CancellationToken cancellationToken = default) =>
-        api.GetAsync<IReadOnlyList<InteractionInfo>>("interactions", cancellationToken);
+    public Task<IReadOnlyList<PromptInfo>> ListAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<PromptInfo>>("prompts", cancellationToken);
 
-    public Task AnswerAsync(string interactionId, InteractionAnswer answer, CancellationToken cancellationToken = default) =>
-        api.SendAsync(HttpMethod.Post, $"interactions/{Segment(interactionId)}/answer", cancellationToken, answer);
+    public Task RespondAsync(string promptId, PromptResponse response, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, $"prompts/{Segment(promptId)}/response", cancellationToken, response);
 }
 
 internal sealed class AccountOperations(ServerApi api) : IAccountOperations
@@ -160,8 +160,8 @@ internal sealed class PluginOperations(ServerApi api) : IPluginOperations
     public Task<PluginActionResult> RunActionAsync(string pluginId, string action, RunPluginActionRequest request, CancellationToken cancellationToken = default) =>
         api.SendAsync<PluginActionResult>(HttpMethod.Post, $"plugins/{Segment(pluginId)}/actions/{Segment(action)}", request, cancellationToken);
 
-    public Task<PageAnswer> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default) =>
-        api.SendAsync<PageAnswer>(HttpMethod.Post, $"plugins/{Segment(pluginId)}/pages/{Segment(page)}", request, cancellationToken);
+    public Task<PageResponse> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<PageResponse>(HttpMethod.Post, $"plugins/{Segment(pluginId)}/pages/{Segment(page)}", request, cancellationToken);
 
     public Task<IReadOnlyList<PluginEntryInfo>> ListEntriesAsync(string pluginId, CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<PluginEntryInfo>>($"plugins/{Segment(pluginId)}/entries", cancellationToken);

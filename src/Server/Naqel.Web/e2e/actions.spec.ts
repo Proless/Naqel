@@ -410,19 +410,19 @@ test('the toolbar searches, sorts and changes the density', async ({ page, reque
   await page.getByRole('button', { name: 'Comfortable' }).click()
 })
 
-test("a plugin's questions are asked, answered and declined", async ({ page }) => {
+test("a plugin's prompts open, and are responded to or declined", async ({ page }) => {
   const field = (key: string, title: string, kind: string, more: object = {}) => ({
     key, title, kind, description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, shownWhen: null, required: true, multiline: false, group: null, ...more,
   })
   const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
   const asked = new Date().toISOString()
-  const questions = [
+  const prompts = [
     {
       id: 'q1',
       asked,
       pluginId: null,
       request: {
-        key: 'questions.password',
+        key: 'prompts.password',
         title: 'This link needs a password',
         arguments: {},
         jobId: null,
@@ -445,7 +445,7 @@ test("a plugin's questions are asked, answered and declined", async ({ page }) =
       asked,
       pluginId: null,
       request: {
-        key: 'questions.quality',
+        key: 'prompts.quality',
         title: 'Which quality?',
         arguments: {},
         jobId: null,
@@ -463,26 +463,26 @@ test("a plugin's questions are asked, answered and declined", async ({ page }) =
       },
     },
   ]
-  const answers: { id: string; body: unknown }[] = []
-  await page.route('**/api/v1/interactions', (route) => route.fulfill({ json: questions }))
-  await page.route('**/api/v1/interactions/*/answer', async (route) => {
-    answers.push({ id: route.request().url().split('/').at(-2)!, body: route.request().postDataJSON() })
+  const responses: { id: string; body: unknown }[] = []
+  await page.route('**/api/v1/prompts', (route) => route.fulfill({ json: prompts }))
+  await page.route('**/api/v1/prompts/*/response', async (route) => {
+    responses.push({ id: route.request().url().split('/').at(-2)!, body: route.request().postDataJSON() })
     await route.fulfill({ status: 204 })
   })
   await page.goto('/transfers')
 
-  // A question is its view: what it's about, its text and fields, and its buttons the answers, after Later and Decline
+  // A prompt is its view: what it's about, its text and fields, and its buttons the responses, after Later and Decline
   const secret = page.getByRole('dialog', { name: 'This link needs a password' })
   await expect(secret).toBeVisible()
   await expect(secret).toContainText('secret.bin')
   await expect(secret).toContainText('The file is protected.')
-  // A button answers only once its fields are right
+  // A button responds only once its fields are right
   await secret.getByRole('button', { name: 'Open' }).click()
   await expect(secret).toContainText('Enter a value.')
-  expect(answers).toEqual([])
+  expect(responses).toEqual([])
   await secret.getByRole('textbox', { name: 'Password' }).fill('open sesame')
   await settled(page)
-  await page.screenshot({ path: `${screenshots}/question.png` })
+  await page.screenshot({ path: `${screenshots}/prompt.png` })
   // Enter presses the primary button
   await secret.getByRole('textbox', { name: 'Password' }).press('Enter')
 
@@ -492,11 +492,11 @@ test("a plugin's questions are asked, answered and declined", async ({ page }) =
   await expect(choice).toContainText('A clip')
   await expect(choice.getByRole('combobox')).toContainText('1080p')
   await settled(page)
-  await page.screenshot({ path: `${screenshots}/question-view.png` })
+  await page.screenshot({ path: `${screenshots}/prompt-view.png` })
   await choice.getByRole('button', { name: 'Decline' }).click()
   await expect(choice).toHaveCount(0)
 
-  expect(answers).toEqual([
+  expect(responses).toEqual([
     { id: 'q1', body: { action: 'open', values: { password: 'open sesame' } } },
     { id: 'q2', body: { action: null, values: {} } },
   ])

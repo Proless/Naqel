@@ -34,13 +34,13 @@ import {
 // One transfer, as a line of a list with a gutter: its number in the gutter (where its check box shows on hover), its
 // file, which way it goes, its state as a marker in words and colour, turning while it's at work, what it's doing, how
 // far it got as a line, and what can be done with it. A design decorates it as part-list-row and part-list-number.
-const props = defineProps<{ job: JobInfo; number: number; now: Date; selected: boolean; selecting: boolean; compact: boolean; asking: boolean; needsAccount: boolean }>()
+const props = defineProps<{ job: JobInfo; number: number; now: Date; selected: boolean; selecting: boolean; compact: boolean; prompted: boolean; needsAccount: boolean }>()
 const emit = defineEmits<{
   select: [selected: boolean]
   open: []
   pause: []
   resume: []
-  answer: []
+  respond: []
   signIn: []
   copy: []
   remove: [deleteData: boolean]
@@ -97,8 +97,8 @@ const meta = computed(() => {
     case 'Transferring':
       parts.push(source.value, size.value, rate(p.rate), remaining(p.transferred, p.total, p.rate) && t('duration.left', { duration: remaining(p.transferred, p.total, p.rate) }))
       break
-    case 'NeedsAttention':
-      parts.push(source.value, t('transfers.row.asking'))
+    case 'AwaitingResponse':
+      parts.push(source.value)
       break
     case 'Paused':
       parts.push(
@@ -128,9 +128,9 @@ const bar = computed(() => {
 const tone = computed(() => stateTone(state.value))
 const barValue = computed(() => (share.value === null ? (isRunning(state.value) ? null : 0) : Math.floor(share.value)))
 
-/** The one action the row shows: answering, pausing, resuming or retrying */
+/** The one action the row shows: responding, pausing, resuming or retrying */
 const action = computed(() => {
-  if (props.asking) return { label: t('transfers.row.answer'), icon: 'i-lucide-message-circle-question', run: () => emit('answer') }
+  if (props.prompted) return { label: t('transfers.row.respond'), icon: 'i-lucide-message-circle-question', run: () => emit('respond') }
   if (canPause(state.value)) return { label: t('transfers.row.pause'), icon: 'i-lucide-pause', run: () => emit('pause') }
   if (state.value === 'Failed') return { label: t('transfers.row.retry'), icon: 'i-lucide-rotate-ccw', run: () => emit('resume') }
   if (canResume(state.value)) return { label: t('transfers.row.resume'), icon: 'i-lucide-play', run: () => emit('resume') }

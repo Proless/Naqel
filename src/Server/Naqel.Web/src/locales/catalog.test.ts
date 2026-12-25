@@ -58,7 +58,7 @@ const patterns = code.flatMap(({ text }) =>
 )
 // Of those, the families that must be whole, from what the UI can show: every state, direction, unit and design
 const made = new Set([
-  ...['Queued', 'Waiting', 'Preparing', 'Checking', 'Transferring', 'NeedsAttention', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'].map((state) => `states.${state}`),
+  ...['Queued', 'Waiting', 'Preparing', 'Checking', 'Transferring', 'AwaitingResponse', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'].map((state) => `states.${state}`),
   ...['download', 'upload', 'copy'].map((direction) => `directions.${direction}`),
   ...['B', 'KB', 'MB', 'GB', 'TB'].map((unit) => `units.${unit}`),
   ...designs.flatMap((design) => [`designs.${design.id}.name`, `designs.${design.id}.description`]),

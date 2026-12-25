@@ -245,7 +245,7 @@ public sealed class PluginSet
             pluginEntries.Define(kind, check);
         }
 
-        public void AddPage(PluginPage page, Func<PageRequest, CancellationToken, Task<PageAnswer>> show)
+        public void AddPage(PluginPage page, Func<PageRequest, CancellationToken, Task<PageResponse>> show)
         {
             ArgumentNullException.ThrowIfNull(page);
             ArgumentException.ThrowIfNullOrEmpty(page.Key);
@@ -283,7 +283,7 @@ public sealed class PluginRegistrations
 
     internal List<(PluginAction Action, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Run)> ActionList { get; } = [];
 
-    internal List<(PluginPage Page, Func<PageRequest, CancellationToken, Task<PageAnswer>> Show)> PageList { get; } = [];
+    internal List<(PluginPage Page, Func<PageRequest, CancellationToken, Task<PageResponse>> Show)> PageList { get; } = [];
 
     /// <summary>Its source resolvers, in the order it registered them.</summary>
     public IReadOnlyList<ISourceResolver> SourceResolvers => [.. Sources.Select(entry => entry.Resolver)];

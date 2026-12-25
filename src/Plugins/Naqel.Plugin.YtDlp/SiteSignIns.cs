@@ -22,28 +22,28 @@ public sealed class SiteSignIns : IAccountProvider
     /// <summary>The service's name.</summary>
     public const string ServiceName = "ytdlp";
 
-    /// <summary>The key of the question that signs in, in the plugin's catalogs.</summary>
-    public const string QuestionKey = "questions.signIn";
+    /// <summary>The key of the prompt that signs in, in the plugin's catalogs.</summary>
+    public const string PromptKey = "prompts.signIn";
 
-    /// <summary>The question's button that answers it.</summary>
-    public const string SignInAnswer = "signIn";
+    /// <summary>The prompt's button to respond with.</summary>
+    public const string SignInAction = "signIn";
 
-    /// <summary>The question's field for the site.</summary>
+    /// <summary>The prompt's field for the site.</summary>
     public const string SiteField = "site";
 
-    /// <summary>The question's field for how to sign in: <see cref="CookiesMethod"/>, <see cref="PasswordMethod"/> or <see cref="BrowserMethod"/>.</summary>
+    /// <summary>The prompt's field for how to sign in: <see cref="CookiesMethod"/>, <see cref="PasswordMethod"/> or <see cref="BrowserMethod"/>.</summary>
     public const string MethodField = "method";
 
-    /// <summary>The question's field for the browser whose cookies to read.</summary>
+    /// <summary>The prompt's field for the browser whose cookies to read.</summary>
     public const string BrowserField = "browser";
 
-    /// <summary>The question's field for cookies.</summary>
+    /// <summary>The prompt's field for cookies.</summary>
     public const string CookiesField = "cookies";
 
-    /// <summary>The question's field for a user name.</summary>
+    /// <summary>The prompt's field for a user name.</summary>
     public const string UserField = "user";
 
-    /// <summary>The question's field for a password.</summary>
+    /// <summary>The prompt's field for a password.</summary>
     public const string PasswordField = "password";
 
     /// <summary>Signing in with cookies the user copied or exported.</summary>
@@ -100,24 +100,24 @@ public sealed class SiteSignIns : IAccountProvider
 
     /// <inheritdoc />
     /// <remarks>It asks again, saying why, until what's typed is a sign-in, or the user declines.</remarks>
-    public async Task<AccountInfo> SignInAsync(Uri? reference, IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
+    public async Task<AccountInfo> SignInAsync(Uri? reference, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(interaction);
+        ArgumentNullException.ThrowIfNull(prompt);
         ArgumentNullException.ThrowIfNull(secrets);
         var site = reference == null ? null : SiteOf(reference.IdnHost);
         string? method = null;
         string? problem = null;
         while (true)
         {
-            var answer = await interaction.AskAsync(QuestionOf(site, method, problem), cancellationToken).ConfigureAwait(false);
-            if (answer.Action != SignInAnswer)
+            var response = await prompt.PromptAsync(PromptOf(site, method, problem), cancellationToken).ConfigureAwait(false);
+            if (response.Action != SignInAction)
             {
                 throw new TransferException(_localizer.Format("signInCanceled", "Signing in was canceled"), TransferErrorKind.Unauthorized);
             }
-            (site, method) = (answer.Values.GetValueOrDefault(SiteField), answer.Values.GetValueOrDefault(MethodField));
+            (site, method) = (response.Values.GetValueOrDefault(SiteField), response.Values.GetValueOrDefault(MethodField));
             try
             {
-                var signIn = await ReadAsync(site, method, answer.Values, cancellationToken).ConfigureAwait(false);
+                var signIn = await ReadAsync(site, method, response.Values, cancellationToken).ConfigureAwait(false);
                 await KeepAsync(signIn, secrets(signIn.Site), cancellationToken).ConfigureAwait(false);
                 return new AccountInfo(ServiceName, signIn.Site, signIn.User ?? signIn.Site);
             }
@@ -350,13 +350,13 @@ public sealed class SiteSignIns : IAccountProvider
     private ArgumentException Refused(string key, string english, params (string Name, string Value)[] arguments) =>
         new(_localizer.Format(key, english, arguments.ToDictionary(argument => argument.Name, argument => (object?)argument.Value)));
 
-    private InteractionRequest QuestionOf(string? site, string? method, string? problem)
+    private PromptRequest PromptOf(string? site, string? method, string? problem)
     {
         var browsers = _browsers.Here;
         var methods = new Dictionary<string, string> { [BrowserMethod] = "A browser on this computer", [CookiesMethod] = "Cookies", [PasswordMethod] = "User name and password" };
         List<ViewBlock> blocks =
         [
-            new TextBlock("A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out.") { Key = QuestionKey + ".text" },
+            new TextBlock("A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out.") { Key = PromptKey + ".text" },
             new FieldsBlock(
             [
                 new SettingDefinition(SiteField, "Site", SettingKind.Text) { Description = "Its domain, such as youtube.com.", Default = site, Required = true },
@@ -387,18 +387,18 @@ public sealed class SiteSignIns : IAccountProvider
                 new SettingDefinition(UserField, "User name", SettingKind.Text) { Required = true, ShownWhen = new SettingCondition(MethodField, [PasswordMethod]) },
                 new SettingDefinition(PasswordField, "Password", SettingKind.Secret) { Required = true, ShownWhen = new SettingCondition(MethodField, [PasswordMethod]) }
             ]),
-            new ActionsBlock([new ViewAction("help", "How to get cookies") { Url = site == "youtube.com" ? YouTubeHelp : Help }, new ViewAction(SignInAnswer, "Sign in") { Kind = ActionKind.Primary }])
+            new ActionsBlock([new ViewAction("help", "How to get cookies") { Url = site == "youtube.com" ? YouTubeHelp : Help }, new ViewAction(SignInAction, "Sign in") { Kind = ActionKind.Primary }])
         ];
         if (problem != null)
         {
             blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Not signed in yet")
             {
                 Text = problem,
-                Key = QuestionKey + ".problem",
+                Key = PromptKey + ".problem",
                 Arguments = new Dictionary<string, string> { ["problem"] = problem }
             });
         }
-        return new InteractionRequest(QuestionKey, "Sign in to a video site", new PluginView { Blocks = blocks });
+        return new PromptRequest(PromptKey, "Sign in to a video site", new PluginView { Blocks = blocks });
     }
 }
 
