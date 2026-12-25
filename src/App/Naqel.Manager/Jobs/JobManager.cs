@@ -43,26 +43,22 @@ public sealed class JobManager : IAsyncDisposable
     private readonly IJobPlacement? _placement;
     // The jobs the rules place, read by their engines while the manager holds its lock
     private readonly ConcurrentDictionary<string, ManagedJob> _byRules = new(StringComparer.Ordinal);
-    private readonly TimeProvider _time;
     private List<IJobObserver>? _initialObservers;
     private readonly IJobStore _store;
     private readonly JobTable _jobs;
     private readonly FileMoves _moves;
+    private readonly JobSchedule _schedule;
     private readonly CompletionRunner _completion;
     private readonly Channel<ManagerMessage> _reports = Channel.CreateUnbounded<ManagerMessage>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Interactions _interactions;
     private readonly Accounts _accounts;
     private readonly CancellationTokenSource _shutdown = new();
-    // Goes off when the first of the jobs that wait may be tried again
-    private readonly ITimer _waits;
     private readonly List<ObserverQueue> _observers = [];
     private volatile ITransferEngine[] _engines;
     private EngineHost? _engineHost;
     private Task? _reportLoop;
     // Completed jobs whose finished files may continue with another engine, in the order they completed (HandOver)
     private ObserverQueue? _handOver;
-    private int _maxActiveJobs;
-    private int _maxActiveJobsPerHost;
 
     /// <summary>
     /// A manager for the engines, observers, completion steps and store in <paramref name="options"/>.
@@ -72,7 +68,6 @@ public sealed class JobManager : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(options);
         _locations = options.Locations;
         _localFiles = options.LocalFiles;
-        _time = options.TimeProvider;
         _initialObservers = [.. options.Observers];
         _handsOver = options.HandOver;
         _placement = options.Placement;
@@ -85,16 +80,18 @@ public sealed class JobManager : IAsyncDisposable
             throw new ArgumentException("Every engine needs a name of its own", nameof(options));
         }
         _store = options.Store;
-        _jobs = new JobTable(_store, _time, _shutdown.Token);
+        _jobs = new JobTable(_store, options.TimeProvider, _shutdown.Token);
         _jobs.Emitted += Dispatch;
         _moves = new FileMoves(_jobs, OnFaulted);
-        _completion = new CompletionRunner(_jobs, options.CompletionSteps, ScheduleAsync);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
-        _maxActiveJobs = options.MaxActiveJobs;
-        _maxActiveJobsPerHost = options.MaxActiveJobsPerHost;
+        _schedule = new JobSchedule(_jobs, Resolvers, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
+        {
+            MaxActive = options.MaxActiveJobs,
+            MaxActivePerHost = options.MaxActiveJobsPerHost
+        };
+        _completion = new CompletionRunner(_jobs, options.CompletionSteps, _schedule.StartQueuedAsync);
         _interactions = new Interactions(options.TimeProvider, jobId => _reports.Writer.TryWrite(new AttentionChange(jobId)));
-        _waits = _time.CreateTimer(_ => _reports.Writer.TryWrite(new QueueChanged()), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _accounts = new Accounts(options.Secrets, _interactions);
         foreach (var provider in options.AccountProviders)
         {
@@ -147,12 +144,12 @@ public sealed class JobManager : IAsyncDisposable
     /// <summary>
     /// How many jobs may transfer at once.
     /// </summary>
-    public int MaxActiveJobs => Volatile.Read(ref _maxActiveJobs);
+    public int MaxActiveJobs => _schedule.MaxActive;
 
     /// <summary>
     /// How many jobs may transfer at once from one host, 0 for no limit.
     /// </summary>
-    public int MaxActiveJobsPerHost => Volatile.Read(ref _maxActiveJobsPerHost);
+    public int MaxActiveJobsPerHost => _schedule.MaxActivePerHost;
 
     /// <summary>
     /// The storage locations jobs save to and read from; they can be added and removed at any time.
@@ -211,7 +208,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             await RestoreAsync(stored, cancellationToken).ConfigureAwait(false);
         }
-        await ScheduleAsync().ConfigureAwait(false);
+        await _schedule.StartQueuedAsync().ConfigureAwait(false);
     }, cancellationToken);
 
     /// <summary>
@@ -250,7 +247,7 @@ public sealed class JobManager : IAsyncDisposable
         return _jobs.WhileRunningAsync(async () =>
         {
             var added = await AddToQueueAsync([job]).ConfigureAwait(false);
-            await ScheduleAsync().ConfigureAwait(false);
+            await _schedule.StartQueuedAsync().ConfigureAwait(false);
             return added[0].Info;
         }, cancellationToken);
     }
@@ -504,7 +501,7 @@ public sealed class JobManager : IAsyncDisposable
     public Task SetMaxActiveJobsAsync(int maxActiveJobs, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxActiveJobs);
-        return SetMaximumAsync(() => Volatile.Write(ref _maxActiveJobs, maxActiveJobs), cancellationToken);
+        return SetMaximumAsync(() => _schedule.MaxActive = maxActiveJobs, cancellationToken);
     }
 
     /// <summary>
@@ -514,7 +511,7 @@ public sealed class JobManager : IAsyncDisposable
     public Task SetMaxActiveJobsPerHostAsync(int maxActiveJobsPerHost, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxActiveJobsPerHost);
-        return SetMaximumAsync(() => Volatile.Write(ref _maxActiveJobsPerHost, maxActiveJobsPerHost), cancellationToken);
+        return SetMaximumAsync(() => _schedule.MaxActivePerHost = maxActiveJobsPerHost, cancellationToken);
     }
 
     /// <summary>
@@ -526,7 +523,7 @@ public sealed class JobManager : IAsyncDisposable
     private Task SetMaximumAsync(Action set, CancellationToken cancellationToken) => _jobs.WhileRunningAsync(async () =>
     {
         set();
-        await ScheduleAsync().ConfigureAwait(false);
+        await _schedule.StartQueuedAsync().ConfigureAwait(false);
     }, cancellationToken);
 
     /// <summary>
@@ -570,7 +567,7 @@ public sealed class JobManager : IAsyncDisposable
                 job.Engine = engine;
                 await AttachAsync(job, engine, cancellationToken).ConfigureAwait(false);
             }
-            await ScheduleAsync().ConfigureAwait(false);
+            await _schedule.StartQueuedAsync().ConfigureAwait(false);
         }, cancellationToken);
     }
 
@@ -665,7 +662,7 @@ public sealed class JobManager : IAsyncDisposable
         }
 
         await _shutdown.CancelAsync().ConfigureAwait(false);
-        await _waits.DisposeAsync().ConfigureAwait(false);
+        await _schedule.DisposeAsync().ConfigureAwait(false);
         _reports.Writer.TryComplete();
         if (_reportLoop != null)
         {
@@ -694,7 +691,7 @@ public sealed class JobManager : IAsyncDisposable
         return _jobs.WhileRunningAsync(async () =>
         {
             await action(ManagedJobOf(jobId)).ConfigureAwait(false);
-            await ScheduleAsync().ConfigureAwait(false);
+            await _schedule.StartQueuedAsync().ConfigureAwait(false);
         }, cancellationToken);
     }
 
@@ -774,69 +771,6 @@ public sealed class JobManager : IAsyncDisposable
         return true;
     }
 
-    // Starts queued jobs, in the order they were added, while fewer than allowed transfer; those that wait for a time,
-    // or for another from their host to end, are passed over until then
-    private async Task ScheduleAsync()
-    {
-        var now = _jobs.Now;
-        var active = _jobs.All.Count(job => job.Info.State.IsActive());
-        Dictionary<string, int>? activeByHost = null;
-        foreach (var job in _jobs.All.Where(job => job.Info.State == JobState.Queued && !(job.Info.WaitsUntil > now)).ToList())
-        {
-            if (active >= MaxActiveJobs || _shutdown.IsCancellationRequested)
-            {
-                break;
-            }
-            activeByHost ??= _jobs.All.Where(running => running.Info.State.IsActive()).Select(running => HostOf(running)?.Name).OfType<string>()
-                .CountBy(name => name, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
-            var host = HostOf(job);
-            if (host != null && (host.MaxActiveJobs ?? MaxActiveJobsPerHost) is > 0 and var most && activeByHost.GetValueOrDefault(host.Name) >= most)
-            {
-                continue;
-            }
-            await StartJobAsync(job).ConfigureAwait(false);
-            if (job.Info.State.IsActive())
-            {
-                active++;
-                if (host != null)
-                {
-                    activeByHost[host.Name] = activeByHost.GetValueOrDefault(host.Name) + 1;
-                }
-            }
-        }
-        if (!_shutdown.IsCancellationRequested)
-        {
-            var next = _jobs.All.Where(job => job.Info.State == JobState.Queued && job.Info.WaitsUntil > now).Min(job => job.Info.WaitsUntil);
-            // Rounded up, as a timer that goes off a moment early would find the job still waiting
-            _waits.Change(next is { } until ? until - now + TimeSpan.FromMilliseconds(1) : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        }
-    }
-
-    // Where a job's content comes from, as its resolver says, or else the host in its link; none for this side's own files
-    // and a link without one, such as a magnet link
-    private JobHost? HostOf(ManagedJob job)
-    {
-        var reference = job.Info.Reference;
-        try
-        {
-            if (job.Engine != null && Resolvers.Find(job.Info.Resolver)?.HostOf(reference) is { Name.Length: > 0 } host)
-            {
-                return host;
-            }
-        }
-#pragma warning disable CA1031 // A plugin that can't say mustn't stop the queue
-        catch (Exception)
-#pragma warning restore CA1031
-        {
-            // The link's own, then
-        }
-        if (!reference.IsAbsoluteUri || reference.IsFile || reference.Scheme == StorageLocations.Scheme || reference.IdnHost is not { Length: > 0 } name)
-        {
-            return null;
-        }
-        return new JobHost(name.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? name[4..] : name);
-    }
-
     private void TrackPlacement(ManagedJob job)
     {
         if (job.Info.Data.ContainsKey(JobData.ByRules))
@@ -881,36 +815,6 @@ public sealed class JobManager : IAsyncDisposable
         return destination;
     }
 
-    private async Task StartJobAsync(ManagedJob job)
-    {
-        try
-        {
-            job.StartedAfter = ManagerMessage.Last;
-            if (job.Engine == null)
-            {
-                throw new InvalidOperationException($"The engine {job.Info.Engine} isn't available");
-            }
-            if (job.EngineJob == null)
-            {
-                job.EngineJob = await job.Engine!.AddAsync(job.Request, _shutdown.Token).ConfigureAwait(false);
-                job.EngineJobId = job.EngineJob.Id;
-            }
-            else
-            {
-                await job.EngineJob.ResumeAsync(_shutdown.Token).ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex) when (!_shutdown.IsCancellationRequested)
-        {
-            await FailAsync(job, JobError.From(ex)).ConfigureAwait(false);
-            return;
-        }
-
-        // The engine's reports take it from here; until the first arrives, the job is preparing
-        job.Info = job.Info with { Progress = job.EngineJob.Snapshot };
-        await _jobs.ChangeAsync(job, job.Info with { State = JobState.Preparing, WaitsUntil = null, Error = null }, JobEventKind.Started).ConfigureAwait(false);
-    }
-
     private async Task ProcessReportsAsync()
     {
         try
@@ -938,7 +842,7 @@ public sealed class JobManager : IAsyncDisposable
     {
         if (message is QueueChanged)
         {
-            await ScheduleAsync().ConfigureAwait(false);
+            await _schedule.StartQueuedAsync().ConfigureAwait(false);
             return;
         }
         var job = _jobs.All.Find(job => job.Info.Id == message.JobId);
@@ -963,7 +867,7 @@ public sealed class JobManager : IAsyncDisposable
         // Progress alone, which comes many times a second, changes nothing about what may start
         if (job.Info.State != before)
         {
-            await ScheduleAsync().ConfigureAwait(false);
+            await _schedule.StartQueuedAsync().ConfigureAwait(false);
         }
     }
 
@@ -1001,7 +905,7 @@ public sealed class JobManager : IAsyncDisposable
         else if (snapshot.State == JobState.Failed)
         {
             job.Info = info;
-            await FailAsync(job, snapshot.Error ?? new JobError(TransferErrorKind.Unknown, "The engine reported a failure without an error", IsTransient: false)).ConfigureAwait(false);
+            await _schedule.FailAsync(job, snapshot.Error ?? new JobError(TransferErrorKind.Unknown, "The engine reported a failure without an error", IsTransient: false)).ConfigureAwait(false);
         }
         else if (job.Attention > 0)
         {
@@ -1036,25 +940,6 @@ public sealed class JobManager : IAsyncDisposable
             var state = job.EngineState.IsActive() ? job.EngineState : JobState.Preparing;
             await _jobs.ChangeAsync(job, job.Info with { State = state }, JobEventKind.StateChanged).ConfigureAwait(false);
         }
-    }
-
-    // A job asked to come back later waits in the queue, unless it has only been waiting for too long; any other failed
-    private Task FailAsync(ManagedJob job, JobError error)
-    {
-        if (error.RetryDelay is { } delay && delay >= ShortestWait && delay <= LongestWait)
-        {
-            var now = _jobs.Now;
-            if (job.WaitingSince == null || job.Info.Progress.Transferred > job.TransferredWhenWaiting)
-            {
-                job.WaitingSince = now;
-                job.TransferredWhenWaiting = job.Info.Progress.Transferred;
-            }
-            if (now + delay - job.WaitingSince <= LongestWait)
-            {
-                return _jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = error, WaitsUntil = now + delay }, JobEventKind.StateChanged);
-            }
-        }
-        return _jobs.ChangeAsync(job, job.Info with { State = JobState.Failed, Error = error }, JobEventKind.Failed);
     }
 
     // Hands an event to the observers, which it's emitted for under the lock, so each gets them in order
