@@ -24,7 +24,7 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
         if (settings.DefaultDestination is { } destination)
         {
-            ((JobOperations)app.Jobs).CheckDestination(destination);
+            app.Destinations.Check(destination);
         }
         // A rule kept already stays as it is, also once its location is gone, so other settings can still be changed
         var known = app.AppSettings.Current.Rules.Select(KeyOf).ToHashSet(StringComparer.Ordinal);

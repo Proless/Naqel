@@ -10,7 +10,10 @@ namespace Naqel.Application;
 /// its own in Naqel's data, and with a link as if it were in a storage location, so engines and resolvers read it as any
 /// other; that location is in no list, and nothing is saved there.
 /// </summary>
-internal sealed class KeptFiles(NaqelApp app, string directory) : IJobObserver
+/// <param name="directory">Where they're kept</param>
+/// <param name="manager">Has the jobs, once Naqel started</param>
+/// <param name="time">The clock</param>
+internal sealed class KeptFiles(string directory, Func<JobManager> manager, TimeProvider time) : IJobObserver
 {
     /// <summary>The name in their links, which no storage location can have.</summary>
     public const string Location = "from-your-device";
@@ -30,10 +33,10 @@ internal sealed class KeptFiles(NaqelApp app, string directory) : IJobObserver
     /// <summary>Deletes those older than a day that no job is for.</summary>
     public void Sweep()
     {
-        var used = app.Manager.Jobs.Select(job => FolderOf(job.Reference)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var used = manager().Jobs.Select(job => FolderOf(job.Reference)).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var folder in new DirectoryInfo(directory).EnumerateDirectories())
         {
-            if (!used.Contains(folder.Name) && app.Options.TimeProvider.GetUtcNow() - folder.CreationTimeUtc > WithoutJob)
+            if (!used.Contains(folder.Name) && time.GetUtcNow() - folder.CreationTimeUtc > WithoutJob)
             {
                 Delete(folder.Name);
             }
@@ -51,7 +54,7 @@ internal sealed class KeptFiles(NaqelApp app, string directory) : IJobObserver
         var folder = Guid.NewGuid().ToString("N")[..12];
         var link = StorageLocations.UriOf(Location, $"{folder}/{name}", folder: false);
         // Naqel's own would only copy it
-        if (!app.Manager.Resolvers.All.Any(resolver => resolver.Name != NaqelEngine.EngineName && resolver.Takes(link)))
+        if (!manager().Resolvers.All.Any(resolver => resolver.Name != NaqelEngine.EngineName && resolver.Takes(link)))
         {
             throw ErrorMessages.Create(NaqelErrorCode.UnsupportedLink, "jobs.fileNotTaken", ("name", name));
         }
@@ -84,7 +87,7 @@ internal sealed class KeptFiles(NaqelApp app, string directory) : IJobObserver
     /// <inheritdoc />
     public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
     {
-        if (jobEvent.Kind == JobEventKind.Removed && FolderOf(jobEvent.Job.Reference) is { } folder && !app.Manager.Jobs.Any(job => FolderOf(job.Reference) == folder))
+        if (jobEvent.Kind == JobEventKind.Removed && FolderOf(jobEvent.Job.Reference) is { } folder && !manager().Jobs.Any(job => FolderOf(job.Reference) == folder))
         {
             Delete(folder);
         }

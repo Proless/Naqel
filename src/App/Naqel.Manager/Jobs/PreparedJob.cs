@@ -15,12 +15,15 @@ public sealed class PreparedJob
     }
 
     /// <summary>
-    /// A job for one resolver, whose settings were checked.
+    /// A job for one resolver that takes its link, with settings the resolver's jobs can have, which the caller checked.
     /// </summary>
     /// <exception cref="ArgumentException">The resolver's engine can't save to <paramref name="destination"/></exception>
-    internal static PreparedJob Create(JobResolver resolver, Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
+    public static PreparedJob Create(JobResolver resolver, Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
         WriteMode writeMode = WriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, IReadOnlyDictionary<string, string>? data = null)
     {
+        ArgumentNullException.ThrowIfNull(resolver);
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentNullException.ThrowIfNull(destination);
         if (resolver.Engine.CannotSaveTo(destination) is { } why)
         {
             throw new ArgumentException(why, nameof(destination));

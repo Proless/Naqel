@@ -9,10 +9,13 @@ namespace Naqel.Application;
 /// The user's rules for where jobs go (<see cref="NaqelSettings.Rules"/>): the first that's for a job says, by its link and
 /// its labels as it's added, and by what it holds too once its engine knows.
 /// </summary>
-internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
+/// <param name="settings">Has the rules</param>
+/// <param name="destinations">Says where can be saved to</param>
+/// <param name="time">Says the day, for a folder named by it</param>
+internal sealed class DestinationRules(AppSettingsStore settings, Destinations destinations, TimeProvider time) : IJobPlacement
 {
     public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) =>
-        Find(job.Reference, engine, job.Labels, content) is { } destination ? In(destination, job.Data.GetValueOrDefault(JobData.Folder) ?? "") : null;
+        Find(job.Reference, engine, job.Labels, content) is { } destination ? Destinations.FolderIn(destination, job.Data.GetValueOrDefault(JobData.Folder) ?? "") : null;
 
     /// <summary>
     /// Where the first rule for a job says it goes, or <c>null</c> where there's none; a rule for a type of file isn't for a
@@ -22,7 +25,7 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
     {
         var sites = SitesOf(reference, engine);
         var type = content == null ? null : FileTypes.Of(content.Files);
-        foreach (var rule in app.AppSettings.Current.Rules.Where(rule => rule.Enabled))
+        foreach (var rule in settings.Current.Rules.Where(rule => rule.Enabled))
         {
             var site = rule.Sites.FirstOrDefault(site => sites.Any(host => IsIn(host, site)));
             var label = rule.Labels.FirstOrDefault(label => labels.Contains(label, StringComparer.OrdinalIgnoreCase));
@@ -30,7 +33,7 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
             {
                 continue;
             }
-            var now = app.LocalNow;
+            var now = time.GetLocalNow();
             var folder = PathPattern.Fill(rule.Folder, name => name switch
             {
                 "site" => site ?? sites.FirstOrDefault(),
@@ -40,7 +43,7 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
                 "month" => now.ToString("MM", CultureInfo.InvariantCulture),
                 _ => content?.Values.GetValueOrDefault(name)
             });
-            var destination = In(rule.Destination, folder);
+            var destination = Destinations.FolderIn(rule.Destination, folder);
             if (engine.CannotSaveTo(destination) == null)
             {
                 return destination;
@@ -56,7 +59,7 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
     /// nothing can be saved where it says</exception>
     public DestinationRule Checked(DestinationRule rule)
     {
-        ((JobOperations)app.Jobs).CheckDestination(rule.Destination);
+        destinations.Check(rule.Destination);
         var folder = string.Join('/', rule.Folder.Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         if (!RelativePath.IsValid(folder) || folder.Contains('\\', StringComparison.Ordinal))
         {
@@ -72,7 +75,7 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
         }
         return rule with
         {
-            Destination = rule.Destination.AbsoluteUri.EndsWith('/') ? rule.Destination : new Uri(rule.Destination.AbsoluteUri + "/"),
+            Destination = Destinations.AsFolder(rule.Destination),
             Folder = folder,
             Sites = [.. rule.Sites.Select(SiteOf).Distinct(StringComparer.Ordinal)],
             Types = [.. rule.Types.Distinct()],
@@ -101,15 +104,4 @@ internal sealed class DestinationRules(NaqelApp app) : IJobPlacement
 
     private static bool IsIn(string host, string site) =>
         host.Equals(site, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + site, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>A folder in a destination, which is a folder itself then; the destination as it is for none.</summary>
-    internal static Uri In(Uri destination, string folder)
-    {
-        if (folder.Length == 0)
-        {
-            return destination;
-        }
-        var root = destination.AbsoluteUri.EndsWith('/') ? destination.AbsoluteUri : destination.AbsoluteUri + "/";
-        return new Uri(root + string.Join('/', folder.Split('/').Select(Uri.EscapeDataString)) + "/");
-    }
 }

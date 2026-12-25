@@ -330,13 +330,8 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         {
             throw Errors.Invalid("plugins.entryName");
         }
-        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
-        var resolved = EntryValues(plugin, kind, given, kept, "plugins.entryRefused");
-        return new StoredPluginEntry(id, kind.Kind, name)
-        {
-            Settings = resolved.Where(value => !secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal),
-            Secrets = resolved.Where(value => secret.Contains(value.Key)).ToDictionary(StringComparer.Ordinal)
-        };
+        var (settings, secrets) = SettingRules.Split(kind.Settings, EntryValues(plugin, kind, given, kept, "plugins.entryRefused"));
+        return new StoredPluginEntry(id, kind.Kind, name) { Settings = settings, Secrets = secrets };
     }
 
     // An entry's values as given, checked, by the plugin too, with the defaults and without what doesn't apply; a secret
@@ -345,16 +340,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     private static Dictionary<string, string> EntryValues(LoadedPlugin plugin, EntryKind kind, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept,
         string refused)
     {
-        ArgumentNullException.ThrowIfNull(given);
-        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
-        var values = given.Where(value => value.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
-        foreach (var (key, value) in kept ?? new Dictionary<string, string>())
-        {
-            if (secret.Contains(key) && !given.ContainsKey(key))
-            {
-                values[key] = value;
-            }
-        }
+        var values = SettingRules.WithKeptSecrets(kind.Settings, given, kept);
         SettingRules.CheckAll(kind.Settings, values);
         var resolved = SettingValues.Resolve(kind.Settings, values);
         try
@@ -397,9 +383,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
 
     private static NaqelException InUse(string name, IReadOnlyList<JobInfo> jobs)
     {
-        // The first few links, and an ellipsis for any more
-        var links = string.Join(", ", jobs.Take(3).Select(job => job.Reference.OriginalString)) + (jobs.Count > 3 ? ", …" : "");
-        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", jobs.Count), ("links", links));
+        return ErrorMessages.Create(NaqelErrorCode.InvalidState, "plugins.inUse", ("name", name), ("count", jobs.Count), ("links", Errors.FirstFew(jobs, job => job.Reference.OriginalString)));
     }
 
     // The plugins changed, and with them maybe the storage kinds the locations use, and the engines

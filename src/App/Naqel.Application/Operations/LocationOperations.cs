@@ -58,20 +58,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     private static async Task<StoredLocation> StoredAsync(string name, StorageKind kind, IReadOnlyDictionary<string, string> given,
         IReadOnlyDictionary<string, string>? kept, CancellationToken cancellationToken, bool prepare = true)
     {
-        ArgumentNullException.ThrowIfNull(given);
-        var secret = kind.Settings.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
-        var values = new Dictionary<string, string>(given, StringComparer.Ordinal);
-        if (kept != null)
-        {
-            values = values.Where(value => value.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
-            foreach (var (key, value) in kept)
-            {
-                if (secret.Contains(key) && !given.ContainsKey(key))
-                {
-                    values[key] = value;
-                }
-            }
-        }
+        var values = SettingRules.WithKeptSecrets(kind.Settings, given, kept);
         SettingRules.CheckAll(kind.Settings, values);
         IReadOnlyDictionary<string, string> settings = SettingValues.Resolve(kind.Settings, values);
         if (prepare && kind.Prepare != null)
@@ -86,11 +73,8 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
                 throw Errors.Invalid("locations.storageFailed", ("reason", ex.Message));
             }
         }
-        return new StoredLocation(name, kind.Kind)
-        {
-            Settings = settings.Where(setting => !secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal),
-            Secrets = settings.Where(setting => secret.Contains(setting.Key)).ToDictionary(StringComparer.Ordinal)
-        };
+        var (shown, secrets) = SettingRules.Split(kind.Settings, settings);
+        return new StoredLocation(name, kind.Kind) { Settings = shown, Secrets = secrets };
     }
 
     // The location's storage, made by its kind's plugin, which can refuse its settings
@@ -380,7 +364,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         catch (FilesInUseException ex)
         {
             throw ErrorMessages.Create(NaqelErrorCode.InvalidState, ex.Sharing ? "locations.shared" : "locations.inUse", ex,
-                ("name", item.Name), ("count", ex.Jobs.Count), ("transfers", string.Join(", ", ex.Jobs.Take(3).Select(TitleOf)) + (ex.Jobs.Count > 3 ? ", …" : "")));
+                ("name", item.Name), ("count", ex.Jobs.Count), ("transfers", Errors.FirstFew(ex.Jobs, TitleOf)));
         }
     }
 

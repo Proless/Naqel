@@ -52,9 +52,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Plugins = new PluginOperations(this);
         Engines = new EngineOperations(this);
         Resolvers = new ResolverOperations(this);
-        KeptFiles = new KeptFiles(this, Path.Combine(data, "kept-files"));
+        KeptFiles = new KeptFiles(Path.Combine(data, "kept-files"), () => Manager, options.TimeProvider);
         Settings = new SettingsOperations(this);
-        Rules = new DestinationRules(this);
+        Destinations = new Destinations(StorageLocations, () => PluginSet, options.LocalFiles);
+        Rules = new DestinationRules(AppSettings, Destinations, options.TimeProvider);
     }
 
     /// <inheritdoc />
@@ -109,7 +110,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal DateTimeOffset Now => _options.TimeProvider.GetUtcNow();
 
-    internal DateTimeOffset LocalNow => _options.TimeProvider.GetLocalNow();
+    internal Destinations Destinations { get; }
 
     internal DestinationRules Rules { get; }
 

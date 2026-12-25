@@ -25,6 +25,31 @@ internal static class SettingRules
         }
     }
 
+    /// <summary>
+    /// What the user gave for a set of settings, such as a storage location's, over the secrets kept, which nobody is shown: a
+    /// secret not given keeps its value, and one given as empty, as any other value, is none.
+    /// </summary>
+    public static Dictionary<string, string> WithKeptSecrets(IReadOnlyList<SettingDefinition> definitions, IReadOnlyDictionary<string, string> given, IReadOnlyDictionary<string, string>? kept)
+    {
+        ArgumentNullException.ThrowIfNull(given);
+        var values = given.Where(value => value.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
+        foreach (var (key, value) in kept ?? new Dictionary<string, string>())
+        {
+            if (!given.ContainsKey(key) && definitions.Any(definition => definition.Key == key && definition.Kind == SettingKind.Secret))
+            {
+                values[key] = value;
+            }
+        }
+        return values;
+    }
+
+    /// <summary>The values that can be shown, and the secrets apart from them, to be kept encrypted.</summary>
+    public static (Dictionary<string, string> Settings, Dictionary<string, string> Secrets) Split(IReadOnlyList<SettingDefinition> definitions, IReadOnlyDictionary<string, string> values)
+    {
+        var secrets = definitions.Where(definition => definition.Kind == SettingKind.Secret).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);
+        return (values.Where(value => !secrets.Contains(value.Key)).ToDictionary(StringComparer.Ordinal), values.Where(value => secrets.Contains(value.Key)).ToDictionary(StringComparer.Ordinal));
+    }
+
     // All values of a whole set, such as a storage location's: none unknown, none required missing
     public static void CheckAll(IReadOnlyList<SettingDefinition> definitions, IReadOnlyDictionary<string, string> values)
     {
