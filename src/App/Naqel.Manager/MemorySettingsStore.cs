@@ -19,8 +19,9 @@ public sealed class MemorySettingsStore : ISettingsStore
     }
 
     /// <inheritdoc />
-    public Task SetAsync(string scope, string key, string? value, bool secret, CancellationToken cancellationToken)
+    public Task SetAsync(string scope, IReadOnlyCollection<SettingChange> changes, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(changes);
         lock (_lock)
         {
             if (!_scopes.TryGetValue(scope, out var values))
@@ -28,13 +29,16 @@ public sealed class MemorySettingsStore : ISettingsStore
                 values = new Dictionary<string, string>(StringComparer.Ordinal);
                 _scopes[scope] = values;
             }
-            if (value == null)
+            foreach (var (key, value, _) in changes)
             {
-                values.Remove(key);
-            }
-            else
-            {
-                values[key] = value;
+                if (value == null)
+                {
+                    values.Remove(key);
+                }
+                else
+                {
+                    values[key] = value;
+                }
             }
         }
         return Task.CompletedTask;

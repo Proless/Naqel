@@ -67,22 +67,24 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
 
         var before = app.CurrentSettings;
-        if (settings.MaxActiveJobs != before.MaxActiveJobs)
-        {
-            await app.Manager.SetMaxActiveJobsAsync(settings.MaxActiveJobs, cancellationToken).ConfigureAwait(false);
-        }
-        if (settings.MaxActiveJobsPerHost != before.MaxActiveJobsPerHost)
-        {
-            await app.Manager.SetMaxActiveJobsPerHostAsync(settings.MaxActiveJobsPerHost, cancellationToken).ConfigureAwait(false);
-        }
-        if (settings.MaxBytesPerSecond != before.MaxBytesPerSecond)
-        {
-            await app.Manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
-        }
-        app.Manager.HandsOver = settings.HandOverToEngines;
         var kept = settings with { PluginSources = [.. settings.PluginSources.Select(source => source with { Name = source.Name.Trim(), Address = source.Address.Trim() })] };
         await app.SaveSettingsAsync(kept, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new SettingsChanged { Time = app.Now, Settings = kept });
+
+        // They're the user's now, so Naqel does as they say whether or not the caller still waits
+        if (settings.MaxActiveJobs != before.MaxActiveJobs)
+        {
+            await app.Manager.SetMaxActiveJobsAsync(settings.MaxActiveJobs, CancellationToken.None).ConfigureAwait(false);
+        }
+        if (settings.MaxActiveJobsPerHost != before.MaxActiveJobsPerHost)
+        {
+            await app.Manager.SetMaxActiveJobsPerHostAsync(settings.MaxActiveJobsPerHost, CancellationToken.None).ConfigureAwait(false);
+        }
+        if (settings.MaxBytesPerSecond != before.MaxBytesPerSecond)
+        {
+            await app.Manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, CancellationToken.None).ConfigureAwait(false);
+        }
+        app.Manager.HandsOver = settings.HandOverToEngines;
         app.Manager.ResolverOrder = kept.ResolverOrder;
         if (app.RefreshEngines())
         {

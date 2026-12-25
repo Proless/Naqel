@@ -718,6 +718,62 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
     #endregion
 
+    #region Changes that fail
+
+    // The database refuses a setting of this key, as when its disk is full halfway
+    private async Task RefuseAsync(string key)
+    {
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(Data, "naqel.db")};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            CREATE TRIGGER RefuseNew BEFORE INSERT ON Settings WHEN NEW.Key = '{key}' BEGIN SELECT RAISE(ABORT, 'refused'); END;
+            CREATE TRIGGER RefuseOld BEFORE UPDATE ON Settings WHEN NEW.Key = '{key}' BEGIN SELECT RAISE(ABORT, 'refused'); END;
+            """;
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    [Fact]
+    public async Task Settings_that_cant_be_saved_change_nothing()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "downloads", Downloads);
+        await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, Design = "plain" }, Token);
+        var before = await naqel.Settings.GetAsync(Token);
+        await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:one")) { Destination = ToDownloads }, Token);
+        var waiting = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("idle:two")) { Destination = ToDownloads }, Token);
+        // The last of them
+        await RefuseAsync("scheme");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Settings.SetAsync(before with { MaxActiveJobs = 5, Design = "kufic", Scheme = ColorScheme.Dark }, Token));
+
+        var after = await naqel.Settings.GetAsync(Token);
+        Assert.Equal((1, "plain"), (after.MaxActiveJobs, after.Design));
+        // Nor does Naqel do as the new ones say
+        await Task.Delay(100, Token);
+        Assert.Equal(JobState.Queued, (await naqel.Jobs.GetAsync(waiting.Id, Token)).State);
+        // Or has any of them when it starts next
+        await StopAsync(naqel);
+        after = await (await StartAsync()).Settings.GetAsync(Token);
+        Assert.Equal((1, "plain", ColorScheme.System), (after.MaxActiveJobs, after.Design, after.Scheme));
+    }
+
+    [Fact]
+    public async Task A_plugins_settings_that_cant_be_saved_change_none_of_them()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        const string plugin = "Naqel.TestPlugin";
+        await RefuseAsync("fail");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => naqel.Plugins.SetSettingsAsync(plugin, new Dictionary<string, string?> { ["greeting"] = "hi", ["fail"] = "false" }, Token));
+
+        Assert.Empty(await DatabaseColumnAsync($"SELECT Value FROM Settings WHERE Scope = '{plugin}'"));
+    }
+
+    #endregion
+
     #region Rules for where jobs go
 
     private static Task RulesAsync(INaqel naqel, params DestinationRule[] rules) => Task.Run(async () =>
