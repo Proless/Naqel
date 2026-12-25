@@ -1088,49 +1088,51 @@ public sealed class JobManager : IAsyncDisposable
         {
             var affected = new List<(ManagedJob Job, IReadOnlyList<string> Files)>();
             var sharing = new List<ManagedJob>();
-            await UnderLockAsync(async () =>
-            {
-                ThrowIfNotRunning();
-                var inUse = new List<JobInfo>();
-                foreach (var job in _jobs)
-                {
-                    var completed = IsCompleted(job.Info);
-                    IReadOnlyList<string> files = planned.PathOf(job.Info.Destination) != null && job is { Engine: { } engine, EngineJobId: { } engineJobId }
-                        ? await engine.FilesOfAsync(job.Request, engineJobId, _shutdown.Token).ConfigureAwait(false)
-                        : [];
-                    var saves = planned.PathOf(job.Info.Destination) is { } folder && planned.Moves(folder);
-                    // What a job copies or uploads, or a folder that's in
-                    var reads = planned.PathOf(job.Info.Reference) is { } source && (planned.Moves(source) || source.Length == 0 || planned.From.StartsWith(source + "/", StringComparison.Ordinal));
-                    var has = files.Any(planned.Moves);
-                    if (!completed && (saves || reads || has))
-                    {
-                        inUse.Add(job.Info);
-                    }
-                    else if (saves || has)
-                    {
-                        affected.Add((job, files));
-                        // Also one just starting to again, as after another move, which only its engine knows yet
-                        if (has && (job.Info.State == JobState.Seeding || job.EngineJob is { } live && IsRunning(live.Snapshot.State)))
-                        {
-                            sharing.Add(job);
-                        }
-                    }
-                }
-                if (inUse.Count > 0)
-                {
-                    throw new FilesInUseException($"{planned.From} is used by {inUse.Count} job(s) that aren't completed", inUse);
-                }
-                if (deleting && sharing.Count > 0)
-                {
-                    throw new FilesInUseException($"{planned.From} is shared by {sharing.Count} job(s)", [.. sharing.Select(job => job.Info)]) { Sharing = true };
-                }
-                foreach (var job in sharing.Where(job => job.EngineJob != null))
-                {
-                    await job.EngineJob!.PauseAsync(_shutdown.Token).ConfigureAwait(false);
-                }
-            }).ConfigureAwait(false);
+            var stopped = new List<ManagedJob>();
             try
             {
+                await UnderLockAsync(async () =>
+                {
+                    ThrowIfNotRunning();
+                    var inUse = new List<JobInfo>();
+                    foreach (var job in _jobs)
+                    {
+                        var completed = IsCompleted(job.Info);
+                        IReadOnlyList<string> files = planned.PathOf(job.Info.Destination) != null && job is { Engine: { } engine, EngineJobId: { } engineJobId }
+                            ? await engine.FilesOfAsync(job.Request, engineJobId, _shutdown.Token).ConfigureAwait(false)
+                            : [];
+                        var saves = planned.PathOf(job.Info.Destination) is { } folder && planned.Moves(folder);
+                        // What a job copies or uploads, or a folder that's in
+                        var reads = planned.PathOf(job.Info.Reference) is { } source && (planned.Moves(source) || source.Length == 0 || planned.From.StartsWith(source + "/", StringComparison.Ordinal));
+                        var has = files.Any(planned.Moves);
+                        if (!completed && (saves || reads || has))
+                        {
+                            inUse.Add(job.Info);
+                        }
+                        else if (saves || has)
+                        {
+                            affected.Add((job, files));
+                            // Also one just starting to again, as after another move, which only its engine knows yet
+                            if (has && (job.Info.State == JobState.Seeding || job.EngineJob is { } live && IsRunning(live.Snapshot.State)))
+                            {
+                                sharing.Add(job);
+                            }
+                        }
+                    }
+                    if (inUse.Count > 0)
+                    {
+                        throw new FilesInUseException($"{planned.From} is used by {inUse.Count} job(s) that aren't completed", inUse);
+                    }
+                    if (deleting && sharing.Count > 0)
+                    {
+                        throw new FilesInUseException($"{planned.From} is shared by {sharing.Count} job(s)", [.. sharing.Select(job => job.Info)]) { Sharing = true };
+                    }
+                    foreach (var job in sharing.Where(job => job.EngineJob != null))
+                    {
+                        stopped.Add(job);
+                        await job.EngineJob!.PauseAsync(_shutdown.Token).ConfigureAwait(false);
+                    }
+                }).ConfigureAwait(false);
                 var (result, path) = await move().ConfigureAwait(false);
                 var moved = planned with { To = path };
                 await UnderLockAsync(async () =>
@@ -1158,11 +1160,20 @@ public sealed class JobManager : IAsyncDisposable
             }
             finally
             {
+                // Also where it never came to the move, as one of them couldn't stop
                 await UnderLockAsync(async () =>
                 {
-                    foreach (var job in sharing.Where(job => _jobs.Contains(job) && job.EngineJob != null))
+                    foreach (var job in stopped.Where(job => _jobs.Contains(job) && job.EngineJob != null))
                     {
-                        await job.EngineJob!.ResumeAsync(_shutdown.Token).ConfigureAwait(false);
+                        try
+                        {
+                            await job.EngineJob!.ResumeAsync(_shutdown.Token).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (!_shutdown.IsCancellationRequested)
+                        {
+                            // The others go on
+                            OnFaulted(ex);
+                        }
                     }
                 }).ConfigureAwait(false);
             }
