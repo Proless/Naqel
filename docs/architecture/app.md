@@ -466,6 +466,7 @@ Each phase is a few topic commits with tests, reviewed before the next starts. T
 16. **Browser extension (much later).** An extension that hands links over to the desktop app or a server; it waits until Naqel is useful without it.
 17. **Files in their place (done).** Organising what transfers save, on every kind of storage. 17a (done) saves into any folder of a location, found or new; 17b (done) adds rules that say where new transfers go, by their site, their files' type and their labels; 17c (done) a file manager for each location, with a trash, which keeps the transfers in step.
 18. **From links to transfers (done).** A generator says which transfers there are, a resolver how Naqel gets at a link, an engine what moves it. 18a (done) lets the user choose the resolver of a link, with an order for *Automatic*, first Real-Debrid for torrents, and gives *New* the torrent files of the user's own device; 18b (done) makes one transfer or one for each of what a link holds, such as a playlist's videos or a file host's folder's files, in the same folder either way. Following what changes over time, such as a channel or a feed, isn't planned.
+19. **Sorted out (done).** The classes that did too much are split, `JobManager` into the table of its jobs, their schedule, their completion, moving files and the resolvers, `NaqelApp` into its settings, locations, plugin sources and destinations, and the web UI's *New* into its links and its files; what fails halfway leaves everything as it was, such as settings, a plugin whose engine can't start, or quitting the desktop app. Left as they are, as changing them would save little or risk more: the core engine, the streams each library wraps others in, the server's setup, how the yt-dlp plugin's files are sorted, and the web UI's larger views. Known, and not worth a fix until it matters: unloading a plugin that brings several engines, which none does, can stop with some of them gone, and a location that's changed or removed lets go of its connection only once that's been idle.
 
 ## 9. Decisions
 
@@ -490,4 +491,7 @@ The main decisions in short.
 | Web UI look | Designs to choose from, each in light and dark, built from tokens on shared components |
 | Languages | English, Arabic and German, from ICU messages and one glossary; plugins bring their own catalogs |
 | Scheduling, and following a channel, a feed or a folder for what's new | Not a feature |
+| Something can't be stopped while quitting | The desktop app ends anyway, after ten seconds at most |
+| A plugin's engine can't start | Naqel starts without the plugin, lists it as failed, saying why, and tries it again when it starts next |
+| Logging below the server | .NET's `Trace`, which the server's log takes in |
 | Features that come later | Built on hooks: job events, completion steps, job data and operations for plugins |
