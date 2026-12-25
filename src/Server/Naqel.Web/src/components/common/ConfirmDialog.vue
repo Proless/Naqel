@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { messageOf } from '../../lib/errors'
 
 // Asks before something that can't be undone: the title says what happens, the description what follows, and the
 // button does it. While it's being done the button waits; an error stays in the dialog.
@@ -17,7 +18,7 @@ async function confirm(): Promise<void> {
     await props.run()
     open.value = false
   } catch (error) {
-    problem.value = error instanceof Error ? error.message : String(error)
+    problem.value = messageOf(error)
   } finally {
     busy.value = false
   }

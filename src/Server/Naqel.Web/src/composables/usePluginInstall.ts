@@ -1,8 +1,8 @@
 import { useToast } from '@nuxt/ui/composables'
 import { ref } from 'vue'
-import { NaqelError } from '../api/client'
 import { t } from '../i18n'
 import type { PluginPackage } from '../lib/plugins'
+import { messageOf } from '../lib/errors'
 import { usePlugins } from '../stores/plugins'
 import { useServer } from '../stores/server'
 
@@ -35,7 +35,7 @@ export function usePluginInstall() {
       toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.install.done', { title: found.title, version: found.version }) })
       return true
     } catch (failure) {
-      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('plugins.install.failed', { title: found.title }), description: failure instanceof NaqelError ? failure.message : String(failure) })
+      toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('plugins.install.failed', { title: found.title }), description: messageOf(failure) })
       return false
     } finally {
       installing.value = null

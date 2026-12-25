@@ -3,7 +3,6 @@ import { useI18n } from 'vue-i18n'
 import { joinParts } from '../../i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
-import { NaqelError } from '../../api/client'
 import { transferErrors, transferFields, same, withTransfers, type TransferFields } from '../../lib/server-settings'
 import { placeOf } from '../../lib/destinations'
 import FieldGroup from '../common/FieldGroup.vue'
@@ -11,6 +10,7 @@ import DestinationFolder from '../locations/DestinationFolder.vue'
 import LocationDialog from '../locations/LocationDialog.vue'
 import type { LocationInfo } from '../../lib/locations'
 import { writeModes } from '../../lib/jobs'
+import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
 import { useSettings } from '../../stores/settings'
 
@@ -76,7 +76,7 @@ async function save(): Promise<void> {
     kept.value = { ...fields.value }
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('settings.transfers.saved') })
   } catch (error) {
-    problem.value = error instanceof NaqelError ? error.message : String(error)
+    problem.value = messageOf(error)
   } finally {
     saving.value = false
   }

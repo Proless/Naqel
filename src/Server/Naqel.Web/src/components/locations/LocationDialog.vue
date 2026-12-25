@@ -8,6 +8,7 @@ import { NaqelError } from '../../api/client'
 import { locationNameError, type LocationInfo } from '../../lib/locations'
 import { wideFields } from '../../lib/field-layout'
 import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
+import { messageOf } from '../../lib/errors'
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
 import { useLocationTest } from '../../composables/useLocationTest'
@@ -126,7 +127,7 @@ async function save(): Promise<void> {
     if (error instanceof NaqelError && error.code === 'AlreadyExists') {
       errors.value.name = t('locations.name.taken')
     } else {
-      errors.value.form = error instanceof NaqelError ? error.message : String(error)
+      errors.value.form = messageOf(error)
     }
   } finally {
     saving.value = false

@@ -2,11 +2,11 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NaqelError } from '../../api/client'
 import FieldGroup from '../common/FieldGroup.vue'
 import { useAppearance } from '../../composables/useAppearance'
 import { designs } from '../../designs'
 import type { Appearance, Scheme } from '../../lib/appearance'
+import { messageOf } from '../../lib/errors'
 
 // The design the UI is drawn in, and light, dark or as the system is: Naqel's settings, so the choice shows
 // in every browser and the desktop app's window. Each takes effect as it's chosen.
@@ -28,7 +28,7 @@ async function pick(change: Partial<Appearance>): Promise<void> {
   try {
     await choose(change)
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('appearance.failed'), description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('appearance.failed'), description: messageOf(error) })
   }
 }
 </script>

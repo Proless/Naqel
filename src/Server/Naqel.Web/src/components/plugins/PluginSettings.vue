@@ -6,9 +6,9 @@ import FieldGroup from '../common/FieldGroup.vue'
 import PageSection from '../common/PageSection.vue'
 import SettingField from '../settings/SettingField.vue'
 import PluginEntries from './PluginEntries.vue'
-import { NaqelError } from '../../api/client'
 import { settingsSections, type PluginAction, type PluginEntry, type PluginInfo, type SettingGroup } from '../../lib/plugins'
 import { changesOf, draftOf, isChanged, savedDraft, settingError, typedValues, type SettingDraft } from '../../lib/settings'
+import { messageOf } from '../../lib/errors'
 import { usePlugins } from '../../stores/plugins'
 import { usePluginAction } from '../../composables/usePluginAction'
 import { translatePlugin, translateSetting } from '../../i18n/plugins'
@@ -56,7 +56,7 @@ async function load(undo = false): Promise<void> {
     errors.value = {}
     problem.value = null
   } catch (error) {
-    problem.value = error instanceof NaqelError ? error.message : String(error)
+    problem.value = messageOf(error)
   } finally {
     loaded.value = true
   }
@@ -75,7 +75,7 @@ async function listEntries(): Promise<void> {
   try {
     entries.value = await plugins.entries(props.plugin.id)
   } catch (error) {
-    problem.value = error instanceof NaqelError ? error.message : String(error)
+    problem.value = messageOf(error)
   }
 }
 
@@ -95,7 +95,7 @@ async function save(): Promise<void> {
     drafts.value = drafts.value.map((draft) => (draft.definition.key in sent ? savedDraft(draft, sent[draft.definition.key] ?? null) : draft))
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.pluginSettings.saved', { name: props.plugin.name }) })
   } catch (error) {
-    problem.value = error instanceof NaqelError ? error.message : String(error)
+    problem.value = messageOf(error)
   } finally {
     saving.value = false
   }

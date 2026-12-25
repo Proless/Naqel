@@ -4,10 +4,10 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
-import { NaqelError } from '../../api/client'
 import { entryActions, type EntryKind, type PluginAction, type PluginEntry, type PluginInfo } from '../../lib/plugins'
 import { wideFields } from '../../lib/field-layout'
 import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
+import { messageOf } from '../../lib/errors'
 import { usePlugins } from '../../stores/plugins'
 import { usePluginAction } from '../../composables/usePluginAction'
 import { translatePlugin, translateSetting } from '../../i18n/plugins'
@@ -79,7 +79,7 @@ async function save(): Promise<void> {
     open.value = false
     emit('saved', saved)
   } catch (error) {
-    errors.value.form = error instanceof NaqelError ? error.message : String(error)
+    errors.value.form = messageOf(error)
   } finally {
     saving.value = false
   }

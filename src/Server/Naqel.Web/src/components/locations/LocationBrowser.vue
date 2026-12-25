@@ -5,6 +5,7 @@ import { NaqelError } from '../../api/client'
 import type { PickedItem } from '../../lib/files'
 import { bytes } from '../../lib/format'
 import type { LocationItem } from '../../lib/locations'
+import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
 import FolderTrail from './FolderTrail.vue'
 
@@ -34,7 +35,7 @@ async function look(): Promise<void> {
   } catch (error) {
     if (!current()) return
     if (props.foldersOnly && folder && error instanceof NaqelError && error.code === 'NotFound') isNew.value = true
-    else problem.value = error instanceof NaqelError ? error.message : String(error)
+    else problem.value = messageOf(error)
   }
 }
 watch(() => props.location, () => (path.value = ''))

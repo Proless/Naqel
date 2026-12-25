@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 import type { DesktopOption } from '../../api/host'
 import FieldGroup from '../common/FieldGroup.vue'
 import { useDesktop } from '../../stores/desktop'
+import { messageOf } from '../../lib/errors'
 
 const { t } = useI18n()
 
@@ -14,7 +15,7 @@ const desktop = useDesktop()
 const problem = ref<string | null>(null)
 const busy = ref<DesktopOption | null>(null)
 
-onMounted(() => void desktop.loadOptions().catch((error: unknown) => (problem.value = error instanceof Error ? error.message : String(error))))
+onMounted(() => void desktop.loadOptions().catch((error: unknown) => (problem.value = messageOf(error))))
 
 async function set(option: DesktopOption, value: boolean): Promise<void> {
   busy.value = option
@@ -22,7 +23,7 @@ async function set(option: DesktopOption, value: boolean): Promise<void> {
   try {
     await desktop.setOption(option, value)
   } catch (error) {
-    problem.value = error instanceof Error ? error.message : String(error)
+    problem.value = messageOf(error)
     await desktop.loadOptions().catch(() => undefined)
   } finally {
     busy.value = null

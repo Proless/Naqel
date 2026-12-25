@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
-import { NaqelError } from '../api/client'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import { useSignIn } from '../composables/useSignIn'
 import { useAccounts, type AccountInfo, type ServiceInfo } from '../stores/accounts'
+import { messageOf } from '../lib/errors'
 
 // The accounts the plugins sign in with: those signed in to, to sign out of, and the services
 // the plugins can sign in to. Signing in asks its questions in the questions' dialog, and lasts until they're answered.
 const accounts = useAccounts()
 const { t } = useI18n()
 
-const messageOf = (failure: unknown) => (failure instanceof NaqelError ? failure.message : String(failure))
 const error = ref<string | null>(null)
 async function load(): Promise<void> {
   error.value = null

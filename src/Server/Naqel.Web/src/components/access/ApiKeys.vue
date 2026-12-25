@@ -3,9 +3,9 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
-import { NaqelError } from '../../api/client'
 import { copyText } from '../../lib/clipboard'
 import { absoluteTime } from '../../lib/format'
+import { messageOf } from '../../lib/errors'
 import { useKeys, type ApiKeyInfo, type NewApiKey } from '../../stores/keys'
 import { useServer } from '../../stores/server'
 
@@ -22,7 +22,7 @@ async function load(): Promise<void> {
   try {
     await keys.load()
   } catch (failure) {
-    error.value = failure instanceof NaqelError ? failure.message : String(failure)
+    error.value = messageOf(failure)
   }
 }
 onMounted(load)
@@ -50,7 +50,7 @@ async function create(): Promise<void> {
   try {
     made.value = await keys.create(name.value.trim())
   } catch (failure) {
-    nameError.value = failure instanceof NaqelError ? failure.message : String(failure)
+    nameError.value = messageOf(failure)
   } finally {
     making.value = false
   }

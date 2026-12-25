@@ -2,10 +2,10 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NaqelError } from '../../api/client'
 import FieldGroup from '../common/FieldGroup.vue'
 import { useLanguage } from '../../composables/useLanguage'
 import { languages, supportedLanguages } from '../../i18n'
+import { messageOf } from '../../lib/errors'
 
 // The language Naqel speaks: one of Naqel's settings, so the choice shows in every browser and the desktop
 // app's window; or the browser's. Each language is named in its own words, so it can be found whatever is supportedLanguages now.
@@ -24,7 +24,7 @@ async function pick(language: string): Promise<void> {
   try {
     await setLanguage(language === BROWSER ? null : language)
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('settings.language.failed'), description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('settings.language.failed'), description: messageOf(error) })
   }
 }
 </script>

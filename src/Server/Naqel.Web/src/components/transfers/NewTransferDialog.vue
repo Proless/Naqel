@@ -12,6 +12,7 @@ import { placeOf } from '../../lib/destinations'
 import { destinationFor, uploadLink, type PickedItem } from '../../lib/files'
 import { catalogQueryFor } from '../../lib/plugins'
 import type { LocationInfo } from '../../lib/locations'
+import { messageOf } from '../../lib/errors'
 import { useLinkInspections } from '../../composables/useLinkInspections'
 import { useLinkResolvers } from '../../composables/useLinkResolvers'
 import { useSignIn } from '../../composables/useSignIn'
@@ -149,7 +150,7 @@ async function keepFiles(files: Iterable<File>): Promise<void> {
       text.value = [text.value.trim(), link].filter(Boolean).join('\n')
     }
   } catch (failure) {
-    problem.value = failure instanceof Error ? failure.message : String(failure)
+    problem.value = messageOf(failure)
   } finally {
     keeping.value = false
   }
@@ -296,7 +297,7 @@ async function send(items: NewTransfer[], getBy?: string): Promise<Added[] | nul
   try {
     return await transfers.addAll(items, { writeMode: writeMode.value, resolver: getBy, labels: labels.value }, stopped)
   } catch (failure) {
-    if (!stopped.aborted) problem.value = failure instanceof Error ? failure.message : String(failure)
+    if (!stopped.aborted) problem.value = messageOf(failure)
     return null
   } finally {
     if (!stopped.aborted) adding.value = false

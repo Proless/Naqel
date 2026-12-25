@@ -2,8 +2,8 @@
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
-import { NaqelError } from '../../api/client'
 import { same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, type SourceRow } from '../../lib/server-settings'
+import { messageOf } from '../../lib/errors'
 import { usePlugins } from '../../stores/plugins'
 import { useSettings } from '../../stores/settings'
 
@@ -70,7 +70,7 @@ async function save(): Promise<void> {
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('plugins.sources.saved') })
     void plugins.loadSources().catch(() => undefined)
   } catch (error) {
-    problem.value = error instanceof NaqelError ? error.message : String(error)
+    problem.value = messageOf(error)
   } finally {
     saving.value = false
   }

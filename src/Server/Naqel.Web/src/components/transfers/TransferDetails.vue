@@ -4,7 +4,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLanguage } from '../../composables/useLanguage'
-import { NaqelError, type JobInfo } from '../../api/client'
+import { type JobInfo } from '../../api/client'
 import { canPause, canResume } from '../../lib/actions'
 import { copyText } from '../../lib/clipboard'
 import { absoluteTime, bytes, isDone, isRunning, jobName, percent, rate, remaining, stateTone, statusText, waitsUntil } from '../../lib/format'
@@ -18,6 +18,7 @@ import { factTitle, factValue } from '../../lib/facts'
 import { translatePlugin, translatePluginMessage, translateSetting } from '../../i18n/plugins'
 import { chosenOf } from '../../lib/settings'
 import { tabsOf } from '../../lib/views'
+import { messageOf } from '../../lib/errors'
 import { useJobView } from '../../composables/useJobView'
 import { useOpenDialog } from '../../composables/useOpenDialogs'
 import { useSignIn } from '../../composables/useSignIn'
@@ -116,7 +117,7 @@ async function retryWith(name: string): Promise<void> {
   try {
     await transfers.setResolver(props.job.id, name)
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('transfers.details.failed'), description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('transfers.details.failed'), description: messageOf(error) })
   } finally {
     switching.value = false
   }
@@ -143,7 +144,7 @@ async function save(what: 'limits' | 'labels'): Promise<void> {
     }
     toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: what === 'limits' ? t('transfers.details.limitsChanged') : t('transfers.details.labelsSaved') })
   } catch (error) {
-    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('transfers.details.failed'), description: error instanceof NaqelError ? error.message : String(error) })
+    toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('transfers.details.failed'), description: messageOf(error) })
   } finally {
     saving.value = null
   }
