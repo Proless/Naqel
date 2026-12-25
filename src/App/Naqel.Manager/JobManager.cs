@@ -140,6 +140,12 @@ public sealed class JobManager : IAsyncDisposable
     public IReadOnlyList<ITransferEngine> Engines => _engines;
 
     /// <summary>
+    /// The engines that couldn't start with the manager, and why, for their owner to dispose of: the manager goes on without
+    /// them, and their jobs wait as those of an engine that was removed do.
+    /// </summary>
+    public IReadOnlyList<EngineFailure> FailedEngines { get; private set; } = [];
+
+    /// <summary>
     /// The resolvers a job can go to, in the order a new one is offered to them while none is chosen for it: the engines, and
     /// before Naqel's own those plugins added to it, but as <see cref="ResolverOrder"/> says.
     /// </summary>
@@ -225,10 +231,22 @@ public sealed class JobManager : IAsyncDisposable
 
             await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
             _engineHost = new EngineHost(_reports.Writer, _store, _interactions, _locations, _localFiles, PlaceAsync);
+            var failed = new List<EngineFailure>();
             foreach (var engine in _engines)
             {
-                await engine.StartAsync(_engineHost, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await engine.StartAsync(_engineHost, cancellationToken).ConfigureAwait(false);
+                }
+#pragma warning disable CA1031 // A plugin's engine can fail in any way, and mustn't keep the others from running their jobs
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+                {
+                    failed.Add(new EngineFailure(engine, ex));
+                }
             }
+            FailedEngines = failed;
+            _engines = [.. _engines.Where(engine => failed.All(failure => failure.Engine != engine))];
 
             foreach (var stored in await _store.LoadAsync(cancellationToken).ConfigureAwait(false))
             {

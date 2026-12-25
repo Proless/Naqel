@@ -760,6 +760,22 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_plugin_whose_engine_cant_start_doesnt_keep_naqel_from_starting()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync();
+        const string plugin = "Naqel.TestPlugin";
+        await naqel.Plugins.SetSettingsAsync(plugin, new Dictionary<string, string?> { ["greeting"] = "no engine" }, Token);
+        await StopAsync(naqel);
+
+        naqel = await StartAsync();
+
+        var listed = Assert.Single(await naqel.Plugins.ListAsync(Token), listed => listed.Id == plugin);
+        Assert.Equal((PluginStatus.Failed, "Its engine idle-naqel.testplugin couldn't start: Told not to start"), (listed.Status, listed.Problem));
+        Assert.Equal(["naqel"], (await naqel.Engines.ListAsync(Token)).Select(engine => engine.Name));
+    }
+
+    [Fact]
     public async Task A_plugins_settings_that_cant_be_saved_change_none_of_them()
     {
         InstallTestPlugin();

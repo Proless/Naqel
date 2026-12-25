@@ -15,6 +15,7 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
     private static readonly string TestPlugin = Path.Combine(AppContext.BaseDirectory, "test-plugin", "Naqel.TestPlugin.dll");
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelRuntimeTests", Guid.NewGuid().ToString("N"));
+    private readonly MemorySettingsStore _settings = new();
     private JobManager? _manager;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -51,10 +52,11 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
 
     private async Task<(PluginHost Host, PluginRuntime Runtime, JobManager Manager)> StartAsync(params string[] disabled)
     {
-        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Path.Combine(_temp, "data"), Settings = new MemorySettingsStore() });
+        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Plugins, DataDirectory = Path.Combine(_temp, "data"), Settings = _settings });
         var set = await host.LoadAsync(disabled, Token);
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
+        engineOptions.SourceResolvers.Add(new FileSourceResolver());
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
         var engine = new NaqelEngine(engineOptions);
         var options = new JobManagerOptions();
@@ -103,6 +105,45 @@ public sealed class PluginRuntimeTests : IAsyncDisposable
         Assert.Empty(host.Current.Plugins);
         var refused = await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(new Uri("greeting:again"), Output, cancellationToken: Token));
         Assert.Equal(TransferErrorKind.Unsupported, refused.Kind);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_plugin_whose_engine_cant_start_failed_and_leaves_nothing_of_it_behind(bool whileRunning)
+    {
+        await _settings.SetAsync(Id, [new("greeting", "no engine")], Token);
+        if (!whileRunning)
+        {
+            Install();
+        }
+        var (host, runtime, manager) = await StartAsync();
+        if (whileRunning)
+        {
+            Install();
+            Assert.Null(await runtime.LoadAsync(Id, Token));
+        }
+        else
+        {
+            Assert.True(await runtime.RejectFailedAsync());
+        }
+
+        var failure = Assert.Single(host.Current.Failures);
+        Assert.Equal((Id, "Its engine idle-naqel.testplugin couldn't start: Told not to start"), (failure.Manifest!.Id, failure.Reason));
+        Assert.Empty(host.Current.Plugins);
+        Assert.Equal(["naqel"], manager.Engines.Select(engine => engine.Name));
+        Assert.Equal(["naqel"], manager.Resolvers.Select(resolver => resolver.Name));
+        await Assert.ThrowsAsync<TransferException>(() => manager.AddAsync(new Uri("greeting:world"), Output, cancellationToken: Token));
+        // Naqel goes on without it, and its observers hear nothing more
+        var job = await manager.AddAsync(new Uri("file://" + Path.Combine(Plugins, Id, PluginManifest.FileName)), Output, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Completed);
+        Assert.False(File.Exists(Path.Combine(_temp, "data", Id, "events.txt")));
+
+        // Once it can, it loads as any other
+        await _settings.SetAsync(Id, [new("greeting", "hi")], Token);
+        Assert.NotNull(await runtime.LoadAsync(Id, Token));
+        Assert.Empty(host.Current.Failures);
+        Assert.Equal(["idle-naqel.testplugin", "naqel"], manager.Engines.Select(engine => engine.Name));
     }
 
     [Fact]

@@ -318,8 +318,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _host.Bind(((JobOperations)Jobs).AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         KeptFiles.Sweep();
-        RefreshEngines();
         _runtime = new PluginRuntime(_host, _manager, engine);
+        if (await _runtime.RejectFailedAsync().ConfigureAwait(false))
+        {
+            RefreshLocations();
+        }
+        RefreshEngines();
         await MakeDefaultLocationAsync(cancellationToken).ConfigureAwait(false);
         if (_settings.MaxBytesPerSecond > 0)
         {

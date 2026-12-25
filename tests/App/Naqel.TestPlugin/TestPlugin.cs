@@ -63,7 +63,7 @@ public sealed class TestPlugin : INaqelPlugin
         registry.AddResolver(new TransferResolver(context.Manifest.Id == "Naqel.TestPlugin" ? "courier" : $"courier-{context.Manifest.Id}", "Courier") { Sources = new CourierResolver(context.Accounts), TakesByItself = link => link.AbsolutePath.StartsWith("express", StringComparison.Ordinal) });
         registry.AddObserver(new FileObserver(Path.Combine(context.DataDirectory, "events.txt")));
         registry.AddObserver(new Repeater(context.Jobs, Path.Combine(context.DataDirectory, "refused.txt")));
-        registry.AddEngine(new IdleEngine(context.Manifest.Id));
+        registry.AddEngine(new IdleEngine(context.Manifest.Id, context.Settings));
         registry.AddPage(new PluginPage("echo", "Echo", PageIcon.Search) { Description = "Says words back" }, EchoPage.ShowAsync);
     }
 }
@@ -113,7 +113,7 @@ public static class EchoPage
 /// any link, with a setting of a job's own, its pace. It says one fact about itself, that it's idle.
 /// Named after its plugin, as the tests install this plugin under other ids too, and engines' names are unique.
 /// </summary>
-public sealed class IdleEngine(string pluginId) : ITransferEngine
+public sealed class IdleEngine(string pluginId, IPluginSettings settings) : ITransferEngine
 {
     public string Name => $"idle-{pluginId.ToLowerInvariant()}";
 
@@ -176,8 +176,13 @@ public sealed class IdleEngine(string pluginId) : ITransferEngine
         });
     }
 
+    /// <summary>Starts, unless the greeting is <c>no engine</c>.</summary>
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)
     {
+        if (settings.GetValue("greeting") == "no engine")
+        {
+            throw new InvalidOperationException("Told not to start");
+        }
         _host = host;
         return Task.CompletedTask;
     }
