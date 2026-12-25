@@ -59,8 +59,9 @@ foreach ($project in $changes.Keys) {
             }
         }
         if ($lines.Count -ne $before -or $file -eq $unshipped) {
-            # CRLF like the rest of the repository
-            [System.IO.File]::WriteAllText($file, (($lines -join "`r`n") + "`r`n"))
+            # With the line endings the file has: CRLF in a checkout on Windows, LF elsewhere
+            $newLine = if ([System.IO.File]::ReadAllText($file).Contains("`r`n")) { "`r`n" } else { "`n" }
+            [System.IO.File]::WriteAllText($file, (($lines -join $newLine) + $newLine))
         }
     }
     Write-Host ("{0}: +{1} -{2}" -f (Split-Path $directory -Leaf), $add.Count, $remove.Count)
