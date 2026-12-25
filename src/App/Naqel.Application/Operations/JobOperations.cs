@@ -11,6 +11,8 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
 
     public Task<IReadOnlyList<JobInfo>> ListAsync(CancellationToken cancellationToken = default) => Task.FromResult(app.Manager.Jobs);
 
+    public Task<IReadOnlyList<SpeedSample>> GetSpeedHistoryAsync(CancellationToken cancellationToken = default) => Task.FromResult(app.Speeds.Samples);
+
     public Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
         app.Manager.Find(jobId) is { } job ? Task.FromResult(job) : Task.FromException<JobInfo>(Errors.NotFound("jobs.notFound", ("id", jobId)));
 

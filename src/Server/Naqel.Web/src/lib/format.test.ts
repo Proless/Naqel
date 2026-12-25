@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo } from '../api/client'
 import {
+  amountParts,
   bytes,
   clampPercent,
-  extensionOf,
+  count,
+  isRunning,
   jobName,
-  middleTruncate,
+  nameParts,
   percent,
   percentParts,
   rate,
   relativeTime,
   remaining,
-  sourceOf,
   stateText,
   stateTone,
   statusText,
@@ -66,27 +67,32 @@ describe('formats', () => {
     expect(relativeTime(new Date('2026-11-29T12:00:00Z'), now)).toBe(words.format(-2, 'day'))
   })
 
-  it('shortens long names in the middle, keeping the extension', () => {
-    expect(middleTruncate('short.zip')).toBe('short.zip')
-    const long = `${'very-long-name-'.repeat(8)}part2.zip`
-    const shortened = middleTruncate(long, 40)
-    expect(shortened).toHaveLength(40)
-    expect(shortened).toContain('…')
-    expect(shortened.endsWith('part2.zip')).toBe(true)
+  it('keeps the end of a long name apart, from between two words, and a short one whole', () => {
+    expect(nameParts('short.zip')).toEqual(['short.zip', ''])
+    expect(nameParts('photo-library-2019-to-2026-part2.zip')).toEqual(['photo-library-2019-to', '-2026-part2.zip'])
+    expect(nameParts('مكتبة الصور من عام 2019 إلى الآن')).toEqual(['مكتبة الصور من عام', ' 2019 إلى الآن'])
+    expect(nameParts('x'.repeat(40))).toEqual(['x'.repeat(40), ''])
   })
 
-  it('names a file tile by its extension', () => {
-    expect(extensionOf('ubuntu-24.04.iso')).toBe('ISO')
-    expect(extensionOf('data.parquet')).toBe('FILE')
-    expect(extensionOf('README')).toBe('FILE')
-    expect(extensionOf('.hidden')).toBe('FILE')
+  it('writes how many with their thousands apart', () => {
+    expect(count(128)).toBe('128')
+    expect(count(2048)).toBe('2,048')
   })
 
-  it("says where a job comes from: a link's host, or a location's name", () => {
-    expect(sourceOf('https://releases.ubuntu.com/24.04/ubuntu.iso')).toBe('releases.ubuntu.com')
-    expect(sourceOf('location://inbox/a.bin')).toBe('inbox')
-    expect(sourceOf('magnet:?xt=urn:btih:abc')).toBe('magnet')
-    expect(sourceOf('not a link')).toBe('')
+  it('splits an amount into its number and its unit, however they are written', () => {
+    expect(amountParts('12.4 MB/s')).toEqual(['12.4', 'MB/s'])
+    expect(amountParts('12,4 MB/s')).toEqual(['12,4', 'MB/s'])
+    expect(amountParts('980 B')).toEqual(['980', 'B'])
+    expect(amountParts('')).toEqual(['', ''])
+  })
+
+  it('counts a job as running while it is at work, not while it waits', () => {
+    expect((['Queued', 'Preparing', 'Checking', 'Transferring', 'AwaitingResponse', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'] as const).filter(isRunning)).toEqual([
+      'Preparing',
+      'Checking',
+      'Transferring',
+      'Finishing',
+    ])
   })
 
   it("names a job after its one file, the folder of all its files, or else its link's last part", () => {

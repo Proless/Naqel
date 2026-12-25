@@ -6,16 +6,18 @@ namespace Naqel.Application;
 
 /// <summary>
 /// Publishes, a few times a second, the progress of the jobs that moved since the last time, and the facts of the engines
-/// that changed, such as a speed.
+/// that changed, such as a speed; and keeps how fast the jobs go together.
 /// </summary>
 /// <param name="manager">Runs the jobs</param>
 /// <param name="events">Where they're published</param>
+/// <param name="speeds">Where their speed is kept</param>
 /// <param name="time">The clock</param>
 /// <param name="interval">How often</param>
-internal sealed class ProgressReporter(JobManager manager, EventHub events, TimeProvider time, TimeSpan interval)
+internal sealed class ProgressReporter(JobManager manager, EventHub events, SpeedHistory speeds, TimeProvider time, TimeSpan interval)
 {
     private readonly Dictionary<string, JobSnapshot> _progress = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<EngineFact>> _facts = new(StringComparer.Ordinal);
+    private double _speed;
 
     /// <summary>Publishes them until it's cancelled.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -46,8 +48,10 @@ internal sealed class ProgressReporter(JobManager manager, EventHub events, Time
     {
         var jobs = manager.Jobs;
         var moved = new List<JobProgress>();
+        var speed = 0.0;
         foreach (var job in jobs)
         {
+            speed += job.State == JobState.Transferring ? job.Progress.Rate : 0;
             if (_progress.TryGetValue(job.Id, out var before) && ReferenceEquals(before, job.Progress))
             {
                 continue;
@@ -67,6 +71,12 @@ internal sealed class ProgressReporter(JobManager manager, EventHub events, Time
             {
                 _progress.Remove(gone);
             }
+        }
+        // Also where none moved, as the one that did may be gone
+        if (moved.Count > 0 || speed != _speed)
+        {
+            _speed = speed;
+            speeds.Add(speed);
         }
         return moved;
     }

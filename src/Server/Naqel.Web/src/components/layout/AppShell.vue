@@ -13,7 +13,7 @@ import { usePlugins } from '../../stores/plugins'
 import { useServer } from '../../stores/server'
 
 // The frame around every page: the side bar beside it, or below 1024px a bar at the bottom, and the page itself, whose
-// parts settle in as it opens
+// parts settle in as it opens; where there's room, a page can have something beside it
 const server = useServer()
 const desktop = useDesktop()
 const locations = useLocations()
@@ -47,6 +47,8 @@ watch(
       <NoPasswordBanner v-if="server.access && !server.access.passwordSet && !server.access.desktop" />
       <slot />
     </main>
+    <!-- What's shown beside the page, such as a transfer's details: the page puts it here -->
+    <div id="beside" />
     <BottomBar v-if="!wide" />
     <!-- A plugin's prompt, such as while signing in to an account, opens on whichever page is shown -->
     <PromptDialog />
@@ -56,7 +58,7 @@ watch(
 <style scoped>
 .shell {
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto;
   min-height: 100dvh;
 }
 .shell__page {
@@ -77,7 +79,7 @@ watch(
   text-align: center;
 }
 /* What it shows may be out of date */
-.shell__page--offline :deep(.transfer-list) {
+.shell__page--offline :deep(.groups) {
   opacity: 0.6;
 }
 @media (max-width: 1023px) {

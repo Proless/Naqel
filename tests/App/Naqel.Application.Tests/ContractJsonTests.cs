@@ -288,4 +288,12 @@ public sealed class ContractJsonTests
         Assert.Equal(new Uri("location://downloads/movies/"), links[1]);
         Assert.Equal(("relative/path", false), (links[2].OriginalString, links[2].IsAbsoluteUri));
     }
+
+    [Fact]
+    public void Speeds_come_back_with_their_times()
+    {
+        SpeedSample[] speeds = [new(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), 1_500_000.5), new(new DateTimeOffset(2026, 1, 2, 3, 4, 7, TimeSpan.Zero), 0)];
+
+        Assert.Equal(speeds, RoundTrip(speeds));
+    }
 }

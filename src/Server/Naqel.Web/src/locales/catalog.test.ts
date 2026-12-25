@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { describe, expect, it } from 'vitest'
-import { jobFilters } from '../lib/jobs'
+import { groups } from '../lib/groups'
 import { pluginCategories } from '../lib/plugins'
 import { supportedLanguages } from '../i18n'
 import en from './en.json'
@@ -56,21 +56,18 @@ const written = new Set(code.flatMap(({ text }) => [...text.matchAll(/'([a-z][a-
 const patterns = code.flatMap(({ text }) =>
   [...text.matchAll(/\bt\(\s*`([^`]+)`/g)].map((match) => new RegExp(`^${match[1]!.replace(/\./g, '\\.').replace(/\$\{[^}]+\}$/, '.+').replace(/\$\{[^}]+\}/g, '[^.]+')}$`)),
 )
-// Of those, the families that must be whole, from what the UI can show: every state, direction and unit
+// Of those, the families that must be whole, from what the UI can show: every state, type and unit
 const made = new Set([
   ...['Queued', 'Waiting', 'Preparing', 'Checking', 'Transferring', 'AwaitingResponse', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'].map((state) => `states.${state}`),
-  ...['download', 'upload', 'copy'].map((direction) => `directions.${direction}`),
+  ...['download', 'upload', 'copy'].map((type) => `types.${type}`),
   ...['B', 'KB', 'MB', 'GB', 'TB'].map((unit) => `units.${unit}`),
-  // Each filter's empty list has a title; only All's has a description, what to do
-  ...jobFilters.flatMap((filter) => [`transfers.filters.${filter}`, `transfers.empty.${filter}.title`]),
-  'transfers.empty.all.description',
+  ...groups.flatMap((group) => [`transfers.groups.${group}`, `transfers.empty.${group}.title`]),
   ...['pause', 'resume', 'remove', 'copy'].map((what) => `transfers.failed.${what}`),
   ...['Waiting', 'Running', 'Retrying', 'Done', 'Failed'].map((state) => `partStates.${state}`),
   ...['Unknown', 'NotFound', 'AccessDenied', 'Network', 'Timeout', 'Protocol', 'SourceChanged', 'Integrity', 'InsufficientStorage', 'AlreadyExists']
     .concat(['Unsupported', 'Unauthorized', 'RateLimited', 'QuotaExceeded', 'Expired'])
     .map((kind) => `errorKinds.${kind}`),
   ...[...pluginCategories, 'none'].map((category) => `plugins.categories.${category}`),
-  ...['comfortable', 'compact'].map((density) => `transfers.toolbar.${density}`),
   ...['continuedAs', 'continues'].map((link) => `transfers.details.${link}`),
   ...['Overwrite', 'KeepBoth', 'Fail'].flatMap((mode) => ['label', 'description'].map((part) => `transfers.writeModes.${mode}.${part}`)),
 ])

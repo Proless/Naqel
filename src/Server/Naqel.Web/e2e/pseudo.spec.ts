@@ -20,15 +20,14 @@ async function untranslated(request: APIRequestContext): Promise<string[]> {
   return [...data.flatMap(strings), ...strings(pages), ...galleryJobs().flatMap(strings), ...libraries]
 }
 
-// Whether text is the server's data as the UI shows it: whole, a link's host, a long name shortened in its middle, or
-// a time Intl wrote in the UI's language
+// Whether text is the server's data as the UI shows it: whole, a link's host, a long name's start or end, which are
+// apart so the end always shows, a location and the folder in it, or a time Intl wrote in the UI's language
 function shown(text: string, data: Set<string>): boolean {
   if (data.has(text)) return true
   const values = [...data]
   if (values.some((value) => value.length > 2 && text.includes(value))) return true
   if (values.some((value) => URL.canParse(value) && new URL(value).host === text)) return true
-  const [head, tail] = text.split('…')
-  if (tail !== undefined && values.some((value) => value.startsWith(head!) && value.endsWith(tail))) return true
+  if (values.some((value) => value.startsWith(text) || value.endsWith(text) || value.startsWith(`location://${text.replaceAll(' / ', '/')}/`))) return true
   return /^(now|(in )?\d+ (seconds?|minutes?|hours?|days?)( ago)?|yesterday|tomorrow)$/.test(text)
 }
 

@@ -73,14 +73,16 @@ Links to try with:
 
 | Do | Expect |
 |---|---|
-| Paste the plain download into the bar above the list | It shows at once, goes through Preparing and Transferring with its speed and time left, and completes with a toast; the file is in the downloads folder |
-| Open its details (click its name) | Its link, destination, times, engine *Direct*, and its file with its parts while it ran |
+| Paste the plain download into the bar at the top | It shows at once under *In progress*, goes through Preparing and Transferring with its speed and time left, and moves to *Completed* with a toast; the file is in the downloads folder |
+| Open the details of a big one while it runs (click its row) | Beside the list, or over it in a window below 1280px: how far it is, each of its parts, its link, destination and times; the list stays in use beside it, and Escape closes it |
+| Let a few big ones run together | The heading of *In progress* has their speed together and a graph of the last five minutes, still there after a reload; with more than five, each has one line |
+| Set the *Speed limit* in that heading, then *Pause all*, and *Resume all* under *Queue* | The speed follows within a few seconds; nothing queued starts in their place, and all go on where they were |
 | Add the slow one, pause it, resume it | It stops and continues where it was, not from the start |
 | Set its speed limit in the details while it runs | Its speed follows within a few seconds |
 | Remove a completed one with *Also delete* | The row goes, and so does its file |
 | Pause a download halfway and remove it without *Also delete* | Nothing of it is left in the downloads folder, no `.naqel-part` either |
 | Add a link that doesn't exist, such as `https://example.com/nothing.bin` | It fails, saying why, with a toast that stays until it's closed |
-| Add several links that don't exist, then open *New* | One toast counts those that failed; it goes while *New* is open, and is back once it's closed |
+| Add several links of one site that don't exist, then open *New* | One toast counts those that failed; it goes while *New* is open, and is back once it's closed. Under *Needs attention* they're one row, which lists them and tries them all again |
 
 ### BitTorrent (both)
 
@@ -123,7 +125,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 
 | Do | Expect |
 |---|---|
-| Paste a YouTube link, such as `https://www.youtube.com/watch?v=jNQXAC9IVRw`, into the bar above the list | A transfer on engine *yt-dlp*: Preparing while yt-dlp, Deno and ffmpeg are fetched the first time (about 500 MB, a minute or more), then Transferring with its speed, and it completes with the video in the downloads folder, named after its title. yt-dlp's row in *Plugins* shows its version |
+| Paste a YouTube link, such as `https://www.youtube.com/watch?v=jNQXAC9IVRw`, into the bar at the top | A transfer on engine *yt-dlp*: Preparing while yt-dlp, Deno and ffmpeg are fetched the first time (about 500 MB, a minute or more), then Transferring with its speed, and it completes with the video in the downloads folder, named after its title. yt-dlp's row in *Plugins* shows its version |
 | In *Settings* › *Plugins* › *yt-dlp*, set *Quality* to *Ask each time*, and add another video | A prompt shows the video, its picture and how long it is, and asks which quality, with the video's heights, *Best* and *Audio only*, each with its size; *Download* downloads it. Declining it fails the transfer, saying no quality was chosen |
 | In *New*, paste a YouTube link to a video with several qualities and subtitles | After a moment, a card with its thumbnail, title, length and channel, engine *yt-dlp*, and *Quality* with only the heights it has, each with its size. *Audio only* offers *Save audio as* instead of *Save as* and *Subtitles*; *Choose the formats* lists its formats. Choose a height, *Save as* › *mkv* and two subtitles: the file has them, to turn on in a player, and the transfer's details show what was chosen |
 | Paste several links at once, a video's, a file's and a video's that's private or gone | A card for each video, the one that can't be read saying why with *Try again*, and none for the file. All of them can be added |
@@ -169,7 +171,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | With a torrent seeding, rename its folder in *Files*, then restart Naqel | It seeds on, before and after. Deleting the folder is refused until the transfer is paused or removed |
 | While a transfer runs, rename the folder it saves to | It's refused, naming the transfer |
 | Paste a hundred links or more into *New*, one of them not a link any site can have, such as `https://a*b/x`, and add them; paste them again, and press *Cancel* right after *Add* | They're all there at once, in their order, and the one stays in *New*, saying why. Cancelled before they were added, none is; New opened again adds as before |
-| In *New* › *Files*, pick a file in a location and send it to another | A copy, which shows as such in the list and can be filtered by way and location |
+| In *New* › *Files*, pick a file in a location and send it to another | A copy, which shows as such in the list and can be filtered by type and location; the free space beside the location in the side bar follows within five minutes |
 | Download the same link into the same location twice, then again with *If the file exists* set to *Replace* in *New*, and once more after choosing *Fail the transfer* in *Settings* › *Transfers* | The second is saved beside the first, as `name (1).ext`; the third replaces the first; the fourth fails, saying the file is there, and *New* starts from the setting. Each transfer's details say what it does. Removing the second with its files deletes `name (1).ext` only |
 | On the desktop, pick files of the computer in *New* › *Files*, or save links to *A folder on this computer…* | The system's file and folder pickers open, and the transfer uses what was picked; removed with *Also delete*, what it saved is gone from the folder, and the files picked stay |
 | Remove BitTorrent in *Settings* › *Plugins*, then add a magnet link | It's refused, with *Find a plugin for magnet links*, which opens the catalog searched for it; install BitTorrent from there and add the link again |

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, type PromptInfo } from '../api/client'
 import type { NaqelEvent } from '../api/events'
+import { translatePluginMessage } from '../i18n/plugins'
 
 /**
  * The open prompts of plugins, such as for a protected link's password, oldest first: listed with the transfers, then
@@ -21,6 +22,8 @@ export const usePrompts = defineStore('prompts', () => {
     show(id: string): void {
       chosen.value = id
     },
+    /** What a prompt is about, in the words of the plugin it's from, where it has them. */
+    titleOf: ({ pluginId, request }: PromptInfo): string => translatePluginMessage(pluginId, `${request.key}.title`, request.title, request.arguments),
     forJob: (jobId: string) => waiting.value.find((prompt) => prompt.request.jobId === jobId) ?? null,
     reset(prompts: PromptInfo[]): void {
       waiting.value = prompts

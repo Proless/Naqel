@@ -3,7 +3,7 @@ import { computed, shallowReactive, shallowRef } from 'vue'
 import { api, dataOf, serverMessage, type JobInfo } from '../api/client'
 import type { components } from '../api/schema'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, matches, type Added, type JobFilter, type NewTransfer, type WriteMode } from '../lib/jobs'
+import { activity, apply, type Added, type NewTransfer, type WriteMode } from '../lib/jobs'
 
 /**
  * How transfers are added: what they do with a file that's there (the setting's unless given), the resolver chosen for
@@ -12,7 +12,7 @@ import { activity, apply, counts, matches, type Added, type JobFilter, type NewT
 export type AddOptions = { writeMode?: WriteMode; resolver?: string; labels?: string[] }
 
 /**
- * The server's jobs, its transfers in every direction, in the order they were added: listed whole, then kept up to date by the events. Each job is
+ * The server's jobs, its transfers of every type, in the order they were added: listed whole, then kept up to date by the events. Each job is
  * replaced by id, so a row re-renders only when its own job changes.
  */
 export const useTransfers = defineStore('transfers', () => {
@@ -21,12 +21,7 @@ export const useTransfers = defineStore('transfers', () => {
   const loaded = shallowRef(false)
 
   const all = computed(() => [...byId.values()])
-  const filterCounts = computed(() => counts(byId.values()))
   const now = computed(() => activity(byId.values()))
-
-  function filtered(filter: JobFilter): JobInfo[] {
-    return all.value.filter((job) => matches(filter, job.state))
-  }
 
   function reset(jobs: JobInfo[]): void {
     byId.clear()
@@ -62,10 +57,8 @@ export const useTransfers = defineStore('transfers', () => {
 
   return {
     all,
-    counts: filterCounts,
     activity: now,
     loaded,
-    filtered,
     reset,
     take,
     get: (id: string) => byId.get(id),

@@ -28,28 +28,30 @@ test('downloads show, change and go as they happen, with a toast when one finish
   const row = page.locator(`[data-job="${job.id}"]`)
   await expect(row).toBeVisible()
   await expect(row.getByText('hello.bin')).toBeVisible()
-  await expect(row.getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
+  const completed = page.getByTestId('group-completed')
+  await expect(completed.locator(`[data-job="${job.id}"]`)).toBeVisible({ timeout: 15_000 })
+  await expect(row).toContainText('e2e-in')
+  await expect(row).toContainText('e2e-out')
   await expect(row).toContainText('2.1 MB')
-  await expect(row).toContainText('100%')
-  // A completed download has no progress bar
+  // One that's over has no progress bar
   await expect(row.getByRole('progressbar')).toHaveCount(0)
   await expect(page.getByText('hello.bin completed', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 transfer · 2.1 MB total')).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/transfers-light.png` })
 
-  // The page's tabs count them, and the toast's action shows them
-  const states = page.getByTestId('states')
-  await expect(states.getByRole('tab', { name: /Completed\s*1/ })).toBeVisible()
+  // The toast's action shows its group by itself, with the others beside it
   await page.getByRole('button', { name: 'Show' }).click()
-  await expect(page).toHaveURL(/\/transfers\?state=completed$/)
-  await expect(states.getByRole('tab', { name: /Completed/ })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.locator(`[data-job="${job.id}"]`)).toBeVisible()
-  await states.getByRole('tab', { name: /Active/ }).click()
-  await expect(page.getByText('No active transfers')).toBeVisible()
+  await expect(page).toHaveURL(/\/transfers\?group=completed$/)
+  const groups = page.getByTestId('groups')
+  await expect(groups.getByRole('link', { name: 'Completed 1' })).toHaveAttribute('aria-current', 'page')
+  await expect(row).toBeVisible()
+  await groups.getByRole('link', { name: /^In progress/ }).click()
+  await expect(page.getByText('No transfers in progress')).toBeVisible()
+  await expect(row).toHaveCount(0)
 
   // Removed elsewhere, it goes here too
-  await states.getByRole('tab', { name: /All/ }).click()
+  await groups.getByRole('link', { name: 'Overview' }).click()
+  await expect(row).toBeVisible()
   expect((await request.delete(`/api/v1/jobs/${job.id}`)).ok()).toBeTruthy()
   await expect(page.locator(`[data-job="${job.id}"]`)).toHaveCount(0)
 })
@@ -93,10 +95,7 @@ test('on a phone the sections are a bar at the bottom', async ({ page }) => {
   await settled(page)
   await page.screenshot({ path: `${screenshots}/phone.png` })
   await bar.getByRole('link', { name: 'Transfers' }).click()
-  await page.getByTestId('states').getByRole('tab', { name: /Failed/ }).click()
-
-  await expect(page).toHaveURL(/\/transfers\?state=failed$/)
-  await expect(page.getByText('No failed transfers')).toBeVisible()
+  await expect(page.getByText('No transfers yet')).toBeVisible()
   // Nothing scrolls sideways
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })

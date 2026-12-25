@@ -4,7 +4,7 @@ import { currentLocale, t } from '../i18n'
 const units = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
 // Intl's formats in the UI's language, made once for each
-const formats = new Map<string, { relative: Intl.RelativeTimeFormat; absolute: Intl.DateTimeFormat }>()
+const formats = new Map<string, { relative: Intl.RelativeTimeFormat; absolute: Intl.DateTimeFormat; count: Intl.NumberFormat }>()
 function formatsNow() {
   const locale = currentLocale()
   let made = formats.get(locale)
@@ -12,29 +12,41 @@ function formatsNow() {
     made = {
       relative: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
       absolute: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+      count: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
     }
     formats.set(locale, made)
   }
   return made
 }
 
+/** How many, such as 2,048. */
+export function count(many: number): string {
+  return formatsNow().count.format(many)
+}
+
 /** A size in decimal units, such as 1.5 MB, as the desktop app shows it too. */
-export function bytes(count: number): string {
-  if (!Number.isFinite(count) || count < 0) {
+export function bytes(size: number): string {
+  if (!Number.isFinite(size) || size < 0) {
     return t('units.B', { value: 0 })
   }
-  let value = count
+  let value = size
   let unit = 0
   while (value >= 1000 && unit < units.length - 1) {
     value /= 1000
     unit++
   }
-  return t(`units.${units[unit]}`, { value: unit === 0 ? Math.trunc(count) : value })
+  return t(`units.${units[unit]}`, { value: unit === 0 ? Math.trunc(size) : value })
 }
 
 /** A speed, such as 2.3 MB/s, or empty when nothing moves. */
 export function rate(bytesPerSecond: number): string {
   return bytesPerSecond > 0 ? t('units.perSecond', { size: bytes(bytesPerSecond) }) : ''
+}
+
+/** An amount as its number and what follows it, so its unit can be drawn smaller: ['12.4', 'MB/s']. */
+export function amountParts(amount: string): [number: string, unit: string] {
+  const at = amount.search(/[^\d.,\u2068\u2069]/)
+  return at < 0 ? [amount, ''] : [amount.slice(0, at), amount.slice(at).trim()]
 }
 
 /** How long is left, such as 3 min 20 s, or empty when it can't be told. */
@@ -96,32 +108,14 @@ export function absoluteTime(date: Date): string {
   return formatsNow().absolute.format(date)
 }
 
-/** A long name shortened in its middle, so its end, the extension, stays visible: very-long-na…part2.zip. */
-export function middleTruncate(name: string, max = 64): string {
-  if (name.length <= max) {
-    return name
-  }
-  const dot = name.lastIndexOf('.')
-  const tail = Math.max(8, dot > 0 && name.length - dot <= 10 ? name.length - dot + 5 : 12)
-  const head = max - tail - 1
-  return `${name.slice(0, head)}…${name.slice(name.length - tail)}`
-}
-
-/** A file's extension in capitals, such as ISO, for its tile; FILE when it has none. */
-export function extensionOf(name: string): string {
-  const dot = name.lastIndexOf('.')
-  const extension = dot > 0 ? name.slice(dot + 1) : ''
-  return /^[a-z0-9]{1,4}$/i.test(extension) ? extension.toUpperCase() : 'FILE'
-}
-
-/** Where a job comes from, for its meta line: a link's host, or a storage location's name. */
-export function sourceOf(reference: string): string {
-  try {
-    const url = new URL(reference)
-    return url.host || url.protocol.replace(/:$/, '')
-  } catch {
-    return ''
-  }
+/**
+ * A name in two, for a row that shortens the first where it has no room for both, so the end of a long one, with its
+ * extension, stays: very-long-na… and -part2.zip. It comes apart only between words, as letters may be written joined.
+ */
+export function nameParts(name: string): [string, string] {
+  const end = name.slice(-16)
+  const at = name.length > 24 ? end.search(/[\s._-]/) : -1
+  return at < 0 ? [name, ''] : [name.slice(0, name.length - end.length + at), end.slice(at)]
 }
 
 /**
@@ -188,9 +182,9 @@ export function stateTone(state: JobState): Tone {
   }
 }
 
-/** Whether a job moves bytes, or is about to. */
+/** Whether a job is under way: finding out what to move, moving it, or putting it in its place. */
 export function isRunning(state: JobState): boolean {
-  return state === 'Preparing' || state === 'Checking' || state === 'Transferring' || state === 'AwaitingResponse'
+  return state === 'Preparing' || state === 'Checking' || state === 'Transferring' || state === 'Finishing'
 }
 
 /** Whether a job's content is all there. */

@@ -1,13 +1,12 @@
 import type { components } from '../api/schema'
 import { currentLocale, joinParts, t } from '../i18n'
-import { bytes, duration } from './format'
+import { bytes, count, duration } from './format'
 import { translatePlugin } from '../i18n/plugins'
 
 export type EngineFact = components['schemas']['EngineFact']
 export type FactKind = components['schemas']['FactKind']
 
 // In the UI's language, as everything else it writes
-const count = () => new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 0 })
 const ratio = () => new Intl.NumberFormat(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const percent = () => new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 1 })
 
@@ -32,7 +31,7 @@ export function valueOf(kind: FactKind, number: number | null | undefined, text:
   const value = number ?? 0
   switch (kind) {
     case 'Count':
-      return count().format(value)
+      return count(value)
     case 'Bytes':
       return bytes(value)
     case 'Rate':

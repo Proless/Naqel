@@ -14,7 +14,7 @@ import { copyText } from '../lib/clipboard'
 import { cleanFolder } from '../lib/destinations'
 import { folderOf, iconOf, pathIn } from '../lib/files'
 import { absoluteTime, bytes, relativeTime } from '../lib/format'
-import { spaceText, type LocationItem, type LocationSpace, type TrashedItem } from '../lib/locations'
+import { spaceText, type LocationItem, type TrashedItem } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 
@@ -57,9 +57,6 @@ async function load(): Promise<void> {
     items.value = trash.value = null
   }
 }
-const space = ref<LocationSpace>()
-const askSpace = () => locations.space(name.value).then((said) => (space.value = said)).catch(() => undefined)
-watch(name, () => void askSpace(), { immediate: true })
 onMounted(() => void locations.load().catch(() => undefined))
 
 // Several at once: the folder's, until another opens
@@ -141,7 +138,6 @@ const emptyOpen = ref(false)
 async function end(run: () => Promise<void>): Promise<void> {
   await run()
   await load()
-  void askSpace()
 }
 
 function menu(item: LocationItem): DropdownMenuItem[] {
@@ -167,7 +163,7 @@ function menu(item: LocationItem): DropdownMenuItem[] {
 
 <template>
   <div class="page">
-    <PageHeader :title="name" :subtitle="spaceText(space) ?? undefined">
+    <PageHeader :title="name" :subtitle="spaceText(locations.spaces[name]) ?? undefined">
       <template v-if="inTrash">
         <AppButton kind="secondary" size="lg" icon="i-lucide-arrow-left" class="rtl:[&_[data-slot=leadingIcon]]:-scale-x-100" @click="open('')">{{ t('files.backToFiles') }}</AppButton>
         <AppButton kind="danger" size="lg" icon="i-lucide-trash-2" :disabled="!trash?.length" @click="emptyOpen = true">{{ t('files.emptyTrash') }}</AppButton>

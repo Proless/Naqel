@@ -41,10 +41,10 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
 | transfer | Moving content from where it is to where it goes: a download, an upload or a copy. Naqel's list of them is *Transfers*. | job, task, item, entry | `JobInfo`, `/api/v1/jobs` | نقل (pl. عمليات النقل) | Übertragung | The general word; never translate it as *download*. |
-| download | A transfer from a link to a location, or to a folder on the desktop. | fetch, grab | `'download'` (`Direction`) | تنزيل | Download | |
+| download | A transfer from a link to a location, or to a folder on the desktop. | fetch, grab | `'download'` (`TransferType`) | تنزيل | Download | |
 | upload | A transfer from a location or a file to a link. | publish, send | `'upload'` | رفع | Upload | |
 | copy | A transfer from one location to another. | move, duplicate | `'copy'` | نسخ | Kopie | |
-| type | Whether a transfer is a download, an upload or a copy; the transfers are filtered by it as *All*, *Downloads*, *Uploads* and *Copies*. | direction, way | `direction()` | النوع | Typ | |
+| type | Whether a transfer is a download, an upload or a copy; the transfers are filtered by it, *All types* unless one is chosen. | direction, way | `typeOf()` | النوع | Typ | |
 | link | What a transfer starts from, or goes to in an upload: a web address, a magnet link, a torrent file, a location's path. | URL, reference, address | `reference` | رابط | Link | *URL* only where only a web address will do. |
 | destination | Where a transfer saves: a location, and a folder in it. | target, output | `destination` | الوجهة | Ziel | |
 | keep both | What a transfer does with a file that's there, unless the settings or *New* say otherwise: it saves beside it, its name with a number, such as `report (1).pdf`. The others are *Replace* and *Fail the transfer*; the choice is *If the file exists*. | rename | `WriteMode.KeepBoth` | الإبقاء على كليهما | Beide behalten | |
@@ -52,7 +52,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | connection | One of the links to a server a transfer moves its parts over at once. | thread, stream | `MaxConnections` | اتصال | Verbindung | |
 | speed limit | The most bytes per second a transfer, or all of them together, may move. | throttle, bandwidth | `MaxBytesPerSecond` | حد السرعة | Geschwindigkeitsbegrenzung | |
 | label | A word a transfer is tagged with, to find it again, and for rules to go by. | tag, category | `Labels` | وسم | Label | |
-| Overview | The first tab of a transfer's details, with all it has of its own, beside the tabs of what its engine shows of it now, such as a torrent's *Peers*. | General, Summary, Info | `overview` | نظرة عامة | Übersicht | |
+| Overview | What there is to know at a glance: on the transfers' page all the groups, beside each group by itself, and in a transfer's details all it has of its own, beside the tabs of what its engine shows of it now, such as a torrent's *Peers*. | General, Summary, Info | `overview` | نظرة عامة | Übersicht | |
 
 ## A transfer's states
 
@@ -69,7 +69,15 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | seeding | Done, and sharing what it got with others over BitTorrent. | sharing, uploading | `Seeding` | قيد المشاركة | Wird geteilt | |
 | completed | All of it is saved. A transfer *completes*. | finished, done, succeeded | `Completed` | مكتمل | Abgeschlossen | *Done* only closes a dialog. |
 | failed | Ended without all of it, with the reason why. | error, broken | `Failed` | فشل | Fehlgeschlagen | |
-| active | Not yet completed or failed: the count in the side bar and the filter *Active*. | running, current | `matches('active')` | نشط | Aktiv | |
+
+## The groups of transfers
+
+| Use | Means | Avoid | In code | Arabic | German | For translators |
+|---|---|---|---|---|---|---|
+| Needs attention | The transfers that wait for the user: those that need a response, and those that failed. | needs you, errors, blocked | `'attention'` (`Group`) | يحتاج إلى انتباه | Handlungsbedarf | |
+| In progress | Those at work now: preparing, checking, transferring or finishing. | active, running | `'in-progress'` | قيد التنفيذ | In Bearbeitung | |
+| Queue | Those that aren't at work now: queued, waiting to be tried again, or paused. | up next, pending | `'queue'` | قائمة الانتظار | Warteschlange | |
+| Completed | Those whose files are all saved, seeding ones among them. | finished, done, history | `'completed'` | مكتمل | Abgeschlossen | |
 
 ## What can be done with a transfer
 

@@ -21,7 +21,6 @@
     "signIn": "Anmelden"
   },
   "header": {
-    "running": "{count, plural, other {laufen}}",
     "connected": "Verbunden",
     "connecting": "Verbinden…",
     "reconnecting": "Erneut verbinden…",
@@ -59,7 +58,7 @@
     "Completed": "Abgeschlossen",
     "Failed": "Fehlgeschlagen"
   },
-  "directions": {
+  "types": {
     "download": "Download",
     "upload": "Upload",
     "copy": "Kopie"
@@ -87,25 +86,46 @@
     "failed": "Die Darstellung konnte nicht geändert werden"
   },
   "transfers": {
-    "new": "Neu",
-    "count": "{count, plural, one {# Übertragung} other {# Übertragungen}} · {size} insgesamt",
-    "show": "Anzeigen",
-    "byState": "Nach Status",
-    "direction": "Typ",
-    "location": "Speicherort",
-    "filters": {
-      "all": "Alle",
-      "active": "Aktiv",
-      "completed": "Abgeschlossen",
-      "failed": "Fehlgeschlagen"
+    "new": "Neue Übertragung",
+    "loading": "Übertragungen werden geladen",
+    "groups": {
+      "label": "Gruppen",
+      "overview": "Übersicht",
+      "attention": "Handlungsbedarf",
+      "in-progress": "In Bearbeitung",
+      "queue": "Warteschlange",
+      "completed": "Abgeschlossen"
     },
-    "directions": {
-      "any": "Alle",
-      "download": "Downloads",
-      "upload": "Uploads",
-      "copy": "Kopien"
+    "group": {
+      "showAll": "Alle {count, number} anzeigen",
+      "pauseAll": "Alle pausieren",
+      "resumeAll": "Alle fortsetzen",
+      "removeAll": "Alle aus der Liste entfernen",
+      "remaining": "{size} verbleibend"
     },
-    "everyLocation": "Jeder Speicherort",
+    "filter": {
+      "name": "Nach Name filtern",
+      "type": "Typ",
+      "allTypes": "Alle Typen",
+      "location": "Speicherort",
+      "everyLocation": "Jeder Speicherort",
+      "sort": "Sortieren",
+      "filters": "Filter"
+    },
+    "speed": {
+      "graph": "Geschwindigkeit der letzten 5 Minuten",
+      "limit": "Begrenzung",
+      "unlimited": "Unbegrenzt",
+      "another": "Andere Begrenzung…",
+      "failed": "Die Geschwindigkeitsbegrenzung konnte nicht geändert werden"
+    },
+    "alike": {
+      "failed": "{count, plural, one {# Übertragung} other {# Übertragungen}} fehlgeschlagen",
+      "retryAll": "Alle erneut versuchen",
+      "signInAll": "Anmelden und alle erneut versuchen",
+      "show": "Übertragungen anzeigen",
+      "hide": "Übertragungen ausblenden"
+    },
     "writeModes": {
       "KeepBoth": {
         "label": "Beide behalten",
@@ -121,22 +141,21 @@
       }
     },
     "empty": {
-      "all": {
+      "none": {
         "title": "Noch keine Übertragungen",
-        "description": "Fügen Sie oben einen Link ein, oder verwenden Sie Neu."
+        "description": "Fügen Sie oben einen Link ein, oder wählen Sie Neue Übertragung."
       },
-      "active": {
-        "title": "Keine aktiven Übertragungen"
+      "attention": {
+        "title": "Keine Übertragungen mit Handlungsbedarf"
+      },
+      "in-progress": {
+        "title": "Keine Übertragungen in Bearbeitung"
+      },
+      "queue": {
+        "title": "Die Warteschlange ist leer"
       },
       "completed": {
         "title": "Keine abgeschlossenen Übertragungen"
-      },
-      "failed": {
-        "title": "Keine fehlgeschlagenen Übertragungen"
-      },
-      "search": {
-        "title": "Keine Treffer",
-        "description": "Keine Übertragung passt zu „{search}“."
       },
       "narrowed": {
         "title": "Keine passenden Übertragungen",
@@ -151,17 +170,12 @@
     },
     "linkCopied": "Link kopiert",
     "row": {
-      "queued": "In der Warteschlange",
       "retries": "Erneuter Versuch {when}",
-      "working": "{state}…",
       "sizeOf": "{transferred} von {total}",
       "pausedAt": "Pausiert bei {size}",
       "pausedAtShare": "Pausiert bei {share, number, ::percent}",
-      "finishing": "Wird abgeschlossen…",
-      "seeding": "Wird geteilt",
       "failedWithoutWhy": "Unbekannter Fehler",
-      "completed": "abgeschlossen",
-      "select": "{name} auswählen",
+      "to": "nach",
       "more": "Mehr zu {name}",
       "respond": "Antworten",
       "pause": "Pausieren",
@@ -182,7 +196,7 @@
       "errorKindTransient": "{kind} (vorübergehend)",
       "nextTry": "Nächster Versuch: {time}",
       "followUpProblem": "Konnte nicht mit einem anderen Resolver fortgesetzt werden",
-      "direction": "Typ",
+      "type": "Typ",
       "from": "Von",
       "to": "Nach",
       "whenThere": "Wenn die Datei existiert",
@@ -204,20 +218,17 @@
       "addLabel": "Label hinzufügen",
       "save": "Speichern",
       "files": "{count, plural, one {Datei} other {# Dateien}}",
-      "parts": "Teile von {name}",
-      "part": "Teil {number, number}: {from} · {state} · {transferred}",
-      "partTo": "Teil {number, number}: {from} bis {to} · {state} · {transferred}",
-      "pause": "Pausieren",
-      "retry": "Erneut versuchen",
-      "retryNow": "Jetzt erneut versuchen",
-      "resume": "Fortsetzen",
+      "parts": "Teile",
+      "partFrom": "Ab {from}",
+      "partRange": "{from} bis {to}",
       "remove": "Entfernen",
       "overview": "Übersicht",
       "sections": "Abschnitte",
       "byRules": "Durch Regeln festgelegt",
       "viewStale": "Nicht aktuell: {reason}",
       "resolver": "Resolver",
-      "retryWith": "Mit {resolver} erneut versuchen"
+      "retryWith": "Mit {resolver} erneut versuchen",
+      "close": "Details schließen"
     },
     "uploadLink": {
       "empty": "Geben Sie einen Link ein.",
@@ -229,8 +240,7 @@
       "newest": "Neueste zuerst",
       "oldest": "Älteste zuerst",
       "name": "Name",
-      "size": "Größe",
-      "progress": "Fortschritt"
+      "size": "Größe"
     },
     "adding": {
       "title": "Neue Übertragung",
@@ -296,31 +306,6 @@
       "resolverOwnLinks": "Er nimmt nur die Links, die er kennt; die anderen werden nicht hinzugefügt, mit Begründung.",
       "torrentFile": "Torrent-Datei …"
     },
-    "toolbar": {
-      "selectedTransfers": "Ausgewählte Übertragungen",
-      "transfers": "Übertragungen",
-      "selectNone": "Keine auswählen",
-      "selectAll": "Alle auswählen",
-      "search": "Nach Name filtern",
-      "sort": "Sortieren",
-      "comfortable": "Bequem",
-      "compact": "Kompakt",
-      "selected": "{count, number} ausgewählt",
-      "pause": "Pausieren",
-      "retry": "Erneut versuchen",
-      "resume": "Fortsetzen",
-      "remove": "Entfernen",
-      "clear": "Auswahl aufheben"
-    },
-    "list": {
-      "label": "Übertragungen",
-      "loading": "Übertragungen werden geladen",
-      "number": "Nr.",
-      "transfer": "Übertragung",
-      "done": "Fortschritt",
-      "shown": "{shown, number} von {of, number} angezeigt",
-      "defaultLocation": "Standardspeicherort: {location}"
-    },
     "remove": {
       "one": "{name} entfernen?",
       "many": "{count, number} Übertragungen entfernen?",
@@ -331,9 +316,8 @@
       "removeAndDelete": "Entfernen und löschen"
     },
     "addBar": {
-      "label": "Link zum Herunterladen einfügen",
-      "placeholder": "Links zum Herunterladen einfügen oder ablegen",
-      "add": "Hinzufügen"
+      "label": "Links einfügen",
+      "placeholder": "Links einfügen oder ablegen"
     },
     "toast": {
       "failed": "{count, plural, one {{name} fehlgeschlagen} other {# Übertragungen fehlgeschlagen}}",

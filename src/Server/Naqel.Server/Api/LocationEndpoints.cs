@@ -39,7 +39,7 @@ internal static class LocationEndpoints
 
         locations.MapGet("/{name}/space", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             naqel.Locations.GetSpaceAsync(name, cancellationToken))
-            .WithName("GetLocationSpace").WithSummary("How much room a location has, as its storage says it; nothing where it can't say.");
+            .WithName("GetLocationSpace").WithSummary("How much room a location has, as its storage said it within the last five minutes; nothing where it can't say.");
 
         locations.MapDelete("/{name}", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Locations.RemoveAsync(name, cancellationToken)))

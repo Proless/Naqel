@@ -28,8 +28,18 @@ describe('what can be done with transfers', () => {
     expect(arrange(jobs, '', 'oldest').map((j) => j.id)).toEqual(['1', '2', '3'])
     expect(arrange(jobs, '', 'name').map((j) => j.id)).toEqual(['2', '3', '1'])
     expect(arrange(jobs, '', 'size').map((j) => j.id)).toEqual(['2', '1', '3'])
-    expect(arrange(jobs, '', 'progress').map((j) => j.id)).toEqual(['1', '2', '3'])
     expect(arrange(jobs, ' B-', 'oldest').map((j) => j.id)).toEqual(['1', '3'])
     expect(jobs.map((j) => j.id)).toEqual(['1', '2', '3'])
+  })
+
+  it('takes one that completed as new by when it did, and another by when it was added', () => {
+    const jobs = [
+      { ...job('old', 'a.zip', 1, 1), added: '2026-01-01T00:00:00+00:00', completed: '2026-01-05T00:00:00+00:00' },
+      { ...job('new', 'b.zip', 1, 1), added: '2026-01-03T00:00:00+00:00', completed: '2026-01-04T00:00:00+00:00' },
+      { ...job('waiting', 'c.zip', 0, 1), added: '2026-01-02T00:00:00+00:00', completed: null },
+    ]
+
+    expect(arrange(jobs, '', 'newest').map((j) => j.id)).toEqual(['old', 'new', 'waiting'])
+    expect(arrange(jobs, '', 'oldest').map((j) => j.id)).toEqual(['waiting', 'new', 'old'])
   })
 })

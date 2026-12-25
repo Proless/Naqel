@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
@@ -11,7 +11,7 @@ import LocationDialog from '../components/locations/LocationDialog.vue'
 import { copyText } from '../lib/clipboard'
 import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
-import { describeSettings, iconOf, spaceText, type LocationInfo, type LocationSpace } from '../lib/locations'
+import { describeSettings, iconOf, spaceText, type LocationInfo } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
@@ -35,21 +35,6 @@ async function load(): Promise<void> {
   }
 }
 onMounted(load)
-
-// How much room each available location has, asked again whenever they're listed; nothing shows where asking fails
-const spaces = ref<Record<string, LocationSpace>>({})
-watch(
-  () => locations.all,
-  (all) => {
-    for (const location of all.filter((each) => each.available)) {
-      locations
-        .space(location.name)
-        .then((space) => (spaces.value = { ...spaces.value, [location.name]: space }))
-        .catch(() => undefined)
-    }
-  },
-  { immediate: true },
-)
 
 const subtitle = computed(() =>
   locations.loaded && locations.all.length > 0 ? t('locations.count', { count: locations.all.length }) : undefined,
@@ -137,7 +122,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           {{ kindTitle(location.kind) === setting.title ? setting.title : t('locations.setting', { kind: kindTitle(location.kind), setting: setting.title }) }}:
           <span>{{ setting.value }}</span>
         </span>
-        <span v-if="location.available && spaceText(spaces[location.name])" data-testid="location-space">{{ spaceText(spaces[location.name]) }}</span>
+        <span v-if="location.available && spaceText(locations.spaces[location.name])" data-testid="location-space">{{ spaceText(locations.spaces[location.name]) }}</span>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
         <template #actions>
           <AppButton v-if="location.available" kind="secondary" icon="i-lucide-folder-open" :to="{ name: 'location-files', params: { name: location.name } }" :aria-label="t('files.openOne', { name: location.name })">{{ t('files.open') }}</AppButton>

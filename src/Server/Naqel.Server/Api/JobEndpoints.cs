@@ -16,6 +16,9 @@ internal static class JobEndpoints
         jobs.MapGet("/", (INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.ListAsync(cancellationToken))
             .WithName("ListJobs").WithSummary("Every job, in the order they were added.");
 
+        jobs.MapGet("/speed", (INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.GetSpeedHistoryAsync(cancellationToken))
+            .WithName("GetSpeedHistory").WithSummary("How fast all jobs together went over the last five minutes, the oldest first.");
+
         jobs.MapGet("/{jobId}", (string jobId, INaqel naqel, CancellationToken cancellationToken) => naqel.Jobs.GetAsync(jobId, cancellationToken))
             .WithName("GetJob").WithSummary("One job.");
 

@@ -80,6 +80,30 @@
         }
       }
     },
+    "/api/v1/jobs/speed": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "How fast all jobs together went over the last five minutes, the oldest first.",
+        "operationId": "GetSpeedHistory",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpeedSample"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{jobId}": {
       "get": {
         "tags": [
@@ -641,7 +665,7 @@
         "tags": [
           "Locations"
         ],
-        "summary": "How much room a location has, as its storage says it; nothing where it can't say.",
+        "summary": "How much room a location has, as its storage said it within the last five minutes; nothing where it can't say.",
         "operationId": "GetLocationSpace",
         "parameters": [
           {
@@ -4224,6 +4248,26 @@
           }
         },
         "description": "Signing in with the server's password."
+      },
+      "SpeedSample": {
+        "required": [
+          "time",
+          "bytesPerSecond"
+        ],
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "description": "When it was",
+            "format": "date-time"
+          },
+          "bytesPerSecond": {
+            "type": "number",
+            "description": "The speeds of the jobs that were transferring, together",
+            "format": "double"
+          }
+        },
+        "description": "How fast all jobs together went at a time."
       },
       "StorageKindInfo": {
         "required": [

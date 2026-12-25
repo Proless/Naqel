@@ -1,8 +1,8 @@
-import type { JobInfo, JobState, NaqelErrorCode } from '../api/client'
+import type { JobInfo, NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
-import { isDone, isRunning, percent } from './format'
+import { isRunning, percent } from './format'
 
 /** What a transfer does when a file is there already. */
 export type WriteMode = components['schemas']['WriteMode']
@@ -32,18 +32,13 @@ export type NewTransfer = { reference: string; destination?: string; folder?: st
 /** Nothing for a transfer that was added; otherwise why it wasn't, and the error's code, such as UnsupportedLink when no plugin handles it. */
 export type Added = { error?: string; code?: NaqelErrorCode }
 
-/** Which transfers a list shows, by where they stand. */
-export type JobFilter = 'all' | 'active' | 'completed' | 'failed'
-
-export const jobFilters: readonly JobFilter[] = ['all', 'active', 'completed', 'failed']
-
 /**
- * Which way a transfer goes: a download brings what a link names to this side, an upload sends to a link, and a copy
+ * What a transfer does: a download brings what a link names to this side, an upload sends to a link, and a copy
  * moves between this side's own places, its storage locations and, on the desktop, the computer's files.
  */
-export type Direction = 'download' | 'upload' | 'copy'
+export type TransferType = 'download' | 'upload' | 'copy'
 
-export const directions: readonly Direction[] = ['download', 'upload', 'copy']
+export const transferTypes: readonly TransferType[] = ['download', 'upload', 'copy']
 
 // What's on this side: a storage location, or a file of the computer Naqel runs on
 const own = new Set(['location:', 'file:'])
@@ -56,18 +51,53 @@ function schemeOf(link: string): string {
   }
 }
 
-/** How a way is shown: in words, and as an icon. */
-export const ways: Record<Direction, { readonly label: string; icon: string }> = {
-  download: { get label() { return t('directions.download') }, icon: 'i-lucide-arrow-down' },
-  upload: { get label() { return t('directions.upload') }, icon: 'i-lucide-arrow-up' },
-  copy: { get label() { return t('directions.copy') }, icon: 'i-lucide-copy' },
+/** How a type is shown: in words, and as an icon. */
+export const typeLooks: Record<TransferType, { readonly label: string; icon: string }> = {
+  download: { get label() { return t('types.download') }, icon: 'i-lucide-arrow-down' },
+  upload: { get label() { return t('types.upload') }, icon: 'i-lucide-arrow-up' },
+  copy: { get label() { return t('types.copy') }, icon: 'i-lucide-copy' },
 }
 
-export function direction(job: Pick<JobInfo, 'reference' | 'destination' | 'resolver'>): Direction {
+export function typeOf(job: Pick<JobInfo, 'reference' | 'destination' | 'resolver'>): TransferType {
   if (!own.has(schemeOf(job.destination))) return 'upload'
   // Another resolver than Naqel's own, such as BitTorrent, gets the content elsewhere, even for a torrent file in a location
   if (!own.has(schemeOf(job.reference)) || job.resolver !== 'naqel') return 'download'
   return 'copy'
+}
+
+/** The name a file from the user's own device has in place of a location's, which none can have. */
+const fromDevice = 'from-your-device'
+
+/**
+ * Where a link leads, in a few words: a site's address, a location with the folder in it, such as nas / Backups, or a
+ * folder of the computer Naqel runs on; empty for one that names no place, such as a magnet link. A file's is its folder.
+ */
+export function placeText(link: string): string {
+  let url: URL
+  try {
+    url = new URL(link)
+  } catch {
+    return ''
+  }
+  if (url.hostname === fromDevice) return ''
+  if (!own.has(url.protocol)) return url.host
+  const folder = decoded(url.pathname.slice(0, url.pathname.lastIndexOf('/')))
+  // A Windows path has its drive after the slash
+  if (url.protocol === 'file:') return folder.replace(/^\/(?=[a-z]:)/i, '') || '/'
+  return folder ? `${url.hostname} / ${folder.slice(1)}` : url.hostname
+}
+
+function decoded(path: string): string {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
+/** The site a transfer is with: where an upload goes, or where the others come from, a location by its name alone. */
+export function siteOf(job: Pick<JobInfo, 'reference' | 'destination' | 'resolver'>): string {
+  return placeText(typeOf(job) === 'upload' ? job.destination : job.reference).split(' / ')[0]!
 }
 
 /** The storage locations a transfer reads from or saves to, by name. */
@@ -84,45 +114,14 @@ export function locationsOf(job: Pick<JobInfo, 'reference' | 'destination'>): st
   return [...names]
 }
 
-/** What the list of transfers shows: those in a state, going a way, and touching a location, each when it's set. */
+/** Which transfers a list shows: those of a type, and those touching a location, each when it's set. */
 export interface TransferFilter {
-  state: JobFilter
-  direction: Direction | null
+  type: TransferType | null
   location: string | null
 }
 
-/** Whether a transfer goes the way and touches the location a filter asks for, whatever its state. */
-export function goes(filter: Omit<TransferFilter, 'state'>, job: JobInfo): boolean {
-  return (filter.direction === null || direction(job) === filter.direction) && (filter.location === null || locationsOf(job).includes(filter.location))
-}
-
-export function shows(filter: TransferFilter, job: JobInfo): boolean {
-  return matches(filter.state, job.state) && goes(filter, job)
-}
-
-export function matches(filter: JobFilter, state: JobState): boolean {
-  switch (filter) {
-    case 'active':
-      return !isDone(state) && state !== 'Failed'
-    case 'completed':
-      return isDone(state)
-    case 'failed':
-      return state === 'Failed'
-    default:
-      return true
-  }
-}
-
-export function counts(jobs: Iterable<JobInfo>): Record<JobFilter, number> {
-  const result: Record<JobFilter, number> = { all: 0, active: 0, completed: 0, failed: 0 }
-  for (const job of jobs) {
-    for (const filter of jobFilters) {
-      if (matches(filter, job.state)) {
-        result[filter]++
-      }
-    }
-  }
-  return result
+export function matches(filter: TransferFilter, job: JobInfo): boolean {
+  return (filter.type === null || typeOf(job) === filter.type) && (filter.location === null || locationsOf(job).includes(filter.location))
 }
 
 /** What's moving now, for the header and the page's title: how many, how fast, and how far, where that's known. */
@@ -156,11 +155,11 @@ export function activity(jobs: Iterable<JobInfo>): Activity {
   return { running, transferring, bytesPerSecond, percent: percent(transferred, total > 0 ? total : null) }
 }
 
-/** The size of a list's jobs together, of those whose size is known. */
-export function totalSize(jobs: Iterable<JobInfo>): number {
+/** What some transfers still have to move together, of those whose size is known. */
+export function remainingSize(jobs: Iterable<JobInfo>): number {
   let size = 0
-  for (const job of jobs) {
-    size += job.progress.total ?? job.progress.transferred
+  for (const { progress } of jobs) {
+    if (progress.total !== null) size += Math.max(0, progress.total - progress.transferred)
   }
   return size
 }

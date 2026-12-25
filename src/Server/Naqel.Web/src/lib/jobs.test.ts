@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo, JobSnapshot, JobState } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import { activity, apply, counts, direction, locationsOf, matches, needsSignIn, shows, totalSize, writeModes } from './jobs'
+import { activity, apply, locationsOf, matches, needsSignIn, placeText, remainingSize, siteOf, typeOf, writeModes } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
   ({ state: 'Transferring', transferred, total, rate, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
@@ -17,13 +17,6 @@ const changed = (kind: 'Added' | 'StateChanged' | 'Completed' | 'Failed' | 'Remo
 })
 
 describe('the jobs the UI shows', () => {
-  it('counts them as the side bar does', () => {
-    const jobs = [job('a', 'Transferring'), job('b', 'Completed'), job('c', 'Failed'), job('d', 'Seeding'), job('e', 'Paused')]
-
-    expect(counts(jobs)).toEqual({ all: 5, active: 2, completed: 2, failed: 1 })
-    expect(jobs.filter((j) => matches('active', j.state)).map((j) => j.id)).toEqual(['a', 'e'])
-  })
-
   it('says which failed for want of an account', () => {
     const failed = (kind: string, state: JobState = 'Failed') => ({ ...job('a', state), error: { kind, message: 'Why', isTransient: false } }) as unknown as JobInfo
 
@@ -41,7 +34,7 @@ describe('the jobs the UI shows', () => {
 
     expect(activity(jobs)).toEqual({ running: 3, transferring: true, bytesPerSecond: 5_000, percent: 40 })
     expect(activity([job('x', 'Paused')])).toEqual({ running: 0, transferring: false, bytesPerSecond: 0, percent: null })
-    expect(totalSize(jobs)).toBe(220)
+    expect(remainingSize(jobs)).toBe(80 + 40 + 5)
   })
 
   it('follows the events: added, changed and removed jobs, and progress', () => {
@@ -61,20 +54,20 @@ describe('the jobs the UI shows', () => {
   })
 })
 
-describe('the way a transfer goes', () => {
+describe('what type a transfer is, and where from and to', () => {
   const going = (reference: string, destination: string, resolver = 'naqel') => ({ reference, destination, resolver })
 
   it('is a download from a link, an upload to one, and a copy between this side\'s own places', () => {
-    expect(direction(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')
-    expect(direction(going('magnet:?xt=urn:btih:abc', 'file:///home/me/Downloads/'))).toBe('download')
-    expect(direction(going('location://media/a.mkv', 'https://dav.example.test/films/'))).toBe('upload')
-    expect(direction(going('file:///home/me/a.pdf', 'sftp://nas/backup/'))).toBe('upload')
-    expect(direction(going('location://media/a.mkv', 'location://backup/'))).toBe('copy')
-    expect(direction(going('file:///home/me/a.pdf', 'location://nas/'))).toBe('copy')
+    expect(typeOf(going('https://example.test/a.iso', 'location://downloads/'))).toBe('download')
+    expect(typeOf(going('magnet:?xt=urn:btih:abc', 'file:///home/me/Downloads/'))).toBe('download')
+    expect(typeOf(going('location://media/a.mkv', 'https://dav.example.test/films/'))).toBe('upload')
+    expect(typeOf(going('file:///home/me/a.pdf', 'sftp://nas/backup/'))).toBe('upload')
+    expect(typeOf(going('location://media/a.mkv', 'location://backup/'))).toBe('copy')
+    expect(typeOf(going('file:///home/me/a.pdf', 'location://nas/'))).toBe('copy')
     // Another engine gets the content from its network, even from a torrent file in a location
-    expect(direction(going('location://downloads/film.torrent', 'location://downloads/', 'bittorrent'))).toBe('download')
+    expect(typeOf(going('location://downloads/film.torrent', 'location://downloads/', 'bittorrent'))).toBe('download')
     // From one server to another, it leaves this side: an upload
-    expect(direction(going('https://a.example.test/x', 'https://b.example.test/y/'))).toBe('upload')
+    expect(typeOf(going('https://a.example.test/x', 'https://b.example.test/y/'))).toBe('upload')
   })
 
   it('touches the locations it reads from or saves to', () => {
@@ -84,15 +77,37 @@ describe('the way a transfer goes', () => {
     expect(locationsOf(going('not a link', 'location://downloads/'))).toEqual(['downloads'])
   })
 
-  it('decides what the list shows, with its state, way and location together', () => {
+  it('names a place in a few words: a site, a location with the folder in it, or a folder of the computer', () => {
+    expect(placeText('https://releases.ubuntu.com/24.04/ubuntu.iso')).toBe('releases.ubuntu.com')
+    expect(placeText('https://dav.example.test:8443/films/')).toBe('dav.example.test:8443')
+    expect(placeText('location://nas/')).toBe('nas')
+    expect(placeText('location://nas/a.bin')).toBe('nas')
+    expect(placeText('location://nas/Backups/2026/')).toBe('nas / Backups/2026')
+    expect(placeText('location://nas/My%20files/a.bin')).toBe('nas / My files')
+    expect(placeText('file:///home/me/Downloads/')).toBe('/home/me/Downloads')
+    expect(placeText('file:///C:/Users/me/a.pdf')).toBe('C:/Users/me')
+    // None of these names a place
+    expect(placeText('magnet:?xt=urn:btih:abc')).toBe('')
+    expect(placeText('location://from-your-device/1/film.torrent')).toBe('')
+    expect(placeText('not a link')).toBe('')
+  })
+
+  it("is with the site it comes from, an upload with the one it goes to, a location's folder left out", () => {
+    expect(siteOf(going('https://files.example.test/a.zip', 'location://downloads/'))).toBe('files.example.test')
+    expect(siteOf(going('location://nas/a.zip', 'https://dav.example.test/films/'))).toBe('dav.example.test')
+    expect(siteOf(going('location://nas/Backups/a.zip', 'location://offsite/'))).toBe('nas')
+  })
+
+  it('decides what the list shows, with its type and location together', () => {
     const copy = { ...job('c', 'Completed'), reference: 'location://media/a', destination: 'location://backup/' }
     const download = job('d', 'Transferring')
-    const all = { state: 'all' as const, direction: null, location: null }
+    const all = { type: null, location: null }
+    const shown = (filter: Parameters<typeof matches>[0]) => [copy, download].filter((each) => matches(filter, each)).map((each) => each.id)
 
-    expect([copy, download].filter((each) => shows(all, each)).map((each) => each.id)).toEqual(['c', 'd'])
-    expect([copy, download].filter((each) => shows({ ...all, direction: 'copy' }, each)).map((each) => each.id)).toEqual(['c'])
-    expect([copy, download].filter((each) => shows({ ...all, location: 'downloads' }, each)).map((each) => each.id)).toEqual(['d'])
-    expect([copy, download].filter((each) => shows({ ...all, state: 'active', location: 'media' }, each))).toEqual([])
+    expect(shown(all)).toEqual(['c', 'd'])
+    expect(shown({ ...all, type: 'copy' })).toEqual(['c'])
+    expect(shown({ ...all, location: 'downloads' })).toEqual(['d'])
+    expect(shown({ type: 'download', location: 'media' })).toEqual([])
   })
 })
 

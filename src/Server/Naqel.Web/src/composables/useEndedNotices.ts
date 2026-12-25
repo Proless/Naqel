@@ -61,7 +61,7 @@ export function useEndedNotices(): void {
           color: ending === 'failed' ? 'error' : 'success',
           icon: ending === 'failed' ? 'i-lucide-circle-x' : 'i-lucide-circle-check',
           progress: ending === 'completed',
-          actions: [{ label: t('transfers.toast.show'), variant: 'link', onClick: () => void router.push(`/transfers?state=${ending}`) }],
+          actions: [{ label: t('transfers.toast.show'), variant: 'link', onClick: () => void router.push(`/transfers?group=${ending === 'failed' ? 'attention' : 'completed'}`) }],
           'onUpdate:open': (open: boolean) => {
             if (open || shown?.id !== id) return
             shown = null

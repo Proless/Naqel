@@ -202,6 +202,7 @@ test("a running torrent's details show its peers, trackers and itself as its eng
     // A peer more from the second time on, as one connected meanwhile
     return route.fulfill({ json: { view: torrentView(asked.length === 1 ? [seed] : [seed, leech]) } })
   })
+  await page.setViewportSize({ width: 1920, height: 1000 })
   await page.goto('/transfers')
   await page.locator('[data-job="t1"]').getByRole('button', { name: 'film.mkv', exact: true }).click()
   const details = page.getByTestId('details')
@@ -237,7 +238,7 @@ test("a running torrent's details show its peers, trackers and itself as its eng
   await expect(details.locator('[data-group="torrent"]')).toContainText('Piece size')
   await expect(details.locator('[data-group="torrent"]')).toContainText('28.5%')
 
-  // On a phone, a peer below another, each value with its column's title
+  // On a phone, or beside the list of a smaller window, a peer below another, each value with its column's title
   await page.setViewportSize({ width: 375, height: 812 })
   await tabs.getByRole('tab', { name: 'Peers' }).click()
   await expect(peers.getByRole('columnheader').first()).toBeHidden()

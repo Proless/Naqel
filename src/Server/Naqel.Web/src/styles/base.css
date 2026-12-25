@@ -66,6 +66,7 @@ body {
   *::after {
     animation-duration: var(--duration-instant) !important;
     animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: var(--duration-instant) !important;
   }
 }
