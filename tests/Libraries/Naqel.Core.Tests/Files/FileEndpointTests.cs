@@ -196,6 +196,34 @@ public sealed class FileEndpointTests : IDisposable
         Assert.Equal(existing, File.ReadAllBytes(_temp.File("memory.bin")));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Two_files_of_one_name_written_at_the_same_time_are_both_kept_whole(bool firstFails)
+    {
+        var target = FileTarget.InDirectory(_temp.Path, conflict: FileConflict.KeepBoth);
+        var (one, two) = (Content(9_000), Content(7_000).Reverse().ToArray());
+        await using var first = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Name = "same.bin", Length = one.Length }), Token);
+        await first.WritePartAsync(new ByteRange(0, 4_000), new MemoryStream(one, 0, 4_000), Token);
+        await using var second = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Name = "same.bin", Length = two.Length }), Token);
+        await second.WritePartAsync(new ByteRange(0, two.Length), new MemoryStream(two), Token);
+
+        if (firstFails)
+        {
+            await first.AbortAsync(Token);
+        }
+        else
+        {
+            await first.WritePartAsync(new ByteRange(4_000, 5_000), new MemoryStream(one, 4_000, 5_000), Token);
+            await first.CompleteAsync(Token);
+            Assert.Equal(one, File.ReadAllBytes(first.Location!));
+        }
+        await second.CompleteAsync(Token);
+
+        Assert.Equal(two, File.ReadAllBytes(second.Location!));
+        Assert.Equal(firstFails ? 1 : 2, Directory.GetFiles(_temp.Path).Length);
+    }
+
     [Fact]
     public async Task Discarding_after_a_failure_deletes_the_partial_file()
     {

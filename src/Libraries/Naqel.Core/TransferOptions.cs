@@ -135,7 +135,8 @@ public sealed record TransferOptions
     } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Discard what was written when the transfer fails or is canceled, even when the target could resume it.
+    /// Discard what was written when the transfer fails or is canceled, even when it could be continued. What can't be,
+    /// as there's no checkpoint to continue it from, is always discarded.
     /// </summary>
     public bool DiscardPartialOnFailure { get; init; }
 

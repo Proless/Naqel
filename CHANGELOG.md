@@ -57,6 +57,8 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 
 ### Naqel.Core
 
+- A transfer that fails or is cancelled without a checkpoint to continue it from, as its source has no version or ranges, discards what it wrote, where it left a partial file nothing would find again. So does one that starts over, as its content changed, with what the checkpoint in its store was for.
+- `FileTarget` with `FileConflict.KeepBoth` keeps two files of one name apart also when both are written at the same time, the second under the next free name, where they wrote into one partial file before.
 - `FileStorage` makes empty folders (`IStorageFolders`).
 - `RetryPolicy.MaxRequestedDelay`: the longest delay the other side may ask for before a transfer fails at once instead of waiting, for a caller that waits by itself, such as a queue. None by default, as before.
 - `FileStorage` says how much room is free on the disk its folder is on, or would be on once it's made (`IStorageSpace`).

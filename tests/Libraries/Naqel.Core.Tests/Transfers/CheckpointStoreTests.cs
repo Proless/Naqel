@@ -160,6 +160,23 @@ public sealed class CheckpointStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Starting_over_leaves_nothing_of_what_the_stored_checkpoint_was_for()
+    {
+        var store = FileCheckpointStore.For(_temp.File("out.bin"));
+        await CancelWhenStalledAsync(FileTarget.InDirectory(_temp.Path, conflict: FileConflict.KeepBoth), store);
+        Assert.Contains("memory.bin" + FileTarget.PartialExtension, Directory.GetFiles(_temp.Path).Select(Path.GetFileName));
+        var changed = new MemorySource(_content) { Version = "v2" };
+
+        var result = await new TransferClient(Options).From(changed).To(FileTarget.InDirectory(_temp.Path, conflict: FileConflict.KeepBoth))
+            .WithCheckpointStore(store).RunAsync(cancellationToken: Token);
+
+        Assert.Equal(0, result.Resumed);
+        // Under its own name, as what was there of the earlier content is gone
+        Assert.Equal(["memory.bin"], Directory.GetFiles(_temp.Path).Select(Path.GetFileName));
+        Assert.Equal(_content, File.ReadAllBytes(_temp.File("memory.bin")));
+    }
+
+    [Fact]
     public async Task An_explicit_checkpoint_wins_over_the_stored_one()
     {
         var target = new MemoryTarget();

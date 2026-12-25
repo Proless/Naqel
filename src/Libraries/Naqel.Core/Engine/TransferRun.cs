@@ -24,6 +24,7 @@ internal sealed class TransferRun
     private readonly RunState _state;
     private readonly PartRunner _runner;
     private TransferCheckpoint? _resumeFrom;
+    private bool _resumesStored;
     private ITargetSession? _session;
     private string? _location;
     private IReadOnlyDictionary<string, string> _metadata = ReadOnlyDictionary<string, string>.Empty;
@@ -96,7 +97,11 @@ internal sealed class TransferRun
             {
                 // An explicit checkpoint wins over a stored one; a store that can't load means starting over
                 keeper = new CheckpointKeeper(_store, _options.CheckpointInterval, _options.ResponseTimeout, GetCheckpoint);
-                _resumeFrom ??= await keeper.LoadAsync(cancellationToken).ConfigureAwait(false);
+                if (_resumeFrom == null)
+                {
+                    _resumeFrom = await keeper.LoadAsync(cancellationToken).ConfigureAwait(false);
+                    _resumesStored = _resumeFrom != null;
+                }
                 keeper.Start();
             }
 
@@ -381,6 +386,10 @@ internal sealed class TransferRun
     {
         if (!_state.CanContinue(checkpoint, info))
         {
+            if (_resumesStored)
+            {
+                await DiscardAsync(checkpoint, info, token).ConfigureAwait(false);
+            }
             return null;
         }
 
@@ -394,6 +403,30 @@ internal sealed class TransferRun
             return null;
         }
         return _state.ContinueFrom(checkpoint);
+    }
+
+    /// <summary>
+    /// Discards what the target kept for a stored checkpoint that can't be continued: this run's takes its place in the
+    /// store, so nothing would find it again. A checkpoint the caller passed is still the caller's.
+    /// </summary>
+    private async Task DiscardAsync(TransferCheckpoint checkpoint, SourceInfo info, CancellationToken token)
+    {
+        if (!_capabilities.Resumable || checkpoint.ResumeToken == null)
+        {
+            return;
+        }
+        ITargetSession session;
+        try
+        {
+            session = await _runner.WithResponseTimeoutAsync(TransferSide.Target, t => _target.OpenAsync(new TargetOpenRequest(info, checkpoint.ResumeToken, _options.BufferSize), t), token).ConfigureAwait(false);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // It's gone already, or it stays: starting over doesn't need it
+            return;
+        }
+        await AbortQuietlyAsync(session).ConfigureAwait(false);
+        await DisposeQuietlyAsync(session).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -476,6 +509,10 @@ internal sealed class TransferRun
         }
     }
 
+    /// <summary>
+    /// Releases the session. What an unfinished transfer wrote stays only when there's a checkpoint to continue it from:
+    /// without one, nothing would ever find it again.
+    /// </summary>
     private async Task CloseSessionAsync()
     {
         var session = _session;
@@ -487,7 +524,7 @@ internal sealed class TransferRun
 
         try
         {
-            if (!_state.Completed && (!_capabilities.Resumable || _options.DiscardPartialOnFailure))
+            if (!_state.Completed && (_options.DiscardPartialOnFailure || GetCheckpoint() == null))
             {
                 _state.Discarded = true;
                 await AbortQuietlyAsync(session).ConfigureAwait(false);
