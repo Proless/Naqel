@@ -56,6 +56,34 @@ test('New adds links to a location, and keeps those it could not add with why', 
   await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
 })
 
+test('New keeps where to save that was chosen while it was still loading', async ({ page }) => {
+  await page.goto('/transfers')
+  await expect(page.getByText('No transfers yet')).toBeVisible()
+  // The locations are listed anew as it opens, on a slow line
+  let letGo = () => {}
+  const going = new Promise<void>((resolve) => (letGo = resolve))
+  await page.route('**/api/v1/locations', async (route) => {
+    await going
+    await route.continue()
+  })
+  await page.getByRole('button', { name: /^New\b/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  const saveTo = dialog.getByRole('combobox', { name: 'Save to' })
+  await saveTo.click()
+  await page.getByRole('option', { name: /e2e-out/ }).click()
+  await expect(saveTo).toContainText('e2e-out')
+  await dialog.getByTestId('write-mode').click()
+  await page.getByRole('option', { name: 'Replace' }).click()
+
+  const answered = page.waitForResponse('**/api/v1/locations')
+  letGo()
+  await (await answered).finished()
+  await settled(page)
+
+  await expect(saveTo).toContainText('e2e-out')
+  await expect(dialog.getByTestId('write-mode')).toContainText('Replace')
+})
+
 test('New adds many links in one step, and closed before that, in any way, adds none', async ({ page, request }) => {
   const links = Array.from({ length: 60 }, (_, n) => `http://127.0.0.1:9/file-${n}.iso`)
   const added = async () => ((await (await request.get('/api/v1/jobs')).json()) as { reference: string }[]).map((job) => job.reference)
