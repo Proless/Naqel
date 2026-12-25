@@ -9,7 +9,7 @@ const TYPING_MS = 200
  * The resolvers each link in New can go to, found as the links are typed, all of them at once, and anew when the resolvers
  * change, as when a plugin was installed or an account's order moved.
  */
-export function useLinkResolvers(links: Ref<string[]>, active: Ref<boolean>) {
+export function useLinkResolvers(links: Ref<string[]>) {
   const resolvers = useResolvers()
   const found = shallowReactive(new Map<string, LinkResolvers>())
   let typing: ReturnType<typeof setTimeout> | undefined
@@ -29,10 +29,10 @@ export function useLinkResolvers(links: Ref<string[]>, active: Ref<boolean>) {
   function later(ms: number): void {
     clearTimeout(typing)
     asking?.abort()
-    if (active.value) typing = setTimeout(() => void find(), ms)
+    typing = setTimeout(() => void find(), ms)
   }
 
-  watch([links, active], () => later(TYPING_MS), { immediate: true })
+  watch(links, () => later(TYPING_MS), { immediate: true })
   watch(
     () => resolvers.all,
     () => {

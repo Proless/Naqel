@@ -462,7 +462,7 @@ src/
     ui/               # BaseButton, BaseInput, BaseBadge, BaseProgress,
                       # BaseDialog, BaseMenu, BaseToast, BaseTooltip, EmptyState
     layout/           # AppHeader, AppSidebar, PageHeader, Toolbar
-    transfers/        # TransferList, TransferRow, TransferDetails, NewTransferDialog
+    transfers/        # TransferList, TransferRow, TransferDetails, NewTransferDialog, NewLinks, NewFiles
   composables/
     useTheme.ts
     useToasts.ts

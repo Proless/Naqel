@@ -1,4 +1,4 @@
-import type { JobInfo, JobState } from '../api/client'
+import type { JobInfo, JobState, NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
@@ -28,6 +28,9 @@ export type ResolverSettings = Record<string, Record<string, string>>
  * called until its files say, its own settings, and its resolver where it's another than the others'.
  */
 export type NewTransfer = { reference: string; destination?: string; folder?: string; title?: string; settings?: ResolverSettings; resolver?: string }
+
+/** Nothing for a transfer that was added; otherwise why it wasn't, and the error's code, such as UnsupportedLink when no plugin handles it. */
+export type Added = { error?: string; code?: NaqelErrorCode }
 
 /** Which transfers a list shows, by where they stand. */
 export type JobFilter = 'all' | 'active' | 'completed' | 'failed'
