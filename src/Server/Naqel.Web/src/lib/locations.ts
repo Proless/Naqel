@@ -2,7 +2,7 @@ import type { Complete } from '../api/client'
 import { t } from '../i18n'
 import type { components } from '../api/schema'
 import { translateSetting } from '../i18n/plugins'
-import { bytes } from './format'
+import { bytes, clampPercent } from './format'
 
 export type LocationInfo = Complete<components['schemas']['LocationInfo']>
 export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
@@ -22,6 +22,12 @@ export function spaceText(space: LocationSpace | undefined): string | null {
   return space.total == null
     ? t('locations.space.free', { free: bytes(space.available) })
     : t('locations.space.freeOf', { free: bytes(space.available), total: bytes(space.total) })
+}
+
+/** How much of a location is taken, from 0 to 100; null where its storage can't say. */
+export function spaceTaken(space: LocationSpace | undefined): number | null {
+  if (space?.available == null || !space.total) return null
+  return clampPercent((1 - space.available / space.total) * 100)
 }
 
 /**

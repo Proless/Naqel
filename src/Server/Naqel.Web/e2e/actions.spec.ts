@@ -48,11 +48,11 @@ test('New adds links to a location, and keeps those it could not add with why', 
   const jobs = (await (await request.get('/api/v1/jobs')).json()) as { id: string; destination: string }[]
   expect(jobs).toHaveLength(1)
   expect(jobs[0]!.destination).toBe('location://e2e-out/')
-  await expect(row(page, jobs[0]!.id).getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(row(page, jobs[0]!.id)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
 
   // Pasting one link in the bar opens the dialog with it
-  await page.getByLabel('Paste a link to download').fill('location://e2e-in/hello.bin')
-  await page.getByLabel('Paste a link to download').press('Enter')
+  await page.getByLabel('Paste links').fill('location://e2e-in/hello.bin')
+  await page.getByLabel('Paste links').press('Enter')
   await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
 })
 
@@ -184,7 +184,11 @@ test('transfers that fail are one notice, which counts them and keeps off an ope
   await fail(15, 1)
   await expect(notice).toHaveText(['file-15.iso failed'], { timeout: 30_000 })
   await page.locator('li', { has: notice }).getByRole('button', { name: 'Show' }).click()
-  await expect(page).toHaveURL(/\/transfers\?state=failed$/)
+  await expect(page).toHaveURL(/\/transfers\?group=attention$/)
+  // They failed alike, so they're one row, which lists them
+  await expect(page.getByTestId('alike')).toContainText('16 transfers failed')
+  await page.getByTestId('alike').getByRole('button', { name: 'Show the transfers' }).click()
+  await expect(page.locator('[data-job]')).toHaveCount(16)
 })
 
 test('New saves into a folder of a location, typed, found or a new one, and offers it again', async ({ page, request }) => {
@@ -214,7 +218,7 @@ test('New saves into a folder of a location, typed, found or a new one, and offe
   await dialog.getByRole('button', { name: 'Add download' }).click()
   await expect(dialog).toHaveCount(0)
   expect(await destinations()).toEqual(['location://e2e-out/films/My%202026/'])
-  await expect(page.locator('[data-job]').getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-job]')).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
   const saved = (await (await request.get('/api/v1/locations/e2e-out/items?path=films%2FMy%202026')).json()) as { name: string }[]
   expect(saved.map((item) => item.name)).toContain('hello.bin')
 
@@ -268,7 +272,7 @@ test('New says what a transfer does with a file that is there, from the setting 
   const failing = jobs.find((job) => job.id !== firstId)!
   expect(failing.writeMode).toBe('Fail')
   const download = row(page, failing.id)
-  await expect(download.getByText('Failed', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId('group-attention').locator(download)).toBeVisible({ timeout: 15_000 })
   await download.getByRole('button', { name: 'hello.bin', exact: true }).click()
   await expect(page.getByTestId('details').getByTestId('write-mode')).toHaveText('Fail the transfer')
 })
@@ -277,22 +281,24 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   const id = await slowJob(request)
   await page.goto('/transfers')
   const download = row(page, id)
-  await expect(download.getByText('Transferring')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId('group-in-progress').locator(download)).toHaveAttribute('data-state', 'Transferring', { timeout: 15_000 })
+  await expect(download).toContainText('KB/s', { timeout: 15_000 })
 
   await download.getByRole('button', { name: 'Pause' }).click()
-  await expect(download.getByText('Paused', { exact: true })).toBeVisible()
-  await expect(download).toContainText('Paused at')
+  await expect(page.getByTestId('group-queue').locator(download)).toContainText('Paused at')
   await download.getByRole('button', { name: 'Resume' }).click()
-  await expect(download.getByText('Transferring')).toBeVisible()
+  await expect(page.getByTestId('group-in-progress').locator(download)).toHaveAttribute('data-state', 'Transferring')
 
-  // The details: its link, labels and limits, changed from here
+  // The details, beside the list: its link, labels and limits, changed from here, each saved once there's something to save
   await download.getByRole('button', { name: 'hello.bin', exact: true }).click()
   const details = page.getByTestId('details')
   await expect(details).toBeVisible()
   await expect(details).toContainText('location://e2e-in/hello.bin')
-  await expect(details).toContainText('location://e2e-out/')
+  await expect(details.getByRole('link', { name: 'e2e-out' })).toHaveAttribute('href', '/locations/e2e-out')
+  await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0)
+  await expect(details.getByRole('button', { name: 'Apply limits' })).toHaveCount(0)
   await details.getByLabel('Labels').fill('e2e-label')
-  await details.getByLabel('Labels').press('Enter')
+  // Without Enter, too, as leaving the field adds what's typed
   await details.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Labels saved', { exact: true })).toBeVisible()
   await details.getByRole('spinbutton').first().fill('100')
@@ -303,7 +309,8 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   const job = (await (await request.get(`/api/v1/jobs/${id}`)).json()) as { labels: string[]; limits: { maxBytesPerSecond: number } }
   expect(job.labels).toEqual(['e2e-label'])
   expect(job.limits.maxBytesPerSecond).toBe(100_000)
-  await page.keyboard.press('Escape')
+  await details.getByRole('button', { name: 'Close details' }).click()
+  await expect(details).toHaveCount(0)
 
   // Removing with its files asks first
   await download.getByRole('button', { name: 'More for hello.bin' }).click()
@@ -315,7 +322,7 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
   expect((await request.get(`/api/v1/jobs/${id}`)).status()).toBe(404)
 })
 
-test('New sends files picked in a location to another, and the list shows them by way and location', async ({ page }) => {
+test('New sends files picked in a location to another, and the page shows them by type and location', async ({ page }) => {
   await page.goto('/transfers')
   await expect(page.getByText('No transfers yet')).toBeVisible()
   await page.getByTestId('new-transfer').click()
@@ -342,22 +349,24 @@ test('New sends files picked in a location to another, and the list shows them b
   await expect(page.getByText('Added a transfer', { exact: true })).toBeVisible()
   await expect(dialog).toHaveCount(0)
 
-  const copy = page.locator('[data-direction="copy"]')
-  await expect(copy.getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
+  const copy = page.locator('[data-type="copy"]')
+  await expect(copy).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
   await expect(copy.getByRole('img', { name: 'Copy' })).toBeVisible()
 
-  // Filtered by type, in segments, and location, in the address too
-  const types = page.getByTestId('direction')
-  await expect(types.getByRole('tab')).toHaveText(['All', 'Downloads', 'Uploads', 'Copies'])
-  await expect(types.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true')
-  await types.getByRole('tab', { name: 'Downloads' }).click()
+  // Filtered by type and location, in the address too
+  const type = page.getByTestId('type')
+  await expect(type).toContainText('All types')
+  await type.click()
+  await expect(page.getByRole('option')).toHaveText(['All types', 'Download', 'Upload', 'Copy'])
+  await page.getByRole('option', { name: 'Download' }).click()
   await expect(page.getByText('No matching transfers')).toBeVisible()
-  await types.getByRole('tab', { name: 'Copies' }).click()
+  await type.click()
+  await page.getByRole('option', { name: 'Copy' }).click()
   await expect(copy).toBeVisible()
   await page.getByTestId('location').click()
   await page.getByRole('option', { name: 'e2e-out' }).click()
   await expect(copy).toBeVisible()
-  await expect(page).toHaveURL(/direction=copy&location=e2e-out/)
+  await expect(page).toHaveURL(/type=copy&location=e2e-out/)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/transfers-filtered.png` })
   await page.getByTestId('location').click()
@@ -367,47 +376,59 @@ test('New sends files picked in a location to another, and the list shows them b
   await expect(copy).toBeVisible()
 })
 
-test('several downloads are selected, paused and removed together', async ({ page, request }) => {
+test('all in progress are paused together, and all completed go from the list', async ({ page, request }) => {
   const ids = [await slowJob(request), await slowJob(request)]
   await page.goto('/transfers')
-  for (const id of ids) await expect(row(page, id).getByText(/Transferring|Queued|Preparing/)).toBeVisible({ timeout: 15_000 })
+  const running = page.getByTestId('group-in-progress')
+  await expect(running.locator('[data-job]')).toHaveCount(2, { timeout: 15_000 })
+  await running.getByRole('button', { name: 'Pause all' }).click()
+  const queue = page.getByTestId('group-queue')
+  for (const id of ids) await expect(queue.locator(`[data-job="${id}"]`)).toHaveAttribute('data-state', 'Paused')
+  await expect(running).toHaveCount(0)
 
-  await page.getByRole('checkbox', { name: 'Select all' }).click()
-  await expect(page.getByText('2 selected')).toBeVisible()
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/selection.png` })
-  const toolbar = page.getByRole('toolbar', { name: 'Selected transfers' })
-  await toolbar.getByRole('button', { name: 'Pause', exact: true }).click()
-  for (const id of ids) await expect(row(page, id).getByText('Paused', { exact: true })).toBeVisible()
+  // Resumed together, without the limit they're soon over
+  for (const id of ids) await request.put(`/api/v1/jobs/${id}/limits`, { data: { maxBytesPerSecond: 0, maxConnections: null } })
+  await queue.getByRole('button', { name: 'Resume all' }).click()
+  const completed = page.getByTestId('group-completed')
+  await expect(completed.locator('[data-job]')).toHaveCount(2, { timeout: 15_000 })
 
-  await toolbar.getByRole('button', { name: 'Remove', exact: true }).click()
+  await completed.getByRole('button', { name: 'Remove all from list' }).click()
   await page.getByRole('dialog', { name: 'Remove 2 transfers?' }).getByRole('button', { name: 'Remove', exact: true }).click()
-  for (const id of ids) await expect(row(page, id)).toHaveCount(0)
+  await expect(page.getByText('No transfers yet')).toBeVisible()
 })
 
-test('the toolbar searches, sorts and changes the density', async ({ page, request }) => {
+test('the page searches and sorts, and changes the speed limit of all', async ({ page, request }) => {
   const first = await slowJob(request)
   const second = await slowJob(request)
-  await request.post(`/api/v1/jobs/${second}/pause`)
+  for (const id of [first, second]) await request.post(`/api/v1/jobs/${id}/pause`)
+  const third = await slowJob(request)
   await page.goto('/transfers')
-  await expect(page.locator('[data-job]')).toHaveCount(2)
+  const queue = page.getByTestId('group-queue').locator('[data-job]')
+  await expect(queue).toHaveCount(2)
 
-  // Newest first by default
-  await expect(page.locator('[data-job]').first()).toHaveAttribute('data-job', second)
+  // Newest first by default, and kept once chosen
+  await expect(queue.first()).toHaveAttribute('data-job', second)
   await page.getByRole('combobox', { name: 'Sort' }).click()
   await page.getByRole('option', { name: 'Oldest first' }).click()
-  await expect(page.locator('[data-job]').first()).toHaveAttribute('data-job', first)
+  await expect(queue.first()).toHaveAttribute('data-job', first)
+  await page.reload()
+  await expect(queue.first()).toHaveAttribute('data-job', first)
 
   await page.getByLabel('Filter by name').fill('nothing like it')
-  await expect(page.getByText('No matches')).toBeVisible()
+  await expect(page.getByText('No matching transfers')).toBeVisible()
   await page.getByLabel('Filter by name').fill('hello')
-  await expect(page.locator('[data-job]')).toHaveCount(2)
+  await expect(page.locator('[data-job]')).toHaveCount(3)
 
-  await page.getByRole('button', { name: 'Compact' }).click()
-  await expect(page.locator('[data-job]').first()).toHaveClass(/row--compact/)
-  await page.reload()
-  await expect(page.locator('[data-job]').first()).toHaveClass(/row--compact/)
-  await page.getByRole('button', { name: 'Comfortable' }).click()
+  // The limit of all of them together, at once
+  await expect(row(page, third)).toHaveAttribute('data-state', 'Transferring', { timeout: 15_000 })
+  await page.getByTestId('speed-limit').click()
+  await page.getByRole('menuitemcheckbox', { name: '5 MB/s', exact: true }).click()
+  await expect(page.getByTestId('speed-limit')).toContainText('5 MB/s')
+  const limit = async () => ((await (await request.get('/api/v1/settings')).json()) as { maxBytesPerSecond: number }).maxBytesPerSecond
+  expect(await limit()).toBe(5_000_000)
+  await page.getByTestId('speed-limit').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Unlimited' }).click()
+  await expect.poll(limit).toBe(0)
 })
 
 test("a plugin's prompts open, and are responded to or declined", async ({ page }) => {

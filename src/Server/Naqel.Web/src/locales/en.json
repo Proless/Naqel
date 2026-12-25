@@ -21,7 +21,6 @@
     "signIn": "Sign in"
   },
   "header": {
-    "running": "{count, plural, other {running}}",
     "connected": "Connected",
     "connecting": "Connecting…",
     "reconnecting": "Reconnecting…",
@@ -59,7 +58,7 @@
     "Completed": "Completed",
     "Failed": "Failed"
   },
-  "directions": {
+  "types": {
     "download": "Download",
     "upload": "Upload",
     "copy": "Copy"
@@ -87,25 +86,46 @@
     "failed": "Couldn't change the appearance"
   },
   "transfers": {
-    "new": "New",
-    "count": "{count, plural, one {# transfer} other {# transfers}} · {size} total",
-    "show": "Show",
-    "byState": "By state",
-    "direction": "Type",
-    "location": "Location",
-    "filters": {
-      "all": "All",
-      "active": "Active",
-      "completed": "Completed",
-      "failed": "Failed"
+    "new": "New transfer",
+    "loading": "Loading transfers",
+    "groups": {
+      "label": "Groups",
+      "overview": "Overview",
+      "attention": "Needs attention",
+      "in-progress": "In progress",
+      "queue": "Queue",
+      "completed": "Completed"
     },
-    "directions": {
-      "any": "All",
-      "download": "Downloads",
-      "upload": "Uploads",
-      "copy": "Copies"
+    "group": {
+      "showAll": "Show all {count, number}",
+      "pauseAll": "Pause all",
+      "resumeAll": "Resume all",
+      "removeAll": "Remove all from list",
+      "remaining": "{size} remaining"
     },
-    "everyLocation": "Every location",
+    "filter": {
+      "name": "Filter by name",
+      "type": "Type",
+      "allTypes": "All types",
+      "location": "Location",
+      "everyLocation": "Every location",
+      "sort": "Sort",
+      "filters": "Filters"
+    },
+    "speed": {
+      "graph": "Speed over the last 5 minutes",
+      "limit": "Speed limit",
+      "unlimited": "Unlimited",
+      "another": "Another limit…",
+      "failed": "Couldn't change the speed limit"
+    },
+    "alike": {
+      "failed": "{count, plural, one {# transfer} other {# transfers}} failed",
+      "retryAll": "Retry all",
+      "signInAll": "Sign in and retry all",
+      "show": "Show the transfers",
+      "hide": "Hide the transfers"
+    },
     "writeModes": {
       "KeepBoth": {
         "label": "Keep both",
@@ -121,22 +141,21 @@
       }
     },
     "empty": {
-      "all": {
+      "none": {
         "title": "No transfers yet",
-        "description": "Paste a link above, or use New."
+        "description": "Paste a link above, or choose New transfer."
       },
-      "active": {
-        "title": "No active transfers"
+      "attention": {
+        "title": "No transfers need attention"
+      },
+      "in-progress": {
+        "title": "No transfers in progress"
+      },
+      "queue": {
+        "title": "The queue is empty"
       },
       "completed": {
         "title": "No completed transfers"
-      },
-      "failed": {
-        "title": "No failed transfers"
-      },
-      "search": {
-        "title": "No matches",
-        "description": "No transfer matches “{search}”."
       },
       "narrowed": {
         "title": "No matching transfers",
@@ -151,17 +170,12 @@
     },
     "linkCopied": "Link copied",
     "row": {
-      "queued": "Queued",
       "retries": "Retries {when}",
-      "working": "{state}…",
       "sizeOf": "{transferred} of {total}",
       "pausedAt": "Paused at {size}",
       "pausedAtShare": "Paused at {share, number, ::percent}",
-      "finishing": "Finishing…",
-      "seeding": "Seeding",
       "failedWithoutWhy": "Unknown error",
-      "completed": "completed",
-      "select": "Select {name}",
+      "to": "to",
       "more": "More for {name}",
       "respond": "Respond",
       "pause": "Pause",
@@ -182,7 +196,7 @@
       "errorKindTransient": "{kind} (temporary)",
       "nextTry": "Next try: {time}",
       "followUpProblem": "Couldn't continue with another resolver",
-      "direction": "Type",
+      "type": "Type",
       "from": "From",
       "to": "To",
       "whenThere": "If the file exists",
@@ -204,20 +218,17 @@
       "addLabel": "Add a label",
       "save": "Save",
       "files": "{count, plural, one {File} other {# files}}",
-      "parts": "Parts of {name}",
-      "part": "Part {number, number}: {from} · {state} · {transferred}",
-      "partTo": "Part {number, number}: {from} to {to} · {state} · {transferred}",
-      "pause": "Pause",
-      "retry": "Retry",
-      "retryNow": "Retry now",
-      "resume": "Resume",
+      "parts": "Parts",
+      "partFrom": "From {from}",
+      "partRange": "{from} to {to}",
       "remove": "Remove",
       "overview": "Overview",
       "sections": "Sections",
       "byRules": "Set by rules",
       "viewStale": "Not up to date: {reason}",
       "resolver": "Resolver",
-      "retryWith": "Retry with {resolver}"
+      "retryWith": "Retry with {resolver}",
+      "close": "Close details"
     },
     "uploadLink": {
       "empty": "Enter a link.",
@@ -229,8 +240,7 @@
       "newest": "Newest first",
       "oldest": "Oldest first",
       "name": "Name",
-      "size": "Size",
-      "progress": "Progress"
+      "size": "Size"
     },
     "adding": {
       "title": "New transfer",
@@ -296,31 +306,6 @@
       "resolverOwnLinks": "It takes only the links it knows; the others aren't added, saying why.",
       "torrentFile": "Torrent file…"
     },
-    "toolbar": {
-      "selectedTransfers": "Selected transfers",
-      "transfers": "Transfers",
-      "selectNone": "Select none",
-      "selectAll": "Select all",
-      "search": "Filter by name",
-      "sort": "Sort",
-      "comfortable": "Comfortable",
-      "compact": "Compact",
-      "selected": "{count, number} selected",
-      "pause": "Pause",
-      "retry": "Retry",
-      "resume": "Resume",
-      "remove": "Remove",
-      "clear": "Clear selection"
-    },
-    "list": {
-      "label": "Transfers",
-      "loading": "Loading transfers",
-      "number": "No.",
-      "transfer": "Transfer",
-      "done": "Progress",
-      "shown": "Showing {shown, number} of {of, number}",
-      "defaultLocation": "Default location: {location}"
-    },
     "remove": {
       "one": "Remove {name}?",
       "many": "Remove {count, number} transfers?",
@@ -331,9 +316,8 @@
       "removeAndDelete": "Remove and delete"
     },
     "addBar": {
-      "label": "Paste a link to download",
-      "placeholder": "Paste or drop links to download",
-      "add": "Add"
+      "label": "Paste links",
+      "placeholder": "Paste or drop links"
     },
     "toast": {
       "failed": "{count, plural, one {{name} failed} other {# transfers failed}}",

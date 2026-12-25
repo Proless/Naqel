@@ -6,11 +6,11 @@ import { jobName } from '../../lib/format'
 
 // Asks before removing transfers; deleting what they saved can't be undone, so it's a choice of its own
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ jobs: JobInfo[]; deleteData?: boolean }>()
+const props = defineProps<{ jobs: readonly JobInfo[]; deleteData?: boolean }>()
 const emit = defineEmits<{ remove: [deleteData: boolean] }>()
 const { t } = useI18n()
-// Starts as asked, such as from "Remove and delete files"
-const deleteData = ref(props.deleteData ?? false)
+// Starts as asked each time, such as from "Remove and delete files"
+const deleteData = ref(false)
 watch(open, (isOpen) => isOpen && (deleteData.value = props.deleteData ?? false))
 
 const title = computed(() =>

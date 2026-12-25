@@ -33,13 +33,16 @@ The guidelines and the mockup above are where the web UI's design started; it fo
   - **Lists stay lists:** transfers, locations and plugins are rows, as their states and sizes are compared down the page; the catalog, which is picked from, has two columns.
 - **Units are decimal** (KB, MB, GB, dividing by 1000), in the web UI and the desktop app alike.
 - **Fonts:** Funnel Display for titles, Funnel Sans for text, with figures of one width, and Readex Pro for Arabic in both. They're bundled with the UI, not loaded from a font service, as Naqel sends nothing anywhere the user didn't ask for.
-- **The counts:** the transfers' page shows how many are *running* and their speed; the side bar's *Transfers* and the page's *Active* count everything not completed or failed.
-- **Rows** follow §4.4 with the app's real states (queued, preparing, checking, transferring, response required, paused, finishing, seeding, completed, failed):
-  - **The start:** each row's number, in its state's colour, whose check box takes its place on hover.
-  - **The state:** a `StatusMarker`, a dot with the state's word, pulsing while the transfer is at work; the details show the same.
-  - **Progress:** a `ProgressLine`, in the rows and the details alike.
-  - **A completed row** shows the storage location it went to, as the server has no "folder to show"; "Show in folder" belongs to the desktop app.
-- **Not yet built:** the command palette (§4.12) and shortcuts besides N for New; `@tanstack/vue-virtual` once lists can grow into the hundreds. The queue position of a waiting download isn't known to the UI, so it says "Waiting in the queue".
+- **The counts:** the side bar's *Transfers* counts everything not completed, and each group's heading how many it has.
+- **The groups** are the transfers by what they need, each a sheet with an icon and a tint of its own in its strip: *Needs attention* in the danger colour, *In progress* in the accent, *Queue* in blue, and *Completed* plain. The strip has what's done with all of them, and a sheet its first few rows, with *Show all* at its foot.
+- **Rows** are of three kinds, by what's asked of them, with the app's real states (queued, preparing, checking, transferring, response required, paused, finishing, seeding, completed, failed):
+  - **One that needs attention** (`AttentionRow`): the reason in words and the button for it, in the danger colour, the only filled one of a row. Three or more that failed alike are one row (`AlikeRow`).
+  - **One in progress** (`TransferRow`): its speed large, as that's what's watched, and its parts as its progress (`ProgressLine` with `segments`); one line each (`TransferLine`) from the sixth on.
+  - **One that waits or is over** (`TransferLine`): one line, a small bar only where it's paused partway, none where it's completed.
+  - **What a row has no room for** goes as its sheet gets narrower: the size, then where from and to; on a phone what's left is below the name.
+- **The details** are beside the list from 1280px, 400 to 560px wide, their strip in the tint of the transfer's group, and over it as a slideover below that.
+- **The graph** of the speed is one line over the last five minutes, now at its end, without axes, as the speed beside it is its scale; the pointer reads any moment of it.
+- **Not yet built:** the command palette (§4.12) and shortcuts besides N for New; `@tanstack/vue-virtual` once lists can grow into the hundreds.
 
 The guidelines as given:
 
@@ -459,7 +462,7 @@ src/
     ui/               # BaseButton, BaseInput, BaseBadge, BaseProgress,
                       # BaseDialog, BaseMenu, BaseToast, BaseTooltip, EmptyState
     layout/           # AppHeader, AppSidebar, PageHeader, Toolbar
-    transfers/        # TransferList, TransferRow, TransferDetails, NewTransferDialog, NewLinks, NewFiles
+    transfers/        # TransferGroup, TransferRow, TransferLine, TransferDetails, NewTransferDialog, NewLinks, NewFiles
   composables/
     useTheme.ts
     useToasts.ts

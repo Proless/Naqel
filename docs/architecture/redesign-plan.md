@@ -225,7 +225,7 @@ Each step is a branch of its own, merged into `main` once it builds and its test
 - The new frame: side bar, phone bar, and plugins, accounts and access inside *Settings*.
 - Every page has the new look after this step, with its old layout.
 
-### 20e. Transfers page
+### 20e. Transfers page (done)
 
 - The four groups, the three kinds of rows, the combined failures, the parts as progress, the speed graph and the details panel.
 - The speed history and the free space on the server.

@@ -3,14 +3,11 @@ import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // Buttons are AppButtons, by their role, and dialogs AppDialogs, by their size, so the same role looks the
-// same everywhere and their look is written once. Nuxt UI's own are drawn only inside those two, and for toggles in a
-// group, which a role doesn't describe.
+// same everywhere and their look is written once. Nuxt UI's own are drawn only inside those two.
 const src = join(__dirname, '../..')
 const allowed: Record<string, RegExp> = {
   'components/common/AppButton.vue': /<UButton\b/,
   'components/common/AppDialog.vue': /<UModal\b/,
-  // Comfortable or compact: a pressed toggle, not an action
-  'components/transfers/TransferToolbar.vue': /<UButton\b(?=[^>]*v-for="mode in)/,
 }
 
 function files(folder: string): string[] {

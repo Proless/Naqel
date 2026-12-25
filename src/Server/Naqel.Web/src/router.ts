@@ -35,7 +35,7 @@ const plugins = { to: '/settings/plugins', title: 'nav.plugins', always: true }
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/transfers' },
   { path: '/sign-in', name: 'sign-in', component: SignInView, meta: { bare: true, title: 'nav.signIn' } },
-  // Every transfer; what's shown is in the query: ?state=, ?direction=, ?location=, and links to add as ?add=
+  // Every transfer; what's shown is in the query: ?group=, ?type=, ?location=, and links to add as ?add=
   { path: '/transfers', name: 'transfers', component: TransfersView, meta: { title: 'nav.transfers' } },
   // A plugin's page, such as yt-dlp's search, titled as the plugin calls it
   { path: '/pages/:pluginId/:page', name: 'plugin-page', component: PluginPageView },

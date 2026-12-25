@@ -21,7 +21,6 @@
     "signIn": "تسجيل الدخول"
   },
   "header": {
-    "running": "{count, plural, other {قيد التشغيل}}",
     "connected": "متصل",
     "connecting": "جارٍ الاتصال…",
     "reconnecting": "جارٍ إعادة الاتصال…",
@@ -59,7 +58,7 @@
     "Completed": "مكتمل",
     "Failed": "فشل"
   },
-  "directions": {
+  "types": {
     "download": "تنزيل",
     "upload": "رفع",
     "copy": "نسخ"
@@ -87,25 +86,46 @@
     "failed": "تعذّر تغيير المظهر"
   },
   "transfers": {
-    "new": "جديد",
-    "count": "{count, plural, zero {لا عمليات نقل} one {عملية نقل واحدة} two {عمليتا نقل} few {# عمليات نقل} many {# عملية نقل} other {# عملية نقل}} · {size} إجمالًا",
-    "show": "عرض",
-    "byState": "حسب الحالة",
-    "direction": "النوع",
-    "location": "الموقع",
-    "filters": {
-      "all": "الكل",
-      "active": "نشط",
-      "completed": "مكتمل",
-      "failed": "فشل"
+    "new": "عملية نقل جديدة",
+    "loading": "جارٍ تحميل عمليات النقل",
+    "groups": {
+      "label": "المجموعات",
+      "overview": "نظرة عامة",
+      "attention": "يحتاج إلى انتباه",
+      "in-progress": "قيد التنفيذ",
+      "queue": "قائمة الانتظار",
+      "completed": "مكتمل"
     },
-    "directions": {
-      "any": "الكل",
-      "download": "التنزيلات",
-      "upload": "عمليات الرفع",
-      "copy": "عمليات النسخ"
+    "group": {
+      "showAll": "عرض الكل ({count, number})",
+      "pauseAll": "إيقاف الكل مؤقتًا",
+      "resumeAll": "استئناف الكل",
+      "removeAll": "إزالة الكل من القائمة",
+      "remaining": "{size} متبقية"
     },
-    "everyLocation": "كل المواقع",
+    "filter": {
+      "name": "التصفية بالاسم",
+      "type": "النوع",
+      "allTypes": "كل الأنواع",
+      "location": "الموقع",
+      "everyLocation": "كل المواقع",
+      "sort": "الترتيب",
+      "filters": "عوامل التصفية"
+    },
+    "speed": {
+      "graph": "السرعة خلال آخر 5 دقائق",
+      "limit": "حد السرعة",
+      "unlimited": "غير محدود",
+      "another": "حد آخر…",
+      "failed": "تعذّر تغيير حد السرعة"
+    },
+    "alike": {
+      "failed": "{count, plural, zero {لم تفشل أي عملية نقل} one {فشلت عملية نقل واحدة} two {فشلت عمليتا نقل} few {فشلت # عمليات نقل} many {فشلت # عملية نقل} other {فشلت # عملية نقل}}",
+      "retryAll": "إعادة محاولة الكل",
+      "signInAll": "تسجيل الدخول وإعادة محاولة الكل",
+      "show": "إظهار عمليات النقل",
+      "hide": "إخفاء عمليات النقل"
+    },
     "writeModes": {
       "KeepBoth": {
         "label": "الإبقاء على كليهما",
@@ -121,22 +141,21 @@
       }
     },
     "empty": {
-      "all": {
+      "none": {
         "title": "لا عمليات نقل بعد",
-        "description": "الصق رابطًا في الأعلى، أو استخدم «جديد»."
+        "description": "الصق رابطًا في الأعلى، أو اختر «عملية نقل جديدة»."
       },
-      "active": {
-        "title": "لا توجد عمليات نقل نشطة"
+      "attention": {
+        "title": "لا توجد عمليات نقل تحتاج إلى انتباه"
+      },
+      "in-progress": {
+        "title": "لا توجد عمليات نقل قيد التنفيذ"
+      },
+      "queue": {
+        "title": "قائمة الانتظار فارغة"
       },
       "completed": {
         "title": "لا توجد عمليات نقل مكتملة"
-      },
-      "failed": {
-        "title": "لا توجد عمليات نقل فاشلة"
-      },
-      "search": {
-        "title": "لا توجد نتائج",
-        "description": "لا توجد عملية نقل تطابق «{search}»."
       },
       "narrowed": {
         "title": "لا توجد عمليات نقل مطابقة",
@@ -151,17 +170,12 @@
     },
     "linkCopied": "نُسخ الرابط",
     "row": {
-      "queued": "في قائمة الانتظار",
       "retries": "تُعاد المحاولة {when}",
-      "working": "{state}…",
       "sizeOf": "{transferred} من {total}",
       "pausedAt": "متوقف مؤقتًا عند {size}",
       "pausedAtShare": "متوقف مؤقتًا عند {share, number, ::percent}",
-      "finishing": "قيد الإنهاء…",
-      "seeding": "قيد المشاركة",
       "failedWithoutWhy": "خطأ غير معروف",
-      "completed": "اكتمل",
-      "select": "تحديد {name}",
+      "to": "إلى",
       "more": "المزيد لـ {name}",
       "respond": "الرد",
       "pause": "إيقاف مؤقت",
@@ -182,7 +196,7 @@
       "errorKindTransient": "{kind} (مؤقت)",
       "nextTry": "المحاولة التالية: {time}",
       "followUpProblem": "تعذّرت المتابعة عبر مُحلِّل آخر",
-      "direction": "النوع",
+      "type": "النوع",
       "from": "من",
       "to": "إلى",
       "whenThere": "إذا كان الملف موجودًا",
@@ -204,20 +218,17 @@
       "addLabel": "إضافة وسم",
       "save": "حفظ",
       "files": "{count, plural, one {ملف} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}}",
-      "parts": "أجزاء {name}",
-      "part": "الجزء {number, number}: {from} · {state} · {transferred}",
-      "partTo": "الجزء {number, number}: من {from} إلى {to} · {state} · {transferred}",
-      "pause": "إيقاف مؤقت",
-      "retry": "إعادة المحاولة",
-      "retryNow": "إعادة المحاولة الآن",
-      "resume": "استئناف",
+      "parts": "الأجزاء",
+      "partFrom": "من {from}",
+      "partRange": "من {from} إلى {to}",
       "remove": "إزالة",
       "overview": "نظرة عامة",
       "sections": "الأقسام",
       "byRules": "بحسب القواعد",
       "viewStale": "ليست محدّثة: {reason}",
       "resolver": "المُحلِّل",
-      "retryWith": "إعادة المحاولة عبر {resolver}"
+      "retryWith": "إعادة المحاولة عبر {resolver}",
+      "close": "إغلاق التفاصيل"
     },
     "uploadLink": {
       "empty": "أدخل رابطًا.",
@@ -229,8 +240,7 @@
       "newest": "الأحدث أولًا",
       "oldest": "الأقدم أولًا",
       "name": "الاسم",
-      "size": "الحجم",
-      "progress": "التقدّم"
+      "size": "الحجم"
     },
     "adding": {
       "title": "عملية نقل جديدة",
@@ -296,31 +306,6 @@
       "resolverOwnLinks": "يأخذ الروابط التي يعرفها فقط؛ ولا تُضاف الأخرى، مع ذكر السبب.",
       "torrentFile": "ملف تورنت…"
     },
-    "toolbar": {
-      "selectedTransfers": "عمليات النقل المحددة",
-      "transfers": "عمليات النقل",
-      "selectNone": "إلغاء التحديد",
-      "selectAll": "تحديد الكل",
-      "search": "التصفية بالاسم",
-      "sort": "الترتيب",
-      "comfortable": "مريح",
-      "compact": "مضغوط",
-      "selected": "{count, number} محدد",
-      "pause": "إيقاف مؤقت",
-      "retry": "إعادة المحاولة",
-      "resume": "استئناف",
-      "remove": "إزالة",
-      "clear": "مسح التحديد"
-    },
-    "list": {
-      "label": "عمليات النقل",
-      "loading": "جارٍ تحميل عمليات النقل",
-      "number": "رقم",
-      "transfer": "عملية النقل",
-      "done": "التقدم",
-      "shown": "عرض {shown, number} من {of, number}",
-      "defaultLocation": "الموقع الافتراضي: {location}"
-    },
     "remove": {
       "one": "إزالة {name}؟",
       "many": "إزالة {count, number} من عمليات النقل؟",
@@ -331,9 +316,8 @@
       "removeAndDelete": "إزالة وحذف"
     },
     "addBar": {
-      "label": "الصق رابطًا لتنزيله",
-      "placeholder": "الصق الروابط أو أفلتها للتنزيل",
-      "add": "إضافة"
+      "label": "الصق الروابط",
+      "placeholder": "الصق الروابط أو أفلتها"
     },
     "toast": {
       "failed": "{count, plural, one {فشل {name}} two {فشلت عمليتا نقل} few {فشلت # عمليات نقل} many {فشلت # عملية نقل} other {فشلت # عملية نقل}}",

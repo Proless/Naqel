@@ -491,3 +491,18 @@ Naqel.Contracts.ResolverInfo.AcceptsAnyLink.get -> bool
 Naqel.Contracts.ResolverInfo.AcceptsAnyLink.init -> void
 Naqel.Contracts.NaqelSettings.StartFollowUps.get -> bool
 Naqel.Contracts.NaqelSettings.StartFollowUps.init -> void
+Naqel.Contracts.SpeedSample.BytesPerSecond.get -> double
+Naqel.Contracts.SpeedSample.BytesPerSecond.init -> void
+Naqel.Contracts.SpeedSample.Time.get -> System.DateTimeOffset
+Naqel.Contracts.SpeedSample.Time.init -> void
+Naqel.Contracts.SpeedSample
+override Naqel.Contracts.SpeedSample.ToString() -> string!
+static Naqel.Contracts.SpeedSample.operator !=(Naqel.Contracts.SpeedSample? left, Naqel.Contracts.SpeedSample? right) -> bool
+static Naqel.Contracts.SpeedSample.operator ==(Naqel.Contracts.SpeedSample? left, Naqel.Contracts.SpeedSample? right) -> bool
+override Naqel.Contracts.SpeedSample.GetHashCode() -> int
+override Naqel.Contracts.SpeedSample.Equals(object? obj) -> bool
+Naqel.Contracts.SpeedSample.Equals(Naqel.Contracts.SpeedSample? other) -> bool
+Naqel.Contracts.SpeedSample.<Clone>$() -> Naqel.Contracts.SpeedSample!
+Naqel.Contracts.SpeedSample.Deconstruct(out System.DateTimeOffset Time, out double BytesPerSecond) -> void
+Naqel.Contracts.IJobOperations.GetSpeedHistoryAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.SpeedSample!>!>!
+Naqel.Contracts.SpeedSample.SpeedSample(System.DateTimeOffset Time, double BytesPerSecond) -> void

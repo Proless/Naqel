@@ -39,6 +39,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/speed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How fast all jobs together went over the last five minutes, the oldest first. */
+        get: operations["GetSpeedHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobId}": {
         parameters: {
             query?: never;
@@ -304,7 +321,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How much room a location has, as its storage says it; nothing where it can't say. */
+        /** How much room a location has, as its storage said it within the last five minutes; nothing where it can't say. */
         get: operations["GetLocationSpace"];
         put?: never;
         post?: never;
@@ -2096,6 +2113,19 @@ export interface components {
             /** @description The password */
             password: string;
         };
+        /** @description How fast all jobs together went at a time. */
+        SpeedSample: {
+            /**
+             * Format: date-time
+             * @description When it was
+             */
+            time: string;
+            /**
+             * Format: double
+             * @description The speeds of the jobs that were transferring, together
+             */
+            bytesPerSecond: number;
+        };
         /** @description A kind of storage a location can be. */
         StorageKindInfo: {
             /** @description Its name, such as `folder` */
@@ -2468,6 +2498,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+        };
+    };
+    GetSpeedHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeedSample"][];
                 };
             };
         };

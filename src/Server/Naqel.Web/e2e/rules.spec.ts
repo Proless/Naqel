@@ -84,8 +84,8 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await expect(adding).toHaveCount(0)
   await expect.poll(async () => (await jobsOf(request)).map((job) => [job.destination, job.labels])).toEqual([['location://e2e-out/sorted/work/Programs/', ['work']]])
   const placed = (await jobsOf(request))[0]!
-  await expect(row(page, placed.id).getByText('Completed', { exact: true })).toBeVisible({ timeout: 15_000 })
-  await expect(row(page, placed.id)).toContainText('location://e2e-out/sorted/work/Programs/')
+  await expect(row(page, placed.id)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
+  await expect(row(page, placed.id)).toContainText('e2e-out / sorted/work/Programs')
   await row(page, placed.id).getByRole('button', { name: 'hello.bin', exact: true }).click()
   await expect(page.getByTestId('details')).toContainText('Set by rules')
   await page.keyboard.press('Escape')

@@ -44,6 +44,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         AppSettings = new AppSettingsStore(database.Settings, options.DefaultPluginSources);
         PluginSources = new PluginSources(PluginsDirectory, options.BundledPlugins, AppSettings);
         Events = new EventHub(capacity: 10_000);
+        Speeds = new SpeedHistory(options.TimeProvider);
+        Spaces = new LocationSpaces(options.TimeProvider);
         LocationRegistry = new LocationRegistry(database, StorageLocations, () => PluginSet.StorageKinds);
         Jobs = _jobs = new JobOperations(this);
         Locations = _locations = new LocationOperations(this);
@@ -87,6 +89,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal NaqelDatabase Database { get; }
 
     internal EventHub Events { get; }
+
+    internal SpeedHistory Speeds { get; }
+
+    internal LocationSpaces Spaces { get; }
 
     internal AppSettingsStore AppSettings { get; }
 
@@ -270,7 +276,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             await _manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = settings.MaxBytesPerSecond }, cancellationToken).ConfigureAwait(false);
         }
-        _progress = Task.Run(() => new ProgressReporter(_manager, Events, _options.TimeProvider, _options.ProgressInterval).RunAsync(_stopping.Token), CancellationToken.None);
+        _progress = Task.Run(() => new ProgressReporter(_manager, Events, Speeds, _options.TimeProvider, _options.ProgressInterval).RunAsync(_stopping.Token), CancellationToken.None);
     }
 
     private void RegisterBuiltIn(IPluginRegistry registry)

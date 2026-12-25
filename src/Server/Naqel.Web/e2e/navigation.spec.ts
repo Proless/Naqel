@@ -10,7 +10,7 @@ test('the side bar has the transfers and the plugins\' pages, the locations, and
   await page.goto('/transfers')
   const sections = sidebar(page)
   // The plugins' pages after the transfers, and each location, leading to its files, under Locations
-  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', 'downloads', 'Settings'])
+  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', /^downloads/, 'Settings'])
   await expect(sections.getByRole('button', { name: 'New location' })).toBeEnabled()
 
   const settings = page.getByRole('navigation', { name: 'Settings' })
@@ -24,13 +24,15 @@ test('the side bar has the transfers and the plugins\' pages, the locations, and
     [settings, 'Access', '/settings/access', 'Access', 'Access – Settings', 'keys'],
     [settings, 'About', '/settings/about', 'About', 'About – Settings', 'naqel'],
   ] as const) {
-    await from.getByRole('link', { name, exact: true }).click()
+    // A location's has its free space after its name, once its storage said it
+    const link = new RegExp(`^${name}`)
+    await from.getByRole('link', { name: link }).click()
     await expect(page).toHaveURL(new RegExp(`${path}$`))
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
     await expect(page.getByTestId(shows)).toBeVisible()
     await expect(page).toHaveTitle(`${tab} – Naqel`)
     // Only it is current, but in the settings, which stay current in the side bar on each of their pages
-    await expect(sections.locator('[aria-current="page"]')).toHaveText([from === settings ? 'Settings' : name])
+    await expect(sections.locator('[aria-current="page"]')).toHaveText([from === settings ? 'Settings' : link])
     if (from === settings) await expect(settings.locator('[aria-current="page"]')).toHaveText([name])
   }
   await settled(page)

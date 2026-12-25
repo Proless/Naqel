@@ -25,21 +25,24 @@ function contrast(one: string, other: string): number {
 
 // What's read, and what it's read on
 const surfaces = ['page', 'side', 'raised', 'strip', 'muted'].map((name) => `--color-surface-${name}`)
+const strips = ['--color-danger-strip', '--color-accent-strip', '--color-info-strip']
 const legible: [text: string, on: string[]][] = [
-  ['--color-text', [...surfaces, '--color-accent-soft']],
-  ['--color-text-muted', [...surfaces, '--color-accent-soft']],
+  ['--color-text', [...surfaces, ...strips, '--color-accent-soft']],
+  ['--color-text-muted', [...surfaces, ...strips, '--color-accent-soft']],
   ['--color-text-subtle', ['--color-surface-page', '--color-surface-raised', '--color-surface-strip']],
-  ['--color-accent-strong', [...surfaces, '--color-accent-soft']],
+  ['--color-accent-strong', [...surfaces, '--color-accent-soft', '--color-accent-strip']],
   ['--color-on-accent', ['--color-accent', '--color-accent-hover', '--color-danger', '--color-inverted']],
   ['--color-success', ['--color-surface-page', '--color-surface-raised']],
   ['--color-warning', ['--color-surface-page', '--color-surface-raised', '--color-warning-soft']],
-  ['--color-danger', ['--color-surface-page', '--color-surface-raised']],
-  ['--color-info', ['--color-surface-page', '--color-surface-raised']],
+  ['--color-danger', ['--color-surface-page', '--color-surface-raised', '--color-danger-soft', '--color-danger-strip']],
+  ['--color-info', ['--color-surface-page', '--color-surface-raised', '--color-info-soft', '--color-info-strip']],
 ]
 // What's seen but not read: a field's edge, and how far something got
 const visible: [mark: string, on: string[]][] = [
   ['--color-border-field', ['--color-surface-raised', '--color-surface-page']],
-  ['--color-moving', ['--color-surface-raised', '--color-surface-muted']],
+  ['--color-moving', ['--color-surface-raised', '--color-accent-strip', '--color-track']],
+  ['--color-text-subtle', ['--color-track']],
+  ['--color-danger', ['--color-track']],
 ]
 
 describe('the colours', () => {

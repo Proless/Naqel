@@ -20,6 +20,14 @@ public interface IJobOperations
     Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// How fast all jobs together went over the last five minutes, for a graph that isn't empty when it opens; what comes
+    /// after it is in the progress the events report (<see cref="JobsProgressed"/>).
+    /// </summary>
+    /// <returns>The speeds, the oldest first, each until the next one; none while nothing was transferred. They aren't kept
+    /// through a restart.</returns>
+    Task<IReadOnlyList<SpeedSample>> GetSpeedHistoryAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Adds a job, which waits in the queue until it may start.
     /// </summary>
     /// <returns>The job, as it was added</returns>
@@ -96,6 +104,13 @@ public interface IJobOperations
     /// </summary>
     Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// How fast all jobs together went at a time.
+/// </summary>
+/// <param name="Time">When it was</param>
+/// <param name="BytesPerSecond">The speeds of the jobs that were transferring, together</param>
+public sealed record SpeedSample(DateTimeOffset Time, double BytesPerSecond);
 
 /// <summary>
 /// What became of one of several jobs added together.

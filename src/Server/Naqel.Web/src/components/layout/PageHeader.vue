@@ -26,7 +26,7 @@ const back = computed(() => route.meta.parent)
       :class="{ 'page-header__back--always': back.always }"
     />
     <RouterLink v-else to="/" class="page-header__logo" :aria-label="t('app.name')"><AppLogo mark-only /></RouterLink>
-    <div class="page-header__text">
+    <div class="page-header__text" :class="{ 'page-header__text--long': subtitle }">
       <h1 class="page-header__title headline">{{ title }}</h1>
       <p v-if="subtitle" class="page-header__subtitle">{{ subtitle }}</p>
     </div>
@@ -37,6 +37,8 @@ const back = computed(() => route.meta.parent)
 <style scoped>
 .page-header {
   display: flex;
+  /* The actions go below a title they leave too little room */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--control-lg);
@@ -47,8 +49,11 @@ const back = computed(() => route.meta.parent)
   display: none;
 }
 .page-header__text {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+}
+.page-header__text--long {
+  flex-basis: var(--title-min-width);
 }
 .page-header__title {
   font-size: var(--text-2xl);
@@ -60,14 +65,13 @@ const back = computed(() => route.meta.parent)
 }
 .page-header__actions {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 @media (max-width: 1023px) {
   .page-header {
-    /* The actions go below a title they leave too little room */
-    flex-wrap: wrap;
     margin: calc(-1 * var(--space-5)) calc(-1 * var(--page-padding)) var(--space-4);
     padding: var(--space-2) var(--page-padding);
     border-bottom: var(--line-thin) solid var(--color-border);
@@ -77,15 +81,8 @@ const back = computed(() => route.meta.parent)
   .page-header__back:not(.page-header__back--always) {
     display: inline-flex;
   }
-  .page-header__text {
-    flex-basis: var(--title-min-width);
-  }
   .page-header__title {
     font-size: var(--text-xl);
-  }
-  .page-header__actions {
-    flex: 0 1 auto;
-    flex-wrap: wrap;
   }
 }
 </style>

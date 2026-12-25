@@ -54,6 +54,8 @@ public interface ILocationOperations
 
     /// <summary>
     /// How much room a storage location has, as its storage says it: the disk's free space for a folder, a server's quota.
+    /// The storage, which may be on another machine, is asked every five minutes at most; in between, this answers what it
+    /// said last.
     /// </summary>
     /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), it isn't
     /// available (<see cref="NaqelErrorCode.InvalidState"/>), or its storage couldn't be asked, saying why (<see cref="NaqelErrorCode.Failed"/>)</exception>

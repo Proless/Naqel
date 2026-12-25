@@ -9,6 +9,9 @@ internal sealed class JobOperations(ServerApi api) : IJobOperations
     public Task<IReadOnlyList<JobInfo>> ListAsync(CancellationToken cancellationToken = default) =>
         api.GetAsync<IReadOnlyList<JobInfo>>("jobs", cancellationToken);
 
+    public Task<IReadOnlyList<SpeedSample>> GetSpeedHistoryAsync(CancellationToken cancellationToken = default) =>
+        api.GetAsync<IReadOnlyList<SpeedSample>>("jobs/speed", cancellationToken);
+
     public Task<JobInfo> GetAsync(string jobId, CancellationToken cancellationToken = default) =>
         api.GetAsync<JobInfo>($"jobs/{Segment(jobId)}", cancellationToken);
 

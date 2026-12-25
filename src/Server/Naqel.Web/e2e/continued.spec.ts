@@ -28,10 +28,10 @@ test("a torrent file's download links to the torrent it continued as, and back",
   await page.screenshot({ path: `${screenshots}/continued-as.png` })
 
   await details.getByTestId('continued-as').getByRole('button', { name: 'film.mkv' }).click()
-  await expect(page.getByRole('dialog', { name: 'film.mkv' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'film.mkv' })).toBeVisible()
   await expect(details.getByTestId('continues')).toHaveText('film.torrent')
   await details.getByTestId('continues').getByRole('button', { name: 'film.torrent' }).click()
-  await expect(page.getByRole('dialog', { name: 'film.torrent' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'film.torrent' })).toBeVisible()
 })
 
 test("a torrent file that couldn't continue says why", async ({ page }) => {

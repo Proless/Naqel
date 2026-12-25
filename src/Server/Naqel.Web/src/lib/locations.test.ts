@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeSettings, locationNameError, spaceText, type LocationInfo, type StorageKindInfo } from './locations'
+import { describeSettings, locationNameError, spaceTaken, spaceText, type LocationInfo, type StorageKindInfo } from './locations'
 
 describe('storage locations', () => {
   it('takes names a host may have, as the manager does, and each once', () => {
@@ -28,5 +28,12 @@ describe('storage locations', () => {
     expect(spaceText({ available: 0, total: 10 })).toBe('0 B free of 10 B')
     expect(spaceText({})).toBeNull()
     expect(spaceText(undefined)).toBeNull()
+  })
+
+  it('says how much of it is taken, only where its storage says how big it is', () => {
+    expect(spaceTaken({ available: 25, total: 100 })).toBe(75)
+    expect(spaceTaken({ available: 0, total: 10 })).toBe(100)
+    expect(spaceTaken({ available: 5 })).toBeNull()
+    expect(spaceTaken(undefined)).toBeNull()
   })
 })

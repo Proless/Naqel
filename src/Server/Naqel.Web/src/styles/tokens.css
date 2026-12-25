@@ -28,6 +28,7 @@
   --color-accent-soft: #cbe8e3;
   --color-on-accent: #ffffff;
   --color-moving: #158578;
+  --color-track: #d5dfdc; /* behind what's moving */
 
   /* Status, only for status, always with a word or an icon */
   --color-success: #0f645b;
@@ -35,7 +36,15 @@
   --color-warning-icon: #b87a0b;
   --color-warning-soft: #fbf0d9;
   --color-danger: #a5410f;
+  --color-danger-soft: #f9dfd3;
   --color-info: #414b84;
+  --color-info-soft: #dfe3f2;
+
+  /* A heading strip in the colour of what's below it: what needs attention, with an edge of its own, what's moving, what waits */
+  --color-danger-strip: #fdf1eb;
+  --color-danger-border: #e2bca9;
+  --color-accent-strip: #e5f3f1;
+  --color-info-strip: #eef0f8;
 
   --color-inverted: #13201e; /* behind a tooltip, whose text is --color-on-accent */
   --color-overlay: rgba(19, 32, 30, 0.42);
@@ -67,13 +76,21 @@
   --color-accent-soft: #1d3a36;
   --color-on-accent: #06201c;
   --color-moving: #3db3a3;
+  --color-track: #33403e;
 
   --color-success: #74d0c4;
   --color-warning: #e6bd66;
   --color-warning-icon: #e6bd66;
   --color-warning-soft: #302917;
   --color-danger: #f0a585;
+  --color-danger-soft: #4b2c1e;
   --color-info: #bac3ef;
+  --color-info-soft: #2f3656;
+
+  --color-danger-strip: #2d221d;
+  --color-danger-border: #5f4031;
+  --color-accent-strip: #1a2c2a;
+  --color-info-strip: #21263a;
 
   --color-inverted: #e8eeec;
   --color-overlay: rgba(0, 0, 0, 0.62);
@@ -89,7 +106,6 @@
   --font-heading: 'Funnel Display Variable', 'Readex Pro Variable', sans-serif;
 
   /* Type: the scale, line heights and weights */
-  --text-2xs: 0.75rem;
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem; /* controls, and what's said about something */
   --text-md: 0.9375rem; /* the text itself */
@@ -97,6 +113,7 @@
   --text-lg: 1.125rem; /* a sheet's title */
   --text-xl: 1.375rem;
   --text-2xl: 1.625rem; /* a page's title */
+  --text-3xl: 2.375rem; /* the one number a panel is about */
   --leading-tight: 1.2;
   --leading-normal: 1.45;
   --weight-regular: 400;
@@ -137,14 +154,25 @@
   --control-md: 36px;
   --control-lg: 42px;
   --row-height: 64px;
+  --row-height-sm: 48px; /* a transfer on one line */
   --strip-height: 50px; /* a sheet's heading strip */
   --bar-height: 60px; /* the bar at the bottom of a phone */
-  --list-gutter-width: 56px; /* a list's column for a number or a check box, and on a phone */
-  --list-gutter-width-sm: 40px;
-  --list-col-progress: 52px; /* a list's column of how far */
-  --list-col-size: 68px; /* a list's column of sizes */
   --toolbar-height: 56px;
-  --search-width: 320px;
+
+  /* The transfers: a running one's columns, then one's of a line, and the panel of its details beside them */
+  --col-speed: 116px;
+  --col-left: 132px;
+  --col-size: 124px;
+  --col-state: 214px;
+  --col-size-sm: 72px;
+  --col-progress: 160px;
+  --col-actions: 76px;
+  --filter-width: 210px;
+  --filter-min-width: 140px;
+  --details-width: clamp(400px, 28vw, 560px);
+  --graph-width: 150px;
+  --graph-width-sm: 90px;
+  --graph-height: 28px;
   --form-width: 400px; /* a form on a page of its own, such as signing in */
   --rule-width: 10rem; /* the least a rule's words take beside its buttons, which go below them where there's less */
   --picker-height: 14rem; /* a list to pick from inside a dialog */
@@ -157,10 +185,18 @@
 
   /* Sizes of small things: a dot, icons and tiles */
   --mark-md: 8px;
+  --icon-sm: 15px;
   --icon-md: 18px;
   --icon-lg: 20px;
+  --tile-sm: 28px;
   --tile-md: 40px;
-  --progress-height: 5px;
+  --progress-height-xs: 5px;
+  --progress-height-sm: 6px;
+  --progress-height-md: 9px;
+  --progress-height-lg: 12px;
+  --progress-gap: 3px; /* between a transfer's parts */
+  --progress-radius: 2px;
+  --progress-width-sm: 60px;
 
   /* Focus and links */
   --focus-offset: 2px;

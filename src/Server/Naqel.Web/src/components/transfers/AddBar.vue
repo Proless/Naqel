@@ -2,17 +2,15 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-// The quick way to add: paste or drop links here; the dialog opens with them, to choose where they go
+// Where a new transfer starts: paste or drop links here, or nothing; the dialog opens with them, to choose where they go
 const emit = defineEmits<{ add: [links: string] }>()
 const { t } = useI18n()
 const text = ref('')
 const over = ref(false)
 
 function submit(): void {
-  if (text.value.trim()) {
-    emit('add', text.value)
-    text.value = ''
-  }
+  emit('add', text.value)
+  text.value = ''
 }
 
 function onPaste(event: ClipboardEvent): void {
@@ -52,17 +50,17 @@ function onDrop(event: DragEvent): void {
       :placeholder="t('transfers.addBar.placeholder')"
       @paste="onPaste"
     />
-    <AppButton kind="secondary" type="submit" :disabled="!text.trim()">{{ t('transfers.addBar.add') }}</AppButton>
+    <AppButton type="submit" icon="i-lucide-plus" data-testid="new-transfer">{{ t('transfers.new') }}</AppButton>
   </form>
 </template>
 
 <style scoped>
-/* A field for a link, as wide as the page, with New beside it */
+/* A field for links, as wide as the page, with its button at its end */
 .add-bar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
   padding-block: var(--space-2);
   padding-inline: var(--space-3) var(--space-2);
   border: var(--line-thin) solid var(--color-border);

@@ -172,6 +172,37 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task How_fast_the_jobs_went_together_is_kept_and_falls_to_nothing_when_the_last_one_goes()
+    {
+        var slow = new SlowResolver();
+        slow.Sources["big.bin"] = new SlowSource(new byte[4 * 1024 * 1024], "big.bin", TimeSpan.FromMilliseconds(20));
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.slow", registry => registry.AddSourceResolver(slow, ResolverRole.Site)));
+        await FolderAsync(naqel, "downloads", Downloads);
+        Assert.Empty(await naqel.Jobs.GetSpeedHistoryAsync(Token));
+
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("slow:big.bin")) { Destination = ToDownloads }, Token);
+
+        var moving = await SpeedAsync(naqel, speed => speed > 0);
+        Assert.InRange(DateTimeOffset.UtcNow - moving.Time, TimeSpan.Zero, TimeSpan.FromMinutes(1));
+        // Removed while it runs, it reports nothing any more
+        await naqel.Jobs.RemoveAsync(job.Id, cancellationToken: Token);
+        await SpeedAsync(naqel, speed => speed == 0);
+    }
+
+    // The last of the speeds, once it's as asked for
+    private static async Task<SpeedSample> SpeedAsync(INaqel naqel, Func<double, bool> isIt)
+    {
+        while (true)
+        {
+            if ((await naqel.Jobs.GetSpeedHistoryAsync(Token)).LastOrDefault() is { } last && isIt(last.BytesPerSecond))
+            {
+                return last;
+            }
+            await Task.Delay(10, Token);
+        }
+    }
+
+    [Fact]
     public async Task A_job_without_a_destination_goes_to_the_default_one_and_without_either_it_isnt_added()
     {
         var naqel = await StartAsync();

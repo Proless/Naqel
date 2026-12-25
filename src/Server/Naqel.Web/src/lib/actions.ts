@@ -27,17 +27,20 @@ export function parseLinks(text: string): { links: string[]; invalid: string[] }
   return { links, invalid }
 }
 
-export type JobSort = 'newest' | 'oldest' | 'name' | 'size' | 'progress'
+export type JobSort = 'newest' | 'oldest' | 'name' | 'size'
 
 export const jobSorts: { value: JobSort; readonly label: string }[] = [
   { value: 'newest', get label() { return t('transfers.sorts.newest') } },
   { value: 'oldest', get label() { return t('transfers.sorts.oldest') } },
   { value: 'name', get label() { return t('transfers.sorts.name') } },
   { value: 'size', get label() { return t('transfers.sorts.size') } },
-  { value: 'progress', get label() { return t('transfers.sorts.progress') } },
 ]
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+// When a job completed, or was added, as the server writes it: times written alike are in order as their text is
+const when = (job: JobInfo) => job.completed ?? job.added ?? ''
+const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** The jobs whose name or link has the search in it, in the order asked for. */
 export function arrange(jobs: JobInfo[], search: string, sort: JobSort): JobInfo[] {
@@ -46,17 +49,14 @@ export function arrange(jobs: JobInfo[], search: string, sort: JobSort): JobInfo
     ? jobs.filter((job) => jobName(job).toLocaleLowerCase().includes(needle) || job.reference.toLocaleLowerCase().includes(needle))
     : [...jobs]
   const size = (job: JobInfo) => job.progress.total ?? job.progress.transferred
-  const share = (job: JobInfo) => (job.progress.total ? job.progress.transferred / job.progress.total : 0)
   switch (sort) {
     case 'oldest':
-      return found
+      return found.sort((a, b) => order(when(a), when(b)))
     case 'name':
       return found.sort((a, b) => collator.compare(jobName(a), jobName(b)))
     case 'size':
       return found.sort((a, b) => size(b) - size(a))
-    case 'progress':
-      return found.sort((a, b) => share(b) - share(a))
     default:
-      return found.reverse()
+      return found.reverse().sort((a, b) => order(when(b), when(a)))
   }
 }

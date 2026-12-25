@@ -66,7 +66,7 @@ describe('the notices of transfers that end', () => {
     expect(only()).toMatchObject({ title: '4 transfers failed', description: undefined })
 
     only().actions[0]!.onClick()
-    expect(screen.went).toEqual(['/transfers?state=failed'])
+    expect(screen.went).toEqual(['/transfers?group=attention'])
   })
 
   it('starts counting anew once one was dismissed, and goes with the last that no longer is failed', async () => {

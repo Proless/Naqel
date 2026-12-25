@@ -208,20 +208,14 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         ArgumentNullException.ThrowIfNull(name);
         var location = Available(name);
-        if (location.Storage is not IStorageSpace storage)
-        {
-            return new LocationSpace();
-        }
-        StorageSpace? space;
         try
         {
-            space = await storage.GetSpaceAsync(cancellationToken).ConfigureAwait(false);
+            return await app.Spaces.OfAsync(location.Storage, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.spaceFailed", ex, ("reason", ReasonOf(ex)));
         }
-        return new LocationSpace { Available = space?.Available, Total = space?.Total };
     });
 
     public Task RemoveAsync(string name, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
@@ -318,13 +312,16 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var storage = Available(name).Storage;
         var (_, trashed) = await TrashedAsync(storage, trashedId, cancellationToken).ConfigureAwait(false);
         await DeleteAsync(storage, $"{StorageLocations.TrashFolder}/{trashed.Id}", cancellationToken).ConfigureAwait(false);
+        app.Spaces.Forget(storage);
         return true;
     });
 
     public Task EmptyTrashAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
-        await DeleteAsync(Available(name).Storage, StorageLocations.TrashFolder, cancellationToken).ConfigureAwait(false);
+        var storage = Available(name).Storage;
+        await DeleteAsync(storage, StorageLocations.TrashFolder, cancellationToken).ConfigureAwait(false);
+        app.Spaces.Forget(storage);
         return true;
     });
 

@@ -25,6 +25,7 @@
 	<!-- The manager tests' fakes, shared rather than copied -->
 	<ItemGroup>
 		<Compile Include="..\Naqel.Manager.Tests\Fakes\FakeAccountProvider.cs" Link="Fakes\FakeAccountProvider.cs" />
+		<Compile Include="..\Naqel.Manager.Tests\Fakes\ManualTime.cs" Link="Fakes\ManualTime.cs" />
 		<Compile Include="..\Naqel.Manager.Tests\Fakes\PluginPackages.cs" Link="Fakes\PluginPackages.cs" />
 		<Compile Include="..\Naqel.Manager.Tests\Fakes\ProtectedResolver.cs" Link="Fakes\ProtectedResolver.cs" />
 		<Compile Include="..\Naqel.Manager.Tests\Fakes\SlowSource.cs" Link="Fakes\SlowSource.cs" />

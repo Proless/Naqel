@@ -114,7 +114,7 @@ test('a transfer that failed for want of an account is signed in to from its row
 
   // From its details, too
   await row.getByRole('button', { name: 'watch', exact: true }).click()
-  await page.getByRole('dialog', { name: 'watch' }).getByRole('button', { name: 'Sign in and retry' }).click()
+  await page.getByRole('complementary', { name: 'watch' }).getByRole('button', { name: 'Sign in and retry' }).click()
   await expect(prompt(page).getByLabel('Site')).toHaveValue('youtube.com')
   await prompt(page).getByLabel('Cookies', { exact: true }).fill(cookies('youtube.com'))
   await prompt(page).getByRole('button', { name: 'Sign in', exact: true }).click()

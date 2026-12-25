@@ -1,23 +1,20 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 import LocationDialog from '../locations/LocationDialog.vue'
 import AppLogo from './AppLogo.vue'
 import AppStatus from './AppStatus.vue'
+import LocationLink from './LocationLink.vue'
 import NavLink from './NavLink.vue'
 import { useSections } from '../../composables/useSections'
-import { iconOf } from '../../lib/locations'
 import { useLocations } from '../../stores/locations'
 
-// The side bar: Naqel's name, the transfers and the plugins' pages, the locations, each leading to its files, and at its
-// foot the settings, the connection, light or dark, and signing out. Below 1024px BottomBar takes its place.
+// The side bar: Naqel's name, the transfers and the plugins' pages, the locations, each leading to its files, with how
+// much room it has, and at its foot the settings, the connection, light or dark, and signing out. Below 1024px BottomBar takes its place.
 const { sections, settings } = useSections()
 const locations = useLocations()
 const { t } = useI18n()
-const router = useRouter()
 const adding = ref(false)
-const filesOf = (name: string) => router.resolve({ name: 'location-files', params: { name } }).path
 </script>
 
 <template>
@@ -27,7 +24,7 @@ const filesOf = (name: string) => router.resolve({ name: 'location-files', param
       <NavLink v-for="section in sections" :key="section.to" :section="section" />
       <div class="side__locations">
         <RouterLink to="/locations" class="side__heading">{{ t('nav.locations') }}</RouterLink>
-        <NavLink v-for="location in locations.all" :key="location.name" :section="{ label: location.name, icon: iconOf(location), to: filesOf(location.name) }" />
+        <LocationLink v-for="location in locations.all" :key="location.name" :location="location" :space="locations.spaces[location.name]" />
         <button type="button" class="side__add" :disabled="!locations.loaded" @click="adding = true">
           <UIcon name="i-lucide-plus" class="side__add-icon" aria-hidden="true" />{{ t('locations.new') }}
         </button>

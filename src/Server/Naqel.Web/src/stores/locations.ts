@@ -2,26 +2,64 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
+import { placeOf } from '../lib/destinations'
 import type { LocationInfo, LocationItem, LocationSpace, LocationTest, StorageKindInfo, TrashedItem } from '../lib/locations'
 import { translatePlugin } from '../i18n/plugins'
 
 export type { LocationInfo } from '../lib/locations'
 
+/** How long a location's free space is taken as it was: the server asks a storage no more often either. */
+export const SPACE_FOR = 5 * 60_000
+
 /**
  * The server's storage locations, where transfers read from and save to, what's in them, and the kinds of storage they can be: listed when they're
- * first needed, then listed again when the events say they changed.
+ * first needed, then listed again when the events say they changed; and how much room each has, asked as they're listed and once a transfer saved
+ * something there, every five minutes at most.
  */
 export const useLocations = defineStore('locations', () => {
   const all = ref<LocationInfo[]>([])
   const kinds = ref<StorageKindInfo[]>([])
   /** Whether they've been listed once, so the page shows skeletons until then. */
   const loaded = ref(false)
+  /** How much room each location has, as its storage said it last; nothing for one that couldn't be asked. */
+  const spaces = ref<Record<string, LocationSpace>>({})
+  // When each was asked, with its settings then, as others are another storage, and the one to be asked again later
+  const asked = new Map<string, { at: number; settings: string }>()
+  const later = new Map<string, ReturnType<typeof setTimeout>>()
 
   async function load(): Promise<void> {
     const [locations, storageKinds] = await Promise.all([api.GET('/api/v1/locations'), api.GET('/api/v1/storage-kinds')])
     all.value = dataOf(locations)
     kinds.value = dataOf(storageKinds)
     loaded.value = true
+    all.value.forEach((location) => askSpace(location.name))
+  }
+
+  /** Asks how much room a location has, unless that's known from the last five minutes, or once they're over. */
+  function askSpace(name: string, whenOver = false): void {
+    const location = all.value.find((each) => each.name === name)
+    if (!location?.available) return
+    const settings = JSON.stringify(location.settings)
+    const last = asked.get(name)
+    const left = last?.settings === settings ? last.at + SPACE_FOR - Date.now() : 0
+    if (left > 0) {
+      if (whenOver && !later.has(name)) later.set(name, setTimeout(() => askSpace(name), left))
+      return
+    }
+    clearTimeout(later.get(name))
+    later.delete(name)
+    asked.set(name, { at: Date.now(), settings })
+    void api
+      .GET('/api/v1/locations/{name}/space', { params: { path: { name } } })
+      .then((answer) => (spaces.value = { ...spaces.value, [name]: dataOf(answer) }))
+      // Asked again as they're listed the next time
+      .catch(() => asked.delete(name))
+  }
+
+  /** Asks it at once, as its room changed much. */
+  function askSpaceAnew(name: string): void {
+    asked.delete(name)
+    askSpace(name)
   }
 
   return {
@@ -33,11 +71,16 @@ export const useLocations = defineStore('locations', () => {
     all,
     kinds,
     loaded,
+    spaces,
     load,
     /** Lists them again once they've changed, or after the connection was lost, if they're listed at all. */
     take(event: NaqelEvent | null): void {
-      if (loaded.value && (event === null || event.type === 'locations')) {
+      if (!loaded.value) return
+      if (event === null || event.type === 'locations') {
         void load().catch(() => undefined)
+      } else if (event.type === 'job' && event.kind === 'Completed') {
+        const place = placeOf(event.job.destination)
+        if (place) askSpace(place.name, true)
       }
     },
     /** Adds a location, and lists them again, so a choice of locations has it at once. */
@@ -57,10 +100,6 @@ export const useLocations = defineStore('locations', () => {
     /** Tries settings before they're kept; with the name of the location being changed, a secret not sent is its. */
     async testSettings(kind: string, settings: Record<string, string>, name: string | null): Promise<LocationTest> {
       return dataOf(await api.POST('/api/v1/locations/test', { body: { kind, settings, name } }))
-    },
-    /** How much room a location has, as its storage says it. */
-    async space(name: string): Promise<LocationSpace> {
-      return dataOf(await api.GET('/api/v1/locations/{name}/space', { params: { path: { name } } }))
     },
     async remove(name: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}', { params: { path: { name } } })
@@ -90,9 +129,11 @@ export const useLocations = defineStore('locations', () => {
     /** Deletes something in the trash for good. */
     async deleteTrashed(name: string, trashedId: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}/trash/{trashedId}', { params: { path: { name, trashedId } } })
+      askSpaceAnew(name)
     },
     async emptyTrash(name: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}/trash', { params: { path: { name } } })
+      askSpaceAnew(name)
     },
   }
 })

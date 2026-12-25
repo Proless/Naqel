@@ -5,6 +5,7 @@ import { api, dataOf, onUnauthorized, type AccessInfo, type NaqelInfo } from '..
 import { followEvents, type EventsStatus } from '../api/events'
 import { useTransfers } from './transfers'
 import { useEnded } from './ended'
+import { useSpeeds } from './speeds'
 import { useLocations } from './locations'
 import { usePlugins } from './plugins'
 import { useAccounts } from './accounts'
@@ -37,6 +38,7 @@ export const useServer = defineStore('server', () => {
   function follow(): void {
     const transfers = useTransfers()
     const prompts = usePrompts()
+    const speeds = useSpeeds()
     // The other sections list what they show when they're first opened, and again when it changes
     const sections = [useLocations(), usePlugins(), useAccounts(), useEngines(), useResolvers(), usePluginMessages()]
     stopFollowing?.()
@@ -45,6 +47,7 @@ export const useServer = defineStore('server', () => {
         prompts.take(event)
         sections.forEach((section) => section.take(event))
         transfers.take(event)
+        speeds.take(event)
         ended.take(event)
         settings.take(event)
       },
@@ -54,6 +57,7 @@ export const useServer = defineStore('server', () => {
         transfers.reset(listed)
         ended.reset(listed)
         prompts.reset(dataOf(waiting))
+        speeds.take(null)
         // What the other sections show may have changed while the connection was lost
         sections.forEach((section) => section.take(null))
       },
