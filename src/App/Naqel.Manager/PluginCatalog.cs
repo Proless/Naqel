@@ -59,6 +59,12 @@ public sealed class PluginCatalog
     }
 
     /// <summary>
+    /// Whether <paramref name="id"/> can be a plugin's: a package's id, such as <c>Naqel.Plugin.Http</c>. A plugin's folders
+    /// are named by its id, so nothing else is taken for one, neither a path nor Naqel's own folders beside the plugins'.
+    /// </summary>
+    internal static bool IsId(string id) => PackageIdValidator.IsValidPackageId(id);
+
+    /// <summary>
     /// Where plugins come from, in order.
     /// </summary>
     public IReadOnlyList<string> Sources { get; }
@@ -204,6 +210,10 @@ public sealed class PluginCatalog
     public async Task<PluginManifest> InstallAsync(string id, string? version = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
+        if (!IsId(id))
+        {
+            throw new KeyNotFoundException($"{id} isn't a plugin's id");
+        }
         using var cache = new SourceCacheContext { NoCache = true };
         using var package = new MemoryStream();
         await DownloadAsync(id, version, package, cache, cancellationToken).ConfigureAwait(false);
@@ -331,8 +341,8 @@ public sealed class PluginCatalog
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         var pending = Path.Combine(_plugins, PendingFolder);
-        var installed = Directory.Exists(Path.Combine(_plugins, id));
-        var staged = Directory.Exists(Path.Combine(pending, id));
+        var installed = IsId(id) && Directory.Exists(Path.Combine(_plugins, id));
+        var staged = IsId(id) && Directory.Exists(Path.Combine(pending, id));
         if (!installed && !staged)
         {
             throw new KeyNotFoundException($"The plugin {id} isn't installed");
@@ -369,7 +379,7 @@ public sealed class PluginCatalog
         foreach (var removal in Directory.GetFiles(pending, "*" + RemovalSuffix))
         {
             var id = Path.GetFileName(removal)[..^RemovalSuffix.Length];
-            if (MoveAside(Path.Combine(pluginsDirectory, id), trash))
+            if (!IsId(id) || MoveAside(Path.Combine(pluginsDirectory, id), trash))
             {
                 File.Delete(removal);
             }
@@ -403,6 +413,10 @@ public sealed class PluginCatalog
     {
         ArgumentException.ThrowIfNullOrEmpty(pluginsDirectory);
         ArgumentException.ThrowIfNullOrEmpty(id);
+        if (!IsId(id))
+        {
+            return false;
+        }
         var trash = Path.Combine(pluginsDirectory, TrashFolder);
         var pending = Path.Combine(pluginsDirectory, PendingFolder);
         var removal = Path.Combine(pending, id + RemovalSuffix);
@@ -556,7 +570,7 @@ public sealed class PluginCatalog
                 throw new InvalidDataException($"The package {id} has a {PluginManifest.FileName} that isn't valid: {ex.Message}", ex);
             }
         }
-        if (manifest == null || !manifest.Id.Equals(reader.NuspecReader.GetId(), StringComparison.OrdinalIgnoreCase) || manifest.Assembly.Length == 0)
+        if (manifest == null || !manifest.Id.Equals(id, StringComparison.OrdinalIgnoreCase) || !manifest.Id.Equals(reader.NuspecReader.GetId(), StringComparison.OrdinalIgnoreCase) || manifest.Assembly.Length == 0)
         {
             throw new InvalidDataException($"The package {id} has a {PluginManifest.FileName} with another id, or without an assembly");
         }

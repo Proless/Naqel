@@ -318,6 +318,10 @@ public sealed class PluginHost
             {
                 throw new InvalidDataException($"{PluginManifest.FileName} needs an id and an assembly");
             }
+            if (!PluginCatalog.IsId(manifest.Id))
+            {
+                throw new InvalidDataException($"{manifest.Id} isn't a plugin's id, such as Company.Plugin");
+            }
             return manifest;
         }
         catch (JsonException ex)
@@ -358,7 +362,7 @@ public sealed class PluginHost
             return null;
         }
         var assemblyPath = Path.GetFullPath(Path.Combine(directory, manifest.Assembly));
-        if (!assemblyPath.StartsWith(Path.GetFullPath(directory), StringComparison.OrdinalIgnoreCase) || !File.Exists(assemblyPath))
+        if (!assemblyPath.StartsWith(Path.GetFullPath(directory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(assemblyPath))
         {
             Fail(new PluginFailure(directory, manifest, $"Its assembly {manifest.Assembly} isn't in its folder"));
             return null;
