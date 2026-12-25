@@ -33,6 +33,28 @@ public sealed class JobResolver
     public IReadOnlyList<SettingDefinition> JobSettings => Engine.JobSettings;
 
     /// <summary>
+    /// Why a job of it can't have <paramref name="settings"/>: a setting that isn't one of its jobs', or a value its kind
+    /// can't have; <c>null</c> when it can.
+    /// </summary>
+    public string? ValidateSettings(IReadOnlyDictionary<string, string> settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        foreach (var (key, value) in settings)
+        {
+            var definition = JobSettings.FirstOrDefault(setting => setting.Key == key);
+            if (definition == null)
+            {
+                return $"The resolver {Name} has no setting {key} for a job";
+            }
+            if (!SettingValues.Fits(definition, value))
+            {
+                return $"A job's setting {key} can't be {value}";
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Whether it takes a transfer when it's chosen for it.
     /// </summary>
     /// <param name="reference">The link</param>

@@ -898,7 +898,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.All(_ytDlp.Downloads, arguments => Assert.Contains("[height<=720]", FakeYtDlp.ValueOf(arguments, "-f"), StringComparison.Ordinal));
         Assert.True(File.Exists(Path.Combine(DownloadsFolder, "A clip.mp4")));
         // Another can't be added with it any more
-        Assert.NotNull(JobManager.JobSettingProblem(manager.Resolvers[0], new Dictionary<string, string> { ["preset"] = "own" }));
+        Assert.NotNull(manager.Resolvers.All[0].ValidateSettings(new Dictionary<string, string> { ["preset"] = "own" }));
     }
 
     [Fact]

@@ -456,7 +456,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     // Whether the engines or the resolvers changed since this was last asked, as a plugin loaded or unloaded, or their order did
     internal bool RefreshEngines()
     {
-        var names = string.Join('\n', [.. Manager.Engines.Select(engine => engine.Name), "", .. Manager.Resolvers.Select(resolver => resolver.Name)]);
+        var names = string.Join('\n', [.. Manager.Engines.Select(engine => engine.Name), "", .. Manager.Resolvers.All.Select(resolver => resolver.Name)]);
         var changed = _engineNames != null && names != _engineNames;
         _engineNames = names;
         return changed;

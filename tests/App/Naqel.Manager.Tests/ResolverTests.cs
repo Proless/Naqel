@@ -65,31 +65,31 @@ public sealed class ResolverTests : IAsyncDisposable
     public async Task A_link_goes_to_the_first_that_takes_it_in_the_users_order_unless_one_is_chosen()
     {
         var manager = await StartAsync();
-        Assert.Equal(["torrents", "courier", "press", "naqel"], manager.Resolvers.Select(resolver => resolver.Name));
-        Assert.Equal("torrents", manager.ResolverFor(Magnet).Name);
-        var chosen = manager.ResolverFor(Magnet, name: "courier");
+        Assert.Equal(["torrents", "courier", "press", "naqel"], manager.Resolvers.All.Select(resolver => resolver.Name));
+        Assert.Equal("torrents", manager.Resolvers.Match(Magnet).Name);
+        var chosen = manager.Resolvers.Match(Magnet, name: "courier");
         Assert.Equal(("courier", "naqel"), (chosen.Name, chosen.Engine.Name));
 
         // Moved up it goes first, and one the order doesn't name before Naqel's own
-        manager.ResolverOrder = ["courier", "gone", "naqel", "torrents"];
-        Assert.Equal(["courier", "press", "naqel", "torrents"], manager.Resolvers.Select(resolver => resolver.Name));
-        Assert.Equal("courier", manager.ResolverFor(Magnet).Name);
+        manager.Resolvers.Order = ["courier", "gone", "naqel", "torrents"];
+        Assert.Equal(["courier", "press", "naqel", "torrents"], manager.Resolvers.All.Select(resolver => resolver.Name));
+        Assert.Equal("courier", manager.Resolvers.Match(Magnet).Name);
 
         // One that has something missing isn't taken by itself, but is when it's chosen
         _courier.Open = false;
-        Assert.Equal("torrents", manager.ResolverFor(Magnet).Name);
-        Assert.Equal("courier", manager.ResolverFor(Magnet, name: "courier").Name);
+        Assert.Equal("torrents", manager.Resolvers.Match(Magnet).Name);
+        Assert.Equal("courier", manager.Resolvers.Match(Magnet, name: "courier").Name);
 
-        var refused = Assert.Throws<TransferException>(() => manager.ResolverFor(new Uri("ftp://host/a"), name: "courier"));
+        var refused = Assert.Throws<TransferException>(() => manager.Resolvers.Match(new Uri("ftp://host/a"), name: "courier"));
         Assert.Equal(TransferErrorKind.Unsupported, refused.Kind);
-        Assert.Throws<ArgumentException>(() => manager.ResolverFor(Magnet, name: "nobody"));
+        Assert.Throws<ArgumentException>(() => manager.Resolvers.Match(Magnet, name: "nobody"));
     }
 
     [Fact]
     public async Task The_chosen_ones_job_is_run_by_naqels_own_engine_and_it_sees_which_files_are_chosen()
     {
         var manager = await StartAsync();
-        var view = (await manager.ResolverFor(Magnet, name: "courier").InspectAsync(Magnet, new Dictionary<string, string>(), Token))!;
+        var view = (await manager.Resolvers.Match(Magnet, name: "courier").InspectAsync(Magnet, new Dictionary<string, string>(), Token))!;
         Assert.Null(_courier.Job);
         var items = Assert.Single(Assert.Single(view.Blocks.OfType<ItemsBlock>()).Items).Children;
         Assert.Equal(["a.txt", "b.txt"], items.Select(item => item.Title));
@@ -114,8 +114,8 @@ public sealed class ResolverTests : IAsyncDisposable
         var manager = await StartAsync();
         var press = new Uri("press://front-page/");
 
-        Assert.Equal("press", manager.ResolverFor(new Uri(file), press).Name);
-        Assert.Equal("naqel", manager.ResolverFor(new Uri(file), Output).Name);
+        Assert.Equal("press", manager.Resolvers.Match(new Uri(file), press).Name);
+        Assert.Equal("naqel", manager.Resolvers.Match(new Uri(file), Output).Name);
         var job = await manager.AddAsync(new Uri(file), press, cancellationToken: Token);
         await StateAsync(manager, job.Id, JobState.Completed);
 
