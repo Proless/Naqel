@@ -170,7 +170,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     public Task<IReadOnlyList<SettingValue>> GetSettingsAsync(string pluginId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         var plugin = Loaded(pluginId);
-        var stored = await app.Database.Settings.GetAllAsync(pluginId, cancellationToken).ConfigureAwait(false);
+        var stored = await app.Database.Settings.GetAllAsync(plugin.Manifest.Id, cancellationToken).ConfigureAwait(false);
         return (IReadOnlyList<SettingValue>)[.. plugin.SettingDefinitions.Select(definition => new SettingValue(definition)
         {
             Value = definition.Kind == SettingKind.Secret ? null : plugin.Settings.GetValue(definition.Key),
@@ -417,7 +417,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
     }
 
     private LoadedPlugin Loaded(string pluginId) =>
-        app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id == pluginId) ?? throw Errors.NotFound("plugins.notLoaded", ("id", pluginId));
+        app.PluginSet.Plugins.FirstOrDefault(plugin => plugin.Manifest.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase)) ?? throw Errors.NotFound("plugins.notLoaded", ("id", pluginId));
 
     private void CheckNotBuiltIn(string pluginId)
     {

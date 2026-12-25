@@ -29,8 +29,8 @@ public sealed class PluginHost
     private readonly List<(PluginManifest Manifest, Action<IPluginRegistry> Register)> _builtIn = [];
     private readonly AccountsProxy _accounts = new();
     private volatile Func<string, JobToAdd, CancellationToken, Task<JobInfo>>? _addJob;
-    private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, PluginEntries> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PluginEntries> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _lock = new();
     private readonly List<LoadedPlugin> _plugins = [];
     private readonly List<PluginFailure> _failures = [];
