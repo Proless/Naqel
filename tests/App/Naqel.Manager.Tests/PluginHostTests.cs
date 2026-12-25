@@ -302,6 +302,10 @@ public sealed class PluginHostTests : IAsyncDisposable
         Install("b-newer", abstractions: Fakes.PluginPackages.NextMinor, id: "Newer");
         Install("c-missing", id: "Missing", assembly: "Nothing.dll");
         Install("d-outside", id: "Outside", assembly: "../a-good/Naqel.TestPlugin.dll");
+        // Beside it, in a folder whose name starts as its own does
+        Install("a-goo", id: "Beside", assembly: "../a-good/Naqel.TestPlugin.dll");
+        // Its data folder would be anywhere
+        Install("h-path", id: "../../Path");
         Directory.CreateDirectory(Path.Combine(Plugins, "e-no-manifest"));
         File.WriteAllText(Path.Combine(Install("f-broken", id: "Broken"), PluginManifest.FileName), "{ not json");
         Install("g-failing", id: "Failing");
@@ -314,11 +318,13 @@ public sealed class PluginHostTests : IAsyncDisposable
         Assert.Equal(["Naqel.TestPlugin"], set.Plugins.Select(plugin => plugin.Manifest.Id));
         Assert.Single(set.SourceResolvers);
         var reasons = set.Failures.ToDictionary(failure => Path.GetFileName(failure.Directory), failure => failure.Reason);
-        Assert.Equal(["b-newer", "c-missing", "d-outside", "e-no-manifest", "f-broken", "g-failing"], reasons.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["a-goo", "b-newer", "c-missing", "d-outside", "e-no-manifest", "f-broken", "g-failing", "h-path"], reasons.Keys.Order(StringComparer.Ordinal));
+        Assert.Contains("isn't in its folder", reasons["a-goo"], StringComparison.Ordinal);
         Assert.Contains("version", reasons["b-newer"], StringComparison.Ordinal);
         Assert.Contains("Nothing.dll", reasons["c-missing"], StringComparison.Ordinal);
         Assert.Contains(PluginManifest.FileName, reasons["e-no-manifest"], StringComparison.Ordinal);
         Assert.Contains("Told to fail", reasons["g-failing"], StringComparison.Ordinal);
+        Assert.Contains("../../Path", reasons["h-path"], StringComparison.Ordinal);
     }
 
     [Fact]

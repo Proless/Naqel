@@ -175,6 +175,34 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Theory]
+    [InlineData(".pending")]
+    [InlineData(".trash")]
+    [InlineData("..")]
+    [InlineData("../outside")]
+    [InlineData("..\\outside")]
+    [InlineData("Acme.Greeting/../../outside")]
+    public async Task What_isnt_a_plugins_id_names_no_folder_to_remove(string id)
+    {
+        PluginPackages.Write(Feed, "Acme.Greeting", "1.0.0");
+        var catalog = Catalog();
+        await catalog.InstallAsync("Acme.Greeting", cancellationToken: Token);
+        Directory.CreateDirectory(Path.Combine(Plugins, ".trash"));
+        var outside = Path.Combine(_temp, "outside", "important.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(outside)!);
+        await File.WriteAllTextAsync(outside, "x", Token);
+
+        Assert.Throws<KeyNotFoundException>(() => catalog.Remove(id));
+        Assert.False(PluginCatalog.ApplyPending(Plugins, id));
+
+        // Nor as a change left waiting for the next start
+        await File.WriteAllTextAsync(Path.Combine(Plugins, ".pending", ".pending.remove"), "", Token);
+        Assert.Empty(PluginCatalog.ApplyPending(Plugins));
+        Assert.True(File.Exists(outside));
+        Assert.Equal("Acme.Greeting", Assert.Single(catalog.Installed).Id);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => catalog.InstallAsync(id, cancellationToken: Token));
+    }
+
+    [Theory]
     [InlineData("no-manifest")]
     [InlineData("other-contract")]
     [InlineData("other-id")]
