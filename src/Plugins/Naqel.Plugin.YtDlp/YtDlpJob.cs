@@ -658,7 +658,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         }
     }
 
-    // Each file it saved, and on disk the folders made for them that are empty then, such as a playlist's
+    // Each file it saved, and the folders made for them that are empty then, such as a playlist's
     private async Task DeleteSavedAsync(IReadOnlyList<SavedFile> saved, CancellationToken cancellationToken)
     {
         if (Host.LocalPath(_request.Destination) is { } local)
@@ -670,13 +670,24 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 DeleteEmptyFolders(Path.GetDirectoryName(path), local);
             }
         }
-        else if (Host.TryLocate(_request.Destination, out var storage, out _) && storage is IStorageDelete deletes)
+        else if (Host.TryLocate(_request.Destination, out var storage, out var within) && storage is IStorageDelete deletes)
         {
             foreach (var path in saved.Select(file => file.Path))
             {
                 if (await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { } item)
                 {
                     await deletes.DeleteAsync(item, cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        if (storage is IStorageFolders folders && path.LastIndexOf('/') is > 0 and var slash)
+                        {
+                            await folders.DeleteEmptyFoldersAsync(path[..slash], within, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                    catch (TransferException)
+                    {
+                        // The file is gone, which is what was asked for; it's only a folder
+                    }
                 }
             }
         }

@@ -21,9 +21,10 @@ namespace Naqel.Manager;
 /// file's checkpoint. Pausing, a failure or a restart therefore continue where the job stopped.</item>
 /// <item>The engine's limit is one <see cref="BandwidthLimiter"/> all its jobs share; a job's own limits apply to its
 /// current transfer on top.</item>
-/// <item>Removing a job with its data discards what an unfinished file's target kept, through the target's own abort,
-/// and deletes finished files in storages that can delete them (<see cref="Storage.IStorageDelete"/>). Finished files
-/// elsewhere, such as in a folder given by a plain <c>file:</c> destination, stay.</item>
+/// <item>Removing a job discards what an unfinished file's target kept, through the target's own abort, and with its data
+/// it deletes finished files in storages that can delete them (<see cref="Storage.IStorageDelete"/>). Finished files
+/// elsewhere, such as in a folder given by a plain <c>file:</c> destination, stay. The folders made for what's deleted go
+/// too, once they're empty, but not the destination.</item>
 /// </list>
 /// </remarks>
 public sealed class NaqelEngine : ITransferEngine

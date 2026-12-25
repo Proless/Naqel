@@ -257,6 +257,32 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
             ?? throw new TransferException($"The server said it made '{folder}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target));
     }
 
+    /// <inheritdoc />
+    public async Task<bool> DeleteEmptyFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        var folder = SafePath(path);
+        if (folder.Length == 0)
+        {
+            return false;
+        }
+        using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
+        var full = FullPath(folder);
+        switch (await lease.Connection.GetAsync(full, cancellationToken).ConfigureAwait(false))
+        {
+            case null:
+                return true;
+            case { IsFolder: false }:
+                return false;
+        }
+        if ((await lease.Connection.ListAsync(full, cancellationToken).ConfigureAwait(false)).Count > 0)
+        {
+            return false;
+        }
+        // The server deletes only an empty one, should something have come into it just now
+        await lease.Connection.DeleteFolderAsync(full, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     /// <summary>
     /// Closes the connection; the storage can't be used after.
     /// </summary>

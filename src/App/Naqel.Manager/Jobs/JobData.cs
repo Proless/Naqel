@@ -15,8 +15,8 @@ public static class JobData
     public const string ByRules = "byRules";
 
     /// <summary>
-    /// The folder a job goes into in its destination, kept with one the rules place, for where they say then
-    /// (<see cref="IJobPlacement"/>).
+    /// The folder a job was given of its own in its destination, such as one for all of a playlist's videos: also in the one
+    /// the rules say (<see cref="IJobPlacement"/>), and deleted with the last of its jobs (<see cref="JobFolders"/>).
     /// </summary>
     public const string Folder = "folder";
 

@@ -1,6 +1,7 @@
 extern alias sftp;
 
 using Naqel.Core.Tests.Fakes;
+using Naqel.Files;
 using sftp::Naqel.Sftp;
 using Naqel.Storage;
 
@@ -238,6 +239,24 @@ public sealed class SftpStorageTests
         Assert.Equal(("a/new folder", true), (made.Path, made.IsFolder));
         Assert.Equal(TransferErrorKind.AlreadyExists, again.Kind);
         Assert.Equal(["a", "a/new folder"], _server.PathsUnder("files"));
+    }
+
+    [Fact]
+    public async Task An_empty_folder_is_deleted_and_one_with_anything_in_it_is_kept()
+    {
+        _server.AddFile("files/shows/one/a.txt", [1]);
+        // Not in the storage's listing, but there
+        _server.AddFile("files/shows/two/b.bin" + FileTarget.PartialExtension, [2]);
+        using var storage = Storage();
+        await storage.CreateFolderAsync("new", Token);
+
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one/a.txt", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("shows/two", Token));
+        Assert.False(await storage.DeleteEmptyFolderAsync("", Token));
+        Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
+        Assert.True(await storage.DeleteEmptyFolderAsync("new", Token));
+        Assert.Equal(["shows", "shows/one", "shows/one/a.txt", "shows/two", "shows/two/b.bin" + FileTarget.PartialExtension], _server.PathsUnder("files"));
     }
 
     [Fact]

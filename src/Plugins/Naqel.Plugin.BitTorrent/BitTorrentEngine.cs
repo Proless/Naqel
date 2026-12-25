@@ -307,12 +307,14 @@ public sealed class BitTorrentEngine : ITransferEngine
         _stopping.Dispose();
     }
 
-    /// <summary>Takes a torrent out of the engine, with its files or without, and forgets it.</summary>
+    /// <summary>Takes a torrent out of the engine, with its files and folders or without, and forgets it.</summary>
     internal async Task RemoveAsync(TorrentJob job, bool deleteData)
     {
         _jobs.TryRemove(job.Id, out _);
         await job.StopTorrentAsync().ConfigureAwait(false);
+        var folders = deleteData ? job.Folders() : [];
         await Engine.RemoveAsync(job.Manager, deleteData ? RemoveMode.CacheDataAndDownloadedData : RemoveMode.CacheDataOnly).ConfigureAwait(false);
+        TorrentJob.DeleteEmpty(folders);
         File.Delete(TorrentFileOf(job.Id));
         job.Dispose();
     }

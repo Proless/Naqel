@@ -35,3 +35,4 @@ Naqel.Sftp.SftpStorage.DeleteAsync(Naqel.Storage.StorageItem! item, System.Threa
 Naqel.Sftp.SftpStorage.Dispose() -> void
 Naqel.Sftp.SftpStorage.MoveAsync(Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
 Naqel.Sftp.SftpStorage.CreateFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
+Naqel.Sftp.SftpStorage.DeleteEmptyFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!

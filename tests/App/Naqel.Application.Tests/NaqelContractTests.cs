@@ -384,6 +384,15 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.All(jobs, job => Assert.Equal(new Uri("location://downloads/Documents/everyone/"), job.Destination));
         Assert.Equal(["Documents/everyone/bye.txt", "Documents/everyone/hello.txt", "everyone/bye.txt", "everyone/hello.txt"], Saved());
 
+        // The folder for them goes with the last one removed with its file, but not one the rules or the user chose
+        await naqel.Jobs.RemoveAsync(jobs[0].Id, deleteData: true, Token);
+        Assert.Equal(["Documents/everyone/hello.txt", "everyone/bye.txt", "everyone/hello.txt"], Saved());
+        foreach (var job in (await naqel.Jobs.ListAsync(Token)).ToList())
+        {
+            await naqel.Jobs.RemoveAsync(job.Id, deleteData: true, Token);
+        }
+        Assert.Equal(["Documents"], Directory.GetFileSystemEntries(Downloads, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
+
         // One without a title has none, and a folder can't lead out of the destination
         Assert.Null((await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:x")) { Destination = ToDownloads, Title = "  " }, Token)).Title);
         foreach (var folder in new[] { "../out", "/etc", "a\\b", "a//b" })

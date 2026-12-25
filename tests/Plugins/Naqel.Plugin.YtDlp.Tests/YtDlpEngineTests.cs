@@ -295,6 +295,8 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         await manager.RemoveAsync(job.Id, deleteData: true, Token);
         Assert.False(File.Exists(saved));
+        // Where the user had it saved stays
+        Assert.Equal(["films"], Directory.GetFileSystemEntries(CloudFolder).Select(Path.GetFileName));
     }
 
     [Fact]
@@ -505,7 +507,8 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
             Assert.Equal(["One [v0].mp4", "Two [v1].mp4"], NamesIn(folder));
             Assert.Equal(["One [v0].mp4", "Two [v1].mp4"], done.Progress.Files.Select(file => file.Name));
             await manager.RemoveAsync(id, deleteData: true, Token);
-            Assert.Empty(NamesIn(folder));
+            // With the playlist's folder
+            Assert.Empty(Directory.GetFileSystemEntries(CloudFolder));
         }
     }
 
@@ -1405,7 +1408,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     }
 
     // A storage that isn't a folder on disk to Naqel, such as a cloud drive, kept in one for the test
-    private sealed class Cloud(FileStorage folder) : IStorage, IStorageDelete
+    private sealed class Cloud(FileStorage folder) : IStorage, IStorageDelete, IStorageFolders
     {
         public StorageCapabilities Capabilities => folder.Capabilities;
 
@@ -1419,5 +1422,9 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info) => folder.OpenWrite(path, mode, info);
 
         public Task DeleteAsync(StorageItem item, CancellationToken cancellationToken) => folder.DeleteAsync(item, cancellationToken);
+
+        public Task<StorageItem> CreateFolderAsync(string path, CancellationToken cancellationToken) => folder.CreateFolderAsync(path, cancellationToken);
+
+        public Task<bool> DeleteEmptyFolderAsync(string path, CancellationToken cancellationToken) => folder.DeleteEmptyFolderAsync(path, cancellationToken);
     }
 }

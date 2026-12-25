@@ -397,24 +397,99 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         await manager.RemoveAsync(job.Id, deleteData: true, Token);
 
         Assert.Equal(["not-this-jobs.txt"], FilesIn(root));
+        // The folder made for one of them is gone with it
+        Assert.Empty(Directory.GetDirectories(root));
         Assert.Null(manager.Find(job.Id));
     }
 
     [Fact]
-    public async Task Removing_an_unfinished_job_with_its_data_discards_what_its_target_kept()
+    public async Task Removing_a_job_with_its_data_keeps_the_folder_it_saved_to_and_those_with_something_else_in_them()
     {
-        Slow("big.bin", 200_000);
+        var root = Location("media");
+        var folder = Folder(("a/one.txt", 100), ("a/b/two.txt", 100), ("c/d/three.txt", 100));
         var manager = await StartAsync();
-        var job = await manager.AddAsync(new Uri("slow:big.bin"), Output, cancellationToken: Token);
-        await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
-        await manager.PauseAsync(job.Id, Token);
-        var output = Path.Combine(_temp, "out");
-        Assert.Contains("big.bin" + FileTarget.PartialExtension, FilesIn(output));
+        var job = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media", "backup"), cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Completed);
+        File.WriteAllBytes(Path.Combine(root, "backup", "a", "note.txt"), [1]);
 
         await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        Assert.Equal(["backup/a/note.txt"], FilesIn(root));
+        Assert.Equal(["backup", "backup/a"], FoldersIn(root));
 
-        Assert.Empty(FilesIn(output));
-        Assert.Null(await _store.GetEngineStateAsync(job.Id, "checkpoint:", Token));
+        File.Delete(Path.Combine(root, "backup", "a", "note.txt"));
+        var again = await manager.AddAsync(new Uri(folder), StorageLocations.UriOf("media", "backup"), cancellationToken: Token);
+        await StateAsync(manager, again.Id, JobState.Completed);
+        await manager.RemoveAsync(again.Id, deleteData: true, Token);
+        Assert.Equal(["backup"], FoldersIn(root));
+    }
+
+    private static string[] FoldersIn(string folder) =>
+        [.. Directory.GetDirectories(folder, "*", SearchOption.AllDirectories).Select(inner => Path.GetRelativePath(folder, inner).Replace(Path.DirectorySeparatorChar, '/')).Order(StringComparer.Ordinal)];
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Removing_an_unfinished_job_discards_what_its_target_kept_also_without_deleting_its_files(bool located, bool deleteData)
+    {
+        Slow("a.bin", 1_000, delayMs: 0);
+        Slow("sub/big.bin", 200_000);
+        var root = located ? Location("media") : Path.Combine(_temp, "out");
+        var manager = await StartAsync();
+        var job = await manager.AddAsync(new Uri("slow:folder/"), located ? StorageLocations.UriOf("media") : Output, cancellationToken: Token);
+        await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
+        await manager.PauseAsync(job.Id, Token);
+        Assert.Equal(["a.bin", "sub/big.bin" + FileTarget.PartialExtension], FilesIn(root));
+
+        await manager.RemoveAsync(job.Id, deleteData, Token);
+
+        // What finished stays unless it's to go too, which a plain folder's files don't
+        Assert.Equal(located && deleteData ? [] : ["a.bin"], FilesIn(root));
+        Assert.Empty(Directory.GetDirectories(root));
+        Assert.Null(await _store.GetEngineStateAsync(job.Id, "checkpoint:sub/big.bin", Token));
+    }
+
+    [Fact]
+    public async Task An_unfinished_job_is_removed_also_when_what_its_target_kept_cant_be_reached()
+    {
+        Slow("big.bin", 200_000);
+        var root = Location("media");
+        var manager = await StartAsync();
+        var job = await manager.AddAsync(new Uri("slow:big.bin"), StorageLocations.UriOf("media"), cancellationToken: Token);
+        await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
+        await manager.PauseAsync(job.Id, Token);
+        _locations.Remove("media");
+
+        await manager.RemoveAsync(job.Id, cancellationToken: Token);
+
+        Assert.Null(manager.Find(job.Id));
+        Assert.Equal(["big.bin" + FileTarget.PartialExtension], FilesIn(root));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_folder_jobs_were_given_of_their_own_goes_with_the_last_of_them(bool located)
+    {
+        var root = located ? Location("media") : Path.Combine(_temp, "out");
+        var into = new Uri((located ? StorageLocations.UriOf("media") : Output).AbsoluteUri + "talks/a%20list/");
+        var data = new Dictionary<string, string> { [JobData.Folder] = "a list" };
+        Slow("big.bin", 200_000);
+        var manager = await StartAsync();
+        var first = await manager.AddAsync(new Uri("slow:big.bin"), into, data: data, cancellationToken: Token);
+        // One that hasn't saved anything there yet, but may still
+        var second = await manager.AddAsync(new Uri("slow:nothing.bin"), into, data: data, cancellationToken: Token);
+        await StateAsync(manager, second.Id, JobState.Failed);
+        await EventuallyAsync(manager, first.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
+
+        await manager.RemoveAsync(first.Id, cancellationToken: Token);
+        Assert.Equal(["talks", "talks/a list"], FoldersIn(root));
+
+        await manager.RemoveAsync(second.Id, cancellationToken: Token);
+        // Only theirs: the one it's in is where the user had them go
+        Assert.Equal(["talks"], FoldersIn(root));
+        Assert.Empty(FilesIn(root));
     }
 
     [Fact]

@@ -32,6 +32,9 @@ public sealed class FakeWebDavServer : HttpMessageHandler
     /// <summary>The folders' quota, as RFC 4331 says it, or <c>null</c> for a server that doesn't say one.</summary>
     public (long Available, long Used)? Quota { get; set; }
 
+    /// <summary>A link listed with what's in every folder that isn't one in it, such as to elsewhere on the server.</summary>
+    public string? StrayHref { get; set; }
+
     /// <summary>Whether hrefs are whole URLs rather than paths, as some servers write them.</summary>
     public bool AbsoluteHrefs { get; set; }
 
@@ -161,6 +164,10 @@ public sealed class FakeWebDavServer : HttpMessageHandler
             paths.AddRange(_items.Keys.Where(other => other.Length > 0 && Parent(other) == path));
         }
         var xml = new StringBuilder("<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\">");
+        if (depth == "1" && StrayHref != null)
+        {
+            xml.Append("<d:response><d:href>").Append(StrayHref).Append("</d:href></d:response>");
+        }
         foreach (var each in paths)
         {
             var item = _items[each];
