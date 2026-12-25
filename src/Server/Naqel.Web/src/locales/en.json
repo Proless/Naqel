@@ -816,6 +816,7 @@
     "tooMany": "Too many attempts. Try again in a minute.",
     "serverAnswered": "Server error {status, number} {text}",
     "desktopOnly": "Only available in the desktop app",
+    "unreachable": "Can't reach Naqel. Check the connection, then try again.",
     "connectionClosed": "Connection lost"
   },
   "server": {
