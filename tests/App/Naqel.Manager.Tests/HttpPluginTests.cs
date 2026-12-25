@@ -66,9 +66,65 @@ public sealed class HttpPluginTests : IDisposable
         Assert.Empty(set.Failures);
         var http = set.Plugins.Single(plugin => plugin.Manifest.Id == "Naqel.Plugin.Http");
         Assert.StartsWith("Naqel.Http/", http.Settings.GetValue("userAgent"), StringComparison.Ordinal);
-        Assert.Equal(["GreetingResolver", "HttpSourceResolver"], set.SourceResolvers.Select(resolver => resolver.GetType().Name));
+        Assert.Equal(["GreetingResolver", "HttpResolver"], set.SourceResolvers.Select(resolver => resolver.GetType().Name));
         Assert.True(set.SourceResolvers[1].CanResolve(new Uri("https://example.com/file.zip")));
         Assert.True(Assert.Single(set.TargetResolvers).CanResolve(new Uri("https://example.com/upload/")));
+    }
+
+    [Fact]
+    public async Task The_user_agent_changed_while_it_runs_is_sent_with_the_next_request()
+    {
+        Install(Output, "http");
+        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") });
+        var set = await host.LoadAsync(Token);
+        var (server, link) = Listen();
+        using var _ = server;
+        var agents = new List<string?>();
+        var serving = Task.Run(async () =>
+        {
+            for (var requests = 0; requests < 4; requests++)
+            {
+                var request = await server.GetContextAsync();
+                agents.Add(request.Request.UserAgent);
+                request.Response.ContentLength64 = 0;
+                request.Response.Close();
+            }
+        }, Token);
+
+        async Task AskAsync()
+        {
+            var source = Assert.IsType<ResolvedSource>(await Assert.Single(set.SourceResolvers).ResolveAsync(link, ResolveContext.Default, Token).FirstAsync(Token));
+            await source.Source.GetInfoAsync(Token);
+            var target = await Assert.Single(set.TargetResolvers).ResolveAsync(link, "", null, ResolveContext.Default, Token);
+            await using var session = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 0 }), Token);
+            await session.WritePartAsync(ByteRange.All, new MemoryStream(), Token);
+        }
+        await AskAsync();
+        await host.SetSettingsAsync("Naqel.Plugin.Http", new Dictionary<string, string?> { ["userAgent"] = "Mine/1.0" }, Token);
+        await AskAsync();
+        await serving.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        Assert.All(agents.Take(2), agent => Assert.StartsWith("Naqel.Http/", agent, StringComparison.Ordinal));
+        Assert.Equal(["Mine/1.0", "Mine/1.0"], agents.Skip(2));
+    }
+
+    // A server on this machine, at a port that's free
+    private static (System.Net.HttpListener Server, Uri Link) Listen()
+    {
+        for (var tries = 0; ; tries++)
+        {
+            var link = new Uri($"http://127.0.0.1:{Random.Shared.Next(20_000, 60_000)}/");
+            var server = new System.Net.HttpListener { Prefixes = { link.AbsoluteUri } };
+            try
+            {
+                server.Start();
+                return (server, new Uri(link, "file.bin"));
+            }
+            catch (System.Net.HttpListenerException) when (tries < 20)
+            {
+                // Taken
+            }
+        }
     }
 
     [Fact]

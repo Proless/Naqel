@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using MonoTorrent;
 using MonoTorrent.Client;
+using MonoTorrent.Dht;
 using Naqel.Plugins;
 
 namespace Naqel.Plugin.BitTorrent;
@@ -27,10 +28,13 @@ public sealed class BitTorrentEngine : ITransferEngine
     // The metadata of the magnet links looked at most lately, kept to add them with, by info hash
     private const int MostMetadataKept = 16;
 
-    private readonly BitTorrentOptions _options;
     private readonly string _directory;
     private readonly ConcurrentDictionary<string, TorrentJob> _jobs = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stopping = new();
+    private readonly Func<IDhtEngine> _createDht;
+    // MonoTorrent's settings are changed one after another, each from those before
+    private readonly SemaphoreSlim _changing = new(1, 1);
+    private volatile BitTorrentOptions _options;
     private ClientEngine? _engine;
     private IEngineHost? _host;
     private Task? _reporting;
@@ -39,14 +43,16 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// <summary>
     /// An engine that keeps its state in <paramref name="directory"/>.
     /// </summary>
-    /// <param name="options">The port, the network features and the seed ratio</param>
+    /// <param name="options">The port, the network features and the seed ratio, until others apply (<see cref="ApplyAsync"/>)</param>
     /// <param name="directory">Where the engine keeps fast-resume data, magnet metadata and torrent files</param>
-    public BitTorrentEngine(BitTorrentOptions options, string directory)
+    /// <param name="createDht">Makes the DHT; MonoTorrent's, unless a test has its own</param>
+    public BitTorrentEngine(BitTorrentOptions options, string directory, Func<IDhtEngine>? createDht = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrEmpty(directory);
         _options = options;
         _directory = directory;
+        _createDht = createDht ?? Factories.Default.CreateDht;
     }
 
     /// <inheritdoc />
@@ -82,7 +88,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// <remarks>The files of a torrent to download (<see cref="InspectAsync"/> offers them), all of them where none is chosen.</remarks>
     public IReadOnlyList<SettingDefinition> JobSettings { get; } = [new(TorrentFiles.Setting, "Files", SettingKind.Choice) { Multiple = true }];
 
-    /// <summary>The options it runs with.</summary>
+    /// <summary>The options it runs with (<see cref="ApplyAsync"/>).</summary>
     public BitTorrentOptions Options => _options;
 
     internal IEngineHost Host => _host ?? throw new InvalidOperationException("The engine hasn't started");
@@ -144,21 +150,62 @@ public sealed class BitTorrentEngine : ITransferEngine
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
         Directory.CreateDirectory(TorrentsDirectory);
-        var any = new IPEndPoint(IPAddress.Any, _options.Port);
         var settings = new EngineSettingsBuilder
         {
             CacheDirectory = Path.Combine(_directory, "cache"),
             AutoSaveLoadFastResume = true,
-            AutoSaveLoadMagnetLinkMetadata = true,
-            AutoSaveLoadDhtCache = _options.Dht,
-            AllowPortForwarding = _options.PortForwarding,
-            AllowLocalPeerDiscovery = _options.LocalPeerDiscovery,
-            ListenEndPoints = new Dictionary<string, IPEndPoint> { ["ipv4"] = any },
-            DhtEndPoint = _options.Dht ? any : null,
-        }.ToSettings();
-        _engine = new ClientEngine(settings, Factories.Default.WithDhtCreator(() => new OnDemandDhtEngine(Factories.Default.CreateDht)));
+            AutoSaveLoadMagnetLinkMetadata = true
+        };
+        _engine = new ClientEngine(With(settings, _options), Factories.Default.WithDhtCreator(() => new OnDemandDhtEngine(_createDht)));
         _reporting = Task.Run(ReportAsync, CancellationToken.None);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Goes on with other options, also while torrents run, which stay connected to their peers: with another port it
+    /// listens there, the DHT and the others come and go, and a torrent that has shared enough by the new ratio completes.
+    /// </summary>
+    public async Task ApplyAsync(BitTorrentOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        _options = options;
+        // By the latest options, where they changed again meanwhile
+        await ChangeAsync(settings => With(settings, _options)).ConfigureAwait(false);
+    }
+
+    // MonoTorrent's settings changed from those it has; one that isn't started takes the options as it does
+    private async Task ChangeAsync(Func<EngineSettingsBuilder, EngineSettings> change)
+    {
+        await _changing.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_engine is { } engine && !_stopping.IsCancellationRequested)
+            {
+                await engine.UpdateSettingsAsync(change(new EngineSettingsBuilder(engine.Settings))).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _changing.Release();
+        }
+    }
+
+    // An end point that stays the same is left as it is, as MonoTorrent takes any other for a change, and listens anew
+    private static EngineSettings With(EngineSettingsBuilder settings, BitTorrentOptions options)
+    {
+        var any = new IPEndPoint(IPAddress.Any, options.Port);
+        if (!any.Equals(settings.ListenEndPoints.GetValueOrDefault("ipv4")))
+        {
+            settings.ListenEndPoints = new Dictionary<string, IPEndPoint> { ["ipv4"] = any };
+        }
+        if (!options.Dht || !any.Equals(settings.DhtEndPoint))
+        {
+            settings.DhtEndPoint = options.Dht ? any : null;
+        }
+        settings.AutoSaveLoadDhtCache = options.Dht;
+        settings.AllowPortForwarding = options.PortForwarding;
+        settings.AllowLocalPeerDiscovery = options.LocalPeerDiscovery;
+        return settings.ToSettings();
     }
 
     /// <inheritdoc />
@@ -285,8 +332,11 @@ public sealed class BitTorrentEngine : ITransferEngine
     public async Task SetLimitsAsync(EngineLimits limits, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(limits);
-        var settings = new EngineSettingsBuilder(Engine.Settings) { MaximumDownloadRate = RateOf(limits.MaxBytesPerSecond) }.ToSettings();
-        await Engine.UpdateSettingsAsync(settings).ConfigureAwait(false);
+        await ChangeAsync(settings =>
+        {
+            settings.MaximumDownloadRate = RateOf(limits.MaxBytesPerSecond);
+            return settings.ToSettings();
+        }).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -303,7 +353,10 @@ public sealed class BitTorrentEngine : ITransferEngine
             await job.KeepUploadedAsync(CancellationToken.None).ConfigureAwait(false);
             job.Dispose();
         }
+        // Not while its settings change
+        await _changing.WaitAsync().ConfigureAwait(false);
         _engine?.Dispose();
+        _changing.Release();
         _stopping.Dispose();
     }
 

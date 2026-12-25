@@ -127,6 +127,82 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Settings_changed_while_it_runs_reach_its_engine()
+    {
+        var directory = Path.Combine(_temp, "plugins", "bittorrent");
+        foreach (var file in Directory.GetFiles(Output, "*", SearchOption.AllDirectories))
+        {
+            var to = Path.Combine(directory, Path.GetRelativePath(Output, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+        var host = new PluginHost(new PluginHostOptions { PluginsDirectory = Path.Combine(_temp, "plugins"), DataDirectory = Path.Combine(_temp, "data") });
+        var engine = Assert.Single((await host.LoadAsync(Token)).Engines);
+        await using var manager = new JobManager(new JobManagerOptions { Store = _store, Engines = { engine } });
+        await manager.StartAsync(Token);
+        Assert.Equal(("6881", (double?)0), (engine.Facts[0].Text, engine.Facts[1].Number));
+
+        await host.SetSettingsAsync("Naqel.Plugin.BitTorrent", new Dictionary<string, string?> { ["port"] = "51413", ["dht"] = "false" }, Token);
+
+        Assert.Equal(("51413", "Off"), (engine.Facts[0].Text, engine.Facts[1].Text));
+    }
+
+    [Fact]
+    public async Task Its_settings_apply_at_once_while_a_torrent_seeds_which_goes_on()
+    {
+        _swarm = await Swarm.StartAsync(_temp);
+        var made = new List<FakeDht>();
+        var options = new BitTorrentOptions { SeedRatio = 100, Port = Swarm.FreePort(), Dht = true, PortForwarding = false, LocalPeerDiscovery = false };
+        var engine = new BitTorrentEngine(options, EngineDirectory, () =>
+        {
+            made.Add(new FakeDht());
+            return made[^1];
+        });
+        var locations = new StorageLocations();
+        locations.Add("downloads", new FileStorage(Downloads));
+        await using var manager = new JobManager(new JobManagerOptions { Locations = locations, Store = _store, Engines = { engine } });
+        await manager.StartAsync(Token);
+        // Without a torrent there's no DHT, only the setting for it
+        Assert.Empty(made);
+        var id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token)).Id;
+        await UntilAsync(manager, id, JobState.Seeding);
+        Assert.False(Assert.Single(made).Disposed);
+        Assert.True(await ListensAsync(options.Port));
+
+        var changed = options with { Port = Swarm.FreePort(), Dht = false };
+        await engine.ApplyAsync(changed);
+        Assert.True(await ListensAsync(changed.Port));
+        Assert.False(await ListensAsync(options.Port));
+        Assert.True(made[0].Disposed);
+
+        await engine.ApplyAsync(changed with { Dht = true });
+        Assert.Equal((2, false), (made.Count, made[^1].Disposed));
+        // The limits, which are the engine's settings too, change nothing of these, nor these the limits
+        await manager.SetEngineLimitsAsync(new EngineLimits { MaxBytesPerSecond = 1_000_000 }, Token);
+        Assert.True(await ListensAsync(changed.Port));
+        Assert.Equal((2, false), (made.Count, made[^1].Disposed));
+        Assert.Equal((JobState.Seeding, null), (manager.Find(id)!.State, manager.Find(id)!.Error));
+
+        // What it has shared is enough now
+        await engine.ApplyAsync(changed with { SeedRatio = 0 });
+        await UntilAsync(manager, id, JobState.Completed);
+    }
+
+    private static async Task<bool> ListensAsync(int port)
+    {
+        using var client = new System.Net.Sockets.TcpClient();
+        try
+        {
+            await client.ConnectAsync(System.Net.IPAddress.Loopback, port, Token);
+            return true;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return false;
+        }
+    }
+
+    [Fact]
     public void Its_options_follow_the_settings_with_adr_0023s_defaults()
     {
         var defaults = BitTorrentOptions.From(new Settings());
