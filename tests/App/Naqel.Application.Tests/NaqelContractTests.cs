@@ -1943,6 +1943,12 @@ public abstract class NaqelContractTests : IAsyncLifetime
         kept = await naqel.Plugins.GetSettingsAsync("Naqel.TestPlugin", Token);
         Assert.Equal(("hello", false, true), (kept.Single(setting => setting.Definition.Key == "greeting").Value, kept.Single(setting => setting.Definition.Key == "greeting").IsSet, kept.Single(setting => setting.Definition.Key == "token").IsSet));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.GetSettingsAsync("Not.Loaded", Token)));
+        // An id is the same however it's written, as NuGet has it
+        await naqel.Plugins.SetSettingsAsync("naqel.testplugin", new Dictionary<string, string?> { ["greeting"] = "in any case" }, Token);
+        foreach (var id in new[] { "Naqel.TestPlugin", "NAQEL.TESTPLUGIN" })
+        {
+            Assert.Equal("in any case", (await naqel.Plugins.GetSettingsAsync(id, Token)).Single(setting => setting.Definition.Key == "greeting").Value);
+        }
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.SetSettingsAsync("Not.Loaded", new Dictionary<string, string?>(), Token)));
     }
 

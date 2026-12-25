@@ -203,6 +203,30 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Jobs_that_stopped_sharing_for_a_move_that_couldnt_begin_go_on()
+    {
+        var engine = new FakeEngine();
+        var manager = await StartAsync(Options(engine));
+        var jobs = new List<JobInfo>();
+        foreach (var number in new[] { 1, 2 })
+        {
+            jobs.Add(await manager.AddAsync(Link(number), new Uri("location://downloads/"), cancellationToken: Token));
+            await StateAsync(manager, jobs[^1].Id, JobState.Preparing);
+            engine.Files[jobs[^1].Id] = [$"films/{number}.mkv"];
+            engine.Job(jobs[^1].Id).Complete(seeding: true);
+            await StateAsync(manager, jobs[^1].Id, JobState.Seeding);
+        }
+        engine.Job(jobs[1].Id).PauseFailure = new IOException("It can't stop");
+
+        var why = await Assert.ThrowsAsync<IOException>(() => manager.MoveFilesAsync(new ItemMove("downloads", "films", "videos"), deleting: false,
+            () => Task.FromException<(bool, string)>(new InvalidOperationException("It was moved all the same")), Token));
+
+        Assert.Equal("It can't stop", why.Message);
+        Assert.Equal((1, 1), (engine.Job(jobs[0].Id).Pauses, engine.Job(jobs[0].Id).Resumes));
+        await StateAsync(manager, jobs[0].Id, JobState.Seeding);
+    }
+
+    [Fact]
     public async Task A_job_that_reads_whats_to_be_moved_keeps_it_there_until_its_completed()
     {
         var engine = new FakeEngine(scheme: "location");
@@ -371,6 +395,54 @@ public sealed class JobManagerTests : IAsyncDisposable
         await EventuallyAsync(() => manager.Find(download.Id)!.Data.ContainsKey(JobData.ContinuedAs), "the download says what it continued as");
         Assert.Equal(torrent.Id, manager.Find(download.Id)!.Data[JobData.ContinuedAs]);
         Assert.Equal(download.Id, manager.Find(torrent.Id)!.Data[JobData.ContinuedFrom]);
+    }
+
+    [Fact]
+    public async Task Removing_a_job_as_a_file_is_handed_over_to_it_keeps_the_next_file_from_nothing()
+    {
+        var naqel = new FakeEngine("naqel", "fake");
+        var torrents = TorrentEngine();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        torrents.AddGate = gate.Task;
+        var options = Options(torrents, naqel);
+        var added = new EventLog(JobEventKind.Added);
+        options.Observers.Add(added);
+        var manager = await StartAsync(options);
+        var download = await manager.AddAsync(Link(1), new Uri("location://downloads/"), cancellationToken: Token);
+
+        naqel.Job(download.Id).Report(new JobSnapshot
+        {
+            State = JobState.Completed,
+            ContentComplete = true,
+            Files = [.. new[] { "a.torrent", "b.torrent" }.Select(name => new JobFile(name, name, 10, 10, Done: true, Location: "/downloads/" + name))]
+        });
+        await EventuallyAsync(() => added.Jobs.Count == 2, "the first file continued as a job");
+        // The user removes it before its engine has taken it
+        var removing = manager.RemoveAsync(added.Jobs[1].Id, cancellationToken: Token);
+        gate.SetResult();
+        await removing;
+
+        await EventuallyAsync(() => added.Jobs.Count == 3, "the second one did too");
+        Assert.Equal(new Uri("location://downloads/b.torrent"), added.Jobs[2].Reference);
+        // Each says where it's from as it's added
+        Assert.All(added.Jobs.Skip(1), job => Assert.Equal(download.Id, job.Data.GetValueOrDefault(JobData.ContinuedFrom)));
+    }
+
+    // The jobs of the events of one kind
+    private sealed class EventLog(JobEventKind kind) : IJobObserver
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<JobInfo> _jobs = new();
+
+        public IReadOnlyList<JobInfo> Jobs => [.. _jobs];
+
+        public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
+        {
+            if (jobEvent.Kind == kind)
+            {
+                _jobs.Enqueue(jobEvent.Job);
+            }
+            return Task.CompletedTask;
+        }
     }
 
     [Fact]

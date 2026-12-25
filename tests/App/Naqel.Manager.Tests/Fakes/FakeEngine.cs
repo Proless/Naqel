@@ -180,8 +180,15 @@ public sealed class FakeJob(FakeEngine engine, JobRequest request, string id) : 
     /// <summary>When set, pausing waits for it before it reports, as an engine does that stops a run first.</summary>
     public Task? PauseGate { get; set; }
 
+    /// <summary>When set, pausing fails with it.</summary>
+    public Exception? PauseFailure { get; set; }
+
     public async Task PauseAsync(CancellationToken cancellationToken)
     {
+        if (PauseFailure is { } failure)
+        {
+            throw failure;
+        }
         Pauses++;
         if (PauseGate is { } gate)
         {
