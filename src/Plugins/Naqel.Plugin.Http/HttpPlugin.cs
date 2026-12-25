@@ -28,9 +28,8 @@ public sealed class HttpPlugin : INaqelPlugin
             }
         ]);
 
-        var transport = new HttpTransport(HttpTransport.Default.Client) { UserAgent = context.Settings.GetValue(UserAgentSetting) };
-        // Describing every link costs a request each; the engine describes a single file itself when it needs its name
-        registry.AddSourceResolver(new HttpSourceResolver(transport, describe: false), ResolverRole.Protocol);
-        registry.AddTargetResolver(new HttpTargetResolver(transport), ResolverRole.Protocol);
+        var resolver = new HttpResolver(context.Settings);
+        registry.AddSourceResolver(resolver, ResolverRole.Protocol);
+        registry.AddTargetResolver(resolver, ResolverRole.Protocol);
     }
 }

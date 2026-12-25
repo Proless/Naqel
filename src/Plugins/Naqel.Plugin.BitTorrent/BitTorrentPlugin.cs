@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Naqel.Plugins;
 
@@ -74,6 +75,24 @@ public sealed class BitTorrentPlugin : INaqelPlugin
                 Group = NetworkGroup
             }
         ]);
-        registry.AddEngine(new BitTorrentEngine(BitTorrentOptions.From(context.Settings), Path.Combine(context.DataDirectory, "engine")));
+        var engine = new BitTorrentEngine(BitTorrentOptions.From(context.Settings), Path.Combine(context.DataDirectory, "engine"));
+        context.Settings.Changed += changed =>
+        {
+            _ = ApplyAsync(engine, BitTorrentOptions.From(context.Settings));
+        };
+        registry.AddEngine(engine);
+    }
+
+    private static async Task ApplyAsync(BitTorrentEngine engine, BitTorrentOptions options)
+    {
+        try
+        {
+            await engine.ApplyAsync(options).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            // They're kept, so they apply when Naqel starts the next time
+            Trace.TraceWarning($"BitTorrent's changed settings couldn't be applied while it runs: {ex.Message}");
+        }
     }
 }

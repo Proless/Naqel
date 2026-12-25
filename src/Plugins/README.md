@@ -4,7 +4,7 @@ The plugins that come with Naqel. A plugin adds protocols, sites, storage kinds,
 
 | Plugin | What |
 |---|---|
-| `Naqel.Plugin.Http` | HTTP and HTTPS downloads and uploads, from `Naqel.Http`, with a User-Agent setting |
+| `Naqel.Plugin.Http` | HTTP and HTTPS downloads and uploads, from `Naqel.Http`, with a User-Agent setting, which applies to the next request |
 | `Naqel.Plugin.WebDav` | WebDAV, from `Naqel.WebDav`: a folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a kind of location, with its URL, user name and password |
 | `Naqel.Plugin.Sftp` | SFTP, from `Naqel.Sftp`: a folder on an SSH server, such as a NAS, a VPS or any Linux machine, as a kind of location, signed in to with a password or a private key, the server's host key learned when the location is kept and checked from then on |
 | `Naqel.Plugin.Ntfy` | A notification to each ntfy topic you add when a transfer completes or fails, each with its URL, an access token, and a switch for each, and a test notification from its dialog |
