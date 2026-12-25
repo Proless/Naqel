@@ -95,8 +95,8 @@ internal sealed class NaqelJob : IEngineJob
     }
 
     // Each file goes to the target it went to before: an unfinished one's target discards what it kept through its own
-    // abort, and a finished one is deleted where its storage can delete it, if they're to be. The folders made for them,
-    // empty then, go too, but not the one the job saves to.
+    // abort, and a finished one is deleted from its folder, or where its storage can delete it, if they're to be. The folders
+    // made for them, empty then, go too, but not the one the job saves to.
     private async Task DeleteDataAsync(bool finished, CancellationToken token)
     {
         var done = await LoadDoneAsync(token).ConfigureAwait(false);
@@ -121,6 +121,10 @@ internal sealed class NaqelJob : IEngineJob
                     await kept.Storage.GetAsync(path, token).ConfigureAwait(false) is { IsFolder: false } item)
                 {
                     await deleter.DeleteAsync(item, token).ConfigureAwait(false);
+                }
+                else if (target is FileTarget && saved.Location is { } location)
+                {
+                    await DeleteFileAsync(location, token).ConfigureAwait(false);
                 }
                 continue;
             }
@@ -154,6 +158,16 @@ internal sealed class NaqelJob : IEngineJob
                 // The files are gone, which is what was asked for
                 Trace.TraceWarning($"The empty folder {folder} of the job {Id} couldn't be deleted: {ex.Message}");
             }
+        }
+    }
+
+    // A file it wrote into a folder of the computer, where it is by its full path; one that's gone already is deleted too
+    private static async Task DeleteFileAsync(string location, CancellationToken token)
+    {
+        var folder = new FileStorage(Path.GetDirectoryName(location)!);
+        if (await folder.GetAsync(Path.GetFileName(location), token).ConfigureAwait(false) is { IsFolder: false } file)
+        {
+            await folder.DeleteAsync(file, token).ConfigureAwait(false);
         }
     }
 
