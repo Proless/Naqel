@@ -21,8 +21,8 @@ public enum JobState
     /// <summary>Moving bytes.</summary>
     Transferring,
 
-    /// <summary>Waiting for the user to answer something, such as a password or a choice.</summary>
-    NeedsAttention,
+    /// <summary>Waiting for the user to respond to a prompt, such as for a password or a choice.</summary>
+    AwaitingResponse,
 
     /// <summary>Stopped by the user; it continues where it stopped when resumed.</summary>
     Paused,

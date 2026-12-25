@@ -31,7 +31,7 @@ Out of scope: see section 7.
 | Resolver | Turns a reference (a link) into sources, further references or choices, or a destination into a target |
 | Storage location | A named place set up once to save to and read from, such as a folder, referred to as `location://name/` |
 | Plugin | A package that adds protocols, sites, storage kinds, engines, hooks or account providers |
-| Interaction | A question a plugin asks the user, such as a password, while its job waits |
+| Prompt | What a plugin shows to get something from the user, such as a password, while its job waits for the response |
 | Contracts | `INaqel`: every operation and event the UIs use, in-process or over the API |
 
 ### 1.4 Conventions
@@ -173,22 +173,22 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-PLG-20 | A plugin should be able to have pages of its own in the side bar, each with its title and an icon, showing a view of data blocks with buttons, on a table's rows too, each asking the plugin again with what's typed; links a page hands over should open *New*, never be added by the page itself, and a live page should be asked for again every few seconds while it's shown and in sight. | Should | Done (`Naqel.Abstractions` 2.0) | `PluginHostTests`, `NaqelContractTests`; `pages.test.ts`, `usePluginPage.test.ts`; e2e `pages.spec.ts`, `navigation.spec.ts`, `pseudo.spec.ts` |
 | FR-PLG-21 | A plugin should be able to add transfers of its own, such as links another program hands over, as the user's are, checked and with the settings' defaults, each saying in its details which plugin added it. | Should | Done (`Naqel.Abstractions` 2.0) | `NaqelContractTests`; e2e `engines.spec.ts` |
 
-### 3.5 Accounts and questions
+### 3.5 Accounts and prompts
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | FR-ACC-01 | The user must be able to sign in to services that account providers offer, list accounts and sign out. | Must | Done | `NaqelContractTests` |
 | FR-ACC-02 | Account secrets must be kept encrypted and survive a restart. | Must | Done | `NaqelContractTests` |
-| FR-INT-01 | A plugin must be able to ask the user (a secret, a choice, a confirmation, opening a page, a captcha) instead of failing; the job needs attention and keeps its place meanwhile. | Must | Done | `InteractionTests`, `NaqelContractTests` |
-| FR-INT-02 | Every UI must list the questions waiting and answer or decline them; answering one twice must fail as not found. | Must | Done | `NaqelContractTests`, `ServerTests`, e2e `actions.spec.ts`, `accounts.spec.ts` |
-| FR-INT-03 | A question must be a view: what it's about, its blocks and fields, and its buttons as its answers, one of which may open a web page instead; a question without a button to answer it must be refused, and so must an answer with a button the question doesn't have. | Must | Done | `InteractionTests`, `NaqelContractTests`, `ContractJsonTests`, `YtDlpEngineTests`, e2e `actions.spec.ts`, `accounts.spec.ts` |
+| FR-INT-01 | A plugin must be able to prompt the user (for a secret, a choice, a confirmation, opening a page, a captcha) instead of failing; the job awaits the response and keeps its place meanwhile. | Must | Done | `PromptTests`, `NaqelContractTests` |
+| FR-INT-02 | Every UI must list the open prompts and respond to them or decline; responding to one twice must fail as not found. | Must | Done | `NaqelContractTests`, `ServerTests`, e2e `actions.spec.ts`, `accounts.spec.ts` |
+| FR-INT-03 | A prompt must be a view: what it's about, its blocks and fields, and its buttons as its responses, one of which may open a web page instead; a prompt without a button to respond with must be refused, and so must a response with a button the prompt doesn't have. | Must | Done | `PromptTests`, `NaqelContractTests`, `ContractJsonTests`, `YtDlpEngineTests`, e2e `actions.spec.ts`, `accounts.spec.ts` |
 
 ### 3.6 Settings and events
 
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | FR-SET-01 | The user must be able to set the jobs at once, those at once from one site, connections per job, an overall speed limit, the default destination, what a job does with a file that's there and the catalog's sources, each checked. | Must | Done | `NaqelContractTests` |
-| FR-EVT-01 | Every change must be reported as an event: jobs, progress a few times a second, questions asked and ended, locations, accounts, plugins and settings. | Must | Done | `EventHubTests`, `NaqelContractTests` |
+| FR-EVT-01 | Every change must be reported as an event: jobs, progress a few times a second, prompts opened and closed, locations, accounts, plugins and settings. | Must | Done | `EventHubTests`, `NaqelContractTests` |
 | FR-EVT-02 | A subscription must hear every change from the moment it's made, in-process and over the API. | Must | Done | `ClientTests`, `ClientContractTests` |
 | FR-EVT-03 | A subscriber that falls behind must be told so (`FellBehind`), without holding up the others. | Must | Done | `EventHubTests` |
 | FR-EVT-04 | A subscriber that stops must end its subscription, on the server too. | Must | Done | `ClientTests` |
@@ -199,7 +199,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 |---|---|---|---|---|
 | FR-DSK-01 | The desktop app must run Naqel in-process, complete without a server. | Must | Done | `DesktopServerTests`, `HostTests`; *by hand* |
 | FR-DSK-02 | It must show the downloads with filters and counts, a job's details with files and parts, and its limits. | Must | Done | through the web UI (FR-DSK-11): e2e `transfers.spec.ts`, `actions.spec.ts` |
-| FR-DSK-03 | It must manage locations, plugins, accounts and settings, and answer questions. | Must | Done | through the web UI (FR-DSK-11): e2e `locations.spec.ts`, `plugins.spec.ts`, `accounts.spec.ts`, `settings.spec.ts`, `actions.spec.ts` |
+| FR-DSK-03 | It must manage locations, plugins, accounts and settings, and let the user respond to prompts. | Must | Done | through the web UI (FR-DSK-11): e2e `locations.spec.ts`, `plugins.spec.ts`, `accounts.spec.ts`, `settings.spec.ts`, `actions.spec.ts` |
 | FR-DSK-04 | It must keep a tray icon: closing the window keeps the jobs going. | Must | Done | *by hand*; starting in the tray: `IntegrationTests` |
 | FR-DSK-05 | It must notify through the system (toasts on Windows, `notify-send` on Linux) while the window isn't looked at, and in the page while it is, for this computer's downloads and the server shown, by its name. | Should | Done | `IntegrationTests`, `HostTests`, `FollowTests`; e2e `transfers.spec.ts`; `NAQEL_TOAST_SMOKE=1` |
 | FR-DSK-06 | One app must run per data folder; a second start hands its links to the first. | Must | Done | `IntegrationTests` |
@@ -242,7 +242,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | FR-WEB-02 | It must ask for the password when there's one and return the user where they were going; without one it must warn that the server is open. | Must | Done | e2e `sign-in.spec.ts`, `transfers.spec.ts` |
 | FR-WEB-03 | It must show the transfers live, with filters and counts, every state's progress and details, reconnecting on its own. | Must | Done | `jobs.test.ts`, e2e `transfers.spec.ts`, `gallery.spec.ts` |
 | FR-WEB-04 | It must add links and pause, resume, retry and remove downloads, one at a time or several together, and show a job's files, parts, limits and labels, and change its limits and labels. | Must | Done | e2e `actions.spec.ts`; `actions.test.ts` |
-| FR-WEB-05 | It must answer plugins' questions. | Must | Done | e2e `actions.spec.ts` |
+| FR-WEB-05 | It must show plugins' prompts, and let the user respond to them or decline. | Must | Done | e2e `actions.spec.ts` |
 | FR-WEB-06 | It must manage locations, plugins, accounts and settings. | Must | Done | e2e `locations.spec.ts`, `plugins.spec.ts`, `accounts.spec.ts`, `settings.spec.ts`; `locations.test.ts`, `plugins.test.ts`, `settings.test.ts`, `server-settings.test.ts` |
 | FR-WEB-07 | It must manage the server's password and API keys. | Must | Done | e2e `password.spec.ts`, `settings.spec.ts` |
 | FR-WEB-08 | It should work on a phone's screen, in light and dark, following the system until light or dark is chosen. | Should | Done | e2e `transfers.spec.ts` (phone, light or dark) |

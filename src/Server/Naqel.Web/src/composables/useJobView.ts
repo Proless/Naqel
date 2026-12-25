@@ -10,7 +10,7 @@ export const JOB_VIEW_MS = 2000
 /**
  * What a transfer's engine shows of it now, such as a torrent's peers and trackers, asked for again every
  * {@link JOB_VIEW_MS} while `active` (its details are open, for an engine that has views) and the page is in sight,
- * one question at a time. It keeps the last view when asking fails, with why, and while the page is out of sight;
+ * one request at a time. It keeps the last view when asking fails, with why, and while the page is out of sight;
  * another transfer, or the details opened again, starts afresh.
  */
 export function useJobView(jobId: Ref<string | null>, active: Ref<boolean>) {

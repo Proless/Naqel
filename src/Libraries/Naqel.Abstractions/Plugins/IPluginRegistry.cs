@@ -115,8 +115,8 @@ public interface IPluginRegistry
     /// Adds a page of the plugin's own, which the UIs list with their sections, such as a search.
     /// </summary>
     /// <param name="page">The page</param>
-    /// <param name="show">Answers what it's asked (<see cref="PageRequest"/>): to show the page, with what's typed in
+    /// <param name="show">Responds to a <see cref="PageRequest"/>: to show the page, with what's typed in
     /// its fields, or to do what one of its buttons says; it throws an exception that says, in Naqel's language, what
     /// went wrong, an <see cref="ArgumentException"/> for what's typed that it refuses</param>
-    void AddPage(PluginPage page, Func<PageRequest, CancellationToken, Task<PageAnswer>> show);
+    void AddPage(PluginPage page, Func<PageRequest, CancellationToken, Task<PageResponse>> show);
 }

@@ -87,7 +87,7 @@ public sealed class LoadedPlugin
     /// </summary>
     /// <exception cref="KeyNotFoundException">It has no such page</exception>
     /// <exception cref="Exception">The page failed, and says why</exception>
-    public Task<PageAnswer> ShowPageAsync(string page, PageRequest request, CancellationToken cancellationToken)
+    public Task<PageResponse> ShowPageAsync(string page, PageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(request);

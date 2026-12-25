@@ -6,7 +6,7 @@ import type { JobInfo } from '../../api/client'
 import TransferRow from './TransferRow.vue'
 import ListSheet from '../common/ListSheet.vue'
 import { useSignIn } from '../../composables/useSignIn'
-import { useQuestions } from '../../stores/questions'
+import { usePrompts } from '../../stores/prompts'
 
 // The transfers, on a ListSheet with a gutter for the lines' numbers, under their toolbar and above column heads;
 // skeleton lines until the first list arrives, and a footer that says where they save
@@ -16,12 +16,12 @@ const emit = defineEmits<{
   open: [job: JobInfo]
   pause: [job: JobInfo]
   resume: [job: JobInfo]
-  answer: [job: JobInfo]
+  respond: [job: JobInfo]
   signIn: [job: JobInfo]
   copy: [job: JobInfo]
   remove: [job: JobInfo, deleteData: boolean]
 }>()
-const questions = useQuestions()
+const prompts = usePrompts()
 const { t } = useI18n()
 const { serviceFor } = useSignIn()
 // "3 minutes ago" moves on by itself
@@ -74,13 +74,13 @@ watch(
           :selected="selected.has(job.id)"
           :selecting="selected.size > 0"
           :compact="compact"
-          :asking="questions.forJob(job.id) !== null"
+          :prompted="prompts.forJob(job.id) !== null"
           :needs-account="serviceFor(job) !== null"
           @select="(value) => emit('select', job.id, value)"
           @open="emit('open', job)"
           @pause="emit('pause', job)"
           @resume="emit('resume', job)"
-          @answer="emit('answer', job)"
+          @respond="emit('respond', job)"
           @sign-in="emit('signIn', job)"
           @copy="emit('copy', job)"
           @remove="(deleteData) => emit('remove', job, deleteData)"

@@ -192,7 +192,6 @@ Naqel.Contracts.JobView.<Clone>$() -> Naqel.Contracts.JobView!
 Naqel.Contracts.JobView.Deconstruct(out Naqel.Plugins.PluginView? View) -> void
 Naqel.Contracts.IJobOperations.GetViewAsync(string! jobId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.JobView!>!
 Naqel.Contracts.JobView.JobView(Naqel.Plugins.PluginView? View) -> void
-Naqel.Contracts.IPluginOperations.ShowPageAsync(string! pluginId, string! page, Naqel.Plugins.PageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.PageAnswer!>!
 Naqel.Contracts.PluginInfo.Pages.init -> void
 Naqel.Contracts.PluginInfo.Pages.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.PluginPage!>!
 Naqel.Contracts.NaqelSettings.MaxActiveJobsPerHost.init -> void
@@ -439,3 +438,50 @@ Naqel.Contracts.AddJobRequest.Title.get -> string?
 Naqel.Contracts.AddJobRequest.Title.init -> void
 Naqel.Contracts.AddJobRequest.Folder.init -> void
 Naqel.Contracts.AddJobRequest.Folder.get -> string!
+Naqel.Contracts.PromptClosed
+override Naqel.Contracts.PromptClosed.ToString() -> string!
+static Naqel.Contracts.PromptClosed.operator !=(Naqel.Contracts.PromptClosed? left, Naqel.Contracts.PromptClosed? right) -> bool
+static Naqel.Contracts.PromptClosed.operator ==(Naqel.Contracts.PromptClosed? left, Naqel.Contracts.PromptClosed? right) -> bool
+override Naqel.Contracts.PromptClosed.GetHashCode() -> int
+override Naqel.Contracts.PromptClosed.Equals(object? obj) -> bool
+override sealed Naqel.Contracts.PromptClosed.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+Naqel.Contracts.PromptClosed.Equals(Naqel.Contracts.PromptClosed? other) -> bool
+override Naqel.Contracts.PromptClosed.<Clone>$() -> Naqel.Contracts.PromptClosed!
+Naqel.Contracts.PromptClosed.PromptClosed() -> void
+Naqel.Contracts.PromptOpened
+override Naqel.Contracts.PromptOpened.ToString() -> string!
+static Naqel.Contracts.PromptOpened.operator !=(Naqel.Contracts.PromptOpened? left, Naqel.Contracts.PromptOpened? right) -> bool
+static Naqel.Contracts.PromptOpened.operator ==(Naqel.Contracts.PromptOpened? left, Naqel.Contracts.PromptOpened? right) -> bool
+override Naqel.Contracts.PromptOpened.GetHashCode() -> int
+override Naqel.Contracts.PromptOpened.Equals(object? obj) -> bool
+override sealed Naqel.Contracts.PromptOpened.Equals(Naqel.Contracts.NaqelEvent? other) -> bool
+Naqel.Contracts.PromptOpened.Equals(Naqel.Contracts.PromptOpened? other) -> bool
+override Naqel.Contracts.PromptOpened.<Clone>$() -> Naqel.Contracts.PromptOpened!
+Naqel.Contracts.PromptOpened.PromptOpened() -> void
+Naqel.Contracts.IPromptOperations
+Naqel.Contracts.PromptInfo.Id.get -> string!
+Naqel.Contracts.PromptInfo.Id.init -> void
+Naqel.Contracts.PromptInfo.Request.get -> Naqel.Plugins.PromptRequest!
+Naqel.Contracts.PromptInfo.Request.init -> void
+Naqel.Contracts.PromptInfo
+override Naqel.Contracts.PromptInfo.ToString() -> string!
+Naqel.Contracts.PromptInfo.Opened.get -> System.DateTimeOffset
+Naqel.Contracts.PromptInfo.Opened.init -> void
+static Naqel.Contracts.PromptInfo.operator !=(Naqel.Contracts.PromptInfo? left, Naqel.Contracts.PromptInfo? right) -> bool
+static Naqel.Contracts.PromptInfo.operator ==(Naqel.Contracts.PromptInfo? left, Naqel.Contracts.PromptInfo? right) -> bool
+override Naqel.Contracts.PromptInfo.GetHashCode() -> int
+override Naqel.Contracts.PromptInfo.Equals(object? obj) -> bool
+Naqel.Contracts.PromptInfo.Equals(Naqel.Contracts.PromptInfo? other) -> bool
+Naqel.Contracts.PromptInfo.<Clone>$() -> Naqel.Contracts.PromptInfo!
+Naqel.Contracts.PromptInfo.Deconstruct(out string! Id, out Naqel.Plugins.PromptRequest! Request, out System.DateTimeOffset Opened) -> void
+Naqel.Contracts.PromptClosed.PromptId.init -> void
+Naqel.Contracts.PromptClosed.PromptId.get -> string!
+Naqel.Contracts.PromptOpened.Prompt.get -> Naqel.Contracts.PromptInfo!
+Naqel.Contracts.PromptOpened.Prompt.init -> void
+Naqel.Contracts.PromptInfo.PluginId.get -> string?
+Naqel.Contracts.PromptInfo.PluginId.init -> void
+Naqel.Contracts.IPromptOperations.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.PromptInfo!>!>!
+Naqel.Contracts.IPromptOperations.RespondAsync(string! promptId, Naqel.Plugins.PromptResponse! response, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.PromptInfo.PromptInfo(string! Id, Naqel.Plugins.PromptRequest! Request, System.DateTimeOffset Opened) -> void
+Naqel.Contracts.IPluginOperations.ShowPageAsync(string! pluginId, string! page, Naqel.Plugins.PageRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Plugins.PageResponse!>!
+Naqel.Contracts.INaqel.Prompts.get -> Naqel.Contracts.IPromptOperations!

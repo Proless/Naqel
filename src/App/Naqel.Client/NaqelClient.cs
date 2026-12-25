@@ -93,7 +93,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
         _info = serverApi;
         Jobs = new JobOperations(serverApi);
         Locations = new LocationOperations(serverApi);
-        Interactions = new InteractionOperations(serverApi);
+        Prompts = new PromptOperations(serverApi);
         Accounts = new AccountOperations(serverApi);
         Plugins = new PluginOperations(serverApi);
         Engines = new EngineOperations(serverApi);
@@ -113,7 +113,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
     public ILocationOperations Locations { get; }
 
     /// <inheritdoc/>
-    public IInteractionOperations Interactions { get; }
+    public IPromptOperations Prompts { get; }
 
     /// <inheritdoc/>
     public IAccountOperations Accounts { get; }

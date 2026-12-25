@@ -5,7 +5,7 @@ namespace Naqel.Plugins;
 /// the user each time.
 /// </summary>
 /// <remarks>
-/// Signing in asks the user through <see cref="IInteraction"/>, such as for a password, or to open the service's sign-in
+/// Signing in prompts the user through <see cref="IUserPrompt"/>, such as for a password, or to open the service's sign-in
 /// page in the browser. What the account needs later, such as a refresh token, goes into its
 /// <see cref="IAccountSecrets"/>; Naqel keeps it encrypted.
 /// </remarks>
@@ -26,12 +26,12 @@ public interface IAccountProvider
     /// </summary>
     /// <param name="reference">The link the account is for, such as a transfer's that failed for want of one, where the
     /// user signs in for one: a provider for many sites asks about its site then; <c>null</c> otherwise</param>
-    /// <param name="interaction">Asks the user</param>
+    /// <param name="prompt">Prompts the user</param>
     /// <param name="secrets">Where to keep the account's secrets, once its id is known</param>
     /// <param name="cancellationToken">Stops signing in</param>
     /// <returns>The account</returns>
     /// <exception cref="TransferException">Signing in failed, such as with wrong credentials (<see cref="TransferErrorKind.Unauthorized"/>)</exception>
-    Task<AccountInfo> SignInAsync(Uri? reference, IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken);
+    Task<AccountInfo> SignInAsync(Uri? reference, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken);
 
     /// <summary>
     /// A token for the account: the current one, or with <paramref name="refresh"/> a fresh one because the current one

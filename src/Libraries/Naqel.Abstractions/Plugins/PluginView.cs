@@ -228,18 +228,18 @@ public sealed record GroupBlock(string Key, string Title, IReadOnlyList<ViewBloc
 
 /// <summary>
 /// Buttons, such as a search's: pressing one asks the page again with what's typed in its fields
-/// (<see cref="PageRequest.Action"/>), or answers a question (<see cref="InteractionAnswer.Action"/>). Only a page's and a
-/// question's: a UI leaves them out of a link's view and a job's, which nothing would answer.
+/// (<see cref="PageRequest.Action"/>), or responds to a prompt (<see cref="PromptResponse.Action"/>). Only a page's and a
+/// prompt's: a UI leaves them out of a link's view and a job's, where nothing would take the response.
 /// </summary>
 /// <param name="Actions">The buttons, in order; the first <see cref="ActionKind.Primary"/> one is also what pressing
 /// Enter in a field does</param>
 public sealed record ActionsBlock(IReadOnlyList<ViewAction> Actions) : ViewBlock;
 
 /// <summary>
-/// A button of a view, worded as its page's <c>pages.&lt;page&gt;.actions.&lt;key&gt;.title</c>, or its question's
+/// A button of a view, worded as its page's <c>pages.&lt;page&gt;.actions.&lt;key&gt;.title</c>, or its prompt's
 /// <c>&lt;key&gt;.actions.&lt;key&gt;.title</c>.
 /// </summary>
-/// <param name="Key">What it does, unique in its page or question, such as <c>search</c></param>
+/// <param name="Key">What it does, unique in its page or prompt, such as <c>search</c></param>
 /// <param name="Title">What it says, in English, such as <c>Search</c></param>
 public sealed record ViewAction(string Key, string Title)
 {
@@ -248,7 +248,7 @@ public sealed record ViewAction(string Key, string Title)
 
     /// <summary>
     /// A web page (http or https) the button opens in the browser instead, such as a service's sign-in page or a found
-    /// video's own: it neither asks the page again nor answers the question.
+    /// video's own: it neither asks the page again nor responds to the prompt.
     /// </summary>
     public Uri? Url { get; init; }
 }

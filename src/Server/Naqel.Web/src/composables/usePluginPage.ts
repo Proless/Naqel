@@ -4,7 +4,7 @@ import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
 import { itemsChoices } from '../lib/inspections'
-import { pagePrefix, type PageAnswer } from '../lib/pages'
+import { pagePrefix, type PageResponse } from '../lib/pages'
 import type { SettingDraft } from '../lib/settings'
 import { actionTitle, fieldsOf, viewDrafts, viewValues, type PluginView, type ViewAction } from '../lib/views'
 import { messageOf } from '../lib/errors'
@@ -43,7 +43,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     asking = null
   }
 
-  async function send(action: string | null, row: string | null, signal?: AbortSignal): Promise<PageAnswer> {
+  async function send(action: string | null, row: string | null, signal?: AbortSignal): Promise<PageResponse> {
     return dataOf(
       await api.POST('/api/v1/plugins/{pluginId}/pages/{page}', {
         params: { path: { pluginId: pluginId.value, page: page.value } },
@@ -53,14 +53,14 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     )
   }
 
-  function take(answer: PageAnswer): void {
-    if (answer.view) {
-      view.value = answer.view
-      drafts.value = viewDrafts(fieldsOf(answer.view), pluginId.value, pagePrefix(page.value), drafts.value)
-      chosen.value = itemsChoices(answer.view, chosen.value)
+  function take(response: PageResponse): void {
+    if (response.view) {
+      view.value = response.view
+      drafts.value = viewDrafts(fieldsOf(response.view), pluginId.value, pagePrefix(page.value), drafts.value)
+      chosen.value = itemsChoices(response.view, chosen.value)
     }
-    if (answer.links.length > 0) links.value = [...answer.links]
-    if (answer.message) toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: answer.message })
+    if (response.links.length > 0) links.value = [...response.links]
+    if (response.message) toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: response.message })
   }
 
   // Again in a while, while it's live, in sight and nothing's pressed
@@ -77,10 +77,10 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     const first = view.value === null
     if (first) loading.value = true
     try {
-      const answer = await send(null, null, asked.signal)
+      const response = await send(null, null, asked.signal)
       if (asked.signal.aborted) return
       failed.value = null
-      take(answer)
+      take(response)
     } catch (failure) {
       if (asked.signal.aborted) return
       // Once it's shown, what's there stays
@@ -101,8 +101,8 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     pressing.value = { action: action.key, row }
     const on = opened
     try {
-      const answer = await send(action.key, row)
-      if (on === opened) take(answer)
+      const response = await send(action.key, row)
+      if (on === opened) take(response)
     } catch (failure) {
       if (on !== opened) return
       toast.add({

@@ -339,26 +339,26 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Asked_about_the_quality_it_offers_the_heights_the_video_has_and_keeps_the_answer()
+    public async Task Prompting_for_the_quality_it_offers_the_heights_the_video_has_and_keeps_the_response()
     {
         _settings[YtDlpPlugin.QualitySetting] = VideoQuality.Ask;
         _ytDlp.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var manager = await ManagerAsync();
         var job = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
 
-        await Wait.UntilAsync(() => manager.Interactions.Pending.Count > 0, () => "it asks");
-        var question = Assert.Single(manager.Interactions.Pending).Request;
-        Assert.Equal(("questions.quality", job.Id, "A clip"), (question.Key, question.JobId, question.View.Title));
+        await Wait.UntilAsync(() => manager.Prompts.Pending.Count > 0, () => "it asks");
+        var prompt = Assert.Single(manager.Prompts.Pending).Request;
+        Assert.Equal(("prompts.quality", job.Id, "A clip"), (prompt.Key, prompt.JobId, prompt.View.Title));
         // The video with its picture and facts, and its qualities, the best first, each with how big it is
-        Assert.Equal("image/jpeg", question.View.ImageType);
-        Assert.Contains(question.View.Facts, fact => fact.Key == "duration");
-        var quality = Assert.Single(Assert.IsType<FieldsBlock>(question.View.Blocks[0]).Fields);
+        Assert.Equal("image/jpeg", prompt.View.ImageType);
+        Assert.Contains(prompt.View.Facts, fact => fact.Key == "duration");
+        var quality = Assert.Single(Assert.IsType<FieldsBlock>(prompt.View.Blocks[0]).Fields);
         Assert.Equal((YtDlpEngine.QualitySetting, "best", true), (quality.Key, quality.Default, quality.Required));
         Assert.Equal(["best", "1080p", "720p", "360p", "audio"], quality.Choices);
         Assert.Equal(new Dictionary<string, string> { ["best"] = "Best", ["audio"] = "Audio only" }, quality.ChoiceTitles);
         Assert.Contains(quality.ChoiceFacts["720p"], fact => fact.Kind == FactKind.Bytes);
-        Assert.Equal([("download", ActionKind.Primary)], question.Answers.Select(button => (button.Key, button.Kind)));
-        Assert.True(manager.Interactions.Answer(manager.Interactions.Pending[0].Id, Download("720p")));
+        Assert.Equal([("download", ActionKind.Primary)], prompt.Responses.Select(button => (button.Key, button.Kind)));
+        Assert.True(manager.Prompts.Respond(manager.Prompts.Pending[0].Id, Download("720p")));
 
         // Paused and resumed, it doesn't ask again
         await _ytDlp.Halfway.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
@@ -372,7 +372,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Equal(2, _ytDlp.Downloads.Count);
     }
 
-    // Declined, or answered with a quality the video doesn't have, or none
+    // Declined, or responded to with a quality the video doesn't have, or none
     [Theory]
     [InlineData(true, null)]
     [InlineData(false, "480p")]
@@ -383,8 +383,8 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         await using var manager = await ManagerAsync();
         var job = await manager.AddAsync(Clip, Downloads, cancellationToken: Token);
 
-        await Wait.UntilAsync(() => manager.Interactions.Pending.Count > 0, () => "it asks");
-        manager.Interactions.Answer(manager.Interactions.Pending[0].Id, declined ? InteractionAnswer.Declined : Download(quality));
+        await Wait.UntilAsync(() => manager.Prompts.Pending.Count > 0, () => "it asks");
+        manager.Prompts.Respond(manager.Prompts.Pending[0].Id, declined ? PromptResponse.Declined : Download(quality));
         var failed = await UntilAsync(manager, job.Id, JobState.Failed);
 
         Assert.Equal(("errors.noQuality", "No quality was chosen for the video"), (failed.Error!.Key, failed.Error.Message));
@@ -568,12 +568,12 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         };
         var job = await manager.AddAsync(Clip, Downloads, resolverSettings: playlist, cancellationToken: Token);
 
-        await Wait.UntilAsync(() => manager.Interactions.Pending.Count > 0, () => "it asks");
-        var question = Assert.Single(manager.Interactions.Pending).Request;
-        Assert.Equal(FakeYtDlp.PlaylistTitle, question.View.Title);
-        Assert.Equal(["best", "2160p", "1440p", "1080p", "720p", "480p", "audio"], Assert.Single(Assert.IsType<FieldsBlock>(question.View.Blocks[0]).Fields).Choices);
+        await Wait.UntilAsync(() => manager.Prompts.Pending.Count > 0, () => "it asks");
+        var prompt = Assert.Single(manager.Prompts.Pending).Request;
+        Assert.Equal(FakeYtDlp.PlaylistTitle, prompt.View.Title);
+        Assert.Equal(["best", "2160p", "1440p", "1080p", "720p", "480p", "audio"], Assert.Single(Assert.IsType<FieldsBlock>(prompt.View.Blocks[0]).Fields).Choices);
         Assert.Equal("1:100", FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Calls, call => call.Contains("--dump-single-json")), "--playlist-items"));
-        manager.Interactions.Answer(manager.Interactions.Pending[0].Id, Download("480p"));
+        manager.Prompts.Respond(manager.Prompts.Pending[0].Id, Download("480p"));
 
         var done = await UntilAsync(manager, job.Id, JobState.Completed);
         Assert.Equal(2, done.Progress.Files.Count);
@@ -1374,8 +1374,8 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     private static IEnumerable<string?> NamesIn(string folder) =>
         Directory.Exists(folder) ? Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal) : [];
 
-    // The quality question's answer that downloads a quality, or one with none
-    private static InteractionAnswer Download(string? quality) => new("download")
+    // The quality prompt's response that downloads a quality, or one with none
+    private static PromptResponse Download(string? quality) => new("download")
     {
         Values = quality == null ? new Dictionary<string, string>() : new Dictionary<string, string> { [YtDlpEngine.QualitySetting] = quality }
     };

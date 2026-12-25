@@ -10,13 +10,13 @@ namespace Naqel.Manager;
 /// What the manager gives one engine: reports go into the manager's queue, state goes to the job store, and links
 /// to files on disk become their paths.
 /// </summary>
-internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Interactions interactions, StorageLocations locations, bool localFiles,
+internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, bool localFiles,
     Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place)
     : IEngineHost, IEngineState
 {
     public IEngineState State => this;
 
-    public IInteraction InteractionFor(string jobId) => interactions.For(jobId);
+    public IUserPrompt PromptFor(string jobId) => prompts.For(jobId);
 
     public void Report(string jobId, JobSnapshot snapshot)
     {
@@ -83,9 +83,9 @@ internal abstract record ManagerMessage(string JobId)
 internal sealed record EngineReport(string JobId, JobSnapshot Snapshot) : ManagerMessage(JobId);
 
 /// <summary>
-/// A question about a job was asked or ended, so whether it needs attention may have changed.
+/// A prompt about a job opened or closed, so whether it awaits a response may have changed.
 /// </summary>
-internal sealed record AttentionChange(string JobId) : ManagerMessage(JobId);
+internal sealed record PromptChange(string JobId) : ManagerMessage(JobId);
 
 /// <summary>
 /// The rules said where a job goes, once its engine knew what it holds.

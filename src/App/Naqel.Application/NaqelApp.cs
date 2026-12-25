@@ -34,7 +34,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     // As the contracts have them, and as Naqel itself uses them
     private readonly JobOperations _jobs;
     private readonly LocationOperations _locations;
-    private readonly InteractionOperations _interactions;
+    private readonly PromptOperations _prompts;
 
     private NaqelApp(NaqelAppOptions options, string data, NaqelDatabase database)
     {
@@ -47,7 +47,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         LocationRegistry = new LocationRegistry(database, StorageLocations, () => PluginSet.StorageKinds);
         Jobs = _jobs = new JobOperations(this);
         Locations = _locations = new LocationOperations(this);
-        Interactions = _interactions = new InteractionOperations(this);
+        Prompts = _prompts = new PromptOperations(this);
         Accounts = new AccountOperations(this);
         Plugins = new PluginOperations(this);
         Engines = new EngineOperations(this);
@@ -65,7 +65,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     public ILocationOperations Locations { get; }
 
     /// <inheritdoc />
-    public IInteractionOperations Interactions { get; }
+    public IPromptOperations Prompts { get; }
 
     /// <inheritdoc />
     public IAccountOperations Accounts { get; }
@@ -248,12 +248,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         set.ApplyTo(managerOptions);
 
         _manager = new JobManager(managerOptions);
-        _manager.Interactions.Asked += question => Events.Publish(new InteractionAsked { Time = Now, Interaction = _interactions.ToInfo(question) });
-        _manager.Interactions.Ended += question => Events.Publish(new InteractionEnded { Time = Now, InteractionId = question.Id });
+        _manager.Prompts.Opened += prompt => Events.Publish(new PromptOpened { Time = Now, Prompt = _prompts.ToInfo(prompt) });
+        _manager.Prompts.Closed += prompt => Events.Publish(new PromptClosed { Time = Now, PromptId = prompt.Id });
         // An observer that fails, such as a plugin's notifications, fails nothing else, but says why where warnings go
         _manager.ObserverFailed += (observer, jobEvent, exception) => System.Diagnostics.Trace.TraceWarning(
             $"{observer.GetType().FullName} failed on transfer {jobEvent.Job.Id} ({jobEvent.Kind}): {exception.Message}");
-        _manager.Faulted += exception => System.Diagnostics.Trace.TraceWarning($"Naqel couldn't take in what an engine or a question said, or an engine that files moved: {exception.Message}");
+        _manager.Faulted += exception => System.Diagnostics.Trace.TraceWarning($"Naqel couldn't take in what an engine or a prompt said, or an engine that files moved: {exception.Message}");
         // Before the jobs that go on start, as a plugin may need an account for them, such as to take their links at all
         _host.Bind(_manager.Accounts);
         _host.Bind(_jobs.AddForPluginAsync);

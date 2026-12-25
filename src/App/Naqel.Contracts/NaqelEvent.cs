@@ -9,8 +9,8 @@ namespace Naqel.Contracts;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(JobChanged), "job")]
 [JsonDerivedType(typeof(JobsProgressed), "progress")]
-[JsonDerivedType(typeof(InteractionAsked), "asked")]
-[JsonDerivedType(typeof(InteractionEnded), "ended")]
+[JsonDerivedType(typeof(PromptOpened), "prompt-opened")]
+[JsonDerivedType(typeof(PromptClosed), "prompt-closed")]
 [JsonDerivedType(typeof(LocationsChanged), "locations")]
 [JsonDerivedType(typeof(AccountsChanged), "accounts")]
 [JsonDerivedType(typeof(PluginsChanged), "plugins")]
@@ -55,21 +55,21 @@ public sealed record JobsProgressed : NaqelEvent
 public sealed record JobProgress(string JobId, JobSnapshot Progress);
 
 /// <summary>
-/// A plugin asked the user a question.
+/// A plugin prompted the user.
 /// </summary>
-public sealed record InteractionAsked : NaqelEvent
+public sealed record PromptOpened : NaqelEvent
 {
-    /// <summary>The question.</summary>
-    public required InteractionInfo Interaction { get; init; }
+    /// <summary>The prompt.</summary>
+    public required PromptInfo Prompt { get; init; }
 }
 
 /// <summary>
-/// A question doesn't wait any more: it was answered, or its job was removed or paused.
+/// A prompt closed: the user responded, or its job was removed or paused.
 /// </summary>
-public sealed record InteractionEnded : NaqelEvent
+public sealed record PromptClosed : NaqelEvent
 {
-    /// <summary>The question's id.</summary>
-    public required string InteractionId { get; init; }
+    /// <summary>The prompt's id.</summary>
+    public required string PromptId { get; init; }
 }
 
 /// <summary>

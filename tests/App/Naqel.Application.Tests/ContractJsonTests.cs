@@ -19,7 +19,7 @@ public sealed class ContractJsonTests
         Reference = new Uri("https://example.test/a.bin"),
         Destination = new Uri("location://downloads/"),
         Engine = "naqel",
-        State = JobState.NeedsAttention,
+        State = JobState.AwaitingResponse,
         Added = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero),
         Progress = new JobSnapshot
         {
@@ -49,7 +49,7 @@ public sealed class ContractJsonTests
 
         Assert.Equal(Job.Id, back.Id);
         Assert.Equal(Job.Reference, back.Reference);
-        Assert.Equal(JobState.NeedsAttention, back.State);
+        Assert.Equal(JobState.AwaitingResponse, back.State);
         Assert.Equal(Shape(Job.Progress.Files), Shape(back.Progress.Files));
         Assert.Equal(Job.Limits, back.Limits);
         Assert.Equal(WriteMode.Fail, back.WriteMode);
@@ -127,7 +127,7 @@ public sealed class ContractJsonTests
             PluginId = "Naqel.Plugin.YtDlp",
             JobSettings = [new SettingDefinition("quality", "Quality", SettingKind.Choice) { Choices = ["best", "720"] }]
         });
-        var answer = RoundTrip(new InteractionAnswer("download") { Values = new Dictionary<string, string> { ["quality"] = "720p" } });
+        var response = RoundTrip(new PromptResponse("download") { Values = new Dictionary<string, string> { ["quality"] = "720p" } });
 
         Assert.Equal(("ytdlp", "720"), (request.Resolver, request.Settings["ytdlp"]["quality"]));
         Assert.True(engine.Capabilities.AnyLink);
@@ -136,8 +136,8 @@ public sealed class ContractJsonTests
         var found = RoundTrip(new LinkResolvers(["bittorrent", "real-debrid"], "bittorrent"));
         Assert.Equal(("bittorrent,real-debrid", "bittorrent"), (string.Join(',', found.Names), found.Automatic));
         Assert.Equal("location://downloads/", RoundTrip(new FindResolversRequest([new Uri("magnet:?xt=a")]) { Destination = new Uri("location://downloads/") }).Destination!.OriginalString);
-        Assert.Equal(("download", "720p"), (answer.Action, answer.Values["quality"]));
-        Assert.True(RoundTrip(InteractionAnswer.Declined).IsDeclined);
+        Assert.Equal(("download", "720p"), (response.Action, response.Values["quality"]));
+        Assert.True(RoundTrip(PromptResponse.Declined).IsDeclined);
         Assert.Empty(RoundTrip(new AddJobRequest(new Uri("https://example.com/a"))).Settings);
     }
 
@@ -181,7 +181,7 @@ public sealed class ContractJsonTests
     public void Every_event_comes_back_as_the_kind_it_is()
     {
         var time = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
-        var question = new InteractionInfo("q1", new InteractionRequest("questions.captcha", "Solve it for {site}", new PluginView
+        var prompt = new PromptInfo("q1", new PromptRequest("prompts.captcha", "Solve it for {site}", new PluginView
         {
             Image = new byte[] { 1, 2, 3 },
             ImageType = "image/png",
@@ -199,8 +199,8 @@ public sealed class ContractJsonTests
         [
             new JobChanged { Time = time, Kind = JobEventKind.StateChanged, Job = Job, PreviousState = JobState.Transferring },
             new JobsProgressed { Time = time, Jobs = [new JobProgress("job-1", Job.Progress)] },
-            new InteractionAsked { Time = time, Interaction = question },
-            new InteractionEnded { Time = time, InteractionId = "q1" },
+            new PromptOpened { Time = time, Prompt = prompt },
+            new PromptClosed { Time = time, PromptId = "q1" },
             new LocationsChanged { Time = time },
             new AccountsChanged { Time = time },
             new PluginsChanged { Time = time },
@@ -217,13 +217,13 @@ public sealed class ContractJsonTests
         Assert.Equal(JobState.Transferring, changed.PreviousState);
         Assert.Equal("job-1", changed.Job.Id);
         Assert.Equal(10, Assert.Single(Assert.IsType<JobsProgressed>(back[1]).Jobs).Progress.Total);
-        var asked = Assert.IsType<InteractionAsked>(back[2]).Interaction;
-        Assert.Equal([1, 2, 3], asked.Request.View.Image.ToArray());
-        Assert.Equal("job-1", asked.Request.JobId);
-        Assert.Equal("text", Assert.Single(Assert.IsType<FieldsBlock>(asked.Request.View.Blocks[0]).Fields).Key);
-        Assert.Equal([("page", new Uri("https://example.com/")), ("send", null)], Assert.IsType<ActionsBlock>(asked.Request.View.Blocks[1]).Actions.Select(button => (button.Key, button.Url)));
-        Assert.Equal(["send"], asked.Request.Answers.Select(button => button.Key));
-        Assert.Equal(("questions.captcha", "example.com", "Example.Plugin"), (asked.Request.Key, asked.Request.Arguments["site"], asked.PluginId));
+        var opened = Assert.IsType<PromptOpened>(back[2]).Prompt;
+        Assert.Equal([1, 2, 3], opened.Request.View.Image.ToArray());
+        Assert.Equal("job-1", opened.Request.JobId);
+        Assert.Equal("text", Assert.Single(Assert.IsType<FieldsBlock>(opened.Request.View.Blocks[0]).Fields).Key);
+        Assert.Equal([("page", new Uri("https://example.com/")), ("send", null)], Assert.IsType<ActionsBlock>(opened.Request.View.Blocks[1]).Actions.Select(button => (button.Key, button.Url)));
+        Assert.Equal(["send"], opened.Request.Responses.Select(button => button.Key));
+        Assert.Equal(("prompts.captcha", "example.com", "Example.Plugin"), (opened.Request.Key, opened.Request.Arguments["site"], opened.PluginId));
         Assert.Equal([new PluginSource("Feed", "feed") { Enabled = false }], Assert.IsType<SettingsChanged>(back[9]).Settings.PluginSources);
         var rule = Assert.Single(Assert.IsType<SettingsChanged>(back[9]).Settings.Rules);
         Assert.Equal(("location://media/", "films/{channel}", "example.com", FileType.Video, "films", false),
@@ -260,10 +260,10 @@ public sealed class ContractJsonTests
     }
 
     [Fact]
-    public void Requests_and_answers_come_back_whole()
+    public void Requests_and_responses_come_back_whole()
     {
         var add = RoundTrip(new AddJobRequest(new Uri("https://example.test/a.bin")) { Labels = ["x"], Limits = new JobLimits { MaxBytesPerSecond = 10 } });
-        var declined = RoundTrip(InteractionAnswer.Declined);
+        var declined = RoundTrip(PromptResponse.Declined);
         var plugin = RoundTrip(new PluginInfo("p", "P", "1.0") { Status = PluginStatus.Failed, Problem = "broken", PendingRemoval = true,
             ProblemKey = "plugins.otherContract", ProblemArguments = new Dictionary<string, string> { ["built"] = "1" } });
 

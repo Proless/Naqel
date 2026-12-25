@@ -27,7 +27,7 @@
       "description": "Fragt Real-Debrid, ob es das Konto annimmt und bis wann es Premium ist."
     }
   },
-  "questions": {
+  "prompts": {
     "signIn": {
       "title": "Bei Real-Debrid anmelden",
       "text": "Öffnen Sie die Seite von Real-Debrid, melden Sie sich dort an, falls nötig, und erlauben Sie den Code {code}. Diese Frage schließt sich dann von selbst.",

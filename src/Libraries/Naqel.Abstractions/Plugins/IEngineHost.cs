@@ -23,11 +23,11 @@ public interface IEngineHost
     IEngineState State { get; }
 
     /// <summary>
-    /// Asks the user about a job, such as for a password its link needs; the job needs attention
-    /// (<see cref="JobState.NeedsAttention"/>) until the user answers.
+    /// Prompts the user about a job, such as for a password its link needs; the job awaits the response
+    /// (<see cref="JobState.AwaitingResponse"/>) until the user gives it.
     /// </summary>
     /// <param name="jobId">The manager's id for the job</param>
-    IInteraction InteractionFor(string jobId);
+    IUserPrompt PromptFor(string jobId);
 
     /// <summary>
     /// Where a job's content goes, now its engine knows what it holds: into the folder the user's rules say for it, such as

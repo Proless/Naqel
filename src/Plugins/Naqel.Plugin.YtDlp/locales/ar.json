@@ -499,7 +499,7 @@
       "text": "{why}"
     }
   },
-  "questions": {
+  "prompts": {
     "quality": {
       "title": "اختيار الجودة",
       "fields": {

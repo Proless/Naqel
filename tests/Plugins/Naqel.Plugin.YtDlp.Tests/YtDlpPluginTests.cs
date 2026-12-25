@@ -13,7 +13,7 @@ public sealed class YtDlpPluginTests : IDisposable
     private const string Id = "Naqel.Plugin.YtDlp";
     private static readonly string Output = Path.Combine(AppContext.BaseDirectory, "ytdlp-plugin");
 
-    // What it says besides its settings: its messages, and its question and error by their keys
+    // What it says besides its settings: its messages, and its prompt and error by their keys
     private static readonly (string Key, string English)[] Messages =
     [
         ("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready"),
@@ -54,32 +54,32 @@ public sealed class YtDlpPluginTests : IDisposable
 
     private static readonly (string Key, string English)[] Texts =
     [
-        // The quality question's view
-        ("questions.quality.title", "Choose a quality"), ("questions.quality.fields.quality.title", "Quality"),
-        ("questions.quality.fields.quality.choices.best", "Best"), ("questions.quality.fields.quality.choices.audio", "Audio only"),
-        ("questions.quality.actions.download.title", "Download"),
+        // The quality prompt's view
+        ("prompts.quality.title", "Choose a quality"), ("prompts.quality.fields.quality.title", "Quality"),
+        ("prompts.quality.fields.quality.choices.best", "Best"), ("prompts.quality.fields.quality.choices.audio", "Audio only"),
+        ("prompts.quality.actions.download.title", "Download"),
         ("errors.noQuality", "No quality was chosen for the video"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
         ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry."),
         ("notices.leftOut.title", "Some options are left out"), ("notices.leftOut.text", "{why}"),
-        // The question that signs in to a site
-        ("questions.signIn.title", "Sign in to a video site"),
-        ("questions.signIn.text", "A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out."),
-        ("questions.signIn.problem.title", "Not signed in yet"),
-        ("questions.signIn.problem.text", "{problem}"),
-        ("questions.signIn.fields.site.title", "Site"),
-        ("questions.signIn.fields.site.description", "Its domain, such as youtube.com."),
-        ("questions.signIn.fields.method.title", "Sign in with"),
-        ("questions.signIn.fields.method.choices.browser", "A browser on this computer"),
-        ("questions.signIn.fields.method.choices.cookies", "Cookies"),
-        ("questions.signIn.fields.method.choices.password", "User name and password"),
-        ("questions.signIn.fields.browser.title", "Browser"),
-        ("questions.signIn.fields.browser.description", "Where you're signed in to the site."),
-        ("questions.signIn.fields.cookies.title", "Cookies"),
-        ("questions.signIn.fields.cookies.description", "As cookies.txt or JSON, or the Cookie header of a request."),
-        ("questions.signIn.fields.user.title", "User name"),
-        ("questions.signIn.fields.password.title", "Password"),
-        ("questions.signIn.actions.help.title", "How to get cookies"),
-        ("questions.signIn.actions.signIn.title", "Sign in"),
+        // The prompt that signs in to a site
+        ("prompts.signIn.title", "Sign in to a video site"),
+        ("prompts.signIn.text", "A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out."),
+        ("prompts.signIn.problem.title", "Not signed in yet"),
+        ("prompts.signIn.problem.text", "{problem}"),
+        ("prompts.signIn.fields.site.title", "Site"),
+        ("prompts.signIn.fields.site.description", "Its domain, such as youtube.com."),
+        ("prompts.signIn.fields.method.title", "Sign in with"),
+        ("prompts.signIn.fields.method.choices.browser", "A browser on this computer"),
+        ("prompts.signIn.fields.method.choices.cookies", "Cookies"),
+        ("prompts.signIn.fields.method.choices.password", "User name and password"),
+        ("prompts.signIn.fields.browser.title", "Browser"),
+        ("prompts.signIn.fields.browser.description", "Where you're signed in to the site."),
+        ("prompts.signIn.fields.cookies.title", "Cookies"),
+        ("prompts.signIn.fields.cookies.description", "As cookies.txt or JSON, or the Cookie header of a request."),
+        ("prompts.signIn.fields.user.title", "User name"),
+        ("prompts.signIn.fields.password.title", "Password"),
+        ("prompts.signIn.actions.help.title", "How to get cookies"),
+        ("prompts.signIn.actions.signIn.title", "Sign in"),
         // The search page's view
         ("pages.search.fields.query.title", "Search for"), ("pages.search.actions.search.title", "Search"), ("pages.search.actions.download.title", "Download"),
         ("texts.searchFirst", "yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download hands a video to New."),

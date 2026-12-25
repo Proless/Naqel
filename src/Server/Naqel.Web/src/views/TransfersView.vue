@@ -22,13 +22,13 @@ import { useAccounts } from '../stores/accounts'
 import { useDesktop } from '../stores/desktop'
 import { useTransfers } from '../stores/transfers'
 import { useLocations } from '../stores/locations'
-import { useQuestions } from '../stores/questions'
+import { usePrompts } from '../stores/prompts'
 import { useServer } from '../stores/server'
 
 const route = useRoute()
 const router = useRouter()
 const transfers = useTransfers()
-const questions = useQuestions()
+const prompts = usePrompts()
 const server = useServer()
 const toast = useToast()
 const { t, te } = useI18n()
@@ -193,9 +193,9 @@ async function signInFor(job: JobInfo): Promise<void> {
   if (service && (await signIn(service, job.reference))) await resume([job])
 }
 
-function answer(job: JobInfo): void {
-  const question = questions.forJob(job.id)
-  if (question) questions.ask(question.id)
+function respond(job: JobInfo): void {
+  const prompt = prompts.forJob(job.id)
+  if (prompt) prompts.show(prompt.id)
 }
 </script>
 
@@ -251,7 +251,7 @@ function answer(job: JobInfo): void {
     @open="openDetails"
     @pause="(job) => pause([job])"
     @resume="(job) => resume([job])"
-    @answer="answer"
+    @respond="respond"
     @sign-in="signInFor"
     @copy="copy"
     @remove="(job, deleteData) => askRemove([job], deleteData)"

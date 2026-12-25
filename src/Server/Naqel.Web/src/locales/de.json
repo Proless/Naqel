@@ -53,7 +53,7 @@
     "Preparing": "Wird vorbereitet",
     "Checking": "Wird geprüft",
     "Transferring": "Wird übertragen",
-    "NeedsAttention": "Benötigt Aufmerksamkeit",
+    "AwaitingResponse": "Antwort erforderlich",
     "Paused": "Pausiert",
     "Finishing": "Wird abgeschlossen",
     "Seeding": "Wird geteilt",
@@ -167,7 +167,6 @@
       "retries": "Erneuter Versuch {when}",
       "working": "{state}…",
       "sizeOf": "{transferred} von {total}",
-      "asking": "Wartet auf Ihre Antwort",
       "pausedAt": "Pausiert bei {size}",
       "pausedAtShare": "Pausiert bei {share, number, ::percent}",
       "finishing": "Wird abgeschlossen…",
@@ -176,7 +175,7 @@
       "completed": "abgeschlossen",
       "select": "{name} auswählen",
       "more": "Mehr zu {name}",
-      "answer": "Antworten",
+      "respond": "Antworten",
       "pause": "Pausieren",
       "retry": "Erneut versuchen",
       "retryNow": "Jetzt erneut versuchen",
@@ -805,12 +804,12 @@
       "desktop": "Desktop-App"
     }
   },
-  "questions": {
+  "prompts": {
     "for": "Für {name}",
     "image": "Bild",
     "later": "Später",
     "decline": "Ablehnen",
-    "alreadyAnswered": "Diese Frage wurde bereits beantwortet"
+    "alreadyResponded": "Bereits beantwortet"
   },
   "errors": {
     "tooMany": "Zu viele Versuche. Versuchen Sie es in einer Minute erneut.",
@@ -823,9 +822,9 @@
     "events": {
       "fellBehind": "Die Verbindung ist zurückgefallen. Laden Sie die Seite neu."
     },
-    "questions": {
-      "notWaiting": "Frage {id} benötigt keine Antwort mehr",
-      "noButton": "Frage {id} hat keine Schaltfläche {button}"
+    "prompts": {
+      "notWaiting": "Die Eingabeaufforderung {id} benötigt keine Antwort mehr",
+      "noButton": "Die Eingabeaufforderung {id} hat keine Schaltfläche {button}"
     },
     "jobs": {
       "notFound": "Übertragung {id} existiert nicht",

@@ -32,11 +32,11 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     /// </summary>
     public const string PresetKey = "preset";
 
-    /// <summary>The key of the question about the quality, in the plugin's catalogs.</summary>
-    public const string QuestionKey = "questions.quality";
+    /// <summary>The key of the prompt about the quality, in the plugin's catalogs.</summary>
+    public const string PromptKey = "prompts.quality";
 
-    /// <summary>The question's button that answers it, downloading the quality chosen.</summary>
-    public const string DownloadAnswer = "download";
+    /// <summary>The prompt's button to respond with, downloading the quality chosen.</summary>
+    public const string DownloadAction = "download";
 
     /// <summary>The key of the error when the user didn't choose a quality, in the plugin's catalogs.</summary>
     public const string NoQualityKey = "errors.noQuality";
@@ -297,7 +297,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         var connection = ExtraOptions.Parse(preset.With(_request.Settings).Options).Connection;
         var description = await _engine.DescribeAsync(_request.Reference, Playlist, connection, cancellationToken).ConfigureAwait(false);
         var (image, type) = description.Thumbnail is { } thumbnail ? await _engine.ThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false) : default;
-        var question = new InteractionRequest(QuestionKey, "Choose a quality", new PluginView
+        var prompt = new PromptRequest(PromptKey, "Choose a quality", new PluginView
         {
             Title = description.Title,
             Image = image,
@@ -306,12 +306,12 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             Blocks =
             [
                 new FieldsBlock([description.QualityToAsk(_engine.JobSettings.Single(setting => setting.Key == YtDlpEngine.QualitySetting))]),
-                new ActionsBlock([new ViewAction(DownloadAnswer, "Download") { Kind = ActionKind.Primary }])
+                new ActionsBlock([new ViewAction(DownloadAction, "Download") { Kind = ActionKind.Primary }])
             ]
         })
         { JobId = Id };
-        var answer = await Host.InteractionFor(Id).AskAsync(question, cancellationToken).ConfigureAwait(false);
-        if (answer.Action != DownloadAnswer || answer.Values.GetValueOrDefault(YtDlpEngine.QualitySetting) is not { } value || !description.Qualities.Contains(value))
+        var response = await Host.PromptFor(Id).PromptAsync(prompt, cancellationToken).ConfigureAwait(false);
+        if (response.Action != DownloadAction || response.Values.GetValueOrDefault(YtDlpEngine.QualitySetting) is not { } value || !description.Qualities.Contains(value))
         {
             throw new ChoiceDeclinedException();
         }

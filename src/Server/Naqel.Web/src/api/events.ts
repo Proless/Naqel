@@ -1,7 +1,7 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
 import { t } from '../i18n'
 import { together } from '../lib/together'
-import type { Complete, InteractionInfo, JobInfo, JobSnapshot, JobState } from './client'
+import type { Complete, JobInfo, JobSnapshot, JobState, PromptInfo } from './client'
 import type { components } from './schema'
 
 export type JobEventKind = 'Added' | 'Started' | 'StateChanged' | 'Completed' | 'Failed' | 'Removed' | 'DataChanged'
@@ -10,8 +10,8 @@ export type JobEventKind = 'Added' | 'Started' | 'StateChanged' | 'Completed' | 
 export type NaqelEvent = { time: string } & (
   | { type: 'job'; kind: JobEventKind; job: JobInfo; previousState?: JobState | null }
   | { type: 'progress'; jobs: { jobId: string; progress: JobSnapshot }[] }
-  | { type: 'asked'; interaction: InteractionInfo }
-  | { type: 'ended'; interactionId: string }
+  | { type: 'prompt-opened'; prompt: PromptInfo }
+  | { type: 'prompt-closed'; promptId: string }
   | { type: 'locations' }
   | { type: 'accounts' }
   | { type: 'plugins' }

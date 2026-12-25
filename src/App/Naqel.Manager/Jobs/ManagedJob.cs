@@ -25,8 +25,8 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     /// <summary>The last message made before the engine last started the job; the engine's reports up to it are stale.</summary>
     public long StartedAfter { get; set; }
 
-    /// <summary>How many questions about the job wait for the user; while any do, the job needs attention.</summary>
-    public int Attention { get; set; }
+    /// <summary>How many prompts about the job are open; while any is, the job awaits the user's response.</summary>
+    public int OpenPrompts { get; set; }
 
     /// <summary>When the job was first asked to come back later without having moved anything since, if it was.</summary>
     public DateTimeOffset? WaitingSince { get; set; }

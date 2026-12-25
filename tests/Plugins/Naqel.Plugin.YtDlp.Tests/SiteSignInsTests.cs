@@ -140,19 +140,19 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         var first = await AskedAsync();
         Assert.IsType<TextBlock>(first.Request.View.Blocks[0]);
 
-        _manager.Interactions.Answer(first.Id, new InteractionAnswer("signIn")
+        _manager.Prompts.Respond(first.Id, new PromptResponse("signIn")
         {
             Values = new Dictionary<string, string> { ["site"] = site, ["method"] = method, ["cookies"] = typed, ["user"] = "jane", ["password"] = typed, ["browser"] = typed }
         });
 
         var second = await AskedAsync(first.Id);
         var notice = Assert.IsType<NoticeBlock>(second.Request.View.Blocks[0]);
-        Assert.Equal((why, "questions.signIn.problem", why), (notice.Text, notice.Key, notice.Arguments["problem"]));
+        Assert.Equal((why, "prompts.signIn.problem", why), (notice.Text, notice.Key, notice.Arguments["problem"]));
         Assert.Equal((site, method), (Field(second, "site").Default, Field(second, "method").Default));
         Assert.All(["cookies", "password", "user"], key => Assert.Null(Field(second, key).Default));
 
         // Declined, there's no account
-        _manager.Interactions.Answer(second.Id, InteractionAnswer.Declined);
+        _manager.Prompts.Respond(second.Id, PromptResponse.Declined);
         var canceled = await Assert.ThrowsAsync<TransferException>(() => signingIn);
         Assert.Equal((TransferErrorKind.Unauthorized, "Signing in was canceled"), (canceled.Kind, canceled.Message));
         Assert.Empty(_manager.Accounts.All);
@@ -172,7 +172,7 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         Assert.Equal(site, Field(asked, "site").Default);
         Assert.Equal(site == "youtube.com" ? "#exporting-youtube-cookies" : "#how-do-i-pass-cookies-to-yt-dlp",
             asked.Request.View.Blocks.OfType<ActionsBlock>().Single().Actions.Single(action => action.Key == "help").Url!.Fragment);
-        _manager.Interactions.Answer(asked.Id, InteractionAnswer.Declined);
+        _manager.Prompts.Respond(asked.Id, PromptResponse.Declined);
         await Assert.ThrowsAsync<TransferException>(() => signingIn);
     }
 
@@ -189,11 +189,11 @@ public sealed class SiteSignInsTests : IAsyncLifetime
             asked.Request.View.Blocks.OfType<FieldsBlock>().Single().Fields.Where(field => field.ShownWhen != null).Select(field => $"{field.Key}:{Assert.Single(field.ShownWhen!.Values)}"));
         Directory.Delete(Path.Combine(_temp, "firefox"));
 
-        _manager.Interactions.Answer(asked.Id, new InteractionAnswer("signIn") { Values = new Dictionary<string, string> { ["site"] = "", ["method"] = "cookies" } });
+        _manager.Prompts.Respond(asked.Id, new PromptResponse("signIn") { Values = new Dictionary<string, string> { ["site"] = "", ["method"] = "cookies" } });
 
         var again = await AskedAsync(asked.Id);
         Assert.Equal(["cookies", "password"], Field(again, "method").Choices);
-        _manager.Interactions.Answer(again.Id, InteractionAnswer.Declined);
+        _manager.Prompts.Respond(again.Id, PromptResponse.Declined);
         await Assert.ThrowsAsync<TransferException>(() => signingIn);
     }
 
@@ -231,11 +231,11 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         var signingIn = _manager.Accounts.SignInAsync("ytdlp", cancellationToken: Token);
         var asked = await AskedAsync();
 
-        _manager.Interactions.Answer(asked.Id, new InteractionAnswer("signIn") { Values = new Dictionary<string, string> { ["site"] = "youtube.com", ["method"] = "browser", ["browser"] = "firefox" } });
+        _manager.Prompts.Respond(asked.Id, new PromptResponse("signIn") { Values = new Dictionary<string, string> { ["site"] = "youtube.com", ["method"] = "browser", ["browser"] = "firefox" } });
 
         var again = await AskedAsync(asked.Id);
         Assert.Equal("could not find firefox cookies database", Assert.IsType<NoticeBlock>(again.Request.View.Blocks[0]).Text);
-        _manager.Interactions.Answer(again.Id, InteractionAnswer.Declined);
+        _manager.Prompts.Respond(again.Id, PromptResponse.Declined);
         await Assert.ThrowsAsync<TransferException>(() => signingIn);
     }
 
@@ -331,21 +331,21 @@ public sealed class SiteSignInsTests : IAsyncLifetime
     private static Dictionary<string, string> Password(string site, string user, string password) =>
         new() { ["site"] = site, ["method"] = "password", ["user"] = user, ["password"] = password };
 
-    private static SettingDefinition Field(PendingInteraction asked, string key) =>
+    private static SettingDefinition Field(PendingPrompt asked, string key) =>
         asked.Request.View.Blocks.OfType<FieldsBlock>().Single().Fields.Single(field => field.Key == key);
 
-    private async Task<PendingInteraction> AskedAsync(string? after = null)
+    private async Task<PendingPrompt> AskedAsync(string? after = null)
     {
-        await Wait.UntilAsync(() => _manager.Interactions.Pending is [var asked] && asked.Id != after, () => "it asks");
-        return _manager.Interactions.Pending[0];
+        await Wait.UntilAsync(() => _manager.Prompts.Pending is [var asked] && asked.Id != after, () => "it asks");
+        return _manager.Prompts.Pending[0];
     }
 
     private async Task<AccountInfo> SignInAsync(Dictionary<string, string> values)
     {
         var signingIn = _manager.Accounts.SignInAsync("ytdlp", cancellationToken: Token);
         var asked = await AskedAsync();
-        _manager.Interactions.Answer(asked.Id, new InteractionAnswer("signIn") { Values = values });
-        await Wait.UntilAsync(() => signingIn.IsCompleted, () => $"it's signed in: {(_manager.Interactions.Pending is [var again] ? ((NoticeBlock)again.Request.View.Blocks[0]).Text : null)}");
+        _manager.Prompts.Respond(asked.Id, new PromptResponse("signIn") { Values = values });
+        await Wait.UntilAsync(() => signingIn.IsCompleted, () => $"it's signed in: {(_manager.Prompts.Pending is [var again] ? ((NoticeBlock)again.Request.View.Blocks[0]).Text : null)}");
         return await signingIn;
     }
 

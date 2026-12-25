@@ -10,7 +10,7 @@
 // its package; --source makes the feed the catalog's source from then on. Installs and removals take effect on the
 // next run. Every link becomes a job; at most --jobs run at once (default 2), each over at most --connections
 // connections (default 4). The folder (default ./downloads) is the storage location "downloads", so the jobs save to
-// location://downloads/. While they run, press p to pause them, r to resume them, and q to quit; questions from
+// location://downloads/. While they run, press p to pause them, r to resume them, and q to quit; prompts from
 // plugins are asked on the console.
 
 using System.Globalization;
@@ -207,7 +207,7 @@ static async Task<int> PluginsAsync(INaqel naqel, string[] command, string? vers
 }
 
 // Shows what happens to the jobs as it happens, also to those of earlier runs that continue, and asks plugins'
-// questions on the console, or declines them when there's no one to answer
+// prompts on the console, or declines them when there's no one to respond
 static async Task WatchAsync(INaqel naqel, bool interactive, CancellationToken cancellationToken)
 {
     try
@@ -219,8 +219,8 @@ static async Task WatchAsync(INaqel naqel, bool interactive, CancellationToken c
                 case JobChanged changed when Describe(changed) is { } what:
                     Console.WriteLine($"{changed.Time.ToLocalTime():HH:mm:ss} job {changed.Job.Id[..6]} {what}");
                     break;
-                case InteractionAsked asked:
-                    _ = AnswerAsync(naqel, asked.Interaction, interactive);
+                case PromptOpened opened:
+                    _ = RespondAsync(naqel, opened.Prompt, interactive);
                     break;
             }
         }
@@ -241,19 +241,19 @@ static string? Describe(JobChanged changed) => changed.Kind switch
     _ => null
 };
 
-static async Task AnswerAsync(INaqel naqel, InteractionInfo question, bool interactive)
+static async Task RespondAsync(INaqel naqel, PromptInfo prompt, bool interactive)
 {
     await Task.Yield();
-    var request = question.Request;
-    InteractionAnswer answer;
+    var request = prompt.Request;
+    PromptResponse response;
     if (!interactive)
     {
-        answer = InteractionAnswer.Declined;
+        response = PromptResponse.Declined;
     }
     else
     {
-        // The question and what it's about, the pages its buttons open, each of its fields in turn, and which button
-        // answers it where it has several; nothing typed declines it
+        // The prompt and what it's about, the pages its buttons open, each of its fields in turn, and which button
+        // to respond with where it has several; nothing typed declines it
         Console.WriteLine();
         Console.WriteLine(request.Title + (request.View.Title is { } about ? $" ({about})" : ""));
         foreach (var page in request.View.Blocks.OfType<ActionsBlock>().SelectMany(block => block.Actions).Where(button => button.Url != null))
@@ -261,32 +261,32 @@ static async Task AnswerAsync(INaqel naqel, InteractionInfo question, bool inter
             Console.WriteLine($"{page.Title}: {page.Url}");
         }
         var values = new Dictionary<string, string>();
-        var answers = request.Answers.ToList();
+        var responses = request.Responses.ToList();
         string? Ask(string what)
         {
             Console.WriteLine(what);
             Console.Write("> ");
             return Console.ReadLine() is { Length: > 0 } text ? text : null;
         }
-        answer = InteractionAnswer.Declined;
+        response = PromptResponse.Declined;
         foreach (var field in request.View.Blocks.OfType<FieldsBlock>().SelectMany(block => block.Fields))
         {
             if (Ask(field.Title + (field.Choices.Count > 0 ? ": " + string.Join(", ", field.Choices) : "")) is not { } value)
             {
-                answers.Clear();
+                responses.Clear();
                 break;
             }
             values[field.Key] = value;
         }
-        var button = answers.Count > 1 ? Ask("Answer with: " + string.Join(", ", answers.Select(each => each.Key))) : answers.FirstOrDefault()?.Key;
-        if (answers.Any(each => each.Key == button))
+        var button = responses.Count > 1 ? Ask("Respond with: " + string.Join(", ", responses.Select(each => each.Key))) : responses.FirstOrDefault()?.Key;
+        if (responses.Any(each => each.Key == button))
         {
-            answer = new InteractionAnswer(button) { Values = values };
+            response = new PromptResponse(button) { Values = values };
         }
     }
     try
     {
-        await naqel.Interactions.AnswerAsync(question.Id, answer);
+        await naqel.Prompts.RespondAsync(prompt.Id, response);
     }
     catch (NaqelException ex) when (ex.Code == NaqelErrorCode.NotFound)
     {

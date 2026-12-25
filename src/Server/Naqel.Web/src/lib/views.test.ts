@@ -105,11 +105,11 @@ describe("a running transfer's view", () => {
   })
 })
 
-describe("a view's buttons, a page's or a question's", () => {
+describe("a view's buttons, a page's or a prompt's", () => {
   it('are worded under the key its words are', () => {
-    pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.actions.download.title': 'Herunterladen', 'questions.quality.actions.download.title': 'Laden' } }
+    pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.actions.download.title': 'Herunterladen', 'prompts.quality.actions.download.title': 'Laden' } }
     expect(actionTitle('Naqel.Plugin.YtDlp', 'pages.search', button('download', 'Secondary'))).toBe('Herunterladen')
-    expect(actionTitle('Naqel.Plugin.YtDlp', 'questions.quality', button('download', 'Secondary'))).toBe('Laden')
+    expect(actionTitle('Naqel.Plugin.YtDlp', 'prompts.quality', button('download', 'Secondary'))).toBe('Laden')
     expect(actionTitle('Naqel.Plugin.YtDlp', 'pages.other', button('download', 'Secondary'))).toBe('download')
   })
 
@@ -131,7 +131,7 @@ describe("a view's buttons, a page's or a question's", () => {
   })
 })
 
-describe("a view's fields, a page's or a question's", () => {
+describe("a view's fields, a page's or a prompt's", () => {
   it('are in its words, and keep what was typed when the page answers again, where it can still be', () => {
     pluginMessages.value = { 'Naqel.Plugin.YtDlp': { 'pages.search.fields.query.title': 'Suchen nach' } }
     const first = viewDrafts([setting('query'), setting('count', { kind: 'Number', default: '20' })], 'Naqel.Plugin.YtDlp', 'pages.search')

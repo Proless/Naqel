@@ -13,15 +13,15 @@ public sealed class Accounts : IAccounts
     private const string ListKey = "list";
 
     private readonly ISecretStore _store;
-    private readonly Interactions _interactions;
+    private readonly Prompts _prompts;
     private readonly Lock _lock = new();
     private readonly List<IAccountProvider> _providers = [];
     private List<AccountInfo> _accounts = [];
 
-    internal Accounts(ISecretStore store, Interactions interactions)
+    internal Accounts(ISecretStore store, Prompts prompts)
     {
         _store = store;
-        _interactions = interactions;
+        _prompts = prompts;
     }
 
     /// <summary>
@@ -56,7 +56,7 @@ public sealed class Accounts : IAccounts
     public IReadOnlyList<AccountInfo> OfService(string service) => [.. All.Where(account => account.Service == service)];
 
     /// <summary>
-    /// Signs in to a new account of <paramref name="service"/>, asking the user what its provider needs. Signing in to
+    /// Signs in to a new account of <paramref name="service"/>, prompting the user for what its provider needs. Signing in to
     /// an account again replaces it.
     /// </summary>
     /// <param name="service">The service</param>
@@ -66,7 +66,7 @@ public sealed class Accounts : IAccounts
     public async Task<AccountInfo> SignInAsync(string service, Uri? reference = null, CancellationToken cancellationToken = default)
     {
         var provider = ProviderOf(service);
-        var account = await provider.SignInAsync(reference, _interactions.About(service), id => SecretsOf(service, id), cancellationToken).ConfigureAwait(false);
+        var account = await provider.SignInAsync(reference, _prompts.About(service), id => SecretsOf(service, id), cancellationToken).ConfigureAwait(false);
         if (account.Service != service)
         {
             throw new InvalidOperationException($"The provider for {service} signed in to an account of {account.Service}");

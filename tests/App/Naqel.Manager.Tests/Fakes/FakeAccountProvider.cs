@@ -19,14 +19,14 @@ public sealed class FakeAccountProvider(string service = "cloud") : IAccountProv
     /// <summary>The links it was to sign in for, <c>null</c> where for none.</summary>
     public List<Uri?> SignedInFor { get; } = [];
 
-    /// <summary>The answer that signs in with the address the sign-in page ended on, with its <paramref name="code"/>.</summary>
-    public static InteractionAnswer Answer(string code) => new("signIn") { Values = new Dictionary<string, string> { ["address"] = code } };
+    /// <summary>The response that signs in with the address the sign-in page ended on, with its <paramref name="code"/>.</summary>
+    public static PromptResponse Response(string code) => new("signIn") { Values = new Dictionary<string, string> { ["address"] = code } };
 
-    public async Task<AccountInfo> SignInAsync(Uri? reference, IInteraction interaction, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
+    public async Task<AccountInfo> SignInAsync(Uri? reference, IUserPrompt prompt, Func<string, IAccountSecrets> secrets, CancellationToken cancellationToken)
     {
         SignedInFor.Add(reference);
         // Its page to open, and what it ended on to paste
-        var answer = await interaction.AskAsync(new InteractionRequest("questions.signIn", "Sign in to Cloud", new PluginView
+        var response = await prompt.PromptAsync(new PromptRequest("prompts.signIn", "Sign in to Cloud", new PluginView
         {
             Blocks =
             [
@@ -39,7 +39,7 @@ public sealed class FakeAccountProvider(string service = "cloud") : IAccountProv
                 ])
             ]
         }), cancellationToken);
-        if (answer.Action != "signIn" || answer.Values.GetValueOrDefault("address") is not { } code || !code.StartsWith("code-", StringComparison.Ordinal))
+        if (response.Action != "signIn" || response.Values.GetValueOrDefault("address") is not { } code || !code.StartsWith("code-", StringComparison.Ordinal))
         {
             throw new TransferException("Signing in was canceled", TransferErrorKind.Unauthorized);
         }

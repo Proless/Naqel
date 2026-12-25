@@ -27,7 +27,7 @@
       "description": "يسأل Real-Debrid هل يقبل الحساب، وحتى متى هو مميز."
     }
   },
-  "questions": {
+  "prompts": {
     "signIn": {
       "title": "تسجيل الدخول إلى Real-Debrid",
       "text": "افتح صفحة Real-Debrid، وسجّل الدخول فيها إن طُلب ذلك، واسمح بالرمز {code}. يُغلق هذا السؤال بعدها من تلقاء نفسه.",

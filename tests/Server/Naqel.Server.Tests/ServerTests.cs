@@ -12,8 +12,8 @@ using Naqel.Plugins;
 namespace Naqel.Server.Tests;
 
 /// <summary>
-/// The server through its API, as any client sees it: jobs from adding to removing, storage locations, questions
-/// answered while their job waits, settings, errors as problem details with the contracts' codes, the events over
+/// The server through its API, as any client sees it: jobs from adding to removing, storage locations, prompts
+/// responded to while their job waits, settings, errors as problem details with the contracts' codes, the events over
 /// SignalR, and the OpenAPI description.
 /// </summary>
 public sealed class ServerTests : IAsyncLifetime
@@ -165,7 +165,7 @@ public sealed class ServerTests : IAsyncLifetime
             api.PostAsync("jobs", new AddJobRequest(new Uri("location://downloads/a.txt")) { Destination = new Uri(Folder("elsewhere")) }));
         await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument, api.PutAsync("settings", new NaqelSettings { ConnectionsPerJob = 0 }));
         await AssertProblemAsync(HttpStatusCode.NotFound, NaqelErrorCode.NotFound,
-            api.PostAsync("interactions/nothing/answer", new InteractionAnswer("yes")));
+            api.PostAsync("prompts/nothing/response", new PromptResponse("yes")));
 
         // What the API can't read: malformed JSON, and a value the contracts' records refuse
         await AssertProblemAsync(HttpStatusCode.BadRequest, NaqelErrorCode.InvalidArgument,
@@ -208,7 +208,7 @@ public sealed class ServerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_question_comes_with_the_events_and_its_job_waits_until_it_is_answered_through_the_api()
+    public async Task A_prompt_comes_with_the_events_and_its_job_awaits_the_response_through_the_api()
     {
         var protectedFiles = new ProtectedResolver("open sesame");
         protectedFiles.Files["secret.bin"] = [1, 2, 3];
@@ -220,25 +220,25 @@ public sealed class ServerTests : IAsyncLifetime
         using var added = await api.PostAsync("jobs", new AddJobRequest(new Uri("protected:secret.bin")) { Destination = new Uri("location://downloads/") });
         var job = (await added.ReadAsync<JobInfo>())!;
 
-        var asked = await events.WaitForAsync<InteractionAsked>(e => e.Interaction.Request.JobId == job.Id, "the question was asked");
-        Assert.Equal("password", Assert.Single(Assert.IsType<FieldsBlock>(asked.Interaction.Request.View.Blocks[0]).Fields).Key);
-        Assert.Equal([asked.Interaction.Id], (await api.GetAsync<List<InteractionInfo>>("interactions")).Select(question => question.Id));
-        await JobInStateAsync(api, job.Id, JobState.NeedsAttention);
+        var opened = await events.WaitForAsync<PromptOpened>(e => e.Prompt.Request.JobId == job.Id, "the prompt opened");
+        Assert.Equal("password", Assert.Single(Assert.IsType<FieldsBlock>(opened.Prompt.Request.View.Blocks[0]).Fields).Key);
+        Assert.Equal([opened.Prompt.Id], (await api.GetAsync<List<PromptInfo>>("prompts")).Select(prompt => prompt.Id));
+        await JobInStateAsync(api, job.Id, JobState.AwaitingResponse);
 
-        using (var answered = await api.PostAsync($"interactions/{asked.Interaction.Id}/answer", ProtectedResolver.Answer("open sesame")))
+        using (var responded = await api.PostAsync($"prompts/{opened.Prompt.Id}/response", ProtectedResolver.Response("open sesame")))
         {
-            Assert.Equal(HttpStatusCode.NoContent, answered.StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, responded.StatusCode);
         }
 
-        await events.WaitForAsync<InteractionEnded>(e => e.InteractionId == asked.Interaction.Id, "the question ended");
+        await events.WaitForAsync<PromptClosed>(e => e.PromptId == opened.Prompt.Id, "the prompt closed");
         await events.WaitForAsync<JobChanged>(e => e.Job.Id == job.Id && e.Kind == JobEventKind.Completed, "the job completed");
         await events.WaitForAsync<JobsProgressed>(e => e.Jobs.Any(progress => progress.JobId == job.Id), "its progress was reported");
         Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Path.Combine(downloads, "secret.bin"), Token));
-        Assert.Empty(await api.GetAsync<List<InteractionInfo>>("interactions"));
+        Assert.Empty(await api.GetAsync<List<PromptInfo>>("prompts"));
     }
 
     [Fact]
-    public async Task A_sign_in_goes_on_when_its_request_ends_before_the_question_is_answered()
+    public async Task A_sign_in_goes_on_when_its_request_ends_before_the_user_responds()
     {
         var api = Start(new BuiltInPlugin("test.cloud", registry => registry.AddAccountProvider(new FakeAccountProvider())));
         await using var events = await HubEvents.SubscribeAsync(_servers[^1]);
@@ -246,12 +246,12 @@ public sealed class ServerTests : IAsyncLifetime
         // As a proxy in front ends it, while the user is on the service's page
         using var request = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var signingIn = api.PostAsJsonAsync(new Uri("accounts/cloud", UriKind.Relative), new { reference = (Uri?)null }, request.Token);
-        var asked = await events.WaitForAsync<InteractionAsked>(_ => true, "the question was asked");
+        var opened = await events.WaitForAsync<PromptOpened>(_ => true, "the prompt opened");
         await request.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signingIn);
 
-        using var answered = await api.PostAsync($"interactions/{asked.Interaction.Id}/answer", FakeAccountProvider.Answer("code-alice"));
-        Assert.Equal(HttpStatusCode.NoContent, answered.StatusCode);
+        using var responded = await api.PostAsync($"prompts/{opened.Prompt.Id}/response", FakeAccountProvider.Response("code-alice"));
+        Assert.Equal(HttpStatusCode.NoContent, responded.StatusCode);
         await events.WaitForAsync<AccountsChanged>(_ => true, "the account is there");
         Assert.Equal("alice", Assert.Single(await api.GetAsync<List<AccountInfo>>("accounts")).Id);
     }
@@ -326,7 +326,7 @@ public sealed class ServerTests : IAsyncLifetime
         [
             "GetInfo", "ListJobs", "GetJob", "GetJobView", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "SetJobLimits", "SetJobLabels", "KeepFile", "SetJobResolver", "ListResolvers", "FindResolvers",
             "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationSpace", "RemoveLocation", "BrowseLocation",
-            "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListInteractions", "AnswerInteraction",
+            "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListPrompts", "RespondToPrompt",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ShowPluginPage", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "ListEngines",
             "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey",

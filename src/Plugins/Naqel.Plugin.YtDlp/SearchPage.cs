@@ -41,27 +41,27 @@ public sealed class SearchPage(YtDlpEngine engine, IPluginLocalizer localizer)
     /// <summary>Shows the page: before a search, after one, or hands a found video over.</summary>
     /// <exception cref="ArgumentException">Nothing's typed to search for, or a button that isn't there</exception>
     /// <exception cref="TransferException">yt-dlp can't search, saying why</exception>
-    public async Task<PageAnswer> ShowAsync(PageRequest request, CancellationToken cancellationToken)
+    public async Task<PageResponse> ShowAsync(PageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var query = request.Values.GetValueOrDefault(QueryField)?.Trim() ?? "";
         switch (request.Action)
         {
             case null:
-                return new PageAnswer { View = ViewOf(query, found: null) };
+                return new PageResponse { View = ViewOf(query, found: null) };
             case SearchAction:
                 if (query.Length == 0)
                 {
                     throw new ArgumentException(localizer.Format("noQuery", "Type what to search for"));
                 }
-                return new PageAnswer { View = ViewOf(query, await engine.SearchAsync(query, cancellationToken).ConfigureAwait(false)) };
+                return new PageResponse { View = ViewOf(query, await engine.SearchAsync(query, cancellationToken).ConfigureAwait(false)) };
             case DownloadAction:
                 // The link of a video it found, which comes back from the UI
                 if (!Uri.TryCreate(request.Row, UriKind.Absolute, out var link) || (link.Scheme != Uri.UriSchemeHttps && link.Scheme != Uri.UriSchemeHttp))
                 {
                     throw new ArgumentException(localizer.Format("notAVideo", "That isn't a video's link"));
                 }
-                return new PageAnswer { Links = [link] };
+                return new PageResponse { Links = [link] };
             default:
                 throw new ArgumentException(localizer.Format("noSuchButton", "The page has no button {button}",
                     new Dictionary<string, object?> { ["button"] = request.Action }));

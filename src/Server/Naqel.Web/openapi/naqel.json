@@ -959,13 +959,13 @@
         }
       }
     },
-    "/api/v1/interactions": {
+    "/api/v1/prompts": {
       "get": {
         "tags": [
-          "Interactions"
+          "Prompts"
         ],
-        "summary": "The questions waiting for an answer, oldest first.",
-        "operationId": "ListInteractions",
+        "summary": "The open prompts, oldest first.",
+        "operationId": "ListPrompts",
         "responses": {
           "200": {
             "description": "OK",
@@ -974,7 +974,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/InteractionInfo"
+                    "$ref": "#/components/schemas/PromptInfo"
                   }
                 }
               }
@@ -983,16 +983,16 @@
         }
       }
     },
-    "/api/v1/interactions/{interactionId}/answer": {
+    "/api/v1/prompts/{promptId}/response": {
       "post": {
         "tags": [
-          "Interactions"
+          "Prompts"
         ],
-        "summary": "Answers a waiting question with the button pressed and what's typed; a null action declines it.",
-        "operationId": "AnswerInteraction",
+        "summary": "Responds to an open prompt with the button pressed and what's typed; a null action declines it.",
+        "operationId": "RespondToPrompt",
         "parameters": [
           {
-            "name": "interactionId",
+            "name": "promptId",
             "in": "path",
             "required": true,
             "schema": {
@@ -1004,7 +1004,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InteractionAnswer"
+                "$ref": "#/components/schemas/PromptResponse"
               }
             }
           },
@@ -1070,7 +1070,7 @@
         "tags": [
           "Accounts"
         ],
-        "summary": "Signs in to a service; answers come in while it waits, through the interactions. It goes on when the request ends, and an event tells once the account is there.",
+        "summary": "Signs in to a service; the user's responses come in while it waits, through the prompts. It goes on when the request ends, and an event tells once the account is there.",
         "operationId": "SignIn",
         "parameters": [
           {
@@ -1546,7 +1546,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageAnswer"
+                  "$ref": "#/components/schemas/PageResponse"
                 }
               }
             }
@@ -2584,111 +2584,6 @@
         },
         "description": "A link to look at before a job is added for it."
       },
-      "InteractionAnswer": {
-        "required": [
-          "action"
-        ],
-        "type": "object",
-        "properties": {
-          "action": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key of the button pressed; `null` when the user declined"
-          },
-          "values": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "What's typed in the view's fields, by key, and the ids chosen of each block of items, separated by commas, as a\npage's request has them; a secret as it's typed."
-          },
-          "isDeclined": {
-            "type": "boolean",
-            "description": "Whether the user declined to answer."
-          }
-        },
-        "description": "The user's answer to an InteractionRequest: the button pressed, and what's typed and chosen in its view."
-      },
-      "InteractionInfo": {
-        "required": [
-          "id",
-          "request",
-          "asked"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Its id, for answering it"
-          },
-          "request": {
-            "description": "What's asked, and about which job",
-            "$ref": "#/components/schemas/InteractionRequest"
-          },
-          "asked": {
-            "type": "string",
-            "description": "When it was asked",
-            "format": "date-time"
-          },
-          "pluginId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id of the plugin whose catalogs word it: for a question about a job, the plugin of the job's\nengine; for one while signing in, the plugin of the service. `null` where neither is known."
-          }
-        },
-        "description": "A question waiting for the user's answer."
-      },
-      "InteractionRequest": {
-        "required": [
-          "key",
-          "title",
-          "view"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "Its key in the plugin's catalogs, such as `questions.quality`, under which the UIs word it in\n            their language: `&lt;key&gt;.title`, its fields as `&lt;key&gt;.fields.&lt;field&gt;.…` and its buttons as\n            `&lt;key&gt;.actions.&lt;action&gt;.title`"
-          },
-          "title": {
-            "type": "string",
-            "description": "The question, in English, shown where a language has no `&lt;key&gt;.title`"
-          },
-          "view": {
-            "description": "What it's about and how to answer it: a title, a picture and facts, such as a video's, its blocks,\n            such as a text, a captcha's picture or its fields, and its buttons (ActionsBlock, at least one, not in\n            a group), each an answer, which the UIs show as the question's answers, the one pressed being\n            string? InteractionAnswer.Action. A button with a Uri? ViewAction.Url opens its page instead, such as a\n            service's sign-in page.",
-            "$ref": "#/components/schemas/PluginView"
-          },
-          "arguments": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The arguments of its title, by name, as its English has them."
-          },
-          "jobId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The job it's about, if any; that job needs attention until the user answers."
-          },
-          "answers": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/ViewAction"
-            },
-            "description": "Its buttons that answer it: those of its view's ActionsBlocks, but those that open a page."
-          }
-        },
-        "description": "Something a plugin asks the user, such as a password for a protected link or which quality to download: a question\nand a view, which every UI draws as it draws a view, with fields to fill in and buttons to answer with."
-      },
       "IReadOnlySetOfstring": {
         "type": "array",
         "items": {
@@ -3015,7 +2910,7 @@
           "Preparing",
           "Checking",
           "Transferring",
-          "NeedsAttention",
+          "AwaitingResponse",
           "Paused",
           "Finishing",
           "Seeding",
@@ -3435,37 +3330,6 @@
         ],
         "description": "How much a NoticeBlock matters."
       },
-      "PageAnswer": {
-        "type": "object",
-        "properties": {
-          "view": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The page's view as it is now, or `null` to keep what's shown, as after a button that only hands over links;\na page that's shown for the first time answers one.",
-                "$ref": "#/components/schemas/PluginView"
-              }
-            ]
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Links for the user to add, such as a video found: a UI opens its New with them, where the user chooses where they\ngo, rather than adding them itself."
-          },
-          "message": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What happened, in Naqel's language, such as `Saved`, or `null` for nothing to say."
-          }
-        },
-        "description": "What a PluginPage answers."
-      },
       "PageIcon": {
         "enum": [
           "Page",
@@ -3507,6 +3371,37 @@
           }
         },
         "description": "What a PluginPage is asked: to show itself, or to do what one of its view's buttons says."
+      },
+      "PageResponse": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The page's view as it is now, or `null` to keep what's shown, as after a button that only hands over links;\na page that's shown for the first time responds with one.",
+                "$ref": "#/components/schemas/PluginView"
+              }
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Links for the user to add, such as a video found: a UI opens its New with them, where the user chooses where they\ngo, rather than adding them itself."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What happened, in Naqel's language, such as `Saved`, or `null` for nothing to say."
+          }
+        },
+        "description": "What a PluginPage responds with."
       },
       "PartState": {
         "enum": [
@@ -3820,7 +3715,7 @@
             "description": "Whether what it shows changes by itself, such as a feed's new items: while it's open and in sight, a UI asks for\nit again every few seconds, with what's typed in it."
           }
         },
-        "description": "A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a\nPluginView the plugin answers, and its fields and buttons go back to the plugin, which answers with the\nview as it is then, or with links for the user to add. Its title and description are English: the plugin's catalogs\nword them as `pages.&lt;key&gt;.title` and `.description`, and its view's fields and buttons as\n`pages.&lt;key&gt;.fields.&lt;field&gt;.…` and `pages.&lt;key&gt;.actions.&lt;action&gt;.title`."
+        "description": "A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a\nPluginView of the plugin's, and its fields and buttons go back to the plugin, which responds with the\nview as it is then, or with links for the user to add. Its title and description are English: the plugin's catalogs\nword them as `pages.&lt;key&gt;.title` and `.description`, and its view's fields and buttons as\n`pages.&lt;key&gt;.fields.&lt;field&gt;.…` and `pages.&lt;key&gt;.actions.&lt;action&gt;.title`."
       },
       "PluginSource": {
         "required": [
@@ -3901,6 +3796,111 @@
           }
         },
         "description": "Something a plugin shows, as data: a title, a picture and facts at its head, and blocks below them that say what\nthey are, never how they look, so every UI draws them in its own way, on a wide screen or a phone. What's chosen in\nit is kept by key, and handed back to the plugin when it's asked again, as IReadOnlyList&lt;string&gt; PluginView.RefreshOn says, or used,\nas the settings of a job added with it. An engine shows one for a link before a job is added for it\n(Task&lt;PluginView?&gt; ITransferEngine.InspectAsync(Uri reference, IReadOnlyDictionary&lt;string, string&gt; settings, CancellationToken cancellationToken)), and one for a job while it runs (Task&lt;PluginView?&gt; IEngineJob.GetViewAsync(CancellationToken cancellationToken));\na plugin's page is one (PluginPage)."
+      },
+      "PromptInfo": {
+        "required": [
+          "id",
+          "request",
+          "opened"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id, for responding to it"
+          },
+          "request": {
+            "description": "What's asked, and about which job",
+            "$ref": "#/components/schemas/PromptRequest"
+          },
+          "opened": {
+            "type": "string",
+            "description": "When it opened",
+            "format": "date-time"
+          },
+          "pluginId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the plugin whose catalogs word it: for a prompt about a job, the plugin of the job's\nengine; for one while signing in, the plugin of the service. `null` where neither is known."
+          }
+        },
+        "description": "An open prompt, waiting for the user's response."
+      },
+      "PromptRequest": {
+        "required": [
+          "key",
+          "title",
+          "view"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Its key in the plugin's catalogs, such as `prompts.quality`, under which the UIs word it in\n            their language: `&lt;key&gt;.title`, its fields as `&lt;key&gt;.fields.&lt;field&gt;.…` and its buttons as\n            `&lt;key&gt;.actions.&lt;action&gt;.title`"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title, in English, shown where a language has no `&lt;key&gt;.title`"
+          },
+          "view": {
+            "description": "What it's about and how to respond: a title, a picture and facts, such as a video's, its blocks,\n            such as a text, a captcha's picture or its fields, and its buttons (ActionsBlock, at least one, not in\n            a group), each a response, which the UIs show at the prompt's foot, the one pressed being\n            string? PromptResponse.Action. A button with a Uri? ViewAction.Url opens its page instead, such as a\n            service's sign-in page.",
+            "$ref": "#/components/schemas/PluginView"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The arguments of its title, by name, as its English has them."
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The job it's about, if any; that job awaits the response (JobState.AwaitingResponse)."
+          },
+          "responses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ViewAction"
+            },
+            "description": "Its buttons to respond with: those of its view's ActionsBlocks, but those that open a page."
+          }
+        },
+        "description": "What a plugin prompts the user for, such as a password for a protected link or which quality to download: a title\nand a view, which every UI draws as it draws a view, with fields to fill in and buttons to respond with."
+      },
+      "PromptResponse": {
+        "required": [
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the button pressed; `null` when the user declined"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What's typed in the view's fields, by key, and the ids chosen of each block of items, separated by commas, as a\npage's request has them; a secret as it's typed."
+          },
+          "isDeclined": {
+            "type": "boolean",
+            "description": "Whether the user declined to respond."
+          }
+        },
+        "description": "The user's response to a PromptRequest: the button pressed, and what's typed and chosen in its view."
       },
       "ReadOnlyMemoryOfbyte": {
         "type": "string"
@@ -4512,7 +4512,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "What it does, unique in its page or question, such as `search`"
+            "description": "What it does, unique in its page or prompt, such as `search`"
           },
           "title": {
             "type": "string",
@@ -4527,11 +4527,11 @@
               "null",
               "string"
             ],
-            "description": "A web page (http or https) the button opens in the browser instead, such as a service's sign-in page or a found\nvideo's own: it neither asks the page again nor answers the question.",
+            "description": "A web page (http or https) the button opens in the browser instead, such as a service's sign-in page or a found\nvideo's own: it neither asks the page again nor responds to the prompt.",
             "format": "uri"
           }
         },
-        "description": "A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`, or its question's\n`&lt;key&gt;.actions.&lt;key&gt;.title`."
+        "description": "A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`, or its prompt's\n`&lt;key&gt;.actions.&lt;key&gt;.title`."
       },
       "ViewBlock": {
         "required": [
@@ -4599,7 +4599,7 @@
             "description": "The buttons, in order; the first ActionKind.Primary one is also what pressing\n            Enter in a field does"
           }
         },
-        "description": "Buttons, such as a search's: pressing one asks the page again with what's typed in its fields\n(string? PageRequest.Action), or answers a question (string? InteractionAnswer.Action). Only a page's and a\nquestion's: a UI leaves them out of a link's view and a job's, which nothing would answer."
+        "description": "Buttons, such as a search's: pressing one asks the page again with what's typed in its fields\n(string? PageRequest.Action), or responds to a prompt (string? PromptResponse.Action). Only a page's and a\nprompt's: a UI leaves them out of a link's view and a job's, where nothing would take the response."
       },
       "ViewBlockFactsBlock": {
         "required": [
@@ -4921,7 +4921,7 @@
       "name": "Locations"
     },
     {
-      "name": "Interactions"
+      "name": "Prompts"
     },
     {
       "name": "Accounts"

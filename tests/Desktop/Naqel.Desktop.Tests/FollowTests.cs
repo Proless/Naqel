@@ -110,7 +110,7 @@ public sealed class FollowTests : IAsyncLifetime
         await using var events = new DesktopEvents(naqel, Tell, "NAS") { FirstRetry = TimeSpan.FromMilliseconds(20) };
         events.Start();
         await UntilAsync(() => Task.FromResult(Told().Count == 1), "the event after trying again");
-        Assert.Equal(("NAS: Naqel needs your answer", "Which quality?"), Told()[0]);
+        Assert.Equal(("NAS: Response required", "Which quality?"), Told()[0]);
         Assert.True(naqel.Subscriptions >= 2);
     }
 
@@ -155,7 +155,7 @@ public sealed class FollowTests : IAsyncLifetime
         }
     }
 
-    // A server whose first connection is lost, and whose second brings a question
+    // A server whose first connection is lost, and whose second brings a prompt
     private sealed class FlakyNaqel : INaqel
     {
         private int _subscriptions;
@@ -166,7 +166,7 @@ public sealed class FollowTests : IAsyncLifetime
 
         public ILocationOperations Locations => throw new NotSupportedException();
 
-        public IInteractionOperations Interactions => throw new NotSupportedException();
+        public IPromptOperations Prompts => throw new NotSupportedException();
 
         public IAccountOperations Accounts => throw new NotSupportedException();
 
@@ -186,7 +186,7 @@ public sealed class FollowTests : IAsyncLifetime
             {
                 throw new NaqelException(NaqelErrorCode.Failed, "The connection to the server was lost");
             }
-            yield return new InteractionAsked { Interaction = new InteractionInfo("q1", new InteractionRequest("questions.quality", "Which quality?", new PluginView()), DateTimeOffset.UnixEpoch) };
+            yield return new PromptOpened { Prompt = new PromptInfo("q1", new PromptRequest("prompts.quality", "Which quality?", new PluginView()), DateTimeOffset.UnixEpoch) };
             await Task.Delay(Timeout.Infinite, cancellationToken);
         }
     }

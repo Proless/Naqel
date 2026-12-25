@@ -2,14 +2,14 @@ import { expect, test, type Page } from '@playwright/test'
 import { job } from './jobs'
 import { screenshots, servers, settled } from './servers'
 
-// Signing in to a site for yt-dlp, with the plugin's own question from the image: what it asks and refuses needs no
+// Signing in to a site for yt-dlp, with the plugin's own prompt from the image: what it asks and refuses needs no
 // internet. What yt-dlp says of a link does, so that's answered here, as are the transfers
 test.use({ baseURL: servers.open })
 
 const link = 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
 const why = '[youtube] jNQXAC9IVRw: Sign in to confirm you’re not a bot. This helps protect our community.'
 const cookies = (domain: string) => `# Netscape HTTP Cookie File\n.${domain}\tTRUE\t/\tTRUE\t0\tSID\tabc123\n`
-const question = (page: Page) => page.getByRole('dialog', { name: 'Sign in to a video site' })
+const prompt = (page: Page) => page.getByRole('dialog', { name: 'Sign in to a video site' })
 const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', { hasText: text })
 
 test.afterEach(async ({ request }) => {
@@ -20,7 +20,7 @@ test.afterEach(async ({ request }) => {
 test('a site is signed in to with its cookies or a password on the accounts page, which says what is wrong with them', async ({ page }) => {
   await page.goto('/accounts')
   await page.getByRole('button', { name: 'Sign in to Video sites (yt-dlp)' }).click()
-  const dialog = question(page)
+  const dialog = prompt(page)
   await expect(dialog.getByRole('link', { name: 'How to get cookies' })).toHaveAttribute('target', '_blank')
 
   // Another site's cookies are refused, and a site that takes no password
@@ -71,13 +71,13 @@ test('a link that needs an account is signed in to from its card in New, and the
   await page.screenshot({ path: `${screenshots}/new-needs-sign-in.png` })
 
   await card.getByRole('button', { name: 'Sign in' }).click()
-  // Its question opens over New, about the link's site
-  await expect(question(page).getByLabel('Site')).toHaveValue('youtube.com')
+  // Its prompt opens over New, about the link's site
+  await expect(prompt(page).getByLabel('Site')).toHaveValue('youtube.com')
   signedIn = true
-  await question(page).getByLabel('Cookies', { exact: true }).fill(cookies('youtube.com'))
-  await question(page).getByRole('button', { name: 'Sign in', exact: true }).click()
+  await prompt(page).getByLabel('Cookies', { exact: true }).fill(cookies('youtube.com'))
+  await prompt(page).getByRole('button', { name: 'Sign in', exact: true }).click()
 
-  await expect(question(page)).toHaveCount(0)
+  await expect(prompt(page)).toHaveCount(0)
   await expect(toast(page, 'Signed in to Video sites (yt-dlp) as youtube.com')).toBeVisible()
   await expect(card).toContainText('Me at the zoo')
   await expect(card.getByRole('button', { name: 'Sign in' })).toHaveCount(0)
@@ -108,15 +108,15 @@ test('a transfer that failed for want of an account is signed in to from its row
 
   // Declined, it stays as it is
   await row.getByRole('button', { name: 'Sign in and retry' }).click()
-  await question(page).getByRole('button', { name: 'Decline' }).click()
+  await prompt(page).getByRole('button', { name: 'Decline' }).click()
   await expect(toast(page, "Couldn't sign in to Video sites (yt-dlp)")).toBeVisible()
   expect(resumed).toEqual([])
 
   // From its details, too
   await row.getByRole('button', { name: 'watch', exact: true }).click()
   await page.getByRole('dialog', { name: 'watch' }).getByRole('button', { name: 'Sign in and retry' }).click()
-  await expect(question(page).getByLabel('Site')).toHaveValue('youtube.com')
-  await question(page).getByLabel('Cookies', { exact: true }).fill(cookies('youtube.com'))
-  await question(page).getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(prompt(page).getByLabel('Site')).toHaveValue('youtube.com')
+  await prompt(page).getByLabel('Cookies', { exact: true }).fill(cookies('youtube.com'))
+  await prompt(page).getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect.poll(() => resumed).toEqual(['/api/v1/jobs/f1/resume'])
 })

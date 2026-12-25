@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test'
 import { screenshots, servers, settled } from './servers'
 
 // The accounts of a service, such as Real-Debrid, can't be signed in to without the internet, so the accounts, the services
-// and a sign-in's question are served by intercepting the API, and what the page sends is checked
+// and a sign-in's prompt are served by intercepting the API, and what the page sends is checked
 test.use({ baseURL: servers.open })
 
-test('accounts are listed, signed in to and signed out of, and a sign-in\'s question opens on their page', async ({ page }) => {
+test('accounts are listed, signed in to and signed out of, and a sign-in\'s prompt opens on their page', async ({ page }) => {
   await page.route('**/api/v1/accounts', (route) =>
     route.fulfill({ json: [{ service: 'cloud', id: 'u-1', name: 'sam@example.test' }] }),
   )
@@ -19,10 +19,10 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s ques
     await route.fulfill({ status: 204 })
   })
   let waiting: unknown[] = []
-  await page.route('**/api/v1/interactions', (route) => route.fulfill({ json: waiting }))
-  const answers: unknown[] = []
-  await page.route('**/api/v1/interactions/*/answer', async (route) => {
-    answers.push(route.request().postDataJSON())
+  await page.route('**/api/v1/prompts', (route) => route.fulfill({ json: waiting }))
+  const responses: unknown[] = []
+  await page.route('**/api/v1/prompts/*/response', async (route) => {
+    responses.push(route.request().postDataJSON())
     await route.fulfill({ status: 204 })
   })
 
@@ -44,19 +44,19 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s ques
   await expect(confirm).toHaveCount(0)
   expect(signedOut).toEqual(['DELETE /api/v1/accounts/cloud/u-1'])
 
-  // One cut off by a proxy, with no question waiting for it, failed
+  // One cut off by a proxy, with no prompt waiting for it, failed
   await page.route('**/api/v1/accounts/video', (route) => route.fulfill({ status: 504, body: '<html>' }))
   await page.getByRole('button', { name: 'Sign in to Example Video' }).click()
   await expect(page.locator('[data-slot="title"]', { hasText: "Couldn't sign in to Example Video" })).toBeVisible()
 
-  // A sign-in's question, which belongs to no download, opens on this page too
+  // A sign-in's prompt, which belongs to no download, opens on this page too
   waiting = [
     {
       id: 'q-sign-in',
       asked: new Date().toISOString(),
       pluginId: null,
       request: {
-        key: 'questions.signIn',
+        key: 'prompts.signIn',
         title: 'Sign in to Example Video',
         arguments: {},
         jobId: null,
@@ -87,20 +87,20 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s ques
   await page.reload()
   const dialog = page.getByRole('dialog', { name: 'Sign in to Example Video' })
   await expect(dialog).toBeVisible()
-  // While its question waits, the sign-in goes on
+  // While its prompt waits, the sign-in goes on
   await dialog.getByRole('button', { name: 'Later' }).click()
   await page.getByRole('button', { name: 'Sign in to Example Video' }).click()
   await expect(page.getByRole('button', { name: 'Sign in to Example Video' })).toBeEnabled()
   await expect(page.locator('[data-slot="title"]', { hasText: "Couldn't sign in to Example Video" })).toHaveCount(0)
   await page.reload()
-  // A button with a web page opens it in a tab of its own, and answers nothing
+  // A button with a web page opens it in a tab of its own, and is no response
   const signInPage = dialog.getByRole('link', { name: 'Open the sign-in page' })
   await expect(signInPage).toHaveAttribute('href', 'https://video.example.test/device')
   await expect(signInPage).toHaveAttribute('target', '_blank')
   await dialog.getByLabel('Code from the page').fill('ABCD-1234')
   await settled(page)
-  await page.screenshot({ path: `${screenshots}/question-sign-in.png` })
+  await page.screenshot({ path: `${screenshots}/prompt-sign-in.png` })
   await dialog.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  expect(answers).toEqual([{ action: 'signIn', values: { code: 'ABCD-1234' } }])
+  expect(responses).toEqual([{ action: 'signIn', values: { code: 'ABCD-1234' } }])
 })

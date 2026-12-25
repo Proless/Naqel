@@ -255,7 +255,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         }
     });
 
-    public Task<PageAnswer> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    public Task<PageResponse> ShowPageAsync(string pluginId, string page, PageRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(request);

@@ -10,7 +10,7 @@ public static class PluginTranslationAssert
     /// Fails unless the plugin brings every one of <paramref name="languages"/>, each with every key it needs and no
     /// other than it may have. Facts come and go as the engine runs, so the test names them, with a text fact's values;
     /// so are the messages it formats with its localizer, each with its English, whose arguments each translation must
-    /// have too; and the other keys it names, such as of its questions and errors, each with its English too.
+    /// have too; and the other keys it names, such as of its prompts and errors, each with its English too.
     /// </summary>
     public static void Complete(LoadedPlugin plugin, string[] languages, (string Key, string English)[]? messages = null, (string Key, string English)[]? texts = null,
         params (string Key, string[] Values)[] facts)

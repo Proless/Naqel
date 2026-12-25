@@ -12,7 +12,7 @@ import ViewTable from './ViewTable.vue'
 // is, or last without one, through the slot, as whoever shows the view keeps what's typed in them, with the buttons
 // that follow them beside them where there's room, as a search's. A block alone in its group goes without a title of
 // its own (`alone`), as the group's says what it is. In a page's view (`prefix`, the key its buttons' words are
-// under), its buttons and its tables' rows' are pressed (`press`), one at a time (`pressing`); a question's buttons are
+// under), its buttons and its tables' rows' are pressed (`press`), one at a time (`pressing`); a prompt's buttons are
 // its dialog's, which draws its other blocks without any.
 // Parts: part-view-blocks, part-view-facts, part-view-group, part-view-form
 type Pressing = { action: string; row: string | null } | null

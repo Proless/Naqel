@@ -38,7 +38,7 @@ export const galleryJobs = (now = Date.now()) => [
     waitsUntil: new Date(now + 25 * 60_000).toISOString(),
     error: { kind: 'QuotaExceeded', message: "This host's limit is reached.", isTransient: true, retryDelay: '00:25:00', key: null, arguments: {} },
   }),
-  job('g5', 'NeedsAttention', 'https://files.example.net/protected/report.pdf', 'report.pdf', 0, 12e6),
+  job('g5', 'AwaitingResponse', 'https://files.example.net/protected/report.pdf', 'report.pdf', 0, 12e6),
   job('g6', 'Paused', 'https://media.example.org/conference-talk-recording.mp4', 'conference-talk-recording.mp4', 412e6, 980e6),
   job('g7', 'Completed', 'location://inbox/hello.bin', 'hello.bin', 2e6, 2e6, 0, { completed: new Date(now - 180_000).toISOString() }),
   job('g8', 'Failed', 'https://downloads.example.com/firmware-v2.8.1.zip', 'firmware-v2.8.1.zip', 37e6, 100e6, 0, {

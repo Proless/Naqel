@@ -5,7 +5,6 @@ Naqel.Client.NaqelClient.CreateSignInLinkAsync(System.Threading.CancellationToke
 Naqel.Client.NaqelClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Naqel.Client.NaqelClient.GetAccessAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Client.ServerAccessInfo!>!
 Naqel.Client.NaqelClient.GetInfoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.NaqelInfo!>!
-Naqel.Client.NaqelClient.Interactions.get -> Naqel.Contracts.IInteractionOperations!
 Naqel.Client.NaqelClient.Jobs.get -> Naqel.Contracts.IJobOperations!
 Naqel.Client.NaqelClient.Locations.get -> Naqel.Contracts.ILocationOperations!
 Naqel.Client.NaqelClient.NaqelClient(System.Uri! server, Naqel.Client.NaqelClientOptions? options = null) -> void

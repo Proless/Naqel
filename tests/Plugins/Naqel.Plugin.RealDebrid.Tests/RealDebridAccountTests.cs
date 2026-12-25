@@ -8,10 +8,10 @@ namespace Naqel.Plugin.RealDebrid.Tests;
 /// </summary>
 public sealed class RealDebridAccountTests
 {
-    private static async Task<Naqel.Manager.PendingInteraction> AskedAsync(RealDebridRun run)
+    private static async Task<Naqel.Manager.PendingPrompt> AskedAsync(RealDebridRun run)
     {
-        await UntilAsync(() => run.Manager.Interactions.Pending.Count == 1, "the question was asked");
-        return run.Manager.Interactions.Pending[0];
+        await UntilAsync(() => run.Manager.Prompts.Pending.Count == 1, "the prompt opened");
+        return run.Manager.Prompts.Pending[0];
     }
 
     [Fact]
@@ -27,7 +27,7 @@ public sealed class RealDebridAccountTests
         var page = Assert.Single(view.Blocks.OfType<ActionsBlock>()).Actions[0];
         Assert.Equal("https://real-debrid.com/authorize?client_id=X245A4XAIBGVM&device_id=DEVICE", page.Url!.AbsoluteUri);
 
-        // It isn't asked more often than it says, and goes on while the user hasn't answered there
+        // It isn't asked more often than it says, and goes on while the user hasn't allowed it there
         run.Time.Advance(TimeSpan.FromSeconds(4));
         Assert.Equal(0, run.Service.CountOf("oauth/device/credentials"));
         run.Time.Advance(TimeSpan.FromSeconds(1));
@@ -38,7 +38,7 @@ public sealed class RealDebridAccountTests
         await run.AdvanceUntilAsync(() => signingIn.IsCompleted, "signed in");
         var account = await signingIn;
         Assert.Equal(new AccountInfo("real-debrid", "5", "alice"), account);
-        Assert.Empty(run.Manager.Interactions.Pending);
+        Assert.Empty(run.Manager.Prompts.Pending);
         Assert.Equal([account], run.Manager.Accounts.All);
     }
 
@@ -49,13 +49,13 @@ public sealed class RealDebridAccountTests
         var signingIn = run.Manager.Accounts.SignInAsync("real-debrid", cancellationToken: Token);
         var first = await AskedAsync(run);
 
-        Assert.True(run.Manager.Interactions.Answer(first.Id, new InteractionAnswer("check")));
-        await UntilAsync(() => run.Manager.Interactions.Pending is [var next] && next.Id != first.Id, "it asked again");
-        var second = run.Manager.Interactions.Pending[0];
+        Assert.True(run.Manager.Prompts.Respond(first.Id, new PromptResponse("check")));
+        await UntilAsync(() => run.Manager.Prompts.Pending is [var next] && next.Id != first.Id, "it prompted again");
+        var second = run.Manager.Prompts.Pending[0];
         Assert.IsType<NoticeBlock>(second.Request.View.Blocks[0]);
         Assert.Equal(1, run.Service.CountOf("oauth/device/credentials"));
 
-        run.Manager.Interactions.Answer(second.Id, InteractionAnswer.Declined);
+        run.Manager.Prompts.Respond(second.Id, PromptResponse.Declined);
         var canceled = await Assert.ThrowsAsync<TransferException>(() => signingIn);
         Assert.Equal((TransferErrorKind.Unauthorized, "Signing in to Real-Debrid was canceled"), (canceled.Kind, canceled.Message));
         Assert.Empty(run.Manager.Accounts.All);
@@ -75,7 +75,7 @@ public sealed class RealDebridAccountTests
         }, "it gave up");
 
         Assert.Equal(TransferErrorKind.Expired, (await Assert.ThrowsAsync<TransferException>(() => signingIn)).Kind);
-        Assert.Empty(run.Manager.Interactions.Pending);
+        Assert.Empty(run.Manager.Prompts.Pending);
     }
 
     [Fact]

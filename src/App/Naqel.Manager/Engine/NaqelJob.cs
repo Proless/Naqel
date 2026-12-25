@@ -277,7 +277,7 @@ internal sealed class NaqelJob : IEngineJob
 
     // Resolvers can ask the user about this job through it, and write with the job's mode
     private ResolveContext Context => ResolveContext.Default
-        .With(new JobContext(Id, _engine.Host.InteractionFor(Id)))
+        .With(new JobContext(Id, _engine.Host.PromptFor(Id)))
         .With(_engine.Reader)
         .With(new StorageResolveOptions { Mode = _request.WriteMode })
         .With(new FileResolveOptions { Conflict = ConflictOf(_request.WriteMode) });

@@ -53,7 +53,7 @@
     "Preparing": "قيد التحضير",
     "Checking": "قيد التحقق",
     "Transferring": "قيد النقل",
-    "NeedsAttention": "يحتاج إلى انتباه",
+    "AwaitingResponse": "الرد مطلوب",
     "Paused": "متوقف مؤقتًا",
     "Finishing": "قيد الإنهاء",
     "Seeding": "قيد المشاركة",
@@ -167,7 +167,6 @@
       "retries": "تُعاد المحاولة {when}",
       "working": "{state}…",
       "sizeOf": "{transferred} من {total}",
-      "asking": "بانتظار إجابتك",
       "pausedAt": "متوقف مؤقتًا عند {size}",
       "pausedAtShare": "متوقف مؤقتًا عند {share, number, ::percent}",
       "finishing": "قيد الإنهاء…",
@@ -176,7 +175,7 @@
       "completed": "اكتمل",
       "select": "تحديد {name}",
       "more": "المزيد لـ {name}",
-      "answer": "إجابة",
+      "respond": "الرد",
       "pause": "إيقاف مؤقت",
       "retry": "إعادة المحاولة",
       "retryNow": "إعادة المحاولة الآن",
@@ -805,12 +804,12 @@
       "desktop": "تطبيق سطح المكتب"
     }
   },
-  "questions": {
+  "prompts": {
     "for": "لـ {name}",
     "image": "الصورة",
     "later": "لاحقًا",
     "decline": "رفض",
-    "alreadyAnswered": "تمت الإجابة عن هذا السؤال بالفعل"
+    "alreadyResponded": "تم الرد بالفعل"
   },
   "errors": {
     "tooMany": "محاولات كثيرة جدًا. حاول مجددًا بعد دقيقة.",
@@ -823,9 +822,9 @@
     "events": {
       "fellBehind": "تأخّر الاتصال. أعد تحميل الصفحة."
     },
-    "questions": {
-      "notWaiting": "لم يعد السؤال {id} بحاجة إلى إجابة",
-      "noButton": "لا يوجد في السؤال {id} زر {button}"
+    "prompts": {
+      "notWaiting": "لم تعد المطالبة {id} بحاجة إلى رد",
+      "noButton": "لا يوجد في المطالبة {id} زر {button}"
     },
     "jobs": {
       "notFound": "عملية النقل {id} غير موجودة",

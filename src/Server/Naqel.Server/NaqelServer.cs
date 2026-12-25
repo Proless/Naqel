@@ -177,7 +177,7 @@ internal static class NaqelServer
         var api = app.MapGroup("/api/" + ApiVersion);
         api.MapJobs();
         api.MapLocations();
-        api.MapInteractions();
+        api.MapPrompts();
         api.MapAccounts();
         api.MapPlugins();
         api.MapSettings();

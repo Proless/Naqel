@@ -51,7 +51,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly JobSchedule _schedule;
     private readonly CompletionRunner _completion;
     private readonly Channel<ManagerMessage> _reports = Channel.CreateUnbounded<ManagerMessage>(new UnboundedChannelOptions { SingleReader = true });
-    private readonly Interactions _interactions;
+    private readonly Prompts _prompts;
     private readonly Accounts _accounts;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly List<ObserverQueue> _observers = [];
@@ -93,8 +93,8 @@ public sealed class JobManager : IAsyncDisposable
             MaxActivePerHost = options.MaxActiveJobsPerHost
         };
         _completion = new CompletionRunner(_jobs, options.CompletionSteps, _schedule.StartQueuedAsync);
-        _interactions = new Interactions(options.TimeProvider, jobId => _reports.Writer.TryWrite(new AttentionChange(jobId)));
-        _accounts = new Accounts(options.Secrets, _interactions);
+        _prompts = new Prompts(options.TimeProvider, jobId => _reports.Writer.TryWrite(new PromptChange(jobId)));
+        _accounts = new Accounts(options.Secrets, _prompts);
         foreach (var provider in options.AccountProviders)
         {
             _accounts.AddProvider(provider);
@@ -107,7 +107,7 @@ public sealed class JobManager : IAsyncDisposable
     public event Action<IJobObserver, JobEvent, Exception>? ObserverFailed;
 
     /// <summary>
-    /// Raised when the manager couldn't take in something an engine or a question reported, such as when the job store
+    /// Raised when the manager couldn't take in something an engine or a prompt reported, such as when the job store
     /// failed to save; the manager goes on with what comes next.
     /// </summary>
     public event Action<Exception>? Faulted;
@@ -159,9 +159,9 @@ public sealed class JobManager : IAsyncDisposable
     public StorageLocations Locations => _locations;
 
     /// <summary>
-    /// The questions waiting for the user's answer.
+    /// The prompts waiting for the user's response.
     /// </summary>
-    public Interactions Interactions => _interactions;
+    public Prompts Prompts => _prompts;
 
     /// <summary>
     /// The user's accounts.
@@ -188,7 +188,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _interactions, _locations, _localFiles, PlaceAsync);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _localFiles, PlaceAsync);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {
@@ -430,7 +430,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             await finishing.CancelAsync().ConfigureAwait(false);
         }
-        _interactions.CancelFor(job.Info.Id);
+        _prompts.CancelFor(job.Info.Id);
         // A completed job isn't taken back after a restart, until its engine has to delete what it transferred
         if (deleteData && job.EngineJob == null && job.Engine != null && job.EngineJobId is { } engineJobId)
         {
@@ -867,9 +867,9 @@ public sealed class JobManager : IAsyncDisposable
         {
             await _jobs.ChangeDataAsync(job, job.Info with { Destination = placed.Destination }).ConfigureAwait(false);
         }
-        else if (message is AttentionChange)
+        else if (message is PromptChange)
         {
-            await UpdateAttentionAsync(job).ConfigureAwait(false);
+            await UpdatePromptsAsync(job).ConfigureAwait(false);
         }
         // Progress alone, which comes many times a second, changes nothing about what may start
         if (job.Info.State != before)
@@ -914,9 +914,9 @@ public sealed class JobManager : IAsyncDisposable
             job.Info = info;
             await _schedule.FailAsync(job, snapshot.Error ?? new JobError(TransferErrorKind.Unknown, "The engine reported a failure without an error", IsTransient: false)).ConfigureAwait(false);
         }
-        else if (job.Attention > 0)
+        else if (job.OpenPrompts > 0)
         {
-            // The job waits for the user; it needs attention whatever the engine is doing meanwhile
+            // The job awaits the user's response, whatever the engine is doing meanwhile
             job.Info = info;
         }
         else if (snapshot.State is JobState.Completed or JobState.Seeding or JobState.Queued or JobState.Finishing)
@@ -934,15 +934,15 @@ public sealed class JobManager : IAsyncDisposable
         }
     }
 
-    // A running job with a question waiting needs attention, and goes back to what its engine does once none waits
-    private async Task UpdateAttentionAsync(ManagedJob job)
+    // A running job with an open prompt awaits the response, and goes back to what its engine does once none is open
+    private async Task UpdatePromptsAsync(ManagedJob job)
     {
-        job.Attention = _interactions.CountFor(job.Info.Id);
-        if (job.Attention > 0 && job.Info.State.IsActive() && job.Info.State != JobState.NeedsAttention)
+        job.OpenPrompts = _prompts.CountFor(job.Info.Id);
+        if (job.OpenPrompts > 0 && job.Info.State.IsActive() && job.Info.State != JobState.AwaitingResponse)
         {
-            await _jobs.ChangeAsync(job, job.Info with { State = JobState.NeedsAttention }, JobEventKind.StateChanged).ConfigureAwait(false);
+            await _jobs.ChangeAsync(job, job.Info with { State = JobState.AwaitingResponse }, JobEventKind.StateChanged).ConfigureAwait(false);
         }
-        else if (job.Attention == 0 && job.Info.State == JobState.NeedsAttention && job.EngineState != JobState.NeedsAttention)
+        else if (job.OpenPrompts == 0 && job.Info.State == JobState.AwaitingResponse && job.EngineState != JobState.AwaitingResponse)
         {
             var state = job.EngineState.IsActive() ? job.EngineState : JobState.Preparing;
             await _jobs.ChangeAsync(job, job.Info with { State = state }, JobEventKind.StateChanged).ConfigureAwait(false);

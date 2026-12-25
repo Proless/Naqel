@@ -5,7 +5,7 @@ import type { PluginInfo } from './plugins'
 
 export type PluginPage = Complete<components['schemas']['PluginPage']>
 export type PageIcon = components['schemas']['PageIcon']
-export type PageAnswer = Complete<components['schemas']['PageAnswer']>
+export type PageResponse = Complete<components['schemas']['PageResponse']>
 
 /** Each icon a page may have, as one of those the UI bundles. */
 export const pageIcons: Record<PageIcon, string> = {

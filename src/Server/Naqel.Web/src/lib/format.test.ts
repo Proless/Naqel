@@ -103,11 +103,11 @@ describe('formats', () => {
   })
 
   it('says and colours states by what they mean', () => {
-    expect(stateText('NeedsAttention')).toBe('Needs attention')
+    expect(stateText('AwaitingResponse')).toBe('Response required')
     expect(stateTone('Transferring')).toBe('accent')
     expect(stateTone('Seeding')).toBe('success')
     expect(stateTone('Failed')).toBe('danger')
-    expect(stateTone('NeedsAttention')).toBe('warning')
+    expect(stateTone('AwaitingResponse')).toBe('warning')
     expect(stateTone('Queued')).toBe('neutral')
     expect(stateTone('Paused')).toBe('neutral')
   })
