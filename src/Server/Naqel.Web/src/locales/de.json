@@ -999,6 +999,7 @@
     }
   },
   "views": {
+    "copied": "In die Zwischenablage kopiert",
     "items": {
       "chosen": "{chosen, number} von {count, number} ausgewählt",
       "all": "Alle",

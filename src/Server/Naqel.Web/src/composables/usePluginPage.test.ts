@@ -11,7 +11,9 @@ const server = vi.hoisted(() => ({
   answer: null as null | Record<string, unknown>,
   hold: null as null | Promise<void>,
   toasts: [] as { color: string; title: string; description?: string }[],
+  copied: vi.fn<(text: string) => Promise<void>>(),
 }))
+vi.mock('../lib/clipboard', () => ({ copyText: server.copied }))
 vi.mock('../api/client', () => {
   class NaqelError extends Error {}
   return {
@@ -53,7 +55,7 @@ async function settle(): Promise<void> {
   await nextTick()
 }
 
-const search = { key: 'search', title: 'Search', kind: 'Primary' as const, url: null, confirm: null }
+const search = { key: 'search', title: 'Search', kind: 'Primary' as const, url: null, confirm: null, copies: false }
 
 describe("a plugin's page", () => {
   let scope = effectScope()
@@ -106,10 +108,25 @@ describe("a plugin's page", () => {
   it("keeps what's shown when a row's button only hands links over, and says what the plugin says", async () => {
     await settle()
     server.answer = { links: ['https://www.youtube.com/watch?v=f0'], resolver: 'ytdlp', message: 'Handed over' }
-    await shown.press({ key: 'download', title: 'Download', kind: 'Secondary', url: null, confirm: null }, ['https://www.youtube.com/watch?v=f0'])
+    await shown.press({ key: 'download', title: 'Download', kind: 'Secondary', url: null, confirm: null, copies: false }, ['https://www.youtube.com/watch?v=f0'])
     expect(server.asked[1]).toMatchObject({ action: 'download', rows: ['https://www.youtube.com/watch?v=f0'] })
     expect([shown.view.value?.title, shown.handed.value]).toEqual(['search 1', { links: ['https://www.youtube.com/watch?v=f0'], resolver: 'ytdlp' }])
     expect(server.toasts).toEqual([{ color: 'success', icon: 'i-lucide-circle-check', title: 'Handed over' }])
+  })
+
+  it("copies its rows' texts by itself for a button that does so, and says it did or why not", async () => {
+    await settle()
+    shown.view.value!.blocks.push({ type: 'table', key: 'found', title: 'Found', columns: [], rows: [{ id: 'f0', cells: [], image: '', imageType: null, copyTexts: { copy: 'https://f0.example/' } }], empty: null, actions: [], selectable: false })
+    const copy = { key: 'copy', title: 'Copy link', kind: 'Secondary' as const, url: null, confirm: null, copies: true }
+    server.copied.mockResolvedValueOnce()
+    await shown.press(copy, ['f0'])
+    server.copied.mockRejectedValueOnce(new Error('Not allowed'))
+    await shown.press(copy, ['f0'])
+    expect([server.copied.mock.calls, server.asked.length]).toEqual([[['https://f0.example/'], ['https://f0.example/']], 1])
+    expect(server.toasts).toEqual([
+      { color: 'success', icon: 'i-lucide-copy', title: 'Copied to clipboard' },
+      { color: 'error', icon: 'i-lucide-circle-x', title: 'Copy link', description: 'Not allowed' },
+    ])
   })
 
   it('presses one button at a time', async () => {

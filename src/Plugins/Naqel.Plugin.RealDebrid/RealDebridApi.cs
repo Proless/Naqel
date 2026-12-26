@@ -58,8 +58,9 @@ internal sealed record ListedTorrent(TorrentId Torrent, string Name, string Hash
 /// <param name="Length">Its size</param>
 /// <param name="Host">Where it's from</param>
 /// <param name="Link">Its link there, or Real-Debrid's own for a torrent's</param>
+/// <param name="Download">Where to download it from, or <c>null</c> where that isn't said</param>
 /// <param name="Added">When it was handed out</param>
-internal sealed record ListedDownload(string Account, string Id, string Name, long? Length, string Host, Uri Link, DateTimeOffset? Added);
+internal sealed record ListedDownload(string Account, string Id, string Name, long? Length, string Host, Uri Link, Uri? Download, DateTimeOffset? Added);
 
 /// <summary>
 /// Something Real-Debrid refused, by its error's number, in the terms of a failed transfer.
@@ -163,7 +164,7 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         .. (await ListAsync(account, "downloads", DownloadsAtOnce, cancellationToken).ConfigureAwait(false))
             .Where(file => TextOf(file, "id") != null && Uri.TryCreate(TextOf(file, "link"), UriKind.Absolute, out _))
             .Select(file => new ListedDownload(account.Id, TextOf(file, "id")!, TextOf(file, "filename") ?? "", LengthOf(file), TextOf(file, "host") ?? "",
-                new Uri(TextOf(file, "link")!), TimeOf(file, "generated")))
+                new Uri(TextOf(file, "link")!), Uri.TryCreate(TextOf(file, "download"), UriKind.Absolute, out var download) ? download : null, TimeOf(file, "generated")))
     ];
 
     /// <summary>Takes a file out of the list of an account's downloads; one that isn't there any more is as good. Its links go on working.</summary>

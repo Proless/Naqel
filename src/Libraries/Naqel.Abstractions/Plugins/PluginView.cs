@@ -204,6 +204,12 @@ public sealed record TableRow(string Id, IReadOnlyList<TableCell> Cells)
 
     /// <summary>The picture's media type, such as <c>image/jpeg</c>, or <c>null</c> for none.</summary>
     public string? ImageType { get; init; }
+
+    /// <summary>
+    /// What the table's buttons that copy (<see cref="ViewAction.Copies"/>) copy of this row, such as its link, by their
+    /// keys; a UI leaves out a button the row has no text for.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> CopyTexts { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>A cell of a <see cref="TableRow"/>: a number, or for a column of <see cref="FactKind.Text"/> a text; empty for neither.</summary>
@@ -256,6 +262,12 @@ public sealed record ViewAction(string Key, string Title)
     /// video's own: it neither asks the page again nor responds to the prompt.
     /// </summary>
     public Uri? Url { get; init; }
+
+    /// <summary>
+    /// Whether a button of a page's table's rows copies their texts for it (<see cref="TableRow.CopyTexts"/>) to the clipboard
+    /// instead, those of several rows a line each: a UI does so by itself, without asking the page.
+    /// </summary>
+    public bool Copies { get; init; }
 
     /// <summary>
     /// What to know before a page's button does it, such as what's deleted, in English, or <c>null</c>: a UI then asks first,

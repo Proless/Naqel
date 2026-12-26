@@ -437,6 +437,10 @@ Naqel.Plugins.PluginPage.Live.get -> bool
 Naqel.Plugins.PluginPage.Live.init -> void
 Naqel.Plugins.ViewAction.Url.get -> System.Uri?
 Naqel.Plugins.ViewAction.Url.init -> void
+Naqel.Plugins.TableRow.CopyTexts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Naqel.Plugins.TableRow.CopyTexts.init -> void
+Naqel.Plugins.ViewAction.Copies.get -> bool
+Naqel.Plugins.ViewAction.Copies.init -> void
 Naqel.Plugins.JobError.RetryDelay.init -> void
 Naqel.Plugins.JobError.RetryDelay.get -> System.TimeSpan?
 Naqel.Plugins.JobInfo.WaitsUntil.get -> System.DateTimeOffset?

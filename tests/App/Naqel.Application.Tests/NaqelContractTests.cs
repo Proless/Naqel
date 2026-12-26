@@ -2660,7 +2660,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var said = await naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "say", Values = new Dictionary<string, string> { ["text"] = "good morning" } }, Token);
         var table = Assert.IsType<TableBlock>(said.View!.Blocks[2]);
         Assert.Equal([("good", 4.0), ("morning", 7.0)], table.Rows.Select(row => (row.Id, row.Cells[1].Number!.Value)));
-        Assert.Equal((true, "add", "It's said out loud."), (table.Selectable, Assert.Single(table.Actions).Key, table.Actions[0].Confirm));
+        Assert.True(table.Selectable);
+        Assert.Equal([("add", "It's said out loud.", false), ("copy", null, true)], table.Actions.Select(action => (action.Key, action.Confirm, action.Copies)));
+        Assert.Equal(["\"good\"", "\"morning\""], table.Rows.Select(row => row.CopyTexts["copy"]));
         // A row's button, pressed for two of them, which hands over their links and who they're for, keeping what's shown
         var added = await naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "add", Rows = ["good", "morning"] }, Token);
         Assert.Equal((null, "Handed over good and morning", "courier"), (added.View, added.Message, added.Resolver));

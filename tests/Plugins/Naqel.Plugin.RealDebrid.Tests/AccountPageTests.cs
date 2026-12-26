@@ -143,6 +143,21 @@ public sealed class AccountPageTests
     }
 
     [Fact]
+    public async Task A_torrents_magnet_link_and_where_a_download_can_be_had_are_there_to_copy()
+    {
+        await using var run = await StartAsync("alice");
+        run.Service.Files[Link] = ("film.mkv", Content(4_000));
+        run.Service.HandOut("alice", Link);
+        run.Service.AddOnSite("alice", Album() with { Name = "Album & more" }, 1);
+
+        var tables = TablesOf(await run.ShowPageAsync()).ToList();
+        Assert.Equal([["add", "copyMagnetLink", "delete"], ["add", "copyDownloadLink", "delete"]], tables.Select(table => table.Actions.Select(action => action.Key)));
+        Assert.All(tables, table => Assert.Equal([false, true, false], table.Actions.Select(action => action.Copies)));
+        Assert.Equal([$"magnet:?xt=urn:btih:{Album().Hash}&dn=Album%20%26%20more", $"https://s0.download.test/d?of={Uri.EscapeDataString(Link)}"],
+            tables.Select(table => Assert.Single(Assert.Single(table.Rows).CopyTexts).Value));
+    }
+
+    [Fact]
     public async Task What_another_resolver_transfers_isnt_added()
     {
         await using var run = await StartAsync("alice");

@@ -145,6 +145,16 @@ export function actionConfirm(pluginId: string | null, prefix: string, action: V
   return action.confirm ? translatePlugin(pluginId, `${prefix}.actions.${action.key}.confirm`, action.confirm) : null
 }
 
+/** The buttons of a table that can be pressed for these rows: one that copies only where one of them has a text for it. */
+export function actionsFor(actions: readonly ViewAction[], rows: readonly TableRow[]): ViewAction[] {
+  return actions.filter((action) => !action.copies || rows.some((row) => row.copyTexts[action.key]))
+}
+
+/** What a button that copies has the clipboard hold: the texts of its rows for it, in the table's order, a line each. */
+export function copiedText(view: PluginView | null | undefined, action: ViewAction, ids: readonly string[]): string {
+  return rowsOf(view, ids).flatMap((row) => row.copyTexts[action.key] ?? []).join('\n')
+}
+
 /** A button pressed: its key, and the rows of a table it's for, or none. */
 export interface Pressed {
   action: string
@@ -158,8 +168,12 @@ export function isPressed(pressed: Pressed | null | undefined, action: string, r
 
 /** What a table's rows are called, by their ids: the text of each one's first cell, in the table's order, for the ids a view has. */
 export function rowNames(view: PluginView | null | undefined, ids: readonly string[]): string[] {
+  return rowsOf(view, ids).map(rowName)
+}
+
+function rowsOf(view: PluginView | null | undefined, ids: readonly string[]): TableRow[] {
   const asked = new Set(ids)
-  return everyBlock(blocksOf(view)).flatMap((block) => (block.type === 'table' ? block.rows.filter((row) => asked.has(row.id)).map(rowName) : []))
+  return everyBlock(blocksOf(view)).flatMap((block) => (block.type === 'table' ? block.rows.filter((row) => asked.has(row.id)) : []))
 }
 
 /** What a row is about: its first cell's text. */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { accountPage, answerAccountPage, entries } from './account-page'
+import { accountPage, answerAccountPage, copiedOf, entries } from './account-page'
 import { takeAdded } from './jobs'
 import { itemIn, itemsIn, newOf } from './new'
 import { screenshots, servers, settled } from './servers'
@@ -11,6 +11,17 @@ test.use({ baseURL: servers.open })
 const [film, ubuntu, photos, manual] = entries as [(typeof entries)[0], (typeof entries)[0], (typeof entries)[0], (typeof entries)[0]]
 const listOf = (page: Page, key: 'torrents' | 'downloads') => page.getByTestId('plugin-page').locator(`[data-group="${key}"]`)
 const rowOf = (page: Page, id: string) => page.getByTestId('plugin-page').locator(`[data-row="${id}"]`)
+
+// What the clipboard holds, pasted into a field of the test's own: over plain HTTP, as here, no page may read it
+async function copied(page: Page): Promise<string> {
+  await page.evaluate(() => document.body.appendChild(Object.assign(document.createElement('textarea'), { id: 'pasted' })).focus())
+  await page.keyboard.press('Control+V')
+  return page.evaluate(() => {
+    const field = document.getElementById('pasted') as HTMLTextAreaElement
+    field.remove()
+    return field.value
+  })
+}
 
 test("the account's torrents and downloads are listed apart, filtered by whether they were added, and found by name", async ({ page }) => {
   const asked = await answerAccountPage(page)
@@ -41,7 +52,7 @@ test("the account's torrents and downloads are listed apart, filtered by whether
   expect(asked.at(-1)!.values).toEqual({ filter: 'notAdded', name: 'PHOTOS' })
 })
 
-test('several selected are deleted there together, once the user agreed, and stay selected as the page goes on', async ({ page }) => {
+test('several selected are copied and deleted there together, once the user agreed, and stay selected as the page goes on', async ({ page }) => {
   const asked = await answerAccountPage(page)
   await page.goto(accountPage)
   const bar = page.getByRole('group', { name: 'Torrents' })
@@ -58,6 +69,10 @@ test('several selected are deleted there together, once the user agreed, and sta
   await expect(bar).toContainText('2 selected')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/account-page-selected.png` })
+
+  await bar.getByRole('button', { name: 'Copy magnet link' }).click()
+  await expect(page.locator('[data-slot="title"]', { hasText: 'Copied to clipboard' })).toBeVisible()
+  expect(await copied(page)).toBe([ubuntu, photos].map(copiedOf).join('\n'))
 
   await bar.getByRole('button', { name: 'Delete from Real-Debrid' }).click()
   const dialog = page.getByRole('dialog')
@@ -78,6 +93,9 @@ test('several selected are deleted there together, once the user agreed, and sta
   await expect(listOf(page, 'torrents')).toContainText('No torrents')
 
   // One by its row's menu
+  await rowOf(page, film.id).getByRole('button', { name: `More for ${film.name}` }).click()
+  await page.getByRole('menuitem', { name: 'Copy download link' }).click()
+  await expect.poll(() => copied(page)).toBe(copiedOf(film))
   await rowOf(page, film.id).getByRole('button', { name: `More for ${film.name}` }).click()
   await page.getByRole('menuitem', { name: 'Delete from Real-Debrid' }).click()
   await dialog.getByRole('button', { name: 'Delete from Real-Debrid' }).click()

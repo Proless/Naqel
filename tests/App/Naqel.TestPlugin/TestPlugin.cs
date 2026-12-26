@@ -107,9 +107,9 @@ public static class EchoPage
         if (said)
         {
             blocks.Add(new TableBlock("said", "Said", [new TableColumn("word", "Word", FactKind.Text), new TableColumn("length", "Length", FactKind.Count)],
-                [.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => new TableRow(word, [TableCell.TextOf(word), TableCell.NumberOf(word.Length)]))])
+                [.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => new TableRow(word, [TableCell.TextOf(word), TableCell.NumberOf(word.Length)]) { CopyTexts = new Dictionary<string, string> { ["copy"] = $"\"{word}\"" } })])
             {
-                Actions = [new ViewAction("add", "Add") { Confirm = "It's said out loud." }],
+                Actions = [new ViewAction("add", "Add") { Confirm = "It's said out loud." }, new ViewAction("copy", "Copy") { Copies = true }],
                 Selectable = true
             });
         }
