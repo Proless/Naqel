@@ -133,6 +133,11 @@ test('New adds many links in one step, and closed before that, in any way, adds 
     await going
     await route.continue().catch(() => undefined)
   })
+  // The browser cancels a request by itself a moment after New has closed, and one let go before that is still sent
+  let cancelled = 0
+  page.on('requestfailed', (failed) => {
+    if (failed.url().endsWith('/api/v1/jobs/batch')) cancelled++
+  })
   await page.goto('/transfers')
   const adding = newOf(page)
   const send = async (some: string[]) => {
@@ -150,6 +155,7 @@ test('New adds many links in one step, and closed before that, in any way, adds 
     await expect.poll(() => requests).toBe(i + 1)
     await close()
     await expect(adding).toHaveCount(0)
+    await expect.poll(() => cancelled).toBe(i + 1)
   }
   letGo()
   await page.unrouteAll({ behavior: 'wait' })
