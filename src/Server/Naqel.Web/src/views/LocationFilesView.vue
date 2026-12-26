@@ -178,11 +178,10 @@ function menu(item: LocationItem): DropdownMenuItem[] {
       <li v-for="item in trash" :key="item.id" class="file" :data-item="item.path">
         <UIcon :name="iconOf(item)" class="file__icon" aria-hidden="true" />
         <div class="file__text">
-          <bdi class="file__name">{{ item.name }}</bdi>
-          <span class="file__about"><bdi>{{ item.path }}</bdi></span>
+          <span class="file__name"><bdi>{{ item.name }}</bdi></span>
           <span class="file__about">
-            <span :title="absoluteTime(new Date(item.deleted))">{{ t('files.deleted', { when: relativeTime(new Date(item.deleted)) }) }}</span>
-            <span v-if="item.size !== null" > · {{ bytes(item.size) }}</span>
+            <bdi>{{ item.path }}</bdi> · <span :title="absoluteTime(new Date(item.deleted))">{{ t('files.deleted', { when: relativeTime(new Date(item.deleted)) }) }}</span>
+            <template v-if="item.size !== null"> · {{ bytes(item.size) }}</template>
           </span>
         </div>
         <div class="file__actions">
@@ -211,13 +210,13 @@ function menu(item: LocationItem): DropdownMenuItem[] {
       <li v-for="item in items" :key="item.path" class="file" :data-item="item.path">
         <UCheckbox :model-value="selected.has(item.path)" :aria-label="t('files.select', { name: item.name })" @update:model-value="(on) => select(item, on === true)" />
         <UIcon :name="iconOf(item)" class="file__icon" aria-hidden="true" />
-        <div class="file__text">
-          <AppButton v-if="item.isFolder" kind="link" class="file__name p-0" @click="open(item.path)"><bdi>{{ item.name }}</bdi></AppButton>
-          <bdi v-else class="file__name">{{ item.name }}</bdi>
+        <div class="file__text file__text--columns">
+          <AppButton v-if="item.isFolder" kind="link" class="file__name p-0 text-(--color-text)" @click="open(item.path)"><bdi>{{ item.name }}</bdi></AppButton>
+          <span v-else class="file__name"><bdi>{{ item.name }}</bdi></span>
           <span v-if="item.size !== null || item.modified !== null" class="file__about">
-            <span v-if="item.size !== null" >{{ bytes(item.size) }}</span>
-            <span v-if="item.size !== null && item.modified !== null"> · </span>
-            <span v-if="item.modified !== null" :title="absoluteTime(new Date(item.modified))">{{ relativeTime(new Date(item.modified)) }}</span>
+            <span v-if="item.size !== null" class="file__size">{{ bytes(item.size) }}</span>
+            <span v-if="item.size !== null && item.modified !== null" class="file__separator"> · </span>
+            <span v-if="item.modified !== null" class="file__modified" :title="absoluteTime(new Date(item.modified))">{{ relativeTime(new Date(item.modified)) }}</span>
           </span>
         </div>
         <UDropdownMenu :items="menu(item)" :content="{ align: 'end' }">
@@ -250,9 +249,10 @@ function menu(item: LocationItem): DropdownMenuItem[] {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  min-height: var(--toolbar-height);
+  min-height: var(--strip-height);
   padding: var(--space-2) var(--space-4);
   border-bottom: var(--line-thin) solid var(--color-border);
+  background: var(--color-surface-strip);
 }
 .bar__chosen {
   display: flex;
@@ -272,11 +272,12 @@ function menu(item: LocationItem): DropdownMenuItem[] {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: var(--line-thin) solid var(--color-divider);
+  min-height: var(--row-height-sm);
+  margin-inline: var(--space-4);
+  padding-block: var(--space-1-5);
 }
-.file:last-child {
-  border-bottom: none;
+.file + .file {
+  border-top: var(--line-thin) solid var(--color-divider);
 }
 .file__icon {
   flex: none;
@@ -305,5 +306,32 @@ function menu(item: LocationItem): DropdownMenuItem[] {
   display: flex;
   flex: none;
   gap: var(--space-1);
+}
+/* Where there's room, a file's size and when it changed are columns beside its name */
+@container sheet (min-width: 640px) {
+  .file__text--columns {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .file__text--columns .file__name {
+    margin-inline-end: auto;
+  }
+  .file__text--columns .file__about {
+    display: grid;
+    flex: none;
+    grid-template-columns: var(--col-size-sm) var(--col-left);
+    gap: var(--space-4);
+    font-size: var(--text-sm);
+  }
+  .file__size {
+    text-align: end;
+  }
+  .file__modified {
+    grid-column: 2;
+  }
+  .file__separator {
+    display: none;
+  }
 }
 </style>

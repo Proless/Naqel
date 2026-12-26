@@ -52,6 +52,7 @@ const sort = useLocalStorage<JobSort>('naqel-transfers-sort', 'default')
 const matching = computed(() => byGroup(found(transfers.all.filter((job) => matches(filter.value, job)), search.value)))
 const grouped = computed(() => Object.fromEntries(groups.map((each) => [each, arrange(matching.value[each], each, sort.value)])) as Record<Group, JobInfo[]>)
 const counts = computed(() => Object.fromEntries(groups.map((each) => [each, grouped.value[each].length])) as Record<Group, number>)
+const none = computed(() => transfers.loaded && transfers.all.length === 0)
 const some = computed(() => groups.some((each) => counts.value[each] > 0))
 const narrowed = computed(() => search.value.trim() !== '' || filter.value.type !== null || filter.value.location !== null)
 // How many of each group the page shows before all of them
@@ -61,6 +62,18 @@ function clear(): void {
   search.value = ''
   filter.value = { type: null, location: null }
 }
+
+// Without any transfers there's nothing to filter, and the next one shows whatever group was looked at
+watch(
+  none,
+  (isEmpty) => {
+    if (!isEmpty) return
+    search.value = ''
+    const { group: _group, type: _type, location: _location, ...rest } = route.query
+    if (Object.keys(rest).length < Object.keys(route.query).length) void router.replace({ query: rest })
+  },
+  { immediate: true },
+)
 
 // N opens New, unless typing
 const draft = useNewTransfer()
@@ -94,12 +107,14 @@ watch(
 
 <template>
   <div class="page">
-    <NewTransfer v-if="wide" bar />
-    <PageHeader :title="t('nav.transfers')">
+    <NewTransfer v-if="wide" bar :first="none" />
+    <!-- The first run's sheet has a title of its own -->
+    <h1 v-if="wide && none" class="sr-only">{{ t('nav.transfers') }}</h1>
+    <PageHeader v-else :title="t('nav.transfers')">
       <TransferFilters v-if="transfers.all.length > 0" v-model:filter="filter" v-model:search="search" v-model:sort="sort" :narrow="narrow" />
     </PageHeader>
-    <NewTransfer v-if="!wide" :bar="!narrow" />
-    <GroupTabs v-if="group" :current="group" :counts="counts" />
+    <NewTransfer v-if="!wide" :bar="!narrow" :first="none" />
+    <GroupTabs v-if="group && !none" :current="group" :counts="counts" />
 
     <PageSheet v-if="!transfers.loaded" :label="t('transfers.loading')" aria-busy="true">
       <div v-for="row in 4" :key="row" class="loading">
@@ -107,7 +122,7 @@ watch(
         <USkeleton class="h-3 w-3/5" />
       </div>
     </PageSheet>
-    <div v-else class="groups" data-testid="jobs">
+    <div v-else-if="!none" class="groups" data-testid="jobs">
       <TransferTable v-if="group && counts[group] > 0" :key="group" :group="group" :jobs="grouped[group]" :queued="grouped.queue" />
       <template v-if="!group">
         <template v-for="each in groups" :key="each">
@@ -123,8 +138,7 @@ watch(
           variant="naked"
           class="py-12"
         />
-        <UEmpty v-else-if="group && transfers.all.length > 0" icon="i-lucide-inbox" :title="t(`transfers.empty.${group}.title`)" variant="naked" class="py-12" />
-        <UEmpty v-else icon="i-lucide-inbox" :title="t('transfers.empty.none.title')" :description="t('transfers.empty.none.description')" variant="naked" size="lg" class="py-12" />
+        <UEmpty v-else-if="group" icon="i-lucide-inbox" :title="t(`transfers.empty.${group}.title`)" variant="naked" class="py-12" />
       </PageSheet>
     </div>
 

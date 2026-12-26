@@ -55,6 +55,7 @@ test('fields are beside each other where there is room', async ({ page }) => {
 
   // New has where it's from beside where it goes, open or not, and a link's choices in a line
   await page.goto('/transfers')
+  await expect(page.getByTestId('first-run')).toBeVisible()
   expect(await beside(page.getByLabel('From', { exact: true }), page.getByRole('combobox', { name: 'To', exact: true }))).toBe(true)
   const card = await openNew(page)
   const adding = newOf(page)
@@ -85,6 +86,12 @@ for (const [name, locale, colorScheme] of [['german', 'de-DE', 'light'], ['arabi
       await page.screenshot({ path: `${screenshots}/phone-new-card-${name}.png` })
       await page.goto('/settings/access')
       expect(await fits()).toBe(true)
+
+      // What opens over the page is over the bar at the bottom too
+      await page.getByTestId('keys').getByRole('button').first().click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await settled(page)
+      expect(await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 30)?.closest('nav') ?? null)).toBeNull()
     })
   })
 }

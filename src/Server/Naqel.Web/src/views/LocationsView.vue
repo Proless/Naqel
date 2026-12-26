@@ -3,11 +3,13 @@ import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import ConfirmDialog from '../components/common/ConfirmDialog.vue'
 import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import LocationDialog from '../components/locations/LocationDialog.vue'
+import SpaceTaken from '../components/locations/SpaceTaken.vue'
 import { copyText } from '../lib/clipboard'
 import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
@@ -17,10 +19,12 @@ import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
 import { useSettings } from '../stores/settings'
 
-// The server's storage locations: the places transfers read from and save to, set up once by name, as the desktop's Locations
+// The locations: the places transfers read from and save to, set up once by name, each with how much room it has, and
+// leading to its files
 const locations = useLocations()
 const server = useServer()
 const settings = useSettings()
+const router = useRouter()
 const toast = useToast()
 const { t } = useI18n()
 const tests = useLocationTest()
@@ -111,21 +115,26 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         :icon="iconOf(location)"
         :title="location.name"
         :muted="!location.available"
+        :to="location.available ? router.resolve({ name: 'location-files', params: { name: location.name } }).path : null"
+        :to-label="t('files.openOne', { name: location.name })"
         :data-location="location.name"
       >
         <template #badges>
           <UBadge v-if="isDefault(location)" color="primary" variant="soft" class="rounded-full">{{ t('locations.default') }}</UBadge>
           <UBadge v-if="!location.available" color="warning" variant="soft" icon="i-lucide-triangle-alert" class="rounded-full">{{ t('locations.unavailable') }}</UBadge>
         </template>
-        <span>{{ location.uri }}</span>
         <span v-for="setting in describeSettings(location, locations.kinds)" :key="setting.title">
           {{ kindTitle(location.kind) === setting.title ? setting.title : t('locations.setting', { kind: kindTitle(location.kind), setting: setting.title }) }}:
-          <span>{{ setting.value }}</span>
+          <bdi>{{ setting.value }}</bdi>
         </span>
-        <span v-if="location.available && spaceText(locations.spaces[location.name])" data-testid="location-space">{{ spaceText(locations.spaces[location.name]) }}</span>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
+        <template v-if="location.available && spaceText(locations.spaces[location.name])" #aside>
+          <div class="room">
+            <span data-testid="location-space">{{ spaceText(locations.spaces[location.name]) }}</span>
+            <SpaceTaken :space="locations.spaces[location.name]" />
+          </div>
+        </template>
         <template #actions>
-          <AppButton v-if="location.available" kind="secondary" icon="i-lucide-folder-open" :to="{ name: 'location-files', params: { name: location.name } }" :aria-label="t('files.openOne', { name: location.name })">{{ t('files.open') }}</AppButton>
           <UDropdownMenu :items="menu(location)" :content="{ align: 'end' }">
             <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('locations.more', { name: location.name })" />
           </UDropdownMenu>
@@ -138,7 +147,6 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           :description="t('locations.empty.description')"
           :actions="[{ label: t('locations.new'), icon: 'i-lucide-plus', onClick: () => (adding = true) }]"
           variant="naked"
-         
           class="py-12"
         />
       </template>
@@ -160,5 +168,11 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
 <style scoped>
 .problem {
   color: var(--color-warning);
+}
+.room {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: var(--space-min-width);
 }
 </style>

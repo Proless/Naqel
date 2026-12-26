@@ -12,6 +12,11 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Nothing on the page, such as the bar at the bottom of a phone, is above what opens over it */
+#app {
+  isolation: isolate;
+}
+
 /* An empty field that takes its direction from what's typed shows its placeholder in the page's */
 [dir='rtl'] [dir='auto']:placeholder-shown {
   direction: rtl;

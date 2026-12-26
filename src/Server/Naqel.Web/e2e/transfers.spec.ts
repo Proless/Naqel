@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { newOf } from './new'
 import { screenshots, servers, setAppearance, settled } from './servers'
 
 test.use({ baseURL: servers.open })
@@ -54,6 +55,36 @@ test('downloads show, change and go as they happen, with a toast when one finish
   await expect(row).toBeVisible()
   expect((await request.delete(`/api/v1/jobs/${job.id}`)).ok()).toBeTruthy()
   await expect(page.locator(`[data-job="${job.id}"]`)).toHaveCount(0)
+})
+
+test('without any transfers the page says what each type is, and starts one in its place', async ({ page }) => {
+  await page.route('**/api/v1/jobs', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.continue()))
+  // There's no group to look at, and nothing to filter
+  await page.goto('/transfers?group=queue&type=upload')
+  await expect(page).toHaveURL(/\/transfers$/)
+  const first = page.getByTestId('first-run')
+  await expect(first.getByRole('heading', { name: 'No transfers yet' })).toBeVisible()
+  await expect(first.getByRole('listitem')).toHaveText([/^Download.*web address.*A location/, /^Upload.*Files in a location.*A link/, /^Copy.*Files in a location.*Another location/])
+  await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toHaveCount(1)
+  await expect(page.getByTestId('groups')).toHaveCount(0)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/first-run.png` })
+
+  // What it's from opens New in its place, and closing New brings it back
+  await first.getByLabel('From', { exact: true }).fill('https://example.com/file.zip')
+  await first.getByLabel('From', { exact: true }).press('Enter')
+  await expect(newOf(page)).toBeVisible()
+  await expect(first).toHaveCount(0)
+  await newOf(page).getByRole('button', { name: 'Close' }).click()
+  await expect(first.getByRole('button', { name: 'New transfer' })).toBeFocused()
+
+  // A phone has its own button for a new transfer, so it's there once
+  await page.setViewportSize({ width: 375, height: 760 })
+  await expect(first.getByLabel('From', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New transfer' })).toHaveCount(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/first-run-phone.png` })
 })
 
 test("light or dark follows the system until it's switched, which every browser then shows", async ({ page, browser, request }) => {

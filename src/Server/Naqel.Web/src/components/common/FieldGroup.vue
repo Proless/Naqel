@@ -49,7 +49,7 @@ provideFieldLayout(props.layout)
   }
   .fields__items--rows > :deep(.field + .field) {
     padding-top: var(--space-3);
-    border-top: var(--line-thin) solid var(--color-border);
+    border-top: var(--line-thin) solid var(--color-divider);
   }
   .fields__items--rows > :deep(.field > *) {
     grid-column: 2;

@@ -172,7 +172,7 @@ const links = computed(() =>
 <template>
   <header class="head" :class="`head--${tone}`">
     <div class="head__title">
-      <h2 class="head__name headline" dir="auto">{{ name }}</h2>
+      <h2 class="head__name headline"><bdi>{{ name }}</bdi></h2>
       <AppButton kind="quiet" square icon="i-lucide-x" :aria-label="t('transfers.details.close')" @click="actions.close" />
     </div>
     <div class="head__actions">
@@ -336,7 +336,7 @@ const links = computed(() =>
       <ul class="files">
         <li v-for="file in job.progress.files" :key="file.path + file.name" class="files__file">
           <div class="files__head">
-            <bdi class="files__name">{{ file.path ? `${file.path}/${file.name}` : file.name }}</bdi>
+            <span class="files__name"><bdi>{{ file.path ? `${file.path}/${file.name}` : file.name }}</bdi></span>
             <span class="files__size">{{ file.length === null || file.done ? bytes(file.transferred) : t('transfers.row.sizeOf', { transferred: bytes(file.transferred), total: bytes(file.length) }) }}</span>
           </div>
           <ProgressLine v-if="!file.done" size="sm" :value="Math.floor(percent(file.transferred, file.length) ?? 0)" :segments="segmentsOf({ progress: { ...job.progress, files: [file] } })" :state="barState" :label="file.name" />

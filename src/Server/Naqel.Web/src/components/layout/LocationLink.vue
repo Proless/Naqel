@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useCurrent } from '../../composables/useCurrent'
 import { bytes } from '../../lib/format'
-import { iconOf, spaceTaken, type LocationInfo, type LocationSpace } from '../../lib/locations'
+import SpaceTaken from '../locations/SpaceTaken.vue'
+import { iconOf, type LocationInfo, type LocationSpace } from '../../lib/locations'
 
 // A location in the side bar, which leads to its files: its name, and how much room it has, in words and as how much of it
 // is taken, where its storage can say
@@ -13,17 +14,16 @@ const router = useRouter()
 const isCurrent = useCurrent()
 const { t } = useI18n()
 const to = computed(() => router.resolve({ name: 'location-files', params: { name: props.location.name } }).path)
-const taken = computed(() => spaceTaken(props.space))
 </script>
 
 <template>
   <RouterLink :to="to" class="location" :aria-current="isCurrent(to) ? 'page' : undefined">
     <UIcon :name="iconOf(location)" class="location__icon" aria-hidden="true" />
     <span class="location__text">
-      <bdi class="location__name">{{ location.name }}</bdi>
+      <span class="location__name"><bdi>{{ location.name }}</bdi></span>
       <span v-if="!location.available" class="location__space">{{ t('locations.unavailable') }}</span>
       <span v-else-if="space?.available != null" class="location__space">{{ t('locations.space.free', { free: bytes(space.available) }) }}</span>
-      <span v-if="location.available && taken !== null" class="location__taken" aria-hidden="true"><span :style="{ inlineSize: `${taken}%` }" /></span>
+      <SpaceTaken v-if="location.available" :space="space" />
     </span>
   </RouterLink>
 </template>
@@ -76,16 +76,5 @@ const taken = computed(() => spaceTaken(props.space))
 .location__space {
   font-size: var(--text-xs);
   white-space: nowrap;
-}
-.location__taken {
-  display: flex;
-  flex-basis: 100%;
-  height: var(--progress-height-xs);
-  overflow: hidden;
-  border-radius: var(--progress-radius);
-  background: var(--color-border);
-}
-.location__taken > span {
-  background: var(--color-text-subtle);
 }
 </style>

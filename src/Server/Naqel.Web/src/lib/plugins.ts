@@ -1,5 +1,5 @@
 import type { Complete } from '../api/client'
-import { t } from '../i18n'
+import { joinParts, t } from '../i18n'
 import type { components } from '../api/schema'
 
 export type PluginInfo = Complete<components['schemas']['PluginInfo']>
@@ -12,10 +12,25 @@ export type PluginAction = Complete<components['schemas']['PluginAction']>
 /** The categories a plugin can say it's in, in the order they show; any other, or none, is uncategorized, shown last. */
 export const pluginCategories = ['protocol', 'media', 'file-host', 'storage', 'search', 'automation', 'processing', 'notification', 'integration'] as const
 
+/** Each category's icon, which its plugins have. */
+const categoryIcons: Record<(typeof pluginCategories)[number] | 'none', string> = {
+  protocol: 'i-lucide-globe',
+  media: 'i-lucide-film',
+  'file-host': 'i-lucide-cloud-download',
+  storage: 'i-lucide-server',
+  search: 'i-lucide-search',
+  automation: 'i-lucide-workflow',
+  processing: 'i-lucide-cog',
+  notification: 'i-lucide-bell',
+  integration: 'i-lucide-plug',
+  none: 'i-lucide-puzzle',
+}
+
 /** Plugins of one category, installed or in the catalog. */
 export interface PluginGroup<T> {
   category: string
   title: string
+  icon: string
   plugins: T[]
 }
 
@@ -23,8 +38,8 @@ export interface PluginGroup<T> {
 export function byCategory<T extends { category: string | null }>(plugins: readonly T[]): PluginGroup<T>[] {
   const known = (category: string | null) => pluginCategories.some((each) => each === category)
   return [
-    ...pluginCategories.map((category) => ({ category, title: t(`plugins.categories.${category}`), plugins: plugins.filter((plugin) => plugin.category === category) })),
-    { category: 'none', title: t('plugins.categories.none'), plugins: plugins.filter((plugin) => !known(plugin.category)) },
+    ...pluginCategories.map((category) => ({ category, title: t(`plugins.categories.${category}`), icon: categoryIcons[category], plugins: plugins.filter((plugin) => plugin.category === category) })),
+    { category: 'none', title: t('plugins.categories.none'), icon: categoryIcons.none, plugins: plugins.filter((plugin) => !known(plugin.category)) },
   ].filter((group) => group.plugins.length > 0)
 }
 
@@ -74,6 +89,11 @@ export function pluginBadge(plugin: PluginInfo): { label: string; color: 'warnin
   if (plugin.status === 'Disabled') return { label: t('plugins.badges.turnedOff'), color: 'neutral' }
   if (plugin.status === 'Failed') return { label: t('plugins.badges.didntLoad'), color: 'error' }
   return null
+}
+
+/** A plugin's version and who made it, as a line; empty for one that says neither, as it hasn't loaded. */
+export function versionOf(plugin: PluginInfo): string {
+  return joinParts(plugin.version, plugin.authors && t('plugins.by', { authors: plugin.authors }))
 }
 
 /** Whether a plugin can be turned off and on: one installed that's loaded, turned off, or failed to load. */

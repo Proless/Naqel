@@ -28,3 +28,14 @@ describe("the UI's buttons and dialogs", () => {
     expect(found).toEqual([])
   })
 })
+
+// A name in another direction than the UI's, such as an English file in Arabic, stands where the UI's text does, and only
+// reads in its own: a <bdi> that is itself a box would have its sides by its text, and lie at the row's wrong end.
+describe('a <bdi>', () => {
+  it('is only around the text, its look on what is around it', () => {
+    const found = files(src).flatMap((path) =>
+      [...readFileSync(path, 'utf8').matchAll(/<bdi\b[^>]*\b(?:class|style)=[^>]*>/g)].map((match) => `${relative(src, path).replaceAll('\\', '/')}: ${match[0]}`),
+    )
+    expect(found).toEqual([])
+  })
+})

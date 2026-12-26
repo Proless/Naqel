@@ -2,13 +2,15 @@
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PageSheet from '../common/PageSheet.vue'
+import SmallRow from '../common/SmallRow.vue'
 import { movedOrder } from '../../lib/resolvers'
 import { messageOf } from '../../lib/errors'
 import { useResolvers } from '../../stores/resolvers'
 import { useSettings } from '../../stores/settings'
 
 // The resolvers in the order a transfer goes to the first that takes its link while none is chosen for it: moved up and down,
-// saved at once.
+// saved at once. A sheet of the page.
 const resolvers = useResolvers()
 const settings = useSettings()
 const toast = useToast()
@@ -30,43 +32,22 @@ async function move(name: string, by: -1 | 1): Promise<void> {
 </script>
 
 <template>
-  <USkeleton v-if="!settings.current || names.length === 0" class="h-24 w-full" />
-  <ol v-else class="resolvers" data-testid="resolver-order">
-    <li v-for="(name, index) in names" :key="name" class="resolver" :data-resolver="name">
-      <span class="resolver__place">{{ index + 1 }}</span>
-      <span class="resolver__title">{{ resolvers.titleOf(name) }}</span>
-      <AppButton kind="quiet" size="sm" icon="i-lucide-arrow-up" :disabled="index === 0 || saving" :aria-label="t('settings.resolvers.up', { resolver: resolvers.titleOf(name) })" @click="move(name, -1)" />
-      <AppButton kind="quiet" size="sm" icon="i-lucide-arrow-down" :disabled="index === names.length - 1 || saving" :aria-label="t('settings.resolvers.down', { resolver: resolvers.titleOf(name) })" @click="move(name, 1)" />
-    </li>
-  </ol>
+  <PageSheet id="resolvers" :title="t('settings.resolvers.title')" :description="t('settings.resolvers.description')">
+    <div v-if="!settings.current || names.length === 0" class="loading"><USkeleton class="h-10 w-full" /></div>
+    <ol v-else data-testid="resolver-order">
+      <SmallRow v-for="(name, index) in names" :key="name" :title="resolvers.titleOf(name)" :data-resolver="name">
+        <template #lead><span class="text-sm">{{ index + 1 }}</span></template>
+        <template #actions>
+          <AppButton kind="quiet" icon="i-lucide-arrow-up" :disabled="index === 0 || saving" :aria-label="t('settings.resolvers.up', { resolver: resolvers.titleOf(name) })" @click="move(name, -1)" />
+          <AppButton kind="quiet" icon="i-lucide-arrow-down" :disabled="index === names.length - 1 || saving" :aria-label="t('settings.resolvers.down', { resolver: resolvers.titleOf(name) })" @click="move(name, 1)" />
+        </template>
+      </SmallRow>
+    </ol>
+  </PageSheet>
 </template>
 
 <style scoped>
-.resolvers {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  border: var(--line-thin) solid var(--color-border);
-  border-radius: var(--radius-md);
-  list-style: none;
-}
-.resolver {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-}
-.resolver + .resolver {
-  border-top: var(--line-thin) solid var(--color-border);
-}
-.resolver__place {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-.resolver__title {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.loading {
+  padding: var(--space-4);
 }
 </style>

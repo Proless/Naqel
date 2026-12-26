@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { joinParts } from '../../i18n'
-import type { LocationInfo } from '../../lib/locations'
+import { iconOf, type LocationInfo } from '../../lib/locations'
 import { draftOf, fileTypes, folderNames, ruleFrom, type DestinationRule, type RuleDraft } from '../../lib/rules'
 import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
@@ -33,7 +32,7 @@ watch(draft, () => (problem.value = null), { deep: true })
 const types = computed(() => fileTypes.map((value) => ({ value, label: t(`settings.rules.types.${value}`) })))
 const NEW = '__new__'
 const choices = computed(() => [
-  ...locations.all.map((location) => ({ label: joinParts(location.name, location.uri), value: location.uri })),
+  ...locations.all.map((location) => ({ label: location.name, value: location.uri, icon: iconOf(location) })),
   { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const making = ref(false)

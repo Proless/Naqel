@@ -84,7 +84,7 @@ test("yt-dlp's search is a page of its own in the side bar, under Main, as its p
   await page.screenshot({ path: `${screenshots}/plugin-page.png` })
 })
 
-test("a search shows what's found, each with its picture, and Download hands a video to New, leaving the page as it was", async ({ page }) => {
+test("a search shows what's found, each with its picture, and Download adds a video to New, leaving the page as it was", async ({ page }) => {
   const asked = await answerSearch(page)
   await page.goto(search)
   const shown = page.getByTestId('plugin-page')

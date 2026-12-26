@@ -17,8 +17,8 @@ const steps = computed(() => {
   <nav class="trail" :aria-label="t('locations.browser.folder')">
     <template v-for="(step, i) in steps" :key="step.path">
       <span v-if="i > 0" aria-hidden="true" class="trail__separator">/</span>
-      <AppButton v-if="i < steps.length - 1" kind="link" size="xs" class="p-0" @click="emit('open', step.path)"><bdi>{{ step.label }}</bdi></AppButton>
-      <bdi v-else class="trail__here" aria-current="location">{{ step.label }}</bdi>
+      <AppButton v-if="i < steps.length - 1" kind="link" size="sm" class="p-0" @click="emit('open', step.path)"><bdi>{{ step.label }}</bdi></AppButton>
+      <span v-else class="trail__here" aria-current="location"><bdi>{{ step.label }}</bdi></span>
     </template>
   </nav>
 </template>
@@ -30,7 +30,7 @@ const steps = computed(() => {
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 .trail__separator {

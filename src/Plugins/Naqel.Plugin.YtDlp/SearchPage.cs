@@ -76,7 +76,7 @@ public sealed class SearchPage(YtDlpEngine engine, IPluginLocalizer localizer)
             new FieldsBlock([new SettingDefinition(QueryField, "Search for", SettingKind.Text) { Default = query }]),
             new ActionsBlock([new ViewAction(SearchAction, "Search") { Kind = ActionKind.Primary }]),
             found == null
-                ? new TextBlock("yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download hands a video to New.") { Key = "texts.searchFirst" }
+                ? new TextBlock("yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download adds a video to a new transfer.") { Key = "texts.searchFirst" }
                 : new TableBlock(ResultsTable, "Videos found", Columns, [.. found.Select(RowOf)])
                 {
                     Empty = "No video was found.",

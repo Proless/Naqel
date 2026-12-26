@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { joinParts } from '../../i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, onMounted, ref, watch } from 'vue'
 import { transferErrors, transferFields, same, withTransfers, type TransferFields } from '../../lib/server-settings'
@@ -8,7 +7,7 @@ import { placeOf } from '../../lib/destinations'
 import FieldGroup from '../common/FieldGroup.vue'
 import DestinationFolder from '../locations/DestinationFolder.vue'
 import LocationDialog from '../locations/LocationDialog.vue'
-import type { LocationInfo } from '../../lib/locations'
+import { iconOf, type LocationInfo } from '../../lib/locations'
 import { writeModes } from '../../lib/jobs'
 import { messageOf } from '../../lib/errors'
 import { useLocations } from '../../stores/locations'
@@ -46,7 +45,7 @@ const NONE = '__none__'
 const NEW = '__new__'
 const destinations = computed(() => [
   { label: t('settings.transfers.noDefault'), value: NONE },
-  ...locations.all.map((location) => ({ label: joinParts(location.name, location.uri), value: location.uri })),
+  ...locations.all.map((location) => ({ label: location.name, value: location.uri, icon: iconOf(location) })),
   { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const destination = computed({

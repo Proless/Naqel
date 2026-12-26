@@ -32,7 +32,7 @@ const more = computed(() => (waiting.value ? failure.value : done.value && props
       <template v-if="running">
         <ProgressLine v-if="bar" v-bind="bar" :label="name" class="line__bar" />
         <div class="line__state">
-          <bdi v-if="speed" class="line__speed">{{ speedParts[0] }}<span class="line__unit">&nbsp;{{ speedParts[1] }}</span></bdi>
+          <span v-if="speed" class="line__speed"><bdi>{{ speedParts[0] }}<span class="line__unit">&nbsp;{{ speedParts[1] }}</span></bdi></span>
           <span v-else class="line__status">{{ status }}</span>
           <span class="line__left">{{ left }}</span>
         </div>

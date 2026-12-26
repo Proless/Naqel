@@ -29,7 +29,7 @@ const speedParts = computed(() => amountParts(speed.value))
         </div>
       </div>
       <div class="running__now">
-        <bdi v-if="speed" class="running__speed">{{ speedParts[0] }}<span class="running__unit">&nbsp;{{ speedParts[1] }}</span></bdi>
+        <span v-if="speed" class="running__speed"><bdi>{{ speedParts[0] }}<span class="running__unit">&nbsp;{{ speedParts[1] }}</span></bdi></span>
         <span v-else class="running__status">{{ status }}</span>
         <span class="running__left">{{ left }}</span>
         <span class="running__size">{{ size }}</span>

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, watchEffect } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../../components/layout/PageHeader.vue'
 import PluginSettings from '../../components/plugins/PluginSettings.vue'
 import { translatePlugin } from '../../i18n/plugins'
-import { joinParts } from '../../i18n'
+import { versionOf } from '../../lib/plugins'
 import { usePlugins } from '../../stores/plugins'
 
 // A loaded plugin's settings and lists, at an address of its own; one without any leads to the plugins, once they're
@@ -13,12 +12,8 @@ import { usePlugins } from '../../stores/plugins'
 const plugins = usePlugins()
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
 const plugin = computed(() => plugins.withSettings.find((each) => each.id === route.params.pluginId))
-const about = computed(() => {
-  const { id, description, version, authors } = plugin.value!
-  return joinParts(description && translatePlugin(id, 'description', description), version, authors && t('plugins.by', { authors }))
-})
+const about = computed(() => plugin.value?.description && translatePlugin(plugin.value.id, 'description', plugin.value.description))
 watchEffect(() => {
   if (route.name === 'plugin-settings' && !plugin.value && plugins.loaded) void router.replace('/settings/plugins')
 })
@@ -27,7 +22,7 @@ watchEffect(() => {
 <template>
   <div class="page">
     <template v-if="plugin">
-      <PageHeader :title="plugin.name" :subtitle="about" />
+      <PageHeader :title="plugin.name" :note="versionOf(plugin)" :subtitle="about || undefined" />
       <PluginSettings :key="plugin.id" :plugin="plugin" />
     </template>
   </div>

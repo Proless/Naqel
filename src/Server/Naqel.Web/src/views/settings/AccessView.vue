@@ -16,8 +16,6 @@ const { t } = useI18n()
     <PageSheet id="password" :title="t('access.password.title')" padded>
       <PasswordSettings />
     </PageSheet>
-    <PageSheet id="keys" :title="t('access.keys.title')" :description="t('access.keys.description')" padded>
-      <ApiKeys />
-    </PageSheet>
+    <ApiKeys />
   </div>
 </template>

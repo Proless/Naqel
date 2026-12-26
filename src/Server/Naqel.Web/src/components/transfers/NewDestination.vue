@@ -83,7 +83,7 @@ async function pick(): Promise<void> {
         <span class="new-to__now">
           <span v-if="props.bar" class="new-to__caption" aria-hidden="true">{{ t('transfers.adding.to') }}</span>
           <span class="new-to__value">
-            <bdi v-if="chosen" class="new-to__name">{{ chosen.label }}</bdi>
+            <span v-if="chosen" class="new-to__name" dir="auto">{{ chosen.label }}</span>
             <span v-else class="new-to__none">{{ t('transfers.adding.chooseTo') }}</span>
             <span v-if="chosen?.free" class="new-to__free">{{ chosen.free }}</span>
           </span>
