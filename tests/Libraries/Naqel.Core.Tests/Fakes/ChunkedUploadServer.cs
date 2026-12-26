@@ -167,12 +167,8 @@ public sealed class AcknowledgingUploadSession(ChunkedUploadServer server, Chunk
 
     public Task AbortAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task<byte[]> ComputeHashAsync(System.Security.Cryptography.HashAlgorithmName algorithm, long length, CancellationToken cancellationToken)
-    {
-        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(algorithm);
-        hash.AppendData(upload.Data, 0, (int)length);
-        return Task.FromResult(hash.GetHashAndReset());
-    }
+    public Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken) =>
+        Task.FromResult<Stream>(new MemoryStream(upload.Data, (int)range.Start, (int)range.Length!.Value, writable: false));
 
     public ValueTask DisposeAsync()
     {

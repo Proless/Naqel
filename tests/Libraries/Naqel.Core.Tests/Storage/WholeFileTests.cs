@@ -193,6 +193,85 @@ public sealed class WholeFileTests
 
     [Theory]
     [MemberData(nameof(Storages))]
+    public async Task What_a_storage_spoiled_is_found_by_reading_it_back_and_written_again(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var content = Content(1, 100_000);
+        under.Put("film.bin", [1, 2, 3]);
+        var target = new ReadBackTarget(under.Storage.OpenWrite("film.bin", WriteMode.Overwrite, null), read =>
+        {
+            if (read == 0)
+            {
+                Spoil(under);
+            }
+            return null;
+        });
+        var source = new MemorySource(content);
+
+        var result = await Transfer.From(source).To(target).WithOptions(Options with { ReadBack = true, ReadBackBlockSize = 10_000 }).RunAsync(cancellationToken: Token);
+
+        Assert.True(result.ReadBack);
+        Assert.Equal(content, Assert.Single(under.Files()).Value);
+        // Only the block that differs where any range can be written, else all of it
+        if (target.Capabilities.ParallelParts)
+        {
+            Assert.Equal((50_000, 10_000), (source.Reads.Last().Range.Start, source.Reads.Last().Range.Length));
+            Assert.Single(source.Reads, read => read.Range.Start == 0);
+        }
+        else
+        {
+            Assert.Equal([0, 0], source.Reads.Select(read => read.Range.Start));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task Content_a_storage_spoils_each_time_never_replaces_the_file_thats_there(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        under.Put("film.bin", [1, 2, 3]);
+        var target = new ReadBackTarget(under.Storage.OpenWrite("film.bin", WriteMode.Overwrite, null), _ =>
+        {
+            Spoil(under);
+            return null;
+        });
+
+        var failed = await Assert.ThrowsAsync<TransferFailedException>(() => Transfer.From(new MemorySource(Content(1, 100_000))).To(target)
+            .WithOptions(Options with { MaxConnections = 1, ReadBack = true, ReadBackBlockSize = 200_000 }).RunAsync(cancellationToken: Token));
+
+        Assert.Equal((TransferErrorKind.Integrity, TransferSide.Target), (failed.Error.Kind, failed.Side));
+        Assert.Equal(2, target.Reads);
+        Assert.Equal([1, 2, 3], Assert.Single(under.Files()).Value);
+    }
+
+    // As a disk or a server does that changes something of what's written to it
+    private static void Spoil(StorageUnderTest under)
+    {
+        var partial = Assert.Single(under.Files(), file => file.Key != "film.bin");
+        partial.Value[54_321] ^= 1;
+        under.Put(partial.Key, partial.Value);
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task Reading_back_that_breaks_off_goes_on_where_it_was(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var content = Content(1, 100_000);
+        var target = new ReadBackTarget(under.Storage.OpenWrite("film.bin", WriteMode.Overwrite, null), read =>
+            read < 2 ? stream => new FailingStream(stream, 30_000, () => new IOException("The connection was reset")) : null);
+        var source = new MemorySource(content);
+
+        var result = await Transfer.From(source).To(target).WithOptions(Options with { MaxConnections = 1, ReadBack = true }).RunAsync(cancellationToken: Token);
+
+        Assert.True(result.ReadBack);
+        Assert.Equal(3, target.Reads);
+        Assert.Single(source.Reads);
+        Assert.Equal(content, Assert.Single(under.Files()).Value);
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
     public async Task A_name_with_no_room_for_more_is_written_and_kept_beside_another(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);

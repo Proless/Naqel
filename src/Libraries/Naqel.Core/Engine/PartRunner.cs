@@ -365,12 +365,16 @@ internal sealed class PartRunner
 
         // The bytes after what was kept no longer count, and when the part starts over, neither does their hash
         _state.AddTransferred(kept - part.Consumed);
-        part.Consumed = kept;
-        part.Confirmed = kept;
         if (kept == 0)
         {
             _state.ResetHash();
+            if (_state.Info?.Version == null)
+            {
+                _state.Blocks?.Forget(new ByteRange(part.Range.Start, part.Consumed));
+            }
         }
+        part.Consumed = kept;
+        part.Confirmed = kept;
         return true;
     }
 
@@ -385,6 +389,7 @@ internal sealed class PartRunner
         SourceRead? source = null;
         MeteredStream? metered = null;
         IdleWatchdog? watchdog = null;
+        BlockHashes.Run? blocks = null;
         try
         {
             source = await WithResponseTimeoutAsync(TransferSide.Source, t => _source.OpenReadAsync(new ReadRequest(range, _state.Info?.Version), t), attempt.Token).ConfigureAwait(false);
@@ -413,9 +418,11 @@ internal sealed class PartRunner
             var keptBefore = part.Consumed;
             part.Confirmed = keptBefore;
             _state.StartHashIfNeeded(part);
+            var hashes = blocks = _state.Blocks?.StartAt(part.Range.Start + keptBefore);
             metered = new MeteredStream(source.Content, part.ExpectedLength - part.Consumed, _options.BufferSize, _limiters, bytes =>
             {
                 _state.Hash(bytes.Span);
+                hashes?.Append(bytes.Span);
                 part.Consumed += bytes.Length;
                 _state.AddTransferred(bytes.Length);
                 Telemetry.Bytes.Add(bytes.Length, _state.Tags);
@@ -472,6 +479,7 @@ internal sealed class PartRunner
             _state.EndAttempt(part);
             watchdog?.Dispose();
             source?.Dispose();
+            blocks?.Dispose();
         }
     }
 

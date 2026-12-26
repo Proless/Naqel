@@ -17,6 +17,9 @@ public enum TransferState
     /// <summary>At least one part is waiting to try again after an error.</summary>
     Retrying,
 
+    /// <summary>All bytes have moved, and what the target has of them is read back and checked.</summary>
+    Verifying,
+
     /// <summary>All bytes have moved and the target is making the result visible.</summary>
     Completing,
 
@@ -79,6 +82,11 @@ public sealed class TransferProgress
     /// The length of the content, or <c>null</c> while it's unknown.
     /// </summary>
     public long? Total { get; }
+
+    /// <summary>
+    /// How many bytes were read back from the target and checked so far (<see cref="TransferState.Verifying"/>).
+    /// </summary>
+    public long Verified { get; init; }
 
     /// <summary>
     /// How much is done, from 0 to 1, or <c>null</c> while the length is unknown.

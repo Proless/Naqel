@@ -482,7 +482,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     /// </summary>
     private sealed class WebDavTarget(WebDavStorage storage, string path, WriteMode mode) : ITransferTarget
     {
-        public TargetCapabilities Capabilities { get; } = storage.Transport.Put(storage.UriOf(path)).Capabilities;
+        public TargetCapabilities Capabilities { get; } = storage.Transport.Put(storage.UriOf(path)).Capabilities with { Verifiable = true };
 
         public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
         {
@@ -503,7 +503,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     /// <summary>
     /// A <c>PUT</c>'s session, whose file takes its name at the end.
     /// </summary>
-    private sealed class WebDavSession(WebDavStorage storage, PartialFile file, ITargetSession put, long? length) : ITargetSession
+    private sealed class WebDavSession(WebDavStorage storage, PartialFile file, ITargetSession put, long? length) : ITargetSession, IVerifiableSession
     {
         public string? ResumeToken => put.ResumeToken;
 
@@ -512,6 +512,17 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = file.Path };
 
         public Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken) => put.WritePartAsync(range, content, cancellationToken);
+
+        public async Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken)
+        {
+            var written = storage.Transport.Get(storage.UriOf(file.PartialPath));
+            if (range.Start > 0)
+            {
+                return (await written.OpenReadAsync(new ReadRequest(range), cancellationToken).ConfigureAwait(false)).Content;
+            }
+            // Not every server can read a range, and nearly always it's all of the file
+            return (await written.OpenReadAsync(new ReadRequest(ByteRange.All), cancellationToken).ConfigureAwait(false)).Content;
+        }
 
         public async Task CompleteAsync(CancellationToken cancellationToken)
         {

@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.ExceptionServices;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -229,7 +230,7 @@ internal sealed class TransferRun
             // The final report of a successful transfer is the caller's to fail, like any other report
             reporter?.ReportNow();
             return new TransferResult(_state.Info!, _state.Transferred, _state.Resumed, _state.Clock.Elapsed, _state.TotalParts, _state.Retries, _state.Verified,
-                _location, _metadata, _state.SingleConnectionReason);
+                _location, _metadata, _state.SingleConnectionReason, _state.Blocks != null);
         }
         catch (Exception) when (Volatile.Read(ref _callerFailure) != null)
         {
@@ -368,7 +369,13 @@ internal sealed class TransferRun
             throw new TransferException($"Transferred {transferred} bytes, but the source reported {length}", TransferErrorKind.Integrity, side: TransferSide.Engine);
         }
 
-        await VerifyChecksumAsync(transferred, token).ConfigureAwait(false);
+        var passed = _state.TakeHash();
+        _state.ResetHash();
+        if (_state.Blocks is { } blocks)
+        {
+            await ReadBackAsync(blocks, transferred, token).ConfigureAwait(false);
+        }
+        await VerifyChecksumAsync(passed, transferred, token).ConfigureAwait(false);
 
         _state.State = TransferState.Completing;
         try
@@ -439,10 +446,114 @@ internal sealed class TransferRun
     }
 
     /// <summary>
+    /// Compares what the target has with what passed, block by block, and transfers those that differ again, once, where the
+    /// target takes any range, or else starts over.
+    /// </summary>
+    private async Task ReadBackAsync(BlockHashes blocks, long length, CancellationToken token)
+    {
+        var right = new HashSet<CheckpointHash>();
+        for (var again = false; ; again = true)
+        {
+            var unknown = blocks.All.Where(block => !right.Contains(block)).ToList();
+            _state.ReadBack = Math.Max(0, length - unknown.Sum(block => block.Range.Length!.Value));
+            _state.State = TransferState.Verifying;
+            var differing = await FindDifferencesAsync(unknown, token).ConfigureAwait(false);
+            if (differing.Count == 0)
+            {
+                return;
+            }
+
+            var error = new TransferException($"What was written differs from what was transferred, from byte {differing[0].Range.Start} on", TransferErrorKind.Integrity, side: TransferSide.Target);
+            Activity.Current?.AddEvent(new ActivityEvent("naqel.differs", tags: new ActivityTagsCollection { ["exception.message"] = error.Message }));
+            var takesAnyRange = _capabilities is { ParallelParts: true, SplittableParts: true, RepeatableWrites: true };
+            if (again || !takesAnyRange || !_state.CanResumePart())
+            {
+                await DiscardSessionAsync().ConfigureAwait(false);
+                throw !again && _state.Info!.IsRepeatable && _capabilities.RepeatableWrites ? new TransferFailedException(new StartOverException(error), TransferSide.Target) : error;
+            }
+
+            right.UnionWith(blocks.All.Except(differing));
+            var parts = _state.Reopen(differing, length);
+            _state.State = TransferState.Transferring;
+            await _runner.RunAsync(parts, _gate, token).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Reads blocks back from the target, over as many connections as the transfer may use, and returns those that aren't
+    /// what passed, by where they start.
+    /// </summary>
+    private async Task<List<CheckpointHash>> FindDifferencesAsync(List<CheckpointHash> blocks, CancellationToken token)
+    {
+        var readers = Math.Max(1, Math.Min(_capabilities.ParallelParts ? RequestedConnections : 1, blocks.Count));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Exception? failure = null;
+
+        async Task<List<CheckpointHash>> CompareAsync(int from, int to)
+        {
+            var differing = new List<CheckpointHash>();
+            using var reader = new TargetReader((IVerifiableSession)_session!, _runner, _options.BufferSize);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            try
+            {
+                long until = 0;
+                for (var i = from; i < to; i++)
+                {
+                    if (i == from || blocks[i].Range.Start != EndOf(blocks[i - 1]))
+                    {
+                        // Those that follow each other are one read
+                        var last = i;
+                        while (last + 1 < to && blocks[last + 1].Range.Start == EndOf(blocks[last]))
+                        {
+                            last++;
+                        }
+                        until = EndOf(blocks[last]);
+                    }
+                    var whole = await reader.ReadAsync(blocks[i].Range.Start, blocks[i].Range.Length!.Value, until, bytes =>
+                    {
+                        hash.AppendData(bytes.Span);
+                        _state.AddReadBack(bytes.Length);
+                    }, stop.Token).ConfigureAwait(false);
+                    if (!BlockHashes.HashOf(hash).AsSpan().SequenceEqual(blocks[i].Hash.Span) || !whole)
+                    {
+                        differing.Add(blocks[i]);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Interlocked.CompareExchange(ref failure, ex, null);
+                PartRunner.CancelQuietly(stop);
+                throw;
+            }
+            return differing;
+        }
+
+        try
+        {
+            var found = await Task.WhenAll(Enumerable.Range(0, readers).Select(reader =>
+                CompareAsync((int)((long)blocks.Count * reader / readers), (int)((long)blocks.Count * (reader + 1) / readers)))).ConfigureAwait(false);
+            return found.SelectMany(differing => differing).ToList();
+        }
+        catch (Exception) when (failure != null)
+        {
+            token.ThrowIfCancellationRequested();
+            // Not that another reader was stopped because of it
+            ExceptionDispatchInfo.Capture(failure).Throw();
+            throw;
+        }
+    }
+
+    private static long EndOf(CheckpointHash block) => block.Range.Start + block.Range.Length!.Value;
+
+    /// <summary>
     /// Checks the content against the expected checksum before the target makes it visible, and discards it on a
     /// mismatch. A checksum only the source reported is skipped when checking it would mean reading the target back.
     /// </summary>
-    private async Task VerifyChecksumAsync(long length, CancellationToken token)
+    /// <param name="passed">The content's hash, if it was hashed as it passed</param>
+    /// <param name="length">The length of the content</param>
+    /// <param name="token">Stops reading the target</param>
+    private async Task VerifyChecksumAsync(byte[]? passed, long length, CancellationToken token)
     {
         var expected = _state.ExpectedChecksum();
         if (expected == null)
@@ -450,14 +561,28 @@ internal sealed class TransferRun
             return;
         }
 
-        var actual = _state.TakeHash();
+        var actual = passed;
         if (actual == null)
         {
             if (_options.ExpectedChecksum == null || _session is not IVerifiableSession verifiable)
             {
                 return;
             }
-            actual = await verifiable.ComputeHashAsync(expected.Algorithm, length, token).ConfigureAwait(false);
+            _state.ReadBack = 0;
+            _state.State = TransferState.Verifying;
+            using var hash = IncrementalHash.CreateHash(expected.Algorithm);
+            using var reader = new TargetReader(verifiable, _runner, _options.BufferSize);
+            var whole = await reader.ReadAsync(0, length, length, bytes =>
+            {
+                hash.AppendData(bytes.Span);
+                _state.AddReadBack(bytes.Length);
+            }, token).ConfigureAwait(false);
+            if (!whole)
+            {
+                await DiscardSessionAsync().ConfigureAwait(false);
+                throw new TransferException($"The target has less than the {length} bytes transferred", TransferErrorKind.Integrity, side: TransferSide.Target);
+            }
+            actual = hash.GetHashAndReset();
         }
 
         if (!expected.Matches(actual))
@@ -498,6 +623,12 @@ internal sealed class TransferRun
             throw new TransferFailedException(error, TransferSide.Target);
         }
         _state.Acknowledging = session as IAcknowledgingSession;
+        if (_state.Acknowledging != null)
+        {
+            // It can't take again what it acknowledged, which a transfer that's interrupted has to transfer again up to where
+            // its hashes end
+            _state.Blocks = null;
+        }
         _state.Durable = session as IDurableSession;
         _session = session;
         _state.ResumeToken = _session.ResumeToken;

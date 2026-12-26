@@ -19,7 +19,7 @@ namespace Naqel;
 public sealed class TransferCheckpoint
 {
     private const string Header = "naqel-checkpoint";
-    private const int FormatVersion = 2;
+    private const int FormatVersion = 3;
     private const string Null = "-";
 
     /// <summary>
@@ -30,8 +30,10 @@ public sealed class TransferCheckpoint
     /// <param name="sourceVersion">The source's <see cref="SourceInfo.Version"/></param>
     /// <param name="resumeToken">The target's <see cref="ITargetSession.ResumeToken"/></param>
     /// <param name="parts">The parts, in order, covering the content from its first byte to its last without gaps</param>
-    /// <exception cref="ArgumentException">The parts don't cover the content exactly once</exception>
-    public TransferCheckpoint(long? length, string? sourceIdentity, string? sourceVersion, string? resumeToken, IEnumerable<CheckpointPart> parts)
+    /// <param name="hashes">The hashes of what was transferred, when what the target has is to be compared with it later</param>
+    /// <exception cref="ArgumentException">The parts don't cover the content exactly once, or a hash is of more than it</exception>
+    public TransferCheckpoint(long? length, string? sourceIdentity, string? sourceVersion, string? resumeToken, IEnumerable<CheckpointPart> parts,
+        IEnumerable<CheckpointHash>? hashes = null)
     {
         if (length < 0)
         {
@@ -43,7 +45,12 @@ public sealed class TransferCheckpoint
         SourceVersion = sourceVersion;
         ResumeToken = resumeToken;
         Parts = (parts ?? throw new ArgumentNullException(nameof(parts))).ToArray();
+        Hashes = hashes?.ToArray();
         CheckCoverage(length, Parts);
+        if (Hashes?.FirstOrDefault(hash => hash.Range.Start > length - hash.Length) is { } beyond)
+        {
+            throw new ArgumentException($"There's a hash of {beyond.Range}, but the content has {length} bytes", nameof(hashes));
+        }
     }
 
     /// <summary>
@@ -73,6 +80,12 @@ public sealed class TransferCheckpoint
     public IReadOnlyList<CheckpointPart> Parts { get; }
 
     /// <summary>
+    /// The hashes of the content as it passed, in the order of their ranges, which may overlap, for a transfer that reads back
+    /// what it wrote (<c>TransferOptions.ReadBack</c>), or <c>null</c> for one that doesn't.
+    /// </summary>
+    public IReadOnlyList<CheckpointHash>? Hashes { get; }
+
+    /// <summary>
     /// The bytes kept in all parts together.
     /// </summary>
     public long Completed => Parts.Sum(part => part.Completed);
@@ -95,7 +108,55 @@ public sealed class TransferCheckpoint
                 .Append(part.Range.Length is long partLength ? Number(partLength) : Null).Append(' ')
                 .Append(Number(part.Completed)).Append('\n');
         }
+        AppendHashes(text);
         return text.ToString();
+    }
+
+    // A line for each run of ranges of one length without gaps, as nearly all are, since there can be thousands
+    private void AppendHashes(StringBuilder text)
+    {
+        if (Hashes is not { } hashes)
+        {
+            return;
+        }
+        text.Append("hashes ").Append(Number(hashes.Count)).Append('\n');
+        for (var i = 0; i < hashes.Count;)
+        {
+            var (start, length) = (hashes[i].Range.Start, hashes[i].Length);
+            var run = new List<byte>();
+            var next = start;
+            for (; i < hashes.Count && hashes[i].Range.Start == next && hashes[i].Length == length; i++, next += length)
+            {
+                run.AddRange(hashes[i].Hash.ToArray());
+            }
+            text.Append("hash ").Append(Number(start)).Append(' ').Append(Number(length)).Append(' ').Append(Convert.ToBase64String(run.ToArray())).Append('\n');
+        }
+    }
+
+    private static List<CheckpointHash> ParseHashes(IEnumerable<string> lines, long count)
+    {
+        var hashes = new List<CheckpointHash>();
+        foreach (var line in lines)
+        {
+            var fields = Value(line, "hash").Split(' ');
+            if (fields.Length != 3)
+            {
+                throw new FormatException($"Hashes need a start, a length and their bytes: '{line}'");
+            }
+            try
+            {
+                var (start, length, run) = (ParseNumber(fields[0]), ParseNumber(fields[1]), Convert.FromBase64String(fields[2]));
+                for (var at = 0; at < run.Length; at += CheckpointHash.Size, start += length)
+                {
+                    hashes.Add(new CheckpointHash(new ByteRange(start, length), run.AsSpan(at, Math.Min(CheckpointHash.Size, run.Length - at)).ToArray()));
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                throw new FormatException($"Invalid hashes '{line}': {ex.Message}", ex);
+            }
+        }
+        return hashes.Count == count ? hashes : throw new FormatException($"There are {hashes.Count} hashes, not {count}");
     }
 
     /// <summary>
@@ -117,7 +178,9 @@ public sealed class TransferCheckpoint
         var version = Unescape(Value(lines[3], "version"));
         var token = Unescape(Value(lines[4], "token"));
         var parts = new List<CheckpointPart>();
-        foreach (var line in lines.Skip(5))
+        var hashesAt = lines.FindIndex(line => line.StartsWith("hashes ", StringComparison.Ordinal));
+        var hashes = hashesAt < 0 ? null : ParseHashes(lines.Skip(hashesAt + 1), ParseNumber(Value(lines[hashesAt], "hashes")));
+        foreach (var line in lines.Take(hashesAt < 0 ? lines.Count : hashesAt).Skip(5))
         {
             var fields = Value(line, "part").Split(' ');
             if (fields.Length != 3)
@@ -137,7 +200,7 @@ public sealed class TransferCheckpoint
 
         try
         {
-            return new TransferCheckpoint(length, identity, version, token, parts);
+            return new TransferCheckpoint(length, identity, version, token, parts, hashes);
         }
         catch (ArgumentException ex)
         {
@@ -262,4 +325,47 @@ public sealed class CheckpointPart
     /// Whether the whole part was kept.
     /// </summary>
     public bool IsComplete => Range.Length == Completed;
+}
+
+/// <summary>
+/// The hash of a range of the content as it was transferred, to compare what the target has with later.
+/// </summary>
+public sealed class CheckpointHash
+{
+    /// <summary>
+    /// How many bytes a hash has: the first ones of a SHA-256, as it's there to notice mistakes, not an attacker.
+    /// </summary>
+    public const int Size = 16;
+
+    /// <summary>
+    /// Creates a hash.
+    /// </summary>
+    /// <param name="range">The bytes it's of, at least one</param>
+    /// <param name="hash">The hash</param>
+    /// <exception cref="ArgumentException">The range has no length, or the hash isn't <see cref="Size"/> bytes</exception>
+    public CheckpointHash(ByteRange range, ReadOnlyMemory<byte> hash)
+    {
+        if (range.Length is not > 0)
+        {
+            throw new ArgumentException("A hash is of at least one byte, and of a range that ends", nameof(range));
+        }
+        if (hash.Length != Size)
+        {
+            throw new ArgumentException($"A hash has {Size} bytes, not {hash.Length}", nameof(hash));
+        }
+        Range = range;
+        Hash = hash;
+    }
+
+    /// <summary>
+    /// The bytes it's of.
+    /// </summary>
+    public ByteRange Range { get; }
+
+    /// <summary>
+    /// The first <see cref="Size"/> bytes of the range's SHA-256.
+    /// </summary>
+    public ReadOnlyMemory<byte> Hash { get; }
+
+    internal long Length => Range.Length!.Value;
 }

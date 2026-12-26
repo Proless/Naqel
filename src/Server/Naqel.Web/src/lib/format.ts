@@ -87,6 +87,11 @@ export function percent(transferred: number, total: number | null): number | nul
   return total !== null && total > 0 ? clampPercent((transferred / total) * 100) : null
 }
 
+/** How many bytes of a transfer are done: those moved, or, while what's saved is read back and compared, those compared. */
+export function progressOf({ state, progress }: Pick<JobInfo, 'state' | 'progress'>): number {
+  return (state === 'Checking' ? progress.checked : null) ?? progress.transferred
+}
+
 /** A time as "3 minutes ago", for the tooltip of which absoluteTime gives the exact time. */
 export function relativeTime(date: Date, now = new Date()): string {
   const { relative } = formatsNow()

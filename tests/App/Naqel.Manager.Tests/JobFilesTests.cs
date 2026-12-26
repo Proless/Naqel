@@ -1,3 +1,4 @@
+using Naqel.Core.Tests.Fakes;
 using Naqel.Files;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
@@ -110,6 +111,34 @@ public sealed class JobFilesTests : IAsyncDisposable
         Assert.Equal(["films/list/a (1).mp4", "films/list/b.mp4"], (await files.GetSavedAsync(Token)).Select(file => file.StoragePath));
         // Asked for again, as after a restart, they're the same
         Assert.Equal(await files.GetSavedAsync(Token), await (await OpenAsync(job)).GetSavedAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_file_copied_into_a_storage_is_read_back_and_compared_when_the_user_wants_that()
+    {
+        ReadBackTarget? target = null;
+        var root = Path.Combine(_temp, "checked");
+        _locations.Add("checked", new CloudStorage(new FileStorage(root))
+        {
+            Wrap = written => target = new ReadBackTarget(written, _ =>
+            {
+                File.WriteAllText(Assert.Single(Directory.GetFiles(root), file => !file.EndsWith("a.mp4", StringComparison.Ordinal)), "spoiled");
+                return null;
+            })
+        });
+        var manager = await StartAsync(_engine);
+        var files = await OpenAsync(await AddAsync(manager, "location://checked/"));
+        await SaveAsync(files, "a.mp4");
+        Assert.Equal(0, target!.Reads);
+
+        manager.CheckSavedFiles = true;
+        var differs = await Assert.ThrowsAsync<TransferFailedException>(() => SaveAsync(files, "b.mp4"));
+
+        Assert.Equal(TransferErrorKind.Integrity, differs.Error.Kind);
+        Assert.Equal(["a.mp4"], In("checked"));
+        Assert.Equal(["a.mp4"], (await files.GetSavedAsync(Token)).Select(file => file.Path));
+        // It's there to be saved again
+        Assert.Equal(["b.mp4"], Directory.GetFiles(files.WorkFolder).Select(Path.GetFileName));
     }
 
     [Theory]

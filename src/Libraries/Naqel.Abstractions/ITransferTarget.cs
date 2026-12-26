@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -182,16 +181,21 @@ public interface IDurableSession
 }
 
 /// <summary>
-/// A session that can read back what it wrote, so the engine can verify a checksum of content that arrived in parallel
-/// parts or was resumed. Sessions of targets with <see cref="TargetCapabilities.Verifiable"/> must implement it; the
-/// engine fails the transfer as <see cref="TransferErrorKind.Unsupported"/> when one doesn't.
+/// A session that can read back what it wrote before it's completed, so the engine can verify a checksum of content that
+/// arrived in parallel parts or was resumed, and compare what the target has with what was transferred
+/// (<c>TransferOptions.ReadBack</c>). Sessions of targets with <see cref="TargetCapabilities.Verifiable"/> must implement it;
+/// the engine fails the transfer as <see cref="TransferErrorKind.Unsupported"/> when one doesn't.
 /// </summary>
 public interface IVerifiableSession
 {
     /// <summary>
-    /// Hashes the first <paramref name="length"/> bytes of the content written so far, before it's completed.
+    /// Reads a range of the content written so far, as the target has it: from its disk or its server, never from what the
+    /// session still knows. With <see cref="TargetCapabilities.ParallelParts"/>, several ranges are read at the same time.
     /// </summary>
-    Task<byte[]> ComputeHashAsync(HashAlgorithmName algorithm, long length, CancellationToken cancellationToken);
+    /// <param name="range">The bytes to read, whose length is given</param>
+    /// <param name="cancellationToken">Stops opening the content</param>
+    /// <returns>The content of the range, which ends sooner where the target has less, and which the engine disposes</returns>
+    Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -237,7 +241,8 @@ public sealed record TargetCapabilities
     public bool RequiresLength { get; init; }
 
     /// <summary>
-    /// Sessions implement <see cref="IVerifiableSession"/>, so a checksum can be verified however the content arrived.
+    /// Sessions implement <see cref="IVerifiableSession"/>, so a checksum can be verified however the content arrived, and
+    /// what was written can be read back and compared (<c>TransferOptions.ReadBack</c>).
     /// Without it, a required checksum makes the engine use one connection and start over instead of resuming, so it can
     /// hash the bytes as they pass.
     /// </summary>

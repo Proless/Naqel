@@ -87,6 +87,9 @@ public sealed class NaqelEngine : ITransferEngine
 
     internal IEngineHost Host => _host ?? throw new InvalidOperationException("The engine hasn't started");
 
+    /// <summary>Whether what a transfer that starts now writes is read back and compared.</summary>
+    internal bool ReadBack => TransferOptions.ReadBack || _host is EngineHost { CheckSavedFiles: true };
+
     /// <summary>The files its jobs write now, which the manager's queue knows too.</summary>
     internal WrittenFiles Files => _files;
 

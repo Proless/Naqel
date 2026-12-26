@@ -1503,6 +1503,12 @@ export interface components {
              */
             total?: null | number;
             /**
+             * Format: int64
+             * @description While the job is JobState.Checking, the bytes that were checked so far, across all files, for an engine
+             *     that says; otherwise `null`.
+             */
+            checked?: null | number;
+            /**
              * Format: double
              * @description The current rate in bytes per second.
              */
@@ -1719,6 +1725,13 @@ export interface components {
              *     destination, such as a torrent file downloaded over HTTP as a torrent.
              */
             startFollowUps?: boolean;
+            /**
+             * @description Whether each file is read back once it's saved and compared with what was transferred, before it gets its name; what
+             *     differs is transferred again. A transfer takes longer for it, by about the time writing took. Files a job put in its
+             *     destination without copying them, and those of a torrent, whose pieces are checked anyway, aren't read back. It
+             *     takes effect for files whose transfer starts after.
+             */
+            checkSavedFiles?: boolean;
             /**
              * @description Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
              *     folders of packages, each with a name and turned on or off.

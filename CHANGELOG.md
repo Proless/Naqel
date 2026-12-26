@@ -29,6 +29,10 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 - Breaking: `IEngineHost.TryLocate` finds the storage of a `file:` link too, where Naqel may use local files, and replaces `LocalPath`: an engine that needs a path asks the storage, which has one where it's an `ILocalStorage`.
 - `PathPattern`: a path with names in braces for what's known of a thing, such as `films/{channel}`, each part made one name every system takes, whatever is put in (`Fill`, `FillSegment`, `NamesIn`, and `SafeName` for a single name).
 - `StorageFileNames`: the names a storage gives files besides those asked for: a partial file's while a transfer writes it (`CreatePartial`, such as `film.mkv.3f9c2a71.naqel-part`, another each time, `IsPartial` and `IsPartialOf`), which storages don't list, and a numbered one that keeps a file beside another (`WithNumber`), both cut to the 255 bytes file systems allow.
+- Breaking: `IVerifiableSession.OpenReadAsync` reads back a range of what a target's session wrote, and replaces `ComputeHashAsync`, which could only hash all of it, so what was written can be compared piece by piece.
+- `TransferState.Verifying`, what's written being read back and checked, and `TransferProgress.Verified`, how much of it was.
+- `TransferCheckpoint.Hashes`, the `CheckpointHash`es of what was transferred, for a transfer that goes on to compare what it wrote before too. Checkpoints saved by earlier versions start over.
+- `JobSnapshot.Checked`: how much an engine has checked while a job is *Checking*, which its progress then shows.
 - `IDurableSession`: a target's session that says how much of what it wrote is on the disk for good (`DurableFrom`), so checkpoints and retries count nothing a power cut would take.
 - `StorageMetadata.Path`: the key under which a storage's write says the path it wrote, in its session's metadata, which differs from the one asked for when it kept both files or had to change a name; `IStorage.OpenWrite` asks for it.
 - `IPluginRegistry.AddStorageKind` with `prepare`: a kind of storage makes a location's settings ready before it's added or changed, such as with an SFTP server's host key learned on first use, or refuses them, saying why.
@@ -72,6 +76,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 
 ### Naqel.Core
 
+- `TransferOptions.ReadBack` and `WithReadBack()`: once everything is written, it's read back from the target and compared with what was transferred, before it gets its name. What differs is transferred again, only that where the target takes it, or the transfer fails and discards it. A transfer that was interrupted compares what it wrote before too, and `TransferResult.ReadBack` says whether it was done. On folders, streams, SFTP, SMB and WebDAV.
 - A transfer that fails or is cancelled without a checkpoint to continue it from, as its source has no version or ranges, discards what it wrote, where it left a partial file nothing would find again. So does one that starts over, as its content changed, with what the checkpoint in its store was for.
 - Transfers that write the same file at once no longer mix their content, in one process or in several, whatever they do with a file that's there: each has a partial file of its own, with a random id in its name, where those that replace or fail wrote into one `name.naqel-part` before, and completed with a mix of both. `FileTarget.PartialExtension` is `StorageFileNames.PartialExtension` now, and partial files of earlier versions aren't continued.
 - A file takes its name in one step that never replaces one made meanwhile, unless it's to: `FileConflict.KeepBoth` takes the next free name, where it replaced the file before, and `FileConflict.Fail` fails.

@@ -55,6 +55,13 @@ public sealed class JobManagerOptions
     public bool StartFollowUps { get; set; } = true;
 
     /// <summary>
+    /// Whether the files jobs save are read back and compared with what was transferred, before they get their names
+    /// (<see cref="TransferOptions.ReadBack"/>): what Naqel's own engine transfers, and what others save through
+    /// <see cref="IJobFiles.SaveAsync"/> where that copies.
+    /// </summary>
+    public bool CheckSavedFiles { get; set; }
+
+    /// <summary>
     /// What says where the jobs go that the rules place (<see cref="JobData.ByRules"/>), or <c>null</c> to leave each where
     /// it was added to go.
     /// </summary>

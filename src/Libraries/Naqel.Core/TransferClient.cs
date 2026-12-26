@@ -131,6 +131,16 @@ public sealed class TransferBuilder
     }
 
     /// <summary>
+    /// Sets <see cref="TransferOptions.ReadBack"/>: what was written is read back from the target and compared with what was
+    /// transferred.
+    /// </summary>
+    public TransferBuilder WithReadBack(bool readBack = true)
+    {
+        _options = _options with { ReadBack = readBack };
+        return this;
+    }
+
+    /// <summary>
     /// Continues the transfer an earlier run left unfinished, using the same kind of source and target. When the
     /// content changed since, or the target lost its partial data, the transfer starts over instead.
     /// </summary>

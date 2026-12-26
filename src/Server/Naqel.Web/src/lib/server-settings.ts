@@ -17,6 +17,8 @@ export interface TransferFields {
   writeMode: WriteMode
   /** Whether a finished file another engine takes continues with it, such as a torrent file with BitTorrent. */
   startFollowUps: boolean
+  /** Whether what's saved is read back and compared. */
+  checkSavedFiles: boolean
 }
 
 export function transferFields(settings: NaqelSettings): TransferFields {
@@ -28,6 +30,7 @@ export function transferFields(settings: NaqelSettings): TransferFields {
     defaultDestination: settings.defaultDestination,
     writeMode: settings.writeMode,
     startFollowUps: settings.startFollowUps,
+    checkSavedFiles: settings.checkSavedFiles,
   }
 }
 
@@ -52,6 +55,7 @@ export function withTransfers(settings: NaqelSettings, fields: TransferFields): 
     defaultDestination: fields.defaultDestination,
     writeMode: fields.writeMode,
     startFollowUps: fields.startFollowUps,
+    checkSavedFiles: fields.checkSavedFiles,
   }
 }
 

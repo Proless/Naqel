@@ -82,7 +82,7 @@ public sealed class ChecksumTests : IDisposable
 
         Assert.Equal(Right, result.VerifiedChecksum);
         Assert.True(target.Session.Completed);
-        Assert.Equal(0, target.Session.HashReads);
+        Assert.Empty(target.Session.ReadBacks);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class ChecksumTests : IDisposable
 
         Assert.Equal(4, result.Parts);
         Assert.Equal(Right, result.VerifiedChecksum);
-        Assert.Equal(1, target.Session.HashReads);
+        Assert.Equal(new ByteRange(0, _content.Length), Assert.Single(target.Session.ReadBacks));
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class ChecksumTests : IDisposable
 
         Assert.Equal(1, result.Parts);
         Assert.Equal(Right, result.VerifiedChecksum);
-        Assert.Equal(0, target.Session.HashReads);
+        Assert.Empty(target.Session.ReadBacks);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class ChecksumTests : IDisposable
         var result = await RunAsync(new MemorySource(_content) { Checksum = Wrong }, target, Parallel);
 
         Assert.Null(result.VerifiedChecksum);
-        Assert.Equal(0, target.Session.HashReads);
+        Assert.Empty(target.Session.ReadBacks);
         Assert.True(target.Session.Completed);
     }
 

@@ -73,6 +73,14 @@ public sealed record NaqelSettings
     public bool StartFollowUps { get; init; } = true;
 
     /// <summary>
+    /// Whether each file is read back once it's saved and compared with what was transferred, before it gets its name; what
+    /// differs is transferred again. A transfer takes longer for it, by about the time writing took. Files a job put in its
+    /// destination without copying them, and those of a torrent, whose pieces are checked anyway, aren't read back. It
+    /// takes effect for files whose transfer starts after.
+    /// </summary>
+    public bool CheckSavedFiles { get; init; }
+
+    /// <summary>
     /// Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
     /// folders of packages, each with a name and turned on or off.
     /// </summary>

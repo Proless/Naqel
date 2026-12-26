@@ -135,12 +135,8 @@ public sealed class SynchronousReadTests
 
             public Task AbortAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-            public Task<byte[]> ComputeHashAsync(HashAlgorithmName algorithm, long length, CancellationToken cancellationToken)
-            {
-                using var hash = IncrementalHash.CreateHash(algorithm);
-                hash.AppendData(target._data, 0, (int)length);
-                return Task.FromResult(hash.GetHashAndReset());
-            }
+            public Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken) =>
+                Task.FromResult<Stream>(new MemoryStream(target._data, (int)range.Start, (int)range.Length!.Value, writable: false));
 
             public ValueTask DisposeAsync() => default;
         }

@@ -24,7 +24,8 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
         ParallelParts = true,
         SplittableParts = true,
         ResumableParts = true,
-        Resumable = true
+        Resumable = true,
+        Verifiable = true
     };
 
     // The partial file an attempt to open may have made before its connection broke, which the next deletes
@@ -106,7 +107,7 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
         }
     }
 
-    private sealed class SmbSession(SmbStorage storage, PartialFile file, TargetOpenRequest request) : ITargetSession, IDurableSession
+    private sealed class SmbSession(SmbStorage storage, PartialFile file, TargetOpenRequest request) : ITargetSession, IDurableSession, IVerifiableSession
     {
         private readonly DurableWrites _durable = new(storage.FlushInterval);
 
@@ -154,6 +155,9 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
                 throw new TransferException($"The server couldn't save '{file.PartialPath}' to its disk", TransferErrorKind.Network, isTransient: true, side: TransferSide.Target);
             }
         }
+
+        public async Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken) =>
+            (await new SmbSource(storage, file.PartialPath, file.PartialPath).OpenReadAsync(new ReadRequest(range), cancellationToken).ConfigureAwait(false)).Content;
 
         public async Task CompleteAsync(CancellationToken cancellationToken)
         {

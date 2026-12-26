@@ -9,8 +9,9 @@ namespace Naqel;
 public sealed class TransferResult
 {
     internal TransferResult(SourceInfo source, long transferred, long resumed, TimeSpan duration, int parts, int retries, Checksum? verifiedChecksum,
-        string? location, IReadOnlyDictionary<string, string> targetMetadata, SingleConnectionReason singleConnectionReason)
+        string? location, IReadOnlyDictionary<string, string> targetMetadata, SingleConnectionReason singleConnectionReason, bool readBack)
     {
+        ReadBack = readBack;
         TargetMetadata = targetMetadata;
         SingleConnectionReason = singleConnectionReason;
         Source = source;
@@ -79,6 +80,11 @@ public sealed class TransferResult
     /// The checksum the content was verified against, or <c>null</c> when it wasn't verified.
     /// </summary>
     public Checksum? VerifiedChecksum { get; }
+
+    /// <summary>
+    /// Whether everything was read back from the target and is what was transferred (<see cref="TransferOptions.ReadBack"/>).
+    /// </summary>
+    public bool ReadBack { get; }
 }
 
 /// <summary>

@@ -539,3 +539,5 @@ Naqel.Contracts.LocationDetails.Missing.init -> void
 Naqel.Contracts.LocationDetails.Silent.get -> bool
 Naqel.Contracts.LocationInfo.Abilities.get -> Naqel.Storage.StorageAbilities!
 Naqel.Contracts.LocationInfo.Abilities.init -> void
+Naqel.Contracts.NaqelSettings.CheckSavedFiles.init -> void
+Naqel.Contracts.NaqelSettings.CheckSavedFiles.get -> bool

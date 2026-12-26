@@ -16,7 +16,7 @@ public enum JobState
     /// <summary>Finding out what to transfer, such as resolving a link into files or getting a torrent's metadata.</summary>
     Preparing,
 
-    /// <summary>Checking data that's already there, such as a torrent's pieces after a restart.</summary>
+    /// <summary>Checking data that's there, such as a torrent's pieces after a restart, or a file just saved.</summary>
     Checking,
 
     /// <summary>Moving bytes.</summary>

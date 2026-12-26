@@ -32,6 +32,8 @@ internal sealed class AppSettingsStore(ISettingsStore store, IReadOnlyList<Plugi
             (settings, text) => TryNumber(text, out var number) && number >= 0 ? settings with { MaxBytesPerSecond = number } : settings),
         new("startFollowUps", settings => settings.StartFollowUps ? "true" : "false",
             (settings, text) => bool.TryParse(text, out var start) ? settings with { StartFollowUps = start } : settings),
+        new("checkSavedFiles", settings => settings.CheckSavedFiles ? "true" : "false",
+            (settings, text) => bool.TryParse(text, out var check) ? settings with { CheckSavedFiles = check } : settings),
         new("defaultDestination", settings => settings.DefaultDestination?.OriginalString,
             (settings, text) => Uri.TryCreate(text, UriKind.Absolute, out var destination) ? settings with { DefaultDestination = destination } : settings),
         new("rules", settings => Json(settings.Rules),

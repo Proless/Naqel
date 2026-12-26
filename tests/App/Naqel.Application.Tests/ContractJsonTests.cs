@@ -25,6 +25,7 @@ public sealed class ContractJsonTests
         {
             Transferred = 5,
             Total = 10,
+            Checked = 3,
             Files = [new JobFile("", "a.bin", 10, 5, Done: false) { Parts = [new JobPart(0, 5, 5, PartState.Done), new JobPart(5, null, 0, PartState.Running)] }]
         },
         Limits = new JobLimits { MaxConnections = 2 },
@@ -51,6 +52,7 @@ public sealed class ContractJsonTests
         Assert.Equal(Job.Reference, back.Reference);
         Assert.Equal(JobState.AwaitingResponse, back.State);
         Assert.Equal(Shape(Job.Progress.Files), Shape(back.Progress.Files));
+        Assert.Equal((5, 10, 3), (back.Progress.Transferred, back.Progress.Total, back.Progress.Checked));
         Assert.Equal(Job.Limits, back.Limits);
         Assert.Equal(WriteMode.Fail, back.WriteMode);
         Assert.Equal("720", Assert.Single(back.Settings).Value);

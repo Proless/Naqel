@@ -328,6 +328,7 @@ internal sealed class NaqelJob : IEngineJob
                 using var claimed = claim;
                 var operation = _engine.Client.From(item.Source).To(target)
                     .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
+                    .WithReadBack(_engine.ReadBack)
                     .Build();
                 lock (_lock)
                 {
@@ -340,8 +341,11 @@ internal sealed class NaqelJob : IEngineJob
                 {
                     result = await operation.RunAsync(new InlineProgress(progress =>
                     {
-                        files[index] = files[index] with { Transferred = progress.Transferred, Length = progress.Total ?? files[index].Length, Parts = PartsOf(progress) };
-                        Report(Summarize(files, JobState.Transferring, progress.CurrentRate));
+                        var checking = progress.State == TransferState.Verifying;
+                        files[index] = files[index] with { Transferred = progress.Transferred, Length = progress.Total ?? files[index].Length, Parts = checking ? [] : PartsOf(progress) };
+                        Report(checking
+                            ? Summarize(files, JobState.Checking, rate: 0) with { Checked = files.Where(file => file.Done).Sum(file => file.Transferred) + progress.Verified }
+                            : Summarize(files, JobState.Transferring, progress.CurrentRate));
                     }), token).ConfigureAwait(false);
                 }
                 finally

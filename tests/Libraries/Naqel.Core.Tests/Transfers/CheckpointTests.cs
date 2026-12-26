@@ -112,6 +112,23 @@ public sealed class CheckpointTests : IDisposable
     }
 
     [Fact]
+    public void Hashes_survive_serialization_in_a_line_for_those_that_follow_each_other()
+    {
+        static CheckpointHash Hash(long start, long length, byte value) => new(new ByteRange(start, length), Enumerable.Repeat(value, CheckpointHash.Size).ToArray());
+        CheckpointHash[] hashes = [Hash(0, 100, 1), Hash(100, 100, 2), Hash(150, 50, 3), Hash(200, 50, 4), Hash(700, 300, 5)];
+        TransferCheckpoint With(IEnumerable<CheckpointHash>? some) => new(1_000, null, "v1", "t", [new CheckpointPart(new ByteRange(0, 1_000), 1_000)], some);
+
+        var text = With(hashes).Serialize();
+
+        Assert.Equal(hashes.Select(hash => (hash.Range, Convert.ToHexString(hash.Hash.ToArray()))),
+            TransferCheckpoint.Deserialize(text).Hashes!.Select(hash => (hash.Range, Convert.ToHexString(hash.Hash.ToArray()))));
+        Assert.Equal(3, text.Split('\n').Count(line => line.StartsWith("hash ", StringComparison.Ordinal)));
+        // None yet isn't the same as none kept
+        Assert.Empty(TransferCheckpoint.Deserialize(With([]).Serialize()).Hashes!);
+        Assert.Null(TransferCheckpoint.Deserialize(With(null).Serialize()).Hashes);
+    }
+
+    [Fact]
     public void Missing_values_survive_serialization()
     {
         var copy = TransferCheckpoint.Deserialize(new TransferCheckpoint(null, null, null, null, [new CheckpointPart(ByteRange.All, 42)]).Serialize());
@@ -129,21 +146,27 @@ public sealed class CheckpointTests : IDisposable
     [InlineData("hello")]
     // Version 1 had no identity, so it's not read
     [InlineData("naqel-checkpoint 1\nlength 10\nversion -\ntoken -\npart 0 10 0\n")]
-    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\n")]
-    [InlineData("naqel-checkpoint 2\nlength ten\nidentity -\nversion -\ntoken -\npart 0 10 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion v1\ntoken -\npart 0 10 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10 11\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10\n")]
+    [InlineData("naqel-checkpoint 4\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\n")]
+    [InlineData("naqel-checkpoint 3\nlength ten\nidentity -\nversion -\ntoken -\npart 0 10 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion v1\ntoken -\npart 0 10 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10 11\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10\n")]
     // No parts, a gap, an overlap, parts out of order, short of the end, past the end, open-ended with a known length
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\npart 0 4 0\npart 5 5 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\npart 0 6 0\npart 5 5 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\npart 5 5 0\npart 0 5 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\npart 0 5 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\npart 0 5 0\npart 5 6 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength 10\nidentity -\nversion -\ntoken -\npart 0 - 0\n")]
-    [InlineData("naqel-checkpoint 2\nlength -\nidentity -\nversion -\ntoken -\npart 0 - 0\npart 0 5 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 4 0\npart 5 5 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 6 0\npart 5 5 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 5 5 0\npart 0 5 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 5 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 5 0\npart 5 6 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 - 0\n")]
+    [InlineData("naqel-checkpoint 3\nlength -\nidentity -\nversion -\ntoken -\npart 0 - 0\npart 0 5 0\n")]
+    // Another number of hashes, one that's too short, no range, one past the end, and parts after them
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10 0\nhashes 1\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10 0\nhashes 1\nhash 0 10 AAAA\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10 0\nhashes 1\nhash 0 0 AAAAAAAAAAAAAAAAAAAAAA==\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\npart 0 10 0\nhashes 1\nhash 5 6 AAAAAAAAAAAAAAAAAAAAAA==\n")]
+    [InlineData("naqel-checkpoint 3\nlength 10\nidentity -\nversion -\ntoken -\nhashes 0\npart 0 10 0\n")]
     public void Rejects_text_that_isnt_a_checkpoint(string text)
     {
         Assert.Throws<FormatException>(() => TransferCheckpoint.Deserialize(text));

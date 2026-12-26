@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Naqel.Core.Tests.Fakes;
 using Naqel.Files;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
@@ -382,6 +383,60 @@ public sealed class NaqelEngineTests : IAsyncDisposable
 
         Assert.Equal(["backup/a.txt", "backup/sub/b.txt"], FilesIn(root));
         Assert.Same(_locations, manager.Locations);
+    }
+
+    [Fact]
+    public async Task What_a_job_saves_is_read_back_and_compared_when_the_user_wants_that()
+    {
+        var root = Path.Combine(_temp, "cloud");
+        var film = Content(40_000, 1);
+        ReadBackTarget? target = null;
+        var goOn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The storage changed a byte of what was written, which the first read finds
+        _locations.Add("cloud", new CloudStorage(new FileStorage(root))
+        {
+            Wrap = written => target = new ReadBackTarget(written, read =>
+            {
+                if (read > 0)
+                {
+                    return null;
+                }
+                var partial = Assert.Single(Directory.GetFiles(root));
+                var content = File.ReadAllBytes(partial);
+                content[12_345] = (byte)~film[12_345];
+                using (var file = new FileStream(partial, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    file.Write(content);
+                }
+                return stream => new GatedStream(stream, 5_000, goOn.Task);
+            })
+        });
+        var source = Path.Combine(_temp, "film.mkv");
+        File.WriteAllBytes(source, film);
+        var manager = await StartAsync();
+        manager.CheckSavedFiles = true;
+
+        var job = await manager.AddAsync(new Uri(source), StorageLocations.UriOf("cloud"), cancellationToken: Token);
+        var checking = await EventuallyAsync(manager, job.Id, job => job is { State: JobState.Checking, Progress.Checked: 5_000 }, "it's checked");
+
+        Assert.Equal((40_000, 40_000, 0), (checking.Progress.Transferred, checking.Progress.Total, checking.Progress.Rate));
+        Assert.Empty(Assert.Single(checking.Progress.Files).Parts);
+        // Stopped meanwhile, it's checked anew once it goes on
+        await manager.PauseAsync(job.Id, Token);
+        var paused = await EventuallyAsync(manager, job.Id, job => job is { State: JobState.Paused, Progress.Checked: null }, "it's paused");
+        Assert.Equal(40_000, paused.Progress.Transferred);
+        goOn.SetResult();
+        await manager.ResumeAsync(job.Id, Token);
+        var done = await StateAsync(manager, job.Id, JobState.Completed);
+        Assert.Null(done.Progress.Checked);
+        Assert.Equal(film, File.ReadAllBytes(Path.Combine(root, "film.mkv")));
+        Assert.Equal(2, target!.Reads);
+
+        // One that starts once it's turned off isn't
+        manager.CheckSavedFiles = false;
+        var second = await manager.AddAsync(new Uri(source), StorageLocations.UriOf("cloud"), cancellationToken: Token);
+        await StateAsync(manager, second.Id, JobState.Completed);
+        Assert.Equal(0, target.Reads);
     }
 
     [Fact]

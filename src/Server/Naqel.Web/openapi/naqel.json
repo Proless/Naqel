@@ -3072,6 +3072,14 @@
             "description": "The bytes of all files, or `null` while any length is unknown.",
             "format": "int64"
           },
+          "checked": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "While the job is JobState.Checking, the bytes that were checked so far, across all files, for an engine\nthat says; otherwise `null`.",
+            "format": "int64"
+          },
           "rate": {
             "type": "number",
             "description": "The current rate in bytes per second.",
@@ -3486,6 +3494,10 @@
           "startFollowUps": {
             "type": "boolean",
             "description": "Whether a job's finished files that another resolver takes continue as its jobs, into the same\ndestination, such as a torrent file downloaded over HTTP as a torrent."
+          },
+          "checkSavedFiles": {
+            "type": "boolean",
+            "description": "Whether each file is read back once it's saved and compared with what was transferred, before it gets its name; what\ndiffers is transferred again. A transfer takes longer for it, by about the time writing took. Files a job put in its\ndestination without copying them, and those of a torrent, whose pieces are checked anyway, aren't read back. It\ntakes effect for files whose transfer starts after."
           },
           "pluginSources": {
             "type": "array",

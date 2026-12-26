@@ -9,6 +9,9 @@ namespace Naqel.Manager.Tests.Fakes;
 /// </summary>
 public sealed class CloudStorage(FileStorage folder) : IStorage, IStorageDelete, IStorageFolders
 {
+    /// <summary>Replaces the target a file is written to, to see or change what happens with it.</summary>
+    public Func<ITransferTarget, ITransferTarget> Wrap { get; init; } = target => target;
+
     public StorageCapabilities Capabilities => folder.Capabilities;
 
     public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken) => folder.GetAsync(path, cancellationToken);
@@ -18,7 +21,7 @@ public sealed class CloudStorage(FileStorage folder) : IStorage, IStorageDelete,
 
     public ITransferSource OpenRead(StorageItem file) => folder.OpenRead(file);
 
-    public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info) => folder.OpenWrite(path, mode, info);
+    public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info) => Wrap(folder.OpenWrite(path, mode, info));
 
     public Task DeleteAsync(StorageItem item, CancellationToken cancellationToken) => folder.DeleteAsync(item, cancellationToken);
 

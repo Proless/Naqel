@@ -11,6 +11,7 @@ const settings: NaqelSettings = {
   writeMode: 'KeepBoth',
   resolverOrder: [],
   startFollowUps: true,
+  checkSavedFiles: false,
   pluginSources: [
     { name: 'feed', address: '/app/feed', enabled: true, builtIn: false },
     { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false, builtIn: false },
@@ -38,7 +39,7 @@ describe("Naqel's settings", () => {
   })
 
   it('send the fields with the rest kept as it was', () => {
-    const fields = { maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, startFollowUps: false }
+    const fields = { maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 8, speedLimit: 500, defaultDestination: 'location://films/', writeMode: 'Fail' as const, startFollowUps: false, checkSavedFiles: true }
     expect(withTransfers(settings, fields)).toEqual({
       ...settings,
       maxActiveJobs: 5,
@@ -48,6 +49,7 @@ describe("Naqel's settings", () => {
       defaultDestination: 'location://films/',
       writeMode: 'Fail',
       startFollowUps: false,
+      checkSavedFiles: true,
     })
     expect(withTransfers(settings, { ...fields, speedLimit: null }).maxBytesPerSecond).toBe(0)
     expect(withTransfers(settings, { ...fields, maxActiveJobsPerHost: null }).maxActiveJobsPerHost).toBe(0)

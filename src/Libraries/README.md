@@ -10,6 +10,7 @@ The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a download 
 - traces and metrics through .NET's `ActivitySource` and `Meter` (named `"Naqel"`), ready for OpenTelemetry or `dotnet-counters`
 - checkpoints that continue an unfinished transfer later, even after a restart
 - checksums (SHA-2, SHA-1, MD5, or the server's `Repr-Digest`) verified before the result becomes visible
+- reading back what was written and comparing it with what was transferred, if you want that (`WithReadBack()`), and transferring again what differs
 - noticing when the content changes during a transfer, and starting over
 
 | Package | Contents |

@@ -6,7 +6,7 @@ import { joinParts } from '../i18n'
 import { translatePluginMessage } from '../i18n/plugins'
 import { canPause, canResume } from '../lib/actions'
 import { factsLine } from '../lib/facts'
-import { bytes, isDone, isRunning, jobName, percent, rate, relativeTime, remaining, statusText, isHeld, waitsUntil } from '../lib/format'
+import { bytes, isDone, isRunning, jobName, percent, progressOf, rate, relativeTime, remaining, statusText, isHeld, waitsUntil } from '../lib/format'
 import { groupOf } from '../lib/groups'
 import { placeText, siteOf, typeLooks, typeOf } from '../lib/jobs'
 import { segmentsOf } from '../lib/parts'
@@ -48,9 +48,10 @@ export function useTransfer(source: () => JobInfo) {
   const facts = computed(() => factsLine(job.value.progress.facts, pluginId.value))
 
   const done = computed(() => isDone(job.value.state))
-  const share = computed(() => (done.value ? 100 : percent(job.value.progress.transferred, job.value.progress.total)))
+  const share = computed(() => (done.value ? 100 : percent(progressOf(job.value), job.value.progress.total)))
   const size = computed(() => {
-    const { transferred, total } = job.value.progress
+    const { total } = job.value.progress
+    const transferred = progressOf(job.value)
     if (total === null) return bytes(transferred)
     return done.value || transferred === 0 ? bytes(total) : t('transfers.row.sizeOf', { transferred: bytes(transferred), total: bytes(total) })
   })

@@ -174,8 +174,8 @@ public interface IDurableSession
 
 public interface IVerifiableSession
 {
-    /// Hashes the first length bytes written so far, to verify a checksum before completing.
-    Task<byte[]> ComputeHashAsync(HashAlgorithmName algorithm, long length, CancellationToken cancellationToken);
+    /// Reads back a range of what was written so far, before completing: to verify a checksum, and to compare it (6.5.1).
+    Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken);
 }
 
 public sealed record TargetCapabilities
@@ -216,7 +216,7 @@ When a target isn't `RepeatableWrites`, the engine only writes a part again if t
 
 - Sources and targets are lightweight descriptions, with no state from a run: what a run produced, such as where the file ended up, comes back in the `TransferResult` (`Location`), so one `FileTarget` can serve many transfers. Stream endpoints are the exception by nature: they wrap one stream the caller owns, so each belongs to one transfer. Expensive resources (an `HttpClient`, an SFTP connection pool) belong to a protocol object the caller creates and disposes, such as `HttpTransport`. Shortcuts like `HttpSource.Get(uri)` use a shared `HttpClient`, so there is nothing to dispose.
 - The engine disposes what it opens: every `SourceRead`, and every `ITargetSession` with `DisposeAsync`, since releasing a remote target can involve I/O. Disposing waits at most the response timeout.
-- A target that says it's `Verifiable` must return sessions that implement `IVerifiableSession`; otherwise the transfer fails as `Unsupported` as soon as the session opens, instead of skipping the checksum.
+- A target that says it's `Verifiable` must return sessions that implement `IVerifiableSession`; otherwise the transfer fails as `Unsupported` as soon as the session opens, instead of skipping what was to be checked.
 - Disposing a session without calling `CompleteAsync` or `AbortAsync` leaves the partial data in place, so the transfer can be resumed.
 
 ### 4.5 Resolving references
@@ -325,7 +325,7 @@ A file has its name only once it's whole, and no two transfers mix their content
    3. `session.WritePartAsync(range, meteredStream)`.
    4. On success, mark the part finished, which the next checkpoint reflects.
    5. On a transient failure, wait according to the retry policy and try again. When the target has `ResumableParts` and the source `SupportsRanges`, continue after the bytes the target already consumed, or, from an `IDurableSession`, has on its disk; otherwise redo the whole part.
-4. **Verify.** When the length is known, the bytes transferred must equal it, or the transfer fails with `Integrity`. When there is a checksum to check, it's checked now, before the target makes the result visible (see [6.5](#65-checksums)).
+4. **Verify.** When the length is known, the bytes transferred must equal it, or the transfer fails with `Integrity`. When what was written is to be read back, that's done now, and when there is a checksum to check, it's checked now, before the target makes the result visible (see [6.5](#65-checksums)).
 5. **Commit.** `session.CompleteAsync`, then return a `TransferResult`.
 
 Inside the engine, three types share this work: `TransferRun` runs steps 1, 2, 4 and 5, restarts when the content changed, owns the target session and records the outcome; `PartRunner` runs step 3 and gives the rest of the run the same retries and timeouts; `RunState` holds what the run knows (the content, the parts, the counters progress and the result read), builds checkpoints and decides whether one can be continued.
@@ -389,9 +389,10 @@ A download manager lets people change the speed limit or the number of connectio
 ```csharp
 public sealed class TransferProgress
 {
-    public TransferState State { get; }          // Preparing, Transferring, Retrying, Completing, Completed, Failed, Canceled
+    public TransferState State { get; }          // Preparing, Transferring, Retrying, Verifying, Completing, Completed, Failed, Canceled
     public long Transferred { get; }
     public long? Total { get; }
+    public long Verified { get; }                // bytes read back from the target and checked, while Verifying
     public double? Fraction { get; }             // 0..1, null when the total is unknown
     public double CurrentRate { get; }           // bytes per second over the last few seconds
     public double AverageRate { get; }
@@ -452,6 +453,7 @@ public sealed class TransferBuilder
     public TransferBuilder WithMaxBytesPerSecond(long bytesPerSecond);
     public TransferBuilder WithRetry(RetryPolicy policy);
     public TransferBuilder WithExpectedChecksum(Checksum checksum);
+    public TransferBuilder WithReadBack(bool readBack = true);
     public TransferBuilder WithCheckpointStore(ICheckpointStore store);
     public TransferBuilder ResumeFrom(TransferCheckpoint checkpoint);
 
@@ -495,6 +497,7 @@ public sealed record TransferOptions               // derive variants with `with
     public bool DiscardPartialOnFailure { get; init; }
     public bool AdaptiveSplitting { get; init; } = true;     // split running parts for connections that free up (5.2.1)
     public Checksum? ExpectedChecksum { get; init; }
+    public bool ReadBack { get; init; }                      // read back what was written and compare it (6.5.1)
 }
 
 public sealed record RetryPolicy
@@ -585,7 +588,7 @@ var checkpoint = TransferCheckpoint.Deserialize(File.ReadAllText("file.zip.naqel
 await Transfer.From(source).To(target).ResumeFrom(checkpoint).RunAsync();
 ```
 
-`TransferCheckpoint` holds a format version, a fingerprint of the source's identity, the source version and length, the finished parts and the offset reached in unfinished ones, and the target's resume token. Resuming checks that the source is still the same content in the same version, or starts over. `Serialize` writes a small versioned text format with no JSON dependency; a reader only accepts its own format version, so a checkpoint from an older format starts the transfer over.
+`TransferCheckpoint` holds a format version, a fingerprint of the source's identity, the source version and length, the finished parts and the offset reached in unfinished ones, the target's resume token, and, for a transfer that's read back, the hashes of what passed ([6.5.1](#651-reading-back)). Resuming checks that the source is still the same content in the same version, or starts over. `Serialize` writes a small versioned text format with no JSON dependency; a reader only accepts its own format version, so a checkpoint from an older format starts the transfer over.
 
 How checkpoints behave:
 
@@ -686,10 +689,21 @@ The pieces it uses:
 A transfer can be verified against a `Checksum` (MD5, SHA-1 or SHA-2): the caller's (`TransferOptions.ExpectedChecksum`, `WithExpectedChecksum(Checksum.Sha256("…"))`), or else the source's (`SourceInfo.Checksum`; `HttpSource` reads `Repr-Digest` from RFC 9530 and the older `Digest`, preferring SHA-512 over SHA-256).
 
 - **One connection from the first byte** is hashed as the bytes pass, at no extra cost. A part that continues after a source failure keeps its hash, because it continues right after the hashed bytes; a part that starts over starts its hash over.
-- **Parallel parts and resumed transfers** can't be hashed while streaming, because a hash can't be combined from pieces. A target with `TargetCapabilities.Verifiable` reads its data back instead, through `IVerifiableSession.ComputeHashAsync`; `FileTarget` and readable seekable `StreamTarget`s do.
+- **Parallel parts and resumed transfers** can't be hashed while streaming, because a hash can't be combined from pieces. A target with `TargetCapabilities.Verifiable` reads its data back instead, through `IVerifiableSession.OpenReadAsync`; `FileTarget`, readable seekable `StreamTarget`s and the targets of every storage do.
 - **A required checksum and a target that can't read back** make the engine use one connection and start over instead of resuming, so it can always hash while streaming. The transfer never fails just because the checksum can't be checked.
 - **A checksum only the source reported** is checked when that's free, and skipped when it would need a read-back nobody asked for.
 - **A mismatch** fails with a non-transient `Integrity` error, and the engine aborts the session, so wrong data never gets the real name and no checkpoint points to it. `TransferResult.VerifiedChecksum` tells which checksum a successful transfer was checked against.
+
+#### 6.5.1 Reading back
+
+A checksum says that what arrived is what the source has. It doesn't say that the target still has it: a disk, a cable or a server can change or lose what it said it had written, and few sources have a checksum at all. With `TransferOptions.ReadBack` the engine reads everything back once it's written, before the target completes, and compares it with what passed. It's off by default, as it takes about as long as writing did.
+
+- **The content is hashed in blocks as it passes:** 8 MB each, larger where that made more than 4,096 of them, a SHA-256 cut to 16 bytes, which finds mistakes, not an attacker. A block can be hashed on its own, so it works with parallel parts, and a part that goes on after a failure ends a block there and begins another.
+- **Checkpoints keep the hashes** (`TransferCheckpoint.Hashes`), less than 100 KB, so a transfer that was interrupted compares what it wrote before too. It goes on from as far as there are hashes, and one that began without them goes on without being read back, which `TransferResult.ReadBack` says.
+- **It's read with as many connections as the transfer may use,** where the target takes parallel parts, with the transfer's retries, going on where a read broke off. Progress says `Verifying`, and how much was read (`Verified`). The speed limit doesn't hold for it.
+- **What differs is transferred again,** only those blocks where the target takes any range, such as a folder, SFTP and SMB, or else all of it, and is compared once more. What differs still fails the transfer as `Integrity`, and the engine discards it, so it never gets its name.
+- **What it's read from is what counts.** On Linux, a file in a folder is dropped from the system's memory first, once it's flushed, so the disk answers, or the server of a mounted share. Windows has no such way, so there the system may answer from memory, and what the disk made of it shows only later. A server may do the same with its own memory, which nobody can ask it not to.
+- **Where it isn't done:** for a target that can't be read back, such as an upload link, and for an `IAcknowledgingSession`, whose server can't take again what it acknowledged.
 
 ### 6.6 Diagnostics
 
@@ -777,7 +791,8 @@ Besides the contracts above, these behaviors each have a test:
 15. Any number of transfers that write one file at once each end whole: every file with a final name is exactly one of the sources, on a folder, WebDAV, SFTP and SMB, with every write mode.
 16. Of many files that take one name at the same moment, transferred or moved, one gets it, and none is replaced that wasn't to be, also on a server that looks and renames in two steps.
 17. A file whose rename's answer was lost is there once, and a file shorter than what was written never gets its name.
-18. Checkpoints and retries count only what was flushed, where a target can flush; what a failed flush was for is written again.
+18. What a target changed or lost after it was written is found by reading back, also when that was before an interruption, and transferred again, or the transfer fails and nothing gets a name; on every storage, in a generated mix of failures.
+19. Checkpoints and retries count only what was flushed, where a target can flush; what a failed flush was for is written again.
 
 Property-based tests (with CsCheck) check the engine's guarantees on generated cases rather than examples: transfers with random content, connections, capabilities, retry budgets and faults on any attempt either commit exactly the content or fail only because of an injected fault and commit nothing; a target that isn't `RepeatableWrites` never gets a part twice; checkpoints count only kept bytes and continue to exactly the content; transfers canceled at random moments end promptly and dispose every stream and session; and many transfers into the same few files, on each storage, started, stopped and continued at random, and with the power cut in between on one that forgets what wasn't flushed, leave only whole files. Bugs planted in the engine make these properties fail, which shows they test something. Damaged checkpoint text, file names from servers and the part planner are fuzzed the same way. `tests/Libraries/Naqel.Soak` runs the library against real servers on .NET 10 and .NET Framework 4.8, which catches what no fake server shows, such as .NET Framework limiting a client to two connections per server (see [7.2](#72-target-frameworks)).
 
