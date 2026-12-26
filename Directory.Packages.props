@@ -31,6 +31,11 @@
 		<PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 	</ItemGroup>
 
+	<!-- SMB, in Naqel.Smb: SMBLibrary (LGPL-3.0-or-later), a DLL of its own that can be replaced; Naqel.Plugin.Smb carries its licence -->
+	<ItemGroup Label="Libraries">
+		<PackageVersion Include="SMBLibrary" Version="1.5.8.1" />
+	</ItemGroup>
+
 	<!-- The plugins that come with Naqel: BitTorrent's MonoTorrent (3.0.2 is the last stable release) and Video's SharpCompress (MIT) -->
 	<ItemGroup Label="Plugins">
 		<PackageVersion Include="MonoTorrent" Version="3.0.2" />

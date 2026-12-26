@@ -33,6 +33,7 @@ COPY src/Libraries/Naqel.Core/*.csproj src/Libraries/Naqel.Core/
 COPY src/Libraries/Naqel.Http/*.csproj src/Libraries/Naqel.Http/
 COPY src/Libraries/Naqel.WebDav/*.csproj src/Libraries/Naqel.WebDav/
 COPY src/Libraries/Naqel.Sftp/*.csproj src/Libraries/Naqel.Sftp/
+COPY src/Libraries/Naqel.Smb/*.csproj src/Libraries/Naqel.Smb/
 COPY src/App/Naqel.Manager/*.csproj src/App/Naqel.Manager/
 COPY src/App/Naqel.Contracts/*.csproj src/App/Naqel.Contracts/
 COPY src/App/Naqel.Data/*.csproj src/App/Naqel.Data/
@@ -42,6 +43,7 @@ COPY src/Plugins/Naqel.Plugin.Http/*.csproj src/Plugins/Naqel.Plugin.Http/
 COPY src/Plugins/Naqel.Plugin.BitTorrent/*.csproj src/Plugins/Naqel.Plugin.BitTorrent/
 COPY src/Plugins/Naqel.Plugin.WebDav/*.csproj src/Plugins/Naqel.Plugin.WebDav/
 COPY src/Plugins/Naqel.Plugin.Sftp/*.csproj src/Plugins/Naqel.Plugin.Sftp/
+COPY src/Plugins/Naqel.Plugin.Smb/*.csproj src/Plugins/Naqel.Plugin.Smb/
 COPY src/Plugins/Naqel.Plugin.Ntfy/*.csproj src/Plugins/Naqel.Plugin.Ntfy/
 COPY src/Plugins/Naqel.Plugin.Gotify/*.csproj src/Plugins/Naqel.Plugin.Gotify/
 COPY src/Plugins/Naqel.Plugin.Webhook/*.csproj src/Plugins/Naqel.Plugin.Webhook/

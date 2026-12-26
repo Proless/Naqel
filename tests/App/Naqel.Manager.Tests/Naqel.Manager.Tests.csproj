@@ -28,6 +28,7 @@
 		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.Http\Naqel.Plugin.Http.csproj" ReferenceOutputAssembly="false" Private="false" />
 		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.WebDav\Naqel.Plugin.WebDav.csproj" ReferenceOutputAssembly="false" Private="false" />
 		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.Sftp\Naqel.Plugin.Sftp.csproj" ReferenceOutputAssembly="false" Private="false" />
+		<ProjectReference Include="..\..\..\src\Plugins\Naqel.Plugin.Smb\Naqel.Plugin.Smb.csproj" ReferenceOutputAssembly="false" Private="false" />
 	</ItemGroup>
 
 	<Target Name="CopyTestPlugin" AfterTargets="Build">
@@ -44,6 +45,10 @@
 			<SftpPluginFiles Include="..\..\..\src\Plugins\Naqel.Plugin.Sftp\bin\$(Configuration)\net10.0\**\*.*" />
 		</ItemGroup>
 		<Copy SourceFiles="@(SftpPluginFiles)" DestinationFolder="$(OutDir)sftp-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
+		<ItemGroup>
+			<SmbPluginFiles Include="..\..\..\src\Plugins\Naqel.Plugin.Smb\bin\$(Configuration)\net10.0\**\*.*" />
+		</ItemGroup>
+		<Copy SourceFiles="@(SmbPluginFiles)" DestinationFolder="$(OutDir)smb-plugin\%(RecursiveDir)" SkipUnchangedFiles="true" />
 	</Target>
 
 </Project>

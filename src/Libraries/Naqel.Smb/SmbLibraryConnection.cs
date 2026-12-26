@@ -1,0 +1,451 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+using SMBLibrary;
+using SMBLibrary.Client;
+using FileAttributes = SMBLibrary.FileAttributes;
+
+namespace Naqel.Smb;
+
+/// <summary>
+/// A connection to a share through SMBLibrary, its errors told as <see cref="TransferException"/>s.
+/// </summary>
+/// <remarks>
+/// SMBLibrary's client blocks while the server answers, and mixes up requests made at once, which writes wrong content.
+/// So each connection has a thread of its own that makes its requests one after another, and keeps none of the thread
+/// pool's waiting. A request cancelled has a moment to end; otherwise the connection is given up, as its answer could
+/// still come.
+/// </remarks>
+internal sealed class SmbLibraryConnection : ISmbConnection
+{
+    // Requests end within milliseconds, so waiting for one that's cancelled nearly always saves the connection
+    private static readonly TimeSpan Grace = TimeSpan.FromSeconds(2);
+
+    private const ShareAccess Shared = ShareAccess.Read | ShareAccess.Write | ShareAccess.Delete;
+    private const AccessMask ReadAttributes = (AccessMask)FileAccessMask.FILE_READ_ATTRIBUTES;
+
+    private readonly BlockingCollection<Action> _requests = new();
+    private readonly Client _client;
+    private SMB2FileStore? _share;
+    private volatile bool _broken;
+
+    private SmbLibraryConnection(TimeSpan timeout)
+    {
+        _client = new Client((int)Math.Min(timeout.TotalMilliseconds, int.MaxValue));
+        new Thread(MakeRequests) { IsBackground = true, Name = "Naqel SMB" }.Start();
+    }
+
+    public bool IsConnected => !_broken && _client.IsConnected;
+
+    /// <summary>
+    /// Connects to the server <paramref name="options"/> name, signs in and opens the share.
+    /// </summary>
+    public static async Task<ISmbConnection> ConnectAsync(SmbOptions options, CancellationToken cancellationToken)
+    {
+        var address = await ReachAsync(options, cancellationToken).ConfigureAwait(false);
+        var connection = new SmbLibraryConnection(options.Timeout);
+        try
+        {
+            await connection.RunAsync($"{options.Host}:{options.Port}", () =>
+            {
+                connection.SignIn(options, address);
+                return true;
+            }, cancellationToken).ConfigureAwait(false);
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    // SMBLibrary connects for as long as the system tries, which is minutes, and doesn't say why it couldn't. So whether
+    // the server is there is found out first, in the time given
+    private static async Task<IPAddress> ReachAsync(SmbOptions options, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var where = $"{options.Host}:{options.Port}";
+        TcpClient? probe = null;
+        var reaching = ConnectProbeAsync();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        try
+        {
+            if (await Task.WhenAny(reaching, Task.Delay(options.Timeout, stop.Token)).ConfigureAwait(false) != reaching)
+            {
+                _ = reaching.ContinueWith(late => _ = late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                cancellationToken.ThrowIfCancellationRequested();
+                throw SmbErrors.Of(NTStatus.STATUS_IO_TIMEOUT, where);
+            }
+            return await reaching.ConfigureAwait(false);
+        }
+        catch (SocketException ex)
+        {
+            throw new TransferException($"Couldn't connect to {where}: {ex.Message}", TransferErrorKind.Network, isTransient: true, innerException: ex);
+        }
+        finally
+        {
+            stop.Cancel();
+            probe?.Dispose();
+        }
+
+        async Task<IPAddress> ConnectProbeAsync()
+        {
+#if NET
+            var addresses = await Dns.GetHostAddressesAsync(options.Host, cancellationToken).ConfigureAwait(false);
+#else
+            var addresses = await Dns.GetHostAddressesAsync(options.Host).ConfigureAwait(false);
+#endif
+            // The one SMBLibrary takes for a name
+            var address = addresses.FirstOrDefault(each => each.AddressFamily == AddressFamily.InterNetwork) ?? addresses.FirstOrDefault()
+                ?? throw new SocketException((int)SocketError.HostNotFound);
+            probe = new TcpClient(address.AddressFamily);
+#if NET
+            await probe.ConnectAsync(address, options.Port, cancellationToken).ConfigureAwait(false);
+#else
+            await probe.ConnectAsync(address, options.Port).ConfigureAwait(false);
+#endif
+            return address;
+        }
+    }
+
+    private void SignIn(SmbOptions options, IPAddress address)
+    {
+        var clock = Stopwatch.StartNew();
+        if (!_client.Connect(options, address))
+        {
+            // It doesn't say why. A server that's starting may hang up as well as one that speaks only SMB 1, so trying again can help
+            throw clock.Elapsed >= options.Timeout
+                ? SmbErrors.Of(NTStatus.STATUS_IO_TIMEOUT, $"{options.Host}:{options.Port}")
+                : new TransferException($"{options.Host}:{options.Port} didn't agree to speak SMB 2 or 3", TransferErrorKind.Protocol, isTransient: true);
+        }
+        Check(_client.Login(options.Domain.Trim(), options.User, options.Password), options.Host);
+        var share = _client.TreeConnect(options.Share, out var status);
+        if (status == NTStatus.STATUS_BAD_NETWORK_NAME)
+        {
+            throw new TransferException($"There's no share '{options.Share}' on {options.Host}", TransferErrorKind.NotFound);
+        }
+        Check(status, $"//{options.Host}/{options.Share}");
+        _share = (SMB2FileStore)share;
+    }
+
+    public Task<SmbEntry?> GetAsync(string path, CancellationToken cancellationToken) => RunAsync(path, () =>
+    {
+        if (path.Length == 0)
+        {
+            Close(Open("", ReadAttributes, CreateDisposition.FILE_OPEN, CreateOptions.FILE_DIRECTORY_FILE));
+            return (SmbEntry?)new SmbEntry("", true, 0, default);
+        }
+        // Asked of its folder, which knows the name's case, and says everything at once
+        var slash = path.LastIndexOf('/');
+        return TryQuery(slash < 0 ? "" : path.Substring(0, slash), path.Substring(slash + 1), out var found) is var status && status == NTStatus.STATUS_SUCCESS
+            ? found.FirstOrDefault()
+            : SmbErrors.IsNotThere(status) ? null : throw Failure(status, path);
+    }, cancellationToken);
+
+    public Task<IReadOnlyList<SmbEntry>> ListAsync(string path, CancellationToken cancellationToken) => RunAsync(path, () =>
+    {
+        Check(TryQuery(path, "*", out var found), path);
+        return (IReadOnlyList<SmbEntry>)found;
+    }, cancellationToken);
+
+    private NTStatus TryQuery(string folder, string pattern, out List<SmbEntry> found)
+    {
+        found = [];
+        var status = TryOpen(folder, (AccessMask)DirectoryAccessMask.FILE_LIST_DIRECTORY | ReadAttributes, CreateDisposition.FILE_OPEN, CreateOptions.FILE_DIRECTORY_FILE, out var handle);
+        if (status != NTStatus.STATUS_SUCCESS)
+        {
+            return status;
+        }
+        try
+        {
+            status = Share.QueryDirectory(out var entries, handle, pattern, FileInformationClass.FileDirectoryInformation);
+            found.AddRange(entries.OfType<FileDirectoryInformation>().Where(entry => entry.FileName is not ("." or "..")).Select(EntryOf));
+            return status == NTStatus.STATUS_NO_MORE_FILES ? NTStatus.STATUS_SUCCESS : status;
+        }
+        finally
+        {
+            Close(handle);
+        }
+    }
+
+    public Task<ISmbFile> OpenAsync(string path, SmbOpenMode mode, CancellationToken cancellationToken) => RunAsync(path, () =>
+    {
+        var access = mode == SmbOpenMode.Read
+            ? (AccessMask)FileAccessMask.FILE_READ_DATA | ReadAttributes
+            : (AccessMask)(FileAccessMask.FILE_WRITE_DATA | FileAccessMask.FILE_WRITE_ATTRIBUTES) | ReadAttributes;
+        var handle = Open(path, access, mode == SmbOpenMode.Create ? CreateDisposition.FILE_OVERWRITE_IF : CreateDisposition.FILE_OPEN, CreateOptions.FILE_NON_DIRECTORY_FILE);
+        if (mode == SmbOpenMode.Create)
+        {
+            // Parts are written far into the file before what's in front of them, which Windows would first fill with
+            // zeros on the disk, for minutes in a big one. Where the server can't, it's only slower
+            Share.DeviceIOControl(handle, (uint)IoControlCode.FSCTL_SET_SPARSE, [], out _, 0);
+        }
+        return (ISmbFile)new OpenFile(this, path, handle);
+    }, cancellationToken, file => file.CloseAsync());
+
+    public Task<(long Available, long Total)?> GetSpaceAsync(string path, CancellationToken cancellationToken) => RunAsync(path, () =>
+    {
+        var handle = Open(path, ReadAttributes, CreateDisposition.FILE_OPEN, CreateOptions.FILE_DIRECTORY_FILE);
+        try
+        {
+            var status = Share.GetFileSystemInformation(out var information, handle, FileSystemInformationClass.FileFsFullSizeInformation);
+            if (SmbErrors.EndsConnection(status))
+            {
+                throw Failure(status, path);
+            }
+            if (status != NTStatus.STATUS_SUCCESS || information is not FileFsFullSizeInformation size)
+            {
+                return null;
+            }
+            var unit = (long)size.SectorsPerAllocationUnit * size.BytesPerSector;
+            return ((long Available, long Total)?)(size.CallerAvailableAllocationUnits * unit, size.TotalAllocationUnits * unit);
+        }
+        finally
+        {
+            Close(handle);
+        }
+    }, cancellationToken);
+
+    public Task CreateFolderAsync(string path, CancellationToken cancellationToken) => RunAsync(path, () =>
+    {
+        Close(Open(path, ReadAttributes, CreateDisposition.FILE_OPEN_IF, CreateOptions.FILE_DIRECTORY_FILE));
+        return true;
+    }, cancellationToken);
+
+    public Task DeleteAsync(string path, SmbEntry entry, CancellationToken cancellationToken) => RunAsync(path, () =>
+    {
+        // The link itself, never what it leads to
+        var options = (entry.IsFolder ? CreateOptions.FILE_DIRECTORY_FILE : CreateOptions.FILE_NON_DIRECTORY_FILE) |
+            (entry.IsLink ? CreateOptions.FILE_OPEN_REPARSE_POINT : 0);
+        Change(path, options, new FileDispositionInformation { DeletePending = true }, path);
+        return true;
+    }, cancellationToken);
+
+    public Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken) => RunAsync(from, () =>
+    {
+        Change(from, 0, new FileRenameInformationType2 { ReplaceIfExists = replace, FileName = ServerPath(to) }, to);
+        return true;
+    }, cancellationToken);
+
+    private void Change(string path, CreateOptions options, FileInformation information, string what)
+    {
+        var handle = Open(path, AccessMask.DELETE | ReadAttributes, CreateDisposition.FILE_OPEN, options);
+        try
+        {
+            Check(Share.SetFileInformation(handle, information), what);
+        }
+        finally
+        {
+            Close(handle);
+        }
+    }
+
+    private object Open(string path, AccessMask access, CreateDisposition disposition, CreateOptions options)
+    {
+        Check(TryOpen(path, access, disposition, options, out var handle), path);
+        return handle;
+    }
+
+    private NTStatus TryOpen(string path, AccessMask access, CreateDisposition disposition, CreateOptions options, out object handle)
+    {
+        var attributes = (options & CreateOptions.FILE_DIRECTORY_FILE) != 0 ? FileAttributes.Directory : FileAttributes.Normal;
+        return Share.CreateFile(out handle, out _, ServerPath(path), access, attributes, Shared, disposition, options, null);
+    }
+
+    // What a request did stands whether or not its handle could be closed; the server closes a broken connection's
+    private void Close(object handle)
+    {
+        if (IsConnected && SmbErrors.EndsConnection(Share.CloseFile(handle)))
+        {
+            _broken = true;
+        }
+    }
+
+    private SMB2FileStore Share => _share ?? throw new InvalidOperationException("The share isn't open");
+
+    private static string ServerPath(string path) => path.Replace('/', '\\');
+
+    private static SmbEntry EntryOf(FileDirectoryInformation entry) => new(
+        entry.FileName,
+        (entry.FileAttributes & FileAttributes.Directory) != 0,
+        entry.EndOfFile,
+        new DateTimeOffset(DateTime.SpecifyKind(entry.LastWriteTime, DateTimeKind.Utc)),
+        (entry.FileAttributes & FileAttributes.ReparsePoint) != 0);
+
+    private void Check(NTStatus status, string what)
+    {
+        if (status != NTStatus.STATUS_SUCCESS)
+        {
+            throw Failure(status, what);
+        }
+    }
+
+    private TransferException Failure(NTStatus status, string what)
+    {
+        _broken |= SmbErrors.EndsConnection(status);
+        return SmbErrors.Of(status, what);
+    }
+
+    // Has the connection's thread make a request, and waits for it; what a request given up made after all is let go
+    private async Task<T> RunAsync<T>(string what, Func<T> request, CancellationToken cancellationToken, Action<T>? letGo = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Post(() =>
+        {
+            try
+            {
+                var result = request();
+                if (!done.TrySetResult(result))
+                {
+                    letGo?.Invoke(result);
+                }
+            }
+            catch (TransferException ex)
+            {
+                done.TrySetException(ex);
+            }
+            catch (Exception ex)
+            {
+                // SMBLibrary throws plain exceptions once its connection is gone
+                _broken = true;
+                done.TrySetException(new TransferException($"The connection to the server failed ({what}): {ex.Message}", TransferErrorKind.Network, isTransient: true, innerException: ex));
+            }
+        });
+
+        if (cancellationToken.CanBeCanceled && !done.Task.IsCompleted)
+        {
+            var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = cancellationToken.Register(() => cancelled.TrySetResult(true));
+            if (await Task.WhenAny(done.Task, cancelled.Task).ConfigureAwait(false) != done.Task &&
+                await Task.WhenAny(done.Task, Task.Delay(Grace, CancellationToken.None)).ConfigureAwait(false) != done.Task &&
+                done.TrySetCanceled(cancellationToken))
+            {
+                Dispose();
+            }
+        }
+        return await done.Task.ConfigureAwait(false);
+    }
+
+    private void Post(Action request)
+    {
+        try
+        {
+            _requests.Add(request);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new TransferException("The connection to the server is closed", TransferErrorKind.Network, isTransient: true, innerException: ex);
+        }
+    }
+
+    private void MakeRequests()
+    {
+        foreach (var request in _requests.GetConsumingEnumerable())
+        {
+            request();
+        }
+        // It may have connected only after it was given up
+        Disconnect();
+    }
+
+    /// <summary>
+    /// Closes the connection at once, also while a request waits for its answer, which then fails. The server ends the
+    /// session and closes its files with it.
+    /// </summary>
+    public void Dispose()
+    {
+        _broken = true;
+        _requests.CompleteAdding();
+        Disconnect();
+    }
+
+    private void Disconnect()
+    {
+        try
+        {
+            _client.Disconnect();
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException or InvalidOperationException)
+        {
+            // It was gone already
+        }
+    }
+
+    /// <summary>
+    /// SMBLibrary's client, which takes another port than 445 only from a class made from it. With SMB 3.1.1, which
+    /// signs every request, also where the server doesn't ask for it.
+    /// </summary>
+    private sealed class Client(int timeout) : SMB2Client(timeout, enableSMB311Support: true, resolveDfsNamespace: false)
+    {
+        // By its name where it can be, as some servers know their shares only by it
+        public bool Connect(SmbOptions options, IPAddress address) => options.Port == DirectTCPPort
+            ? Connect(options.Host, SMBTransportType.DirectTCPTransport)
+            : Connect(address, SMBTransportType.DirectTCPTransport, options.Port);
+    }
+
+    private sealed class OpenFile(SmbLibraryConnection connection, string path, object handle) : ISmbFile
+    {
+        public Task<byte[]> ReadAsync(long offset, int count, CancellationToken cancellationToken) => connection.RunAsync(path, () =>
+        {
+            var status = connection.Share.ReadFile(out var data, handle, offset, (int)Math.Min(count, connection._client.MaxReadSize));
+            if (status == NTStatus.STATUS_END_OF_FILE)
+            {
+                return [];
+            }
+            connection.Check(status, path);
+            return data;
+        }, cancellationToken);
+
+        public Task WriteAsync(long offset, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+        {
+            // Copied before the caller can use its buffer again, which it may while a request given up still runs
+            var bytes = content.ToArray();
+            return connection.RunAsync(path, () =>
+            {
+                var done = 0;
+                while (done < bytes.Length)
+                {
+                    var most = (int)Math.Min(bytes.Length - done, connection._client.MaxWriteSize);
+                    var next = most == bytes.Length ? bytes : bytes.AsSpan(done, most).ToArray();
+                    connection.Check(connection.Share.WriteFile(out var written, handle, offset + done, next), path);
+                    if (written <= 0)
+                    {
+                        throw new TransferException($"The server wrote nothing into '{path}'", TransferErrorKind.Protocol);
+                    }
+                    done += written;
+                }
+                return true;
+            }, cancellationToken);
+        }
+
+        public Task SetLengthAsync(long length, CancellationToken cancellationToken) => connection.RunAsync(path, () =>
+        {
+            connection.Check(connection.Share.SetFileInformation(handle, new FileEndOfFileInformation { EndOfFile = length }), path);
+            return true;
+        }, cancellationToken);
+
+        public async Task CloseAsync()
+        {
+            try
+            {
+                await connection.RunAsync(path, () =>
+                {
+                    connection.Close(handle);
+                    return true;
+                }, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (TransferException)
+            {
+                // The connection is gone, and the file closed with it
+            }
+        }
+    }
+}

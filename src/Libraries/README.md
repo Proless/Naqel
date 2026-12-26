@@ -19,8 +19,9 @@ The .NET libraries behind [Naqel](https://github.com/Proless/Naqel), a download 
 | `Naqel.Http` | HTTP and HTTPS downloads (with ranges and `If-Range`) and uploads (PUT, POST, multipart forms) |
 | `Naqel.WebDav` | A folder on a WebDAV server, such as Nextcloud, ownCloud or a NAS, as a storage (`WebDavStorage`) to list, read, write, delete, move and copy |
 | `Naqel.Sftp` | A folder on an SSH server, such as a NAS, a VPS or any Linux machine, as a storage (`SftpStorage`) to list, read, write, delete and move, signing in with a password or a private key, the server's host key checked, on [SSH.NET](https://github.com/sshnet/SSH.NET) |
+| `Naqel.Smb` | A folder in a share on an SMB server, such as a NAS or a Windows computer, as a storage (`SmbStorage`) to list, read, write, delete and move without mounting it, over SMB 2 and 3, on [SMBLibrary](https://github.com/TalAloni/SMBLibrary), which is LGPL-3.0 |
 
-The packages run on .NET 8 and later, .NET 5 to 7, .NET Core 3.x, Mono, Unity and .NET Framework 4.6.2 and later. The .NET 8 builds of all but `Naqel.Sftp`, which brings SSH.NET, have no dependencies; the netstandard builds bring a few Microsoft packages such as `System.Diagnostics.DiagnosticSource`. The API uses records and `init` setters, so it needs C# 9 or later: in a .NET Framework project, set `<LangVersion>9.0</LangVersion>` or later.
+The packages run on .NET 8 and later, .NET 5 to 7, .NET Core 3.x, Mono, Unity and .NET Framework 4.6.2 and later. The .NET 8 builds of all but `Naqel.Sftp`, which brings SSH.NET, and `Naqel.Smb`, which brings SMBLibrary, have no dependencies; the netstandard builds bring a few Microsoft packages such as `System.Diagnostics.DiagnosticSource`. The API uses records and `init` setters, so it needs C# 9 or later: in a .NET Framework project, set `<LangVersion>9.0</LangVersion>` or later.
 
 The first release is a preview, so install it with `--prerelease`:
 
@@ -28,7 +29,7 @@ The first release is a preview, so install it with `--prerelease`:
 dotnet add package Naqel.Http --prerelease
 ```
 
-`Naqel.WebDav` brings in `Naqel.Http`, which brings in `Naqel.Core`, as `Naqel.Sftp` does, which brings in `Naqel.Abstractions`; install only `Naqel.Core` for file and stream transfers, and only `Naqel.Abstractions` to implement the contracts without the engine. The packages' namespaces start with `Naqel`: `Naqel`, `Naqel.Files`, `Naqel.Streams`, `Naqel.Http`, `Naqel.WebDav` and `Naqel.Sftp`.
+`Naqel.WebDav` brings in `Naqel.Http`, which brings in `Naqel.Core`, as `Naqel.Sftp` and `Naqel.Smb` do, which brings in `Naqel.Abstractions`; install only `Naqel.Core` for file and stream transfers, and only `Naqel.Abstractions` to implement the contracts without the engine. The packages' namespaces start with `Naqel`: `Naqel`, `Naqel.Files`, `Naqel.Streams`, `Naqel.Http`, `Naqel.WebDav`, `Naqel.Sftp` and `Naqel.Smb`.
 
 ## Usage
 

@@ -285,3 +285,50 @@ test('an SFTP location is added with a password, its host key learned, then sign
   await expect(toastDescription(page, `The server's host key is ${servers.sftpHostKey}`)).toBeVisible()
   await request.delete('/api/v1/locations/nas')
 })
+
+test('an SMB location is added with its share and a password, saved to in a folder made for it, and read from, encrypted too', async ({ page, request }) => {
+  await request.delete('/api/v1/locations/share')
+  await page.goto('/locations')
+  await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New location' })
+  await dialog.getByRole('combobox').click()
+  await page.getByRole('option', { name: 'SMB' }).click()
+  await dialog.getByLabel('Name', { exact: true }).fill('share')
+  await dialog.getByLabel('Server', { exact: true }).fill(servers.smb)
+  await dialog.getByLabel('Share', { exact: true }).fill('media')
+  await dialog.getByLabel('Folder', { exact: true }).fill('films/new')
+  await dialog.getByLabel('User name', { exact: true }).fill('me')
+  await dialog.getByLabel('Password', { exact: true }).fill('secret')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-smb-location.png` })
+  await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  const share = page.getByTestId('locations').locator('[data-location="share"]')
+  await expect(share.getByTestId('location-path')).toHaveText('Path: /films/new')
+  await expect(share.getByTestId('location-backend')).toHaveText(`Storage: //${servers.smb}/media (SMB)`)
+  await expect(share.getByTestId('location-space')).toHaveText(/ free of /)
+
+  // A file goes there and comes back the same, over the share that only takes encrypted requests
+  const settings = { host: servers.smb, user: 'me', folder: 'films/new' }
+  const sealed = await request.put('/api/v1/locations/share', { data: { settings: { ...settings, share: 'sealed' } } })
+  expect(sealed.ok()).toBe(true)
+  const copy = async (reference: string, destination: string) => {
+    const added = (await (await request.post('/api/v1/jobs', { data: { reference, destination } })).json()) as { id: string }
+    await expect.poll(async () => ((await (await request.get(`/api/v1/jobs/${added.id}`)).json()) as { state: string }).state, { timeout: 30_000 }).toBe('Completed')
+    await request.delete(`/api/v1/jobs/${added.id}`)
+  }
+  await copy('location://e2e-in/hello.bin', 'location://share/copied/')
+  await copy('location://share/copied/hello.bin', 'location://e2e-out/from-smb/')
+  const items = async (path: string) => (await (await request.get(path)).json()) as { name: string; size: number }[]
+  expect(await items('/api/v1/locations/share/items?path=copied')).toMatchObject([{ name: 'hello.bin', size: 2097152 }])
+  expect(await items('/api/v1/locations/e2e-out/items?path=from-smb')).toMatchObject([{ name: 'hello.bin', size: 2097152 }])
+  expect(await (await request.post('/api/v1/locations/share/test')).json()).toEqual({ written: true })
+
+  // What's wrong is said
+  const refused = await request.post('/api/v1/locations/test', { data: { kind: 'smb', settings: { ...settings, share: 'media', password: 'wrong' } } })
+  expect(await refused.text()).toContain('The server refused the user name or password')
+  const missing = await request.post('/api/v1/locations/test', { data: { kind: 'smb', settings: { ...settings, share: 'nope', password: 'secret' } } })
+  expect(await missing.text()).toContain("There's no share 'nope'")
+  await request.delete('/api/v1/locations/share')
+})
