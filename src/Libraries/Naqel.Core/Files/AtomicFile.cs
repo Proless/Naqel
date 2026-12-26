@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Naqel.Storage;
 
 namespace Naqel.Files;
 
@@ -36,10 +39,25 @@ internal static class AtomicFile
     public static bool IsTaken(string path) => File.Exists(path) || Directory.Exists(path);
 
     /// <summary>
+    /// Moves a file as <see cref="Move"/> does and puts its new name on the disk, one at a time for each name: Windows
+    /// doesn't replace a file that's open, as it is while another that took the name flushes it.
+    /// </summary>
+    public static async Task<Outcome> TakeNameAsync(string from, string to, bool replace, CancellationToken cancellationToken)
+    {
+        using var held = await PathLock.AcquireAsync(Path.GetDirectoryName(to)!, Path.GetFileName(to), cancellationToken).ConfigureAwait(false);
+        var outcome = Move(from, to, replace);
+        if (outcome == Outcome.Moved)
+        {
+            FlushName(to);
+        }
+        return outcome;
+    }
+
+    /// <summary>
     /// Renames the file <paramref name="from"/> to <paramref name="to"/>, in one step for everyone who looks, replacing the
     /// one that's there only when asked to, also one that came just now.
     /// </summary>
-    public static Outcome Move(string from, string to, bool replace)
+    internal static Outcome Move(string from, string to, bool replace)
     {
         if (replace)
         {
@@ -140,7 +158,7 @@ internal static class AtomicFile
     /// Puts the name a file was given on the disk, as far as the system can: without it, a file that was renamed right
     /// before a power cut has its old name after.
     /// </summary>
-    public static void FlushName(string path)
+    private static void FlushName(string path)
     {
         try
         {

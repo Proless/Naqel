@@ -173,7 +173,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
     }
 
     /// <inheritdoc />
-    public Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken)
+    public async Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         var (from, to, moved) = Prepare(item, path);
@@ -185,13 +185,13 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
             }
             else
             {
-                switch (AtomicFile.Move(from, to, replace: false))
+                switch (await AtomicFile.TakeNameAsync(from, to, replace: false, cancellationToken).ConfigureAwait(false))
                 {
                     case AtomicFile.Outcome.NameTaken:
                         throw Taken(path);
                     case AtomicFile.Outcome.OtherFileSystem:
                         // Such as a disk mounted on a folder in this one
-                        Copy(from, to, path);
+                        await CopyFileAsync(from, to, path, cancellationToken).ConfigureAwait(false);
                         File.Delete(from);
                         break;
                 }
@@ -201,7 +201,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         {
             throw error;
         }
-        return Task.FromResult(Find(RelativePath.Split(moved))!);
+        return Find(RelativePath.Split(moved))!;
     }
 
     /// <inheritdoc />
@@ -260,7 +260,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
     }
 
     /// <inheritdoc />
-    public Task<StorageItem> CopyAsync(StorageItem file, string path, CancellationToken cancellationToken)
+    public async Task<StorageItem> CopyAsync(StorageItem file, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (file.IsFolder)
@@ -270,17 +270,17 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         var (from, to, copied) = Prepare(file, path);
         try
         {
-            Copy(from, to, path);
+            await CopyFileAsync(from, to, path, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
         {
             throw error;
         }
-        return Task.FromResult(Find(RelativePath.Split(copied))!);
+        return Find(RelativePath.Split(copied))!;
     }
 
     // Whole before it has its name, as a file written is
-    private static void Copy(string from, string to, string path)
+    private static async Task CopyFileAsync(string from, string to, string path, CancellationToken cancellationToken)
     {
         var partial = Path.Combine(Path.GetDirectoryName(to)!, StorageFileNames.CreatePartial(Path.GetFileName(to)));
         try
@@ -290,7 +290,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
             {
                 file.Flush(flushToDisk: true);
             }
-            if (AtomicFile.Move(partial, to, replace: false) != AtomicFile.Outcome.Moved)
+            if (await AtomicFile.TakeNameAsync(partial, to, replace: false, cancellationToken).ConfigureAwait(false) != AtomicFile.Outcome.Moved)
             {
                 throw Taken(path);
             }
@@ -300,7 +300,6 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
             File.Delete(partial);
             throw;
         }
-        AtomicFile.FlushName(to);
     }
 
     private static TransferException Taken(string path) =>
