@@ -311,6 +311,45 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, jobs.StatusCode);
     }
 
+    [Theory]
+    [InlineData("gzip, deflate, br, zstd", "br", "brotli")]
+    [InlineData("gzip, deflate", "gzip", "zipped")]
+    [InlineData("br;q=0, gzip", "gzip", "zipped")]
+    [InlineData("br;q=0.5, gzip", "gzip", "zipped")]
+    [InlineData("br;q=0", null, "console.log(1)")]
+    [InlineData("zstd", null, "console.log(1)")]
+    [InlineData(null, null, "console.log(1)")]
+    public async Task The_web_uis_files_are_sent_as_the_compressed_copy_the_browser_takes(string? accepted, string? encoding, string sent)
+    {
+        var web = Folder("web");
+        Directory.CreateDirectory(Path.Combine(web, "assets"));
+        var asset = Path.Combine(web, "assets", "index-abc123.js");
+        await File.WriteAllTextAsync(asset, "console.log(1)", Token);
+        await File.WriteAllTextAsync(asset + ".br", "brotli", Token);
+        await File.WriteAllTextAsync(asset + ".gz", "zipped", Token);
+        await File.WriteAllTextAsync(Path.Combine(web, "assets", "plain.js"), "alone", Token);
+        var server = new ServerFactory(Path.Combine(_temp, "data")) { WebRoot = web };
+        _servers.Add(server);
+        var browser = server.CreateClient();
+        if (accepted != null)
+        {
+            browser.DefaultRequestHeaders.Add("Accept-Encoding", accepted);
+        }
+
+        using var response = await browser.GetAsync(new Uri("/assets/index-abc123.js", UriKind.Relative), Token);
+        using var plain = await browser.GetAsync(new Uri("/assets/plain.js", UriKind.Relative), Token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(sent, await response.Content.ReadAsStringAsync(Token));
+        Assert.Equal(encoding is null ? [] : [encoding], response.Content.Headers.ContentEncoding);
+        Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(["Accept-Encoding"], response.Headers.Vary);
+        Assert.Equal("public, max-age=31536000, immutable", response.Headers.CacheControl?.ToString());
+        // A file without copies is sent as it is
+        Assert.Equal("alone", await plain.Content.ReadAsStringAsync(Token));
+        Assert.Empty(plain.Content.Headers.ContentEncoding);
+    }
+
     [Fact]
     public async Task The_openapi_description_names_every_operation()
     {

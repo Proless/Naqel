@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the server's Docker image as a user would, and checks it works: it answers, its password keeps others out, an
 # API key lets an app in, the plugins that come with it are loaded and /downloads is the default location from the
-# first start, a magnet link goes to BitTorrent, yt-dlp takes any link chosen for it, and a job downloads over HTTP into
+# first start, the web UI's files are sent compressed, a magnet link goes to BitTorrent, yt-dlp takes any link chosen for it, and a job downloads over HTTP into
 # the folder mounted there. The download is the server's own OpenAPI description, so nothing outside is needed. Needs
 # docker, curl and python3.
 #
@@ -43,6 +43,16 @@ wait_until_up() {
 
 wait_until_up
 echo "answers: $(curl -s "$base/api/info")"
+
+# What the web UI's page loads, as a browser gets it and as it is
+for asset in $(curl -s "$base/" | grep -oE '/assets/[^"]+\.(js|css)' | sort -u); do
+    headers="$(curl -s -D - -o /dev/null -H 'accept-encoding: gzip, deflate, br' "$base$asset" | tr -d '\r')"
+    grep -qix 'content-encoding: br' <<<"$headers" || fail "$asset isn't sent compressed: $headers"
+    compressed=$((${compressed:-0} + $(curl -s -H 'accept-encoding: br' "$base$asset" | wc -c)))
+    whole=$((${whole:-0} + $(curl -s "$base$asset" | wc -c)))
+done
+[ "${whole:-0}" -gt $((${compressed:-0} * 3)) ] || fail "the web UI's files aren't a third of their size compressed: ${compressed:-0} of ${whole:-0} bytes"
+echo "sends the web UI's files compressed: $compressed of $whole bytes"
 
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/jobs")" = 401 ] || fail "jobs without a password or key weren't refused"
 curl -sf -c "$cookies" -X POST "$base/api/v1/auth/sign-in" -H 'content-type: application/json' -d "{\"password\":\"$password\"}" \

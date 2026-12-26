@@ -351,7 +351,7 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | ID | Requirement | Priority | Status | Verified by |
 |---|---|---|---|---|
 | NFR-PRF-01 | Progress must reach the UIs a few times a second (every 500 ms by default), batched for all jobs that moved. | Must | Done | `NaqelContractTests` |
-| NFR-PRF-02 | The web UI's libraries should stay under 200 KB compressed (about 209 KB with Nuxt UI, plus 42 KB of CSS), in a file browsers keep across versions. | Should | Partial: 9 KB over | the web UI's build |
+| NFR-PRF-02 | The web UI's libraries should stay under 200 KB as sent to the browser, compressed (about 165 KB with Nuxt UI, plus 34 KB of CSS), in a file browsers keep across versions. | Should | Done | `ServerTests`, `smoke-test.sh`; the size by the web UI's build |
 
 ### 5.5 Compatibility
 

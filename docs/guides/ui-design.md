@@ -248,7 +248,7 @@ A menu beside its pages. A page is sheets of settings that belong together; thos
 - Progress comes at most a few times a second, and events that come together are drawn once.
 - Each row draws itself from its own transfer, so one that changes doesn't draw the list.
 - Nothing goes through all transfers for each of them. A list that may have thousands draws only what's in view.
-- The libraries should stay under 200 KB compressed (NFR-PRF-02): look at what `npm run build` says before adding one.
+- The libraries should stay under 200 KB as sent to the browser, with Brotli (NFR-PRF-02): look at the `.br` files in the image's `/app/wwwroot/assets` before adding one, as `npm run build` says the size with gzip, about a quarter more.
 
 ## 8. Writing
 
