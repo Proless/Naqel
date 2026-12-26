@@ -100,7 +100,7 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <param name="setting">The plugin's setting by key, read anew each time, as it may change</param>
     /// <param name="tools">The programs, which the engine disposes of with itself</param>
     /// <param name="runner">What runs them</param>
-    /// <param name="directory">The plugin's folder: it downloads into <c>work</c> there, a folder for each job</param>
+    /// <param name="directory">The plugin's folder, where it keeps the sites' cookies while a yt-dlp needs them</param>
     /// <param name="http">Gets a video's thumbnail</param>
     /// <param name="accounts">The user's accounts, for the sites signed in to (<see cref="SignIns"/>)</param>
     /// <param name="entries">The plugin's lists, for the user's presets (<see cref="Presets"/>)</param>
@@ -126,7 +126,6 @@ public sealed class YtDlpEngine : ITransferEngine
         Tools = tools;
         Sites = new YtDlpSites(runner, Path.GetDirectoryName(tools.YtDlp)!);
         Runner = runner;
-        Directory = Path.Combine(directory, "work");
         SignIns = new SiteSignIns(this, accounts, browsers, localizer, Path.Combine(directory, "sign-ins"), _time);
     }
 
@@ -237,8 +236,6 @@ public sealed class YtDlpEngine : ITransferEngine
     public YtDlpTools Tools { get; }
 
     internal IToolRunner Runner { get; }
-
-    internal string Directory { get; }
 
     internal IEngineHost Host => _host ?? throw new InvalidOperationException("The engine hasn't started");
 
@@ -431,24 +428,6 @@ public sealed class YtDlpEngine : ITransferEngine
         ArgumentException.ThrowIfNullOrEmpty(engineJobId);
         // What it downloaded is in its folder, and what it chose and saved in the engine state
         return Task.FromResult<IEngineJob?>(_jobs.GetOrAdd(engineJobId, _ => new YtDlpJob(this, request)));
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        using var kept = new YtDlpJob(this, request);
-        return await (_jobs.GetValueOrDefault(engineJobId) ?? kept).FilesAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task FilesMovedAsync(JobRequest request, string engineJobId, ItemMove move, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(move);
-        // One that completed before Naqel started isn't here, but what's kept of it is
-        using var kept = new YtDlpJob(this, request);
-        await (_jobs.GetValueOrDefault(engineJobId) ?? kept).MovedAsync(move, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

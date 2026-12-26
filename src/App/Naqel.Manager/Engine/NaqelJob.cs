@@ -13,9 +13,8 @@ namespace Naqel.Manager;
 /// </summary>
 internal sealed class NaqelJob : IEngineJob
 {
-    // Engine state keys: the job's files, the files done so far, and each unfinished file's checkpoint
+    // Engine state keys: the job's files, and each unfinished file's checkpoint
     private const string FilesKey = "files";
-    private const string DoneKey = "done";
     private const string CheckpointKey = "checkpoint:";
 
     // How long removing a job may take to delete what's left of its unfinished files, such as in a location that's offline
@@ -74,7 +73,7 @@ internal sealed class NaqelJob : IEngineJob
         await StopAsync().ConfigureAwait(false);
         if (deleteData)
         {
-            await DeleteDataAsync(finished: true, cancellationToken).ConfigureAwait(false);
+            await DiscardUnfinishedAsync(cancellationToken).ConfigureAwait(false);
         }
         else
         {
@@ -84,7 +83,7 @@ internal sealed class NaqelJob : IEngineJob
             limited.CancelAfter(s_longestDiscard);
             try
             {
-                await DeleteDataAsync(finished: false, limited.Token).ConfigureAwait(false);
+                await DiscardUnfinishedAsync(limited.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -95,116 +94,64 @@ internal sealed class NaqelJob : IEngineJob
         _engine.Forget(this);
     }
 
-    // Each file goes to the target it went to before: an unfinished one's target discards what it kept through its own
-    // abort, and a finished one is deleted from its folder, or where its storage can delete it, if they're to be. The folders
-    // made for them, empty then, go too, but not the one the job saves to.
-    private async Task DeleteDataAsync(bool finished, CancellationToken token)
+    // What was written of the files that aren't saved yet: each one's target, the one it went to before, discards it through
+    // its own abort. The folders made for them, empty then, go too, but not the one the job saves to.
+    private async Task DiscardUnfinishedAsync(CancellationToken token)
     {
-        var done = await LoadDoneAsync(token).ConfigureAwait(false);
-        var (folders, within) = Folders();
+        var located = _engine.Host.TryLocate(_request.Destination, out var storage, out var within);
         var emptied = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var file in await LoadFilesAsync(token).ConfigureAwait(false))
+        foreach (var file in await LoadUnfinishedAsync(token).ConfigureAwait(false))
         {
-            var saved = done.GetValueOrDefault(file.Path);
-            if (saved != null && !finished)
+            if (located)
+            {
+                emptied.Add(SavedFiles.ParentOf(PathIn(within!, file)));
+            }
+            var checkpoints = new EngineStateCheckpointStore(State, Id, CheckpointKey + file.Path);
+            if (await checkpoints.LoadAsync(token).ConfigureAwait(false) is not { ResumeToken: { } resumeToken } checkpoint)
             {
                 continue;
             }
-            emptied.Add(ParentOf(saved?.StoragePath ?? PathIn(within, file)));
             var info = new SourceInfo { Name = file.Name, Length = file.Length };
             var target = await Resolve.TargetAsync(_request.Destination, file.SavedAs ?? file.Path, info, _engine.TargetsFor(_request.Resolver), Context, token).ConfigureAwait(false);
-            if (saved != null)
+            try
             {
-                // Where the storage says it wrote the file; one that doesn't say wrote the path asked for, unless it kept
-                // both, when that path names someone else's file
-                if (target is StorageTarget { Storage: IStorageDelete deleter } kept &&
-                    (saved.StoragePath ?? (kept.Mode == WriteMode.KeepBoth ? null : kept.Path)) is { } path &&
-                    await kept.Storage.GetAsync(path, token).ConfigureAwait(false) is { IsFolder: false } item)
+                var session = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Name = file.Name, Length = checkpoint.Length }, resumeToken), token).ConfigureAwait(false);
+                await using (session.ConfigureAwait(false))
                 {
-                    await deleter.DeleteAsync(item, token).ConfigureAwait(false);
+                    await session.AbortAsync(token).ConfigureAwait(false);
                 }
-                else if (target is FileTarget && saved.Location is { } location)
-                {
-                    await DeleteFileAsync(location, token).ConfigureAwait(false);
-                }
-                continue;
             }
-
-            var checkpoints = new EngineStateCheckpointStore(State, Id, CheckpointKey + file.Path);
-            if (await checkpoints.LoadAsync(token).ConfigureAwait(false) is { ResumeToken: { } resumeToken } checkpoint)
+            catch (TransferException ex) when (ex.Kind == TransferErrorKind.NotFound)
             {
-                try
-                {
-                    var session = await target.OpenAsync(new TargetOpenRequest(new SourceInfo { Name = file.Name, Length = checkpoint.Length }, resumeToken), token).ConfigureAwait(false);
-                    await using (session.ConfigureAwait(false))
-                    {
-                        await session.AbortAsync(token).ConfigureAwait(false);
-                    }
-                }
-                catch (TransferException ex) when (ex.Kind == TransferErrorKind.NotFound)
-                {
-                    // Nothing left to discard
-                }
+                // Nothing left to discard
             }
         }
 
-        foreach (var folder in emptied)
+        foreach (var folder in storage is IStorageFolders ? emptied : [])
         {
             try
             {
-                await (folders?.DeleteEmptyFoldersAsync(folder, within, token) ?? Task.CompletedTask).ConfigureAwait(false);
+                await ((IStorageFolders)storage!).DeleteEmptyFoldersAsync(folder, within!, token).ConfigureAwait(false);
             }
             catch (TransferException ex)
             {
-                // The files are gone, which is what was asked for
+                // What was in it is gone, which is what was asked for
                 Trace.TraceWarning($"The empty folder {folder} of the job {Id} couldn't be deleted: {ex.Message}");
             }
         }
     }
 
-    // A file it wrote into a folder of the computer, where it is by its full path; one that's gone already is deleted too
-    private static async Task DeleteFileAsync(string location, CancellationToken token)
+    /// <summary>Where its files that aren't saved yet go in the location it saves to.</summary>
+    public async Task<IReadOnlyList<string>> UnfinishedFilesAsync(CancellationToken token) =>
+        _engine.Host.TryLocate(_request.Destination, out _, out var folder)
+            ? [.. (await LoadUnfinishedAsync(token).ConfigureAwait(false)).Select(file => PathIn(folder, file))]
+            : [];
+
+    private async Task<IReadOnlyList<KnownFile>> LoadUnfinishedAsync(CancellationToken token)
     {
-        var folder = new FileStorage(Path.GetDirectoryName(location)!);
-        if (await folder.GetAsync(Path.GetFileName(location), token).ConfigureAwait(false) is { IsFolder: false } file)
-        {
-            await folder.DeleteAsync(file, token).ConfigureAwait(false);
-        }
-    }
-
-    // The storage its files' folders are in, where it has any of their own, and the folder there the job saves to
-    private (IStorageFolders? Storage, string Within) Folders() =>
-        _engine.Host.TryLocate(_request.Destination, out var storage, out var folder) ? (storage as IStorageFolders, folder) : (null, "");
-
-    private static string ParentOf(string path) => path.LastIndexOf('/') is >= 0 and var slash ? path[..slash] : "";
-
-    /// <summary>Where its files are in the location it saves to: where the storage said it wrote them, or where they go.</summary>
-    public async Task<IReadOnlyList<string>> FilesAsync(CancellationToken token)
-    {
-        if (!_engine.Host.TryLocate(_request.Destination, out _, out var folder))
-        {
-            return [];
-        }
-        var done = await LoadDoneAsync(token).ConfigureAwait(false);
-        return [.. (await LoadFilesAsync(token).ConfigureAwait(false)).Select(file => done.GetValueOrDefault(file.Path)?.StoragePath ?? PathIn(folder, file))];
-    }
-
-    /// <summary>Finds its files where the user moved them, from now on.</summary>
-    public async Task MovedAsync(ItemMove move, CancellationToken token)
-    {
-        var done = await LoadDoneAsync(token).ConfigureAwait(false);
-        foreach (var (path, file) in done.ToList())
-        {
-            if (file.StoragePath is { } saved && move.Moves(saved))
-            {
-                done[path] = file with { StoragePath = move.Of(saved), Location = move.Shown(file.Location, saved) };
-            }
-        }
-        await State.SetAsync(Id, DoneKey, JsonSerializer.Serialize(done), token).ConfigureAwait(false);
-        lock (_lock)
-        {
-            _request = _request with { Destination = move.Of(_request.Destination) };
-        }
+        var files = await _engine.Host.OpenFilesAsync(_request, token).ConfigureAwait(false);
+        var saved = (await files.GetSavedAsync(token).ConfigureAwait(false)).Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+        return [.. (await LoadFilesAsync(token).ConfigureAwait(false)).Where(file => !saved.Contains(file.Path))];
     }
 
     // Where a file goes in the destination, as the target resolvers have it: into a folder, or as the destination names it
@@ -290,7 +237,8 @@ internal sealed class NaqelJob : IEngineJob
         {
             _used.Clear();
             Report(_snapshot with { State = JobState.Preparing, Error = null });
-            var done = await LoadDoneAsync(token).ConfigureAwait(false);
+            var jobFiles = await _engine.Host.OpenFilesAsync(_request, token).ConfigureAwait(false);
+            var done = (await jobFiles.GetSavedAsync(token).ConfigureAwait(false)).DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
 
             // The whole reference first, so the job knows all its files and their size before moving any
             var items = new List<ResolvedSource>();
@@ -405,8 +353,8 @@ internal sealed class NaqelJob : IEngineJob
                 }
 
                 files[index] = files[index] with { Transferred = result.Transferred, Length = result.Transferred, Done = true, Location = result.Location, Parts = [] };
-                done[item.Path] = new FinishedFile(result.Transferred, result.Location, result.TargetMetadata.GetValueOrDefault(StorageMetadata.Path));
-                await State.SetAsync(Id, DoneKey, JsonSerializer.Serialize(done), token).ConfigureAwait(false);
+                // It's there now, whatever comes, so it's kept as saved
+                await jobFiles.AddAsync(new SavedFile(item.Path, StoragePathOf(target, result), result.Location, result.Transferred), CancellationToken.None).ConfigureAwait(false);
                 Report(Summarize(files, JobState.Transferring, rate: 0));
             }
         }
@@ -420,22 +368,14 @@ internal sealed class NaqelJob : IEngineJob
         }
     }
 
-    private async Task<Dictionary<string, FinishedFile>> LoadDoneAsync(CancellationToken token)
-    {
-        var text = await State.GetAsync(Id, DoneKey, token).ConfigureAwait(false);
-        if (text != null)
-        {
-            try
-            {
-                return JsonSerializer.Deserialize<Dictionary<string, FinishedFile>>(text) ?? [];
-            }
-            catch (JsonException)
-            {
-                // A record that can't be read means moving the files again
-            }
-        }
-        return [];
-    }
+    // Where a file it wrote is in its storage: as that says, or, where it doesn't, as asked for, unless it was to keep both
+    // files, when that may be someone else's; in a folder of the computer by its full path
+    private string? StoragePathOf(ITransferTarget target, TransferResult result) =>
+        result.TargetMetadata.GetValueOrDefault(StorageMetadata.Path) is { } written ? written
+        : target is StorageTarget { Mode: not WriteMode.KeepBoth } kept ? kept.Path
+        : target is FileTarget && result.Location is { } location && _engine.Host.TryLocate(_request.Destination, out var storage, out _) && storage is ILocalStorage folder
+            ? Path.GetRelativePath(folder.LocalPathOf(""), location).Replace(Path.DirectorySeparatorChar, '/')
+        : null;
 
     // A job that stopped moves nothing, over no part
     private static JobSnapshot Stopped(JobSnapshot snapshot) =>
@@ -519,11 +459,6 @@ internal sealed class NaqelJob : IEngineJob
         var segments = _request.Reference.Segments;
         return segments.Length > 0 ? Uri.UnescapeDataString(segments[^1].TrimEnd('/')) : _request.Reference.ToString();
     }
-
-    /// <summary>
-    /// A file of the job that's done: its length, where it ended up, and its path in a storage, as the storage says.
-    /// </summary>
-    private sealed record FinishedFile(long? Length, string? Location, string? StoragePath = null);
 
     /// <summary>
     /// A file of the job, as its reference resolved: where it belongs, its name and its length, and where it went instead

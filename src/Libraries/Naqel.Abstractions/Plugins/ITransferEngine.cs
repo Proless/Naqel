@@ -105,9 +105,10 @@ public interface ITransferEngine : IAsyncDisposable
     Task<IEngineJob?> AttachAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// A job's files in the storage location it saves to, by their paths there: those it saved, and those it saves or goes
-    /// on with, whether or not the engine has the job now. The manager asks before the user moves files there, which it
-    /// refuses while they're a job's that isn't completed. None, unless an engine says otherwise.
+    /// A job's files in the storage location it saves to that Naqel doesn't know as saved (<see cref="IJobFiles"/>), by their
+    /// paths there: those it goes on with, and any it saved without telling, whether or not the engine has the job now. The
+    /// manager asks before the user moves files there, which it refuses while they're a job's that isn't completed. None,
+    /// unless an engine says otherwise.
     /// </summary>
     /// <param name="request">The job, whose destination is in a location</param>
     /// <param name="engineJobId">The engine's own id for the job</param>
@@ -116,9 +117,9 @@ public interface ITransferEngine : IAsyncDisposable
         Task.FromResult<IReadOnlyList<string>>([]);
 
     /// <summary>
-    /// The user moved some of a completed job's files (<see cref="FilesOfAsync"/>), or a folder they're in: from now on the
-    /// engine finds them where they are, such as to delete them with the job or to seed them, also after a restart, and
-    /// takes the job's destination as <see cref="ItemMove.Of(Uri)"/> says.
+    /// The user moved some of a completed job's files, or a folder they're in: from now on the engine finds those it said are
+    /// the job's (<see cref="FilesOfAsync"/>) where they are, such as to seed them, also after a restart, and takes the job's
+    /// destination as <see cref="ItemMove.Of(Uri)"/> says. What Naqel knows as saved, it finds itself.
     /// </summary>
     /// <param name="request">The job as it was before</param>
     /// <param name="engineJobId">The engine's own id for the job</param>
