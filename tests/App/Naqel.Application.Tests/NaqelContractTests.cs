@@ -1213,6 +1213,51 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Empty(await naqel.Locations.ListAsync(Token));
     }
 
+    [Theory]
+    [InlineData("Films on the NAS", "films-on-the-nas")]
+    [InlineData("  Büro & Entwürfe!  ", "buro-entwurfe")]
+    [InlineData("أفلام", "location")]
+    [InlineData("0123456789012345678901234567890123456789012345678901234567 more", "0123456789012345678901234567890123456789012345678901234567")]
+    public async Task A_location_is_called_anything_and_its_name_in_links_is_made_from_that(string title, string name)
+    {
+        var naqel = await StartAsync();
+
+        var added = await TitledAsync(naqel, title);
+
+        Assert.Equal((title.Trim(), name, $"location://{name}/"), (added.Title, added.Name, added.Uri.ToString()));
+        // Another whose name would be the same gets a number, and one called the same is refused
+        Assert.Equal($"{name}-2", (await TitledAsync(naqel, name + "?")).Name);
+        Assert.Equal("locations.exists", await KeyOfAsync(() => TitledAsync(naqel, title.ToUpperInvariant())));
+        Assert.Equal("locations.noTitle", await KeyOfAsync(() => TitledAsync(naqel, "  ")));
+        Assert.Equal("locations.noTitle", await KeyOfAsync(() => TitledAsync(naqel, null)));
+    }
+
+    [Fact]
+    public async Task A_location_called_something_else_keeps_its_name_in_links()
+    {
+        var naqel = await StartAsync();
+        var settings = new Dictionary<string, string> { ["path"] = _temp };
+        // One without a title is called by its name
+        Assert.Equal("media", (await FolderAsync(naqel, "media", _temp)).Title);
+        await FolderAsync(naqel, "other", _temp);
+
+        var changed = await naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Title = " Films ", Settings = settings }, Token);
+        Assert.Equal(("media", "Films"), (changed.Name, changed.Title));
+        // Not given, it stays; its own, in other letters, isn't another's
+        Assert.Equal("Films", (await naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Settings = settings }, Token)).Title);
+        Assert.Equal("FILMS", (await naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Title = "FILMS", Settings = settings }, Token)).Title);
+        Assert.Equal("locations.exists", await KeyOfAsync(() => naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Title = "Other", Settings = settings }, Token)));
+        Assert.Equal("locations.noTitle", await KeyOfAsync(() => naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Title = "", Settings = settings }, Token)));
+        Assert.Equal(["FILMS", "other"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Title).Order());
+
+        // What goes wrong in it is said of what the user calls it
+        var gone = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.TrashAsync("media", "gone.txt", Token));
+        Assert.Equal("FILMS", gone.Arguments["name"]);
+    }
+
+    private Task<LocationInfo> TitledAsync(INaqel naqel, string? title) =>
+        naqel.Locations.AddAsync(new AddLocationRequest(null, NaqelApp.FolderKind) { Title = title, Settings = new Dictionary<string, string> { ["path"] = _temp } }, Token);
+
     [Fact]
     public async Task A_location_is_changed_in_place_its_secrets_kept_unless_given_and_its_jobs_save_where_it_now_says()
     {

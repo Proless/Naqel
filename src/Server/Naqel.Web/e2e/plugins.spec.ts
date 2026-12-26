@@ -28,7 +28,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect(page.getByTestId('plugins').locator('[data-plugin="Naqel.Plugin.WebDav"]').getByRole('link', { name: 'Settings' })).toHaveCount(0)
 
     await row.getByRole('link', { name: 'Settings' }).click()
-    await expect(page).toHaveURL(`/settings/plugins/${http}`)
+    await expect(page).toHaveURL(`/settings/plugins/http`)
     const panel = page.getByTestId('plugin-settings')
     await expect(page.getByRole('heading', { name: 'HTTP', level: 1 })).toBeVisible()
     const field = panel.getByLabel('User-Agent')
@@ -54,7 +54,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
           .filter((setting) => setting.isSet)
           .map((setting) => [setting.definition.key, setting.value]),
       )
-    await page.goto(`/settings/plugins/${bitTorrent}`)
+    await page.goto(`/settings/plugins/bittorrent`)
     const panel = page.getByTestId('plugin-settings')
     await panel.getByRole('region', { name: 'Seeding' }).getByLabel('Seeding ratio').fill('2')
     await panel.getByRole('region', { name: 'Network' }).getByLabel('Local peer discovery').click()
@@ -85,7 +85,7 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await settled(page)
     await page.screenshot({ path: `${screenshots}/plugins-turned-off.png`, fullPage: true })
     // Its page is gone from Settings while it's off
-    await page.goto(`/settings/plugins/${http}`)
+    await page.goto(`/settings/plugins/http`)
     await expect(page).toHaveURL('/settings/plugins')
 
     await use.click()

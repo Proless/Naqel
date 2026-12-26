@@ -35,6 +35,7 @@ internal static partial class ErrorMessages
         ["locations.storageFailed"] = "Couldn't set up the storage: {reason}",
         ["resolvers.tooManyLinks"] = "Maximum of {most} links at once",
         ["locations.notFound"] = "Location {name} doesn't exist",
+        ["locations.noTitle"] = "A location needs a name",
         ["locations.exists"] = "A location named {name} already exists",
         ["locations.unavailable"] = "Location {name} is unavailable: {problem}",
         ["locations.readFailed"] = "Couldn't read the location: {reason}",

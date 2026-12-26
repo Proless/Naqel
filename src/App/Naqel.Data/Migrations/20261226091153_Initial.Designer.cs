@@ -11,7 +11,7 @@ using Naqel.Data;
 namespace Naqel.Data.Migrations
 {
     [DbContext(typeof(NaqelDbContext))]
-    [Migration("20261224193319_Initial")]
+    [Migration("20261226091153_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -128,6 +128,10 @@ namespace Naqel.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
 

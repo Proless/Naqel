@@ -9,11 +9,11 @@ import ItemList from '../components/common/ItemList.vue'
 import ItemRow from '../components/common/ItemRow.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import LocationDialog from '../components/locations/LocationDialog.vue'
-import SpaceTaken from '../components/locations/SpaceTaken.vue'
+import ShareBar from '../components/common/ShareBar.vue'
 import { copyText } from '../lib/clipboard'
 import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
-import { backendText, describeSettings, iconOf, spaceText, type LocationInfo } from '../lib/locations'
+import { backendText, describeSettings, iconOf, spaceTaken, spaceText, type LocationInfo } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
@@ -57,7 +57,7 @@ async function makeDefault(location: LocationInfo): Promise<void> {
   if (!settings.current) return
   try {
     await settings.save({ ...settings.current, defaultDestination: location.uri })
-    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.madeDefault', { name: location.name }) })
+    toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.madeDefault', { name: location.title }) })
   } catch (failure) {
     toast.add({ color: 'error', icon: 'i-lucide-circle-x', title: t('locations.defaultFailed'), description: messageOf(failure) })
   }
@@ -113,10 +113,10 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         v-for="location in locations.all"
         :key="location.name"
         :icon="iconOf(location)"
-        :title="location.name"
+        :title="location.title"
         :muted="!location.available"
         :to="location.available ? router.resolve({ name: 'location-files', params: { name: location.name } }).path : null"
-        :to-label="t('files.openOne', { name: location.name })"
+        :to-label="t('files.openOne', { name: location.title })"
         :data-location="location.name"
       >
         <template #badges>
@@ -140,12 +140,12 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         <template v-if="location.available && spaceText(locations.details[location.name])" #aside>
           <div class="room">
             <span data-testid="location-space">{{ spaceText(locations.details[location.name]) }}</span>
-            <SpaceTaken :space="locations.details[location.name]" />
+            <ShareBar :share="spaceTaken(locations.details[location.name])" />
           </div>
         </template>
         <template #actions>
           <UDropdownMenu :items="menu(location)" :content="{ align: 'end' }">
-            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('locations.more', { name: location.name })" />
+            <AppButton kind="quiet" icon="i-lucide-ellipsis" :aria-label="t('locations.more', { name: location.title })" />
           </UDropdownMenu>
         </template>
       </ItemRow>
@@ -165,7 +165,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
     <LocationDialog v-model:open="editOpen" :location="editing" />
     <ConfirmDialog
       v-model:open="removeOpen"
-      :title="t('locations.removeTitle', { name: removing?.name })"
+      :title="t('locations.removeTitle', { name: removing?.title })"
       :description="t('locations.removeDescription')"
       :action="t('locations.remove')"
       danger

@@ -45,7 +45,7 @@ const NONE = '__none__'
 const NEW = '__new__'
 const destinations = computed(() => [
   { label: t('settings.transfers.noDefault'), value: NONE },
-  ...locations.all.map((location) => ({ label: location.name, value: location.uri, icon: iconOf(location) })),
+  ...locations.all.map((location) => ({ label: location.title, value: location.uri, icon: iconOf(location) })),
   { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const destination = computed({

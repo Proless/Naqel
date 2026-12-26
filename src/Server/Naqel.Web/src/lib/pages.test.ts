@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { pluginMessages } from '../i18n/plugins'
-import { pagePath, pagePrefix, pagesOf, type PluginPage } from './pages'
+import { pagePrefix, pagesOf, type PluginPage } from './pages'
 import type { PluginInfo } from './plugins'
 
 const page = (key: string, more: Partial<PluginPage> = {}): PluginPage => ({ key, title: key, icon: 'Search', description: null, live: false, ...more })
@@ -24,14 +24,13 @@ describe("the plugins' pages", () => {
     ]
 
     expect(pagesOf(plugins, 'en').map((each) => [each.pluginId, each.key, each.title, each.description, each.icon, each.live, each.to])).toEqual([
-      ['Naqel.Plugin.Feeds', 'news', 'news', null, 'i-lucide-file-text', false, '/pages/Naqel.Plugin.Feeds/news'],
-      ['Naqel.Plugin.YtDlp', 'search', 'Videos suchen', 'Auf YouTube', 'i-lucide-search', false, '/pages/Naqel.Plugin.YtDlp/search'],
-      ['Naqel.Plugin.YtDlp', 'feed', 'feed', null, 'i-lucide-rss', true, '/pages/Naqel.Plugin.YtDlp/feed'],
+      ['Naqel.Plugin.Feeds', 'news', 'news', null, 'i-lucide-file-text', false, '/pages/feeds/news'],
+      ['Naqel.Plugin.YtDlp', 'search', 'Videos suchen', 'Auf YouTube', 'i-lucide-search', false, '/pages/yt-dlp/search'],
+      ['Naqel.Plugin.YtDlp', 'feed', 'feed', null, 'i-lucide-rss', true, '/pages/yt-dlp/feed'],
     ])
   })
 
-  it('are at addresses of their own, whatever their keys are, and word their fields and buttons under their keys', () => {
-    expect(pagePath('A plugin', 'a/page?')).toBe('/pages/A%20plugin/a%2Fpage%3F')
+  it('word their fields and buttons under their keys', () => {
     expect(pagePrefix('search')).toBe('pages.search')
   })
 })

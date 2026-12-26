@@ -9,7 +9,7 @@ const toastDescription = (page: Page, text: string) => page.locator('[data-slot=
 async function openSettings(page: Page, plugin: string) {
   await page.goto('/settings/plugins')
   await page.locator(`[data-plugin="${plugin}"]`).getByRole('link', { name: 'Settings' }).click()
-  await expect(page).toHaveURL(`/settings/plugins/${plugin}`)
+  await expect(page).toHaveURL(`/settings/plugins/${plugin.split('.').at(-1)!.toLowerCase()}`)
   return page.getByTestId('plugin-settings')
 }
 

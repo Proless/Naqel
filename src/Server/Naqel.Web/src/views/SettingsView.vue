@@ -5,20 +5,21 @@ import { useRoute, useRouter } from 'vue-router'
 import AppStatus from '../components/layout/AppStatus.vue'
 import NavLink from '../components/layout/NavLink.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
-import type { Section } from '../composables/useSections'
+import { useSections, type Section } from '../composables/useSections'
 import { useWide } from '../composables/useWide'
 import { useDesktop } from '../stores/desktop'
 import { useServer } from '../stores/server'
 
 // The settings: a page for each part, at its own address, and a menu of them beside it. Below 1024px the menu is a
 // page of its own, /settings, which each page leads back to, with the connection, light or dark, and signing out,
-// which the side bar has on a wide screen; there, /settings shows the first page.
+// and About, which the side bar has on a wide screen; there, /settings shows the first page.
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const desktop = useDesktop()
 const server = useServer()
 const wide = useWide()
+const { about } = useSections()
 
 const pages = computed<Section[]>(() => [
   { label: t('nav.transfers'), icon: 'i-lucide-arrow-down-up', to: '/settings/transfers' },
@@ -29,7 +30,6 @@ const pages = computed<Section[]>(() => [
   { label: t('settings.appearance.title'), icon: 'i-lucide-palette', to: '/settings/appearance' },
   { label: t('settings.language.title'), icon: 'i-lucide-languages', to: '/settings/language' },
   ...(desktop.available ? [{ label: t('settings.desktop.title'), icon: 'i-lucide-monitor', to: '/settings/desktop' }] : []),
-  { label: t('nav.about'), icon: 'i-lucide-info', to: '/settings/about' },
 ])
 
 const atMenu = computed(() => route.name === 'settings')
@@ -46,7 +46,10 @@ watchEffect(() => {
       <nav class="settings__menu" :aria-label="t('nav.settings')">
         <NavLink v-for="page in pages" :key="page.to" :section="page" />
       </nav>
-      <AppStatus v-if="!wide" class="settings__status" />
+      <div v-if="!wide" class="settings__status">
+        <NavLink :section="about" />
+        <AppStatus />
+      </div>
     </div>
     <RouterView v-if="!atMenu" />
   </div>

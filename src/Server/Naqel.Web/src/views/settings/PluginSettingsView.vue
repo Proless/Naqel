@@ -12,7 +12,7 @@ import { usePlugins } from '../../stores/plugins'
 const plugins = usePlugins()
 const route = useRoute()
 const router = useRouter()
-const plugin = computed(() => plugins.withSettings.find((each) => each.id === route.params.pluginId))
+const plugin = computed(() => plugins.withSettings.find((each) => each === plugins.atAddress(route.params.plugin)))
 const about = computed(() => plugin.value?.description && translatePlugin(plugin.value.id, 'description', plugin.value.description))
 watchEffect(() => {
   if (route.name === 'plugin-settings' && !plugin.value && plugins.loaded) void router.replace('/settings/plugins')

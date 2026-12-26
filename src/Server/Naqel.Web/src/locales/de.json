@@ -391,14 +391,12 @@
     "removeDescription": "Übertragungen, die ihn verwenden, schlagen fehl. Seine Dateien bleiben erhalten.",
     "name": {
       "empty": "Geben Sie einen Namen ein.",
-      "lowercase": "Verwenden Sie Kleinbuchstaben.",
-      "form": "Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche, am Anfang und Ende ein Buchstabe oder eine Ziffer.",
       "taken": "Dieser Name wird bereits verwendet."
     },
     "adding": {
       "title": "Neuer Speicherort",
       "name": "Name",
-      "nameHelp": "Kleinbuchstaben, Ziffern und Bindestriche.",
+      "namePlaceholder": "Filme auf dem NAS",
       "kind": "Art",
       "chooseFolder": "Ordner wählen…",
       "add": "Speicherort hinzufügen",
@@ -833,6 +831,7 @@
       "notAPath": "{path} ist kein gültiger Pfad",
       "storageFailed": "Der Speicher konnte nicht eingerichtet werden: {reason}",
       "notFound": "Speicherort {name} existiert nicht",
+      "noTitle": "Ein Speicherort braucht einen Namen",
       "exists": "Ein Speicherort namens {name} existiert bereits",
       "unavailable": "Speicherort {name} ist nicht verfügbar: {problem}",
       "readFailed": "Der Ort konnte nicht gelesen werden: {reason}",

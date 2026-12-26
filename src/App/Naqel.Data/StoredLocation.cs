@@ -8,6 +8,9 @@ namespace Naqel.Data;
 /// <param name="Kind">The kind of storage, such as <c>folder</c></param>
 public sealed record StoredLocation(string Name, string Kind)
 {
+    /// <summary>What the user calls it.</summary>
+    public string Title { get; init; } = Name;
+
     /// <summary>The settings that aren't secret, by key.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 

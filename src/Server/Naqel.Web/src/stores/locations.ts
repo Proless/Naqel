@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
 import { placeOf } from '../lib/destinations'
+import { setLocationTitles } from '../lib/locations'
 import type { LocationInfo, LocationItem, LocationDetails, LocationTest, StorageKindInfo, TrashedItem } from '../lib/locations'
 import { translatePlugin } from '../i18n/plugins'
 
@@ -30,6 +31,7 @@ export const useLocations = defineStore('locations', () => {
   async function load(): Promise<void> {
     const [locations, storageKinds] = await Promise.all([api.GET('/api/v1/locations'), api.GET('/api/v1/storage-kinds')])
     all.value = dataOf(locations)
+    setLocationTitles(all.value)
     kinds.value = dataOf(storageKinds)
     loaded.value = true
     all.value.forEach((location) => askDetails(location.name))
@@ -87,15 +89,15 @@ export const useLocations = defineStore('locations', () => {
         if (place) askDetails(place.name, true)
       }
     },
-    /** Adds a location, and lists them again, so a choice of locations has it at once. */
-    async add(name: string, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
-      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, kind, settings } }))
+    /** Adds a location, called this, and lists them again, so a choice of locations has it at once. */
+    async add(title: string, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
+      const added = dataOf(await api.POST('/api/v1/locations', { body: { name: null, title, kind, settings } }))
       await load().catch(() => undefined)
       return added
     },
-    /** Changes a location's settings; a secret not sent is kept. */
-    async update(name: string, settings: Record<string, string>): Promise<LocationInfo> {
-      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { settings } }))
+    /** Changes what a location is called and its settings; a secret not sent is kept. */
+    async update(name: string, title: string, settings: Record<string, string>): Promise<LocationInfo> {
+      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { title, settings } }))
     },
     /** Tries a kept location: lists its folder, and writes a file there and deletes it, where its storage can delete. */
     async test(name: string): Promise<LocationTest> {

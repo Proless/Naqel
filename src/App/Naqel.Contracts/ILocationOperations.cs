@@ -182,11 +182,14 @@ public sealed record LocationItem(string Name, string Path, bool IsFolder, Uri U
 /// <summary>
 /// A storage location.
 /// </summary>
-/// <param name="Name">Its name</param>
+/// <param name="Name">Its name in links, which stays</param>
 /// <param name="Kind">The kind of storage, such as <c>folder</c></param>
 /// <param name="Uri">How jobs refer to it, <c>location://name/</c></param>
 public sealed record LocationInfo(string Name, string Kind, Uri Uri)
 {
+    /// <summary>What the user calls it, such as <c>Films on the NAS</c>, which the UIs show.</summary>
+    public string Title { get; init; } = Name;
+
     /// <summary>Its settings, without the secret ones.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 
@@ -212,10 +215,16 @@ public sealed record LocationInfo(string Name, string Kind, Uri Uri)
 /// <summary>
 /// A storage location to add.
 /// </summary>
-/// <param name="Name">Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit</param>
+/// <param name="Name">
+/// Its name in links: lowercase letters, digits and hyphens, starting and ending with a letter or digit; <c>null</c> for
+/// one made from its title, such as <c>films-on-the-nas</c>
+/// </param>
 /// <param name="Kind">The kind of storage, one of <see cref="ILocationOperations.ListKindsAsync"/></param>
-public sealed record AddLocationRequest(string Name, string Kind)
+public sealed record AddLocationRequest(string? Name, string Kind)
 {
+    /// <summary>What the user calls it, any text no other location has, or <c>null</c> for its name.</summary>
+    public string? Title { get; init; }
+
     /// <summary>The settings the kind needs, secret ones included.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }
@@ -225,6 +234,9 @@ public sealed record AddLocationRequest(string Name, string Kind)
 /// </summary>
 public sealed record UpdateLocationRequest
 {
+    /// <summary>What the user calls it, or <c>null</c> to leave it; its name in links stays.</summary>
+    public string? Title { get; init; }
+
     /// <summary>The settings the kind needs; a secret one not given keeps its value, and one given as empty has none.</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }

@@ -1110,10 +1110,15 @@ export interface components {
         };
         /** @description A storage location to add. */
         AddLocationRequest: {
-            /** @description Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit */
-            name: string;
+            /**
+             * @description Its name in links: lowercase letters, digits and hyphens, starting and ending with a letter or digit; `null` for
+             *     one made from its title, such as `films-on-the-nas`
+             */
+            name: null | string;
             /** @description The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken)) */
             kind: string;
+            /** @description What the user calls it, any text no other location has, or `null` for its name. */
+            title?: null | string;
             /** @description The settings the kind needs, secret ones included. */
             settings?: {
                 [key: string]: string;
@@ -1543,7 +1548,7 @@ export interface components {
         };
         /** @description A storage location. */
         LocationInfo: {
-            /** @description Its name */
+            /** @description Its name in links, which stays */
             name: string;
             /** @description The kind of storage, such as `folder` */
             kind: string;
@@ -1552,6 +1557,8 @@ export interface components {
              * @description How jobs refer to it, `location://name/`
              */
             uri: string;
+            /** @description What the user calls it, such as `Films on the NAS`, which the UIs show. */
+            title?: string;
             /** @description Its settings, without the secret ones. */
             settings?: {
                 [key: string]: string;
@@ -2301,6 +2308,8 @@ export interface components {
         };
         /** @description What a storage location becomes. */
         UpdateLocationRequest: {
+            /** @description What the user calls it, or `null` to leave it; its name in links stays. */
+            title?: null | string;
             /** @description The settings the kind needs; a secret one not given keeps its value, and one given as empty has none. */
             settings?: {
                 [key: string]: string;

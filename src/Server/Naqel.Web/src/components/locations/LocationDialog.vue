@@ -5,7 +5,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, ref, watch } from 'vue'
 import SettingField from '../settings/SettingField.vue'
 import { NaqelError } from '../../api/client'
-import { locationNameError, type LocationInfo } from '../../lib/locations'
+import { locationTitleError, type LocationInfo } from '../../lib/locations'
 import { wideFields } from '../../lib/field-layout'
 import { draftOf, settingError, shownDrafts, valuesOf, type SettingDraft } from '../../lib/settings'
 import { messageOf } from '../../lib/errors'
@@ -16,8 +16,8 @@ import { useServer } from '../../stores/server'
 import { translateSetting } from '../../i18n/plugins'
 
 // Adds a storage location, or changes one: a name, the kind of storage with the settings it needs, such as a folder's
-// path, and what happens when a file is already there. A location's name and kind stay once it's added, as transfers
-// refer to it by name; a secret is never shown, and left empty, it's kept. Checked on leaving a field and on saving,
+// path. Its kind stays once it's added, as does its name in links, which the server makes from the name given here, so
+// it can be called something else later; a secret is never shown, and left empty, it's kept. Checked on leaving a field and on saving,
 // then by the server. It opens from Locations, and for a new one from wherever a location is chosen, which goes on
 // with the one added.
 const open = defineModel<boolean>('open', { default: false })
@@ -45,7 +45,7 @@ const kindChoices = computed(() => locations.kinds.map((each) => ({ label: locat
 watch(open, (isOpen) => {
   if (!isOpen) return
   const location = props.location
-  name.value = location?.name ?? ''
+  name.value = location?.title ?? ''
   errors.value = { settings: {} }
   const first = location?.kind ?? locations.kinds.find((each) => each.kind === 'folder')?.kind ?? locations.kinds[0]?.kind
   // Set anew, the kind's settings show through its watcher; the same kind again shows them here
@@ -82,8 +82,7 @@ async function browse(draft: SettingDraft): Promise<void> {
 }
 
 function checkName(): boolean {
-  if (props.location) return true
-  errors.value.name = locationNameError(name.value.trim(), locations.all)
+  errors.value.name = locationTitleError(name.value, locations.all.filter((each) => each.name !== props.location?.name))
   return !errors.value.name
 }
 function checkSetting(draft: SettingDraft): boolean {
@@ -114,12 +113,12 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     if (props.location) {
-      const saved = await locations.update(props.location.name, valuesOf(drafts.value))
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.editing.saved', { name: saved.name }) })
+      const saved = await locations.update(props.location.name, name.value.trim(), valuesOf(drafts.value))
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.editing.saved', { name: saved.title }) })
       open.value = false
     } else {
       const added = await locations.add(name.value.trim(), kind.value, valuesOf(drafts.value))
-      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.name }) })
+      toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: t('locations.adding.added', { name: added.title }) })
       open.value = false
       emit('added', added)
     }
@@ -136,17 +135,17 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <AppDialog size="lg" v-model:open="open" :title="location ? t('locations.editing.title', { name: location.name }) : t('locations.adding.title')">
+  <AppDialog size="lg" v-model:open="open" :title="location ? t('locations.editing.title', { name: location.title }) : t('locations.adding.title')">
     <template #body>
       <form id="location-form" novalidate data-testid="location-form" @submit.prevent="save">
         <FieldGroup layout="grid">
-          <UFormField v-if="!location" class="field" :class="{ 'field--half': kindChoices.length > 1 }" :label="t('locations.adding.name')" required :help="t('locations.adding.nameHelp')" :error="errors.name ?? undefined">
-            <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus placeholder="downloads" @blur="name && checkName()" />
+          <UFormField class="field" :class="{ 'field--half': location || kindChoices.length > 1 }" :label="t('locations.adding.name')" required :error="errors.name ?? undefined">
+            <UInput v-model="name" dir="auto" class="w-full" autocomplete="off" autofocus :placeholder="t('locations.adding.namePlaceholder')" @blur="name && checkName()" />
           </UFormField>
           <UFormField v-if="!location && kindChoices.length > 1" class="field field--half" :label="t('locations.adding.kind')">
             <USelect v-model="kind" :items="kindChoices" class="w-full" />
           </UFormField>
-          <p v-else-if="location" class="form__kind">{{ t('locations.editing.kind', { kind: locations.titleOf(location.kind) }) }}</p>
+          <p v-else-if="location" class="form__kind field field--half">{{ t('locations.editing.kind', { kind: locations.titleOf(location.kind) }) }}</p>
           <SettingField
             v-for="(draft, index) in shown"
             :key="draft.definition.key"

@@ -30,35 +30,47 @@ test('a location is added, checked before it is sent, and removed after asking',
   await expect(dialog.getByText('Enter a value.')).toBeVisible()
   await dialog.getByLabel('Name').fill('Films')
   await dialog.getByLabel('Folder').fill(servers.output)
-  await dialog.getByRole('button', { name: 'Add location' }).click()
-  await expect(dialog.getByText('Use lowercase letters.')).toBeVisible()
-  await dialog.getByLabel('Name').fill('e2e-in')
+  await dialog.getByLabel('Name').fill('E2E-in')
   await dialog.getByRole('button', { name: 'Add location' }).click()
   await expect(dialog.getByText('This name is already in use.')).toBeVisible()
 
-  await dialog.getByLabel('Name').fill('films')
+  await dialog.getByLabel('Name').fill('Films & series')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-location.png` })
   await dialog.getByRole('button', { name: 'Add location' }).click()
   await expect(dialog).toHaveCount(0)
 
   // It shows when the server says it changed
-  const films = list.locator('[data-location="films"]')
-  await expect(films).toContainText('films')
+  const films = list.locator('[data-location="films-series"]')
+  await expect(films).toContainText('Films & series')
   await expect(films).toContainText(servers.output)
   const added = (await (await request.get('/api/v1/locations')).json()) as { name: string; settings: Record<string, string> }[]
-  expect(added.find((location) => location.name === 'films')).toMatchObject({ settings: { path: servers.output } })
+  expect(added.find((location) => location.name === 'films-series')).toMatchObject({ title: 'Films & series', settings: { path: servers.output } })
   await page.screenshot({ path: `${screenshots}/locations.png` })
 
-  await films.getByRole('button', { name: 'More for films' }).click()
+  await films.getByRole('button', { name: 'More for Films & series' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  const editing = page.getByRole('dialog', { name: 'Edit Films & series' })
+  await editing.getByLabel('Name').fill('Films on the NAS')
+  await editing.getByRole('button', { name: 'Save' }).click()
+  await expect(editing).toHaveCount(0)
+
+  // Called something else wherever it's shown, its address and its links as before
+  await expect(films).toContainText('Films on the NAS')
+  const side = page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^Films on the NAS/ })
+  await side.click()
+  await expect(page).toHaveURL(/\/locations\/films-series$/)
+  await expect(page.getByRole('heading', { name: 'Films on the NAS', level: 1 })).toBeVisible()
+  await page.goto('/locations')
+  await films.getByRole('button', { name: 'More for Films on the NAS' }).click()
   await page.getByRole('menuitem', { name: 'Remove' }).click()
-  const confirm = page.getByRole('dialog', { name: 'Remove films?' })
+  const confirm = page.getByRole('dialog', { name: 'Remove Films on the NAS?' })
   await confirm.getByRole('button', { name: 'Remove' }).click()
   await expect(confirm).toHaveCount(0)
   await expect(films).toHaveCount(0)
 })
 
-test('a location is edited in place, its name and kind kept and its password kept unless typed again', async ({ page, request }) => {
+test('a location is edited in place, its kind kept and its password kept unless typed again', async ({ page, request }) => {
   await request.delete('/api/v1/locations/cloud')
   await request.post('/api/v1/locations', {
     data: { name: 'cloud', kind: 'webdav', settings: { url: 'https://dav.example.test/me/', user: 'me', password: 'a secret' } },
@@ -70,7 +82,7 @@ test('a location is edited in place, its name and kind kept and its password kep
 
   const dialog = page.getByRole('dialog', { name: 'Edit cloud' })
   await expect(dialog.getByText('Kind: WebDAV')).toBeVisible()
-  await expect(dialog.getByLabel('Name', { exact: true })).toHaveCount(0)
+  await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('cloud')
   await expect(dialog.getByLabel('URL', { exact: true })).toHaveValue('https://dav.example.test/me/')
   await expect(dialog.getByLabel('Password', { exact: true })).toHaveValue('')
   await dialog.getByLabel('URL', { exact: true }).fill('https://dav.example.test/you/')

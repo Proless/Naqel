@@ -6,7 +6,7 @@ import { screenshots, servers, settled } from './servers'
 // search through to New, the plugin's answers given here
 test.use({ baseURL: servers.open })
 
-const search = '/pages/Naqel.Plugin.YtDlp/search'
+const search = '/pages/yt-dlp/search'
 const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 const query = { key: 'query', title: 'Search for', kind: 'Text', description: null, default: '', choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null }
 const buttons = { type: 'actions', actions: [{ key: 'search', title: 'Search', kind: 'Primary' }] }

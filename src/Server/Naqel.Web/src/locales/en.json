@@ -391,14 +391,12 @@
     "removeDescription": "Transfers that use it will fail. Its files are kept.",
     "name": {
       "empty": "Enter a name.",
-      "lowercase": "Use lowercase letters.",
-      "form": "Use lowercase letters, digits and hyphens, starting and ending with a letter or digit.",
       "taken": "This name is already in use."
     },
     "adding": {
       "title": "New location",
       "name": "Name",
-      "nameHelp": "Lowercase letters, digits and hyphens.",
+      "namePlaceholder": "Films on the NAS",
       "kind": "Kind",
       "chooseFolder": "Choose a folder…",
       "add": "Add location",
@@ -833,6 +831,7 @@
       "notAPath": "{path} isn't a valid path",
       "storageFailed": "Couldn't set up the storage: {reason}",
       "notFound": "Location {name} doesn't exist",
+      "noTitle": "A location needs a name",
       "exists": "A location named {name} already exists",
       "unavailable": "Location {name} is unavailable: {problem}",
       "readFailed": "Couldn't read the location: {reason}",

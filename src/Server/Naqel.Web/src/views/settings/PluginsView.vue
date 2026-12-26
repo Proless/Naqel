@@ -35,7 +35,7 @@ const toast = useToast()
 const { t } = useI18n()
 
 const groups = computed(() => byCategory(plugins.installed))
-const pageOf = (plugin: PluginInfo) => (plugin.status === 'Loaded' && plugin.hasSettings ? `/settings/plugins/${encodeURIComponent(plugin.id)}` : null)
+const pageOf = (plugin: PluginInfo) => (plugin.status === 'Loaded' && plugin.hasSettings ? plugins.settingsPathOf(plugin.id) : null)
 
 const error = ref<string | null>(null)
 async function load(): Promise<void> {

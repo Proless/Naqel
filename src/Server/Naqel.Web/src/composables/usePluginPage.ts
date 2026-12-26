@@ -144,7 +144,9 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
       chosen.value = {}
       failed.value = null
       links.value = []
-      void show()
+      // Its plugin isn't known yet
+      if (pluginId.value) void show()
+      else loading.value = true
     },
     { immediate: true },
   )

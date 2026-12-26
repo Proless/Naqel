@@ -28,12 +28,9 @@ Naqel.Contracts.AddJobRequest.Reference.get -> System.Uri!
 Naqel.Contracts.AddJobRequest.Reference.init -> void
 Naqel.Contracts.AddLocationRequest
 Naqel.Contracts.AddLocationRequest.<Clone>$() -> Naqel.Contracts.AddLocationRequest!
-Naqel.Contracts.AddLocationRequest.AddLocationRequest(string! Name, string! Kind) -> void
-Naqel.Contracts.AddLocationRequest.Deconstruct(out string! Name, out string! Kind) -> void
 Naqel.Contracts.AddLocationRequest.Equals(Naqel.Contracts.AddLocationRequest? other) -> bool
 Naqel.Contracts.AddLocationRequest.Kind.get -> string!
 Naqel.Contracts.AddLocationRequest.Kind.init -> void
-Naqel.Contracts.AddLocationRequest.Name.get -> string!
 Naqel.Contracts.AddLocationRequest.Name.init -> void
 Naqel.Contracts.AddLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Contracts.AddLocationRequest.Settings.init -> void

@@ -529,3 +529,12 @@ Naqel.Contracts.LocationDetails.Available.get -> long?
 Naqel.Contracts.LocationDetails.Available.init -> void
 Naqel.Contracts.LocationDetails.Total.get -> long?
 Naqel.Contracts.LocationDetails.Total.init -> void
+Naqel.Contracts.AddLocationRequest.Deconstruct(out string? Name, out string! Kind) -> void
+Naqel.Contracts.AddLocationRequest.Name.get -> string?
+Naqel.Contracts.LocationInfo.Title.get -> string!
+Naqel.Contracts.LocationInfo.Title.init -> void
+Naqel.Contracts.UpdateLocationRequest.Title.init -> void
+Naqel.Contracts.UpdateLocationRequest.Title.get -> string?
+Naqel.Contracts.AddLocationRequest.AddLocationRequest(string? Name, string! Kind) -> void
+Naqel.Contracts.AddLocationRequest.Title.get -> string?
+Naqel.Contracts.AddLocationRequest.Title.init -> void

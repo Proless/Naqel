@@ -94,7 +94,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
-| location | A named place transfers read from and save to: a folder, or a service's storage. | storage location, storage, drive | `LocationInfo`, `location://` | موقع | Speicherort | |
+| location | A place transfers read from and save to, called what the user likes, such as *Films on the NAS*: a folder, or a service's storage. In links it has a short name of its own, made from that, `location://films-on-the-nas/`. | storage location, storage, drive | `LocationInfo` (`Title`, and `Name` in links), `location://` | موقع | Speicherort | |
 | default location | Where downloads go when nothing says. | default destination, default folder | `DefaultDestination` | الموقع الافتراضي | Standardspeicherort | |
 | rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New transfer*, *Use rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
 | file type | What a file is, by its name: a video, music, a picture, a document, an archive, a program, or another. | kind, category, format | `FileType` | نوع الملف | Dateityp | *Type* alone is a transfer's. |

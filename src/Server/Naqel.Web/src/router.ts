@@ -1,11 +1,11 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import AboutView from './views/AboutView.vue'
 import TransfersView from './views/TransfersView.vue'
 import SignInView from './views/SignInView.vue'
 import LocationsView from './views/LocationsView.vue'
 import LocationFilesView from './views/LocationFilesView.vue'
 import PluginPageView from './views/PluginPageView.vue'
 import SettingsView from './views/SettingsView.vue'
-import AboutView from './views/settings/AboutView.vue'
 import AccessView from './views/settings/AccessView.vue'
 import AccountsView from './views/settings/AccountsView.vue'
 import AppearanceView from './views/settings/AppearanceView.vue'
@@ -24,7 +24,7 @@ declare module 'vue-router' {
     /** Shown without the frame, as before signing in */
     bare?: boolean
     /** The page this one belongs to, which its header leads back to: on a phone, or, where no menu has it, always */
-    parent?: { to: string; title: string; always?: boolean }
+    parent?: { to: string; title: string; always?: boolean; /** Only on a phone, as the side bar has it itself */ narrow?: boolean }
   }
 }
 
@@ -38,10 +38,10 @@ export const routes: RouteRecordRaw[] = [
   // Every transfer; what's shown is in the query: ?group=, ?type=, ?location=, and links to add as ?add=
   { path: '/transfers', name: 'transfers', component: TransfersView, meta: { title: 'nav.transfers' } },
   // A plugin's page, such as yt-dlp's search, titled as the plugin calls it
-  { path: '/pages/:pluginId/:page', name: 'plugin-page', component: PluginPageView },
+  { path: '/pages/:plugin/:page', name: 'plugin-page', component: PluginPageView },
   { path: '/locations', name: 'locations', component: LocationsView, meta: { title: 'nav.locations' } },
-  // What's in a location, its folder as ?path=, or its trash, ?trash
-  { path: '/locations/:name', name: 'location-files', component: LocationFilesView, meta: { title: 'nav.locations', parent: { to: '/locations', title: 'nav.locations' } } },
+  // What's in a location, its folder as ?path=, or its trash
+  { path: '/locations/:name/:trash(trash)?', name: 'location-files', component: LocationFilesView, meta: { title: 'nav.locations', parent: { to: '/locations', title: 'nav.locations' } } },
   // The settings' menu, beside each of their pages, or on a phone a page of its own, /settings
   {
     path: '/settings',
@@ -51,7 +51,7 @@ export const routes: RouteRecordRaw[] = [
     children: [
       { path: 'transfers', component: TransferSettingsView, meta: { title: 'nav.transfers', parent: settings } },
       { path: 'plugins', component: PluginsView, meta: { title: 'nav.plugins', parent: settings } },
-      { path: 'plugins/:pluginId', name: 'plugin-settings', component: PluginSettingsView, meta: { title: 'nav.plugins', parent: plugins } },
+      { path: 'plugins/:plugin', name: 'plugin-settings', component: PluginSettingsView, meta: { title: 'nav.plugins', parent: plugins } },
       { path: 'plugin-sources', component: PluginSourcesView, meta: { title: 'settings.pluginSources.title', parent: plugins } },
       { path: 'accounts', component: AccountsView, meta: { title: 'nav.accounts', parent: settings } },
       // The desktop app's own API, for its window only, has no password or keys
@@ -59,10 +59,10 @@ export const routes: RouteRecordRaw[] = [
       { path: 'appearance', component: AppearanceView, meta: { title: 'settings.appearance.title', parent: settings } },
       { path: 'language', component: LanguageView, meta: { title: 'settings.language.title', parent: settings } },
       { path: 'desktop', component: DesktopView, meta: { title: 'settings.desktop.title', parent: settings } },
-      { path: 'about', component: AboutView, meta: { title: 'nav.about', parent: settings } },
       { path: ':rest(.*)+', redirect: '/settings' },
     ],
   },
+  { path: '/about', name: 'about', component: AboutView, meta: { title: 'nav.about', parent: { ...settings, narrow: true } } },
   { path: '/:rest(.*)*', redirect: '/transfers' },
 ]
 

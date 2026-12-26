@@ -7,6 +7,7 @@ import { useNewDrop } from '../../composables/useNewDrop'
 import { useOpenDialog } from '../../composables/useOpenDialogs'
 import { useSignIn } from '../../composables/useSignIn'
 import { placeOf } from '../../lib/destinations'
+import { locationTitle } from '../../lib/locations'
 import { bytes } from '../../lib/format'
 import { useLocations } from '../../stores/locations'
 import { useNewTransfer } from '../../stores/new-transfer'
@@ -69,8 +70,8 @@ const room = computed(() => {
   const available = location ? locations.details[location]?.available : null
   if (!location || draft.size === null || available == null) return null
   return draft.size <= available
-    ? { fits: true, text: t('transfers.adding.remains', { free: bytes(available - draft.size), location }) }
-    : { fits: false, text: t('transfers.adding.tooLarge', { size: bytes(draft.size - available), location }) }
+    ? { fits: true, text: t('transfers.adding.remains', { free: bytes(available - draft.size), location: locationTitle(location) }) }
+    : { fits: false, text: t('transfers.adding.tooLarge', { size: bytes(draft.size - available), location: locationTitle(location) }) }
 })
 
 async function add(): Promise<void> {

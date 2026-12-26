@@ -1,6 +1,7 @@
 import type { Complete } from '../api/client'
 import type { components } from '../api/schema'
 import { translatePlugin } from '../i18n/plugins'
+import { pluginPagePath, pluginSlugs } from './addresses'
 import type { PluginInfo } from './plugins'
 
 export type PluginPage = Complete<components['schemas']['PluginPage']>
@@ -24,6 +25,8 @@ export const pageIcons: Record<PageIcon, string> = {
 /** A plugin's page as the side bar lists it, in its plugin's words. */
 export interface PageEntry {
   pluginId: string
+  /** Its plugin as its address has it */
+  plugin: string
   key: string
   title: string
   description: string | null
@@ -37,25 +40,22 @@ export function pagePrefix(key: string): string {
   return `pages.${key}`
 }
 
-/** Where a plugin's page is: /pages/<plugin>/<page>. */
-export function pagePath(pluginId: string, key: string): string {
-  return `/pages/${encodeURIComponent(pluginId)}/${encodeURIComponent(key)}`
-}
-
 /** The pages of the plugins loaded, by their plugins' names in the UI's language, each plugin's in the order it added them. */
 export function pagesOf(plugins: readonly PluginInfo[], locale: string): PageEntry[] {
+  const slugs = pluginSlugs(plugins)
   return plugins
     .filter((plugin) => plugin.status === 'Loaded' && plugin.pages.length > 0)
     .sort((one, other) => one.name.localeCompare(other.name, locale))
     .flatMap((plugin) =>
       plugin.pages.map((page) => ({
         pluginId: plugin.id,
+        plugin: slugs.get(plugin.id)!,
         key: page.key,
         title: translatePlugin(plugin.id, `pages.${page.key}.title`, page.title),
         description: page.description == null ? null : translatePlugin(plugin.id, `pages.${page.key}.description`, page.description),
         icon: pageIcons[page.icon] ?? pageIcons.Page,
         live: page.live,
-        to: pagePath(plugin.id, page.key),
+        to: pluginPagePath(slugs.get(plugin.id)!, page.key),
       })),
     )
 }

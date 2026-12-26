@@ -1,3 +1,4 @@
+import { locationTitle } from './locations'
 import type { JobInfo, NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
@@ -73,18 +74,23 @@ const fromDevice = 'from-your-device'
  * folder of the computer Naqel runs on; empty for one that names no place, such as a magnet link. A file's is its folder.
  */
 export function placeText(link: string): string {
+  return placeParts(link).join(' / ')
+}
+
+// The place itself, and the folder in it, where a location has one
+function placeParts(link: string): string[] {
   let url: URL
   try {
     url = new URL(link)
   } catch {
-    return ''
+    return []
   }
-  if (url.hostname === fromDevice) return ''
-  if (!own.has(url.protocol)) return url.host
+  if (url.hostname === fromDevice) return []
+  if (!own.has(url.protocol)) return url.host ? [url.host] : []
   const folder = decoded(url.pathname.slice(0, url.pathname.lastIndexOf('/')))
   // A Windows path has its drive after the slash
-  if (url.protocol === 'file:') return folder.replace(/^\/(?=[a-z]:)/i, '') || '/'
-  return folder ? `${url.hostname} / ${folder.slice(1)}` : url.hostname
+  if (url.protocol === 'file:') return [folder.replace(/^\/(?=[a-z]:)/i, '') || '/']
+  return [locationTitle(url.hostname), ...(folder ? [folder.slice(1)] : [])]
 }
 
 function decoded(path: string): string {
@@ -97,7 +103,7 @@ function decoded(path: string): string {
 
 /** The site a transfer is with: where an upload goes, or where the others come from, a location by its name alone. */
 export function siteOf(job: Pick<JobInfo, 'reference' | 'destination' | 'resolver'>): string {
-  return placeText(typeOf(job) === 'upload' ? job.destination : job.reference).split(' / ')[0]!
+  return placeParts(typeOf(job) === 'upload' ? job.destination : job.reference)[0] ?? ''
 }
 
 /** The storage locations a transfer reads from or saves to, by name. */

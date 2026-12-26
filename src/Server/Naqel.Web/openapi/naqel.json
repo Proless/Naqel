@@ -2344,12 +2344,22 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "description": "Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit"
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name in links: lowercase letters, digits and hyphens, starting and ending with a letter or digit; `null` for\none made from its title, such as `films-on-the-nas`"
           },
           "kind": {
             "type": "string",
             "description": "The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken))"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the user calls it, any text no other location has, or `null` for its name."
           },
           "settings": {
             "type": "object",
@@ -3179,7 +3189,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its name"
+            "description": "Its name in links, which stays"
           },
           "kind": {
             "type": "string",
@@ -3189,6 +3199,10 @@
             "type": "string",
             "description": "How jobs refer to it, `location://name/`",
             "format": "uri"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the user calls it, such as `Films on the NAS`, which the UIs show."
           },
           "settings": {
             "type": "object",
@@ -4682,6 +4696,13 @@
       "UpdateLocationRequest": {
         "type": "object",
         "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the user calls it, or `null` to leave it; its name in links stays."
+          },
           "settings": {
             "type": "object",
             "additionalProperties": {
