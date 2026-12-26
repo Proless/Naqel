@@ -364,7 +364,7 @@ public sealed class ServerTests : IAsyncLifetime
         string[] expected =
         [
             "GetInfo", "ListJobs", "GetSpeedHistory", "GetJob", "GetJobView", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "PauseJobs", "ResumeJobs", "RemoveJobs", "SetJobLimits", "SetJobLabels", "StoreFile", "SetJobResolver", "ListResolvers", "FindResolvers",
-            "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationDetails", "RemoveLocation", "BrowseLocation",
+            "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationDetails", "UseLocationWithoutMount", "RemoveLocation", "BrowseLocation",
             "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListPrompts", "RespondToPrompt",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ShowPluginPage", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "ListEngines",

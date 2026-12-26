@@ -178,6 +178,7 @@
     "linkCopied": "Link copied",
     "row": {
       "retries": "Retries {when}",
+      "waitsFor": "Waiting for {name}",
       "sizeOf": "{transferred} of {total}",
       "pausedAt": "Paused at {size}",
       "pausedAtShare": "Paused at {share, number, ::percent}",
@@ -216,6 +217,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (temporary)",
       "nextTry": "Next try: {time}",
+      "nextOnceBack": "Continues",
       "followUpProblem": "Couldn't continue with another resolver",
       "type": "Type",
       "from": "From",
@@ -368,6 +370,16 @@
     "new": "New location",
     "default": "Default",
     "unavailable": "Unavailable",
+    "missing": {
+      "badge": "Not mounted",
+      "silent": "Not answering",
+      "why": "{backend} isn't mounted. Transfers wait until it's back.",
+      "whySilent": "{backend} doesn't answer. Transfers wait until it does.",
+      "use": "Use without it…",
+      "useTitle": "Use {name} without {backend}?",
+      "useDescription": "Naqel then saves to the disk the folder is on now.",
+      "useAction": "Use as it is"
+    },
     "setting": "{kind} · {setting}",
     "space": {
       "free": "{free} free",
@@ -839,6 +851,8 @@
       "noTitle": "A location needs a name",
       "exists": "A location named {name} already exists",
       "unavailable": "Location {name} is unavailable: {problem}",
+      "missing": "{backend} isn't mounted, so location {name} can't be used",
+      "silent": "{backend} doesn't answer, so location {name} can't be used",
       "readFailed": "Couldn't read the location: {reason}",
       "writeFailed": "The location can be read, but not written: {reason}",
       "testTimedOut": "The location didn't answer within {seconds} seconds",
@@ -959,6 +973,12 @@
       "tooManyFiles": {
         "title": "Too many files to choose from",
         "text": "Added, it downloads all of them."
+      }
+    },
+    "naqel": {
+      "locations": {
+        "missing": "{backend} isn't mounted, so location {name} can't be used",
+        "silent": "{backend} doesn't answer, so location {name} can't be used"
       }
     }
   },

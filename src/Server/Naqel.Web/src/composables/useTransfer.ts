@@ -6,7 +6,7 @@ import { joinParts } from '../i18n'
 import { translatePluginMessage } from '../i18n/plugins'
 import { canPause, canResume } from '../lib/actions'
 import { factsLine } from '../lib/facts'
-import { bytes, isDone, isRunning, jobName, percent, rate, relativeTime, remaining, statusText, waitsUntil } from '../lib/format'
+import { bytes, isDone, isRunning, jobName, percent, rate, relativeTime, remaining, statusText, waitsForStorage, waitsUntil } from '../lib/format'
 import { groupOf } from '../lib/groups'
 import { placeText, siteOf, typeLooks, typeOf } from '../lib/jobs'
 import { segmentsOf } from '../lib/parts'
@@ -78,6 +78,8 @@ export function useTransfer(source: () => JobInfo) {
     const until = waitsUntil(job.value)
     return until && new Date(Math.max(until.getTime(), clock.value.getTime()))
   })
+  /** Whether it waits for more than its turn: for a time, or for its location's storage. */
+  const held = computed(() => waiting.value !== null || waitsForStorage(job.value))
   const completed = computed(() => (job.value.completed ? new Date(Math.min(Date.parse(job.value.completed), clock.value.getTime())) : null))
 
   /** Why it failed or waits, in the words of the plugin whose engine ran it, where they name it. */
@@ -94,6 +96,7 @@ export function useTransfer(source: () => JobInfo) {
   const status = computed(() => {
     const { state, progress } = job.value
     if (waiting.value) return t('transfers.row.retries', { when: relativeTime(waiting.value, clock.value) })
+    if (held.value) return t('transfers.row.waitsFor', { name: job.value.error?.arguments?.name ?? '' })
     if (state === 'Paused') {
       return share.value === null
         ? t('transfers.row.pausedAt', { size: bytes(progress.transferred) })
@@ -110,7 +113,7 @@ export function useTransfer(source: () => JobInfo) {
     if (prompt.value) return { label: t('transfers.row.respond'), icon: 'i-lucide-message-circle-question', needed: true, run: () => actions.respond(job.value) }
     if (needsAccount.value) return { label: t('transfers.row.signIn'), icon: 'i-lucide-log-in', needed: true, run: () => void actions.signIn(one) }
     if (state === 'Failed') return { label: t('transfers.row.retry'), icon: 'i-lucide-rotate-cw', needed: true, run: () => void actions.resume(one) }
-    if (waiting.value) return { label: t('transfers.row.retryNow'), icon: 'i-lucide-rotate-cw', needed: false, run: () => void actions.resume(one) }
+    if (held.value) return { label: t('transfers.row.retryNow'), icon: 'i-lucide-rotate-cw', needed: false, run: () => void actions.resume(one) }
     if (canPause(state)) return { label: t('transfers.row.pause'), icon: 'i-lucide-pause', needed: false, run: () => void actions.pause(one) }
     if (canResume(state)) return { label: t('transfers.row.resume'), icon: 'i-lucide-play', needed: false, run: () => void actions.resume(one) }
     return null
@@ -123,7 +126,7 @@ export function useTransfer(source: () => JobInfo) {
         { label: t('transfers.row.copyLink'), icon: 'i-lucide-copy', onSelect: () => void actions.copy(job.value) },
         // What it can do besides the first thing, such as being tried again without an account, or paused while it waits
         ...(needsAccount.value ? [{ label: t('transfers.row.retry'), icon: 'i-lucide-rotate-cw', onSelect: () => void actions.resume(one) }] : []),
-        ...((prompt.value || waiting.value) && canPause(job.value.state) ? [{ label: t('transfers.row.pause'), icon: 'i-lucide-pause', onSelect: () => void actions.pause(one) }] : []),
+        ...((prompt.value || held.value) && canPause(job.value.state) ? [{ label: t('transfers.row.pause'), icon: 'i-lucide-pause', onSelect: () => void actions.pause(one) }] : []),
       ],
       [
         { label: t('transfers.row.remove'), icon: 'i-lucide-list-x', onSelect: () => actions.askRemove(one) },
@@ -149,6 +152,7 @@ export function useTransfer(source: () => JobInfo) {
     left,
     bar,
     waiting,
+    held,
     failure,
     reason,
     attention,

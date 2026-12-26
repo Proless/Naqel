@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using Naqel.Plugins;
 using Naqel.Storage;
 
 namespace Naqel.Manager;
@@ -36,6 +37,13 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     /// Every location, in the order they were added.
     /// </summary>
     public IReadOnlyList<StorageLocation> All => [.. _entries.Select(entry => entry.Location)];
+
+    /// <summary>
+    /// Says why what holds a location isn't there now, such as a share that isn't mounted, or <c>null</c> where it is;
+    /// asked before a job reads or saves there, anew where <c>fresh</c>, or as it was a moment ago. <c>null</c> to never
+    /// ask. It answers soon, whatever the storage does.
+    /// </summary>
+    public Func<StorageLocation, bool, CancellationToken, Task<JobError?>>? Missing { get; set; }
 
     /// <summary>
     /// The reference for <paramref name="path"/> in the location <paramref name="name"/>, such as
@@ -116,6 +124,7 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var entry = EntryOf(reference) ?? throw NoSuchLocation(reference, TransferSide.Source);
+        await ThrowIfMissingAsync(reference, TransferSide.Source, cancellationToken).ConfigureAwait(false);
         var whole = reference.AbsolutePath.Trim('/').Length == 0;
         await foreach (var resolved in entry.Sources.ResolveAsync(reference, context, cancellationToken).ConfigureAwait(false))
         {
@@ -128,10 +137,11 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
     }
 
     /// <inheritdoc />
-    public ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken)
+    public async ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken)
     {
         var entry = EntryOf(destination) ?? throw NoSuchLocation(destination, TransferSide.Target);
-        return entry.Targets.ResolveAsync(destination, relativePath, info, context, cancellationToken);
+        await ThrowIfMissingAsync(destination, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+        return await entry.Targets.ResolveAsync(destination, relativePath, info, context, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -143,6 +153,24 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
         }
         (storage, path) = (null, null);
         return false;
+    }
+
+    /// <summary>
+    /// Why what holds the location <paramref name="reference"/> is in isn't there now (<see cref="Missing"/>), or
+    /// <c>null</c>, as for anything that isn't in a location.
+    /// </summary>
+    internal async Task<JobError?> MissingAsync(Uri reference, bool fresh, CancellationToken cancellationToken) =>
+        Missing is { } missing && EntryOf(reference) is { } entry ? await missing(entry.Location, fresh, cancellationToken).ConfigureAwait(false) : null;
+
+    /// <summary>What a transfer fails with where its location's storage is missing.</summary>
+    internal static TransferException Gone(JobError missing, TransferSide side) => new(missing.Message, missing.Kind, isTransient: missing.IsTransient, side: side);
+
+    private async Task ThrowIfMissingAsync(Uri reference, TransferSide side, CancellationToken cancellationToken)
+    {
+        if (await MissingAsync(reference, fresh: false, cancellationToken).ConfigureAwait(false) is { } missing)
+        {
+            throw Gone(missing, side);
+        }
     }
 
     private static Entry EntryFor(string name, IStorage storage)

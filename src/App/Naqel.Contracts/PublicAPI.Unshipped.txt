@@ -538,3 +538,8 @@ Naqel.Contracts.UpdateLocationRequest.Title.get -> string?
 Naqel.Contracts.AddLocationRequest.AddLocationRequest(string? Name, string! Kind) -> void
 Naqel.Contracts.AddLocationRequest.Title.get -> string?
 Naqel.Contracts.AddLocationRequest.Title.init -> void
+Naqel.Contracts.ILocationOperations.UseWithoutMountAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationDetails!>!
+Naqel.Contracts.LocationDetails.Missing.get -> string?
+Naqel.Contracts.LocationDetails.Silent.init -> void
+Naqel.Contracts.LocationDetails.Missing.init -> void
+Naqel.Contracts.LocationDetails.Silent.get -> bool

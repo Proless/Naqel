@@ -68,4 +68,14 @@ public interface IEngineHost
         path = null;
         return false;
     }
+
+    /// <summary>
+    /// Checks that what holds a location is there now, such as the share mounted on its folder, for an engine that saves
+    /// there only at its end: Naqel checks as a job starts, and what's saved while the share is gone would be on the disk
+    /// below it. A job that fails so waits in the queue until it's back. Any other link has nothing to check.
+    /// </summary>
+    /// <param name="reference">A link into a location, such as the job's destination</param>
+    /// <param name="cancellationToken">Stops checking</param>
+    /// <exception cref="TransferException">It isn't there</exception>
+    Task CheckStorageAsync(Uri reference, CancellationToken cancellationToken) => Task.CompletedTask;
 }

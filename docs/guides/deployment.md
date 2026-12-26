@@ -51,9 +51,11 @@ A share the host mounts, such as over NFS or SMB, is given to the container like
 -v /mnt/downloads:/downloads:rslave
 ```
 
-Without `rslave`, a container that starts before the share is mounted, such as after a reboot, sees the empty folder below it: downloads then go to the host's own disk until the container is restarted. With it, the share shows in the container as soon as it's mounted. Until then downloads still go to the host's disk.
+Without `rslave`, a container that starts before the share is mounted, such as after a reboot, sees the empty folder below it: downloads then go to the host's own disk until the container is restarted. With it, the share shows in the container as soon as it's mounted.
 
 *Locations* says what each folder is really on, such as `10.0.0.2:/downloads (nfs4)`; a disk there, such as `/dev/sda1 (ext4)`, means the share isn't mounted in the container. *Test*, in the location's menu, looks again at once.
+
+Naqel remembers what each location is on. Once it has seen the share, transfers wait while it's missing, saying so, and go on within half a minute of its return; nothing is saved to the disk below. So check once, after adding the location, that *Locations* names the share. If you drop a share for good, choose *Use without it…* in the location's menu.
 
 ### HTTPS and a reverse proxy
 

@@ -75,6 +75,14 @@ export function shortNameError(name: string, taken: readonly string[]): string |
   return taken.includes(name) ? t('locations.name.shortTaken') : null
 }
 
+/** Why a location can't be used now, in a word or two and in full, where the share or disk its folder was on isn't there; null where it is. */
+export function missingText(details: LocationDetails | undefined): { badge: string; why: string } | null {
+  if (!details?.missing) return null
+  return details.silent
+    ? { badge: t('locations.missing.silent'), why: t('locations.missing.whySilent', { backend: details.missing }) }
+    : { badge: t('locations.missing.badge'), why: t('locations.missing.why', { backend: details.missing }) }
+}
+
 /** A location's settings to show, such as its folder, by their titles where its kind has them. */
 export function describeSettings(location: LocationInfo, kinds: readonly StorageKindInfo[]): { title: string; value: string }[] {
   const kind = kinds.find((each) => each.kind === location.kind)

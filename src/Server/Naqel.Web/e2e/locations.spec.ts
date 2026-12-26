@@ -99,6 +99,30 @@ test('a new location takes the short name typed, checked, and one made from its 
   await request.delete('/api/v1/locations/series')
 })
 
+test('a location whose share is not mounted says so, its transfers wait for it, and it can be used without it', async ({ page }) => {
+  const missing = { path: servers.input, backend: null, backendType: null, available: null, total: null, missing: 'nas:/films', silent: false }
+  let mounted = false
+  await page.route('**/api/v1/locations/e2e-in/details', (route) => (mounted ? route.continue() : route.fulfill({ json: missing })))
+  await page.route('**/api/v1/locations/e2e-in/use-without-mount', (route) => {
+    mounted = true
+    return route.fulfill({ json: { ...missing, missing: null, available: 10e9, total: 100e9 } })
+  })
+  await page.goto('/locations')
+  const row = page.locator('[data-location="e2e-in"]')
+  await expect(row.getByTestId('location-missing')).toHaveText('Not mounted')
+  await expect(row).toContainText("nas:/films isn't mounted. Transfers wait until it's back.")
+  await expect(row.getByTestId('location-space')).toHaveCount(0)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/location-missing.png` })
+  await row.getByRole('button', { name: 'More for e2e-in' }).click()
+  await page.getByRole('menuitem', { name: 'Use without it…' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Use e2e-in without nas:/films?' })
+  await confirm.getByRole('button', { name: 'Use as it is' }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(row.getByTestId('location-missing')).toHaveCount(0)
+  await expect(row.getByTestId('location-space')).toHaveText('10 GB free of 100 GB')
+})
+
 test('a location is edited in place, its kind kept and its password kept unless typed again', async ({ page, request }) => {
   await request.delete('/api/v1/locations/cloud')
   await request.post('/api/v1/locations', {

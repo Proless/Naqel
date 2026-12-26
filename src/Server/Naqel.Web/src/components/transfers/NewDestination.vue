@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { placeOf } from '../../lib/destinations'
 import { bytes } from '../../lib/format'
 import { placeText } from '../../lib/jobs'
-import { iconOf, type LocationInfo } from '../../lib/locations'
+import { iconOf, missingText, type LocationInfo } from '../../lib/locations'
 import { useDesktop } from '../../stores/desktop'
 import { useLocations } from '../../stores/locations'
 import { RULES, UPLOAD_LINK, useNewTransfer } from '../../stores/new-transfer'
@@ -30,8 +30,9 @@ const PICK = '__pick__'
 const NEW = '__new__'
 
 function choiceOf(location: LocationInfo): Choice {
-  const available = locations.details[location.name]?.available
-  return { label: location.title, value: location.uri, icon: iconOf(location), free: available == null ? undefined : t('locations.space.free', { free: bytes(available) }) }
+  const details = locations.details[location.name]
+  const available = details?.available
+  return { label: location.title, value: location.uri, icon: iconOf(location), free: missingText(details)?.badge ?? (available == null ? undefined : t('locations.space.free', { free: bytes(available) })) }
 }
 // A destination in a location is chosen as the location, and its folder has a field of its own (DestinationFolder)
 const now = computed(() => placeOf(draft.to)?.location ?? draft.to)

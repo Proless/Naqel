@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { bytes, isDone } from '../lib/format'
-import { spaceTaken } from '../lib/locations'
+import { missingText, spaceTaken } from '../lib/locations'
 import { useLocations } from '../stores/locations'
 import { usePlugins } from '../stores/plugins'
 import { useTransfers } from '../stores/transfers'
@@ -58,7 +58,7 @@ export function useSections() {
         return {
           label: location.title,
           to: router.resolve({ name: 'location-files', params: { name: location.name } }).path,
-          note: location.available ? free : t('locations.unavailable'),
+          note: location.available ? (missingText(details)?.badge ?? free) : t('locations.unavailable'),
           taken: location.available ? spaceTaken(details) : null,
         }
       }),

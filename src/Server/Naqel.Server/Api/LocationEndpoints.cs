@@ -41,6 +41,10 @@ internal static class LocationEndpoints
             naqel.Locations.GetDetailsAsync(name, cancellationToken))
             .WithName("GetLocationDetails").WithSummary("Where a location really is, its path and the disk, share or server that holds it, and how much room it has, as its storage said it within the last five minutes; nothing where it can't say.");
 
+        locations.MapPost("/{name}/use-without-mount", (string name, INaqel naqel, CancellationToken cancellationToken) =>
+            naqel.Locations.UseWithoutMountAsync(name, cancellationToken))
+            .WithName("UseLocationWithoutMount").WithSummary("Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on.");
+
         locations.MapDelete("/{name}", (string name, INaqel naqel, CancellationToken cancellationToken) =>
             Endpoints.Done(naqel.Locations.RemoveAsync(name, cancellationToken)))
             .WithName("RemoveLocation").WithSummary("Removes a storage location; jobs that save to it fail when they next need it.");

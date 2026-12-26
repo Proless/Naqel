@@ -37,7 +37,7 @@ const resolvers = useResolvers()
 const plugins = usePlugins()
 const toast = useToast()
 const { t } = useI18n()
-const { name, group, typeText, pluginId, done, share, size, speed, left, bar, waiting, failure, main } = useTransfer(() => props.job)
+const { name, group, typeText, pluginId, done, share, size, speed, left, bar, waiting, held, failure, main } = useTransfer(() => props.job)
 const tone = computed(() => groupLooks[group.value].tone ?? 'plain')
 
 // The fields start from the job as it is when it's opened, and don't jump while being edited: only another job resets
@@ -218,13 +218,15 @@ const links = computed(() =>
     <!-- Why it failed, or why it waits and until when -->
     <UAlert
       v-if="job.error"
-      :color="waiting ? 'warning' : 'error'"
+      :color="held ? 'warning' : 'error'"
       variant="subtle"
-      :icon="waiting ? 'i-lucide-clock' : 'i-lucide-circle-alert'"
+      :icon="held ? 'i-lucide-clock' : 'i-lucide-circle-alert'"
       :title="failure"
       :description="
         waiting
           ? t('transfers.details.nextTry', { time: absoluteTime(waiting) })
+          : held
+            ? t('transfers.details.nextOnceBack')
           : t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })
       "
       data-testid="job-error"

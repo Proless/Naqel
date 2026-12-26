@@ -106,6 +106,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | short name (of a location) | What stands for a location in links, such as `films` in `location://films/`; made from its name unless typed as it's added, and kept. | identifier, slug, ID | `LocationInfo.Name` | الاسم المختصر | Kurzname | Its *name* is what the user calls it, and can be changed. |
 | path (of a location) | Where its folder is on what holds it, such as `/downloads`. | address, directory | `LocationDetails.Path` | المسار | Pfad | |
 | storage (of a location) | What holds a location: a disk, a network share or a server, and its file system or protocol, such as `10.0.0.2:/films (nfs4)` or `nas.example:22 (SFTP)`. | mount, volume, device, file system | `LocationDetails.Backend`, `BackendType` | التخزين | Speicher | |
+| not mounted | Of a location, that the network share or disk it's on isn't there; its transfers wait. | offline, disconnected, unavailable | `LocationDetails.Missing` | غير موصول | Nicht eingehängt | *Not answering* where it's there but silent. |
 | folder | A folder on a disk, or in a location. | directory | `FileStorage` | مجلد | Ordner | |
 | file | One file. | document, item | | ملف | Datei | |
 

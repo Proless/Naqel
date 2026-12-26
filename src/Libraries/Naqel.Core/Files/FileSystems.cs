@@ -38,7 +38,7 @@ internal static class FileSystems
             // Asked first, as that has a share that's mounted on its first use be there
             var space = new StorageDetails { Available = drive.AvailableFreeSpace, Total = drive.TotalSize };
             var mount = MountOf(folder);
-            return space with { Backend = mount?.Device, BackendType = mount?.FileSystem };
+            return space with { Backend = mount?.Device, BackendType = mount?.FileSystem, Mount = mount?.Folder };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -46,7 +46,7 @@ internal static class FileSystems
         }
     }
 
-    private static (string FileSystem, string Device)? MountOf(string folder)
+    private static (string FileSystem, string Device, string Folder)? MountOf(string folder)
     {
         try
         {
@@ -61,13 +61,13 @@ internal static class FileSystems
 
     /// <summary>
     /// The mount a path without links is on, from the lines of Linux's <c>/proc/self/mountinfo</c>: its file system,
-    /// such as <c>nfs4</c>, and its device, such as <c>10.0.0.2:/films</c>.
+    /// such as <c>nfs4</c>, its device, such as <c>10.0.0.2:/films</c>, and the folder it's mounted on.
     /// </summary>
     /// <remarks>
     /// Found as the system goes along a path, from the root's mount into those mounted on it, as a mount can lie over
     /// another one, at the same folder or one above it, which the longest folder alone would get wrong.
     /// </remarks>
-    public static (string FileSystem, string Device)? MountOf(IEnumerable<string> mountInfo, string path)
+    public static (string FileSystem, string Device, string Folder)? MountOf(IEnumerable<string> mountInfo, string path)
     {
         var mounts = mountInfo.Select(Parse).OfType<Mount>().ToList();
         var ids = new HashSet<string>(mounts.Select(mount => mount.Id), StringComparer.Ordinal);
@@ -86,7 +86,7 @@ internal static class FileSystems
             }
             on = next;
         }
-        return (on.FileSystem, on.Device);
+        return (on.FileSystem, on.Device, on.Folder);
     }
 
     private static bool Contains(string folder, string path) =>
@@ -152,6 +152,7 @@ internal static class FileSystems
         return space with
         {
             Backend = device,
+            Mount = device,
             BackendType = GetVolumeInformation(device, null, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, name, (uint)name.Length) ? TextOf(name) : null
         };
     }

@@ -16,6 +16,7 @@ import {
   stateText,
   stateTone,
   statusText,
+  waitsForStorage,
   waitsUntil,
 } from './format'
 
@@ -119,10 +120,18 @@ describe('formats', () => {
   })
 
   it('says that a queued job asked to come back later waits, and until when', () => {
-    expect(statusText({ state: 'Queued', waitsUntil: null })).toBe('Queued')
+    expect(statusText({ state: 'Queued', waitsUntil: null, error: null })).toBe('Queued')
     expect(waitsUntil({ waitsUntil: null })).toBeNull()
-    expect(statusText({ state: 'Queued', waitsUntil: '2026-01-02T03:04:05+00:00' })).toBe('Waiting')
+    expect(statusText({ state: 'Queued', waitsUntil: '2026-01-02T03:04:05+00:00', error: null })).toBe('Waiting')
     expect(waitsUntil({ waitsUntil: '2026-01-02T03:04:05+00:00' })).toEqual(new Date(Date.UTC(2026, 0, 2, 3, 4, 5)))
+  })
+
+  it('says that a queued job waits for its location, which has an error but no time', () => {
+    const error = { kind: 'Network' as const, message: "nas:/films isn't mounted", isTransient: true, key: null } as unknown as JobInfo['error']
+    const held = { state: 'Queued' as const, waitsUntil: null, error }
+    expect([statusText(held), waitsForStorage(held)]).toEqual(['Waiting', true])
+    expect(waitsForStorage({ ...held, state: 'Failed' })).toBe(false)
+    expect(waitsForStorage({ ...held, waitsUntil: '2026-01-02T03:04:05+00:00' })).toBe(false)
   })
 
   it('splits a share into its number and its percent sign, in the language\'s order', () => {

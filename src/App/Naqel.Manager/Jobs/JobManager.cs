@@ -20,6 +20,8 @@ namespace Naqel.Manager;
 /// <item>A job that's asked to come back later (<see cref="JobError.RetryDelay"/>, from <see cref="ShortestWait"/> on)
 /// waits in the queue without holding a place, and is then tried again, but not for longer than
 /// <see cref="LongestWait"/> without moving anything.</item>
+/// <item>A job whose location's storage is missing (<see cref="StorageLocations.Missing"/>), such as a share that isn't
+/// mounted, waits in the queue with that as its error, for as long as it takes, and goes on by itself once it's back.</item>
 /// <item>Disposing the manager stops the engines, which keep what they need to continue the jobs on the next start.</item>
 /// <item>Engines, observers and completion steps can be added and removed while it runs, as plugins load and unload.
 /// An engine can't be removed while a job of its runs.</item>
@@ -92,7 +94,7 @@ public sealed class JobManager : IAsyncDisposable
         _folders = new JobFolders(_locations, _localFiles);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
-        _schedule = new JobSchedule(_jobs, Resolvers, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
+        _schedule = new JobSchedule(_jobs, Resolvers, _locations, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
         {
             MaxActive = options.MaxActiveJobs,
             MaxActivePerHost = options.MaxActiveJobsPerHost
@@ -353,8 +355,8 @@ public sealed class JobManager : IAsyncDisposable
                 }
                 break;
         }
-        // One that waited to be tried again waits for the user instead
-        var paused = job.Info with { State = JobState.Paused, WaitsUntil = null, Error = job.Info.WaitsUntil == null ? job.Info.Error : null };
+        // One that waited to be tried again, or for its storage, waits for the user instead
+        var paused = job.Info with { State = JobState.Paused, WaitsUntil = null, Error = job.Info.State == JobState.Queued ? null : job.Info.Error };
         await _jobs.ChangeAsync(job, paused, JobEventKind.StateChanged).ConfigureAwait(false);
     }
 
@@ -463,6 +465,11 @@ public sealed class JobManager : IAsyncDisposable
         if (deleteData && job.Engine is { Capabilities.DeleteData: false } engine)
         {
             throw new NotSupportedException($"The engine {engine.Name} can't delete what its jobs transferred");
+        }
+        // Its files would stay, on the share that isn't there now, and nothing would know of them anymore
+        if (deleteData && job.EngineJobId != null && await _locations.MissingAsync(job.Info.Destination, fresh: true, _shutdown.Token).ConfigureAwait(false) is { } missing)
+        {
+            throw StorageLocations.Gone(missing, TransferSide.Target);
         }
         if (job.Finishing is { } finishing)
         {

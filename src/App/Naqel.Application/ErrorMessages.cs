@@ -38,6 +38,8 @@ internal static partial class ErrorMessages
         ["locations.noTitle"] = "A location needs a name",
         ["locations.exists"] = "A location named {name} already exists",
         ["locations.unavailable"] = "Location {name} is unavailable: {problem}",
+        ["locations.missing"] = "{backend} isn't mounted, so location {name} can't be used",
+        ["locations.silent"] = "{backend} doesn't answer, so location {name} can't be used",
         ["locations.readFailed"] = "Couldn't read the location: {reason}",
         ["locations.writeFailed"] = "The location can be read, but not written: {reason}",
         ["locations.testTimedOut"] = "The location didn't answer within {seconds} seconds",

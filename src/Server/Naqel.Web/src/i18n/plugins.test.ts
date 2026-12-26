@@ -30,6 +30,14 @@ describe("the plugins' translations", () => {
     expect(translatePlugin(undefined, 'engines.elsewhere.title', 'Elsewhere')).toBe('Elsewhere')
   })
 
+  it("are Naqel's own for why a transfer waits, whatever plugin's engine runs it", () => {
+    i18n.global.locale.value = 'de'
+
+    expect(translatePluginMessage('torrents', 'naqel.locations.missing', 'English', { backend: 'nas:/films', name: 'Filme' })).toBe(
+      'nas:/films ist nicht eingehängt, daher kann der Speicherort Filme nicht verwendet werden',
+    )
+  })
+
   it('are ICU, counting a number the plugin sent as text, and keeping its text whole right to left', () => {
     i18n.global.locale.value = 'ar'
     pluginMessages.value = { cloud: { 'errors.quota': '{count, plural, one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}} في {folder}', broken: '{oops' } }

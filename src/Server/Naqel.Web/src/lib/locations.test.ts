@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backendText, describeSettings, locationTitle, locationTitleError, setLocationTitles, shortNameError, shortNameFor, spaceTaken, spaceText, summaryOf, type LocationInfo, type StorageKindInfo } from './locations'
+import { backendText, describeSettings, locationTitle, locationTitleError, missingText, setLocationTitles, shortNameError, shortNameFor, spaceTaken, spaceText, summaryOf, type LocationInfo, type StorageKindInfo } from './locations'
 
 describe('storage locations', () => {
   it('are called anything no other is', () => {
@@ -22,6 +22,12 @@ describe('storage locations', () => {
     expect(['nas', 'a', 'films-2', 'a'.repeat(63)].map((name) => shortNameError(name, []))).toEqual([null, null, null, null])
     for (const name of ['', 'NAS', 'my films', '-a', 'a-', 'a.b', 'a'.repeat(64)]) expect(shortNameError(name, [])).toBe('Use lowercase letters, digits and hyphens.')
     expect(shortNameError('nas', ['nas'])).toBe('This short name is already in use.')
+  })
+
+  it('say what they lack where their share is missing', () => {
+    expect(missingText({ available: 1 })).toBeNull()
+    expect(missingText({ missing: 'nas:/films' })?.badge).toBe('Not mounted')
+    expect(missingText({ missing: 'nas:/films', silent: true })?.badge).toBe('Not answering')
   })
 
   it('are shown as they are called, one that is not listed by its name in links', () => {

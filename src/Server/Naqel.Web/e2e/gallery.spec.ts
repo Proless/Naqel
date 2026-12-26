@@ -66,6 +66,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(row(page, 'g10')).toContainText('Retries in 25 minutes')
     await expect(row(page, 'g10').getByTitle("This host's limit is reached.")).toBeVisible()
     await expect(row(page, 'g10').getByRole('button', { name: 'Retry now' })).toBeVisible()
+    await expect(row(page, 'g12')).toContainText('Waiting for Films')
+    await expect(row(page, 'g12').getByTitle("10.0.0.2:/films isn't mounted, so location Films can't be used")).toBeVisible()
+    await expect(row(page, 'g12').getByRole('button', { name: 'Retry now' })).toBeVisible()
     await expect(row(page, 'g6')).toContainText('Paused at 42%')
 
     // What's over, without a progress bar, one that's shared on with how that goes

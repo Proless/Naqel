@@ -62,6 +62,16 @@ public interface ILocationOperations
     Task<LocationDetails> GetDetailsAsync(string name, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Goes on with a location's folder as it is, though the share or the disk it was on isn't there
+    /// (<see cref="LocationDetails.Missing"/>), such as once the user has moved it to another disk; the jobs that waited
+    /// for that go on, too.
+    /// </summary>
+    /// <returns>Where the location is now</returns>
+    /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), or it isn't
+    /// available (<see cref="NaqelErrorCode.InvalidState"/>)</exception>
+    Task<LocationDetails> UseWithoutMountAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Removes a storage location. Jobs that save to it fail when they next need it.
     /// </summary>
     Task RemoveAsync(string name, CancellationToken cancellationToken = default);
@@ -285,6 +295,16 @@ public sealed record LocationDetails
 
     /// <summary>All the bytes there's room for, written or not, or <c>null</c> where its storage can't say.</summary>
     public long? Total { get; init; }
+
+    /// <summary>
+    /// The share or disk its folder was on, such as <c>10.0.0.2:/films</c>, where that isn't there now, or <c>null</c>.
+    /// Jobs that use the location wait until it's back, or the user goes on without it
+    /// (<see cref="ILocationOperations.UseWithoutMountAsync"/>).
+    /// </summary>
+    public string? Missing { get; init; }
+
+    /// <summary>Whether what's <see cref="Missing"/> is mounted, but doesn't answer, such as a share whose server is off.</summary>
+    public bool Silent { get; init; }
 }
 
 /// <summary>

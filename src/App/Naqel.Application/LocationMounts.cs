@@ -1,0 +1,179 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Naqel.Contracts;
+using Naqel.Files;
+using Naqel.Manager;
+using Naqel.Plugins;
+using Naqel.Storage;
+
+namespace Naqel.Application;
+
+/// <summary>
+/// Whether what holds each folder location is there: the network share or the disk its folder was on when it was last
+/// seen. Without it the folder is only one on the disk below, where nothing that belongs on the share may be saved, nor
+/// is what's on the share found. What a location was on is learnt as it's used, so there's nothing to set up.
+/// </summary>
+/// <param name="store">Where what each was on is kept</param>
+/// <param name="data">Naqel's data folder, on the system's own disk</param>
+/// <param name="registry">The locations</param>
+/// <param name="time">The clock</param>
+/// <param name="changed">Called when a location's storage went missing, or came back</param>
+internal sealed class LocationMounts(ISettingsStore store, string data, LocationRegistry registry, TimeProvider time, Action<StorageLocation> changed)
+{
+    private const string Scope = "naqel.mounts";
+
+    // How long an answer counts, as every job that may start asks
+    private static readonly TimeSpan s_keptFor = TimeSpan.FromSeconds(1);
+
+    // How long the system has to answer; a share whose server is off may never do. Jobs wait meanwhile, but only once, as
+    // what hasn't answered isn't waited for again
+    private static readonly TimeSpan s_answersWithin = TimeSpan.FromSeconds(3);
+
+    private readonly ConcurrentDictionary<string, HeldBy> _was = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Look> _looks = new(StringComparer.Ordinal);
+    private readonly FileStorage _data = new(data);
+
+    /// <summary>Reads what each location was on, as Naqel starts.</summary>
+    public async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        foreach (var (name, json) in await store.GetAllAsync(Scope, cancellationToken).ConfigureAwait(false))
+        {
+            if (JsonSerializer.Deserialize<HeldBy>(json) is { } was)
+            {
+                _was[name] = was;
+            }
+        }
+    }
+
+    /// <summary>What a location lacks, or <c>null</c> where it's there, or isn't a folder of this computer.</summary>
+    /// <param name="location">The location</param>
+    /// <param name="fresh">Whether to look now, not to take what was seen a moment ago</param>
+    /// <param name="cancellationToken">Stops waiting</param>
+    public async Task<MissingStorage?> MissingAsync(StorageLocation location, bool fresh, CancellationToken cancellationToken)
+    {
+        if (location.Storage is not FileStorage folder || registry.Find(location.Name) == null)
+        {
+            return null;
+        }
+        Look look;
+        lock (_looks)
+        {
+            var known = _looks.GetValueOrDefault(location.Name);
+            // One that's still looking isn't asked beside, as each may hold a thread for good
+            var goesOn = known != null && known.Folder == folder && (known.Seen is { IsCompleted: false } || !fresh && time.GetUtcNow() - known.At < s_keptFor);
+            _looks[location.Name] = look = goesOn ? known! : new Look(folder, time.GetUtcNow(), SeeAsync(folder)) { Missing = known?.Missing };
+        }
+        StorageDetails? now = null;
+        StorageDetails system = new();
+        try
+        {
+            (now, system) = await (look.Silent ? look.Seen.WaitAsync(TimeSpan.Zero, cancellationToken) : look.Seen.WaitAsync(s_answersWithin, cancellationToken)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            look.Silent = true;
+        }
+        var was = _was.TryGetValue(location.Name, out var kept) && kept.Path == folder.Root ? kept : null;
+        var missing = now == null ? new MissingStorage(was?.Backend ?? folder.Root, Silent: true) : was != null && IsGone(was, now, system) ? new MissingStorage(was.Backend, Silent: false) : null;
+        if (missing == null && now is { Backend: { } backend, Mount: { } mount })
+        {
+            var held = new HeldBy(folder.Root, mount, backend, now.BackendType ?? "", Apart: backend != system.Backend);
+            if (held != was)
+            {
+                _was[location.Name] = held;
+                await store.SetAsync(Scope, [new(location.Name, JsonSerializer.Serialize(held))], cancellationToken).ConfigureAwait(false);
+            }
+        }
+        var before = look.Missing;
+        look.Missing = missing;
+        if (before != missing)
+        {
+            changed(location);
+        }
+        return missing;
+    }
+
+    /// <summary>Forgets what a location was on: it's removed, or the user goes on with what its folder is on now.</summary>
+    public async Task ForgetAsync(string name, CancellationToken cancellationToken)
+    {
+        await store.SetAsync(Scope, [new(name, null)], cancellationToken).ConfigureAwait(false);
+        _was.TryRemove(name, out _);
+        lock (_looks)
+        {
+            _looks.TryRemove(name, out _);
+        }
+    }
+
+    private async Task<(StorageDetails Now, StorageDetails System)> SeeAsync(FileStorage folder)
+    {
+        var system = _data.GetDetailsAsync(CancellationToken.None);
+        return (await folder.GetDetailsAsync(CancellationToken.None).ConfigureAwait(false), await system.ConfigureAwait(false));
+    }
+
+    /// <summary>Whether what a folder was on isn't what it's on now, but gone, as far as can be told.</summary>
+    /// <param name="was">What it was on</param>
+    /// <param name="now">What it's on now</param>
+    /// <param name="system">What Naqel's own data is on</param>
+    internal static bool IsGone(HeldBy was, StorageDetails now, StorageDetails system)
+    {
+        // Nothing can be said of it, such as a drive that isn't there on Windows, or a mount that broke
+        if (now.Mount == null)
+        {
+            return now.Available == null;
+        }
+        // Mounted only once it's used, and it couldn't be
+        if (now.BackendType == "autofs")
+        {
+            return true;
+        }
+        // Nothing is mounted where it was, only on a folder above
+        if (was.Mount != now.Mount && was.Mount.StartsWith(now.Mount.EndsWith('/') ? now.Mount : now.Mount + "/", StringComparison.Ordinal))
+        {
+            return true;
+        }
+        // In a container the folder stays a mount of its own, of the host's disk where the share isn't there
+        return IsNetwork(was.Type) && !IsNetwork(now.BackendType ?? "") || was.Apart && now.Backend == system.Backend;
+    }
+
+    private static bool IsNetwork(string type) =>
+        type is "nfs" or "nfs4" or "cifs" or "smb3" or "smbfs" or "9p" or "ceph" or "glusterfs" or "afs" or "davfs" || type.StartsWith("fuse.", StringComparison.Ordinal);
+
+    /// <summary>What a location's folder was on.</summary>
+    /// <param name="Path">The folder</param>
+    /// <param name="Mount">Where that was mounted</param>
+    /// <param name="Backend">What it was, such as <c>10.0.0.2:/films</c></param>
+    /// <param name="Type">Its file system</param>
+    /// <param name="Apart">Whether it was another than the one Naqel's own data is on</param>
+    internal sealed record HeldBy(string Path, string Mount, string Backend, string Type, bool Apart);
+
+    private sealed class Look(FileStorage folder, DateTimeOffset at, Task<(StorageDetails Now, StorageDetails System)> seen)
+    {
+        public FileStorage Folder => folder;
+
+        public DateTimeOffset At => at;
+
+        public Task<(StorageDetails Now, StorageDetails System)> Seen => seen;
+
+        public bool Silent { get; set; }
+
+        public MissingStorage? Missing { get; set; }
+    }
+}
+
+/// <summary>What a location lacks.</summary>
+/// <param name="Backend">What isn't there, such as <c>10.0.0.2:/films</c></param>
+/// <param name="Silent">Whether it's there, but doesn't answer</param>
+internal sealed record MissingStorage(string Backend, bool Silent)
+{
+    /// <summary>What an operation on the location fails with.</summary>
+    public NaqelException For(string title) => ErrorMessages.Create(NaqelErrorCode.InvalidState, Key, ("backend", Backend), ("name", title));
+
+    /// <summary>What a job that uses the location waits with. The UIs word it themselves, whatever engine runs the job.</summary>
+    public JobError ErrorFor(string title)
+    {
+        var error = For(title);
+        return new JobError(TransferErrorKind.Network, error.Message, IsTransient: true) { Key = $"naqel.{Key}", Arguments = error.Arguments.ToDictionary(StringComparer.Ordinal) };
+    }
+
+    private string Key => Silent ? "locations.silent" : "locations.missing";
+}

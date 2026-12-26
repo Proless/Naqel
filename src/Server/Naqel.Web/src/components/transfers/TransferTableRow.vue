@@ -13,14 +13,14 @@ import TransferName from './TransferName.vue'
 const props = defineProps<{ job: JobInfo; selected: boolean }>()
 const emit = defineEmits<{ select: [range: boolean] }>()
 const { t } = useI18n()
-const { name, group, type, typeText, typeIcon, from, to, speed, left, status, waiting, failure, reason, done, bar, main, menu, shown, open } = useTransfer(() => props.job)
+const { name, group, type, typeText, typeIcon, from, to, speed, left, status, held, failure, reason, done, bar, main, menu, shown, open } = useTransfer(() => props.job)
 
 const running = computed(() => group.value === 'in-progress')
 const state = computed(() => (group.value === 'attention' ? reason.value : running.value && speed.value ? speed.value : status.value))
 // What there's no room for: all of why it needs attention or waits, how long is left, or when exactly it completed
 const more = computed(() => {
   if (group.value === 'attention') return reason.value
-  if (waiting.value) return failure.value
+  if (held.value) return failure.value
   if (running.value) return left.value || undefined
   return done.value && props.job.completed ? absoluteTime(new Date(props.job.completed)) : undefined
 })
@@ -66,7 +66,7 @@ function onClick(event: MouseEvent): void {
     <td class="cell cell--to" :title="to"><span class="place" dir="auto">{{ to }}</span></td>
     <td class="cell cell--state" :title="more">
       <div class="state">
-        <ProgressLine v-if="bar && !waiting && group !== 'attention'" :value="bar.value" :state="bar.state" size="sm" :label="name" class="state__bar" />
+        <ProgressLine v-if="bar && !held && group !== 'attention'" :value="bar.value" :state="bar.state" size="sm" :label="name" class="state__bar" />
         <component :is="done && job.completed ? 'time' : 'span'" class="state__text place" dir="auto" :datetime="done ? (job.completed ?? undefined) : undefined">{{ state }}</component>
       </div>
     </td>

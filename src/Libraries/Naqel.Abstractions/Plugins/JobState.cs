@@ -8,7 +8,8 @@ public enum JobState
 {
     /// <summary>
     /// Waiting for its turn; the manager starts it when fewer jobs run than it allows, and not before the time it was
-    /// asked to come back at, if any (<see cref="JobInfo.WaitsUntil"/>).
+    /// asked to come back at, if any (<see cref="JobInfo.WaitsUntil"/>), nor while what holds its location is missing
+    /// (<see cref="JobInfo.Error"/>).
     /// </summary>
     Queued,
 
