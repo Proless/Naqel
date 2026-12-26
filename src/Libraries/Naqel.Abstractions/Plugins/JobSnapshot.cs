@@ -19,6 +19,12 @@ public sealed record JobSnapshot
     /// <summary>The bytes of all files, or <c>null</c> while any length is unknown.</summary>
     public long? Total { get; init; }
 
+    /// <summary>
+    /// While the job is <see cref="JobState.Checking"/>, the bytes that were checked so far, across all files, for an engine
+    /// that says; otherwise <c>null</c>.
+    /// </summary>
+    public long? Checked { get; init; }
+
     /// <summary>The current rate in bytes per second.</summary>
     public double Rate { get; init; }
 

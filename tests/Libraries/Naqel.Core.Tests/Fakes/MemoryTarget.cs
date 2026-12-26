@@ -36,6 +36,18 @@ public sealed class MemoryTarget : ITransferTarget
     /// </summary>
     public Func<CancellationToken, Task>? OnAbort { get; init; }
 
+    /// <summary>
+    /// Changes what's kept of what a write read, with the number of the write and where the bytes belong, like a disk that
+    /// makes mistakes.
+    /// </summary>
+    public Action<int, long, Memory<byte>>? OnStore { get; init; }
+
+    /// <summary>
+    /// Runs when the engine reads back what was written, with the number of the read and its content; throw to fail it, or
+    /// return another stream, to fail or stall in the middle.
+    /// </summary>
+    public Func<int, Stream, Task<Stream>>? OnReadBack { get; init; }
+
     private int _opens;
 
     /// <summary>
@@ -214,6 +226,7 @@ public sealed class MemorySession(MemoryTarget target, TargetOpenRequest request
                 }
 
                 // Every byte read is kept at once, which is what ResumableParts promises
+                target.OnStore?.Invoke(index, position, buffer.AsMemory(0, read));
                 Store(position, buffer, read);
                 position += read;
                 written += read;
@@ -252,16 +265,33 @@ public sealed class MemorySession(MemoryTarget target, TargetOpenRequest request
     }
 
     /// <summary>
-    /// How often the engine read the data back to verify a checksum.
+    /// The ranges the engine read back, in the order it asked for them.
     /// </summary>
-    public int HashReads { get; private set; }
-
-    public Task<byte[]> ComputeHashAsync(System.Security.Cryptography.HashAlgorithmName algorithm, long length, CancellationToken cancellationToken)
+    public IReadOnlyList<ByteRange> ReadBacks
     {
-        HashReads++;
-        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(algorithm);
-        hash.AppendData(Data.AsSpan(0, (int)length));
-        return Task.FromResult(hash.GetHashAndReset());
+        get
+        {
+            lock (_lock)
+            {
+                return _readBacks.ToArray();
+            }
+        }
+    }
+
+    private readonly List<ByteRange> _readBacks = [];
+
+    public async Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken)
+    {
+        int index;
+        lock (_lock)
+        {
+            index = _readBacks.Count;
+            _readBacks.Add(range);
+        }
+        var data = Data;
+        var start = (int)Math.Min(range.Start, data.Length);
+        Stream content = new MemoryStream(data, start, (int)Math.Min(range.Length!.Value, data.Length - start), writable: false);
+        return target.OnReadBack == null ? content : await target.OnReadBack(index, content);
     }
 
     public ValueTask DisposeAsync()

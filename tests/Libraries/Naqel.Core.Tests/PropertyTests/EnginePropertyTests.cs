@@ -27,7 +27,10 @@ public sealed class EnginePropertyTests
         TargetFailsBeforeReading,
 
         /// <summary>The write fails after reading its whole part, like a lost answer to an upload.</summary>
-        TargetFailsAfterReading
+        TargetFailsAfterReading,
+
+        /// <summary>The write keeps another byte than it read, which only reading back finds.</summary>
+        TargetSpoils
     }
 
     private sealed record Fault(FaultKind Kind, int Attempt, int Offset);
@@ -48,6 +51,7 @@ public sealed class EnginePropertyTests
         bool WithChecksum,
         int MaxRetries,
         int? SourceMaxConnections,
+        bool ReadBack,
         Fault[] Faults);
 
     private static readonly Gen<Fault> FaultGen =
@@ -72,12 +76,15 @@ public sealed class EnginePropertyTests
         from withChecksum in Gen.Frequency((1, Gen.Const(true)), (3, Gen.Const(false)))
         from maxRetries in Gen.Int[0, 4]
         from sourceMaxConnections in Gen.Frequency((3, Gen.Const((int?)null)), (1, Gen.Int[1, 3].Select(limit => (int?)limit)))
+        from readBack in Gen.Bool
         from faults in FaultGen.Array[0, 4]
         select new Scenario(length, connections, hasVersion, supportsRanges, parallelParts, splittableParts, interleaved, connectionsLater,
-            changeAtWrite, resumableParts, resumable, repeatableWrites, withChecksum, maxRetries, sourceMaxConnections, faults);
+            changeAtWrite, resumableParts, resumable, repeatableWrites, withChecksum, maxRetries, sourceMaxConnections, readBack,
+            [.. faults.Where(fault => readBack || fault.Kind != FaultKind.TargetSpoils)]);
 
     // The messages of the faults the test injects
     private static readonly string[] InjectedErrors = ["Denied", "The connection was refused", "The connection was reset", "The disk is busy", "The answer was lost"];
+    private const string Spoiled = "What was written differs from what was transferred";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -85,6 +92,14 @@ public sealed class EnginePropertyTests
     public Task Every_transfer_commits_exactly_the_content_or_nothing()
     {
         return ScenarioGen.SampleAsync(RunAsync, iter: 300, threads: 1, print: Describe, writeLine: TestContext.Current.TestOutputHelper!.WriteLine);
+    }
+
+    [Fact]
+    public Task Whatever_a_target_spoils_is_repaired_or_never_made_visible()
+    {
+        var spoils = from attempt in Gen.Int[0, 6] from offset in Gen.Int[0, 12_000] select new Fault(FaultKind.TargetSpoils, attempt, offset);
+        var spoiled = from scenario in ScenarioGen from faults in spoils.Array[1, 4] select scenario with { ReadBack = true, Faults = [.. scenario.Faults.Take(1), .. faults] };
+        return spoiled.SampleAsync(RunAsync, iter: 300, threads: 1, print: Describe, writeLine: TestContext.Current.TestOutputHelper!.WriteLine);
     }
 
     private static async Task RunAsync(Scenario scenario)
@@ -120,6 +135,7 @@ public sealed class EnginePropertyTests
             var session = Assert.Single(committed);
             Assert.Equal(content, session.Data);
             Assert.Equal(content.Length, result.Transferred);
+            Assert.Equal(scenario.ReadBack, result.ReadBack);
         }
         else
         {
@@ -130,7 +146,7 @@ public sealed class EnginePropertyTests
             Assert.NotEmpty(scenario.Faults);
             foreach (var error in failure.PartFailures.Select(part => part.Error).Append(failure.Error))
             {
-                Assert.Contains(error.Message, InjectedErrors);
+                Assert.True(InjectedErrors.Contains(error.Message) || error.Message.StartsWith(Spoiled, StringComparison.Ordinal), error.Message);
             }
         }
 
@@ -161,7 +177,8 @@ public sealed class EnginePropertyTests
     private static async Task CheckCheckpointAsync(TransferCheckpoint checkpoint, byte[] content, MemoryTarget target, Scenario scenario)
     {
         var kept = target.Sessions.Single(session => session.ResumeToken == checkpoint.ResumeToken).Data;
-        foreach (var part in checkpoint.Parts)
+        // What was spoiled is only found once it's read back
+        foreach (var part in scenario.Faults.Any(fault => fault.Kind == FaultKind.TargetSpoils) ? [] : checkpoint.Parts)
         {
             for (var i = part.Range.Start; i < part.Range.Start + part.Completed; i++)
             {
@@ -174,6 +191,7 @@ public sealed class EnginePropertyTests
             .ResumeFrom(checkpoint).RunAsync(cancellationToken: Token);
 
         Assert.Equal(content.Length, result.Transferred);
+        Assert.Equal(scenario.ReadBack, result.ReadBack);
         Assert.Equal(content, target.Sessions.Last(session => session.Completed).Data);
     }
 
@@ -227,6 +245,16 @@ public sealed class EnginePropertyTests
                 }
                 return Has(write, FaultKind.TargetFailsBeforeReading) ? throw new IOException("The disk is busy") : Task.CompletedTask;
             },
+            OnStore = (write, position, bytes) =>
+            {
+                foreach (var fault in scenario.Faults.Where(fault => faulty.Value && fault.Kind == FaultKind.TargetSpoils && fault.Attempt == write))
+                {
+                    if (fault.Offset >= position && fault.Offset < position + bytes.Length)
+                    {
+                        bytes.Span[(int)(fault.Offset - position)] ^= 1;
+                    }
+                }
+            },
             AfterRead = (write, _) => Has(write, FaultKind.TargetFailsAfterReading) ? throw new IOException("The answer was lost") : Task.CompletedTask
         };
     }
@@ -239,6 +267,8 @@ public sealed class EnginePropertyTests
         Retry = new RetryPolicy { MaxRetries = scenario.MaxRetries, InitialDelay = TimeSpan.Zero, Jitter = false },
         ResponseTimeout = TimeSpan.FromSeconds(10),
         IdleTimeout = TimeSpan.FromSeconds(10),
+        ReadBack = scenario.ReadBack,
+        ReadBackBlockSize = 700,
         ExpectedChecksum = scenario.WithChecksum ? new Checksum(HashAlgorithmName.SHA256, SHA256.HashData(content)) : null
     };
 

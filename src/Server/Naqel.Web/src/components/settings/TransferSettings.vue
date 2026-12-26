@@ -113,6 +113,12 @@ async function save(): Promise<void> {
         :label="t('settings.transfers.followUps')"
         :description="t('settings.transfers.followUpsDescription')"
       />
+      <USwitch
+        v-model="fields.checkSavedFiles"
+        class="field"
+        :label="t('settings.transfers.checkFiles')"
+        :description="t('settings.transfers.checkFilesDescription')"
+      />
     </FieldGroup>
     <LocationDialog v-model:open="makingLocation" @added="locationAdded" />
     <p v-if="problem" class="form__error" role="alert">{{ problem }}</p>

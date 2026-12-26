@@ -47,6 +47,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly StorageLocations _locations;
     private readonly StorageRoutes _routes;
     private volatile bool _startFollowUps;
+    private volatile bool _checkSavedFiles;
     private readonly IJobPlacement? _placement;
     // The jobs the rules place, read by their engines while the manager holds its lock
     private readonly ConcurrentDictionary<string, ManagedJob> _byRules = new(StringComparer.Ordinal);
@@ -81,6 +82,7 @@ public sealed class JobManager : IAsyncDisposable
         _routes = new StorageRoutes(options.Locations, options.LocalFiles);
         _initialObservers = [.. options.Observers];
         _startFollowUps = options.StartFollowUps;
+        _checkSavedFiles = options.CheckSavedFiles;
         _placement = options.Placement;
         if (options.Engines.Count == 0)
         {
@@ -138,6 +140,16 @@ public sealed class JobManager : IAsyncDisposable
     {
         get => _startFollowUps;
         set => _startFollowUps = value;
+    }
+
+    /// <summary>
+    /// Whether the files jobs save are read back and compared (<see cref="JobManagerOptions.CheckSavedFiles"/>). Changes take
+    /// effect for files whose transfer starts after.
+    /// </summary>
+    public bool CheckSavedFiles
+    {
+        get => _checkSavedFiles;
+        set => _checkSavedFiles = value;
     }
 
     /// <summary>
@@ -201,7 +213,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, PlaceAsync);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, () => _checkSavedFiles, PlaceAsync);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {

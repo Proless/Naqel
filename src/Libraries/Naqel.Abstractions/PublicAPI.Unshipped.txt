@@ -778,3 +778,20 @@ Naqel.Plugins.IJobFiles.AddAsync(Naqel.Plugins.SavedFile! file, System.Threading
 Naqel.Plugins.SavedFile.Tag.get -> string?
 Naqel.Plugins.SavedFile.SavedFile(string! Path, string? StoragePath, string? Location, long? Length) -> void
 Naqel.Plugins.SavedFile.Tag.init -> void
+const Naqel.CheckpointHash.Size = 16 -> int
+Naqel.TransferState.Completing = 4 -> Naqel.TransferState
+Naqel.TransferState.Completed = 5 -> Naqel.TransferState
+Naqel.TransferState.Failed = 6 -> Naqel.TransferState
+Naqel.TransferState.Canceled = 7 -> Naqel.TransferState
+Naqel.TransferState.Verifying = 3 -> Naqel.TransferState
+Naqel.CheckpointHash
+Naqel.TransferProgress.Verified.get -> long
+Naqel.TransferProgress.Verified.init -> void
+Naqel.CheckpointHash.CheckpointHash(Naqel.ByteRange range, System.ReadOnlyMemory<byte> hash) -> void
+Naqel.CheckpointHash.Range.get -> Naqel.ByteRange
+Naqel.CheckpointHash.Hash.get -> System.ReadOnlyMemory<byte>
+Naqel.TransferCheckpoint.TransferCheckpoint(long? length, string? sourceIdentity, string? sourceVersion, string? resumeToken, System.Collections.Generic.IEnumerable<Naqel.CheckpointPart!>! parts, System.Collections.Generic.IEnumerable<Naqel.CheckpointHash!>? hashes = null) -> void
+Naqel.TransferCheckpoint.Hashes.get -> System.Collections.Generic.IReadOnlyList<Naqel.CheckpointHash!>?
+Naqel.IVerifiableSession.OpenReadAsync(Naqel.ByteRange range, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.IO.Stream!>!
+Naqel.Plugins.JobSnapshot.Checked.get -> long?
+Naqel.Plugins.JobSnapshot.Checked.init -> void

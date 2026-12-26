@@ -128,6 +128,8 @@ test.describe("Naqel's settings", () => {
     await section.getByRole('textbox', { name: 'Folder' }).fill('incoming')
     await expect(section.getByRole('switch', { name: 'Automatically open downloaded torrent files' })).toBeChecked()
     await section.getByRole('switch', { name: 'Automatically open downloaded torrent files' }).click()
+    await expect(section.getByRole('switch', { name: 'Check files after saving' })).not.toBeChecked()
+    await section.getByRole('switch', { name: 'Check files after saving' }).click()
     // A file that's there is kept, the new one beside it, unless the user says otherwise
     await expect(section.getByRole('radio', { name: 'Keep both' })).toBeChecked()
     await section.getByRole('radio', { name: 'Replace' }).check()
@@ -135,7 +137,7 @@ test.describe("Naqel's settings", () => {
     await page.screenshot({ path: `${screenshots}/settings.png`, fullPage: true })
     await section.getByRole('button', { name: 'Save' }).click()
     await expect(toast(page, 'Settings saved')).toBeVisible()
-    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/incoming/', writeMode: 'Overwrite', startFollowUps: false })
+    expect(await settingsOf(request)).toMatchObject({ maxActiveJobs: 5, maxActiveJobsPerHost: 2, connectionsPerJob: 6, maxBytesPerSecond: 750_000, defaultDestination: 'location://e2e-out/incoming/', writeMode: 'Overwrite', startFollowUps: false, checkSavedFiles: true })
     await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled()
 
     await atOnce.fill('9')

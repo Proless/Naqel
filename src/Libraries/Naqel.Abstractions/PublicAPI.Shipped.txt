@@ -440,7 +440,6 @@ Naqel.ITransferTarget
 Naqel.ITransferTarget.Capabilities.get -> Naqel.TargetCapabilities!
 Naqel.ITransferTarget.OpenAsync(Naqel.TargetOpenRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.ITargetSession!>!
 Naqel.IVerifiableSession
-Naqel.IVerifiableSession.ComputeHashAsync(System.Security.Cryptography.HashAlgorithmName algorithm, long length, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<byte[]!>!
 Naqel.PartFailure
 Naqel.PartFailure.Attempts.get -> int
 Naqel.PartFailure.Error.get -> Naqel.TransferException!
@@ -598,7 +597,6 @@ Naqel.TransferCheckpoint.ResumeToken.get -> string?
 Naqel.TransferCheckpoint.Serialize() -> string!
 Naqel.TransferCheckpoint.SourceIdentity.get -> string?
 Naqel.TransferCheckpoint.SourceVersion.get -> string?
-Naqel.TransferCheckpoint.TransferCheckpoint(long? length, string? sourceIdentity, string? sourceVersion, string? resumeToken, System.Collections.Generic.IEnumerable<Naqel.CheckpointPart!>! parts) -> void
 Naqel.TransferErrorKind
 Naqel.TransferErrorKind.AccessDenied = 2 -> Naqel.TransferErrorKind
 Naqel.TransferErrorKind.AlreadyExists = 9 -> Naqel.TransferErrorKind
@@ -645,10 +643,6 @@ Naqel.TransferSide.Source = 1 -> Naqel.TransferSide
 Naqel.TransferSide.Target = 2 -> Naqel.TransferSide
 Naqel.TransferSide.Unknown = 0 -> Naqel.TransferSide
 Naqel.TransferState
-Naqel.TransferState.Canceled = 6 -> Naqel.TransferState
-Naqel.TransferState.Completed = 4 -> Naqel.TransferState
-Naqel.TransferState.Completing = 3 -> Naqel.TransferState
-Naqel.TransferState.Failed = 5 -> Naqel.TransferState
 Naqel.TransferState.Preparing = 0 -> Naqel.TransferState
 Naqel.TransferState.Retrying = 2 -> Naqel.TransferState
 Naqel.TransferState.Transferring = 1 -> Naqel.TransferState

@@ -747,6 +747,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await FolderAsync(naqel, "downloads", Downloads);
         // Files another engine takes continue with it unless the user says otherwise
         Assert.True((await naqel.Settings.GetAsync(Token)).StartFollowUps);
+        // Reading what's saved back takes its time, so only a user who wants it has it
+        Assert.False((await naqel.Settings.GetAsync(Token)).CheckSavedFiles);
         // The UI's look is the same wherever it's shown: as the system is, until it's chosen
         var defaults = await naqel.Settings.GetAsync(Token);
         Assert.Equal((ColorScheme.System, (string?)null), (defaults.Scheme, defaults.Language));
@@ -760,6 +762,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
             DefaultDestination = ToDownloads,
             PluginSources = [new PluginSource("Test feed", "https://feed.test/v3/index.json"), new PluginSource("Packages", "/srv/packages") { Enabled = false }],
             StartFollowUps = false,
+            CheckSavedFiles = true,
             WriteMode = WriteMode.Overwrite,
             Scheme = ColorScheme.Dark,
             Language = "ar",
@@ -2314,10 +2317,10 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { PluginSources = [new PluginSource("One", "/srv/feed"), new PluginSource("Two", "/srv/feed ")] }, Token)));
         Assert.Equal(NaqelErrorCode.InvalidArgument, await CodeOfAsync(() => naqel.Settings.SetAsync(new NaqelSettings { DefaultDestination = new Uri("location://nowhere/") }, Token)));
 
-        var set = await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1 }, Token);
+        var set = await naqel.Settings.SetAsync(new NaqelSettings { MaxActiveJobs = 1, CheckSavedFiles = true }, Token);
 
-        Assert.Equal(1, set.MaxActiveJobs);
-        Assert.Equal(1, AppOf(naqel).Manager.MaxActiveJobs);
+        Assert.Equal((1, true), (set.MaxActiveJobs, set.CheckSavedFiles));
+        Assert.Equal((1, true), (AppOf(naqel).Manager.MaxActiveJobs, AppOf(naqel).Manager.CheckSavedFiles));
         Assert.Equal(1, (await events.WaitForAsync<SettingsChanged>(_ => true, "the settings changed")).Settings.MaxActiveJobs);
         var info = await naqel.GetInfoAsync(Token);
         Assert.Equal(("1.2.3-test", true), (info.Version, info.LocalFiles));

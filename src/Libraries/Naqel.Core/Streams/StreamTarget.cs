@@ -3,7 +3,6 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -116,24 +115,11 @@ public sealed class StreamTarget : ITransferTarget
 
         public Task AbortAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-        public async Task<byte[]> ComputeHashAsync(HashAlgorithmName algorithm, long length, CancellationToken cancellationToken)
+        public Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken)
         {
-            var stream = target._stream;
-            if (!stream.CanSeek || !stream.CanRead)
-            {
-                throw new TransferException("A stream that can't seek and read can't be read back", TransferErrorKind.Unsupported, side: TransferSide.Target);
-            }
-
-            await target._gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                stream.Position = target._origin;
-                return await Hashing.HashAsync(stream, algorithm, length, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                target._gate.Release();
-            }
+            return target.Capabilities.Verifiable
+                ? Task.FromResult<Stream>(new WrittenContent(target, target._origin + range.Start))
+                : throw new TransferException("A stream that can't seek and read can't be read back", TransferErrorKind.Unsupported, side: TransferSide.Target);
         }
 
         public ValueTask DisposeAsync()
@@ -141,5 +127,66 @@ public sealed class StreamTarget : ITransferTarget
             // The caller owns the stream
             return default;
         }
+    }
+    /// <summary>
+    /// What was written, from a position on, read from the caller's stream while others may read it elsewhere; disposing it
+    /// leaves that one open.
+    /// </summary>
+    private sealed class WrittenContent(StreamTarget target, long position) : Stream
+    {
+        private long _position = position;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer, offset, count, CancellationToken.None).GetAwaiter().GetResult();
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            Stream.ValidateBufferArguments(buffer, offset, count);
+            return ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+        }
+
+#if NETSTANDARD2_0
+        // netstandard2.0's Stream has no Memory overloads; the array overloads call this one
+        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+#else
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+#endif
+        {
+            await target._gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                target._stream.Position = _position;
+                var read = await target._stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+                _position += read;
+                return read;
+            }
+            finally
+            {
+                target._gate.Release();
+            }
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

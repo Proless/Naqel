@@ -16,6 +16,12 @@
 		<Using Include="Xunit" />
 	</ItemGroup>
 
+	<!-- The libraries' fakes of a target that's read back -->
+	<ItemGroup>
+		<Compile Include="..\..\Libraries\Naqel.Core.Tests\Fakes\ReadBackTarget.cs" Link="Fakes\ReadBackTarget.cs" />
+		<Compile Include="..\..\Libraries\Naqel.Core.Tests\Fakes\FaultyStreams.cs" Link="Fakes\FaultyStreams.cs" />
+	</ItemGroup>
+
 	<!-- What Naqel.Abstractions' package brings a plugin's build -->
 	<ItemGroup>
 		<None Include="..\..\..\src\Libraries\Naqel.Abstractions\build\Naqel.Abstractions.targets" Link="plugin-targets\Naqel.Abstractions.targets" CopyToOutputDirectory="PreserveNewest" />

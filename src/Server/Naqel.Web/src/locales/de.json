@@ -686,6 +686,8 @@
       "whenThere": "Wenn die Datei existiert",
       "followUps": "Heruntergeladene Torrent-Dateien automatisch öffnen",
       "followUpsDescription": "Startet den Torrent am selben Speicherort.",
+      "checkFiles": "Dateien nach dem Speichern prüfen",
+      "checkFilesDescription": "Liest jede Datei zurück und vergleicht sie mit den übertragenen Daten. Übertragungen dauern länger.",
       "undo": "Änderungen verwerfen",
       "save": "Speichern",
       "saved": "Einstellungen gespeichert",

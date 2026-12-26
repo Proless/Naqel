@@ -253,6 +253,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             MaxActiveJobs = settings.MaxActiveJobs,
             MaxActiveJobsPerHost = settings.MaxActiveJobsPerHost,
             StartFollowUps = settings.StartFollowUps,
+            CheckSavedFiles = settings.CheckSavedFiles,
             ResolverOrder = settings.ResolverOrder,
             Placement = Rules,
             WorkFolder = Path.Combine(_data, "work"),

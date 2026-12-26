@@ -56,8 +56,7 @@ public sealed record TransferOptions
     /// <summary>
     /// How long to wait for a source or target to respond: for the source to describe or start sending the content,
     /// and for the target to open, to finish a part once it has read all of it (such as the server's answer to an
-    /// upload), to complete, and to clean up after a failure. Reading the target back to verify a checksum has no limit,
-    /// since it takes as long as the content is large.
+    /// upload), to complete, and to clean up after a failure. Where the target is read back, it's how long each read may take.
     /// </summary>
     public TimeSpan ResponseTimeout
     {
@@ -159,6 +158,24 @@ public sealed record TransferOptions
     /// (<see cref="SourceInfo.Checksum"/>) is verified only when that costs nothing extra.
     /// </remarks>
     public Checksum? ExpectedChecksum { get; init; }
+
+    /// <summary>
+    /// Once everything is written, read it back from the target and compare it with what was transferred, before the target
+    /// makes the result visible. What differs is transferred again, only that where the target takes it, and the transfer
+    /// fails with <see cref="TransferErrorKind.Integrity"/> and discards what it wrote when it still differs. Off by default,
+    /// as it takes about as long as writing did.
+    /// </summary>
+    /// <remarks>
+    /// The content is hashed in blocks as it passes, and checkpoints keep the hashes, so a transfer that was interrupted
+    /// compares what it wrote before too. It needs a <see cref="TargetCapabilities.Verifiable"/> target, but not one whose
+    /// sessions are <see cref="IAcknowledgingSession"/>s; for others, and for a transfer that goes on from a checkpoint made
+    /// without it, it does nothing, and <see cref="TransferResult.ReadBack"/> says so. Neither the speed limit nor the idle
+    /// timeout hold for reading back.
+    /// </remarks>
+    public bool ReadBack { get; init; }
+
+    // How large the blocks are that are compared, and written again where they differ; larger for large content
+    internal long ReadBackBlockSize { get; init; } = 8 * 1024 * 1024;
 
     /// <summary>
     /// A timeout must be positive or <see cref="Timeout.InfiniteTimeSpan"/>.

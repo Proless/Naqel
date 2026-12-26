@@ -26,7 +26,9 @@ internal sealed class RunState
     private volatile string? _resumeToken;
     private volatile bool _discarded;
     private volatile bool _completed;
+    private volatile BlockHashes? _blocks;
     private long _transferred;
+    private long _readBack;
     private long _resumed;
     private int _retries;
     private int _retryingParts;
@@ -106,6 +108,24 @@ internal sealed class RunState
     public int TotalParts => Volatile.Read(ref _totalParts);
 
     /// <summary>
+    /// The hashes of what passed, for a run that reads back what it wrote, or <c>null</c> for one that doesn't.
+    /// </summary>
+    public BlockHashes? Blocks
+    {
+        get => _blocks;
+        set => _blocks = value;
+    }
+
+    /// <summary>
+    /// The bytes read back from the target so far.
+    /// </summary>
+    public long ReadBack
+    {
+        get => Interlocked.Read(ref _readBack);
+        set => Interlocked.Exchange(ref _readBack, value);
+    }
+
+    /// <summary>
     /// The content's checksum, once it was verified.
     /// </summary>
     public Checksum? Verified { get; set; }
@@ -134,6 +154,10 @@ internal sealed class RunState
             throw new TransferException("The target needs to know the length up front, but the source didn't report one", TransferErrorKind.Unsupported, side: TransferSide.Engine);
         }
         _info = info;
+        if (_options.ReadBack && _capabilities.Verifiable)
+        {
+            Blocks = new BlockHashes(info.Length, _options.ReadBackBlockSize);
+        }
     }
 
     /// <summary>
@@ -217,6 +241,45 @@ internal sealed class RunState
     }
 
     /// <summary>
+    /// Has blocks that were transferred be transferred again, as the target has something else there: those that follow each
+    /// other are a part of their own then, among those that are done.
+    /// </summary>
+    /// <param name="blocks">The blocks, by where they start</param>
+    /// <param name="length">The length of the content</param>
+    public IReadOnlyList<PartRun> Reopen(IReadOnlyList<CheckpointHash> blocks, long length)
+    {
+        var parts = new List<PartRun>();
+        long done = 0;
+        for (var i = 0; i < blocks.Count;)
+        {
+            var start = blocks[i].Range.Start;
+            var end = start;
+            for (; i < blocks.Count && blocks[i].Range.Start <= end; i++)
+            {
+                end = Math.Max(end, blocks[i].Range.Start + blocks[i].Range.Length!.Value);
+            }
+            AddDone(done, start);
+            parts.Add(new PartRun(new ByteRange(start, end - start), end - start));
+            AddTransferred(start - end);
+            done = end;
+        }
+        AddDone(done, length);
+        Blocks!.Remove(blocks);
+        SetParts(parts);
+        // What passed was hashed already
+        _hashable = false;
+        return parts;
+
+        void AddDone(long from, long to)
+        {
+            if (to > from)
+            {
+                parts.Add(new PartRun(new ByteRange(from, to - from), to - from) { Consumed = to - from, Confirmed = to - from, Done = true });
+            }
+        }
+    }
+
+    /// <summary>
     /// Says that an attempt at a part is over, so the part isn't split any more. A split that has begun is waited for: the
     /// next attempt would else still move what it gives to another part.
     /// </summary>
@@ -235,6 +298,8 @@ internal sealed class RunState
     {
         _info = null;
         _parts = null;
+        Blocks = null;
+        ReadBack = 0;
         Interlocked.Exchange(ref _transferred, 0);
         Interlocked.Exchange(ref _resumed, 0);
         Interlocked.Exchange(ref _completedParts, 0);
@@ -243,6 +308,8 @@ internal sealed class RunState
     }
 
     public void AddTransferred(long bytes) => Interlocked.Add(ref _transferred, bytes);
+
+    public void AddReadBack(long bytes) => Interlocked.Add(ref _readBack, bytes);
 
     public void PartStarted() => Interlocked.Increment(ref _activeParts);
 
@@ -314,7 +381,7 @@ internal sealed class RunState
                 return new CheckpointPart(range, Math.Min(completed, range.Length ?? completed));
             }).ToArray();
         }
-        return new TransferCheckpoint(info.Length, TransferCheckpoint.Fingerprint(info.Identity), info.Version, token, saved);
+        return new TransferCheckpoint(info.Length, TransferCheckpoint.Fingerprint(info.Identity), info.Version, token, saved, Blocks?.All);
     }
 
     /// <summary>
@@ -382,9 +449,15 @@ internal sealed class RunState
         // An acknowledging session checked with its server when it reopened, so what it says wins over the checkpoint,
         // which may be older, or count bytes the server since lost
         var acknowledging = Acknowledging;
+        // What was written before can only be compared by its hashes
+        var blocks = Blocks = Blocks == null || checkpoint.Hashes == null ? null : new BlockHashes(checkpoint.Length, _options.ReadBackBlockSize, checkpoint.Hashes);
         var parts = checkpoint.Parts.Select(saved =>
         {
             var acknowledged = acknowledging != null ? Acknowledged(acknowledging, saved.Range) : saved.Completed;
+            if (blocks != null)
+            {
+                acknowledged = Math.Min(acknowledged, blocks.CoveredFrom(saved.Range.Start));
+            }
             var done = saved.Range.Length is long length && acknowledged == length;
             var kept = done || _capabilities.ResumableParts ? acknowledged : 0;
             return new PartRun(saved.Range, saved.Range.Length) { Consumed = kept, Confirmed = kept, Resumed = kept, Done = done };
@@ -475,7 +548,10 @@ internal sealed class RunState
             Volatile.Read(ref _completedParts),
             TotalParts,
             retrying ? Volatile.Read(ref _lastError) : state == TransferState.Failed ? Failure : null,
-            PartsProgress());
+            PartsProgress())
+        {
+            Verified = ReadBack
+        };
     }
 
     private PartProgress[] PartsProgress()

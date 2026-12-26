@@ -114,8 +114,33 @@ public sealed class NonSeekableStream(Stream inner) : Stream
 }
 
 /// <summary>
-/// The members a read-only, forward-only stream doesn't support.
+/// Reads normally up to <paramref name="until"/> bytes, and the rest once <paramref name="goOn"/> has completed, so a test sees
+/// what's half done.
 /// </summary>
+public sealed class GatedStream(Stream inner, long until, Task goOn) : ReadOnlyStream
+{
+    private long _read;
+
+    public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        if (_read >= until)
+        {
+            await Task.WhenAny(goOn, Task.Delay(Timeout.Infinite, cancellationToken));
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        var read = await inner.ReadAsync(buffer.AsMemory(offset, _read < until ? (int)Math.Min(count, until - _read) : count), cancellationToken);
+        _read += read;
+        return read;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        inner.Dispose();
+        base.Dispose(disposing);
+    }
+}
+
 /// <summary>Says when a read has come back from the stream it wraps, before whoever read it goes on.</summary>
 public sealed class ObservedStream(Stream inner, Action<int> onRead) : ReadOnlyStream
 {
@@ -136,6 +161,9 @@ public sealed class ObservedStream(Stream inner, Action<int> onRead) : ReadOnlyS
     }
 }
 
+/// <summary>
+/// The members a read-only, forward-only stream doesn't support.
+/// </summary>
 public abstract class ReadOnlyStream : Stream
 {
     public override bool CanRead => true;

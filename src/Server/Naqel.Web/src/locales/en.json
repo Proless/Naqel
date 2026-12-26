@@ -686,6 +686,8 @@
       "whenThere": "If the file exists",
       "followUps": "Automatically open downloaded torrent files",
       "followUpsDescription": "Starts the torrent in the same location.",
+      "checkFiles": "Check files after saving",
+      "checkFilesDescription": "Reads each file back and compares it with the transferred data. Transfers take longer.",
       "undo": "Undo changes",
       "save": "Save",
       "saved": "Settings saved",

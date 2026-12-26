@@ -23,7 +23,8 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
         ParallelParts = true,
         SplittableParts = true,
         ResumableParts = true,
-        Resumable = true
+        Resumable = true,
+        Verifiable = true
     };
 
     // The partial file an attempt to open may have made before its connection broke, which the next deletes
@@ -83,7 +84,7 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
     internal static TransferException AlreadyExists(string path) =>
         new($"There's a file '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
 
-    private sealed class SftpSession(SftpStorage storage, PartialFile file, long? length) : ITargetSession
+    private sealed class SftpSession(SftpStorage storage, PartialFile file, long? length) : ITargetSession, IVerifiableSession
     {
         private const int BufferSize = 64 * 1024;
 
@@ -123,6 +124,9 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
                 _end = Math.Max(_end, position);
             }
         }
+
+        public async Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken) =>
+            (await new SftpSource(storage, file.PartialPath, file.PartialPath).OpenReadAsync(new ReadRequest(range), cancellationToken).ConfigureAwait(false)).Content;
 
         public async Task CompleteAsync(CancellationToken cancellationToken)
         {

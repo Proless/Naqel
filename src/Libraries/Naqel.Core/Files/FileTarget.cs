@@ -316,12 +316,14 @@ public sealed class FileTarget : ITransferTarget
             return Task.CompletedTask;
         }
 
-        public async Task<byte[]> ComputeHashAsync(HashAlgorithmName algorithm, long length, CancellationToken cancellationToken)
+        public Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken)
         {
             try
             {
-                using var file = new FileStream(_partial, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, _bufferSize, useAsync: true);
-                return await Hashing.HashAsync(file, algorithm, length, cancellationToken).ConfigureAwait(false);
+                var file = new FileStream(_partial, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, _bufferSize, useAsync: true);
+                SystemCache.Forget(file, range);
+                file.Seek(range.Start, SeekOrigin.Begin);
+                return Task.FromResult<Stream>(file);
             }
             catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
             {
