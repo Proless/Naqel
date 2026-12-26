@@ -1735,7 +1735,7 @@ export interface components {
         PageResponse: {
             view?: null | components["schemas"]["PluginView"];
             /**
-             * @description Links for the user to add, such as a video found: a UI opens its New with them, where the user chooses where they
+             * @description Links for the user to add, such as a video found: a UI starts a new transfer with them, where the user chooses where they
              *     go, rather than adding them itself.
              */
             links?: string[];

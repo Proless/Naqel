@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core'
 import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -14,13 +15,13 @@ const overview = computed(() => {
   return { query: rest }
 })
 
-// On a phone, where not all have room, the one that's shown is in sight
+// On a phone, where not all have room, the one that's shown is in sight, also when they get wider, as the font and the
+// counts do once they're there
 const nav = useTemplateRef<HTMLElement>('nav')
-watch(
-  [() => props.current, nav],
-  () => nav.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }),
-  { flush: 'post' },
-)
+const tabs = computed(() => (nav.value ? ([...nav.value.children] as HTMLElement[]) : []))
+const show = (): void => nav.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+watch(() => props.current, show, { flush: 'post' })
+useResizeObserver(tabs, show)
 </script>
 
 <template>

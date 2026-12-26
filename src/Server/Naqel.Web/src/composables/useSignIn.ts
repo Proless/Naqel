@@ -1,7 +1,7 @@
 import { useToast } from '@nuxt/ui/composables'
-import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { computed, ref } from 'vue'
 import { wasCutOff, type JobInfo } from '../api/client'
+import { t } from '../i18n'
 import { needsSignIn } from '../lib/jobs'
 import { messageOf } from '../lib/errors'
 import { useAccounts } from '../stores/accounts'
@@ -17,13 +17,20 @@ export function useSignIn() {
   const resolvers = useResolvers()
   const prompts = usePrompts()
   const toast = useToast()
-  const { t } = useI18n()
-  const signingIn = ref(new Set<string>())
+  const running = ref(new Set<string>())
 
-  /** Signs in to a service, for a link where it's for one; whether the account is there. */
+  /** The prompt a sign-in to a service waits for a response to: its plugin's that's for no transfer */
+  const promptOf = (service: string) => prompts.waiting.find((prompt) => prompt.request.jobId === null && prompt.pluginId === accounts.pluginOf(service))
+
+  /**
+   * Signs in to a service, for a link where it's for one; whether the account is there. While one waits for a response to
+   * its prompt, which may have been put aside, it opens that again instead.
+   */
   async function signIn(service: string, reference: string | null = null): Promise<boolean> {
-    if (signingIn.value.has(service)) return false
-    signingIn.value.add(service)
+    const waiting = promptOf(service)
+    if (waiting) prompts.show(waiting.id)
+    if (waiting || running.value.has(service)) return false
+    running.value.add(service)
     try {
       // For the service's name and its plugin
       if (!accounts.loaded) await accounts.load()
@@ -33,7 +40,7 @@ export function useSignIn() {
     } catch (failure) {
       // The user can take longer on the service's page than a proxy lets a quiet request last: signing in goes on while its
       // prompt waits, and the account is listed once it's there
-      if (!wasCutOff(failure) || !prompts.waiting.some((prompt) => prompt.request.jobId === null && prompt.pluginId === accounts.pluginOf(service))) {
+      if (!wasCutOff(failure) || !promptOf(service)) {
         toast.add({
           color: 'error',
           icon: 'i-lucide-circle-x',
@@ -43,12 +50,13 @@ export function useSignIn() {
       }
       return false
     } finally {
-      signingIn.value.delete(service)
+      running.value.delete(service)
     }
   }
 
   return {
-    signingIn,
+    /** The services being signed in to where there's nothing for the user to do: not while a prompt waits, which signing in opens again */
+    signingIn: computed<ReadonlySet<string>>(() => new Set([...running.value].filter((service) => !promptOf(service)))),
     signIn,
     /** The service to sign in to for a transfer that failed for want of an account: its resolver's plugin's, once the services are listed */
     serviceFor: (job: JobInfo | null): string | null => (job && needsSignIn(job) ? accounts.serviceOf(resolvers.pluginOf(job.resolver)) : null),

@@ -157,7 +157,7 @@ internal sealed partial class App : Avalonia.Application
 
     private void ShowProblem(string problem) => _window?.ShowProblem(problem);
 
-    // Links open in New download: through the bridge on this computer's page, on a server's own page for a server
+    // Links open in New transfer: through the bridge on this computer's page, on a server's own page for a server
     private async Task HandOverAsync(IReadOnlyList<string> links)
     {
         if (_window?.Switcher?.HandOver(links) != true && _bridge != null)

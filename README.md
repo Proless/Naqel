@@ -7,11 +7,16 @@ Naqel (ناقل, "carrier") is a download and upload manager. It comes as a desk
 > **Status:** in development; the latest preview is 0.1.4-preview.
 >
 > - **The libraries** Naqel is built on, `Naqel.Core` and `Naqel.Http`, work and are tested, and anyone can use them on their own.
-> - **The desktop app** runs on its own on Windows and Linux: downloads, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it.
+> - **The desktop app** runs on its own on Windows and Linux: transfers, storage locations, plugins from a catalog, accounts and settings, with a tray icon, notifications, starting with the system, and link handling. It can also switch to a Naqel Server and manage it.
 > - **The server** runs Naqel as a service with a REST API, live events, an optional password with API keys, and a Docker image.
-> - **The web UI** is the UI of both: the downloads as they happen and everything done with them, storage locations, plugins, accounts, settings and the server's access.
+> - **The web UI** is the UI of both, in light and dark, and in English, Arabic and German: the transfers as they happen and everything done with them, storage locations and their files, plugins, accounts, settings and the server's access.
 >
 > [The requirements](docs/requirements/srs.md) say what's done and what's planned, [the architecture](docs/architecture/app.md#8-phases) in which order.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/guides/images/transfers-dark.webp">
+  <img alt="Naqel's transfers: those that need attention, those in progress with their speed, and the queue, beside the locations and their free space" src="docs/guides/images/transfers-light.webp">
+</picture>
 
 ## What Naqel does
 
@@ -51,7 +56,7 @@ There's no installer yet; it runs from source with the .NET 10 SDK and Node.js, 
 dotnet run --project src/Desktop/Naqel.Desktop
 ```
 
-It installs the plugins that come with it, HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify and Webhook, on its first start, and saves to your Downloads folder unless told otherwise ([plugins](docs/guides/development.md#plugins)).
+It installs the plugins that come with it, HTTP, BitTorrent, WebDAV, SFTP, yt-dlp, Real-Debrid, ntfy, Gotify and Webhook, on its first start, and saves to your Downloads folder unless told otherwise ([plugins](docs/guides/development.md#plugins)).
 
 ### The libraries
 

@@ -93,7 +93,7 @@ public sealed record PageResponse
     public PluginView? View { get; init; }
 
     /// <summary>
-    /// Links for the user to add, such as a video found: a UI opens its New with them, where the user chooses where they
+    /// Links for the user to add, such as a video found: a UI starts a new transfer with them, where the user chooses where they
     /// go, rather than adding them itself.
     /// </summary>
     public IReadOnlyList<Uri> Links { get; init; } = [];

@@ -130,10 +130,12 @@ async function run(action: PluginAction): Promise<void> {
         >
           {{ actions.titleOf(pluginId, action) }}
         </AppButton>
-        <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
-        <AppButton type="submit" form="plugin-entry" :icon="entry ? undefined : 'i-lucide-plus'" :loading="saving">
-          {{ entry ? t('plugins.entries.save') : t('plugins.entries.add') }}
-        </AppButton>
+        <div class="form__end">
+          <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
+          <AppButton type="submit" form="plugin-entry" :icon="entry ? undefined : 'i-lucide-plus'" :loading="saving">
+            {{ entry ? t('plugins.entries.save') : t('plugins.entries.add') }}
+          </AppButton>
+        </div>
       </div>
     </template>
   </AppDialog>
@@ -145,6 +147,7 @@ async function run(action: PluginAction): Promise<void> {
 }
 .form__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
@@ -152,5 +155,10 @@ async function run(action: PluginAction): Promise<void> {
 }
 .form__run {
   margin-inline-end: auto;
+}
+/* Both on the next line where there's no room for all, never one alone */
+.form__end {
+  display: flex;
+  gap: var(--space-2);
 }
 </style>

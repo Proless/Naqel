@@ -70,11 +70,11 @@ export function duration(seconds: number): string {
 
 /**
  * A share from 0 to 100 as its number and its percent sign, in the order the UI's language writes them, so the sign
- * can be drawn smaller: [{ text: '75', sign: false }, { text: '%', sign: true }].
+ * can be drawn smaller: [{ text: '75', sign: false }, { text: '%', sign: true }]. A space between them is the sign's.
  */
 export function percentParts(share: number): { text: string; sign: boolean }[] {
   const parts = new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 0 }).formatToParts(Math.floor(share) / 100)
-  return parts.map((part) => ({ text: part.value, sign: part.type === 'percentSign' }))
+  return parts.map((part) => ({ text: part.value, sign: part.type === 'percentSign' || part.type === 'literal' }))
 }
 
 /** A share from 0 to 100, kept inside that range. */

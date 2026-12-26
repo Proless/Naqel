@@ -169,10 +169,12 @@ async function save(): Promise<void> {
         <AppButton kind="quiet" icon="i-lucide-plug-zap" class="form__test" :loading="tests.running.value" :disabled="!kind" @click="test">
           {{ t('locations.test') }}
         </AppButton>
-        <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
-        <AppButton type="submit" form="location-form" :icon="location ? undefined : 'i-lucide-plus'" :loading="saving" :disabled="!kind">
-          {{ location ? t('locations.editing.save') : t('locations.adding.add') }}
-        </AppButton>
+        <div class="form__end">
+          <AppButton kind="secondary" @click="open = false">{{ t('common.cancel') }}</AppButton>
+          <AppButton type="submit" form="location-form" :icon="location ? undefined : 'i-lucide-plus'" :loading="saving" :disabled="!kind">
+            {{ location ? t('locations.editing.save') : t('locations.adding.add') }}
+          </AppButton>
+        </div>
       </div>
     </template>
   </AppDialog>
@@ -187,11 +189,17 @@ async function save(): Promise<void> {
 }
 .form__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   width: 100%;
 }
 .form__test {
   margin-inline-end: auto;
+}
+/* Both on the next line where there's no room for all, never one alone */
+.form__end {
+  display: flex;
+  gap: var(--space-2);
 }
 </style>

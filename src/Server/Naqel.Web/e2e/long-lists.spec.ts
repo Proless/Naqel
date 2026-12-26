@@ -106,6 +106,8 @@ test("a group's table has a transfer's details, and room on a phone", async ({ p
   for (const [group, name] of [['attention', 'Needs attention'], ['in-progress', 'In progress'], ['queue', 'Queue'], ['completed', 'Completed']] as const) {
     await page.goto(`/transfers?group=${group}`)
     await expect(page.getByRole('table', { name })).toBeVisible()
+    // Where it stands is in a column of its own here, and below the name on a phone, never both
+    if (group === 'queue') await expect(rows(page).first().getByText('Queued').filter({ visible: true })).toHaveCount(1)
     await rows(page).nth(1).getByRole('checkbox').click()
     await rows(page).nth(3).getByRole('checkbox').click({ modifiers: ['Shift'] })
     await expect(selection(page)).toContainText('3 selected')

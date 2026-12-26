@@ -34,8 +34,16 @@ const chosenId = toRef(prompts, 'chosen')
 const prompt = computed(() =>
   chosenId.value ? (prompts.waiting.find((each) => each.id === chosenId.value) ?? null) : prompts.waiting.find((each) => each.id !== asideId.value) ?? null,
 )
+// It opens just after its prompt is there: only then has the button that signs in, off until it came, the focus again,
+// which goes back to where it was as the dialog opened
+const there = ref(false)
+watch(
+  () => prompt.value !== null,
+  (value) => (there.value = value),
+  { immediate: true, flush: 'post' },
+)
 const open = computed({
-  get: () => prompt.value !== null,
+  get: () => there.value,
   set: (value) => {
     if (!value && prompt.value) {
       asideId.value = prompt.value.id
