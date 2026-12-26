@@ -133,6 +133,80 @@ public sealed class FileStorageTests : IDisposable
         Assert.DoesNotContain(':', Path.GetFileName(written));
     }
 
+    // A file outside of the storage, as another program made it
+    private string Made(string content)
+    {
+        var path = _temp.File("made-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    [Fact]
+    public async Task A_whole_file_moves_in_under_a_name_no_other_file_loses()
+    {
+        var storage = new FileStorage(Root);
+        var (first, second, refused, replacing) = (Made("first"), Made("second"), Made("refused"), Made("replacing"));
+
+        var asked = await storage.TryMoveInAsync(first, "new/clip.mp4", WriteMode.KeepBoth, Token);
+        var numbered = await storage.TryMoveInAsync(second, "new/clip.mp4", WriteMode.KeepBoth, Token);
+        var why = await Assert.ThrowsAsync<TransferException>(() => storage.TryMoveInAsync(refused, "new/clip.mp4", WriteMode.Fail, Token));
+
+        Assert.Equal(("new/clip.mp4", 5, "new/clip (1).mp4"), (asked!.Path, asked.Size, numbered!.Path));
+        Assert.Equal(TransferErrorKind.AlreadyExists, why.Kind);
+        Assert.Equal(["first", "second"], new[] { "clip.mp4", "clip (1).mp4" }.Select(name => File.ReadAllText(Path.Combine(Root, "new", name))));
+        Assert.Equal([false, false, true], new[] { first, second, refused }.Select(File.Exists));
+
+        Assert.Equal("new/clip.mp4", (await storage.TryMoveInAsync(replacing, "new/clip.mp4", WriteMode.Overwrite, Token))!.Path);
+        Assert.Equal("replacing", File.ReadAllText(Path.Combine(Root, "new", "clip.mp4")));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(Root, "new")).Length);
+    }
+
+    [Fact]
+    public async Task A_whole_file_never_moves_in_over_a_folder_or_out_of_the_storage()
+    {
+        var storage = new FileStorage(Root);
+        Create("films/a.mkv");
+        var file = Made("content");
+
+        var why = await Assert.ThrowsAsync<TransferException>(() => storage.TryMoveInAsync(file, "films", WriteMode.Overwrite, Token));
+        await Assert.ThrowsAnyAsync<Exception>(() => storage.TryMoveInAsync(file, "../clip.mp4", WriteMode.Overwrite, Token));
+        var beside = await storage.TryMoveInAsync(file, "films", WriteMode.KeepBoth, Token);
+
+        Assert.Equal(TransferErrorKind.AlreadyExists, why.Kind);
+        Assert.Equal("films (1)", beside!.Path);
+        Assert.True(File.Exists(Path.Combine(Root, "films", "a.mkv")));
+        Assert.False(File.Exists(_temp.File("clip.mp4")));
+    }
+
+    [Theory]
+    [InlineData(WriteMode.KeepBoth)]
+    [InlineData(WriteMode.Overwrite)]
+    public async Task A_file_on_another_file_system_stays_there_to_be_copied(WriteMode mode)
+    {
+        // Memory, where there's such a disk beside the temp folder's; Windows and others have none to rely on
+        const string memory = "/dev/shm";
+        if (!Directory.Exists(memory) || new DriveInfo(memory).DriveFormat == new DriveInfo(Path.GetTempPath()).DriveFormat)
+        {
+            Assert.Skip("There's no other file system here");
+        }
+        var elsewhere = Path.Combine(memory, "naqel-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllText(elsewhere, "content");
+        try
+        {
+            Create("clip.mp4");
+
+            Assert.Null(await new FileStorage(Root).TryMoveInAsync(elsewhere, "clip.mp4", mode, Token));
+
+            Assert.True(File.Exists(elsewhere));
+            Assert.Equal(["clip.mp4"], Directory.GetFiles(Root).Select(Path.GetFileName));
+            Assert.Equal(10, new FileInfo(Path.Combine(Root, "clip.mp4")).Length);
+        }
+        finally
+        {
+            File.Delete(elsewhere);
+        }
+    }
+
     [Fact]
     public async Task The_room_is_what_the_disk_has_free_even_before_the_folder_is_made()
     {

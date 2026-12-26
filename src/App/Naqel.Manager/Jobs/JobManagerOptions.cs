@@ -43,6 +43,12 @@ public sealed class JobManagerOptions
     public bool LocalFiles { get; set; } = true;
 
     /// <summary>
+    /// The folder on this computer that jobs' work folders are in (<see cref="IJobFiles.WorkFolder"/>), of this manager alone:
+    /// those of jobs it doesn't know are deleted as it starts. One of its own under the system's temp folder, unless said.
+    /// </summary>
+    public string WorkFolder { get; set; } = Path.Combine(Path.GetTempPath(), "naqel-work-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>
     /// Whether a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, continue
     /// as that engine's jobs, into the same destination.
     /// </summary>

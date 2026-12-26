@@ -59,8 +59,21 @@ internal static class AtomicFile
     /// </summary>
     internal static Outcome Move(string from, string to, bool replace)
     {
+        if (OperatingSystem.IsWindows() && !string.Equals(Path.GetPathRoot(Path.GetFullPath(from)), Path.GetPathRoot(Path.GetFullPath(to)), StringComparison.OrdinalIgnoreCase))
+        {
+            // Where .NET's move would copy it, under its new name before it's whole
+            return Outcome.OtherFileSystem;
+        }
         if (replace)
         {
+            // As above, so not .NET's move, unless the system has no such call
+            switch (OperatingSystem.IsWindows() ? -1 : Rename(from, to, flags: 0))
+            {
+                case 0:
+                    return Outcome.Moved;
+                case OtherFileSystem:
+                    return Outcome.OtherFileSystem;
+            }
             File.Move(from, to, overwrite: true);
             return Outcome.Moved;
         }
@@ -77,7 +90,7 @@ internal static class AtomicFile
             }
         }
 
-        switch (RenameWithoutReplacing(from, to))
+        switch (Rename(from, to, NoReplace))
         {
             case 0:
                 return Outcome.Moved;
@@ -182,11 +195,11 @@ internal static class AtomicFile
     }
 
     // The system's error, 0 for none
-    private static int RenameWithoutReplacing(string from, string to)
+    private static int Rename(string from, string to, uint flags)
     {
         try
         {
-            return RenameAt2(CurrentFolder, Bytes(from), CurrentFolder, Bytes(to), NoReplace) == 0 ? 0 : Marshal.GetLastWin32Error();
+            return RenameAt2(CurrentFolder, Bytes(from), CurrentFolder, Bytes(to), flags) == 0 ? 0 : Marshal.GetLastWin32Error();
         }
         catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
         {

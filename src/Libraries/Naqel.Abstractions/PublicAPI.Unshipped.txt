@@ -751,3 +751,30 @@ Naqel.Plugins.StorageNeeds.Transfers = 0 -> Naqel.Plugins.StorageNeeds
 Naqel.Plugins.StorageNeeds.LocalFolder = 2 -> Naqel.Plugins.StorageNeeds
 Naqel.Plugins.StorageNeeds
 Naqel.Plugins.ITransferEngine.Needs.get -> Naqel.Plugins.StorageNeeds
+Naqel.Plugins.SavedFile.Path.get -> string!
+Naqel.Plugins.SavedFile.Path.init -> void
+Naqel.Plugins.SavedFile.StoragePath.get -> string?
+Naqel.Plugins.SavedFile.StoragePath.init -> void
+Naqel.Plugins.SavedFile.Length.get -> long?
+Naqel.Plugins.SavedFile.Location.get -> string?
+Naqel.Plugins.SavedFile.Length.init -> void
+Naqel.Plugins.SavedFile.Location.init -> void
+Naqel.Plugins.IJobFiles
+Naqel.Plugins.SavedFile
+override Naqel.Plugins.SavedFile.ToString() -> string!
+static Naqel.Plugins.SavedFile.operator !=(Naqel.Plugins.SavedFile? left, Naqel.Plugins.SavedFile? right) -> bool
+static Naqel.Plugins.SavedFile.operator ==(Naqel.Plugins.SavedFile? left, Naqel.Plugins.SavedFile? right) -> bool
+override Naqel.Plugins.SavedFile.GetHashCode() -> int
+override Naqel.Plugins.SavedFile.Equals(object? obj) -> bool
+Naqel.Plugins.SavedFile.Equals(Naqel.Plugins.SavedFile? other) -> bool
+Naqel.Plugins.SavedFile.<Clone>$() -> Naqel.Plugins.SavedFile!
+Naqel.Plugins.SavedFile.Deconstruct(out string! Path, out string? StoragePath, out string? Location, out long? Length) -> void
+Naqel.Plugins.IEngineHost.OpenFilesAsync(Naqel.Plugins.JobRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.IJobFiles!>!
+Naqel.Plugins.IJobFiles.WorkFolder.get -> string!
+Naqel.Plugins.IJobFiles.FileName.get -> string?
+Naqel.Plugins.IJobFiles.SaveAsync(string! file, string! path, string? tag, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!
+Naqel.Plugins.IJobFiles.GetSavedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SavedFile!>!>!
+Naqel.Plugins.IJobFiles.AddAsync(Naqel.Plugins.SavedFile! file, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Plugins.SavedFile.Tag.get -> string?
+Naqel.Plugins.SavedFile.SavedFile(string! Path, string? StoragePath, string? Location, long? Length) -> void
+Naqel.Plugins.SavedFile.Tag.init -> void

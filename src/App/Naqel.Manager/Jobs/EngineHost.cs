@@ -9,7 +9,7 @@ namespace Naqel.Manager;
 /// What the manager gives one engine: reports go into the manager's queue, state goes to the job store, and links
 /// become the storages they're in.
 /// </summary>
-internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, StorageRoutes routes, WrittenFiles files,
+internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, StorageRoutes routes, WrittenFiles files, SavedFiles saved, WorkFolders workFolders,
     Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place)
     : IEngineHost, IEngineState
 {
@@ -33,6 +33,12 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(content);
         return place(request, content, cancellationToken);
+    }
+
+    public async Task<IJobFiles> OpenFilesAsync(JobRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return await JobFiles.OpenAsync(request, workFolders.Of(request.JobId), saved, routes, token => CheckStorageAsync(request.Destination, token), cancellationToken).ConfigureAwait(false);
     }
 
     public bool TryLocate(Uri reference, [NotNullWhen(true)] out IStorage? storage, [NotNullWhen(true)] out string? path)

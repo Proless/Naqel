@@ -196,21 +196,12 @@ public sealed class NaqelEngine : ITransferEngine
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken) =>
-        Known(request).FilesAsync(cancellationToken);
-
-    /// <inheritdoc />
-    public Task FilesMovedAsync(JobRequest request, string engineJobId, ItemMove move, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(move);
-        return Known(request).MovedAsync(move, cancellationToken);
-    }
-
-    // The job as it runs or ran, or for one that completed before the engine started, only to look at what's kept of it
-    private NaqelJob Known(JobRequest request)
+    /// <remarks>Those it goes on with; the manager knows the others.</remarks>
+    public Task<IReadOnlyList<string>> FilesOfAsync(JobRequest request, string engineJobId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return _jobs.GetValueOrDefault(request.JobId) ?? new NaqelJob(this, request);
+        // One that completed before the engine started isn't here, but what's kept of it is
+        return (_jobs.GetValueOrDefault(request.JobId) ?? new NaqelJob(this, request)).UnfinishedFilesAsync(cancellationToken);
     }
 
     /// <summary>

@@ -33,3 +33,4 @@ Naqel.Storage.PathLock
 static Naqel.Storage.PathLock.AcquireAsync(string! root, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.IDisposable!>!
 Naqel.Files.FileStorage.LocalPathOf(string! path) -> string!
 Naqel.Files.FileStorage.OpenAsync(string! path, bool write, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.IStorageFile!>!
+Naqel.Files.FileStorage.TryMoveInAsync(string! file, string! path, Naqel.Storage.WriteMode mode, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!

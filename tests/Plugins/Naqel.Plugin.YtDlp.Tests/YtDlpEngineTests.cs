@@ -30,7 +30,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
     private string CloudFolder => Path.Combine(_temp, "cloud");
 
-    private string Work => Path.Combine(_temp, "plugin", "work");
+    private string Work => Path.Combine(_temp, "work");
 
     public ValueTask InitializeAsync()
     {
@@ -1396,7 +1396,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(DownloadsFolder));
         locations.Add("cloud", new CloudStorage(new FileStorage(CloudFolder)));
-        var manager = new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Placement = placement, Engines = { Engine() } });
+        var manager = new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, WorkFolder = Work, Store = _store, Placement = placement, Engines = { Engine() } });
         await manager.StartAsync(Token);
         return manager;
     }

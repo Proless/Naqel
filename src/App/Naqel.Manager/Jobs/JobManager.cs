@@ -55,6 +55,8 @@ public sealed class JobManager : IAsyncDisposable
     private readonly JobTable _jobs;
     private readonly FileMoves _moves;
     private readonly WrittenFiles _files;
+    private readonly SavedFiles _saved;
+    private readonly WorkFolders _workFolders;
     private readonly JobFolders _folders;
     private readonly JobSchedule _schedule;
     private readonly CompletionRunner _completion;
@@ -91,7 +93,9 @@ public sealed class JobManager : IAsyncDisposable
         _store = options.Store;
         _jobs = new JobTable(_store, options.TimeProvider, _shutdown.Token);
         _jobs.Emitted += Dispatch;
-        _moves = new FileMoves(_jobs, OnFaulted);
+        _saved = new SavedFiles(_store, _routes);
+        _workFolders = new WorkFolders(options.WorkFolder);
+        _moves = new FileMoves(_jobs, _saved, OnFaulted);
         _files = new WrittenFiles(() => _reports.Writer.TryWrite(new QueueChanged()));
         _folders = new JobFolders(_locations, options.LocalFiles);
         _engines = [.. options.Engines];
@@ -197,7 +201,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, PlaceAsync);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, PlaceAsync);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {
@@ -216,6 +220,7 @@ public sealed class JobManager : IAsyncDisposable
         _engines = [.. _engines.Where(engine => failed.All(failure => failure.Engine != engine))];
 
         var kept = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
+        _workFolders.DeleteOthers(kept.Select(stored => stored.Job.Id).ToHashSet(StringComparer.Ordinal));
         await _jobs.TogetherAsync(async () =>
         {
             foreach (var stored in kept)
@@ -469,11 +474,7 @@ public sealed class JobManager : IAsyncDisposable
             }
             var taker = Resolvers.Match(job.Info.Reference, job.Info.Destination, resolver);
             ThrowIfCannotSave(taker.Engine, job.Info.Destination, nameof(resolver));
-            if (job.EngineJob is { } before)
-            {
-                await before.RemoveAsync(job.Engine!.Capabilities.DeleteData, _shutdown.Token).ConfigureAwait(false);
-            }
-            job.EngineJob = null;
+            await TakeFromEngineAsync(job, deleteData: true).ConfigureAwait(false);
             job.EngineJobId = null;
             job.Engine = taker.Engine;
             job.EngineState = JobState.Queued;
@@ -530,9 +531,15 @@ public sealed class JobManager : IAsyncDisposable
         {
             job.EngineJob = await job.Engine.AttachAsync(job.Request, engineJobId, _shutdown.Token).ConfigureAwait(false);
         }
-        if (job.EngineJob != null)
+        try
         {
-            await job.EngineJob.RemoveAsync(deleteData, _shutdown.Token).ConfigureAwait(false);
+            await TakeFromEngineAsync(job, deleteData).ConfigureAwait(false);
+        }
+        catch (Exception ex) when ((job.Info.State.IsActive() || job.Info.State == JobState.Finishing) && !_shutdown.IsCancellationRequested)
+        {
+            // It stopped, but is there still, to be removed again or to go on, which only the user decides
+            await _jobs.ChangeAsync(job, job.Info with { State = JobState.Failed, Error = JobError.From(ex) }, JobEventKind.StateChanged).ConfigureAwait(false);
+            throw;
         }
         _jobs.All.Remove(job);
         if (deleteData || !job.Info.IsCompleted())
@@ -541,6 +548,22 @@ public sealed class JobManager : IAsyncDisposable
         }
         _byRules.TryRemove(job.Info.Id, out _);
         await _jobs.ForgetAsync(job).ConfigureAwait(false);
+    }
+
+    // Has a job's engine forget it, with what it can't use anymore of an unfinished one, or with all it transferred; what the
+    // job saved, the manager deletes itself, whatever the engine can
+    private async Task TakeFromEngineAsync(ManagedJob job, bool deleteData)
+    {
+        if (job.EngineJob is { } engineJob)
+        {
+            await engineJob.RemoveAsync(deleteData && job.Engine!.Capabilities.DeleteData, _shutdown.Token).ConfigureAwait(false);
+            job.EngineJob = null;
+        }
+        if (deleteData)
+        {
+            await _saved.DeleteAsync(job.Info, _shutdown.Token).ConfigureAwait(false);
+        }
+        _workFolders.Delete(job.Info.Id);
     }
 
     /// <summary>
@@ -1037,6 +1060,7 @@ public sealed class JobManager : IAsyncDisposable
         if (snapshot.ContentComplete)
         {
             job.Info = info;
+            _workFolders.Delete(job.Info.Id);
             await _completion.BeginAsync(job).ConfigureAwait(false);
         }
         else if (snapshot.State == JobState.Failed)

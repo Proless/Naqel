@@ -204,6 +204,55 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         return Find(RelativePath.Split(moved))!;
     }
 
+    /// <summary>
+    /// Takes a whole file of this computer into the storage, such as one another program made, by renaming it, so nothing is
+    /// copied however large it is, and it's there whole or not at all.
+    /// </summary>
+    /// <param name="file">The file's full path, where it isn't after that</param>
+    /// <param name="path">Where it goes in the storage, whose folders are made for it</param>
+    /// <param name="mode">What to do when a file is there already</param>
+    /// <param name="cancellationToken">Stops waiting for another that takes the same name</param>
+    /// <returns>The file in the storage, under the name it got, or <c>null</c> where it's on another file system, from which
+    /// its content has to be copied (<see cref="OpenWrite"/>); it's still where it was then</returns>
+    /// <exception cref="TransferException">A file is there that isn't to be replaced, or a folder
+    /// (<see cref="TransferErrorKind.AlreadyExists"/>), or it can't be moved</exception>
+    public async Task<StorageItem?> TryMoveInAsync(string file, string path, WriteMode mode, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var wanted = WritePath(path);
+        var full = wanted;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(wanted)!);
+            if (mode == WriteMode.Overwrite && Directory.Exists(wanted))
+            {
+                throw Taken(path);
+            }
+            // On the disk before it has its name, as a file written is
+            using (var content = new FileStream(file, FileMode.Open, FileAccess.Write))
+            {
+                content.Flush(flushToDisk: true);
+            }
+            for (var number = 1; ; number++)
+            {
+                switch (await AtomicFile.TakeNameAsync(file, full, replace: mode == WriteMode.Overwrite, cancellationToken).ConfigureAwait(false))
+                {
+                    case AtomicFile.Outcome.Moved:
+                        return Find(RelativePath.Split(PathOf(full)))!;
+                    case AtomicFile.Outcome.OtherFileSystem:
+                        return null;
+                    case AtomicFile.Outcome.NameTaken when mode == WriteMode.Fail:
+                        throw Taken(path);
+                }
+                full = Path.Combine(Path.GetDirectoryName(wanted)!, StorageFileNames.WithNumber(Path.GetFileName(wanted), number));
+            }
+        }
+        catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
+        {
+            throw error;
+        }
+    }
+
     /// <inheritdoc />
     public Task<StorageItem> CreateFolderAsync(string path, CancellationToken cancellationToken)
     {

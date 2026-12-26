@@ -7,9 +7,10 @@ namespace Naqel.Manager;
 /// then, and one that shares them, such as a torrent, stops for the move and goes on after.
 /// </summary>
 /// <param name="jobs">The manager's jobs</param>
+/// <param name="saved">The files they saved</param>
 /// <param name="faulted">Hears of an engine that couldn't follow a move, or go on after it</param>
 #pragma warning disable CA1001 // As the jobs' lock, it holds nothing the collector doesn't free
-internal sealed class FileMoves(JobTable jobs, Action<Exception> faulted)
+internal sealed class FileMoves(JobTable jobs, SavedFiles saved, Action<Exception> faulted)
 #pragma warning restore CA1001
 {
     // One after another, but the storage's part, which may take a while, holds up nothing else
@@ -49,9 +50,7 @@ internal sealed class FileMoves(JobTable jobs, Action<Exception> faulted)
         var inUse = new List<JobInfo>();
         foreach (var job in jobs.All)
         {
-            IReadOnlyList<string> files = planned.PathOf(job.Info.Destination) != null && job is { Engine: { } engine, EngineJobId: { } engineJobId }
-                ? await engine.FilesOfAsync(job.Request, engineJobId, jobs.Shutdown).ConfigureAwait(false)
-                : [];
+            var files = planned.PathOf(job.Info.Destination) != null ? await FilesOfAsync(job).ConfigureAwait(false) : [];
             var saves = planned.PathOf(job.Info.Destination) is { } folder && planned.Moves(folder);
             // What a job copies or uploads, or a folder that's in
             var reads = planned.PathOf(job.Info.Reference) is { } source && (planned.Moves(source) || source.Length == 0 || planned.From.StartsWith(source + "/", StringComparison.Ordinal));
@@ -86,12 +85,24 @@ internal sealed class FileMoves(JobTable jobs, Action<Exception> faulted)
         return affected;
     }
 
+    // What a job saved, and what only its engine knows of
+    private async Task<IReadOnlyList<string>> FilesOfAsync(ManagedJob job)
+    {
+        var files = (await saved.OfAsync(job.Info.Id, jobs.Shutdown).ConfigureAwait(false)).Select(file => file.StoragePath).OfType<string>().ToList();
+        if (job is { Engine: { } engine, EngineJobId: { } engineJobId })
+        {
+            files.AddRange(await engine.FilesOfAsync(job.Request, engineJobId, jobs.Shutdown).ConfigureAwait(false));
+        }
+        return files;
+    }
+
     private async Task FollowAsync(List<(ManagedJob Job, IReadOnlyList<string> Files)> affected, ItemMove moved)
     {
         foreach (var (job, files) in affected.Where(each => jobs.All.Contains(each.Job)))
         {
             try
             {
+                await saved.FollowAsync(job.Info.Id, moved, jobs.Shutdown).ConfigureAwait(false);
                 if (job is { Engine: { } engine, EngineJobId: { } engineJobId })
                 {
                     await engine.FilesMovedAsync(job.Request, engineJobId, moved, jobs.Shutdown).ConfigureAwait(false);

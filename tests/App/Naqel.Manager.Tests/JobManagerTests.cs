@@ -977,6 +977,8 @@ public sealed class JobManagerTests : IAsyncDisposable
         {
             engine.Job(job.Id).Fail(retryDelay: days);
             await EventuallyAsync(() => manager.Find(job.Id)!.WaitsUntil != null, "the job waits");
+            // Once the queue has set the time it's looked at again, by the clock before it moves
+            await manager.CheckQueueAsync(Token);
             time.Advance(days + TimeSpan.FromSeconds(1));
             await StateAsync(manager, job.Id, JobState.Transferring);
         }

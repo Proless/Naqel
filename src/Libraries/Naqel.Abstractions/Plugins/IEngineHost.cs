@@ -45,6 +45,16 @@ public interface IEngineHost
     }
 
     /// <summary>
+    /// A job's files: a folder of its own on this computer to work in, and those it saves, which Naqel keeps, deletes with
+    /// the job and finds where the user moves them. Asked again, such as after a restart or once the job was placed
+    /// (<see cref="PlaceAsync"/>), it answers the same files.
+    /// </summary>
+    /// <param name="request">The job, with the destination it saves to</param>
+    /// <param name="cancellationToken">Stops looking what the destination is</param>
+    /// <exception cref="TransferException">The destination's storage can't say what's there</exception>
+    Task<IJobFiles> OpenFilesAsync(JobRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The storage and the path in it that <paramref name="reference"/> stands for, for an engine that reads or writes files
     /// through Naqel's storages itself: a link into a storage location, such as <c>location://nas/films/</c>, or a
     /// <c>file:</c> link where Naqel may use local files, as on the desktop, whose storage is a folder of this computer

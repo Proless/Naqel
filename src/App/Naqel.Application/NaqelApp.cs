@@ -255,6 +255,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             StartFollowUps = settings.StartFollowUps,
             ResolverOrder = settings.ResolverOrder,
             Placement = Rules,
+            WorkFolder = Path.Combine(_data, "work"),
             TimeProvider = _options.TimeProvider
         };
         var engine = new NaqelEngine(engineOptions);

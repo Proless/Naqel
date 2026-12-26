@@ -28,7 +28,7 @@ Four things in the code cause the gaps:
 
 1. **Engines asked whether a destination is a folder on this computer** (`IEngineHost.LocalPath`), not what its storage can do. They say what they need instead now (21b).
 2. **An engine could only refuse a storage** (`ITransferEngine.CannotSaveTo`). The manager picks the way to it now (21b), of which there are more with each part.
-3. **Saving, naming, deleting and following moved files are written again in each engine:** in `NaqelJob`, `YtDlpJob` and `TorrentJob` with `TorrentPlaces`.
+3. **Saving, naming, deleting and following moved files were written again in each engine:** in `NaqelJob`, `YtDlpJob` and `TorrentJob` with `TorrentPlaces`. The manager does it for the first two now (21b), and for torrents with 21c.
 4. **Storages can copy on their server** (`IStorageCopy`), but nothing uses it.
 
 What stays as it is: sources and targets with their parts, retries and checkpoints; resolvers and how one is chosen; the queue, the rules and the trash.
@@ -90,18 +90,19 @@ public interface ITransferEngine
 
 public interface IEngineHost
 {
-    // Where the engine puts a job's files; replaces LocalPath. Asked again after a restart, it answers the same.
-    Task<IJobFiles> OpenFilesAsync(JobRequest request, long? expectedSize, CancellationToken cancellationToken);
+    // The job's own folder and what it saved. Asked again after a restart, it answers the same.
+    Task<IJobFiles> OpenFilesAsync(JobRequest request, CancellationToken cancellationToken);
     // ... the rest as it is
 }
 
 public interface IJobFiles
 {
-    string? LocalFolder { get; }                      // the real folder, for an engine that needs one
-    Task<IStorageFile> OpenAsync(string path, bool write, CancellationToken cancellationToken);           // read and write anywhere
-    Task<Stream> OpenInOrderAsync(string path, long? length, CancellationToken cancellationToken);       // from start to end
-    Task<SavedFile> SaveAsync(string path, string savedAs, CancellationToken cancellationToken);          // the file is whole
-    Task<IReadOnlyList<SavedFile>> SavedAsync(CancellationToken cancellationToken);
+    string WorkFolder { get; }                        // a real folder of the job's own, for an engine that needs one
+    string? FileName { get; }                         // the name the destination gives its only file, if any
+    Task<SavedFile> SaveAsync(string file, string path, string? tag, CancellationToken cancellationToken);   // a file in it is whole
+    Task AddAsync(SavedFile file, CancellationToken cancellationToken);   // one the engine saved itself
+    Task<IReadOnlyList<SavedFile>> GetSavedAsync(CancellationToken cancellationToken);
+    // With 21c and 21d: a file to read and write anywhere in, and one to write from its start to its end
 }
 
 public interface IStorageRandomAccess                 // Folder, SMB, SFTP
@@ -123,9 +124,9 @@ public interface IStorageCopy                         // phase 23: now also into
 }                                                     // IStorageMove likewise
 ```
 
-**`SaveAsync` does all that engines do for themselves today:** it takes the job's write mode and the next free name, moves or delivers the file, and keeps where it went. So the manager, not the engine, knows a job's saved files, deletes them with the job, and follows them when the user moves them.
+**`SaveAsync` does all that engines did for themselves:** it takes the job's write mode and the next free name, moves the file where that's on the same disk or else copies it, and keeps where it went. So the manager, not the engine, knows a job's saved files, deletes them with the job, and follows them when the user moves them.
 
-**What goes:** `LocalPath`, `CannotSaveTo`, the engines' own `FilesOfAsync` and `FilesMovedAsync` where the manager can answer, `YtDlpJob`'s `SaveAsync`, `Move` and `DeleteSavedAsync`, and the part of `TorrentPlaces` that keeps places. An engine reads a file such as a `.torrent` through its storage, so one in any location can be opened, not only in a *Folder*.
+**What went with 21b:** `LocalPath`, `CannotSaveTo`, and what `NaqelJob` and `YtDlpJob` did to save, delete and follow files. **What goes with 21c:** the part of `TorrentPlaces` that keeps places, and with it `ITransferEngine.FilesMovedAsync`. An engine reads a file such as a `.torrent` through its storage, so one in any location can be opened, not only in a *Folder*.
 
 ## 4. Space on Naqel's computer
 
