@@ -50,7 +50,7 @@ internal sealed class LocationDetailsCache(TimeProvider time)
         }
         catch (TimeoutException ex)
         {
-            throw new TimeoutException($"The storage didn't answer within {AnswersWithin.TotalSeconds:0} seconds", ex);
+            throw new TimeoutException($"The storage didn't respond within {AnswersWithin.TotalSeconds:0} seconds", ex);
         }
     }
 

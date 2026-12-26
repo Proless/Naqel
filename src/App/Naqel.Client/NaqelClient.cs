@@ -248,7 +248,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
                     }
                     if (reader.CanCount && reader.Count > MaxWaitingEvents)
                     {
-                        throw new NaqelException(NaqelErrorCode.FellBehind, "The connection fell behind. Reload the page.");
+                        throw new NaqelException(NaqelErrorCode.FellBehind, "Connection out of sync. Reload the page.");
                     }
                     if (!reader.TryRead(out item) || item == null)
                     {

@@ -1,6 +1,6 @@
 {
   "name": "yt-dlp",
-  "description": "Lädt Videos und ihren Ton von YouTube, Vimeo und mehr als 1.600 anderen Websites mit yt-dlp herunter, das es selbst holt und aktuell hält, und durchsucht YouTube nach ihnen.",
+  "description": "Lädt Videos und Audio von YouTube, Vimeo und mehr als 1.600 anderen Websites mit yt-dlp herunter, das automatisch installiert und aktualisiert wird. Enthält eine YouTube-Suche.",
   "engines": {
     "ytdlp": {
       "title": "yt-dlp"
@@ -14,33 +14,32 @@
   "settings": {
     "excluded": {
       "title": "Ausgenommene Domains",
-      "description": "Links zu jeder Website, die yt-dlp kennt, gehen an yt-dlp, aber nicht die zu diesen Domains und ihren Subdomains, eine pro Zeile."
+      "description": "Links zu diesen Domains und ihren Subdomains verwenden yt-dlp nicht automatisch. Eine Domain pro Zeile."
     },
     "sites": {
       "title": "Weitere Domains",
-      "description": "Auch Links zu diesen Domains gehen an yt-dlp, eine pro Zeile, etwa zu einer Website, die es nicht kennt und auf deren Seiten Videos sind."
+      "description": "Links zu diesen Domains verwenden ebenfalls yt-dlp, zum Beispiel Websites, die es nicht direkt unterstützt. Eine Domain pro Zeile."
     },
     "quality": {
       "title": "Qualität",
       "choices": {
         "best": "Beste",
-        "audio": "Nur Ton",
+        "audio": "Nur Audio",
         "2160p": "Bis 2160p",
         "1440p": "Bis 1440p",
         "1080p": "Bis 1080p",
         "720p": "Bis 720p",
         "480p": "Bis 480p",
         "ask": "Jedes Mal fragen"
-      },
-      "description": "Welches Format eines Videos heruntergeladen wird"
+      }
     },
     "autoUpdate": {
-      "title": "yt-dlp aktuell halten",
-      "description": "Einmal am Tag nach einer neuen Version suchen, da sich Seiten oft ändern."
+      "title": "yt-dlp automatisch aktualisieren",
+      "description": "Sucht einmal täglich nach einer neuen Version."
     },
     "codec": {
       "title": "Codec",
-      "description": "Wo es das Video damit gibt, auch in niedrigerer Auflösung. H.264 spielt jedes Gerät ab, AV1 ist am kleinsten.",
+      "description": "Bevorzugter Codec, auch bei niedrigerer Auflösung. H.264 wird von den meisten Geräten unterstützt, AV1 erzeugt die kleinsten Dateien.",
       "choices": {
         "any": "Beliebig",
         "h264": "H.264",
@@ -52,74 +51,74 @@
     "container": {
       "title": "Speichern als",
       "choices": {
-        "auto": "Wie geliefert"
+        "auto": "Original"
       }
     },
     "audioFile": {
-      "title": "Ton speichern als",
+      "title": "Audio speichern als",
       "choices": {
-        "original": "Wie geliefert"
+        "original": "Original"
       },
-      "description": "Für den Ton allein."
+      "description": "Format für reine Audio-Downloads."
     },
     "subtitles": {
       "title": "Untertitel",
-      "description": "Die Codes der Sprachen, die in die Datei kommen, etwa en, de, oder all für alle."
+      "description": "Sprachcodes der einzubettenden Untertitel, zum Beispiel en, de oder all für alle."
     },
     "name": {
       "title": "Dateiname",
-      "description": "Aus '{title}', '{artist}', '{channel}', '{date}', '{number}' in der Playlist, '{site}' und '{id}'; ein / macht einen Ordner."
+      "description": "Verfügbare Platzhalter: '{title}', '{artist}', '{channel}', '{date}', '{number}' (Position in der Playlist), '{site}' und '{id}'. Mit / wird ein Ordner erstellt."
     },
     "sdr": {
       "title": "Kein HDR",
-      "description": "Für Bildschirme, die es nicht gut zeigen."
+      "description": "Für Bildschirme ohne HDR-Unterstützung."
     },
     "cover": {
       "title": "Cover",
-      "description": "Setzt das Vorschaubild in die Datei. WebM kann keines enthalten."
+      "description": "Bettet das Vorschaubild in die Datei ein. Wird von WebM nicht unterstützt."
     },
     "details": {
-      "title": "Angaben",
-      "description": "Setzt Titel, Kanal, Datum und Beschreibung in die Datei."
+      "title": "Metadaten",
+      "description": "Bettet Titel, Kanal, Datum und Beschreibung in die Datei ein."
     },
     "chapters": {
       "title": "Kapitel",
-      "description": "Setzt sie in die Datei, um im Player zwischen ihnen zu springen."
+      "description": "Bettet Kapitelmarken in die Datei ein."
     },
     "segments": {
-      "title": "Sponsoren und mehr",
-      "description": "Für YouTube: Welche Teile das sind, sagen seine Zuschauer bei SponsorBlock, das yt-dlp unter sponsor.ajay.app fragt.",
+      "title": "SponsorBlock-Segmente",
+      "description": "Nur für YouTube. Die Segmente stammen aus der SponsorBlock-Community und werden von sponsor.ajay.app abgerufen.",
       "choices": {
         "keep": "Behalten",
         "mark": "Als Kapitel markieren",
-        "remove": "Herausschneiden"
+        "remove": "Entfernen"
       }
     },
     "segmentKinds": {
-      "title": "Welche Teile",
+      "title": "Segmenttypen",
       "choices": {
         "sponsor": "Sponsoren",
         "selfpromo": "Eigenwerbung",
-        "interaction": "Aufrufe zum Abonnieren",
+        "interaction": "Abo-Erinnerungen",
         "intro": "Intros",
         "outro": "Abspänne",
         "preview": "Vorschauen und Rückblicke",
         "hook": "Begrüßungen und Aufhänger",
         "filler": "Abschweifungen",
-        "music_offtopic": "Teile von Musikvideos ohne Musik"
+        "music_offtopic": "Abschnitte ohne Musik"
       }
     },
     "audioLanguage": {
-      "title": "Sprache des Tons",
-      "description": "Der Code der Sprache, die Sie hören möchten, etwa de, für Videos mit mehreren. Leer: wie die Website sie abspielt."
+      "title": "Audiosprache",
+      "description": "Sprachcode der bevorzugten Audiospur, zum Beispiel de. Leer lassen, um den Standard der Website zu verwenden."
     },
     "split": {
-      "title": "Eine Datei pro Kapitel",
-      "description": "In einem Ordner mit dem Namen des Videos, etwa die Lieder eines Albums, wo es Kapitel hat."
+      "title": "Nach Kapiteln aufteilen",
+      "description": "Speichert jedes Kapitel als separate Datei in einem Ordner mit dem Namen des Videos."
     },
     "beside": {
       "title": "Als separate Dateien speichern",
-      "description": "Neben der Videodatei, wie Medienserver sie lesen.",
+      "description": "Werden neben der Videodatei gespeichert, zum Beispiel für Medienserver.",
       "choices": {
         "thumbnail": "Vorschaubild",
         "subtitles": "Untertitel",
@@ -129,30 +128,30 @@
     },
     "options": {
       "title": "Zusätzliche Optionen",
-      "description": "yt-dlps eigene, für alles ohne Feld, etwa --proxy http://host:3128 oder --sleep-interval 5. Die, die Programme starten oder andere Dateien erreichen könnten, werden weggelassen."
+      "description": "Zusätzliche yt-dlp-Optionen, zum Beispiel --proxy http://host:3128 oder --sleep-interval 5. Optionen, die Programme ausführen oder auf andere Dateien zugreifen können, werden ignoriert."
     },
     "easy": {
       "title": "Anfragen an YouTube begrenzen",
-      "description": "Macht zwischen den Videos einer Playlist oder eines Kanals und zwischen vielen Übertragungen 10 bis 20 Sekunden Pause, wie yt-dlp rät, damit YouTube Sie nicht abweist."
+      "description": "Fügt zwischen den Videos einer Playlist oder eines Kanals und zwischen vielen Übertragungen eine Verzögerung von 10 bis 20 Sekunden ein, wie von yt-dlp empfohlen, um das Risiko einer Sperrung zu verringern."
     }
   },
   "settingGroups": {
     "videos": {
       "title": "Videos",
-      "description": "Wie sie heruntergeladen und gespeichert werden, sofern eine Vorlage oder eine Übertragung nichts anderes sagt."
+      "description": "Standardoptionen für Downloads. Vorlagen und einzelne Übertragungen können sie überschreiben."
     }
   },
   "entryKinds": {
     "preset": {
       "title": "Vorlage",
-      "description": "Wie Videos heruntergeladen und gespeichert werden, für eine neue Übertragung auf einmal zu wählen, neben Naqels eigenen: Musik, Maximale Kompatibilität und Archiv.",
+      "description": "Wiederverwendbare Downloadoptionen für neue Übertragungen. Integrierte Vorlagen: Musik, Maximale Kompatibilität und Archiv.",
       "settings": {
         "quality": {
           "title": "Qualität",
           "choices": {
             "setting": "Standard",
             "best": "Beste",
-            "audio": "Nur Ton",
+            "audio": "Nur Audio",
             "2160p": "Bis 2160p",
             "1440p": "Bis 1440p",
             "1080p": "Bis 1080p",
@@ -162,7 +161,7 @@
         },
         "codec": {
           "title": "Codec",
-          "description": "Wo es das Video damit gibt, auch in niedrigerer Auflösung. H.264 spielt jedes Gerät ab, AV1 ist am kleinsten.",
+          "description": "Bevorzugter Codec, auch bei niedrigerer Auflösung. H.264 wird von den meisten Geräten unterstützt, AV1 erzeugt die kleinsten Dateien.",
           "choices": {
             "any": "Beliebig",
             "h264": "H.264",
@@ -174,77 +173,77 @@
         "container": {
           "title": "Speichern als",
           "choices": {
-            "auto": "Wie geliefert"
+            "auto": "Original"
           }
         },
         "audioFile": {
-          "title": "Ton speichern als",
+          "title": "Audio speichern als",
           "choices": {
-            "original": "Wie geliefert"
+            "original": "Original"
           }
         },
         "subtitles": {
           "title": "Untertitel",
-          "description": "Die Codes der Sprachen, die in die Datei kommen, etwa en, de, oder all für alle."
+          "description": "Sprachcodes der einzubettenden Untertitel, zum Beispiel en, de oder all für alle."
         },
         "name": {
           "title": "Dateiname",
-          "description": "Aus '{title}', '{artist}', '{channel}', '{date}', '{number}' in der Playlist, '{site}' und '{id}'; ein / macht einen Ordner."
+          "description": "Verfügbare Platzhalter: '{title}', '{artist}', '{channel}', '{date}', '{number}' (Position in der Playlist), '{site}' und '{id}'. Mit / wird ein Ordner erstellt."
         },
         "sdr": {
           "title": "Kein HDR",
-          "description": "Für Bildschirme, die es nicht gut zeigen."
+          "description": "Für Bildschirme ohne HDR-Unterstützung."
         },
         "cover": {
           "title": "Cover",
-          "description": "Setzt das Vorschaubild in die Datei. WebM kann keines enthalten."
+          "description": "Bettet das Vorschaubild in die Datei ein. Wird von WebM nicht unterstützt."
         },
         "details": {
-          "title": "Angaben",
-          "description": "Setzt Titel, Kanal, Datum und Beschreibung in die Datei."
+          "title": "Metadaten",
+          "description": "Bettet Titel, Kanal, Datum und Beschreibung in die Datei ein."
         },
         "chapters": {
           "title": "Kapitel",
-          "description": "Setzt sie in die Datei, um im Player zwischen ihnen zu springen."
+          "description": "Bettet Kapitelmarken in die Datei ein."
         },
         "segments": {
-          "title": "Sponsoren und mehr",
-          "description": "Für YouTube: Welche Teile das sind, sagen seine Zuschauer bei SponsorBlock, das yt-dlp unter sponsor.ajay.app fragt.",
+          "title": "SponsorBlock-Segmente",
+          "description": "Nur für YouTube. Die Segmente stammen aus der SponsorBlock-Community und werden von sponsor.ajay.app abgerufen.",
           "choices": {
             "keep": "Behalten",
             "mark": "Als Kapitel markieren",
-            "remove": "Herausschneiden"
+            "remove": "Entfernen"
           }
         },
         "segmentKinds": {
-          "title": "Welche Teile",
+          "title": "Segmenttypen",
           "choices": {
             "sponsor": "Sponsoren",
             "selfpromo": "Eigenwerbung",
-            "interaction": "Aufrufe zum Abonnieren",
+            "interaction": "Abo-Erinnerungen",
             "intro": "Intros",
             "outro": "Abspänne",
             "preview": "Vorschauen und Rückblicke",
             "hook": "Begrüßungen und Aufhänger",
             "filler": "Abschweifungen",
-            "music_offtopic": "Teile von Musikvideos ohne Musik"
+            "music_offtopic": "Abschnitte ohne Musik"
           }
         },
         "default": {
-          "title": "Für jede Übertragung",
-          "description": "Gilt, wo eine Übertragung keine andere oder „Keine“ wählt."
+          "title": "Standardvorlage",
+          "description": "Wird verwendet, sofern für die Übertragung keine andere Vorlage oder „Keine“ ausgewählt ist."
         },
         "audioLanguage": {
-          "title": "Sprache des Tons",
-          "description": "Der Code der Sprache, die Sie hören möchten, etwa de, für Videos mit mehreren. Leer: wie die Website sie abspielt."
+          "title": "Audiosprache",
+          "description": "Sprachcode der bevorzugten Audiospur, zum Beispiel de. Leer lassen, um den Standard der Website zu verwenden."
         },
         "split": {
-          "title": "Eine Datei pro Kapitel",
-          "description": "In einem Ordner mit dem Namen des Videos, etwa die Lieder eines Albums, wo es Kapitel hat."
+          "title": "Nach Kapiteln aufteilen",
+          "description": "Speichert jedes Kapitel als separate Datei in einem Ordner mit dem Namen des Videos."
         },
         "beside": {
           "title": "Als separate Dateien speichern",
-          "description": "Neben der Videodatei, wie Medienserver sie lesen.",
+          "description": "Werden neben der Videodatei gespeichert, zum Beispiel für Medienserver.",
           "choices": {
             "thumbnail": "Vorschaubild",
             "subtitles": "Untertitel",
@@ -254,12 +253,12 @@
         },
         "options": {
           "title": "Zusätzliche Optionen",
-          "description": "yt-dlps eigene, für alles ohne Feld, etwa --proxy http://host:3128 oder --sleep-interval 5. Die, die Programme starten oder andere Dateien erreichen könnten, werden weggelassen."
+          "description": "Zusätzliche yt-dlp-Optionen, zum Beispiel --proxy http://host:3128 oder --sleep-interval 5. Optionen, die Programme ausführen oder auf andere Dateien zugreifen können, werden ignoriert."
         }
       },
       "actions": {
         "tryOptions": {
-          "title": "Optionen ausprobieren"
+          "title": "Optionen prüfen"
         }
       }
     }
@@ -278,7 +277,7 @@
       "title": "Qualität",
       "choices": {
         "best": "Beste",
-        "audio": "Nur Ton",
+        "audio": "Nur Audio",
         "formats": "Formate auswählen",
         "ask": "Fragen"
       }
@@ -287,43 +286,43 @@
       "title": "Videoformat"
     },
     "audioFormat": {
-      "title": "Tonformat"
+      "title": "Audioformat"
     },
     "container": {
       "title": "Speichern als",
-      "description": "Ein anderer Dateityp lässt Bild und Ton, wie sie sind.",
+      "description": "Der Dateityp hat keinen Einfluss auf die Video- oder Audioqualität.",
       "choices": {
-        "auto": "Wie geliefert"
+        "auto": "Original"
       }
     },
     "audioFile": {
-      "title": "Ton speichern als",
+      "title": "Audio speichern als",
       "choices": {
-        "original": "Wie geliefert"
+        "original": "Original"
       }
     },
     "subtitles": {
       "title": "Untertitel",
-      "description": "In der Videodatei, im Player einzuschalten."
+      "description": "In die Videodatei eingebettet und im Player auswählbar."
     },
     "from": {
-      "title": "Beginnen bei",
-      "description": "Lädt nur einen Teil des Videos herunter, ab dort, etwa 1:30."
+      "title": "Startzeit",
+      "description": "Beginn des herunterzuladenden Abschnitts, zum Beispiel 1:30."
     },
     "to": {
-      "title": "Enden bei",
-      "description": "Lädt nur einen Teil des Videos herunter, bis dort, etwa 4:00."
+      "title": "Endzeit",
+      "description": "Ende des herunterzuladenden Abschnitts, zum Beispiel 4:00."
     },
     "playlist": {
       "title": "Ganze Playlist",
-      "description": "Lädt jedes Video der Playlist, in der der Link ist, in einen Ordner mit dem Namen der Playlist herunter"
+      "description": "Lädt alle Videos der Playlist in einen Ordner mit ihrem Namen herunter."
     },
     "videos": {
       "title": "Videos"
     },
     "codec": {
       "title": "Codec",
-      "description": "Wo es das Video damit gibt, auch in niedrigerer Auflösung. H.264 spielt jedes Gerät ab, AV1 ist am kleinsten.",
+      "description": "Bevorzugter Codec, auch bei niedrigerer Auflösung. H.264 wird von den meisten Geräten unterstützt, AV1 erzeugt die kleinsten Dateien.",
       "choices": {
         "any": "Beliebig",
         "h264": "H.264",
@@ -334,60 +333,60 @@
     },
     "name": {
       "title": "Dateiname",
-      "description": "Aus '{title}', '{artist}', '{channel}', '{date}', '{number}' in der Playlist, '{site}' und '{id}'; ein / macht einen Ordner."
+      "description": "Verfügbare Platzhalter: '{title}', '{artist}', '{channel}', '{date}', '{number}' (Position in der Playlist), '{site}' und '{id}'. Mit / wird ein Ordner erstellt."
     },
     "sdr": {
       "title": "Kein HDR",
-      "description": "Für Bildschirme, die es nicht gut zeigen."
+      "description": "Für Bildschirme ohne HDR-Unterstützung."
     },
     "cover": {
       "title": "Cover",
-      "description": "Setzt das Vorschaubild in die Datei. WebM kann keines enthalten."
+      "description": "Bettet das Vorschaubild in die Datei ein. Wird von WebM nicht unterstützt."
     },
     "details": {
-      "title": "Angaben",
-      "description": "Setzt Titel, Kanal, Datum und Beschreibung in die Datei."
+      "title": "Metadaten",
+      "description": "Bettet Titel, Kanal, Datum und Beschreibung in die Datei ein."
     },
     "chapters": {
       "title": "Kapitel",
-      "description": "Setzt sie in die Datei, um im Player zwischen ihnen zu springen."
+      "description": "Bettet Kapitelmarken in die Datei ein."
     },
     "segments": {
-      "title": "Sponsoren und mehr",
-      "description": "Für YouTube: Welche Teile das sind, sagen seine Zuschauer bei SponsorBlock, das yt-dlp unter sponsor.ajay.app fragt.",
+      "title": "SponsorBlock-Segmente",
+      "description": "Nur für YouTube. Die Segmente stammen aus der SponsorBlock-Community und werden von sponsor.ajay.app abgerufen.",
       "choices": {
         "keep": "Behalten",
         "mark": "Als Kapitel markieren",
-        "remove": "Herausschneiden"
+        "remove": "Entfernen"
       }
     },
     "segmentKinds": {
-      "title": "Welche Teile",
+      "title": "Segmenttypen",
       "choices": {
         "sponsor": "Sponsoren",
         "selfpromo": "Eigenwerbung",
-        "interaction": "Aufrufe zum Abonnieren",
+        "interaction": "Abo-Erinnerungen",
         "intro": "Intros",
         "outro": "Abspänne",
         "preview": "Vorschauen und Rückblicke",
         "hook": "Begrüßungen und Aufhänger",
         "filler": "Abschweifungen",
-        "music_offtopic": "Teile von Musikvideos ohne Musik"
+        "music_offtopic": "Abschnitte ohne Musik"
       }
     },
     "audioLanguage": {
-      "title": "Sprache des Tons",
+      "title": "Audiosprache",
       "choices": {
         "any": "Standard"
       }
     },
     "split": {
-      "title": "Eine Datei pro Kapitel",
-      "description": "In einem Ordner mit dem Namen des Videos, etwa die Lieder eines Albums, wo es Kapitel hat."
+      "title": "Nach Kapiteln aufteilen",
+      "description": "Speichert jedes Kapitel als separate Datei in einem Ordner mit dem Namen des Videos."
     },
     "beside": {
       "title": "Als separate Dateien speichern",
-      "description": "Neben der Videodatei, wie Medienserver sie lesen.",
+      "description": "Werden neben der Videodatei gespeichert, zum Beispiel für Medienserver.",
       "choices": {
         "thumbnail": "Vorschaubild",
         "subtitles": "Untertitel",
@@ -397,10 +396,10 @@
     },
     "options": {
       "title": "Zusätzliche Optionen",
-      "description": "yt-dlps eigene, für alles ohne Feld, etwa --proxy http://host:3128 oder --sleep-interval 5. Die, die Programme starten oder andere Dateien erreichen könnten, werden weggelassen."
+      "description": "Zusätzliche yt-dlp-Optionen, zum Beispiel --proxy http://host:3128 oder --sleep-interval 5. Optionen, die Programme ausführen oder auf andere Dateien zugreifen können, werden ignoriert."
     },
     "tabs": {
-      "title": "Vom Kanal",
+      "title": "Kanalinhalte",
       "choices": {
         "videos": "Videos",
         "shorts": "Shorts",
@@ -408,11 +407,11 @@
       }
     },
     "first": {
-      "title": "Höchstens",
-      "description": "Wie viele Videos, vom Anfang der Liste, wo ein Kanal seine neuesten hat. Leer: alle."
+      "title": "Maximale Anzahl Videos",
+      "description": "Vom Anfang der Liste gezählt. Leer lassen für alle Videos."
     },
     "leaveOut": {
-      "title": "Weglassen",
+      "title": "Ausschließen",
       "choices": {
         "shorts": "Shorts",
         "live": "Livestreams",
@@ -420,22 +419,22 @@
       }
     },
     "since": {
-      "title": "Seit",
-      "description": "Nur Videos ab diesem Tag, etwa 2026-01-31."
+      "title": "Veröffentlicht seit",
+      "description": "Nur Videos, die an oder nach diesem Datum veröffentlicht wurden, zum Beispiel 2026-01-31."
     },
     "languages": {
       "title": "Untertitel",
-      "description": "Die Codes der Sprachen, die in die Dateien kommen, etwa en, de, oder all für alle."
+      "description": "Sprachcodes der einzubettenden Untertitel, zum Beispiel en, de oder all für alle."
     }
   },
   "actions": {
     "update": {
       "title": "yt-dlp aktualisieren",
-      "description": "Jetzt das neueste yt-dlp holen, und Deno und ffmpeg dazu."
+      "description": "Installiert die neuesten Versionen von yt-dlp, Deno und ffmpeg."
     },
     "tryOptions": {
-      "title": "Optionen ausprobieren",
-      "description": "Lässt yt-dlp die zusätzlichen Optionen prüfen und nennt, was weggelassen wird."
+      "title": "Optionen prüfen",
+      "description": "Prüft die zusätzlichen Optionen mit yt-dlp und listet ignorierte Optionen auf."
     }
   },
   "facts": {
@@ -452,50 +451,50 @@
       "title": "Kanal"
     },
     "leftOut": {
-      "title": "Weggelassene Optionen"
+      "title": "Ignorierte Optionen"
     }
   },
   "messages": {
-    "notADomain": "{domain} ist keine Domain, wie etwa youtube.com",
-    "updated": "yt-dlp {version} ist bereit",
-    "noQuery": "Geben Sie ein, wonach gesucht werden soll",
-    "notAVideo": "Kein Video-Link",
-    "noSuchButton": "Die Seite hat keine Schaltfläche {button}",
+    "notADomain": "„{domain}“ ist keine gültige Domain. Beispiel: youtube.com",
+    "updated": "yt-dlp {version} installiert",
+    "noQuery": "Geben Sie einen Suchbegriff ein",
+    "notAVideo": "Ungültiger Video-Link",
+    "unknownAction": "Unbekannte Aktion: {action}",
     "signInCanceled": "Die Anmeldung wurde abgebrochen",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
-    "signInAgain": "{reason} Die Anmeldung bei der Website ist vielleicht abgelaufen: Melden Sie sich unter „Konten“ neu an und versuchen Sie es dann erneut.",
-    "noPasswordSignIn": "yt-dlp kann sich bei {site} nicht mit einem Passwort anmelden. Verwenden Sie stattdessen die Cookies.",
+    "signInAgain": "{reason} Die Anmeldung bei der Website ist möglicherweise abgelaufen. Melden Sie sich unter „Konten“ erneut an und versuchen Sie es dann noch einmal.",
+    "noPasswordSignIn": "yt-dlp unterstützt bei {site} keine Anmeldung mit Passwort. Verwenden Sie stattdessen Cookies.",
     "noPassword": "Geben Sie den Benutzernamen und das Passwort ein",
     "noBrowser": "Wählen Sie einen Browser",
-    "notInBrowser": "{browser} hat keine Cookies für {site}. Melden Sie sich zuerst dort bei der Website an.",
-    "noCookies": "Ungültige Cookies. Fügen Sie ein, was eine Erweiterung als cookies.txt oder JSON exportiert hat, oder den Cookie-Header einer Anfrage.",
-    "otherCookies": "Keines dieser Cookies ist für {site}",
-    "oldCookies": "Diese Cookies für {site} sind abgelaufen. Melden Sie sich erneut bei der Website an und exportieren Sie sie neu.",
-    "notALanguage": "{language} ist kein Code einer Sprache, wie etwa en",
-    "notInAName": "Ein Dateiname kann {field} nicht enthalten",
-    "notAPath": "{name} ist kein Name in dem Ordner, in dem gespeichert wird",
-    "sameName": "Jedes Video hätte denselben Namen: Fügen Sie Titel, Nummer oder ID hinzu",
+    "notInBrowser": "In {browser} wurden keine Cookies für {site} gefunden. Melden Sie sich zuerst in diesem Browser bei der Website an.",
+    "noCookies": "Ungültige Cookies. Fügen Sie einen Export im Format cookies.txt oder JSON oder den Cookie-Header einer Anfrage ein.",
+    "otherCookies": "Keine Cookies für {site} gefunden",
+    "oldCookies": "Die Cookies für {site} sind abgelaufen. Melden Sie sich erneut bei der Website an und exportieren Sie neue Cookies.",
+    "notALanguage": "„{language}“ ist kein gültiger Sprachcode. Beispiel: en",
+    "notInAName": "Unbekannter Platzhalter im Dateinamen: {field}",
+    "notAPath": "„{name}“ ist kein gültiger Dateiname",
+    "sameName": "Der Dateiname ist für alle Videos gleich. Fügen Sie Titel, Nummer oder ID hinzu.",
     "noPreset": "Die Vorlage existiert nicht mehr",
-    "notATime": "{time} ist keine Zeit im Video, wie etwa 1:30",
-    "notAPart": "Der Teil zum Herunterladen endet, bevor er beginnt",
-    "optionsTaken": "yt-dlp nimmt diese Optionen an.",
-    "noOptions": "Es gibt keine Optionen für yt-dlp.",
+    "notATime": "„{time}“ ist keine gültige Zeitangabe. Beispiel: 1:30",
+    "notAPart": "Die Endzeit muss nach der Startzeit liegen",
+    "optionsTaken": "Die Optionen sind gültig.",
+    "noOptions": "Keine gültigen Optionen.",
     "leftOut": {
-      "title": "Weggelassen:",
-      "runs": "{options}: kann andere Programme starten.",
-      "files": "{options}: erreicht andere Dateien.",
-      "signsIn": "{options}: meldet an, dafür gibt es „Konten“.",
-      "unsafe": "{options}: ließe andere mitlesen, was gesendet wird.",
-      "own": "{options}: Das macht Naqel selbst.",
-      "unknown": "{options}: keine Option, die Naqel kennt, oder ohne ihren Wert."
+      "title": "Ignoriert:",
+      "runs": "{options}: kann andere Programme ausführen.",
+      "files": "{options}: kann auf andere Dateien zugreifen.",
+      "signsIn": "{options}: Verwenden Sie „Konten“ zum Anmelden.",
+      "unsafe": "{options}: macht die Verbindung unsicher.",
+      "own": "{options}: wird von Naqel verwaltet.",
+      "unknown": "{options}: unbekannte Option oder fehlender Wert."
     },
-    "notANumber": "{number} ist keine Anzahl von Videos",
-    "notADay": "{day} ist kein Tag, wie etwa 2026-01-31",
-    "noneLeft": "Von den gewählten Videos ist keines übrig"
+    "notANumber": "„{number}“ ist keine gültige Anzahl von Videos",
+    "notADay": "„{day}“ ist kein gültiges Datum. Beispiel: 2026-01-31",
+    "noneLeft": "Keine Videos entsprechen der Auswahl"
   },
   "notices": {
     "leftOut": {
-      "title": "Einige Optionen werden weggelassen",
+      "title": "Einige Optionen werden ignoriert",
       "text": "{why}"
     }
   },
@@ -507,7 +506,7 @@
           "title": "Qualität",
           "choices": {
             "best": "Beste",
-            "audio": "Nur Ton"
+            "audio": "Nur Audio"
           }
         }
       },
@@ -519,15 +518,15 @@
     },
     "signIn": {
       "title": "Bei einer Videowebsite anmelden",
-      "text": "Eine Website kann ein Konto sperren, das viel herunterlädt. Verwenden Sie also eines, auf das Sie verzichten könnten. Für Cookies: Melden Sie sich in einem privaten Fenster bei der Website an, exportieren Sie sie dort mit einer Erweiterung, und schließen Sie das Fenster, ohne sich abzumelden.",
+      "text": "Websites können Konten mit hoher Downloadaktivität sperren. Es wird empfohlen, ein Zweitkonto zu verwenden. Um Cookies zu erhalten, melden Sie sich in einem privaten Fenster bei der Website an, exportieren Sie sie mit einer Browsererweiterung und schließen Sie das Fenster, ohne sich abzumelden.",
       "problem": {
-        "title": "Noch nicht angemeldet",
+        "title": "Anmeldung fehlgeschlagen",
         "text": "{problem}"
       },
       "fields": {
         "site": {
           "title": "Website",
-          "description": "Ihre Domain, etwa youtube.com."
+          "description": "Die Domain der Website, zum Beispiel youtube.com."
         },
         "method": {
           "title": "Anmelden mit",
@@ -539,11 +538,11 @@
         },
         "browser": {
           "title": "Browser",
-          "description": "In dem Sie bei der Website angemeldet sind."
+          "description": "Der Browser, in dem Sie bei der Website angemeldet sind."
         },
         "cookies": {
           "title": "Cookies",
-          "description": "Als cookies.txt oder JSON, oder der Cookie-Header einer Anfrage."
+          "description": "Im Format cookies.txt oder JSON, oder der Cookie-Header einer Anfrage."
         },
         "user": {
           "title": "Benutzername"
@@ -563,15 +562,15 @@
     }
   },
   "errors": {
-    "noQuality": "Für das Video wurde keine Qualität gewählt",
+    "noQuality": "Keine Videoqualität ausgewählt",
     "missing": "{count, plural, one {# Video} other {# Videos}} von {total} nicht heruntergeladen: {reason}",
     "signIn": "{reason} Melden Sie sich unter „Konten“ bei der Website an und versuchen Sie es dann erneut.",
-    "signInAgain": "{reason} Die Anmeldung bei der Website ist vielleicht abgelaufen: Melden Sie sich unter „Konten“ neu an und versuchen Sie es dann erneut."
+    "signInAgain": "{reason} Die Anmeldung bei der Website ist möglicherweise abgelaufen. Melden Sie sich unter „Konten“ erneut an und versuchen Sie es dann noch einmal."
   },
   "pages": {
     "search": {
       "title": "Videos suchen",
-      "description": "Videos auf YouTube finden und die gewählten herunterladen.",
+      "description": "YouTube durchsuchen und Videos herunterladen.",
       "fields": {
         "query": {
           "title": "Suchen nach"
@@ -589,8 +588,8 @@
   },
   "tables": {
     "results": {
-      "title": "Gefundene Videos",
-      "empty": "Es wurde kein Video gefunden.",
+      "title": "Ergebnisse",
+      "empty": "Keine Videos gefunden.",
       "columns": {
         "title": {
           "title": "Video"
@@ -608,6 +607,6 @@
     }
   },
   "texts": {
-    "searchFirst": "yt-dlp durchsucht YouTube, und Naqel holt die Bilder der gefundenen Videos. „Herunterladen“ fügt ein Video einer neuen Übertragung hinzu."
+    "searchFirst": "Durchsucht YouTube mit yt-dlp. Vorschaubilder werden von Naqel geladen. Mit „Herunterladen“ wird ein Video zu einer neuen Übertragung hinzugefügt."
   }
 }

@@ -115,9 +115,9 @@ test('a location whose share is not mounted says so, its transfers wait for it, 
   await settled(page)
   await page.screenshot({ path: `${screenshots}/location-missing.png` })
   await row.getByRole('button', { name: 'More for e2e-in' }).click()
-  await page.getByRole('menuitem', { name: 'Use without it…' }).click()
+  await page.getByRole('menuitem', { name: 'Use local folder…' }).click()
   const confirm = page.getByRole('dialog', { name: 'Use e2e-in without nas:/films?' })
-  await confirm.getByRole('button', { name: 'Use as it is' }).click()
+  await confirm.getByRole('button', { name: 'Use local folder' }).click()
   await expect(confirm).toHaveCount(0)
   await expect(row.getByTestId('location-missing')).toHaveCount(0)
   await expect(row.getByTestId('location-space')).toHaveText('10 GB free of 100 GB')
@@ -157,7 +157,7 @@ test('a location is tested from its row, and what is typed from its dialog befor
   await input.getByRole('button', { name: 'More for e2e-in' }).click()
   await page.getByRole('menuitem', { name: 'Test' }).click()
   await expect(toast(page, 'Connection successful')).toBeVisible()
-  await expect(toastDescription(page, 'Naqel listed its folder, wrote a file there and deleted it again.')).toBeVisible()
+  await expect(toastDescription(page, 'Read and write access confirmed.')).toBeVisible()
 
   await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const dialog = page.getByRole('dialog', { name: 'New location' })
@@ -166,7 +166,7 @@ test('a location is tested from its row, and what is typed from its dialog befor
   await dialog.getByLabel('Folder').fill('/etc/hostname')
   await dialog.getByRole('button', { name: 'Test' }).click()
   await expect(toast(page, "Connection failed")).toBeVisible()
-  await expect(toastDescription(page, 'The location can be read, but not written')).toBeVisible()
+  await expect(toastDescription(page, 'Read access confirmed, but writing failed')).toBeVisible()
   await dialog.getByLabel('Folder').fill(servers.output)
   await dialog.getByRole('button', { name: 'Test' }).click()
   await expect(toast(page, 'Connection successful').first()).toBeVisible()
@@ -255,7 +255,7 @@ test('an SFTP location is added with a password, its host key learned, then sign
   await nas.getByRole('button', { name: 'More for nas' }).click()
   await page.getByRole('menuitem', { name: 'Test' }).click()
   await expect(toast(page, 'Connection successful')).toBeVisible()
-  await expect(toastDescription(page, 'Naqel listed its folder, wrote a file there and deleted it again.')).toBeVisible()
+  await expect(toastDescription(page, 'Read and write access confirmed.')).toBeVisible()
 
   // The key, pasted into its field of several lines, signs in without the password
   await nas.getByRole('button', { name: 'More for nas' }).click()
@@ -282,7 +282,7 @@ test('an SFTP location is added with a password, its host key learned, then sign
   await nas.getByRole('button', { name: 'More for nas' }).click()
   await page.getByRole('menuitem', { name: 'Test' }).click()
   await expect(toast(page, "Connection failed")).toBeVisible()
-  await expect(toastDescription(page, `The server's host key is ${servers.sftpHostKey}`)).toBeVisible()
+  await expect(toastDescription(page, `The server's host key (${servers.sftpHostKey}) doesn't match the saved fingerprint`)).toBeVisible()
   await request.delete('/api/v1/locations/nas')
 })
 

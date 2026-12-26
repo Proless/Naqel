@@ -120,7 +120,7 @@ test('what a transfer not yet completed uses stays, saying which, also on a phon
   await expect.poll(async () => namesIn(request), { timeout: 15_000 }).toEqual(['busy'])
   await page.goto('/locations/e2e-files')
   await choose(page, 'busy', 'Delete')
-  await expect(page.getByText("busy wasn't changed", { exact: true })).toBeVisible()
+  await expect(page.getByText("Couldn't change busy", { exact: true })).toBeVisible()
   await expect(page.getByText(/busy is used by a transfer not yet completed \(.*hello\.bin.*\)/).first()).toBeVisible()
   await expect(item(page, 'busy')).toBeVisible()
   await item(page, 'busy').getByRole('checkbox').check()

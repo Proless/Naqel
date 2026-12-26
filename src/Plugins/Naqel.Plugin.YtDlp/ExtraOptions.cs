@@ -221,11 +221,11 @@ public sealed partial class ExtraOptions
             var (key, english) = group.Key switch
             {
                 Reason.Runs => ("leftOut.runs", "{options}: can run other programs."),
-                Reason.Files => ("leftOut.files", "{options}: reaches other files."),
-                Reason.SignsIn => ("leftOut.signsIn", "{options}: signs in, for which there is Accounts."),
-                Reason.Unsafe => ("leftOut.unsafe", "{options}: would let others read what is sent."),
-                Reason.Own => ("leftOut.own", "{options}: Naqel does this itself."),
-                _ => ("leftOut.unknown", "{options}: not an option Naqel knows, or without its value.")
+                Reason.Files => ("leftOut.files", "{options}: can access other files."),
+                Reason.SignsIn => ("leftOut.signsIn", "{options}: use Accounts to sign in."),
+                Reason.Unsafe => ("leftOut.unsafe", "{options}: makes the connection insecure."),
+                Reason.Own => ("leftOut.own", "{options}: managed by Naqel."),
+                _ => ("leftOut.unknown", "{options}: unknown option or missing value.")
             };
             return localizer.Format(key, english, new Dictionary<string, object?> { ["options"] = string.Join(", ", group.Select(each => each.Option)) });
         }));

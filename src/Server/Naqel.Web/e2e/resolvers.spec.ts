@@ -49,7 +49,7 @@ test("a torrent file of this device is kept with the server, and any other isn't
   const adding = newOf(page)
   await sendTo(page, /e2e-out/)
   await adding.getByTestId('torrent-files').setInputFiles({ name: 'photos.zip', mimeType: 'application/zip', buffer: Buffer.from('PK') })
-  await expect(adding.getByRole('alert')).toHaveText('Nothing can open photos.zip. Install a plugin for such files, then try again')
+  await expect(adding.getByRole('alert')).toHaveText('Unsupported file type: photos.zip. Install a plugin that supports it, then try again')
 
   await adding.getByTestId('torrent-files').setInputFiles({ name: 'my notes.torrent', mimeType: 'application/x-bittorrent', buffer: torrent })
   await expect.poll(itemsIn(page)).toEqual([expect.stringMatching(/^location:\/\/from-your-device\/[0-9a-f]+\/my%20notes\.torrent$/)])

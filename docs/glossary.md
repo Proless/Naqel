@@ -32,6 +32,13 @@ Words and phrases that mean nothing to someone using Naqel, always mean one of t
 - not known
 - found nothing
 - something at
+- not answering
+- doesn't answer
+- looks like
+- left out
+- goes to
+- as it is
+- nothing found
 <!-- /never -->
 
 The *Avoid* column of each term is the same for that thing alone: *delete* is avoided for *remove* but is a term of its own, so it's checked by review, not the test.
@@ -52,6 +59,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | part | A piece of a transfer moved over a connection of its own. | chunk, segment | `JobPart`, `PartState` | جزء | Teil | |
 | connection | One of the links to a server a transfer moves its parts over at once. | thread, stream | `MaxConnections` | اتصال | Verbindung | |
 | speed limit | The most bytes per second a transfer, or all of them together, may move. | throttle, bandwidth | `MaxBytesPerSecond` | حد السرعة | Geschwindigkeitsbegrenzung | |
+| Single transfer, Separate transfers | Whether several files of a link are one transfer, or one each, chosen under *Add as* in *New transfer*. | one for each, split | `asOne`, `asEach` | عملية نقل واحدة، عمليات نقل منفصلة | Eine Übertragung, Separate Übertragungen | |
 | label | A word a transfer is tagged with, to find it again, and for rules to go by. | tag, category | `Labels` | وسم | Label | |
 | Overview | What there is to know at a glance: on the transfers' page all the groups, beside each group by itself, and in a transfer's details all it has of its own, beside the tabs of what its engine shows of it now, such as a torrent's *Peers*. | General, Summary, Info | `overview` | نظرة عامة | Übersicht | |
 
@@ -95,6 +103,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
 | location | A place transfers read from and save to, called what the user likes, such as *Films on the NAS*: a folder, or a service's storage. In links it has a short name of its own, made from that, `location://films-on-the-nas/`. | storage location, storage, drive | `LocationInfo` (`Title`, and `Name` in links), `location://` | موقع | Speicherort | |
+| placeholder | A name in braces in a folder or file name, such as `{title}`, that stands for what the transfer has. | variable, field, token | `folderNames`, `VideoName` | عنصر نائب (pl. عناصر نائبة) | Platzhalter | |
 | default location | Where downloads go when nothing says. | default destination, default folder | `DefaultDestination` | الموقع الافتراضي | Standardspeicherort | |
 | rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New transfer*, *Use rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
 | file type | What a file is, by its name: a video, music, a picture, a document, an archive, a program, or another. | kind, category, format | `FileType` | نوع الملف | Dateityp | *Type* alone is a transfer's. |
@@ -106,7 +115,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | short name (of a location) | What stands for a location in links, such as `films` in `location://films/`; made from its name unless typed as it's added, and kept. | identifier, slug, ID | `LocationInfo.Name` | الاسم المختصر | Kurzname | Its *name* is what the user calls it, and can be changed. |
 | path (of a location) | Where its folder is on what holds it, such as `/downloads`. | address, directory | `LocationDetails.Path` | المسار | Pfad | |
 | storage (of a location) | What holds a location: a disk, a network share or a server, and its file system or protocol, such as `10.0.0.2:/films (nfs4)` or `nas.example:22 (SFTP)`. | mount, volume, device, file system | `LocationDetails.Backend`, `BackendType` | التخزين | Speicher | |
-| not mounted | Of a location, that the network share or disk it's on isn't there; its transfers wait. | offline, disconnected, unavailable | `LocationDetails.Missing` | غير موصول | Nicht eingehängt | *Not answering* where it's there but silent. |
+| not mounted | Of a location, that the network share or disk it's on isn't there; its transfers wait. | offline, disconnected, unavailable | `LocationDetails.Missing` | غير موصول | Nicht eingehängt | *Not responding* where it's there but silent. |
 | folder | A folder on a disk, or in a location. | directory | `FileStorage` | مجلد | Ordner | |
 | file | One file. | document, item | | ملف | Datei | |
 
@@ -137,16 +146,19 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Torrents, Downloads | The two lists of the Real-Debrid account on its page, as Real-Debrid's site names them. | entries, files | `AccountPage` | ملفات التورنت، التنزيلات | Torrents, Downloads | *Downloads* only for that list; Naqel's own are transfers. |
 | Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New transfer*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
 | preset | How yt-dlp downloads and saves a video, chosen at once in *New transfer*: Naqel's own, *Music*, *Maximum compatibility* and *Archive*, or the user's. | profile, template, mode | `Preset` | إعداد مسبق (pl. إعدادات مسبقة) | Vorlage | |
-| extra options | yt-dlp's own options, typed as on its command line, for what has no field. Those that could do harm are *left out*. | flags, arguments, parameters | `ExtraOptions` | خيارات إضافية | Zusätzliche Optionen | |
+| ignored options | The extra options Naqel doesn't pass on to yt-dlp, as they could do harm, are its own to set or are unknown. | left out, skipped, dropped | `ExtraOptions.LeftOut` | خيارات متجاهَلة | Ignorierte Optionen | |
+| extra options | yt-dlp's own options, typed as on its command line, for what has no field. Those that could do harm are *ignored*. | flags, arguments, parameters | `ExtraOptions` | خيارات إضافية | Zusätzliche Optionen | |
 | More options | What *New transfer* shows of a link's options only once asked for. | advanced | `SettingDefinition.Advanced` | خيارات أكثر | Weitere Optionen | |
 | cover | A video's thumbnail, put into its file, as players show it. | artwork, thumbnail | `cover` | الغلاف | Cover | A picture shown in the UI stays a thumbnail. |
+| metadata | A video's title, channel, date and description, put into its file. | details, tags | `details` | البيانات الوصفية | Metadaten | *Details* is what's shown of a transfer. |
+| SponsorBlock segments | Sponsors, intros and other parts of a YouTube video, as viewers reported them to SponsorBlock, which yt-dlp keeps, marks as chapters or removes; *Segment types* says which. | sponsors, parts | `segments`, `segmentKinds` | مقاطع SponsorBlock | SponsorBlock-Segmente | *SponsorBlock* is a name. |
 | chapters | The parts a video is made of, named, to jump between in a player. | sections, markers | `chapters` | الفصول | Kapitel | |
 | playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer or one for each video. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |
 | quality | Which of a video's formats is downloaded: the best, up to a height such as 1080p, or audio only. | resolution, format | `quality` | الجودة | Qualität | |
-| format | One of the files a site offers for a video, of its picture, its sound or both, which *Choose the formats* chooses between. | stream, codec | `videoFormat`, `audioFormat` | صيغة | Format | |
+| format | One of the files a site offers for a video, of its picture, its sound or both, which *Choose formats* chooses between. | stream, codec | `videoFormat`, `audioFormat` | صيغة | Format | |
 | subtitles | A video's text in a language, put into its file. | captions, subs | `subtitles` | الترجمة | Untertitel | |
 | look at (a link) | What an engine does with a link in *New transfer*, before its transfer is added, to show what's there and what it can download. | inspect, probe, query, scan | `InspectAsync`, `PluginView` | يفحص | prüfen | |
-| domain | A site's address without `https://` or a path, such as youtube.com; its subdomains go with it. *Excluded domains* are those a plugin leaves alone, *More domains* those it takes besides its own. | host, site, URL | `sites`, `excluded` | نطاق | Domain | |
+| domain | A site's address without `https://` or a path, such as youtube.com; its subdomains go with it. *Excluded domains* are those a plugin leaves alone, *Additional domains* those it takes besides its own. | host, site, URL | `sites`, `excluded` | نطاق | Domain | |
 | site | Where a link's content comes from on the web, by its host, such as files.example.com, or as its plugin says; the settings limit how many transfers run at once from one. | host, server, provider | `JobHost` | موقع ويب | Website | Arabic says *موقع ويب*, as *موقع* alone is a location. |
 | web page | What a link leads to that isn't a file: *New transfer* offers to look for videos on it. | page, website | `mayBePage` | صفحة ويب | Webseite | *Page* alone is a plugin's. |
 | Automatic | In *New transfer*, each link going to the engine for it, rather than one chosen. | default, auto | | تلقائي | Automatisch | |

@@ -61,7 +61,7 @@ Without `rslave`, a container that starts before the share is mounted, such as a
 
 *Locations* says what each folder is really on, such as `10.0.0.2:/downloads (nfs4)`; a disk there, such as `/dev/sda1 (ext4)`, means the share isn't mounted in the container. *Test*, in the location's menu, looks again at once.
 
-Naqel remembers what each location is on. Once it has seen the share, transfers wait while it's missing, saying so, and go on within half a minute of its return; nothing is saved to the disk below. So check once, after adding the location, that *Locations* names the share. If you drop a share for good, choose *Use without it…* in the location's menu.
+Naqel remembers what each location is on. Once it has seen the share, transfers wait while it's missing, saying so, and go on within half a minute of its return; nothing is saved to the disk below. So check once, after adding the location, that *Locations* names the share. If you drop a share for good, choose *Use local folder…* in the location's menu.
 
 ### HTTPS and a reverse proxy
 

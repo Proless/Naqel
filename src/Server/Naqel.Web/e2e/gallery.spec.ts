@@ -67,7 +67,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(row(page, 'g10').getByTitle("This host's limit is reached.")).toBeVisible()
     await expect(row(page, 'g10').getByRole('button', { name: 'Retry now' })).toBeVisible()
     await expect(row(page, 'g12')).toContainText('Waiting for Films')
-    await expect(row(page, 'g12').getByTitle("10.0.0.2:/films isn't mounted, so location Films can't be used")).toBeVisible()
+    await expect(row(page, 'g12').getByTitle("Location Films is unavailable: 10.0.0.2:/films isn't mounted")).toBeVisible()
     await expect(row(page, 'g12').getByRole('button', { name: 'Retry now' })).toBeVisible()
     await expect(row(page, 'g6')).toContainText('Paused at 42%')
 
@@ -130,7 +130,7 @@ test('a transfer in every state, in Arabic', async ({ browser }) => {
   // From is at the line's start, on the right, and a place keeps its own direction
   const [from, to] = await Promise.all(['nas / Projects', 'dav.example.net'].map((text) => row(page, 'g2').getByText(text).boundingBox()))
   expect(from!.x).toBeGreaterThan(to!.x)
-  await expect(page).toHaveTitle(/ناقل/)
+  await expect(page).toHaveTitle(/Naqel/)
 
   await settled(page)
   await page.screenshot({ path: `${screenshots}/states-arabic.png`, fullPage: true })

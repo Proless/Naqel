@@ -3,7 +3,7 @@
   "entryKinds": {
     "server": {
       "title": "Gotify-Server",
-      "description": "Jeder Server erhält eine Benachrichtigung, wenn eine Übertragung abgeschlossen ist oder fehlschlägt, wie seine Einstellungen es sagen.",
+      "description": "Sendet je nach Einstellungen eine Benachrichtigung an jeden Server, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
       "settings": {
         "url": {
           "title": "URL",
@@ -11,7 +11,7 @@
         },
         "token": {
           "title": "App-Token",
-          "description": "Das Token einer App, die in Gotify für Naqel angelegt wurde."
+          "description": "Das Token einer in Gotify für Naqel erstellten Anwendung."
         },
         "completed": {
           "title": "Wenn eine Übertragung abgeschlossen ist"
@@ -37,7 +37,7 @@
     },
     "test": {
       "title": "Test von Naqel",
-      "message": "Benachrichtigungen zu Ihren Übertragungen kommen hier an.",
+      "message": "Dies ist eine Testbenachrichtigung.",
       "sent": "Testbenachrichtigung gesendet"
     },
     "notAUrl": "{url} ist keine http- oder https-URL"

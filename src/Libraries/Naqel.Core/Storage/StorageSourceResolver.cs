@@ -68,7 +68,7 @@ public sealed class StorageSourceResolver : ISourceResolver, IStorageLocator
         ArgumentNullException.ThrowIfNull(reference);
         var path = _root.PathOf(reference);
         var item = await Storage.GetAsync(path, cancellationToken).ConfigureAwait(false)
-            ?? throw new TransferException($"There's nothing at {reference}", TransferErrorKind.NotFound, side: TransferSide.Source);
+            ?? throw new TransferException($"{reference} not found", TransferErrorKind.NotFound, side: TransferSide.Source);
         if (!item.IsFolder)
         {
             yield return new ResolvedSource(Storage.OpenRead(item), "", Describe(item));

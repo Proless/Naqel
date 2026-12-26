@@ -25,16 +25,16 @@ public static class VideoName
         ArgumentNullException.ThrowIfNull(name);
         if (PathPattern.NamesIn(name).FirstOrDefault(field => !Known.Contains(field)) is { } unknown)
         {
-            throw new RefusedChoiceException("notInAName", "A file name can't have {field}", ("field", $"{{{unknown}}}"));
+            throw new RefusedChoiceException("notInAName", "Unknown placeholder in file name: {field}", ("field", $"{{{unknown}}}"));
         }
         var parts = name.Split('/');
         if (name.Contains('\\') || parts.Any(part => part.Trim() is "" or "." or ".."))
         {
-            throw new RefusedChoiceException("notAPath", "{name} isn't a name in the folder it's saved in", ("name", name));
+            throw new RefusedChoiceException("notAPath", "“{name}” isn't a valid file name", ("name", name));
         }
         if (!PathPattern.NamesIn(parts[^1]).Any(field => field is "title" or "id" or "number"))
         {
-            throw new RefusedChoiceException("sameName", "Every video would have the same name: add its title, number or id");
+            throw new RefusedChoiceException("sameName", "The file name is the same for all videos. Add the title, number or ID.");
         }
     }
 

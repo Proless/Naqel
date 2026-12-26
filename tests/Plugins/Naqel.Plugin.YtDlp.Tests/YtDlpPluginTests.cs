@@ -16,40 +16,40 @@ public sealed class YtDlpPluginTests : IDisposable
     // What it says besides its settings: its messages, and its prompt and error by their keys
     private static readonly (string Key, string English)[] Messages =
     [
-        ("notADomain", "{domain} isn't a domain, such as youtube.com"), ("updated", "yt-dlp {version} is ready"),
-        ("noQuery", "Type what to search for"), ("notAVideo", "Not a video link"), ("noSuchButton", "The page has no button {button}"),
+        ("notADomain", "“{domain}” isn't a valid domain. Example: youtube.com"), ("updated", "yt-dlp {version} installed"),
+        ("noQuery", "Enter a search term"), ("notAVideo", "Invalid video link"), ("unknownAction", "Unknown action: {action}"),
         ("noPreset", "The preset no longer exists"),
-        ("notATime", "{time} isn't a time in the video, such as 1:30"),
-        ("notAPart", "The part to download ends before it starts"),
-        ("notANumber", "{number} isn't a number of videos"),
-        ("notADay", "{day} isn't a day, such as 2026-01-31"),
-        ("noneLeft", "No video is left of those chosen"),
+        ("notATime", "“{time}” isn't a valid time. Example: 1:30"),
+        ("notAPart", "The end time must be after the start time"),
+        ("notANumber", "“{number}” isn't a valid number of videos"),
+        ("notADay", "“{day}” isn't a valid date. Example: 2026-01-31"),
+        ("noneLeft", "No videos match the selection"),
         // yt-dlp's own options
-        ("optionsTaken", "yt-dlp takes these options."),
-        ("noOptions", "There are no options for yt-dlp."),
-        ("leftOut.title", "Left out:"),
+        ("optionsTaken", "The options are valid."),
+        ("noOptions", "No valid options."),
+        ("leftOut.title", "Ignored:"),
         ("leftOut.runs", "{options}: can run other programs."),
-        ("leftOut.files", "{options}: reaches other files."),
-        ("leftOut.signsIn", "{options}: signs in, for which there is Accounts."),
-        ("leftOut.unsafe", "{options}: would let others read what is sent."),
-        ("leftOut.own", "{options}: Naqel does this itself."),
-        ("leftOut.unknown", "{options}: not an option Naqel knows, or without its value."),
+        ("leftOut.files", "{options}: can access other files."),
+        ("leftOut.signsIn", "{options}: use Accounts to sign in."),
+        ("leftOut.unsafe", "{options}: makes the connection insecure."),
+        ("leftOut.own", "{options}: managed by Naqel."),
+        ("leftOut.unknown", "{options}: unknown option or missing value."),
         // A preset
-        ("notALanguage", "{language} isn't a language's code, such as en"),
-        ("notInAName", "A file name can't have {field}"),
-        ("notAPath", "{name} isn't a name in the folder it's saved in"),
-        ("sameName", "Every video would have the same name: add its title, number or id"),
+        ("notALanguage", "“{language}” isn't a valid language code. Example: en"),
+        ("notInAName", "Unknown placeholder in file name: {field}"),
+        ("notAPath", "“{name}” isn't a valid file name"),
+        ("sameName", "The file name is the same for all videos. Add the title, number or ID."),
         // Signing in to a site
-        ("signInCanceled", "Signing in was canceled"),
+        ("signInCanceled", "Sign-in was canceled"),
         ("signIn", "{reason} Sign in to the site under Accounts, then retry."),
-        ("signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry."),
-        ("noPasswordSignIn", "yt-dlp can't sign in to {site} with a password. Use its cookies instead."),
+        ("signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry."),
+        ("noPasswordSignIn", "yt-dlp doesn't support signing in to {site} with a password. Use cookies instead."),
         ("noPassword", "Enter the user name and the password"),
         ("noBrowser", "Choose a browser"),
-        ("notInBrowser", "{browser} has no cookies for {site}. Sign in to the site there first."),
-        ("noCookies", "Invalid cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request."),
-        ("otherCookies", "None of these cookies are for {site}"),
-        ("oldCookies", "These cookies for {site} have expired. Sign in to the site again, and export them anew.")
+        ("notInBrowser", "No cookies for {site} found in {browser}. Sign in to the site in that browser first."),
+        ("noCookies", "Invalid cookies. Paste an export in cookies.txt or JSON format, or the Cookie header of a request."),
+        ("otherCookies", "No cookies for {site} found"),
+        ("oldCookies", "The cookies for {site} have expired. Sign in to the site again and export new cookies.")
     ];
 
     private static readonly (string Key, string English)[] Texts =
@@ -58,32 +58,32 @@ public sealed class YtDlpPluginTests : IDisposable
         ("prompts.quality.title", "Choose a quality"), ("prompts.quality.fields.quality.title", "Quality"),
         ("prompts.quality.fields.quality.choices.best", "Best"), ("prompts.quality.fields.quality.choices.audio", "Audio only"),
         ("prompts.quality.actions.download.title", "Download"),
-        ("errors.noQuality", "No quality was chosen for the video"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
-        ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry."),
-        ("notices.leftOut.title", "Some options are left out"), ("notices.leftOut.text", "{why}"),
+        ("errors.noQuality", "No video quality selected"), ("errors.missing", "{count} of {total} videos couldn't be downloaded: {reason}"),
+        ("errors.signIn", "{reason} Sign in to the site under Accounts, then retry."), ("errors.signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry."),
+        ("notices.leftOut.title", "Some options are ignored"), ("notices.leftOut.text", "{why}"),
         // The prompt that signs in to a site
         ("prompts.signIn.title", "Sign in to a video site"),
-        ("prompts.signIn.text", "A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out."),
-        ("prompts.signIn.problem.title", "Not signed in yet"),
+        ("prompts.signIn.text", "Sites may block accounts with heavy download activity. Using a secondary account is recommended. To get cookies, sign in to the site in a private window, export them with a browser extension, then close the window without signing out."),
+        ("prompts.signIn.problem.title", "Sign-in failed"),
         ("prompts.signIn.problem.text", "{problem}"),
         ("prompts.signIn.fields.site.title", "Site"),
-        ("prompts.signIn.fields.site.description", "Its domain, such as youtube.com."),
+        ("prompts.signIn.fields.site.description", "The site's domain, such as youtube.com."),
         ("prompts.signIn.fields.method.title", "Sign in with"),
-        ("prompts.signIn.fields.method.choices.browser", "A browser on this computer"),
+        ("prompts.signIn.fields.method.choices.browser", "Browser on this computer"),
         ("prompts.signIn.fields.method.choices.cookies", "Cookies"),
         ("prompts.signIn.fields.method.choices.password", "User name and password"),
         ("prompts.signIn.fields.browser.title", "Browser"),
-        ("prompts.signIn.fields.browser.description", "Where you're signed in to the site."),
+        ("prompts.signIn.fields.browser.description", "The browser that is signed in to the site."),
         ("prompts.signIn.fields.cookies.title", "Cookies"),
-        ("prompts.signIn.fields.cookies.description", "As cookies.txt or JSON, or the Cookie header of a request."),
+        ("prompts.signIn.fields.cookies.description", "In cookies.txt or JSON format, or the Cookie header of a request."),
         ("prompts.signIn.fields.user.title", "User name"),
         ("prompts.signIn.fields.password.title", "Password"),
         ("prompts.signIn.actions.help.title", "How to get cookies"),
         ("prompts.signIn.actions.signIn.title", "Sign in"),
         // The search page's view
         ("pages.search.fields.query.title", "Search for"), ("pages.search.actions.search.title", "Search"), ("pages.search.actions.download.title", "Download"),
-        ("texts.searchFirst", "yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download adds a video to a new transfer."),
-        ("tables.results.title", "Videos found"), ("tables.results.empty", "No video was found."), ("tables.results.columns.title.title", "Video"),
+        ("texts.searchFirst", "Searches YouTube with yt-dlp. Thumbnails are loaded by Naqel. Select Download to add a video to a new transfer."),
+        ("tables.results.title", "Results"), ("tables.results.empty", "No videos found."), ("tables.results.columns.title.title", "Video"),
         ("tables.results.columns.channel.title", "Channel"), ("tables.results.columns.duration.title", "Duration"), ("tables.results.columns.views.title", "Views")
     ];
 
@@ -155,7 +155,7 @@ public sealed class YtDlpPluginTests : IDisposable
 
         plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.SitesSetting] = "youtube.com\nhttps://www.videos.test/\nexample.co.uk" });
         var refused = Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.SitesSetting] = "youtube.com\nnot*a*domain" }));
-        Assert.Equal("not*a*domain isn't a domain, such as youtube.com", refused.Message);
+        Assert.Equal("“not*a*domain” isn't a valid domain. Example: youtube.com", refused.Message);
         Assert.Throws<ArgumentException>(() => plugin.CheckSettings(new Dictionary<string, string> { [YtDlpPlugin.ExcludedSetting] = "not*a*domain" }));
     }
 

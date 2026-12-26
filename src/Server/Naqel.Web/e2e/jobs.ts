@@ -53,7 +53,7 @@ export const galleryJobs = (now = Date.now()) => [
     destination: 'location://nas/',
     error: {
       kind: 'Network',
-      message: "10.0.0.2:/films isn't mounted, so location Films can't be used",
+      message: "Location Films is unavailable: 10.0.0.2:/films isn't mounted",
       isTransient: true,
       retryDelay: null,
       key: 'naqel.locations.missing',

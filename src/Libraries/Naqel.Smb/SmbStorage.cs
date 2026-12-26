@@ -242,7 +242,7 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
             await lease.Connection.RenameAsync(FullPath(item.Path), FullPath(to), replace: false, cancellationToken).ConfigureAwait(false);
         }
         return await GetAsync(to, cancellationToken).ConfigureAwait(false)
-            ?? throw new TransferException($"The server said it moved '{item.Path}' to '{to}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target);
+            ?? throw new TransferException($"The server reported moving '{item.Path}' to '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
     }
 
     /// <inheritdoc />
@@ -258,7 +258,7 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
             await MakeFoldersAsync(lease.Connection, folder, cancellationToken).ConfigureAwait(false);
         }
         return await GetAsync(folder, cancellationToken).ConfigureAwait(false)
-            ?? throw new TransferException($"The server said it made '{folder}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target);
+            ?? throw new TransferException($"The server reported creating '{folder}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
     }
 
     /// <inheritdoc />

@@ -3,7 +3,7 @@
   "entryKinds": {
     "topic": {
       "title": "ntfy-Thema",
-      "description": "Jedes Thema erhält eine Benachrichtigung, wenn eine Übertragung abgeschlossen ist oder fehlschlägt, wie seine Einstellungen es sagen.",
+      "description": "Sendet je nach Einstellungen eine Benachrichtigung an jedes Thema, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
       "settings": {
         "url": {
           "title": "URL",
@@ -11,7 +11,7 @@
         },
         "token": {
           "title": "Zugriffstoken",
-          "description": "Nur für ein Thema, das eines verlangt."
+          "description": "Nur für geschützte Themen erforderlich."
         },
         "completed": {
           "title": "Wenn eine Übertragung abgeschlossen ist"
@@ -37,10 +37,10 @@
     },
     "test": {
       "title": "Test von Naqel",
-      "message": "Benachrichtigungen zu Ihren Übertragungen kommen hier an.",
+      "message": "Dies ist eine Testbenachrichtigung.",
       "sent": "Testbenachrichtigung gesendet"
     },
     "notAUrl": "{url} ist keine http- oder https-URL",
-    "noTopic": "{url} nennt kein Thema"
+    "noTopic": "{url} enthält kein Thema"
   }
 }

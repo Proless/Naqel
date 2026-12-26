@@ -14,7 +14,7 @@
         },
         "folder": {
           "title": "Ordner",
-          "description": "Der Ordner in der Freigabe, etwa films/new; leer für die ganze Freigabe."
+          "description": "Ordner innerhalb der Freigabe, zum Beispiel films/new. Leer lassen für die gesamte Freigabe."
         },
         "user": {
           "title": "Benutzername"
@@ -24,7 +24,7 @@
         },
         "domain": {
           "title": "Domäne",
-          "description": "Die Windows-Domäne des Benutzers; leer für einen Benutzer des Servers selbst, wie auf einem NAS."
+          "description": "Die Windows-Domäne des Benutzers. Leer lassen für lokale Benutzer, zum Beispiel auf einem NAS."
         },
         "port": {
           "title": "Port"

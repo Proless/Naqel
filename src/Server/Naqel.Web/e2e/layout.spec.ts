@@ -21,7 +21,7 @@ const video = {
         type: 'fields',
         fields: [
           { key: 'quality', title: 'Quality', kind: 'Choice', choices: ['best', '720p'], choiceTitles: { best: 'Best' }, default: 'best' },
-          { key: 'container', title: 'Save as', kind: 'Choice', choices: ['auto', 'mkv'], choiceTitles: { auto: 'As it comes' }, default: 'auto' },
+          { key: 'container', title: 'Save as', kind: 'Choice', choices: ['auto', 'mkv'], choiceTitles: { auto: 'Original' }, default: 'auto' },
         ],
       },
     ],

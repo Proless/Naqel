@@ -35,13 +35,13 @@ public sealed class GotifyPlugin : INaqelPlugin
             },
             new SettingDefinition(TokenSetting, "App token", SettingKind.Secret)
             {
-                Description = "The token of an app made for Naqel in Gotify.",
+                Description = "The token of an application created for Naqel in Gotify.",
                 Required = true
             },
             .. TransferNotification.WhenSettings()
         ])
         {
-            Description = "Each server gets a notification when a transfer completes or fails, as its settings say."
+            Description = "Sends a notification to each server when a transfer completes or fails, depending on its settings."
         }, values => TransferNotification.UrlOf(key => values.GetValueOrDefault(key), context.Localizer));
         var notifier = new GotifyNotifier(Client, context.Entries, context.Localizer);
         registry.AddObserver(notifier);

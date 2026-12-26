@@ -53,10 +53,10 @@ public sealed class GotifyPluginTests : IDisposable
 
         var request = Assert.Single(_services.Requests);
         Assert.Equal(("https://gotify.example.com/message", "typed-token"), (request.Uri.AbsoluteUri, request.GotifyKey));
-        Assert.Equal(("Test from Naqel", "Notifications of your transfers arrive here."), (request.Body.GetProperty("title").GetString(), request.Body.GetProperty("message").GetString()));
+        Assert.Equal(("Test from Naqel", "This is a test notification."), (request.Body.GetProperty("title").GetString(), request.Body.GetProperty("message").GetString()));
         Assert.Equal("Test notification sent", sent);
         _services.Answer = HttpStatusCode.Unauthorized;
-        Assert.Equal("Gotify answered 401 Unauthorized",
+        Assert.Equal("Gotify responded with 401 Unauthorized",
             (await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://gotify.example.com" }, Token))).Message);
     }
 
@@ -99,5 +99,5 @@ public sealed class GotifyPluginTests : IDisposable
     [Fact]
     public Task A_server_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
         AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _servers, _services, Server,
-            "The Gotify server Refusing answered 403 Forbidden; The Gotify server Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
+            "The Gotify server Refusing responded with 403 Forbidden; The Gotify server Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
 }

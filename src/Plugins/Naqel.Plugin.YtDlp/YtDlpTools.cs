@@ -275,7 +275,7 @@ public sealed class YtDlpTools : IDisposable
             using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                throw new TransferException($"Couldn't get {url}: {(int)response.StatusCode} {response.ReasonPhrase}",
+                throw new TransferException($"Couldn't download {url}: {(int)response.StatusCode} {response.ReasonPhrase}",
                     response.StatusCode == System.Net.HttpStatusCode.NotFound ? TransferErrorKind.NotFound : TransferErrorKind.Network,
                     isTransient: (int)response.StatusCode >= 500, side: TransferSide.Source);
             }
@@ -283,11 +283,11 @@ public sealed class YtDlpTools : IDisposable
         }
         catch (HttpRequestException ex)
         {
-            throw new TransferException($"Couldn't get {url}: {ex.Message}", TransferErrorKind.Network, isTransient: true, side: TransferSide.Source, innerException: ex);
+            throw new TransferException($"Couldn't download {url}: {ex.Message}", TransferErrorKind.Network, isTransient: true, side: TransferSide.Source, innerException: ex);
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TransferException($"Couldn't get {url}: it took too long", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Source, innerException: ex);
+            throw new TransferException($"Couldn't download {url}: the request timed out", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Source, innerException: ex);
         }
     }
 

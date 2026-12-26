@@ -17,7 +17,7 @@ internal static class NotificationFakes
     public static readonly (string Key, string English)[] Messages =
     [
         ("completed.title", "Transfer completed"), ("failed.title", "Transfer failed"), ("failed.message", "{name}: {reason}"),
-        ("test.title", "Test from Naqel"), ("test.message", "Notifications of your transfers arrive here."), ("test.sent", "Test notification sent"),
+        ("test.title", "Test from Naqel"), ("test.message", "This is a test notification."), ("test.sent", "Test notification sent"),
         ("notAUrl", "{url} isn't an http or https URL")
     ];
 

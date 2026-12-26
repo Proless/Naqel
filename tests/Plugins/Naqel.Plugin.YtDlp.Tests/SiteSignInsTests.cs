@@ -124,15 +124,15 @@ public sealed class SiteSignInsTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("nowhere", "cookies", "a=b", "nowhere isn't a domain, such as youtube.com")]
-    [InlineData("not*a*domain.com", "cookies", "a=b", "not*a*domain.com isn't a domain, such as youtube.com")]
-    [InlineData("vimeo.com", "cookies", "my password", "Invalid cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request.")]
-    [InlineData("vimeo.com", "cookies", YouTubeCookies, "None of these cookies are for vimeo.com")]
-    [InlineData("vimeo.com", "cookies", ".vimeo.com\tTRUE\t/\tTRUE\t1700000000\tvimeo\told", "These cookies for vimeo.com have expired. Sign in to the site again, and export them anew.")]
-    [InlineData("youtube.com", "password", "secret", "yt-dlp can't sign in to youtube.com with a password. Use its cookies instead.")]
+    [InlineData("nowhere", "cookies", "a=b", "“nowhere” isn't a valid domain. Example: youtube.com")]
+    [InlineData("not*a*domain.com", "cookies", "a=b", "“not*a*domain.com” isn't a valid domain. Example: youtube.com")]
+    [InlineData("vimeo.com", "cookies", "my password", "Invalid cookies. Paste an export in cookies.txt or JSON format, or the Cookie header of a request.")]
+    [InlineData("vimeo.com", "cookies", YouTubeCookies, "No cookies for vimeo.com found")]
+    [InlineData("vimeo.com", "cookies", ".vimeo.com\tTRUE\t/\tTRUE\t1700000000\tvimeo\told", "The cookies for vimeo.com have expired. Sign in to the site again and export new cookies.")]
+    [InlineData("youtube.com", "password", "secret", "yt-dlp doesn't support signing in to youtube.com with a password. Use cookies instead.")]
     [InlineData("vimeo.com", "password", "", "Enter the user name and the password")]
     [InlineData("vimeo.com", "browser", "chrome", "Choose a browser")]
-    [InlineData("vimeo.com", "browser", "firefox", "Firefox has no cookies for vimeo.com. Sign in to the site there first.")]
+    [InlineData("vimeo.com", "browser", "firefox", "No cookies for vimeo.com found in Firefox. Sign in to the site in that browser first.")]
     public async Task What_isnt_a_sign_in_is_asked_again_saying_why_without_repeating_a_secret(string site, string method, string typed, string why)
     {
         _ytDlp.Browsers["firefox"] = YouTubeCookies;
@@ -154,7 +154,7 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         // Declined, there's no account
         _manager.Prompts.Respond(second.Id, PromptResponse.Declined);
         var canceled = await Assert.ThrowsAsync<TransferException>(() => signingIn);
-        Assert.Equal((TransferErrorKind.Unauthorized, "Signing in was canceled"), (canceled.Kind, canceled.Message));
+        Assert.Equal((TransferErrorKind.Unauthorized, "Sign-in was canceled"), (canceled.Kind, canceled.Message));
         Assert.Empty(_manager.Accounts.All);
     }
 
@@ -323,7 +323,7 @@ public sealed class SiteSignInsTests : IAsyncLifetime
         _ytDlp.Error = null;
         await SignInAsync(Cookies("youtube.com", YouTubeCookies));
         _ytDlp.Error = error;
-        Assert.Equal(("errors.signInAgain", $"{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry."), ((failed = await FailedAsync()).Key, failed.Message));
+        Assert.Equal(("errors.signInAgain", $"{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry."), ((failed = await FailedAsync()).Key, failed.Message));
     }
 
     private static Dictionary<string, string> Cookies(string site, string cookies) => new() { ["site"] = site, ["method"] = "cookies", ["cookies"] = cookies };

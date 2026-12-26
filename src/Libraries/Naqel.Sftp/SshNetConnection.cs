@@ -72,7 +72,7 @@ internal sealed class SshNetConnection : ISftpConnection
             if (refused != null)
             {
                 throw new TransferException(
-                    $"The server's host key is {refused}, not {options.HostKeyFingerprint} as expected: if the server was set up anew, set the new fingerprint; otherwise someone may be in between",
+                    $"The server's host key ({refused}) doesn't match the saved fingerprint ({options.HostKeyFingerprint}). If the server was reinstalled, update the fingerprint. Otherwise, the connection may be intercepted",
                     TransferErrorKind.AccessDenied, side: TransferSide.Unknown, innerException: ex);
             }
             throw Map(ex, $"{options.Host}:{options.Port}");
@@ -219,10 +219,10 @@ internal sealed class SshNetConnection : ISftpConnection
     /// </summary>
     internal static Exception Map(Exception error, string what) => error switch
     {
-        SftpPathNotFoundException => new TransferException($"'{what}' isn't there", TransferErrorKind.NotFound, innerException: error),
+        SftpPathNotFoundException => new TransferException($"'{what}' not found", TransferErrorKind.NotFound, innerException: error),
         SftpPermissionDeniedException => new TransferException($"The server doesn't allow this on '{what}'", TransferErrorKind.AccessDenied, innerException: error),
         SshAuthenticationException => new TransferException("The server refused the user name, password or key", TransferErrorKind.Unauthorized, innerException: error),
-        SshOperationTimeoutException or TimeoutException => new TransferException($"The server didn't answer in time ({what})", TransferErrorKind.Timeout, isTransient: true, innerException: error),
+        SshOperationTimeoutException or TimeoutException => new TransferException($"The server didn't respond in time ({what})", TransferErrorKind.Timeout, isTransient: true, innerException: error),
         SshConnectionException or SocketException or IOException or ObjectDisposedException =>
             new TransferException($"The connection to the server failed: {error.Message}", TransferErrorKind.Network, isTransient: true, innerException: error),
         SftpException or SshException => new TransferException($"The server refused it ({what}): {error.Message}", TransferErrorKind.Protocol, innerException: error),

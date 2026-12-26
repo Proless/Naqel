@@ -27,7 +27,7 @@ describe('storage locations', () => {
   it('say what they lack where their share is missing', () => {
     expect(missingText({ available: 1 })).toBeNull()
     expect(missingText({ missing: 'nas:/films' })?.badge).toBe('Not mounted')
-    expect(missingText({ missing: 'nas:/films', silent: true })?.badge).toBe('Not answering')
+    expect(missingText({ missing: 'nas:/films', silent: true })?.badge).toBe('Not responding')
   })
 
   it('are shown as they are called, one that is not listed by its name in links', () => {

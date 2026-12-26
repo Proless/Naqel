@@ -331,7 +331,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         {
             lock (_lock)
             {
-                _snapshot = _snapshot with { Facts = [EngineFact.TextOf("leftOut", "Options left out", string.Join(", ", choices.Extra.LeftOut.Select(option => option.Option)))] };
+                _snapshot = _snapshot with { Facts = [EngineFact.TextOf("leftOut", "Ignored options", string.Join(", ", choices.Extra.LeftOut.Select(option => option.Option)))] };
             }
         }
         Directory.CreateDirectory(Folder);
@@ -372,7 +372,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
                 var saved = await SavedAsync(cancellationToken).ConfigureAwait(false);
                 if (saved.Count == 0 && playlist.IsFiltered && (exit == EnoughExitCode || exit == 0 && output.Errors.Count == 0))
                 {
-                    throw new RefusedChoiceException("noneLeft", "No video is left of those chosen");
+                    throw new RefusedChoiceException("noneLeft", "No videos match the selection");
                 }
                 // It ends that way too once an option of the user's says it has enough, such as --max-downloads
                 if (exit != 0 && !(exit == EnoughExitCode && saved.Count > 0))
@@ -748,5 +748,5 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     }
 
     // The user didn't choose a quality when asked
-    private sealed class ChoiceDeclinedException() : Exception("No quality was chosen for the video");
+    private sealed class ChoiceDeclinedException() : Exception("No video quality selected");
 }

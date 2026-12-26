@@ -45,7 +45,7 @@ public sealed class NtfyNotifier(HttpClient client, IPluginEntries topics, IPlug
         var topic = Uri.UnescapeDataString(path[(slash + 1)..]);
         if (topic.Length == 0)
         {
-            throw new ArgumentException(localizer.Format("noTopic", "{url} names no topic", new Dictionary<string, object?> { ["url"] = url.OriginalString }));
+            throw new ArgumentException(localizer.Format("noTopic", "{url} doesn't contain a topic", new Dictionary<string, object?> { ["url"] = url.OriginalString }));
         }
         return (topic, new Uri(url, path[..(slash + 1)]));
     }

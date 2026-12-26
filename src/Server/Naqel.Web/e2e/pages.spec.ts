@@ -20,8 +20,8 @@ const found = (id: string, title: string, channel: string, seconds: number, view
 const results = {
   type: 'table',
   key: 'results',
-  title: 'Videos found',
-  empty: 'No video was found.',
+  title: 'Results',
+  empty: 'No videos found.',
   columns: [
     { key: 'title', title: 'Video', kind: 'Text' },
     { key: 'channel', title: 'Channel', kind: 'Text' },
@@ -67,14 +67,14 @@ test("yt-dlp's search is a page of its own in the side bar, under Main, as its p
   await expect(page).toHaveTitle('Search videos – Naqel')
   await expect(sections.getByRole('link', { name: 'Search videos', exact: true })).toHaveAttribute('aria-current', 'page')
   const shown = page.getByTestId('plugin-page')
-  await expect(page.getByText('Find videos on YouTube, and download those you choose.')).toBeVisible()
-  await expect(shown).toContainText('yt-dlp searches YouTube')
+  await expect(page.getByText('Search YouTube and download videos.')).toBeVisible()
+  await expect(shown).toContainText('Searches YouTube with yt-dlp.')
   await expect(shown.getByRole('textbox', { name: 'Search for' })).toBeVisible()
 
   // Nothing typed, the plugin says what's missing, and nothing's searched
   await shown.getByRole('textbox', { name: 'Search for' }).press('Enter')
   await expect(page.locator('[data-slot="title"]', { hasText: 'Search' })).toBeVisible()
-  await expect(page.locator('[data-slot="description"]', { hasText: 'Failed: Type what to search for' })).toBeVisible()
+  await expect(page.locator('[data-slot="description"]', { hasText: 'Failed: Enter a search term' })).toBeVisible()
   await expect(shown.getByRole('button', { name: 'Search' })).toBeEnabled()
 
   // It's there when the page is opened at its address

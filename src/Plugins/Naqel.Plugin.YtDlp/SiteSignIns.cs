@@ -112,7 +112,7 @@ public sealed class SiteSignIns : IAccountProvider
             var response = await prompt.PromptAsync(PromptOf(site, method, problem), cancellationToken).ConfigureAwait(false);
             if (response.Action != SignInAction)
             {
-                throw new TransferException(_localizer.Format("signInCanceled", "Signing in was canceled"), TransferErrorKind.Unauthorized);
+                throw new TransferException(_localizer.Format("signInCanceled", "Sign-in was canceled"), TransferErrorKind.Unauthorized);
             }
             (site, method) = (response.Values.GetValueOrDefault(SiteField), response.Values.GetValueOrDefault(MethodField));
             try
@@ -260,7 +260,7 @@ public sealed class SiteSignIns : IAccountProvider
             case PasswordMethod:
                 if (_engine.Sites.LoginsFor(site).Count == 0)
                 {
-                    throw Refused("noPasswordSignIn", "yt-dlp can't sign in to {site} with a password. Use its cookies instead.", (SiteField, site));
+                    throw Refused("noPasswordSignIn", "yt-dlp doesn't support signing in to {site} with a password. Use cookies instead.", (SiteField, site));
                 }
                 return values.GetValueOrDefault(UserField)?.Trim() is { Length: > 0 } user && values.GetValueOrDefault(PasswordField) is { Length: > 0 } password
                     ? new SiteSignIn(site) { User = user, Password = password }
@@ -275,21 +275,21 @@ public sealed class SiteSignIns : IAccountProvider
                 var read = await CookiesOfAsync(browser, site, cancellationToken).ConfigureAwait(false);
                 return read.Count > 0
                     ? new SiteSignIn(site) { Browser = browser, Cookies = SiteCookie.ToText(read) }
-                    : throw Refused("notInBrowser", "{browser} has no cookies for {site}. Sign in to the site there first.", (BrowserField, Browsers.Titles[browser]), (SiteField, site));
+                    : throw Refused("notInBrowser", "No cookies for {site} found in {browser}. Sign in to the site in that browser first.", (BrowserField, Browsers.Titles[browser]), (SiteField, site));
             default:
                 var cookies = SiteCookie.Parse(values.GetValueOrDefault(CookiesField) ?? "", site);
                 if (cookies.Count == 0)
                 {
-                    throw Refused("noCookies", "Invalid cookies. Paste what an extension exported as cookies.txt or JSON, or the Cookie header of a request.");
+                    throw Refused("noCookies", "Invalid cookies. Paste an export in cookies.txt or JSON format, or the Cookie header of a request.");
                 }
                 var own = cookies.Where(cookie => cookie.IsFor(site)).ToList();
                 if (own.Count == 0)
                 {
-                    throw Refused("otherCookies", "None of these cookies are for {site}", (SiteField, site));
+                    throw Refused("otherCookies", "No cookies for {site} found", (SiteField, site));
                 }
                 return own.Any(cookie => !cookie.HasEnded(_time.GetUtcNow()))
                     ? new SiteSignIn(site) { Cookies = SiteCookie.ToText(cookies) }
-                    : throw Refused("oldCookies", "These cookies for {site} have expired. Sign in to the site again, and export them anew.", (SiteField, site));
+                    : throw Refused("oldCookies", "The cookies for {site} have expired. Sign in to the site again and export new cookies.", (SiteField, site));
         }
     }
 
@@ -353,13 +353,13 @@ public sealed class SiteSignIns : IAccountProvider
     private PromptRequest PromptOf(string? site, string? method, string? problem)
     {
         var browsers = _browsers.Here;
-        var methods = new Dictionary<string, string> { [BrowserMethod] = "A browser on this computer", [CookiesMethod] = "Cookies", [PasswordMethod] = "User name and password" };
+        var methods = new Dictionary<string, string> { [BrowserMethod] = "Browser on this computer", [CookiesMethod] = "Cookies", [PasswordMethod] = "User name and password" };
         List<ViewBlock> blocks =
         [
-            new TextBlock("A site can block an account that downloads a lot, so use one you could do without. For cookies, sign in to the site in a private window, export them there with an extension, and close the window without signing out.") { Key = PromptKey + ".text" },
+            new TextBlock("Sites may block accounts with heavy download activity. Using a secondary account is recommended. To get cookies, sign in to the site in a private window, export them with a browser extension, then close the window without signing out.") { Key = PromptKey + ".text" },
             new FieldsBlock(
             [
-                new SettingDefinition(SiteField, "Site", SettingKind.Text) { Description = "Its domain, such as youtube.com.", Default = site, Required = true },
+                new SettingDefinition(SiteField, "Site", SettingKind.Text) { Description = "The site's domain, such as youtube.com.", Default = site, Required = true },
                 new SettingDefinition(MethodField, "Sign in with", SettingKind.Choice)
                 {
                     // Nothing to export where the browser is here
@@ -370,7 +370,7 @@ public sealed class SiteSignIns : IAccountProvider
                 },
                 new SettingDefinition(BrowserField, "Browser", SettingKind.Choice)
                 {
-                    Description = "Where you're signed in to the site.",
+                    Description = "The browser that is signed in to the site.",
                     Choices = browsers,
                     ChoiceTitles = Browsers.Titles.Where(title => browsers.Contains(title.Key)).ToDictionary(),
                     Default = browsers is [var first, ..] ? first : null,
@@ -379,7 +379,7 @@ public sealed class SiteSignIns : IAccountProvider
                 },
                 new SettingDefinition(CookiesField, "Cookies", SettingKind.Secret)
                 {
-                    Description = "As cookies.txt or JSON, or the Cookie header of a request.",
+                    Description = "In cookies.txt or JSON format, or the Cookie header of a request.",
                     Multiline = true,
                     Required = true,
                     VisibleWhen = new SettingCondition(MethodField, [CookiesMethod])
@@ -391,7 +391,7 @@ public sealed class SiteSignIns : IAccountProvider
         ];
         if (problem != null)
         {
-            blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Not signed in yet")
+            blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Sign-in failed")
             {
                 Text = problem,
                 Key = PromptKey + ".problem",

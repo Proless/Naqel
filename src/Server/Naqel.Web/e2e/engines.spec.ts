@@ -22,10 +22,10 @@ const jobs = [
 ]
 // yt-dlp's settings for a transfer: those whose choices depend on the video have none until it's looked at
 const choice = (key: string, title: string, more: object = {}) => ({ key, title, kind: 'Choice', choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, ...more })
-const quality = choice('quality', 'Quality', { choiceTitles: { best: 'Best', audio: 'Audio only', formats: 'Choose the formats' } })
+const quality = choice('quality', 'Quality', { choiceTitles: { best: 'Best', audio: 'Audio only', formats: 'Choose formats' } })
 const videoFormat = choice('videoFormat', 'Video format')
-const container = choice('container', 'Save as', { choices: ['auto', 'mp4', 'mkv'], choiceTitles: { auto: 'As it comes' }, default: 'auto' })
-const audioFile = choice('audioFile', 'Save audio as', { choices: ['original', 'mp3'], choiceTitles: { original: 'As it comes' }, default: 'original' })
+const container = choice('container', 'Save as', { choices: ['auto', 'mp4', 'mkv'], choiceTitles: { auto: 'Original' }, default: 'auto' })
+const audioFile = choice('audioFile', 'Save audio as', { choices: ['original', 'mp3'], choiceTitles: { original: 'Original' }, default: 'original' })
 const subtitles = choice('subtitles', 'Subtitles', { multiple: true })
 const playlist = { key: 'playlist', title: 'Whole playlist', kind: 'Boolean', description: 'Downloads every video of the playlist the link is in', default: 'false', choices: [], choiceTitles: {} }
 const pace = { key: 'pace', title: 'Pace', kind: 'Choice', choices: ['slow', 'fast'], choiceTitles: { slow: 'Slowly', fast: 'Fast' } }
@@ -158,7 +158,7 @@ const torrentView = (peers: object[]) => ({
       key: 'peers',
       title: 'Peers',
       blocks: [
-        table('peers', 'Peers', [column('address', 'Address'), column('client', 'Client'), column('progress', 'Has', 'Percent'), column('downloading', 'Downloading', 'Rate'), column('uploading', 'Uploading', 'Rate')], peers, 'No peer is connected now.'),
+        table('peers', 'Peers', [column('address', 'Address'), column('client', 'Client'), column('progress', 'Progress', 'Percent'), column('downloading', 'Downloading', 'Rate'), column('uploading', 'Uploading', 'Rate')], peers, 'No connected peers.'),
       ],
     },
     {
@@ -171,7 +171,7 @@ const torrentView = (peers: object[]) => ({
           'Trackers',
           [column('address', 'Address'), column('status', 'Status'), column('seeds', 'Seeds', 'Count'), column('peers', 'Peers', 'Count'), column('message', 'Message')],
           [trackerRow('udp://tracker.example.org:1337/announce', 'Working', 4, 12, null), trackerRow('https://gone.example.net/announce', 'Failing', null, null, 'Connection refused')],
-          'It has no trackers: its peers come from the DHT and other peers.',
+          'No trackers. Peers are found through DHT and peer exchange.',
         ),
       ],
     },
@@ -186,7 +186,7 @@ const torrentView = (peers: object[]) => ({
             { key: 'infoHash', title: 'Info hash', kind: 'Text', text: 'c9e15763f722f23e98a29decdfae341b98d53056' },
             { key: 'pieces', title: 'Pieces', kind: 'Count', number: 5341 },
             { key: 'pieceSize', title: 'Piece size', kind: 'Bytes', number: 262144 },
-            { key: 'has', title: 'Has', kind: 'Percent', number: 0.2857 },
+            { key: 'has', title: 'Downloaded', kind: 'Percent', number: 0.2857 },
           ],
         },
       ],
@@ -216,7 +216,7 @@ test("a running torrent's details show its peers, trackers and itself as its eng
 
   await tabs.getByRole('tab', { name: 'Peers' }).click()
   const peers = details.locator('[data-table="peers"]')
-  await expect(peers.getByRole('columnheader')).toHaveText(['Address', 'Client', 'Has', 'Downloading', 'Uploading'])
+  await expect(peers.getByRole('columnheader')).toHaveText(['Address', 'Client', 'Progress', 'Downloading', 'Uploading'])
   const first = peers.locator('[data-row="203.0.113.7:51413"]')
   await expect(first.locator('[data-column="progress"]')).toHaveText('100%')
   await expect(first.locator('[data-column="downloading"]')).toHaveText('1.5 MB/s')
@@ -307,14 +307,14 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
 
   // Only the qualities the video has, each with what there is to say about it
   await card(first).getByRole('combobox', { name: 'Quality' }).click()
-  await expect(page.getByRole('option')).toHaveText(['Best', '1080p · 60 fps · 52 MB', '720p · 12 MB', 'Audio only', 'Choose the formats'])
+  await expect(page.getByRole('option')).toHaveText(['Best', '1080p · 60 fps · 52 MB', '720p · 12 MB', 'Audio only', 'Choose formats'])
   await page.screenshot({ path: `${screenshots}/new-link-qualities.png` })
   // Picking the formats asks which, and only sound has no picture's file or subtitles
   await page.getByRole('option', { name: 'Audio only' }).click()
   await expect(card(first).locator('[data-setting]')).toHaveCount(3)
   await expect(card(first).getByRole('combobox', { name: 'Save audio as' })).toBeVisible()
   await card(first).getByRole('combobox', { name: 'Quality' }).click()
-  await page.getByRole('option', { name: 'Choose the formats' }).click()
+  await page.getByRole('option', { name: 'Choose formats' }).click()
   await card(first).getByRole('combobox', { name: 'Video format' }).click()
   await page.getByRole('option', { name: /avc1/ }).click()
   await card(first).getByLabel('Subtitles').click()
@@ -357,7 +357,7 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   await files.getByRole('button', { name: 'None' }).click()
   await expect(files).toContainText('0 of 3 selected · 0 B')
   await adding.getByRole('button', { name: 'Add 6 transfers' }).click()
-  await expect(adding).toContainText(`Choose at least one in Files for ${album}.`)
+  await expect(adding).toContainText(`Select at least one item under Files for ${album}.`)
   expect(posted).toEqual([])
   await files.getByRole('button', { name: 'All' }).click()
   await files.getByRole('checkbox', { name: 'disc' }).click()
@@ -392,10 +392,10 @@ test('a playlist becomes one transfer, or one for each of its videos, which go i
   await expect(ways).toHaveCount(0)
 
   await card.getByRole('switch', { name: 'Whole playlist' }).click()
-  await expect(ways.getByRole('tab', { name: 'One transfer' })).toHaveAttribute('aria-selected', 'true')
+  await expect(ways.getByRole('tab', { name: 'Single transfer' })).toHaveAttribute('aria-selected', 'true')
   await expect(adding.getByRole('button', { name: 'Add transfer', exact: true })).toBeVisible()
-  await ways.getByRole('tab', { name: 'One for each' }).click()
-  await expect(ways).toContainText('Adds only the 3 listed.')
+  await ways.getByRole('tab', { name: 'Separate transfers' }).click()
+  await expect(ways).toContainText('Only the 3 listed items are added.')
   await card.getByRole('region', { name: 'Videos' }).getByRole('checkbox', { name: 'Back at the zoo' }).click()
   await expect(adding.getByRole('button', { name: 'Add 2 transfers' })).toBeVisible()
   await settled(page)
@@ -443,14 +443,14 @@ test('the resolver chosen for all looks at every link again, and is the one that
   await resolver.click()
   await expect(page.getByRole('option')).toHaveText(['Automatic', 'yt-dlp', 'Direct'])
   await page.keyboard.press('Escape')
-  await expect(adding).toContainText('Each link goes to the first resolver that takes it, in the order set in Settings.')
+  await expect(adding).toContainText('Uses the first resolver in the Settings order that supports the link.')
   await expect.poll(() => inspected.length).toBe(1)
-  await expect(itemIn(page)).toContainText('This looks like a web page.')
+  await expect(itemIn(page)).toContainText('This link appears to be a web page.')
   await choose('Direct')
-  await expect(adding).toContainText("It takes only the links it knows; the others aren't added, saying why.")
+  await expect(adding).toContainText('Accepts supported links only. Other links are not added.')
   // yt-dlp takes a page of any site, and finds its video
   await choose('yt-dlp')
-  await expect(adding).toContainText("It takes every link, also pages of sites it doesn't know.")
+  await expect(adding).toContainText("Accepts any link, including sites it doesn't explicitly support.")
   await expect(itemIn(page)).toContainText('Me at the zoo')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-resolver.png` })
@@ -488,21 +488,21 @@ test('a link that may be a web page can be looked at for videos, and is the page
 
   // Each that may be a page says so, and not the file; nothing looks at them until it's asked to
   const card = (link: string) => itemIn(page, link)
-  await expect(card(story)).toContainText('This looks like a web page. Added as it is, only the page itself is saved.')
+  await expect(card(story)).toContainText('This link appears to be a web page. Only the page itself will be downloaded.')
   await expect(adding.getByTestId('offer')).toHaveCount(2)
   await expect(card(file).getByTestId('offer')).toHaveCount(0)
   expect(inspected.every((asked) => asked.resolver === undefined)).toBe(true)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-web-page.png` })
 
-  await card(story).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
+  await card(story).getByRole('button', { name: 'Search for videos with yt-dlp' }).click()
   await expect(card(story)).toContainText('Me at the zoo')
-  await card(plain).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
+  await card(plain).getByRole('button', { name: 'Search for videos with yt-dlp' }).click()
   await expect(card(plain)).toContainText('No results from yt-dlp: Unsupported URL')
   // The page itself after all, and the video again
-  await card(story).getByRole('button', { name: 'Download the page itself' }).click()
-  await expect(card(story)).toContainText('This looks like a web page.')
-  await card(story).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
+  await card(story).getByRole('button', { name: 'Download web page' }).click()
+  await expect(card(story)).toContainText('This link appears to be a web page.')
+  await card(story).getByRole('button', { name: 'Search for videos with yt-dlp' }).click()
   await expect(card(story).getByRole('combobox', { name: 'Quality' })).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-web-page-found.png` })

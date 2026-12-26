@@ -104,7 +104,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     /// <inheritdoc />
     public string? CannotSaveTo(Uri destination) =>
         _host?.LocalPath(destination) == null
-            ? "BitTorrent saves only into folder locations, or a folder of this computer in the desktop app, as it reads and writes its files at random"
+            ? "BitTorrent can only save to folder locations, or to a folder on this computer in the desktop app, because it requires random file access"
             : null;
 
     /// <inheritdoc />
@@ -135,9 +135,9 @@ public sealed class BitTorrentEngine : ITransferEngine
             Facts = magnet.Size is long size ? [EngineFact.NumberOf("size", "Size", FactKind.Bytes, size)] : [],
             Blocks =
             [
-                new NoticeBlock(NoticeTone.Warning, "Its files aren't known yet")
+                new NoticeBlock(NoticeTone.Warning, "Metadata unavailable")
                 {
-                    Text = "No peer sent what the torrent holds in time. Added, it downloads all of its files.",
+                    Text = "The torrent's metadata couldn't be retrieved in time. All files will be downloaded.",
                     Key = "notices.noMetadata"
                 }
             ]
@@ -434,7 +434,7 @@ public sealed class BitTorrentEngine : ITransferEngine
     private async Task<(Torrent Torrent, byte[] Content)> LoadAsync(Uri reference, CancellationToken cancellationToken)
     {
         var path = Host.LocalPath(reference)
-            ?? throw new TransferException($"BitTorrent reads torrent files only on this computer or in folder locations, not {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            ?? throw new TransferException($"BitTorrent can only read torrent files on this computer or in folder locations, not {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
         byte[] content;
         try
         {

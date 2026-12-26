@@ -3,11 +3,11 @@
   "entryKinds": {
     "webhook": {
       "title": "Webhook",
-      "description": "Jeder Webhook erhält die Übertragungen, die abgeschlossen sind oder fehlschlagen, wie seine Einstellungen es sagen, als JSON in einer POST-Anfrage.",
+      "description": "Sendet je nach Einstellungen eine JSON-POST-Anfrage an jeden Webhook, wenn eine Übertragung abgeschlossen ist oder fehlschlägt.",
       "settings": {
         "url": {
           "title": "URL",
-          "description": "Wohin das JSON in einer POST-Anfrage gesendet wird: eine http- oder https-URL."
+          "description": "Die http- oder https-URL, die die JSON-POST-Anfrage empfängt."
         },
         "authentication": {
           "title": "Authentifizierung",
@@ -20,7 +20,7 @@
         },
         "token": {
           "title": "Token",
-          "description": "Gesendet als Authorization: Bearer und das Token."
+          "description": "Wird im Header Authorization: Bearer gesendet."
         },
         "user": {
           "title": "Benutzername"
@@ -58,10 +58,10 @@
       "message": "{name}: {reason}"
     },
     "notAUrl": "{url} ist keine http- oder https-URL",
-    "notAHeader": "{header} kann kein Header der Anfrage sein",
+    "notAHeader": "„{header}“ ist kein gültiger Header-Name",
     "test": {
       "title": "Test von Naqel",
-      "message": "Benachrichtigungen zu Ihren Übertragungen kommen hier an.",
+      "message": "Dies ist eine Testbenachrichtigung.",
       "sent": "Testbenachrichtigung gesendet"
     }
   }

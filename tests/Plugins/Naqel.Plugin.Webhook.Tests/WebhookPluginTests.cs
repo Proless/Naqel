@@ -43,7 +43,7 @@ public sealed class WebhookPluginTests : IDisposable
         {
           "event": "test",
           "title": "Test from Naqel",
-          "message": "Notifications of your transfers arrive here.",
+          "message": "This is a test notification.",
           "time": "2026-12-16T12:00:00+00:00",
           "webhook": null,
           "transfer": null
@@ -88,7 +88,7 @@ public sealed class WebhookPluginTests : IDisposable
         // Each webhook can be tried from its settings
         var test = Assert.Single(plugin.Actions);
         Assert.Equal(("test", "webhook"), (test.Key, test.EntryKind));
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Messages, ("notAHeader", "{header} can't be a header of the request")]);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Messages, ("notAHeader", "“{header}” isn't a valid header name")]);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class WebhookPluginTests : IDisposable
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(request.Text)), request.Text);
 
         _services.Answer = System.Net.HttpStatusCode.NotFound;
-        Assert.Equal("The webhook answered 404 Not Found",
+        Assert.Equal("The webhook responded with 404 Not Found",
             (await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://hooks.example.com/naqel", ["authentication"] = "none" }, Token))).Message);
     }
 
@@ -143,7 +143,7 @@ public sealed class WebhookPluginTests : IDisposable
         plugin.CheckEntry("webhook", values);
         Assert.Equal("ftp://example.com/ isn't an http or https URL",
             Assert.Throws<ArgumentException>(() => plugin.CheckEntry("webhook", new Dictionary<string, string> { ["url"] = "ftp://example.com/" })).Message);
-        Assert.Equal("Content-Type can't be a header of the request",
+        Assert.Equal("“Content-Type” isn't a valid header name",
             Assert.Throws<ArgumentException>(() => plugin.CheckEntry("webhook", new Dictionary<string, string> { ["url"] = "https://example.com/", ["header"] = "Content-Type" })).Message);
         Assert.Throws<ArgumentException>(() => plugin.CheckEntry("webhook", new Dictionary<string, string> { ["url"] = "https://example.com/", ["header"] = "Not a name" }));
     }
@@ -213,5 +213,5 @@ public sealed class WebhookPluginTests : IDisposable
     [Fact]
     public Task A_webhook_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
         AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _webhooks, _services, Hook,
-            "The webhook Refusing answered 403 Forbidden; The webhook Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
+            "The webhook Refusing responded with 403 Forbidden; The webhook Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
 }

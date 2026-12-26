@@ -11,7 +11,7 @@ describe('a rule for where transfers go', () => {
 
     expect(plain(ruleSubject(videos))).toBe('Videos, Music · youtube.com · Labeled work, films')
     expect(ruleTarget(videos)).toBe('media/videos/{channel}')
-    expect(ruleSubject(rule({}))).toBe('Every transfer')
+    expect(ruleSubject(rule({}))).toBe('All transfers')
     expect(ruleTarget(rule({}))).toBe('media')
     expect(ruleTarget(rule({ destination: 'file:///srv/films/', folder: 'new' }))).toBe('file:///srv/films/new')
   })

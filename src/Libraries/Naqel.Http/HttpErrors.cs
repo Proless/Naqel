@@ -24,7 +24,7 @@ internal static class HttpErrors
             _ => (TransferErrorKind.Protocol, false)
         };
 
-        return FromResponse(response, $"The server answered {code} {response.ReasonPhrase}".TrimEnd(), kind, transient, side);
+        return FromResponse(response, $"The server responded with {code} {response.ReasonPhrase}".TrimEnd(), kind, transient, side);
     }
 
     /// <summary>

@@ -33,11 +33,11 @@ public sealed class NtfyPlugin : INaqelPlugin
                 Description = "The topic's URL, such as https://ntfy.sh/my-downloads.",
                 Required = true
             },
-            new SettingDefinition(TokenSetting, "Access token", SettingKind.Secret) { Description = "Only for a topic that needs one." },
+            new SettingDefinition(TokenSetting, "Access token", SettingKind.Secret) { Description = "Required only for protected topics." },
             .. TransferNotification.WhenSettings()
         ])
         {
-            Description = "Each topic gets a notification when a transfer completes or fails, as its settings say."
+            Description = "Sends a notification to each topic when a transfer completes or fails, depending on its settings."
         }, values => NtfyNotifier.TopicOf(TransferNotification.UrlOf(key => values.GetValueOrDefault(key), context.Localizer), context.Localizer));
         var notifier = new NtfyNotifier(Client, context.Entries, context.Localizer);
         registry.AddObserver(notifier);

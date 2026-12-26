@@ -40,37 +40,37 @@ public sealed class BitTorrentPlugin : INaqelPlugin
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(context);
-        registry.AddSettingGroup(new SettingGroup(SeedingGroup, "Seeding") { Description = "What a torrent does once it's downloaded." });
-        registry.AddSettingGroup(new SettingGroup(NetworkGroup, "Network") { Description = "How peers are found and reach Naqel." });
+        registry.AddSettingGroup(new SettingGroup(SeedingGroup, "Seeding") { Description = "Upload behavior after a download completes." });
+        registry.AddSettingGroup(new SettingGroup(NetworkGroup, "Network") { Description = "Peer discovery and incoming connections." });
         registry.AddSettings(
         [
             new SettingDefinition(SeedRatioSetting, "Seeding ratio", SettingKind.Number)
             {
-                Description = "Stop seeding at this upload ratio. 0 stops at once.",
+                Description = "Seeding stops at this upload ratio. 0 disables seeding.",
                 Default = "1",
                 Group = SeedingGroup
             },
             new SettingDefinition(PortSetting, "Port", SettingKind.Number)
             {
-                Description = "Port for incoming peer connections",
+                Description = "Port for incoming peer connections.",
                 Default = DefaultPort.ToString(CultureInfo.InvariantCulture),
                 Group = NetworkGroup
             },
             new SettingDefinition(DhtSetting, "DHT", SettingKind.Boolean)
             {
-                Description = "Find peers without a tracker. Most magnet links need it.",
+                Description = "Finds peers without a tracker. Required for most magnet links.",
                 Default = "true",
                 Group = NetworkGroup
             },
             new SettingDefinition(PortForwardingSetting, "Port forwarding", SettingKind.Boolean)
             {
-                Description = "Open the port on the router through UPnP or NAT-PMP.",
+                Description = "Opens the port on the router through UPnP or NAT-PMP.",
                 Default = "true",
                 Group = NetworkGroup
             },
             new SettingDefinition(LocalPeerDiscoverySetting, "Local peer discovery", SettingKind.Boolean)
             {
-                Description = "Find peers on the local network.",
+                Description = "Finds peers on the local network.",
                 Default = "true",
                 Group = NetworkGroup
             }

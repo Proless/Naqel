@@ -112,9 +112,9 @@ test('ntfy topics are added, checked, tried with what is typed, changed and remo
   await dialog.getByLabel('URL').fill('https://ntfy.example.com/')
   await send.click()
   await expect(toast(page, 'Send a test notification')).toBeVisible()
-  await expect(toastDescription(page, 'Failed: https://ntfy.example.com/ names no topic')).toBeVisible()
+  await expect(toastDescription(page, "Failed: https://ntfy.example.com/ doesn't contain a topic")).toBeVisible()
   await dialog.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(dialog.getByRole('alert')).toHaveText('Not saved: https://ntfy.example.com/ names no topic')
+  await expect(dialog.getByRole('alert')).toHaveText("Not saved: https://ntfy.example.com/ doesn't contain a topic")
   await settled(page)
   await page.screenshot({ path: `${screenshots}/ntfy-refused.png`, fullPage: true })
 

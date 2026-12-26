@@ -30,7 +30,7 @@ test('a site is signed in to with its cookies or a password on the accounts page
   await settled(page)
   await page.screenshot({ path: `${screenshots}/site-sign-in.png` })
   await dialog.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(dialog).toContainText('None of these cookies are for vimeo.com')
+  await expect(dialog).toContainText('No cookies for vimeo.com found')
   await expect(dialog.getByLabel('Cookies', { exact: true })).toHaveValue('')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/site-sign-in-refused.png` })

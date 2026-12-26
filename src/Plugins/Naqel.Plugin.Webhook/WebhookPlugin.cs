@@ -45,7 +45,7 @@ public sealed class WebhookPlugin : INaqelPlugin
         [
             new SettingDefinition(UrlSetting, "URL", SettingKind.Text)
             {
-                Description = "Where the JSON is sent, in a POST request: an http or https URL.",
+                Description = "The http or https URL that receives the JSON POST request.",
                 Required = true
             },
             new SettingDefinition(AuthenticationSetting, "Authentication", SettingKind.Choice)
@@ -62,7 +62,7 @@ public sealed class WebhookPlugin : INaqelPlugin
             },
             new SettingDefinition(TokenSetting, "Token", SettingKind.Secret)
             {
-                Description = "Sent as Authorization: Bearer and the token.",
+                Description = "Sent in the Authorization: Bearer header.",
                 Required = true,
                 VisibleWhen = new SettingCondition(AuthenticationSetting, ["bearer"])
             },
@@ -77,7 +77,7 @@ public sealed class WebhookPlugin : INaqelPlugin
             },
             new SettingDefinition(HeaderSetting, "Header name", SettingKind.Text)
             {
-                Description = "Such as X-Api-Key.",
+                Description = "For example, X-Api-Key.",
                 Required = true,
                 VisibleWhen = new SettingCondition(AuthenticationSetting, ["header"])
             },
@@ -89,7 +89,7 @@ public sealed class WebhookPlugin : INaqelPlugin
             .. TransferNotification.WhenSettings()
         ])
         {
-            Description = "Each webhook gets the transfers that complete or fail, as its settings say, as JSON in a POST request."
+            Description = "Sends a JSON POST request to each webhook when a transfer completes or fails, depending on its settings."
         }, values => Check(values, context.Localizer));
         var notifier = new WebhookNotifier(Client, context.Entries, context.Localizer, context.Environment);
         registry.AddObserver(notifier);

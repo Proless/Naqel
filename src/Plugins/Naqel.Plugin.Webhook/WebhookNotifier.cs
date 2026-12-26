@@ -28,7 +28,7 @@ public sealed class WebhookNotifier(HttpClient client, IPluginEntries webhooks, 
     public static string NotAHeader(string header, IPluginLocalizer localizer)
     {
         ArgumentNullException.ThrowIfNull(localizer);
-        return localizer.Format("notAHeader", "{header} can't be a header of the request", new Dictionary<string, object?> { ["header"] = header });
+        return localizer.Format("notAHeader", "“{header}” isn't a valid header name", new Dictionary<string, object?> { ["header"] = header });
     }
 
     /// <inheritdoc />

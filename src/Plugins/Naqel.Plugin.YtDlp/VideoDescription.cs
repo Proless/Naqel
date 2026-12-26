@@ -30,7 +30,7 @@ public sealed class VideoDescription
         _video = IsPlaylist ? entries.EnumerateArray().FirstOrDefault(entry => entry.ValueKind == JsonValueKind.Object) : _root;
         if (_video.ValueKind != JsonValueKind.Object)
         {
-            throw new TransferException("There's no video in the playlist", TransferErrorKind.NotFound, side: TransferSide.Source);
+            throw new TransferException("The playlist contains no videos", TransferErrorKind.NotFound, side: TransferSide.Source);
         }
         var duration = Number(_video, "duration");
         _formats = _video.TryGetProperty("formats", out var formats) && formats.ValueKind == JsonValueKind.Array

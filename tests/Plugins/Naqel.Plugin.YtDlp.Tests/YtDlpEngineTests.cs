@@ -306,7 +306,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         var refused = await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(Clip, new Uri(DownloadsFolder + "/"), cancellationToken: Token));
 
-        Assert.Contains("only into locations", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("only be saved to a location", refused.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -387,7 +387,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         manager.Prompts.Respond(manager.Prompts.Pending[0].Id, declined ? PromptResponse.Declined : Download(quality));
         var failed = await UntilAsync(manager, job.Id, JobState.Failed);
 
-        Assert.Equal(("errors.noQuality", "No quality was chosen for the video"), (failed.Error!.Key, failed.Error.Message));
+        Assert.Equal(("errors.noQuality", "No video quality selected"), (failed.Error!.Key, failed.Error.Message));
         Assert.Empty(_ytDlp.Downloads);
     }
 
@@ -669,7 +669,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var job = await manager.AddAsync(Clip, Downloads, resolverSettings: own, cancellationToken: Token);
         var failed = await UntilAsync(manager, job.Id, JobState.Failed);
 
-        Assert.Equal((".* isn't a language's code, such as en", "messages.notALanguage"), (failed.Error!.Message, failed.Error.Key));
+        Assert.Equal(("“.*” isn't a valid language code. Example: en", "messages.notALanguage"), (failed.Error!.Message, failed.Error.Key));
         Assert.Empty(_ytDlp.Downloads);
     }
 
@@ -936,7 +936,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Equal("*90-3723.5", FakeYtDlp.ValueOf(Assert.Single(_ytDlp.Downloads), "--download-sections"));
 
         var wrong = await UntilAsync(manager, (await manager.AddAsync(Clip, Downloads, resolverSettings: Own(("from", "soon")), cancellationToken: Token)).Id, JobState.Failed);
-        Assert.Equal(("messages.notATime", "soon", "soon isn't a time in the video, such as 1:30"), (wrong.Error!.Key, wrong.Error.Arguments["time"], wrong.Error.Message));
+        Assert.Equal(("messages.notATime", "soon", "“soon” isn't a valid time. Example: 1:30"), (wrong.Error!.Key, wrong.Error.Arguments["time"], wrong.Error.Message));
     }
 
     [Fact]
@@ -988,7 +988,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         Assert.Contains("--proxy=http://proxy.test", look);
         Assert.DoesNotContain(look, argument => argument.StartsWith("--retries", StringComparison.Ordinal) || argument.Contains("rm -rf", StringComparison.Ordinal) || argument.Contains("passwd", StringComparison.Ordinal));
         var notice = Assert.Single(view.Blocks.OfType<NoticeBlock>());
-        Assert.Equal((NoticeTone.Warning, "--exec: can run other programs. -o: reaches other files."), (notice.Tone, notice.Text));
+        Assert.Equal((NoticeTone.Warning, "--exec: can run other programs. -o: can access other files."), (notice.Tone, notice.Text));
 
         var job = await manager.AddAsync(Clip, Downloads, resolverSettings: Own(("options", "--exec 'rm -rf /' --retries 9")), cancellationToken: Token);
         var done = await UntilAsync(manager, job.Id, JobState.Completed);
@@ -1107,10 +1107,10 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     {
         await using var engine = Engine();
 
-        Assert.Equal("yt-dlp takes these options.", await engine.TryOptionsAsync("--retries 3", Token));
-        Assert.Equal("yt-dlp takes these options. Left out: -P: reaches other files.", await engine.TryOptionsAsync("--retries 3 -P /etc", Token));
+        Assert.Equal("The options are valid.", await engine.TryOptionsAsync("--retries 3", Token));
+        Assert.Equal("The options are valid. Ignored: -P: can access other files.", await engine.TryOptionsAsync("--retries 3 -P /etc", Token));
         Assert.Equal(["--ignore-config", "--simulate", "--retries=3", "--", "naqel:nothing"], _ytDlp.Calls[^1].Where((argument, i) => i is 0 or > 2));
-        Assert.Equal("There are no options for yt-dlp.", await engine.TryOptionsAsync(" ", Token));
+        Assert.Equal("No valid options.", await engine.TryOptionsAsync(" ", Token));
 
         _ytDlp.WrongOption = "invalid retry count: \"many\"";
         var wrong = await Assert.ThrowsAsync<TransferException>(() => engine.TryOptionsAsync("--retries many", Token));
@@ -1270,7 +1270,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         _settings[YtDlpPlugin.EasySetting] = "false";
         _ytDlp.Playlist = [];
         var none = await UntilAsync(manager, (await manager.AddAsync(list, Downloads, resolverSettings: Own(("since", "2099-01-01")), cancellationToken: Token)).Id, JobState.Failed);
-        Assert.Equal(("messages.noneLeft", "No video is left of those chosen"), (none.Error!.Key, none.Error.Message));
+        Assert.Equal(("messages.noneLeft", "No videos match the selection"), (none.Error!.Key, none.Error.Message));
         Assert.DoesNotContain("--preset-alias", _ytDlp.Downloads[1]);
     }
 

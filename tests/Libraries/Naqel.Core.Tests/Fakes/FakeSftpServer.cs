@@ -62,7 +62,7 @@ public sealed class FakeSftpServer
         hostKey(Fingerprint);
         if (options.HostKeyFingerprint is { Length: > 0 } expected && !SftpOptions.SameFingerprint(expected, Fingerprint))
         {
-            throw new TransferException($"The server's host key is {Fingerprint}, not {expected} as expected", TransferErrorKind.AccessDenied);
+            throw new TransferException($"The server's host key ({Fingerprint}) doesn't match the saved fingerprint ({expected})", TransferErrorKind.AccessDenied);
         }
         var signedIn = options.User == User &&
             ((options.Password != null && options.Password == Password) || (Key != null && options.PrivateKey == Key));
@@ -189,7 +189,7 @@ public sealed class FakeSftpServer
             var full = Full(path);
             if (!server._nodes.TryGetValue(full, out var folder) || !folder.IsFolder)
             {
-                throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+                throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
             }
             return (IReadOnlyList<SftpEntry>)[.. server._nodes.Where(pair => pair.Key != "/" && Parent(pair.Key) == full).Select(pair => EntryOf(pair.Key, pair.Value))];
         });
@@ -208,7 +208,7 @@ public sealed class FakeSftpServer
             {
                 if (!server._nodes.TryGetValue(Parent(full), out var parent) || !parent.IsFolder)
                 {
-                    throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+                    throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
                 }
                 server._nodes[full] = Node.File([], DateTimeOffset.UtcNow);
             }
@@ -220,7 +220,7 @@ public sealed class FakeSftpServer
             var full = Full(path);
             if (!server._nodes.ContainsKey(full))
             {
-                throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+                throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
             }
             server.SpaceAsked.Add(full);
             return server.Space;
@@ -249,7 +249,7 @@ public sealed class FakeSftpServer
             var full = Full(path);
             if (!server._nodes.TryGetValue(full, out var node) || !node.IsFolder)
             {
-                throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+                throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
             }
             if (server._nodes.Keys.Any(key => key != full && key.StartsWith(full + "/", StringComparison.Ordinal)))
             {
@@ -264,7 +264,7 @@ public sealed class FakeSftpServer
             var (source, target) = (Full(from), Full(to));
             if (!server._nodes.ContainsKey(source))
             {
-                throw new TransferException($"'{from}' isn't there", TransferErrorKind.NotFound);
+                throw new TransferException($"'{from}' not found", TransferErrorKind.NotFound);
             }
             if (replace && !server.PosixRename)
             {
@@ -288,7 +288,7 @@ public sealed class FakeSftpServer
         private Node FileNode(string path) =>
             server._nodes.TryGetValue(Full(path), out var node) && !node.IsFolder
                 ? node
-                : throw new TransferException($"'{path}' isn't there", TransferErrorKind.NotFound);
+                : throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
 
         private static SftpEntry EntryOf(string full, Node node) =>
             new(full == "/" ? "/" : full.Substring(full.LastIndexOf('/') + 1), node.IsFolder, node.IsFolder ? 0 : node.Content.Length, node.Modified);

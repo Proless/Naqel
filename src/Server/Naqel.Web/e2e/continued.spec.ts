@@ -13,7 +13,7 @@ const jobs = [
     engine: 'naqel',
     destination: 'location://cloud/',
     completed: new Date().toISOString(),
-    data: { followUpProblem: 'other.torrent: BitTorrent saves only into folder locations' },
+    data: { followUpProblem: 'other.torrent: BitTorrent can only save to folder locations' },
   }),
 ]
 
@@ -39,6 +39,6 @@ test("a torrent file that couldn't continue says why", async ({ page }) => {
   await page.goto('/transfers')
 
   await page.locator('[data-job="d2"]').getByRole('button', { name: 'other.torrent', exact: true }).click()
-  await expect(page.getByTestId('details').getByTestId('hand-over-problem')).toContainText('BitTorrent saves only into folder locations')
+  await expect(page.getByTestId('details').getByTestId('hand-over-problem')).toContainText('BitTorrent can only save to folder locations')
   await expect(page.getByTestId('details').getByTestId('continued-as')).toHaveCount(0)
 })
