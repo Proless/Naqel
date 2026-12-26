@@ -293,12 +293,17 @@ public sealed class JobManager : IAsyncDisposable
         var now = _jobs.Now;
         var added = jobs.Select(job => new ManagedJob(job.Info with { Added = now }, job.Engine, engineJobId: null)).ToList();
         await _store.AddAsync([.. added.Select(job => job.Stored)], _shutdown.Token).ConfigureAwait(false);
-        foreach (var job in added)
+        // Together, so thousands are told of once all are there
+        await _jobs.TogetherAsync(() =>
         {
-            _jobs.All.Add(job);
-            TrackPlacement(job);
-            _jobs.Emit(JobEventKind.Added, job);
-        }
+            foreach (var job in added)
+            {
+                _jobs.All.Add(job);
+                TrackPlacement(job);
+                _jobs.Emit(JobEventKind.Added, job);
+            }
+            return Task.CompletedTask;
+        }).ConfigureAwait(false);
         return added;
     }
 
