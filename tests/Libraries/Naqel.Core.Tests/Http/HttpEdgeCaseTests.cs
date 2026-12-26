@@ -219,6 +219,52 @@ public sealed class HttpEdgeCaseTests
         Assert.Equal(server.LastModified.Value.ToString("R"), result.Source.Version);
     }
 
+    [Fact]
+    public async Task A_date_less_than_a_minute_old_is_no_version()
+    {
+        var modified = new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
+        // Weak, as Apache's is in the first second
+        var server = new FakeHttpServer { ETag = "W/\"1\"", LastModified = modified, Date = modified.AddSeconds(59) };
+        var target = new MemoryTarget();
+
+        var result = await RunAsync(server, target);
+
+        Assert.Equal(server.Content, target.Session.Data);
+        Assert.Null(result.Source.Version);
+        Assert.Equal(modified, result.Source.LastModified);
+        Assert.Equal(SingleConnectionReason.NoVersion, result.SingleConnectionReason);
+
+        server.Date = modified.AddMinutes(1);
+        Assert.Equal(modified.ToString("R"), (await RunAsync(server, new MemoryTarget())).Source.Version);
+    }
+
+    [Fact]
+    public async Task Content_that_changed_a_moment_ago_starts_over()
+    {
+        var old = new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
+        var server = new FakeHttpServer { ETag = null, LastModified = old, Date = old.AddHours(1) };
+        var probed = 0;
+        server.Intercept = request =>
+        {
+            if (Requested(request) is { From: 0, To: 0 } && Interlocked.Increment(ref probed) == 1)
+            {
+                var response = Partial(server, 0, 0, new ContentRangeHeaderValue(0, 0, server.Content.Length));
+                response.Headers.ETag = null;
+                response.Headers.Date = server.Date;
+                response.Content.Headers.LastModified = old;
+                server.LastModified = old.AddHours(1).AddSeconds(-1);
+                return response;
+            }
+            return null;
+        };
+        var target = new MemoryTarget();
+
+        var result = await RunAsync(server, target);
+
+        Assert.Equal(server.Content, target.Sessions[^1].Data);
+        Assert.Null(result.Source.Version);
+    }
+
     /// <summary>
     /// Content sent without a Content-Length, like a chunked response.
     /// </summary>

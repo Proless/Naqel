@@ -83,6 +83,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 ### Naqel.Http
 
 - A refused request's error reads *The server responded with 404 Not Found*, no longer *answered*.
+- Fixed: a file saved less than a minute ago couldn't be downloaded in parts from a server that has only its date to tell it by, such as Apache in the first second, as it doesn't send ranges by so young a date. That date is no version now, so such a file comes over one connection.
 
 ## Naqel.Abstractions 1.0.0-preview, Naqel.Core and Naqel.Http 0.1.4-preview - 2026-12-15
 

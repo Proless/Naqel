@@ -17,7 +17,8 @@ namespace Naqel.Http;
 /// <remarks>
 /// <list type="bullet">
 /// <item>Ranges use the <c>Range</c> header; a resumed range sends <c>If-Range</c>, so a changed file is noticed.</item>
-/// <item>The version of the content is its strong ETag, or else its <c>Last-Modified</c> date.</item>
+/// <item>The version of the content is its strong ETag, or else its <c>Last-Modified</c> date, once that's a minute old by the
+/// server's own time: content that changes again within a second keeps its date, so servers don't send ranges by a younger one.</item>
 /// <item>The suggested name comes from <c>Content-Disposition</c>, or else from the last segment of the final URL.</item>
 /// <item>Every request asks for the content unencoded (<c>Accept-Encoding: identity</c>), because ranges, lengths and
 /// checksums describe the bytes as sent. A response the server encoded anyway, such as with <c>gzip</c>, fails as
@@ -116,13 +117,13 @@ public sealed class HttpSource : ITransferSource
                     throw HttpErrors.FromResponse(response, $"The server sent bytes from {contentRange?.From} instead of {range.Start}", TransferErrorKind.Protocol, transient: true, TransferSide.Source);
                 }
                 info = Describe(response, contentRange.Length, supportsRanges: true);
-                EnsureSameVersion(response, request.IfVersion, info);
+                EnsureSameVersion(response, request.IfVersion);
             }
             else if (response.StatusCode == HttpStatusCode.OK)
             {
                 info = Describe(response, response.Content.Headers.ContentLength, AcceptsRanges(response));
                 // A server that supports If-Range answers a changed file with the whole new content
-                EnsureSameVersion(response, request.IfVersion, info);
+                EnsureSameVersion(response, request.IfVersion);
                 if (rangeHeader != null)
                 {
                     throw HttpErrors.FromResponse(response, $"The server sent the whole content instead of the bytes {range}; it doesn't support ranges", TransferErrorKind.Protocol, transient: false, TransferSide.Source);
@@ -225,11 +226,12 @@ public sealed class HttpSource : ITransferSource
         return DateTimeOffset.TryParse(version, out var date) ? new RangeConditionHeaderValue(date) : null;
     }
 
-    private static void EnsureSameVersion(HttpResponseMessage response, string? expected, SourceInfo info)
+    private static void EnsureSameVersion(HttpResponseMessage response, string? expected)
     {
-        if (expected != null && info.Version != null && expected != info.Version)
+        // Also by a date too young to be a version, as content that just changed has
+        if (expected != null && ValidatorOf(response) is { } actual && expected != actual)
         {
-            throw HttpErrors.FromResponse(response, $"The content changed from version {expected} to {info.Version}", TransferErrorKind.SourceChanged, transient: false, TransferSide.Source);
+            throw HttpErrors.FromResponse(response, $"The content changed from version {expected} to {actual}", TransferErrorKind.SourceChanged, transient: false, TransferSide.Source);
         }
     }
 
@@ -238,13 +240,17 @@ public sealed class HttpSource : ITransferSource
         return response.Headers.AcceptRanges.Contains("bytes", StringComparer.OrdinalIgnoreCase);
     }
 
+    private static string? ValidatorOf(HttpResponseMessage response) => response.Headers.ETag is { IsWeak: false } etag
+        ? etag.ToString()
+        : response.Content.Headers.LastModified?.ToString("R");
+
+    // Whether all there is to tell the content by is a date it could still change under (RFC 9110, 8.8.2.2)
+    private static bool HasYoungDate(HttpResponseMessage response) => response.Headers.ETag is not { IsWeak: false } &&
+        response.Headers.Date - response.Content.Headers.LastModified < TimeSpan.FromMinutes(1);
+
     private SourceInfo Describe(HttpResponseMessage response, long? length, bool supportsRanges)
     {
         var headers = response.Content.Headers;
-        var etag = response.Headers.ETag;
-        var version = etag is { IsWeak: false }
-            ? etag.ToString()
-            : headers.LastModified?.ToString("R");
 
         return new SourceInfo
         {
@@ -252,7 +258,7 @@ public sealed class HttpSource : ITransferSource
             SupportsRanges = supportsRanges,
             IsRepeatable = true,
             Identity = Options.Identity ?? Uri.AbsoluteUri,
-            Version = version,
+            Version = HasYoungDate(response) ? null : ValidatorOf(response),
             Name = Options.Name ?? GetName(response),
             ContentType = headers.ContentType?.ToString(),
             LastModified = headers.LastModified,
