@@ -4,8 +4,8 @@ namespace Naqel.Manager;
 
 /// <summary>
 /// The manager's jobs, and the lock that guards them. Every part of the manager looks at them and changes them only under it
-/// (<see cref="UnderLockAsync(Func{Task}, CancellationToken)"/>); anyone else gets them as they were when it was last let go
-/// (<see cref="Published"/>).
+/// (<see cref="UnderLockAsync(Func{Task}, CancellationToken)"/>); anyone else gets them as they were when it was last let go,
+/// or an event was last emitted (<see cref="Published"/>).
 /// </summary>
 /// <param name="store">Where the jobs are kept</param>
 /// <param name="time">The clock</param>
@@ -25,7 +25,7 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
     /// <summary>The jobs, in the order they were added; only under the lock.</summary>
     public List<ManagedJob> All { get; } = [];
 
-    /// <summary>The jobs as they were when the lock was last let go, from any thread.</summary>
+    /// <summary>The jobs as they were when the lock was last let go or an event was last emitted, from any thread.</summary>
     public IReadOnlyList<JobInfo> Published => _published;
 
     /// <summary>Cancelled as the manager stops.</summary>
@@ -34,10 +34,10 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
     /// <summary>What time it is.</summary>
     public DateTimeOffset Now => time.GetUtcNow();
 
-    /// <summary>What happened to a job, as it happens, under the lock.</summary>
+    /// <summary>What happened to a job, as it happens, under the lock; <see cref="Published"/> has it already.</summary>
     public event Action<JobEvent>? Emitted;
 
-    /// <summary>The job with <paramref name="jobId"/> as it was when the lock was last let go, or <c>null</c>.</summary>
+    /// <summary>The job with <paramref name="jobId"/> as <see cref="Published"/> has it, or <c>null</c>.</summary>
     public JobInfo? Find(string jobId) => Array.Find(_published, job => job.Id == jobId);
 
     /// <summary>
@@ -55,10 +55,12 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
         }
         finally
         {
-            _published = [.. All.Select(job => job.Info)];
+            Publish();
             _lock.Release();
         }
     }
+
+    private void Publish() => _published = [.. All.Select(job => job.Info)];
 
     /// <inheritdoc cref="UnderLockAsync{T}(Func{Task{T}}, CancellationToken)"/>
     public Task UnderLockAsync(Func<Task> action, CancellationToken cancellationToken) => UnderLockAsync(async () =>
@@ -168,6 +170,8 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
         }
         else
         {
+            // First, as whoever is told may look at the jobs at once, such as for whether another has the file of one removed
+            Publish();
             Emitted?.Invoke(happened);
         }
     }
@@ -194,6 +198,7 @@ internal sealed class JobTable(IJobStore store, TimeProvider time, CancellationT
             {
                 await store.DeleteAsync(together.Removed, shutdown).ConfigureAwait(false);
             }
+            Publish();
             together.Events.ForEach(happened => Emitted?.Invoke(happened));
         }
     }

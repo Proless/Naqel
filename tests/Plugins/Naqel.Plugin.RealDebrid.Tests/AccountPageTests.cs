@@ -103,7 +103,8 @@ public sealed class AccountPageTests
 
         await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
         Assert.Equal(["cover.jpg", "track 1.flac", "track 2.flac"], NamesOf(await run.ShowPageAsync(filter: "notAdded")).Select(row => (string)row.Item1!).Order(StringComparer.Ordinal));
-        await UntilAsync(() => File.ReadAllText(Path.Combine(run.Data, "handed-out.txt")).Length == 0, "which files were for it is forgotten");
+        // Not opened, as on Windows a file someone reads can't be replaced
+        await UntilAsync(() => new FileInfo(Path.Combine(run.Data, "handed-out.txt")).Length == 0, "which files were for it is forgotten");
     }
 
     [Fact]
