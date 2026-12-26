@@ -59,9 +59,13 @@ internal sealed class Torrents : IJobObserver
     public static string? IdOf(Uri link) =>
         link.IsAbsoluteUri && link.Scheme == Scheme && link.Host == Host && link.Segments is [_, "torrents/", var id, ..] && id.Trim('/') is { Length: > 0 } found ? Uri.UnescapeDataString(found) : null;
 
-    /// <summary>Whether a torrent in the account is there for a job, or only to be looked at, rather than for the user.</summary>
-    public (bool ForAJob, bool OnlyLookedAt) UseOf(TorrentId torrent) =>
-        (_ofJobs.Values.Any(job => job.Torrent == torrent), _lookedAt.ContainsKey(torrent.Id));
+    /// <summary>
+    /// Whether a torrent in the account is there for one of <paramref name="jobs"/>, or only to be looked at, rather than for
+    /// the user. A removed job is forgotten a moment later, but its torrent is the user's at once, unless Naqel added it and
+    /// so is about to delete it.
+    /// </summary>
+    public (bool ForAJob, bool OnlyLookedAt) UseOf(TorrentId torrent, IReadOnlySet<string> jobs) =>
+        (_ofJobs.Any(job => job.Value.Torrent == torrent && (job.Value.IsOurs || jobs.Contains(job.Key))), _lookedAt.ContainsKey(torrent.Id));
 
     /// <summary>What a torrent holds, for a link that's only looked at.</summary>
     public async Task<TorrentInfo> LookAsync(Uri link, ILinkReader? reader, CancellationToken cancellationToken)

@@ -279,7 +279,9 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     // The torrents, each with the entries its files have among the downloads, and then the other downloads
     private List<Entry> EntriesOf(Contents account)
     {
-        var references = jobs.All.Select(job => job.Reference).ToList();
+        var there = jobs.All;
+        var jobIds = there.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
+        var references = there.Select(job => job.Reference).ToList();
         var links = references.Select(reference => reference.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
         var ids = references.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var hashes = references.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -291,7 +293,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         var ofTorrents = new HashSet<string>(StringComparer.Ordinal);
         foreach (var torrent in account.Torrents)
         {
-            var (forAJob, onlyLookedAt) = torrents.UseOf(torrent.Torrent);
+            var (forAJob, onlyLookedAt) = torrents.UseOf(torrent.Torrent, jobIds);
             if (onlyLookedAt)
             {
                 continue;
