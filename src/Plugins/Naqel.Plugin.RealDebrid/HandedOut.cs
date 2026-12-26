@@ -23,7 +23,7 @@ internal sealed class HandedOut : IJobObserver
         _files = Load();
     }
 
-    /// <summary>The ids of the files handed out for the jobs there are.</summary>
+    /// <summary>The ids of the files handed out for the jobs there are that go through Real-Debrid.</summary>
     public IReadOnlySet<string> Files
     {
         get

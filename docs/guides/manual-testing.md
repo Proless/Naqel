@@ -120,10 +120,12 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Sign out of Real-Debrid, and choose it for a magnet link | Its row says to sign in, with *Sign in*, and shows the files after |
 | In a failed transfer's details, press *Retry with BitTorrent* | It starts over with BitTorrent |
 | In *Settings* › *Transfers* › *Resolvers*, move *Real-Debrid* above *BitTorrent*, and paste a magnet link | It goes to Real-Debrid with *Automatic* |
-| Add a torrent on Real-Debrid's site, select some of its files there, and open *Real-Debrid* in Naqel's side bar | It's listed under *Torrents* within half a minute, *Ready* or how far it is; what was downloaded from it isn't also under *Downloads*. *Add to Naqel* opens *New transfer* with the files selected there; once added it's *Added*, with *Filter* on *All*, and once completed the torrent is still at real-debrid.com |
+| Add a torrent on Real-Debrid's site, select some of its files there, and open *Real-Debrid* in Naqel's side bar | It's listed under *Torrents* within half a minute, *Ready* or how far it is; what was downloaded from it isn't also under *Downloads*. *Add to Naqel* opens *New transfer* with the files selected there; once added, its *Naqel* column says *Added*, and once completed the torrent is still at real-debrid.com |
 | Open a link to a file on Real-Debrid's site, and look at the page again | It's listed under *Downloads* |
 | Select several of a list, and press *Delete from Real-Debrid* | It asks, naming them, and they're gone from the page and from real-debrid.com, a torrent with its files from *Downloads* too. A transfer of one that was ready goes on |
-| Remove the transfer of something in the account | It's listed with *Filter* on *Not added* again |
+| Remove the transfer of something in the account | It's *Not added* again |
+| Open a file of a listed torrent on Real-Debrid's site, twice | It isn't under *Downloads*, as it's the torrent's; once the torrent is deleted there, it is, once |
+| Add a torrent that's in the account by its magnet link, and choose *BitTorrent* for it | It stays *Not added*, as that transfer doesn't go through Real-Debrid |
 | Add the host's domain to *Excluded domains* | Its links go through Real-Debrid only where it's chosen |
 | Sign out | Its links no longer go through Real-Debrid, and its page is gone from the side bar |
 
