@@ -279,8 +279,8 @@ public sealed class SmbStorageTests
     public async Task Files_opened_anywhere_in_them_share_a_few_connections_which_close_once_none_is_open()
     {
         using var storage = Storage(idle: TimeSpan.FromMilliseconds(200));
-        var files = await Task.WhenAll(Enumerable.Range(0, 30).Select(i => storage.OpenAsync($"album/{i}.bin", write: true, Token)));
-        // Opening each looked for it, over connections of requests as any other
+        var files = await Task.WhenAll(Enumerable.Range(0, 30).Select(i => storage.OpenNewAsync($"album/{i}.bin", Token)));
+        // Making each took its own, over connections of requests as any other
         await WaitUntilAsync(() => _server.Open <= SmbFileConnections.Most);
         var connects = _server.Connects;
 
@@ -312,7 +312,7 @@ public sealed class SmbStorageTests
     {
         _server.Flushes = flushes;
         using var storage = Storage();
-        await using var file = await storage.OpenAsync("film.bin", write: true, Token);
+        await using var file = await storage.OpenNewAsync("film.bin", Token);
         // Over several connections at once
         await Task.WhenAll(Enumerable.Range(0, 40).Select(i => file.WriteAsync(i * 1_000, Content(1_000), Token)));
         await file.FlushAsync(Token);
@@ -333,7 +333,7 @@ public sealed class SmbStorageTests
     public async Task A_name_a_server_refuses_is_opened_as_it_was_written()
     {
         using var storage = Storage();
-        await using (var file = await storage.OpenAsync("a: b?.bin", write: true, Token))
+        await using (var file = await storage.OpenNewAsync("a: b?.bin", Token))
         {
             await file.WriteAsync(0, Content(10), Token);
         }

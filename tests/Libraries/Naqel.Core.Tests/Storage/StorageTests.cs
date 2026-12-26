@@ -379,23 +379,27 @@ public sealed class StorageTests
         {
             pieces.Add((start, Math.Min(7_001 + pieces.Count * 13, Big.Length - start)));
         }
-        var partial = StorageFileNames.CreatePartial("film.bin");
-        await using (var file = await storage.OpenAsync("new/" + partial, write: true, Token))
+        string partial;
+        await using (var session = await under.Storage.OpenWrite("new/film.bin", WriteMode.Overwrite, null).OpenAsync(new TargetOpenRequest(new SourceInfo()), Token))
+        {
+            partial = "new/" + session.ResumeToken!.Split('/', '\\').Last();
+        }
+        await using (var file = await storage.OpenAsync(partial, write: true, Token))
         {
             await Task.WhenAll(pieces.AsEnumerable().Reverse().Select(piece => file.WriteAsync(piece.Start, new ReadOnlyMemory<byte>(Big, piece.Start, piece.Length), Token)));
             await file.FlushAsync(Token);
         }
-        Assert.Equal(Big, under.Files()["new/" + partial]);
+        Assert.Equal(Big, under.Files()[partial]);
 
         // Opened again, it has what it had, and what's written over some of it leaves the rest
-        await using (var file = await storage.OpenAsync("new/" + partial, write: true, Token))
+        await using (var file = await storage.OpenAsync(partial, write: true, Token))
         {
             await file.WriteAsync(10, new byte[] { 1, 2, 3 }, Token);
             var around = new byte[5];
             Assert.Equal(5, await file.ReadAsync(9, around, Token));
             Assert.Equal([Big[9], 1, 2, 3, Big[13]], around);
         }
-        await using var reading = await storage.OpenAsync("new/" + partial, write: false, Token);
+        await using var reading = await storage.OpenAsync(partial, write: false, Token);
         await Task.WhenAll(pieces.Skip(1).Select(async piece =>
         {
             var read = new byte[piece.Length];
@@ -406,7 +410,11 @@ public sealed class StorageTests
         var end = new byte[10];
         Assert.Equal(4, await reading.ReadAsync(Big.Length - 4, end, Token));
         Assert.Equal(0, await reading.ReadAsync(Big.Length, end, Token));
+        // One that isn't there isn't made, so what was lost of a file that's gone is said
         Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => storage.OpenAsync("nowhere/film.bin", write: false, Token)));
+        Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => storage.OpenAsync("nowhere/film.bin", write: true, Token)));
+        Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => storage.OpenAsync("new/film.bin", write: true, Token)));
+        Assert.Equal([partial], under.Files().Keys);
     }
 
     [Theory]
@@ -414,11 +422,11 @@ public sealed class StorageTests
     public async Task A_file_opened_anywhere_in_it_reads_what_was_written_last_also_where_it_read_before(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);
-        if (under.Storage is not IStorageRandomAccess storage)
+        if (under.Storage is not IStorageRandomAccess)
         {
             return;
         }
-        await using var file = await storage.OpenAsync("film.bin", write: true, Token);
+        await using var file = await under.Storage.OpenNewAsync("film.bin", Token);
         await file.WriteAsync(0, Big, Token);
         var piece = new byte[10_000];
 
@@ -440,11 +448,11 @@ public sealed class StorageTests
     public async Task A_file_opened_anywhere_in_it_goes_on_after_its_connection_broke_and_says_that_something_may_be_lost(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);
-        if (under.Storage is not IStorageRandomAccess storage || !under.BreakConnections())
+        if (under.Storage is not IStorageRandomAccess || !under.BreakConnections())
         {
             return;
         }
-        await using var file = await storage.OpenAsync("film.bin", write: true, Token);
+        await using var file = await under.Storage.OpenNewAsync("film.bin", Token);
         await file.WriteAsync(0, Big.AsMemory(0, 1_000), Token);
         await file.FlushAsync(Token);
         // Nothing was written since, so nothing can be lost
@@ -470,12 +478,12 @@ public sealed class StorageTests
     public async Task A_file_opened_anywhere_in_it_is_closed_while_others_are_open_and_then_does_nothing(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);
-        if (under.Storage is not IStorageRandomAccess storage || under.Storage is not IStorageMove moves)
+        if (under.Storage is not IStorageRandomAccess || under.Storage is not IStorageMove moves)
         {
             return;
         }
-        await using var other = await storage.OpenAsync("other.bin", write: true, Token);
-        var file = await storage.OpenAsync("one.bin", write: true, Token);
+        await using var other = await under.Storage.OpenNewAsync("other.bin", Token);
+        var file = await under.Storage.OpenNewAsync("one.bin", Token);
         await Task.WhenAll(Enumerable.Range(0, 20).Select(i => (i % 2 == 0 ? file : other).WriteAsync(i * 100, new byte[] { (byte)(i + 1) }, Token)));
         await file.FlushAsync(Token);
         await file.DisposeAsync();

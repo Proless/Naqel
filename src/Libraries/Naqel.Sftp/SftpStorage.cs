@@ -196,32 +196,7 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
     /// </remarks>
     public async Task<IStorageFile> OpenAsync(string path, bool write, CancellationToken cancellationToken)
     {
-        var safe = SafePath(path);
-        if (write)
-        {
-            if (safe.Length == 0)
-            {
-                throw new ArgumentException("A file needs a path", nameof(path));
-            }
-            using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
-            if (await lease.Connection.GetAsync(FullPath(safe), cancellationToken).ConfigureAwait(false) == null)
-            {
-                await MakeFoldersAsync(lease.Connection, Parent(safe), cancellationToken).ConfigureAwait(false);
-                try
-                {
-                    using var made = await lease.Connection.OpenWriteAsync(FullPath(safe), create: true, 0, cancellationToken).ConfigureAwait(false);
-                }
-                catch (TransferException ex) when (ex.Kind is TransferErrorKind.Protocol or TransferErrorKind.AlreadyExists)
-                {
-                    // It may have been made meanwhile, for which SFTP has no error of its own
-                    if (await lease.Connection.GetAsync(FullPath(safe), cancellationToken).ConfigureAwait(false) == null)
-                    {
-                        throw;
-                    }
-                }
-            }
-        }
-        var file = new SftpStorageFile(this, safe, write);
+        var file = new SftpStorageFile(this, SafePath(path), write);
         await file.OpenAsync(cancellationToken).ConfigureAwait(false);
         return file;
     }

@@ -201,28 +201,11 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
     /// </remarks>
     public async Task<IStorageFile> OpenAsync(string path, bool write, CancellationToken cancellationToken)
     {
-        // As it is there, or else under a name a server takes, as it's made
+        // As it is there, or else under a name a server takes, as it was made
         var found = await GetAsync(path, cancellationToken).ConfigureAwait(false) != null ? path : SafePath(path);
         if (write)
         {
-            if (found.Length == 0)
-            {
-                throw new ArgumentException("A file needs a path", nameof(path));
-            }
             using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
-            if (await lease.Connection.GetAsync(FullPath(found), cancellationToken).ConfigureAwait(false) == null)
-            {
-                await MakeFoldersAsync(lease.Connection, Parent(found), cancellationToken).ConfigureAwait(false);
-                try
-                {
-                    var made = await lease.Connection.OpenAsync(FullPath(found), SmbOpenMode.Create, cancellationToken).ConfigureAwait(false);
-                    await made.CloseAsync().ConfigureAwait(false);
-                }
-                catch (TransferException ex) when (ex.Kind == TransferErrorKind.AlreadyExists)
-                {
-                    // Made meanwhile
-                }
-            }
             await LearnToFlushAsync(lease.Connection, found, cancellationToken).ConfigureAwait(false);
         }
         var file = new SmbStorageFile(this, _files, found, write);

@@ -166,3 +166,19 @@ public sealed class StorageUnderTest : IDisposable
         return owned;
     }
 }
+
+/// <summary>
+/// Makes files to write anywhere in.
+/// </summary>
+public static class NewFiles
+{
+    /// <summary>Makes an empty file, whole, as its storage makes every file, and opens it to be written anywhere in it.</summary>
+    public static async Task<IStorageFile> OpenNewAsync(this IStorage storage, string path, CancellationToken cancellationToken)
+    {
+        await using (var session = await storage.OpenWrite(path, WriteMode.Fail, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 0 }), cancellationToken))
+        {
+            await session.CompleteAsync(cancellationToken);
+        }
+        return await ((IStorageRandomAccess)storage).OpenAsync(path, write: true, cancellationToken);
+    }
+}

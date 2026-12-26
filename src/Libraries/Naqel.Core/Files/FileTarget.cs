@@ -309,11 +309,18 @@ public sealed class FileTarget : ITransferTarget
 
         public Task AbortAsync(CancellationToken cancellationToken)
         {
-            if (File.Exists(_partial))
+            try
             {
-                File.Delete(_partial);
+                if (File.Exists(_partial))
+                {
+                    File.Delete(_partial);
+                }
+                return Task.CompletedTask;
             }
-            return Task.CompletedTask;
+            catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
+            {
+                throw error;
+            }
         }
 
         public Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken)

@@ -53,7 +53,7 @@ public sealed class FileStorageTests : IDisposable
 
         var written = await Transfer.From(new MemorySource([3])).To(storage.OpenWrite("sub/a:b.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
         var folder = await storage.CreateFolderAsync("new/inner: 1", Token);
-        await using (var file = await storage.OpenAsync("new/c?.bin", write: true, Token))
+        await using (var file = await storage.OpenNewAsync("new/c?.bin", Token))
         {
             await file.WriteAsync(0, new byte[] { 7 }, Token);
         }
