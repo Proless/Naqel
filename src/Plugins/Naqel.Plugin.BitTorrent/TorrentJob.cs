@@ -240,7 +240,19 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         }
         if (completing)
         {
-            await StopTorrentAsync().ConfigureAwait(false);
+            try
+            {
+                await StopTorrentAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                // Still seeding, so the next check stops it
+                lock (_lock)
+                {
+                    _completed = false;
+                }
+                throw;
+            }
             await KeepUploadedAsync(cancellationToken).ConfigureAwait(false);
         }
         Report();
@@ -356,7 +368,10 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         facts.Add(EngineFact.NumberOf("uploading", "Uploading", FactKind.Rate, Manager.Monitor.UploadRate));
         return new JobSnapshot
         {
-            State = completed ? JobState.Completed : StateOf(Manager.State, complete),
+            // Until it has stopped, MonoTorrent has its files open, which on Windows keeps others from moving or opening them
+            State = !completed ? StateOf(Manager.State, complete)
+                : Manager.State is TorrentState.Stopped or TorrentState.Error ? JobState.Completed
+                : JobState.Seeding,
             Transferred = files.Sum(file => file.Transferred),
             Total = torrent != null ? size : null,
             Rate = Manager.State == TorrentState.Seeding ? Manager.Monitor.UploadRate : Manager.Monitor.DownloadRate,

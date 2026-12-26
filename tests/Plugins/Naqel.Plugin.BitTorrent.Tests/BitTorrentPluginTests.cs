@@ -278,6 +278,22 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_torrent_is_completed_once_it_has_stopped_not_while_its_files_are_still_open()
+    {
+        _swarm = await Swarm.StartAsync(_temp);
+        var (stopping, answer) = Swarm.HoldStops();
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
+        await manager.StartAsync(Token);
+        var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), cancellationToken: Token);
+
+        await stopping.WaitAsync(TimeSpan.FromSeconds(60), Token);
+        Assert.Equal((JobState.Seeding, true), (manager.Find(job.Id)!.State, manager.Find(job.Id)!.Progress.ContentComplete));
+
+        answer();
+        await UntilAsync(manager, job.Id, JobState.Completed);
+    }
+
+    [Fact]
     public async Task A_finished_torrent_seeds_until_it_has_uploaded_its_ratio_then_completes()
     {
         _swarm = await Swarm.StartAsync(_temp);
