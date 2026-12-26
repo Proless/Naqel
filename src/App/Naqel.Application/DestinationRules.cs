@@ -11,8 +11,9 @@ namespace Naqel.Application;
 /// </summary>
 /// <param name="settings">Has the rules</param>
 /// <param name="destinations">Says where can be saved to</param>
+/// <param name="canSave">Says whether an engine's jobs can save to a destination</param>
 /// <param name="time">Says the day, for a folder named by it</param>
-internal sealed class DestinationRules(AppSettingsStore settings, Destinations destinations, TimeProvider time) : IJobPlacement
+internal sealed class DestinationRules(AppSettingsStore settings, Destinations destinations, Func<ITransferEngine, Uri, bool> canSave, TimeProvider time) : IJobPlacement
 {
     public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) =>
         Find(job.Reference, engine, job.Labels, content) is { } destination ? Destinations.FolderIn(destination, job.Data.GetValueOrDefault(JobData.Folder) ?? "") : null;
@@ -44,7 +45,7 @@ internal sealed class DestinationRules(AppSettingsStore settings, Destinations d
                 _ => content?.Values.GetValueOrDefault(name)
             });
             var destination = Destinations.FolderIn(rule.Destination, folder);
-            if (engine.CannotSaveTo(destination) == null)
+            if (canSave(engine, destination))
             {
                 return destination;
             }

@@ -78,13 +78,10 @@ public interface ITransferEngine : IAsyncDisposable
         Task.FromResult<PluginView?>(null);
 
     /// <summary>
-    /// Why the engine can't save a job's content to <paramref name="destination"/>, or <c>null</c> when it can. The
-    /// manager asks when a job is added, after <see cref="StartAsync"/>, and refuses the job at once with this reason,
-    /// such as for an engine that saves only into folders on disk. Engines that can save anywhere a job can leave it as
-    /// it is.
+    /// What the engine needs of the storage a job saves to. The manager refuses a job at once whose destination can't give
+    /// it, such as a link to upload to for an engine that writes anywhere in its files.
     /// </summary>
-    /// <param name="destination">Where the job is to save its content, such as <c>location://downloads/</c></param>
-    string? CannotSaveTo(Uri destination) => null;
+    StorageNeeds Needs => StorageNeeds.Transfers;
 
     /// <summary>
     /// Starts the engine, or connects to it, with <paramref name="host"/> for reporting and keeping state.

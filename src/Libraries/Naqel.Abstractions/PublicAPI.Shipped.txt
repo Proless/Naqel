@@ -360,8 +360,6 @@ static Naqel.Plugins.PluginManifest.operator !=(Naqel.Plugins.PluginManifest? le
 static Naqel.Plugins.PluginManifest.operator ==(Naqel.Plugins.PluginManifest? left, Naqel.Plugins.PluginManifest? right) -> bool
 static Naqel.Plugins.SettingDefinition.operator !=(Naqel.Plugins.SettingDefinition? left, Naqel.Plugins.SettingDefinition? right) -> bool
 static Naqel.Plugins.SettingDefinition.operator ==(Naqel.Plugins.SettingDefinition? left, Naqel.Plugins.SettingDefinition? right) -> bool
-Naqel.Plugins.ITransferEngine.CannotSaveTo(System.Uri! destination) -> string?
-Naqel.Plugins.IEngineHost.LocalPath(System.Uri! reference) -> string?
 Naqel.Plugins.ITransferEngine.Title.get -> string!
 Naqel.Plugins.EngineFact
 override Naqel.Plugins.EngineFact.ToString() -> string!

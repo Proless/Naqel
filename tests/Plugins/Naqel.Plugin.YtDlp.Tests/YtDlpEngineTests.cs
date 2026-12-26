@@ -1,6 +1,7 @@
 using System.Net;
 using Naqel.Files;
 using Naqel.Manager;
+using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
 using Naqel.Storage;
 
@@ -306,7 +307,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
 
         var refused = await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(Clip, new Uri(DownloadsFolder + "/"), cancellationToken: Token));
 
-        Assert.Contains("only be saved to a location", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("yt-dlp can't save to file:///", refused.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -1394,7 +1395,7 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
     {
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(DownloadsFolder));
-        locations.Add("cloud", new Cloud(new FileStorage(CloudFolder)));
+        locations.Add("cloud", new CloudStorage(new FileStorage(CloudFolder)));
         var manager = new JobManager(new JobManagerOptions { Locations = locations, LocalFiles = localFiles, Store = _store, Placement = placement, Engines = { Engine() } });
         await manager.StartAsync(Token);
         return manager;
@@ -1405,26 +1406,5 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         await Wait.UntilAsync(() => manager.Find(jobId) is { } job && job.State == state && (and?.Invoke(job) ?? true),
             () => $"the job is {state}, not {manager.Find(jobId)?.State} ({manager.Find(jobId)?.Error?.Message})");
         return manager.Find(jobId)!;
-    }
-
-    // A storage that isn't a folder on disk to Naqel, such as a cloud drive, kept in one for the test
-    private sealed class Cloud(FileStorage folder) : IStorage, IStorageDelete, IStorageFolders
-    {
-        public StorageCapabilities Capabilities => folder.Capabilities;
-
-        public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken) => folder.GetAsync(path, cancellationToken);
-
-        public IAsyncEnumerable<StorageItem> ListAsync(string folderPath, bool recursive, CancellationToken cancellationToken) =>
-            folder.ListAsync(folderPath, recursive, cancellationToken);
-
-        public ITransferSource OpenRead(StorageItem file) => folder.OpenRead(file);
-
-        public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info) => folder.OpenWrite(path, mode, info);
-
-        public Task DeleteAsync(StorageItem item, CancellationToken cancellationToken) => folder.DeleteAsync(item, cancellationToken);
-
-        public Task<StorageItem> CreateFolderAsync(string path, CancellationToken cancellationToken) => folder.CreateFolderAsync(path, cancellationToken);
-
-        public Task<bool> DeleteEmptyFolderAsync(string path, CancellationToken cancellationToken) => folder.DeleteEmptyFolderAsync(path, cancellationToken);
     }
 }

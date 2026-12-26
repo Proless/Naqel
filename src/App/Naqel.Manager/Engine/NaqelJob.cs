@@ -173,14 +173,8 @@ internal sealed class NaqelJob : IEngineJob
     }
 
     // The storage its files' folders are in, where it has any of their own, and the folder there the job saves to
-    private (IStorageFolders? Storage, string Within) Folders()
-    {
-        if (_engine.Host.TryLocate(_request.Destination, out var storage, out var folder))
-        {
-            return (storage as IStorageFolders, folder);
-        }
-        return (_request.Destination.IsFile && _engine.Host.LocalPath(_request.Destination) is { } local ? new FileStorage(local) : null, "");
-    }
+    private (IStorageFolders? Storage, string Within) Folders() =>
+        _engine.Host.TryLocate(_request.Destination, out var storage, out var folder) ? (storage as IStorageFolders, folder) : (null, "");
 
     private static string ParentOf(string path) => path.LastIndexOf('/') is >= 0 and var slash ? path[..slash] : "";
 

@@ -94,6 +94,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
             ?? throw Errors.Invalid("jobs.noDestination");
         destination = Destinations.FolderIn(destination, request.Folder);
         app.Destinations.Check(destination, resolver);
+        CheckSaves(resolver, destination);
         // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
         var writeMode = request.WriteMode ?? app.AppSettings.Current.WriteMode;
         if (!Enum.IsDefined(writeMode))
@@ -125,7 +126,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             data[JobData.Title] = title.Length <= LongestTitle ? title : title[..LongestTitle];
         }
-        return PreparedJob.Create(resolver, request.Reference, destination, request.Labels, limits, writeMode, settings, data);
+        return app.Manager.Prepare(resolver, request.Reference, destination, request.Labels, limits, writeMode, settings, data);
     }
 
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
@@ -190,6 +191,14 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     public Task SetLabelsAsync(string jobId, IReadOnlyCollection<string> labels, CancellationToken cancellationToken = default) =>
         Errors.Guard(() => app.Manager.SetLabelsAsync(jobId, labels, cancellationToken));
 
+    private void CheckSaves(JobResolver resolver, Uri destination)
+    {
+        if (!app.Manager.CanSaveTo(resolver.Engine, destination))
+        {
+            throw Errors.Invalid("jobs.cannotSaveThere", ("resolver", resolver.Title));
+        }
+    }
+
     private static void CheckSettings(JobResolver resolver, IReadOnlyDictionary<string, string> settings)
     {
         foreach (var key in settings.Keys.Where(key => resolver.JobSettings.All(definition => definition.Key != key)))
@@ -223,7 +232,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
     {
         ArgumentNullException.ThrowIfNull(resolver);
         var job = app.Manager.Find(jobId) ?? throw Errors.NotFound("jobs.notFound", ("id", jobId));
-        ResolverFor(job.Reference, job.Destination, resolver);
+        CheckSaves(ResolverFor(job.Reference, job.Destination, resolver), job.Destination);
         return app.Manager.SetResolverAsync(jobId, resolver, cancellationToken);
     });
 

@@ -45,7 +45,7 @@ public sealed class JobManager : IAsyncDisposable
     // What the options held, copied, so the manager keeps no reference to them, nor through them to a plugin unloaded
     // since
     private readonly StorageLocations _locations;
-    private readonly bool _localFiles;
+    private readonly StorageRoutes _routes;
     private volatile bool _startFollowUps;
     private readonly IJobPlacement? _placement;
     // The jobs the rules place, read by their engines while the manager holds its lock
@@ -76,7 +76,7 @@ public sealed class JobManager : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         _locations = options.Locations;
-        _localFiles = options.LocalFiles;
+        _routes = new StorageRoutes(options.Locations, options.LocalFiles);
         _initialObservers = [.. options.Observers];
         _startFollowUps = options.StartFollowUps;
         _placement = options.Placement;
@@ -93,7 +93,7 @@ public sealed class JobManager : IAsyncDisposable
         _jobs.Emitted += Dispatch;
         _moves = new FileMoves(_jobs, OnFaulted);
         _files = new WrittenFiles(() => _reports.Writer.TryWrite(new QueueChanged()));
-        _folders = new JobFolders(_locations, _localFiles);
+        _folders = new JobFolders(_locations, options.LocalFiles);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
         _schedule = new JobSchedule(_jobs, Resolvers, _locations, _files, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
@@ -197,7 +197,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _files, _localFiles, PlaceAsync);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, PlaceAsync);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {
@@ -322,7 +322,52 @@ public sealed class JobManager : IAsyncDisposable
         {
             throw new ArgumentException(problem, nameof(resolverSettings));
         }
-        return PreparedJob.Create(taker, reference, destination, labels, limits, writeMode, settings, data);
+        return Prepare(taker, reference, destination, labels, limits, writeMode, settings, data);
+    }
+
+    /// <summary>
+    /// Checks a job for one resolver that takes its link, with settings its jobs can have, which the caller checked.
+    /// </summary>
+    /// <exception cref="ArgumentException">There's no way from the resolver's engine to <paramref name="destination"/>
+    /// (<see cref="CanSaveTo"/>)</exception>
+    public PreparedJob Prepare(JobResolver resolver, Uri reference, Uri destination, IEnumerable<string>? labels = null, JobLimits? limits = null,
+        WriteMode writeMode = WriteMode.KeepBoth, IReadOnlyDictionary<string, string>? settings = null, IReadOnlyDictionary<string, string>? data = null)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        ArgumentNullException.ThrowIfNull(reference);
+        ThrowIfCannotSave(resolver.Engine, destination, nameof(destination));
+        return new PreparedJob(new JobInfo
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Reference = reference,
+            Destination = destination,
+            Engine = resolver.Engine.Name,
+            Resolver = resolver.Name,
+            Limits = limits ?? JobLimits.None,
+            WriteMode = writeMode,
+            Settings = new Dictionary<string, string>(settings ?? new Dictionary<string, string>(), StringComparer.Ordinal),
+            Labels = new HashSet<string>(labels ?? [], StringComparer.Ordinal),
+            Data = new Dictionary<string, string>(data ?? new Dictionary<string, string>(), StringComparer.Ordinal)
+        }, resolver.Engine);
+    }
+
+    /// <summary>
+    /// Whether an engine's jobs can save to <paramref name="destination"/>: whether its storage has what the engine needs of
+    /// it (<see cref="ITransferEngine.Needs"/>), or there's a way around.
+    /// </summary>
+    public bool CanSaveTo(ITransferEngine engine, Uri destination)
+    {
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(destination);
+        return _routes.Find(engine.Needs, destination) != null;
+    }
+
+    private void ThrowIfCannotSave(ITransferEngine engine, Uri destination, string parameter)
+    {
+        if (!CanSaveTo(engine, destination))
+        {
+            throw new ArgumentException($"{engine.Title} can't save to {destination}", parameter);
+        }
     }
 
     /// <summary>
@@ -423,10 +468,7 @@ public sealed class JobManager : IAsyncDisposable
                 throw new InvalidOperationException($"A job that is {job.Info.State} can't go to another resolver");
             }
             var taker = Resolvers.Match(job.Info.Reference, job.Info.Destination, resolver);
-            if (taker.Engine.CannotSaveTo(job.Info.Destination) is { } why)
-            {
-                throw new ArgumentException(why, nameof(resolver));
-            }
+            ThrowIfCannotSave(taker.Engine, job.Info.Destination, nameof(resolver));
             if (job.EngineJob is { } before)
             {
                 await before.RemoveAsync(job.Engine!.Capabilities.DeleteData, _shutdown.Token).ConfigureAwait(false);

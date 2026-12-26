@@ -26,8 +26,8 @@ Afterwards, a new storage works with every engine and a new engine with every st
 
 Four things in the code cause the gaps:
 
-1. **Engines ask whether a destination is a folder on this computer** (`IEngineHost.LocalPath`), not what its storage can do.
-2. **An engine can only refuse a storage** (`ITransferEngine.CannotSaveTo`). Nothing can offer it another way.
+1. **Engines asked whether a destination is a folder on this computer** (`IEngineHost.LocalPath`), not what its storage can do. They say what they need instead now (21b).
+2. **An engine could only refuse a storage** (`ITransferEngine.CannotSaveTo`). The manager picks the way to it now (21b), of which there are more with each part.
 3. **Saving, naming, deleting and following moved files are written again in each engine:** in `NaqelJob`, `YtDlpJob` and `TorrentJob` with `TorrentPlaces`.
 4. **Storages can copy on their server** (`IStorageCopy`), but nothing uses it.
 
@@ -74,7 +74,7 @@ The manager takes the first that fits; with *When there's room* (section 4), the
 | **Through the work folder** | A program that needs a real folder: yt-dlp, for any destination that isn't one. Also torrents and files to storages of the two rows above that can't continue or write anywhere, if the user allows it and there's room (section 4) | What the user gives it; it can be another disk or a mounted share |
 
 - Nothing larger than the buffer is kept on Naqel's own disk unless the user gives the work folder the room.
-- The route is picked once the destination is known: after the rules have placed the job (`PlaceAsync`), before any content is written. It's kept with the job, so a restart doesn't change it.
+- The route is picked once the destination is known: after the rules have placed the job (`PlaceAsync`), before any content is written. It follows from the engine's needs and the storage's abilities (`StorageRoutes`), so a restart doesn't change it; from 21e on, when a setting can, it's kept with the job.
 - A destination that's a `file:` folder on the desktop counts as a *Folder* storage, so engines see no difference.
 
 ## 3. Contracts

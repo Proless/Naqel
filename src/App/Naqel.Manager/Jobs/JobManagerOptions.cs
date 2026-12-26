@@ -38,7 +38,7 @@ public sealed class JobManagerOptions
 
     /// <summary>
     /// Whether engines may read and write files anywhere on this computer through <c>file:</c> links, as on the
-    /// desktop; otherwise only in storage locations, as on a server (<see cref="IEngineHost.LocalPath"/>).
+    /// desktop; otherwise only in storage locations, as on a server (<see cref="IEngineHost.TryLocate"/>).
     /// </summary>
     public bool LocalFiles { get; set; } = true;
 

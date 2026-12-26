@@ -556,7 +556,9 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     }
 
     // The folder on disk the location it saves to is, or null for one that isn't, whose storage's paths it keeps
-    private string? LocationFolder => Host.LocalPath(new Uri(_request.Destination, "/"));
+    private string? LocationFolder => LocalPathOf(new Uri(_request.Destination, "/"));
+
+    private string? LocalPathOf(Uri reference) => Host.TryLocate(reference, out var storage, out var path) && storage is ILocalStorage folder ? folder.LocalPathOf(path) : null;
 
     private static string PathIn(string? root, SavedFile file) => root == null ? file.Path : Path.GetRelativePath(root, file.Path).Replace('\\', '/');
 
@@ -604,7 +606,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         var destination = _request.Destination;
         await Host.CheckStorageAsync(destination, cancellationToken).ConfigureAwait(false);
         var named = only && !destination.AbsoluteUri.EndsWith('/');
-        if (Host.LocalPath(destination) is { } local)
+        if (LocalPathOf(destination) is { } local)
         {
             var target = named ? Renamed(local) : Path.Combine(local, name.Replace('/', Path.DirectorySeparatorChar));
             var path = Move(file, target, _request.WriteMode);
@@ -618,7 +620,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
             var path = result.TargetMetadata.GetValueOrDefault(StorageMetadata.Path) ?? target;
             return (path, result.Location ?? path);
         }
-        throw new TransferException(_engine.CannotSaveTo(destination) ?? $"Can't save to {destination}", TransferErrorKind.Unsupported, side: TransferSide.Target);
+        throw new TransferException($"Can't save to {destination}", TransferErrorKind.Unsupported, side: TransferSide.Target);
 
         // The video itself exactly as it's named, whatever it is
         string Renamed(string whole) => ending == Path.GetExtension(file) ? whole : whole[..^Path.GetExtension(whole).Length] + ending;
@@ -662,7 +664,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     // Each file it saved, and the folders made for them that are empty then, such as a playlist's
     private async Task DeleteSavedAsync(IReadOnlyList<SavedFile> saved, CancellationToken cancellationToken)
     {
-        if (Host.LocalPath(_request.Destination) is { } local)
+        if (LocalPathOf(_request.Destination) is { } local)
         {
             // One the user moved to the trash and deleted there is gone with its folder
             foreach (var path in saved.Select(file => file.Path).Where(File.Exists))

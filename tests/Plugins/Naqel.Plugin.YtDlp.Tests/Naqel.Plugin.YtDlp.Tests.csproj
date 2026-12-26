@@ -20,6 +20,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\CloudStorage.cs" Link="Fakes\CloudStorage.cs" />
 		<Compile Include="..\..\App\Naqel.Manager.Tests\Fakes\PluginTranslationAssert.cs" Link="Fakes\PluginTranslationAssert.cs" />
 		<None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>

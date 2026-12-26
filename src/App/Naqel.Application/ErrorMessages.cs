@@ -29,6 +29,7 @@ internal static partial class ErrorMessages
         ["jobs.fileName"] = "{name} isn't a valid file name",
         ["jobs.fileNotTaken"] = "Unsupported file type: {name}. Install a plugin that supports it, then try again",
         ["jobs.fileTooBig"] = "{name} is larger than {most} MB",
+        ["jobs.cannotSaveThere"] = "{resolver} can't save to this destination. Choose a location of type Folder",
         ["jobs.nothingUploads"] = "Can't save to {destination}: uploading to {scheme} links isn't supported",
         ["locations.noKind"] = "{kind} storage isn't available. Install a plugin that provides it",
         ["locations.notAPath"] = "{path} isn't a valid path",

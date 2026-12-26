@@ -45,22 +45,14 @@ public interface IEngineHost
     }
 
     /// <summary>
-    /// The path on this computer that <paramref name="reference"/> stands for, for an engine that reads and writes
-    /// files itself: a <c>file:</c> link where Naqel may use local files, as on the desktop, or a link into a storage
-    /// location that's a folder on disk. <c>null</c> for anything else, such as a link into a cloud drive's location,
-    /// or a <c>file:</c> link on a server.
+    /// The storage and the path in it that <paramref name="reference"/> stands for, for an engine that reads or writes files
+    /// through Naqel's storages itself: a link into a storage location, such as <c>location://nas/films/</c>, or a
+    /// <c>file:</c> link where Naqel may use local files, as on the desktop, whose storage is a folder of this computer
+    /// (<see cref="ILocalStorage"/>) as a location's may be. <c>false</c> for anything else, such as a <c>file:</c> link on a
+    /// server.
     /// </summary>
-    /// <param name="reference">A link to a file or a folder, such as <c>location://downloads/films/</c></param>
-    string? LocalPath(Uri reference);
-
-    /// <summary>
-    /// The storage and the path in it that <paramref name="reference"/> stands for, for an engine that writes a job's
-    /// content through Naqel's storages itself, such as one that downloads into a folder of its own and then copies the
-    /// file into a cloud drive's location: a link into a storage location, such as <c>location://nas/films/</c>.
-    /// <c>false</c> for anything else.
-    /// </summary>
-    /// <param name="reference">A link to a file or a folder in a location</param>
-    /// <param name="storage">The location's storage</param>
+    /// <param name="reference">A link to a file or a folder</param>
+    /// <param name="storage">The storage it's in</param>
     /// <param name="path">The path in it</param>
     bool TryLocate(Uri reference, [NotNullWhen(true)] out IStorage? storage, [NotNullWhen(true)] out string? path)
     {

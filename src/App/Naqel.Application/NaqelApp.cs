@@ -64,7 +64,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         StoredFiles = new StoredFiles(Path.Combine(data, "stored-files"), () => Manager, options.TimeProvider);
         Settings = new SettingsOperations(this);
         Destinations = new Destinations(StorageLocations, () => PluginSet, options.LocalFiles);
-        Rules = new DestinationRules(AppSettings, Destinations, options.TimeProvider);
+        Rules = new DestinationRules(AppSettings, Destinations, (engine, destination) => Manager.CanSaveTo(engine, destination), options.TimeProvider);
     }
 
     /// <inheritdoc />

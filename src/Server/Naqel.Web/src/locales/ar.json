@@ -836,6 +836,7 @@
       "linkNotAbsolute": "أدخل رابطًا كاملًا، مثل https://…",
       "noDestination": "اختر وجهة، أو عيّن موقعًا افتراضيًا",
       "writeMode": "خيار غير صالح للملفات الموجودة",
+      "cannotSaveThere": "لا يستطيع {resolver} الحفظ في هذه الوجهة. اختر موقعًا من نوع «مجلد»",
       "nothingUploads": "تعذّر الحفظ في {destination}: الرفع إلى روابط {scheme} غير مدعوم",
       "noSuchResolver": "المُحلِّل {resolver} غير متاح",
       "resolverDoesntTake": "لا يدعم {resolver} الرابط {link}",
