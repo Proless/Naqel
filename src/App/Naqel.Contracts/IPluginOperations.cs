@@ -203,7 +203,7 @@ public sealed record PluginInfo(string Id, string Name, string Version)
 
     /// <summary>
     /// A loaded plugin's pages of its own, such as a search, which the UIs list with their sections and
-    /// <c>ShowPageAsync</c> shows.
+    /// <c>ShowPageAsync</c> shows; one about a service's accounts only while there's one of them.
     /// </summary>
     public IReadOnlyList<PluginPage> Pages { get; init; } = [];
 

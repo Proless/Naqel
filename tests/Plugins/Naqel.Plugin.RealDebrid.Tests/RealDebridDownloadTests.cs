@@ -59,7 +59,7 @@ public sealed class RealDebridDownloadTests
         Assert.All(files, item => Assert.Equal("Holiday photos", item.Folder));
 
         var gone = await Assert.ThrowsAnyAsync<TransferException>(() => run.InspectAsync("https://hoster.test/gone"));
-        Assert.Equal((TransferErrorKind.NotFound, "The file isn't available at hoster.test anymore"), (gone.Kind, gone.Message));
+        Assert.Equal((TransferErrorKind.NotFound, "The file is no longer available on hoster.test"), (gone.Kind, gone.Message));
         Assert.Equal(0, run.Service.CountOf("unrestrict/link"));
     }
 
@@ -116,7 +116,7 @@ public sealed class RealDebridDownloadTests
         var job = await run.AddAsync(FolderLink);
         var failed = await run.StateAsync(job.Id, JobState.Failed);
 
-        Assert.Equal("2: The file isn't available at hoster.test anymore", failed.Error!.Message);
+        Assert.Equal("2: The file is no longer available on hoster.test", failed.Error!.Message);
         Assert.Equal(["Holiday photos/a.jpg", "Holiday photos/c_d.jpg"], run.Saved.Keys.Order(StringComparer.Ordinal));
 
         // Back at its host, only it is fetched, under its own name
@@ -139,7 +139,7 @@ public sealed class RealDebridDownloadTests
         await run.StateAsync(job.Id, JobState.Completed);
 
         Assert.Equal(["links/song.mp3"], run.Saved.Keys);
-        Assert.Equal("Real-Debrid found no links in this", (await Assert.ThrowsAnyAsync<TransferException>(() => run.InspectAsync("https://example.test/none.dlc"))).Message);
+        Assert.Equal("Real-Debrid found no links", (await Assert.ThrowsAnyAsync<TransferException>(() => run.InspectAsync("https://example.test/none.dlc"))).Message);
     }
 
     [Fact]
@@ -168,9 +168,9 @@ public sealed class RealDebridDownloadTests
     }
 
     [Theory]
-    [InlineData(23, 60, "The limit Real-Debrid has for hoster.test is used up")]
-    [InlineData(19, 15, "Real-Debrid can't reach hoster.test now")]
-    [InlineData(21, 5, "Real-Debrid was asked for too much at once")]
+    [InlineData(23, 60, "The Real-Debrid limit for hoster.test has been reached")]
+    [InlineData(19, 15, "hoster.test is currently unavailable on Real-Debrid")]
+    [InlineData(21, 5, "Too many requests to Real-Debrid")]
     public async Task A_limit_or_a_host_thats_down_has_the_job_wait_and_is_tried_again(int code, int minutes, string why)
     {
         await using var run = await StartAsync("alice");
@@ -188,11 +188,11 @@ public sealed class RealDebridDownloadTests
     }
 
     [Theory]
-    [InlineData(20, TransferErrorKind.AccessDenied, "Real-Debrid downloads this only for premium accounts")]
-    [InlineData(35, TransferErrorKind.NotFound, "Real-Debrid doesn't offer this file")]
+    [InlineData(20, TransferErrorKind.AccessDenied, "This download requires a Real-Debrid Premium account")]
+    [InlineData(35, TransferErrorKind.NotFound, "The file isn't available through Real-Debrid")]
     [InlineData(16, TransferErrorKind.Unsupported, "Real-Debrid doesn't support hoster.test")]
-    [InlineData(29, TransferErrorKind.Unsupported, "Larger than Real-Debrid allows")]
-    [InlineData(27, TransferErrorKind.Protocol, "Real-Debrid refused: refused_for_a_test")]
+    [InlineData(29, TransferErrorKind.Unsupported, "The file exceeds Real-Debrid's size limit")]
+    [InlineData(27, TransferErrorKind.Protocol, "Real-Debrid returned an error: refused_for_a_test")]
     public async Task What_trying_again_cant_help_fails_the_job_saying_why(int code, TransferErrorKind kind, string why)
     {
         await using var run = await StartAsync("alice");

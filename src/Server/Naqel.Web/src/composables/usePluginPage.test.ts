@@ -6,7 +6,7 @@ import { PAGE_VIEW_MS, usePluginPage } from './usePluginPage'
 // The server as a page with a field and a button: each time it's asked, a view whose title counts the requests, or
 // for a button what its plugin answers; and the toasts the page shows
 const server = vi.hoisted(() => ({
-  asked: [] as { page: string; action: string | null; row: string | null; values: Record<string, string> }[],
+  asked: [] as { page: string; action: string | null; rows: string[]; values: Record<string, string> }[],
   failing: null as string | null,
   answer: null as null | Record<string, unknown>,
   hold: null as null | Promise<void>,
@@ -17,12 +17,12 @@ vi.mock('../api/client', () => {
   return {
     NaqelError,
     api: {
-      POST: vi.fn(async (_path: string, options: { params: { path: { page: string } }; body: { action: string | null; row: string | null; values: Record<string, string> } }) => {
-        server.asked.push({ page: options.params.path.page, action: options.body.action, row: options.body.row, values: options.body.values })
+      POST: vi.fn(async (_path: string, options: { params: { path: { page: string } }; body: { action: string | null; rows: string[]; values: Record<string, string> } }) => {
+        server.asked.push({ page: options.params.path.page, action: options.body.action, rows: options.body.rows, values: options.body.values })
         const count = server.asked.length
         if (server.hold) await server.hold
         if (server.failing) throw new NaqelError(server.failing)
-        if (options.body.action && server.answer) return { data: { view: null, links: [], message: null, ...server.answer } }
+        if (options.body.action && server.answer) return { data: { view: null, links: [], resolver: null, message: null, ...server.answer } }
         return {
           data: {
             view: {
@@ -37,6 +37,7 @@ vi.mock('../api/client', () => {
               refreshOn: [],
             },
             links: [],
+            resolver: null,
             message: null,
           },
         }
@@ -52,7 +53,7 @@ async function settle(): Promise<void> {
   await nextTick()
 }
 
-const search = { key: 'search', title: 'Search', kind: 'Primary' as const, url: null }
+const search = { key: 'search', title: 'Search', kind: 'Primary' as const, url: null, confirm: null }
 
 describe("a plugin's page", () => {
   let scope = effectScope()
@@ -82,14 +83,14 @@ describe("a plugin's page", () => {
     await settle()
     expect([shown.view.value?.title, shown.loading.value, shown.drafts.value.map((draft) => draft.definition.key)]).toEqual(['search 1', false, ['query']])
     await vi.advanceTimersByTimeAsync(PAGE_VIEW_MS * 3)
-    expect(server.asked).toEqual([{ page: 'search', action: null, row: null, values: {} }])
+    expect(server.asked).toEqual([{ page: 'search', action: null, rows: [], values: {} }])
   })
 
   it("presses a button with what's typed, and takes the view it answers, keeping what's typed", async () => {
     await settle()
     shown.type(shown.drafts.value[0]!, 'cats')
     await shown.press(search)
-    expect(server.asked[1]).toEqual({ page: 'search', action: 'search', row: null, values: { query: 'cats' } })
+    expect(server.asked[1]).toEqual({ page: 'search', action: 'search', rows: [], values: { query: 'cats' } })
     expect([shown.view.value?.title, shown.drafts.value[0]!.value, shown.pressing.value]).toEqual(['search 2', 'cats', null])
   })
 
@@ -104,10 +105,10 @@ describe("a plugin's page", () => {
 
   it("keeps what's shown when a row's button only hands links over, and says what the plugin says", async () => {
     await settle()
-    server.answer = { links: ['https://www.youtube.com/watch?v=f0'], message: 'Handed over' }
-    await shown.press({ key: 'download', title: 'Download', kind: 'Secondary', url: null }, 'https://www.youtube.com/watch?v=f0')
-    expect(server.asked[1]).toMatchObject({ action: 'download', row: 'https://www.youtube.com/watch?v=f0' })
-    expect([shown.view.value?.title, shown.links.value]).toEqual(['search 1', ['https://www.youtube.com/watch?v=f0']])
+    server.answer = { links: ['https://www.youtube.com/watch?v=f0'], resolver: 'ytdlp', message: 'Handed over' }
+    await shown.press({ key: 'download', title: 'Download', kind: 'Secondary', url: null, confirm: null }, ['https://www.youtube.com/watch?v=f0'])
+    expect(server.asked[1]).toMatchObject({ action: 'download', rows: ['https://www.youtube.com/watch?v=f0'] })
+    expect([shown.view.value?.title, shown.handed.value]).toEqual(['search 1', { links: ['https://www.youtube.com/watch?v=f0'], resolver: 'ytdlp' }])
     expect(server.toasts).toEqual([{ color: 'success', icon: 'i-lucide-circle-check', title: 'Handed over' }])
   })
 
@@ -116,7 +117,7 @@ describe("a plugin's page", () => {
     let release = (): void => undefined
     server.hold = new Promise((resolve) => (release = resolve))
     const first = shown.press(search)
-    expect(shown.pressing.value).toEqual({ action: 'search', row: null })
+    expect(shown.pressing.value).toEqual({ action: 'search', rows: [] })
     await shown.press(search)
     release()
     await first
@@ -150,7 +151,7 @@ describe("a plugin's page", () => {
     await settle()
     shown.type(shown.drafts.value[0]!, 'news')
     await vi.advanceTimersByTimeAsync(PAGE_VIEW_MS)
-    expect(server.asked[1]).toEqual({ page: 'search', action: null, row: null, values: { query: 'news' } })
+    expect(server.asked[1]).toEqual({ page: 'search', action: null, rows: [], values: { query: 'news' } })
     expect(shown.view.value?.title).toBe('search 2')
 
     server.failing = 'It went away'

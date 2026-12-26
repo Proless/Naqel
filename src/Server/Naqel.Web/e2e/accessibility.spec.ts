@@ -1,5 +1,6 @@
 import axe from 'axe-core'
 import { expect, test, type Page } from '@playwright/test'
+import { accountPage, answerAccountPage } from './account-page'
 import { galleryJobs, manyJobs, speeds } from './jobs'
 import { servers, settled } from './servers'
 
@@ -36,7 +37,7 @@ const files = [
 const trash = [{ id: 't', name: 'old.txt', path: 'notes/old.txt', isFolder: false, deleted: new Date().toISOString(), size: 900 }]
 
 // What a page is opened with and does first; within is the part to look at, where the rest of the page is hidden for now
-type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean }
+type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: boolean; accountPage?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean }
 const button = (name: string) => (page: Page) => page.getByRole('main').getByRole('button', { name, exact: true }).first().click()
 const screens: Record<string, Screen> = {
   'the transfers': { url: '/transfers' },
@@ -49,6 +50,16 @@ const screens: Record<string, Screen> = {
   'a new transfer': { url: `/transfers?add=${encodeURIComponent('https://example.com/file.zip\nhttps://video.example.com/watch?v=one')}`, open: (page) => expect(page.getByTestId('new')).toContainText('Me at the zoo') },
   "a plugin's prompt": { url: '/transfers', prompts: [prompt], open: (page) => expect(page.getByRole('dialog')).toBeVisible() },
   "a plugin's page": { url: '/pages/yt-dlp/search' },
+  "a plugin's page with some selected": { url: accountPage, accountPage: true, open: (page) => page.getByRole('main').getByRole('checkbox').nth(1).click() },
+  "a plugin's button that asks first": {
+    url: accountPage,
+    accountPage: true,
+    open: async (page) => {
+      await page.getByRole('main').getByRole('checkbox').nth(1).click()
+      await button('Delete from Real-Debrid')(page)
+      await expect(page.getByRole('dialog')).toBeVisible()
+    },
+  },
   'the locations': { url: '/locations' },
   'a new location': { url: '/locations', open: button('New location') },
   "a location's files": { url: '/locations/downloads', open: (page) => expect(page.getByText('report.pdf')).toBeVisible() },
@@ -86,6 +97,7 @@ for (const [name, screen] of Object.entries(screens)) {
     await page.route('**/api/v1/locations/downloads/items*', (route) => route.fulfill({ json: files }))
     await page.route('**/api/v1/locations/downloads/trash', (route) => route.fulfill({ json: trash }))
     await page.route('**/api/v1/prompts', (route) => route.fulfill({ json: screen.prompts ?? [] }))
+    if (screen.accountPage) await answerAccountPage(page)
     if (screen.signedOut) await page.route('**/api/v1/auth', (route) => route.fulfill({ json: { passwordSet: true, allowed: false, desktop: false, ui: { scheme: 'System', language: null } } }))
 
     await page.setViewportSize(screen.phoneOnly ? sizes.phone : sizes.wide)

@@ -28,7 +28,7 @@ export interface InspectedLinkState {
   error: string | null
   /** The service to sign in to before it can be read */
   signInTo: string | null
-  /** The resolver the user chose for this link alone. */
+  /** The resolver chosen for this link alone, by the user or by the page that handed it over. */
   asked: string | null
   /** Why one that was only tried on it found nothing, after which the link is again the other's. */
   nothing: { resolver: string; reason: string } | null
@@ -41,9 +41,15 @@ const AT_ONCE = 3
 /**
  * Has the links in New looked at as they're added to it, each once: by the resolver chosen for it, or for all, or the one that
  * takes it. A link to what may be a web page, which none knows, can be looked at by one that takes any link, once the user says
- * so. Looking stops for a link that's gone, and for all of them once another resolver is chosen for all.
+ * so. Looking stops for a link that's gone, and for all of them once another resolver is chosen for all. One handed over for a
+ * resolver (`handedTo`) starts with that one.
  */
-export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | undefined>, takersOf: ReturnType<typeof useLinkResolvers>['takersOf']) {
+export function useLinkInspections(
+  links: Ref<string[]>,
+  resolver: Ref<string | undefined>,
+  takersOf: ReturnType<typeof useLinkResolvers>['takersOf'],
+  handedTo: (link: string) => string | undefined,
+) {
   const resolvers = useResolvers()
   const byLink = reactive(new Map<string, InspectedLinkState>())
   const running = new Map<string, AbortController>()
@@ -127,7 +133,7 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
   function sync(): void {
     for (const link of links.value) {
       if (byLink.has(link)) continue
-      byLink.set(link, { link, looking: true, slow: false, resolver: null, view: null, drafts: [], chosen: {}, each: false, error: null, signInTo: null, asked: null, nothing: null })
+      byLink.set(link, { link, looking: true, slow: false, resolver: null, view: null, drafts: [], chosen: {}, each: false, error: null, signInTo: null, asked: handedTo(link) ?? null, nothing: null })
       look(link)
     }
   }
@@ -174,7 +180,7 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
       return undefined
     },
     /**
-     * What's added for a link: one transfer, with what's chosen for it, by its resolver, and the resolver the user chose for it
+     * What's added for a link: one transfer, with what's chosen for it, by its resolver, and the resolver chosen for it
      * alone; or one for each item chosen.
      */
     transfersOf: (link: string): NewTransfer[] => {

@@ -2116,11 +2116,11 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var said = await naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "say", Values = new Dictionary<string, string> { ["text"] = "good morning" } }, Token);
         var table = Assert.IsType<TableBlock>(said.View!.Blocks[2]);
         Assert.Equal([("good", 4.0), ("morning", 7.0)], table.Rows.Select(row => (row.Id, row.Cells[1].Number!.Value)));
-        Assert.Equal("add", Assert.Single(table.Actions).Key);
-        // A row's button, which hands over a link, keeping what's shown
-        var added = await naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "add", Row = "morning" }, Token);
-        Assert.Equal((null, "Handed over morning"), (added.View, added.Message));
-        Assert.Equal([new Uri("greeting:morning")], added.Links);
+        Assert.Equal((true, "add", "It's said out loud."), (table.Selectable, Assert.Single(table.Actions).Key, table.Actions[0].Confirm));
+        // A row's button, pressed for two of them, which hands over their links and who they're for, keeping what's shown
+        var added = await naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "add", Rows = ["good", "morning"] }, Token);
+        Assert.Equal((null, "Handed over good and morning", "courier"), (added.View, added.Message, added.Resolver));
+        Assert.Equal([new Uri("greeting:good"), new Uri("greeting:morning")], added.Links);
 
         // What it refuses and what fails say why, and what isn't there isn't found
         var refused = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.ShowPageAsync(Plugin, "echo", new PageRequest { Action = "say", Values = new Dictionary<string, string> { ["text"] = " " } }, Token));
@@ -2130,6 +2130,31 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var missing = await Assert.ThrowsAsync<NaqelException>(() => naqel.Plugins.ShowPageAsync(Plugin, "nothing", new PageRequest(), Token));
         Assert.Equal((NaqelErrorCode.NotFound, "plugins.noPage"), (missing.Code, missing.Key));
         Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Plugins.ShowPageAsync("Not.Loaded", "echo", new PageRequest(), Token)));
+    }
+
+    [Fact]
+    public async Task A_plugins_page_about_an_account_is_there_only_while_signed_in_and_knows_the_transfers_there_are()
+    {
+        InstallTestPlugin();
+        var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.cloud", registry => registry.AddAccountProvider(new FakeAccountProvider())));
+        await FolderAsync(naqel, "downloads", Downloads);
+        const string Plugin = "Naqel.TestPlugin";
+        async Task<IEnumerable<string>> PagesAsync() => Assert.Single(await naqel.Plugins.ListAsync(Token), plugin => plugin.Id == Plugin).Pages.Select(page => page.Key);
+        Assert.Equal(["echo"], await PagesAsync());
+
+        var signingIn = naqel.Accounts.SignInAsync("cloud", cancellationToken: Token);
+        await Eventually.Async(() => naqel.Prompts.ListAsync(Token).Result.Count == 1, "it prompts");
+        await naqel.Prompts.RespondAsync((await naqel.Prompts.ListAsync(Token))[0].Id, FakeAccountProvider.Response("code-alice"), Token);
+        var account = await signingIn;
+        Assert.Equal(["echo", "deliveries"], await PagesAsync());
+
+        // Whoever added them
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("greeting:world")) { Destination = ToDownloads }, Token);
+        var shown = await naqel.Plugins.ShowPageAsync(Plugin, "deliveries", new PageRequest(), Token);
+        Assert.Equal([(job.Id, "greeting:world")], Assert.IsType<TableBlock>(Assert.Single(shown.View!.Blocks)).Rows.Select(row => (row.Id, row.Cells[0].Text!)));
+
+        await naqel.Accounts.SignOutAsync(account.Service, account.Id, Token);
+        Assert.Equal(["echo"], await PagesAsync());
     }
 
     [Fact]

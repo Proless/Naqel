@@ -1282,7 +1282,7 @@ export interface components {
          * @description What a fact's value is, so it reads as values of its kind do everywhere.
          * @enum {unknown}
          */
-        FactKind: "Text" | "Count" | "Bytes" | "Rate" | "Ratio" | "Duration" | "Percent";
+        FactKind: "Text" | "Count" | "Bytes" | "Rate" | "Ratio" | "Duration" | "Percent" | "Time";
         /**
          * @description What a file is, by its name's extension.
          * @enum {unknown}
@@ -1770,10 +1770,11 @@ export interface components {
             /** @description The key of the button pressed (string ViewAction.Key), or `null` to show the page as it is now. */
             action?: null | string;
             /**
-             * @description For a button of a table's rows (IReadOnlyList&lt;ViewAction&gt; TableBlock.Actions), the row's id (string TableRow.Id), or
-             *     `null`.
+             * @description For a button of a table's rows (IReadOnlyList&lt;ViewAction&gt; TableBlock.Actions), the ids of those it was pressed for
+             *     (string TableRow.Id): the row it's on, or each one selected (bool TableBlock.Selectable); empty
+             *     for any other button.
              */
-            row?: null | string;
+            rows?: string[];
         };
         /** @description What a PluginPage responds with. */
         PageResponse: {
@@ -1783,6 +1784,11 @@ export interface components {
              *     go, rather than adding them itself.
              */
             links?: string[];
+            /**
+             * @description The resolver the IReadOnlyList&lt;Uri&gt; PageResponse.Links are for (string TransferResolver.Name), such as the plugin's own for what's
+             *     in the user's account, which each starts with in a UI, or `null` for the first that takes it, in the user's order.
+             */
+            resolver?: null | string;
             /** @description What happened, in Naqel's language, such as `Saved`, or `null` for nothing to say. */
             message?: null | string;
         };
@@ -1890,7 +1896,7 @@ export interface components {
             actions?: components["schemas"]["PluginAction"][];
             /**
              * @description A loaded plugin's pages of its own, such as a search, which the UIs list with their sections and
-             *     `ShowPageAsync` shows.
+             *     `ShowPageAsync` shows; one about a service's accounts only while there's one of them.
              */
             pages?: components["schemas"]["PluginPage"][];
             /** @description Whether a loaded plugin has settings, lists or actions of its own, for the UIs to give it a page in the settings. */
@@ -1936,6 +1942,11 @@ export interface components {
              *     it again every few seconds, with what's typed in it.
              */
             live?: boolean;
+            /**
+             * @description The service whose accounts it's about (string IAccountProvider.Service), such as one's files there, or
+             *     `null`: the UIs list it only while the user is signed in to one.
+             */
+            service?: null | string;
         };
         /** @description A place the catalog finds plugins: a NuGet feed or a folder of packages. */
         PluginSource: {
@@ -2369,6 +2380,11 @@ export interface components {
              *     video's own: it neither asks the page again nor responds to the prompt.
              */
             url?: null | string;
+            /**
+             * @description What to know before a page's button does it, such as what's deleted, in English, or `null`: a UI then asks first,
+             *     naming the rows it's for. Worded as its title is, `pages.&lt;page&gt;.actions.&lt;key&gt;.confirm`.
+             */
+            confirm?: null | string;
         };
         /**
          * @description A part of a PluginView, by what it is: a text, a notice, facts, fields, items to choose from, a table,
@@ -2483,10 +2499,12 @@ export interface components {
             /** @description What to say while there are no rows, in English, such as that no peer is connected yet, or `null`. */
             empty?: null | string;
             /**
-             * @description Buttons on each row, such as a found video's `Download`, each pressed with the row's id as the request's
-             *     string? PageRequest.Row; only a page's, as an ActionsBlock's are.
+             * @description Buttons on each row, such as a found video's `Download`, each pressed with the row's id among the request's
+             *     IReadOnlyList&lt;string&gt; PageRequest.Rows; only a page's, as an ActionsBlock's are.
              */
             actions?: components["schemas"]["ViewAction"][];
+            /** @description Whether several rows can be selected, for one of the IReadOnlyList&lt;ViewAction&gt; TableBlock.Actions to be pressed for all of them at once. */
+            selectable?: boolean;
         };
         /** @description A text, in English; a plugin's catalog words it as string? TextBlock.Key, with IReadOnlyDictionary&lt;string, string&gt; TextBlock.Arguments. */
         ViewBlockTextBlock: {

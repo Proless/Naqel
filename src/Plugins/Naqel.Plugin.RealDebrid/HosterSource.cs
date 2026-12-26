@@ -12,10 +12,11 @@ namespace Naqel.Plugin.RealDebrid;
 /// <remarks>
 /// Real-Debrid hands out another link each time, maybe to another of its servers, so what the content is and its version
 /// are the file host's: its link, which leads to one file for good, and the file's length. A transfer can therefore
-/// continue after a restart, though its link is a new one.
+/// continue after a restart, though its link is a new one. <c>handedOut</c> is told of each file it hands out, which is in
+/// the list of the account's downloads since.
 /// </remarks>
 [SuppressMessage("Design", "CA1001", Justification = "The lock never creates a wait handle, so it holds nothing to release, and a source is a description that isn't disposed")]
-internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi api, HttpTransport transport, Func<bool> remote) : ITransferSource
+internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi api, HttpTransport transport, Func<bool> remote, Action<ReadyFile>? handedOut = null) : ITransferSource
 {
     private readonly SemaphoreSlim _asking = new(1, 1);
     private volatile Fetched? _fetched;
@@ -63,16 +64,23 @@ internal sealed class HosterSource(Uri link, CheckedFile? known, RealDebridApi a
             {
                 return fetched;
             }
-            var file = await api.UnrestrictAsync(link, remote(), cancellationToken).ConfigureAwait(false);
+            var file = await AskAsync(cancellationToken).ConfigureAwait(false);
             return _fetched = new Fetched(file, transport.Get(file.Download, new HttpSourceOptions
             {
-                Refresh = async token => (await api.UnrestrictAsync(link, remote(), token).ConfigureAwait(false)).Download
+                Refresh = async token => (await AskAsync(token).ConfigureAwait(false)).Download
             }));
         }
         finally
         {
             _asking.Release();
         }
+    }
+
+    private async Task<ReadyFile> AskAsync(CancellationToken cancellationToken)
+    {
+        var file = await api.UnrestrictAsync(link, remote(), cancellationToken).ConfigureAwait(false);
+        handedOut?.Invoke(file);
+        return file;
     }
 
     private sealed record Fetched(ReadyFile File, HttpSource Source);

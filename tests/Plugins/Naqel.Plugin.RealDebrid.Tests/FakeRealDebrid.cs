@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -24,6 +25,12 @@ public sealed record FakeTorrent(string Name, params (string Path, byte[] Conten
 
     public string State { get; set; } = "";
 
+    /// <summary>Whose account it's in.</summary>
+    public string User { get; set; } = "alice";
+
+    /// <summary>When it was added there.</summary>
+    public DateTimeOffset Added { get; set; }
+
     public int Progress { get; set; }
 
     public int[] Selected { get; set; } = [];
@@ -31,9 +38,12 @@ public sealed record FakeTorrent(string Name, params (string Path, byte[] Conten
     public string[] Links { get; set; } = [];
 }
 
+/// <summary>A file in the list of an account's downloads: whose, which it is, what it was handed out for and when.</summary>
+public sealed record FakeDownload(string User, string Id, string Link, string Name, long Length, DateTimeOffset Added);
+
 /// <summary>
 /// Real-Debrid as a handler: its API, its sign-in for open-source apps and the servers it hands files out from, answering
-/// as the real one does (https://api.real-debrid.com, and what it answered when asked on 2026-12-23), for the file hosts'
+/// as the real one does (https://api.real-debrid.com, and what it answered when asked on 2026-12-23 and 2026-12-26), for the file hosts'
 /// links a test gives it. Each file handed out is at another server, with an ETag of its own.
 /// </summary>
 public sealed class FakeRealDebrid : HttpMessageHandler
@@ -45,6 +55,8 @@ public sealed class FakeRealDebrid : HttpMessageHandler
     private int _links;
     private int _tokens;
     private int _open;
+    private int _added;
+    private int _entries;
 
     /// <summary>The files the hosts have, by their links.</summary>
     public ConcurrentDictionary<string, (string Name, byte[] Content)> Files { get; } = [];
@@ -69,6 +81,12 @@ public sealed class FakeRealDebrid : HttpMessageHandler
 
     /// <summary>The torrents in the account, by Real-Debrid's ids for them.</summary>
     public ConcurrentDictionary<string, FakeTorrent> Torrents { get; } = [];
+
+    /// <summary>The accounts' lists of downloads: an entry for each file handed out, however often, which outlives its torrent.</summary>
+    public ConcurrentDictionary<string, FakeDownload> Downloads { get; } = [];
+
+    /// <summary>The number of the error a torrent or a download is refused to be deleted with, by its id.</summary>
+    public ConcurrentDictionary<string, int> KeptBack { get; } = [];
 
     /// <summary>Whether Naqel runs on an address Real-Debrid refuses, but for remote traffic.</summary>
     public bool RefusesAddress { get; set; }
@@ -130,7 +148,8 @@ public sealed class FakeRealDebrid : HttpMessageHandler
             case "hosts/regex":
                 return Down ? Error(503, 25) : Json(new[]
                 {
-                    @"/(http|https):\/\/(\w+\.)?hoster\.test\/([^( |""|'|>|<|\r\n\|\r|\n|:|$)]+)/", @"/\/\/(\w+\.)?noscheme\.test\/dl([^( |""|$)]+)/", "/(unreadable/", "no slashes"
+                    @"/(http|https):\/\/(\w+\.)?hoster\.test\/([^( |""|'|>|<|\r\n\|\r|\n|:|$)]+)/", @"/\/\/(\w+\.)?noscheme\.test\/dl([^( |""|$)]+)/", "/(unreadable/", "no slashes",
+                    @"/(http|https):\/\/(\w+\.)?real-debrid\.com\/d\/[0-9A-Z]{13}/"
                 });
             case "hosts/regexFolder":
                 return Down ? Error(503, 25) : Json(new[] { @"/(http|https):\/\/(\w+\.)?hoster\.test\/folder\/([^( |""|$)]+)/" });
@@ -164,10 +183,30 @@ public sealed class FakeRealDebrid : HttpMessageHandler
         }
         if (path.StartsWith("torrents/", StringComparison.Ordinal))
         {
-            return AnswerTorrent(path.Split('/')[1], path.Split('/').ElementAtOrDefault(2) ?? "", form);
+            return AnswerTorrent(path.Split('/')[1], path.Split('/').ElementAtOrDefault(2) ?? "", form, user);
+        }
+        if (path.StartsWith("downloads/delete/", StringComparison.Ordinal))
+        {
+            var id = path.Split('/')[2];
+            return KeptBack.TryGetValue(id, out var why) ? Error(503, why)
+                : Downloads.TryRemove(id, out _) ? new HttpResponseMessage(HttpStatusCode.NoContent) : Error(404, 7, "unknown_ressource");
         }
         switch (path)
         {
+            case "torrents":
+                return Json(PageOf(Torrents.Where(torrent => torrent.Value.User == user && torrent.Value.State != "").OrderByDescending(torrent => torrent.Value.Added).Select(torrent => new
+                {
+                    id = torrent.Key, filename = torrent.Value.Name, hash = torrent.Value.Hash, bytes = torrent.Value.Files.Where((_, i) => torrent.Value.Selected.Contains(i + 1)).Sum(file => file.Content.Length),
+                    host = "real-debrid.com", split = 2000, progress = torrent.Value.Progress, status = torrent.Value.State, added = TimeOf(torrent.Value.Added), links = torrent.Value.Links
+                }), form));
+            case "downloads":
+                var downloads = PageOf(Downloads.Values.Where(download => download.User == user).OrderByDescending(download => download.Added).Select(download => new
+                {
+                    id = download.Id, filename = download.Name, mimeType = "application/octet-stream", filesize = download.Length, link = download.Link, host = new Uri(download.Link).Host,
+                    chunks = Chunks, download = $"https://s0.download.test/d?of={Uri.EscapeDataString(download.Link)}", streamable = 0, generated = TimeOf(download.Added)
+                }), form);
+                // It says nothing at all past the last page of these
+                return downloads.Length > 0 ? Json(downloads) : new HttpResponseMessage(HttpStatusCode.NoContent);
             case "user":
                 return Json(new { id = user.Length, username = user, type = user == "free" ? "free" : "premium", expiration = "2027-03-04T10:20:30.000Z", points = 0 });
             case "disable_access_token":
@@ -196,7 +235,7 @@ public sealed class FakeRealDebrid : HttpMessageHandler
                 }
                 return Json(new
                 {
-                    id = "ID", filename = file.Name, mimeType = "application/octet-stream", filesize = file.Content.Length, link, host = "hoster.test", chunks = Chunks, crc = 1,
+                    id = HandOut(user, link), filename = file.Name, mimeType = "application/octet-stream", filesize = file.Content.Length, link, host = "hoster.test", chunks = Chunks, crc = 1,
                     download = $"https://s{Interlocked.Increment(ref _handedOut)}.download.test/d?of={Uri.EscapeDataString(link)}", streamable = 0
                 });
             default:
@@ -204,8 +243,47 @@ public sealed class FakeRealDebrid : HttpMessageHandler
         }
     }
 
+    private static T[] PageOf<T>(IEnumerable<T> all, Dictionary<string, string> form)
+    {
+        var limit = int.Parse(form["limit"], CultureInfo.InvariantCulture);
+        return [.. all.Skip((int.Parse(form["page"], CultureInfo.InvariantCulture) - 1) * limit).Take(limit)];
+    }
+
+    private static string TimeOf(DateTimeOffset time) => time.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+
+    // Each thing added a minute after the one before
+    private DateTimeOffset Next() => new DateTimeOffset(2026, 12, 24, 10, 0, 0, TimeSpan.Zero).AddMinutes(Interlocked.Increment(ref _added));
+
+    /// <summary>Puts a file into the list of an account's downloads, or finds it there: its entry's id.</summary>
+    public string HandOut(string user, string link)
+    {
+        lock (Downloads)
+        {
+            var there = Downloads.Values.FirstOrDefault(download => download.User == user && download.Link == link);
+            if (there == null)
+            {
+                var (name, content) = Files[link];
+                there = new FakeDownload(user, $"D{++_entries}", link, name, content.Length, Next());
+                Downloads[there.Id] = there;
+            }
+            return there.Id;
+        }
+    }
+
+    /// <summary>Adds a torrent as the user does on Real-Debrid's site, with the files selected there, or none yet: its id.</summary>
+    public string AddOnSite(string user, FakeTorrent torrent, params int[] selected)
+    {
+        var id = $"T{Interlocked.Increment(ref _torrents)}";
+        Torrents[id] = torrent with { State = selected.Length > 0 ? "downloading" : "waiting_files_selection", Selected = selected, Links = [], User = user, Added = Next() };
+        if (selected.Length > 0 && torrent.Cached)
+        {
+            Finish(id);
+        }
+        return id;
+    }
+
     // As documented: adding answers an id, everything else is asked by it
-    private HttpResponseMessage AnswerTorrent(string operation, string id, Dictionary<string, string> form)
+    private HttpResponseMessage AnswerTorrent(string operation, string id, Dictionary<string, string> form, string user)
     {
         if (operation is "addMagnet" or "addTorrent")
         {
@@ -218,10 +296,10 @@ public sealed class FakeRealDebrid : HttpMessageHandler
                 return new HttpResponseMessage(HttpStatusCode.Created) { Content = Json(new { id = there, uri = "" }).Content };
             }
             var added = $"T{Interlocked.Increment(ref _torrents)}";
-            Torrents[added] = known with { State = operation == "addMagnet" ? "magnet_conversion" : "waiting_files_selection", Selected = [], Links = [] };
+            Torrents[added] = known with { State = operation == "addMagnet" ? "magnet_conversion" : "waiting_files_selection", Selected = [], Links = [], User = user, Added = Next() };
             return new HttpResponseMessage(HttpStatusCode.Created) { Content = Json(new { id = added, uri = $"https://api.real-debrid.com/rest/1.0/torrents/info/{added}" }).Content };
         }
-        if (!Torrents.TryGetValue(id, out var torrent))
+        if (!Torrents.TryGetValue(id, out var torrent) || torrent.User != user)
         {
             return Error(404, 7, "unknown_ressource");
         }
@@ -237,7 +315,7 @@ public sealed class FakeRealDebrid : HttpMessageHandler
                 return Json(new
                 {
                     id, filename = torrent.Name, original_filename = torrent.Name, hash = torrent.Hash, bytes = 0, original_bytes = 0, host = "real-debrid.com", split = 2000, progress = torrent.Progress,
-                    status = torrent.State, added = "2026-12-24T10:00:00.000Z",
+                    status = torrent.State, added = TimeOf(torrent.Added),
                     files = known ? torrent.Files.Select((file, i) => new { id = i + 1, path = file.Path, bytes = file.Content.Length, selected = torrent.Selected.Contains(i + 1) ? 1 : 0 }).ToArray() : [],
                     links = torrent.Links
                 });
@@ -249,6 +327,8 @@ public sealed class FakeRealDebrid : HttpMessageHandler
                     Finish(id);
                 }
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
+            case "delete" when KeptBack.TryGetValue(id, out var why):
+                return Error(503, why);
             case "delete":
                 Torrents.TryRemove(id, out _);
                 return new HttpResponseMessage(HttpStatusCode.NoContent);

@@ -935,7 +935,13 @@
       "empty": "لا بيانات",
       "unknown": "غير معروف",
       "actions": "الإجراءات",
-      "rowAction": "{action}: {row}"
+      "rowAction": "{action}: {row}",
+      "select": "تحديد",
+      "selectAll": "تحديد الكل ({count, number})",
+      "selectRow": "تحديد {row}",
+      "selected": "{count, plural, zero {لا شيء محدد} one {عنصر واحد محدد} two {عنصران محددان} few {# عناصر محددة} many {# عنصرًا محددًا} other {# عنصر محدد}}",
+      "more": "المزيد لـ {row}",
+      "andMore": "{count, plural, zero {ولا غيرها} one {وعنصر آخر} two {وعنصران آخران} few {و# عناصر أخرى} many {و# عنصرًا آخر} other {و# عنصر آخر}}"
     }
   },
   "builtIn": {

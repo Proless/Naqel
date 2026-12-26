@@ -84,7 +84,7 @@ public sealed class SearchPageTests : IAsyncDisposable
     [Fact]
     public async Task Download_hands_a_found_videos_link_to_New_keeping_what_the_page_shows()
     {
-        var handed = await Page.ShowAsync(new PageRequest { Action = SearchPage.DownloadAction, Row = "https://www.youtube.com/watch?v=f0" }, Token);
+        var handed = await Page.ShowAsync(new PageRequest { Action = SearchPage.DownloadAction, Rows = ["https://www.youtube.com/watch?v=f0"] }, Token);
 
         Assert.Equal([new Uri("https://www.youtube.com/watch?v=f0")], handed.Links);
         Assert.Equal((null, null), (handed.View, handed.Message));
@@ -112,12 +112,12 @@ public sealed class SearchPageTests : IAsyncDisposable
     public async Task What_it_cant_do_is_refused_in_Naqels_language_without_running_yt_dlp(string action, string query, string? row, string key, string english)
     {
         var refused = await Assert.ThrowsAsync<ArgumentException>(() =>
-            Page.ShowAsync(new PageRequest { Action = action, Row = row, Values = new Dictionary<string, string> { [SearchPage.QueryField] = query } }, Token));
+            Page.ShowAsync(new PageRequest { Action = action, Rows = row == null ? [] : [row], Values = new Dictionary<string, string> { [SearchPage.QueryField] = query } }, Token));
         Assert.Equal(english, refused.Message);
 
         _localizer.Messages[key] = "In another language";
         refused = await Assert.ThrowsAsync<ArgumentException>(() =>
-            Page.ShowAsync(new PageRequest { Action = action, Row = row, Values = new Dictionary<string, string> { [SearchPage.QueryField] = query } }, Token));
+            Page.ShowAsync(new PageRequest { Action = action, Rows = row == null ? [] : [row], Values = new Dictionary<string, string> { [SearchPage.QueryField] = query } }, Token));
         Assert.Equal("In another language", refused.Message);
         Assert.Empty(_ytDlp.Calls);
     }

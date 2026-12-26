@@ -8,8 +8,11 @@ namespace Naqel.Plugin.RealDebrid;
 /// <summary>What Real-Debrid says of a file host's link without fetching the file.</summary>
 internal sealed record CheckedFile(string? Name, long? Length);
 
-/// <summary>A file host's file as Real-Debrid hands it out: a link of its own to download it from.</summary>
-internal sealed record ReadyFile(Uri Download, string? Name, long? Length, int? MaxConnections);
+/// <summary>
+/// A file host's file as Real-Debrid hands it out: a link of its own to download it from, and the id of the entry it has among
+/// the account's downloads since, the same each time the file is asked for.
+/// </summary>
+internal sealed record ReadyFile(Uri Download, string? Name, long? Length, int? MaxConnections, string? Id);
 
 /// <summary>A torrent in an account at Real-Debrid.</summary>
 /// <param name="Account">The account's id: a torrent is only there</param>
@@ -31,6 +34,32 @@ internal sealed record TorrentFile(long Id, string Path, long? Length, bool IsSe
 /// <param name="Files">Its files, once they're known</param>
 /// <param name="Links">Real-Debrid's links to what it downloaded, once it has</param>
 internal sealed record TorrentInfo(string Name, string Hash, string State, long Progress, IReadOnlyList<TorrentFile> Files, IReadOnlyList<Uri> Links);
+
+/// <summary>An account as Real-Debrid has it.</summary>
+/// <param name="Name">The user's name there</param>
+/// <param name="PremiumUntil">Until when it's premium, or <c>null</c> for one that isn't</param>
+internal sealed record AccountState(string Name, DateTimeOffset? PremiumUntil);
+
+/// <summary>A torrent in an account's list, whoever added it.</summary>
+/// <param name="Torrent">Which it is</param>
+/// <param name="Name">Its name, or its one file's</param>
+/// <param name="Hash">What identifies what's in it</param>
+/// <param name="State">Real-Debrid's word for what it's doing with it</param>
+/// <param name="Progress">How much of it Real-Debrid has, in percent</param>
+/// <param name="Length">How big the files selected of it are together</param>
+/// <param name="Added">When it was added</param>
+/// <param name="Links">Real-Debrid's links to what it downloaded, once it has</param>
+internal sealed record ListedTorrent(TorrentId Torrent, string Name, string Hash, string State, long Progress, long? Length, DateTimeOffset? Added, IReadOnlyList<Uri> Links);
+
+/// <summary>A file in the list of an account's downloads: one Real-Debrid was asked to hand out, by Naqel or on its site.</summary>
+/// <param name="Account">The account's id</param>
+/// <param name="Id">Real-Debrid's id for it</param>
+/// <param name="Name">The file's name</param>
+/// <param name="Length">Its size</param>
+/// <param name="Host">Where it's from</param>
+/// <param name="Link">Its link there, or Real-Debrid's own for a torrent's</param>
+/// <param name="Added">When it was handed out</param>
+internal sealed record ListedDownload(string Account, string Id, string Name, long? Length, string Host, Uri Link, DateTimeOffset? Added);
 
 /// <summary>
 /// Something Real-Debrid refused, by its error's number, in the terms of a failed transfer.
@@ -94,7 +123,7 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         }
         var file = await AskAsync(HttpMethod.Post, "unrestrict/link", Form(form), link.Host, remote, cancellationToken).ConfigureAwait(false);
         return Uri.TryCreate(TextOf(file, "download"), UriKind.Absolute, out var download)
-            ? new ReadyFile(download, TextOf(file, "filename"), LengthOf(file), NumberOf(file, "chunks") is > 0 and <= 64 and var chunks ? (int)chunks : null)
+            ? new ReadyFile(download, TextOf(file, "filename"), LengthOf(file), NumberOf(file, "chunks") is > 0 and <= 64 and var chunks ? (int)chunks : null, TextOf(file, "id"))
             : throw Refusal(-1, null, link.Host, remote);
     }
 
@@ -107,11 +136,65 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
     /// <summary>Whose the first account is, and until when it's premium.</summary>
     public async Task<string> DescribeAccountAsync(CancellationToken cancellationToken)
     {
-        var user = await AskAsync(HttpMethod.Get, "user", null, Address.Host, remote: false, cancellationToken).ConfigureAwait(false);
-        var name = TextOf(user, "username") ?? "";
-        return TextOf(user, "type") == "premium" && DateTimeOffset.TryParse(TextOf(user, "expiration"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until)
-            ? texts.Of("premium", ("name", name), ("date", texts.DayOf(until)))
-            : texts.Of("free", ("name", name));
+        var state = StateOf(await AskAsync(HttpMethod.Get, "user", null, Address.Host, remote: false, cancellationToken).ConfigureAwait(false));
+        return state.PremiumUntil is { } until
+            ? texts.Of("premium", ("name", state.Name), ("date", texts.DayOf(until)))
+            : texts.Of("free", ("name", state.Name));
+    }
+
+    /// <summary>Whose an account is, and until when it's premium.</summary>
+    public async Task<AccountState> AccountAsync(AccountInfo account, CancellationToken cancellationToken) =>
+        StateOf(await AskAsync(account, HttpMethod.Get, "user", null, Address.Host, remote: false, cancellationToken).ConfigureAwait(false));
+
+    private static AccountState StateOf(JsonElement user) => new(TextOf(user, "username") ?? "", TextOf(user, "type") == "premium" ? TimeOf(user, "expiration") : null);
+
+    /// <summary>Every torrent in an account.</summary>
+    public async Task<IReadOnlyList<ListedTorrent>> TorrentsAsync(AccountInfo account, CancellationToken cancellationToken) =>
+    [
+        .. (await ListAsync(account, "torrents", cancellationToken).ConfigureAwait(false))
+            .Where(torrent => TextOf(torrent, "id") != null)
+            .Select(torrent => new ListedTorrent(new TorrentId(account.Id, TextOf(torrent, "id")!), TextOf(torrent, "filename") ?? "", TextOf(torrent, "hash") ?? "", TextOf(torrent, "status") ?? "",
+                NumberOf(torrent, "progress") ?? 0, NumberOf(torrent, "bytes") is > 0 and var length ? length : null, TimeOf(torrent, "added"), LinksOf(torrent)))
+    ];
+
+    /// <summary>Every file in the list of an account's downloads.</summary>
+    public async Task<IReadOnlyList<ListedDownload>> DownloadsAsync(AccountInfo account, CancellationToken cancellationToken) =>
+    [
+        .. (await ListAsync(account, "downloads", cancellationToken).ConfigureAwait(false))
+            .Where(file => TextOf(file, "id") != null && Uri.TryCreate(TextOf(file, "link"), UriKind.Absolute, out _))
+            .Select(file => new ListedDownload(account.Id, TextOf(file, "id")!, TextOf(file, "filename") ?? "", LengthOf(file), TextOf(file, "host") ?? "",
+                new Uri(TextOf(file, "link")!), TimeOf(file, "generated")))
+    ];
+
+    /// <summary>Takes a file out of the list of an account's downloads; one that isn't there any more is as good. Its links go on working.</summary>
+    public async Task DeleteDownloadAsync(string account, string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await AskAsync(HttpMethod.Delete, $"downloads/delete/{Uri.EscapeDataString(id)}", null, new TorrentId(account, id), cancellationToken).ConfigureAwait(false);
+        }
+        catch (RealDebridException ex) when (ex.Code == RealDebridException.NoSuchThing)
+        {
+            // The user removed it
+        }
+    }
+
+    // A list of everything, by as many as it answers at once; a page after the last has nothing in it. What's added between two
+    // pages moves the last of one to the next
+    private async Task<IReadOnlyList<JsonElement>> ListAsync(AccountInfo account, string path, CancellationToken cancellationToken)
+    {
+        const int AtOnce = 5_000;
+        var all = new List<JsonElement>();
+        for (var page = 1; ; page++)
+        {
+            var answer = await AskAsync(account, HttpMethod.Get, $"{path}?limit={AtOnce}&page={page}", null, Address.Host, remote: false, cancellationToken).ConfigureAwait(false);
+            JsonElement[] listed = answer.ValueKind == JsonValueKind.Array ? [.. answer.EnumerateArray()] : [];
+            all.AddRange(listed);
+            if (listed.Length < AtOnce)
+            {
+                return [.. all.DistinctBy(item => TextOf(item, "id"))];
+            }
+        }
     }
 
     /// <summary>Adds a torrent by its magnet link; Real-Debrid then finds out what's in it.</summary>
@@ -135,7 +218,27 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         var info = await AskAsync(HttpMethod.Get, $"torrents/info/{Uri.EscapeDataString(torrent.Id)}", null, torrent, cancellationToken).ConfigureAwait(false);
         return new TorrentInfo(TextOf(info, "original_filename") ?? TextOf(info, "filename") ?? "", TextOf(info, "hash") ?? torrent.Id, TextOf(info, "status") ?? "", NumberOf(info, "progress") ?? 0,
             [.. ItemsOf(info, "files").Select(file => new TorrentFile(NumberOf(file, "id") ?? 0, TextOf(file, "path") ?? "", NumberOf(file, "bytes"), NumberOf(file, "selected") == 1))],
-            [.. ItemsOf(info, "links").Select(link => link.ValueKind == JsonValueKind.String && Uri.TryCreate(link.GetString(), UriKind.Absolute, out var found) ? found : null).OfType<Uri>()]);
+            LinksOf(info));
+    }
+
+    /// <summary>A torrent in any of the accounts, by Real-Debrid's id for it, and in which.</summary>
+    /// <exception cref="RealDebridException">It's in none of them (<see cref="RealDebridException.NoSuchThing"/>)</exception>
+    public async Task<(TorrentId Torrent, TorrentInfo Info)> FindTorrentAsync(string id, CancellationToken cancellationToken)
+    {
+        var known = accounts.OfService(Service);
+        for (var i = 0; i < known.Count; i++)
+        {
+            try
+            {
+                var torrent = new TorrentId(known[i].Id, id);
+                return (torrent, await TorrentAsync(torrent, cancellationToken).ConfigureAwait(false));
+            }
+            catch (RealDebridException ex) when ((ex.IsAboutAccount || ex.Code == RealDebridException.NoSuchThing) && i < known.Count - 1)
+            {
+                // Maybe in the next one
+            }
+        }
+        throw new TransferException(texts.Of("notSignedIn"), TransferErrorKind.Unauthorized, side: TransferSide.Source);
     }
 
     /// <summary>Has Real-Debrid download these files of a torrent, or all of them.</summary>
@@ -165,13 +268,19 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         }
     }
 
-    // Of the account a torrent is in, which has to be signed in still
+    // Of the account a torrent or a download is in, which has to be signed in still
     private async Task<JsonElement> AskAsync(HttpMethod method, string path, Func<HttpContent>? content, TorrentId torrent, CancellationToken cancellationToken) =>
         accounts.OfService(Service).FirstOrDefault(account => account.Id == torrent.Account) is { } account
             ? await AskAsync(account, method, path, content, Address.Host, remote: false, cancellationToken).ConfigureAwait(false)
             : throw new TransferException(texts.Of("notSignedIn"), TransferErrorKind.Unauthorized, side: TransferSide.Source);
 
     private static Func<HttpContent> Form(Dictionary<string, string> fields) => () => new FormUrlEncodedContent(fields);
+
+    private static IReadOnlyList<Uri> LinksOf(JsonElement torrent) =>
+        [.. ItemsOf(torrent, "links").Select(link => link.ValueKind == JsonValueKind.String && Uri.TryCreate(link.GetString(), UriKind.Absolute, out var found) ? found : null).OfType<Uri>()];
+
+    private static DateTimeOffset? TimeOf(JsonElement element, string name) =>
+        DateTimeOffset.TryParse(TextOf(element, name), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null;
 
     private static JsonElement[] ItemsOf(JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var items) && items.ValueKind == JsonValueKind.Array ? [.. items.EnumerateArray()] : [];

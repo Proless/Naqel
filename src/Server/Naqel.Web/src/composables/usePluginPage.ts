@@ -1,12 +1,12 @@
 import { useToast } from '@nuxt/ui/composables'
 import { useDocumentVisibility } from '@vueuse/core'
-import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
 import { itemsChoices } from '../lib/inspections'
 import { pagePrefix, type PageResponse } from '../lib/pages'
 import type { SettingDraft } from '../lib/settings'
-import { actionTitle, fieldsOf, viewDrafts, viewValues, type PluginView, type ViewAction } from '../lib/views'
+import { actionTitle, fieldsOf, viewDrafts, viewValues, type PluginView, type Pressed, type ViewAction } from '../lib/views'
 import { messageOf } from '../lib/errors'
 
 /** How often a live page is asked for again while it's shown. */
@@ -15,7 +15,7 @@ export const PAGE_VIEW_MS = 2000
 /**
  * A plugin's page: its view, asked for as it opens with nothing typed, what's typed in its fields and chosen of its
  * items, and its buttons, each pressed with them, one at a time; the plugin answers the view as it is then, or keeps
- * what's shown, and may hand links over (`links`, for New) and say what happened (a toast). A live page is asked for
+ * what's shown, and may hand links over (`handed`, for New) and say what happened (a toast). A live page is asked for
  * again every {@link PAGE_VIEW_MS} while it's in sight and nothing's pressed, keeping what's shown when that fails;
  * why the first look failed is `failed`, and a button's failure a toast under its title.
  */
@@ -28,10 +28,10 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
   /** Why the page couldn't be shown, or null. */
   const failed = ref<string | null>(null)
   const loading = ref(false)
-  /** The button pressed, by its key and the row it's on, until the plugin answers. */
-  const pressing = ref<{ action: string; row: string | null } | null>(null)
-  /** The links the page handed over last, for New, each time anew. */
-  const links = ref<string[]>([])
+  /** The button pressed, by its key and the rows it's for, until the plugin answers. */
+  const pressing = ref<Pressed | null>(null)
+  /** The links the page handed over last, for New, each time anew, and the resolver they're for, or null for any. */
+  const handed = shallowRef<{ links: readonly string[]; resolver: string | null }>({ links: [], resolver: null })
   let asking: AbortController | null = null
   let next: ReturnType<typeof setTimeout> | undefined
   // Which page it is, so what a button of another answers isn't shown on this one
@@ -43,11 +43,11 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     asking = null
   }
 
-  async function send(action: string | null, row: string | null, signal?: AbortSignal): Promise<PageResponse> {
+  async function send(action: string | null, rows: string[], signal?: AbortSignal): Promise<PageResponse> {
     return dataOf(
       await api.POST('/api/v1/plugins/{pluginId}/pages/{page}', {
         params: { path: { pluginId: pluginId.value, page: page.value } },
-        body: { values: viewValues(drafts.value, view.value, chosen.value), action, row },
+        body: { values: viewValues(drafts.value, view.value, chosen.value), action, rows },
         signal,
       }),
     )
@@ -59,7 +59,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
       drafts.value = viewDrafts(fieldsOf(response.view), pluginId.value, pagePrefix(page.value), drafts.value)
       chosen.value = itemsChoices(response.view, chosen.value)
     }
-    if (response.links.length > 0) links.value = [...response.links]
+    if (response.links.length > 0) handed.value = { links: response.links, resolver: response.resolver }
     if (response.message) toast.add({ color: 'success', icon: 'i-lucide-circle-check', title: response.message })
   }
 
@@ -77,7 +77,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     const first = view.value === null
     if (first) loading.value = true
     try {
-      const response = await send(null, null, asked.signal)
+      const response = await send(null, [], asked.signal)
       if (asked.signal.aborted) return
       failed.value = null
       take(response)
@@ -94,14 +94,14 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     }
   }
 
-  /** Presses a button, of the view or of a table's row, with what's typed and chosen. */
-  async function press(action: ViewAction, row: string | null = null): Promise<void> {
+  /** Presses a button, of the view or for a table's rows, with what's typed and chosen. */
+  async function press(action: ViewAction, rows: string[] = []): Promise<void> {
     if (pressing.value) return
     halt()
-    pressing.value = { action: action.key, row }
+    pressing.value = { action: action.key, rows }
     const on = opened
     try {
-      const response = await send(action.key, row)
+      const response = await send(action.key, rows)
       if (on === opened) take(response)
     } catch (failure) {
       if (on !== opened) return
@@ -143,7 +143,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
       drafts.value = []
       chosen.value = {}
       failed.value = null
-      links.value = []
+      handed.value = { links: [], resolver: null }
       // Its plugin isn't known yet
       if (pluginId.value) void show()
       else loading.value = true
@@ -169,5 +169,5 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
 
   onScopeDispose(halt)
 
-  return { view, drafts, chosen, failed, loading, pressing, links, show, press, choose, type }
+  return { view, drafts, chosen, failed, loading, pressing, handed, show, press, choose, type }
 }

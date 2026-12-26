@@ -429,13 +429,11 @@ Naqel.Plugins.PageRequest.Values.get -> System.Collections.Generic.IReadOnlyDict
 Naqel.Plugins.PageRequest.Values.init -> void
 Naqel.Plugins.PageRequest.Action.init -> void
 Naqel.Plugins.PageRequest.Action.get -> string?
-Naqel.Plugins.PageRequest.Row.get -> string?
 Naqel.Plugins.PluginPage.PluginPage(string! Key, string! Title, Naqel.Plugins.PageIcon Icon) -> void
 Naqel.Plugins.PluginPage.Description.get -> string?
 Naqel.Plugins.PluginPage.Description.init -> void
 Naqel.Plugins.PluginPage.Live.get -> bool
 Naqel.Plugins.PluginPage.Live.init -> void
-Naqel.Plugins.PageRequest.Row.init -> void
 Naqel.Plugins.ViewAction.Url.get -> System.Uri?
 Naqel.Plugins.ViewAction.Url.init -> void
 Naqel.Plugins.JobError.RetryDelay.init -> void
@@ -694,3 +692,15 @@ Naqel.Storage.StorageDetails.Total.get -> long?
 Naqel.Storage.StorageDetails.Mount.get -> string?
 Naqel.Storage.StorageDetails.Mount.init -> void
 Naqel.Plugins.IEngineHost.CheckStorageAsync(System.Uri! reference, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Plugins.FactKind.Time = 7 -> Naqel.Plugins.FactKind
+Naqel.Plugins.ViewAction.Confirm.get -> string?
+Naqel.Plugins.ViewAction.Confirm.init -> void
+Naqel.Plugins.IJobs.All.get -> System.Collections.Generic.IReadOnlyList<Naqel.Plugins.JobInfo!>!
+Naqel.Plugins.TableBlock.Selectable.get -> bool
+Naqel.Plugins.TableBlock.Selectable.init -> void
+Naqel.Plugins.PageResponse.Resolver.get -> string?
+Naqel.Plugins.PageResponse.Resolver.init -> void
+Naqel.Plugins.PageRequest.Rows.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Plugins.PageRequest.Rows.init -> void
+Naqel.Plugins.PluginPage.Service.init -> void
+Naqel.Plugins.PluginPage.Service.get -> string?

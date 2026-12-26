@@ -157,7 +157,7 @@ function enter(event: KeyboardEvent): void {
       <div class="prompt__actions">
         <AppButton kind="quiet" @click="open = false">{{ t('prompts.later') }}</AppButton>
         <AppButton kind="secondary" class="ms-auto" :loading="sending === ''" :disabled="sending !== null" @click="send(null)">{{ t('prompts.decline') }}</AppButton>
-        <ViewActions :actions="buttons" :plugin-id="pluginId" :prefix="prefix" :pressing="sending === null ? null : { action: sending, row: null }" @press="send" />
+        <ViewActions :actions="buttons" :plugin-id="pluginId" :prefix="prefix" :pressing="sending === null ? null : { action: sending, rows: [] }" @press="send" />
       </div>
     </template>
   </AppDialog>

@@ -105,22 +105,26 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 
 | Do | Expect |
 |---|---|
-| In *Settings* › *Accounts*, press *Sign in* for Real-Debrid | A prompt with a code, whose *Open the page* opens Real-Debrid with it filled in. Once you allow it there, the prompt closes by itself within seconds, and the account is listed by its user name. Put aside with *Later*, the prompt opens again with *Sign in* |
-| In *Settings* › *Plugins* › *Real-Debrid*, press *Check the account* | It says whose it is and until when it's premium |
+| In *Settings* › *Accounts*, press *Sign in* for Real-Debrid | A prompt with a code, whose *Open page* opens Real-Debrid with it filled in. Once you allow it there, the prompt closes by itself within seconds, and the account is listed by its user name. Put aside with *Later*, the prompt opens again with *Sign in* |
+| In *Settings* › *Plugins* › *Real-Debrid*, press *Check account* | It shows the account's name and when Premium expires |
 | Paste a file host's link into *New transfer* | The file's name and size, resolver *Real-Debrid*, with *Direct* to choose instead. On a server, Real-Debrid refuses the address instead, saying to turn on *Remote traffic*; with that on the row shows only the link, which can be added |
 | Add it | It downloads from Real-Debrid under the file's own name, over several connections. Pausing and resuming it, also after a restart, goes on where it was |
 | Paste a folder's link into *New transfer*, and leave some files out | Its files with their sizes, and only those chosen are saved, in a folder of its name |
 | Do it again with *Add as* › *One for each* | A transfer for each file chosen, all through Real-Debrid, saved into that folder too |
-| Add a link whose file is gone | It fails, saying the file isn't available at its host anymore |
+| Add a link whose file is gone | It fails, saying the file is no longer available on its host |
 | Set *Simultaneous transfers* to 1 and add two links | One runs, the other is queued, while a transfer from elsewhere starts beside them |
-| Paste a magnet link of a torrent under a free licence, such as a distribution's, into *New transfer*, and choose *Real-Debrid* in its row | Its files, to choose from; nothing stays in the list at real-debrid.com while you only look. Added, the transfer waits, saying *Real-Debrid is downloading the torrent* and how far, unless Real-Debrid has it already, then downloads; its details say resolver *Real-Debrid*, engine *Direct*. Once completed, the torrent is gone from the list at real-debrid.com |
+| Paste a magnet link of a torrent under a free licence, such as a distribution's, into *New transfer*, and choose *Real-Debrid* in its row | Its files, to choose from; nothing stays in the list at real-debrid.com while you only look. Added, the transfer waits, saying *Downloading on Real-Debrid* and how far, unless Real-Debrid has it already, then downloads; its details say resolver *Real-Debrid*, engine *Direct*. Once completed, the torrent is gone from the list at real-debrid.com |
 | Under *Choose files* › *Torrent file…*, pick a `.torrent` file of the device the browser is on; do it again by dropping one on the bar | Its row in *New transfer* shows its name and files, for BitTorrent and for Real-Debrid |
 | Restart Naqel while a torrent waits for Real-Debrid | It goes on waiting, and isn't added there twice |
 | Sign out of Real-Debrid, and choose it for a magnet link | Its row says to sign in, with *Sign in*, and shows the files after |
 | In a failed transfer's details, press *Retry with BitTorrent* | It starts over with BitTorrent |
 | In *Settings* › *Transfers* › *Resolvers*, move *Real-Debrid* above *BitTorrent*, and paste a magnet link | It goes to Real-Debrid with *Automatic* |
+| Add a torrent on Real-Debrid's site, select some of its files there, and open *Real-Debrid* in Naqel's side bar | It's listed under *Torrents* within half a minute, *Ready* or how far it is; what was downloaded from it isn't also under *Downloads*. *Add to Naqel* opens *New transfer* with the files selected there; once added it's *Added*, with *Filter* on *All*, and once completed the torrent is still at real-debrid.com |
+| Open a link to a file on Real-Debrid's site, and look at the page again | It's listed under *Downloads* |
+| Select several of a list, and press *Delete from Real-Debrid* | It asks, naming them, and they're gone from the page and from real-debrid.com, a torrent with its files from *Downloads* too. A transfer of one that was ready goes on |
+| Remove the transfer of something in the account | It's listed with *Filter* on *Not added* again |
 | Add the host's domain to *Excluded domains* | Its links go through Real-Debrid only where it's chosen |
-| Sign out | Its links no longer go through Real-Debrid |
+| Sign out | Its links no longer go through Real-Debrid, and its page is gone from the side bar |
 
 ### Videos with yt-dlp (both)
 

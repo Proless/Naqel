@@ -935,7 +935,13 @@
       "empty": "No data",
       "unknown": "Unknown",
       "actions": "Actions",
-      "rowAction": "{action}: {row}"
+      "rowAction": "{action}: {row}",
+      "select": "Select",
+      "selectAll": "Select all {count, number}",
+      "selectRow": "Select {row}",
+      "selected": "{count, plural, one {# selected} other {# selected}}",
+      "more": "More for {row}",
+      "andMore": "{count, plural, one {and # more} other {and # more}}"
     }
   },
   "builtIn": {

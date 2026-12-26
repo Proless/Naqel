@@ -68,6 +68,11 @@ export function tabsOf(view: PluginView | null | undefined): { groups: GroupBloc
   }
 }
 
+/** Whether one thing with a title is among a group's blocks, but for texts and notices, so the group's title says what it is. */
+export function hasSingleContent(blocks: readonly ViewBlock[]): boolean {
+  return blocks.filter((block) => block.type !== 'text' && block.type !== 'notice').length === 1
+}
+
 /** The items that hold none, under these, in order: what's chosen. */
 export function leavesOf(items: readonly ViewItem[]): ViewItem[] {
   return items.flatMap((item) => (item.children.length > 0 ? leavesOf(item.children) : [item]))
@@ -133,6 +138,33 @@ export function separableItems(view: PluginView | null | undefined): ItemsBlock 
  */
 export function actionTitle(pluginId: string | null, prefix: string, action: ViewAction): string {
   return translatePlugin(pluginId, `${prefix}.actions.${action.key}.title`, action.title)
+}
+
+/** What to know before a button does it, in its plugin's words, for one that asks first, or null. */
+export function actionConfirm(pluginId: string | null, prefix: string, action: ViewAction): string | null {
+  return action.confirm ? translatePlugin(pluginId, `${prefix}.actions.${action.key}.confirm`, action.confirm) : null
+}
+
+/** A button pressed: its key, and the rows of a table it's for, or none. */
+export interface Pressed {
+  action: string
+  rows: string[]
+}
+
+/** Whether a button pressed is the one of these rows, in whatever order. */
+export function isPressed(pressed: Pressed | null | undefined, action: string, rows: ReadonlySet<string>): boolean {
+  return pressed?.action === action && pressed.rows.length === rows.size && pressed.rows.every((row) => rows.has(row))
+}
+
+/** What a table's rows are called, by their ids: the text of each one's first cell, in the table's order, for the ids a view has. */
+export function rowNames(view: PluginView | null | undefined, ids: readonly string[]): string[] {
+  const asked = new Set(ids)
+  return everyBlock(blocksOf(view)).flatMap((block) => (block.type === 'table' ? block.rows.filter((row) => asked.has(row.id)).map(rowName) : []))
+}
+
+/** What a row is about: its first cell's text. */
+export function rowName(row: TableRow): string {
+  return row.cells[0]?.text ?? row.id
 }
 
 /** How a button looks, by its kind. */

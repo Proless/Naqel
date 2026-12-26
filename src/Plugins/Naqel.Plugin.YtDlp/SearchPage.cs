@@ -57,7 +57,7 @@ public sealed class SearchPage(YtDlpEngine engine, IPluginLocalizer localizer)
                 return new PageResponse { View = ViewOf(query, await engine.SearchAsync(query, cancellationToken).ConfigureAwait(false)) };
             case DownloadAction:
                 // The link of a video it found, which comes back from the UI
-                if (!Uri.TryCreate(request.Row, UriKind.Absolute, out var link) || (link.Scheme != Uri.UriSchemeHttps && link.Scheme != Uri.UriSchemeHttp))
+                if (request.Rows is not [var row] || !Uri.TryCreate(row, UriKind.Absolute, out var link) || (link.Scheme != Uri.UriSchemeHttps && link.Scheme != Uri.UriSchemeHttp))
                 {
                     throw new ArgumentException(localizer.Format("notAVideo", "Not a video link"));
                 }
