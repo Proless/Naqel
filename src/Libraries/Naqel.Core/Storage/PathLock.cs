@@ -6,12 +6,12 @@ using System.Threading.Tasks;
 namespace Naqel.Storage;
 
 /// <summary>
-/// Has one at a time give a file its name on a server, among all in this process. Some servers, such as Samba and Apache,
+/// Has one at a time give a file its name in a storage, among all in this process. Some servers, such as Samba and Apache,
 /// look whether a name is free and then rename, in two steps, so two files that take the same name in one moment would
-/// both get it, and the later one replace the other.
+/// both get it, and the later one replace the other; and Windows refuses to replace a file that's still open.
 /// </summary>
 /// <remarks>
-/// Others that write to the server, such as another computer, aren't kept out: between them, it's up to the server. Whoever
+/// Others that write to the storage, such as another computer, aren't kept out: between them, it's up to the server or the system. Whoever
 /// has a path needs whatever it takes to finish already, such as a connection of a few, or two could wait for each other.
 /// </remarks>
 public static class PathLock

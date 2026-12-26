@@ -271,12 +271,12 @@ public sealed class FileTarget : ITransferTarget
             }
         }
 
-        public Task CompleteAsync(CancellationToken cancellationToken)
+        public async Task CompleteAsync(CancellationToken cancellationToken)
         {
             try
             {
                 CheckLength(_length ?? _durable.End);
-                for (var number = 1; AtomicFile.Move(_partial, _path, replace: _conflict == FileConflict.Overwrite) != AtomicFile.Outcome.Moved; number++)
+                for (var number = 1; await AtomicFile.TakeNameAsync(_partial, _path, replace: _conflict == FileConflict.Overwrite, cancellationToken).ConfigureAwait(false) != AtomicFile.Outcome.Moved; number++)
                 {
                     // Someone created the file while the transfer ran, or it was there and is to be kept
                     if (_conflict == FileConflict.Fail)
@@ -285,8 +285,6 @@ public sealed class FileTarget : ITransferTarget
                     }
                     _path = Beside(_wanted, StorageFileNames.WithNumber(System.IO.Path.GetFileName(_wanted), number));
                 }
-                AtomicFile.FlushName(_path);
-                return Task.CompletedTask;
             }
             catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
             {

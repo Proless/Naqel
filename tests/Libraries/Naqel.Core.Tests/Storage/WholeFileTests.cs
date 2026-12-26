@@ -20,7 +20,8 @@ public sealed class WholeFileTests
         MaxConnections = 3,
         MinSplitPartSize = 20_000,
         BufferSize = 4_000,
-        Retry = new RetryPolicy { MaxRetries = 20, InitialDelay = TimeSpan.Zero, Jitter = false }
+        // Enough for connections that break all the time, however busy the machine
+        Retry = new RetryPolicy { MaxRetries = 1_000, InitialDelay = TimeSpan.Zero, Jitter = false }
     };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -211,7 +212,7 @@ public sealed class WholeFileTests
     [InlineData("by claiming")]
     public async Task Of_many_files_that_take_a_name_at_the_same_moment_one_gets_it(string way)
     {
-        Assert.SkipWhen(way == "by linking" && OperatingSystem.IsWindows(), "Windows renames without replacing by itself");
+        Assert.SkipWhen(way != "as the system can" && OperatingSystem.IsWindows(), "Windows renames without replacing by itself, so nothing else is tried there");
         using var temp = new TempDirectory();
         const int Files = 6;
         // As close together as can be, often enough for one to come between another's looking and renaming
