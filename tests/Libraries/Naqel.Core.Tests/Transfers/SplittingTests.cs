@@ -252,8 +252,22 @@ public sealed class SplittingTests
         using var temp = new TempDirectory();
         var content = Content(200_000);
         var path = temp.File("out.bin");
+        // The first part goes on only once it was split, however long the disk takes to have the second
+        var split = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new MemorySource(content)
+        {
+            OnOpen = (index, _, _) =>
+            {
+                if (index == 2)
+                {
+                    split.TrySetResult(true);
+                }
+                return Task.CompletedTask;
+            },
+            WrapContent = (index, _, stream) => index == 0 ? new GatedStream(stream, 1_000, split.Task) : stream
+        };
 
-        var result = await Transfer.From(SlowFirstRead(content)).To(Naqel.Files.FileTarget.At(path))
+        var result = await Transfer.From(source).To(Naqel.Files.FileTarget.At(path))
             .WithOptions(Options with { MaxConnections = 2, MinSplitPartSize = 10_000 }).RunAsync(cancellationToken: Token);
 
         Assert.Equal(content, File.ReadAllBytes(path));
