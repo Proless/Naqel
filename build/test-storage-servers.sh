@@ -28,7 +28,8 @@ start() { docker run -d --name "$run-$1" --network "$run" --network-alias "$1" "
 start sftp -v "$files/sftp:/data" naqel-e2e-sftp
 start smb -v "$files/smb:/media/share" naqel-e2e-smb
 start apache -v "$files/apache:/dav" naqel-e2e-webdav
-start rclone -v "$files/rclone:/dav" rclone/rclone:1.76 serve webdav /dav --addr :80 --dir-cache-time 0
+start rclone -v "$files/rclone:/dav" --entrypoint sh rclone/rclone:1.76 \
+    -c "umask 000 && exec rclone serve webdav /dav --addr :80 --dir-cache-time 0"
 
 if [ $# -eq 0 ]; then set -- --filter-class "*.StorageTests" --filter-class "*.WholeFile*"; fi
 status=0
