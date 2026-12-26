@@ -48,5 +48,11 @@ public enum FactKind
     Duration,
 
     /// <summary>A share of a whole, from 0 to 1, such as how much of a torrent a peer has; shown as a percentage.</summary>
-    Percent
+    Percent,
+
+    /// <summary>
+    /// When something happened or will, in seconds since 1970 began (UTC), such as when a file was added; shown in the
+    /// user's own time.
+    /// </summary>
+    Time
 }

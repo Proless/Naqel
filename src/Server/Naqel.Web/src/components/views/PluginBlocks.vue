@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { translatePlugin, translatePluginMessage } from '../../i18n/plugins'
 import { factTitle, factValue } from '../../lib/facts'
-import type { ActionsBlock, GroupBlock, NoticeBlock, TextBlock, ViewAction, ViewBlock } from '../../lib/views'
+import { hasSingleContent, type ActionsBlock, type GroupBlock, type NoticeBlock, type Pressed, type TextBlock, type ViewAction, type ViewBlock } from '../../lib/views'
 import ViewActions from './ViewActions.vue'
 import ViewItems from './ViewItems.vue'
 import ViewTable from './ViewTable.vue'
@@ -10,21 +10,21 @@ import ViewTable from './ViewTable.vue'
 // A plugin's view's blocks (`blocksOf`, those this UI draws), in order, each drawn as what it is: a text, a notice,
 // facts, items to choose from, a table, a group under its title, buttons; the fields where the first block of fields
 // is, or last without one, through the slot, as whoever shows the view keeps what's typed in them, with the buttons
-// that follow them beside them where there's room, as a search's. A block alone in its group goes without a title of
-// its own (`alone`), as the group's says what it is. In a page's view (`prefix`, the key its buttons' words are
+// that follow them beside them where there's room, as a search's. A block alone in its group, but for texts, goes without
+// a title of its own (`alone`), as the group's says what it is; a page's groups are its sections (`sections`). In a page's view (`prefix`, the key its buttons' words are
 // under), its buttons and its tables' rows' are pressed (`press`), one at a time (`pressing`); a prompt's buttons are
 // its dialog's, which draws its other blocks without any.
-type Pressing = { action: string; row: string | null } | null
 const props = withDefaults(
-  defineProps<{ blocks: readonly ViewBlock[]; pluginId: string | null; chosen?: Record<string, string[]>; alone?: boolean; prefix?: string | null; pressing?: Pressing }>(),
+  defineProps<{ blocks: readonly ViewBlock[]; pluginId: string | null; chosen?: Record<string, string[]>; alone?: boolean; sections?: boolean; prefix?: string | null; pressing?: Pressed | null }>(),
   {
     chosen: () => ({}),
     alone: false,
+    sections: false,
     prefix: null,
     pressing: null,
   },
 )
-const emit = defineEmits<{ choose: [key: string, chosen: string[]]; press: [action: ViewAction, row: string | null] }>()
+const emit = defineEmits<{ choose: [key: string, chosen: string[]]; press: [action: ViewAction, rows: string[]] }>()
 defineSlots<{ fields(): unknown }>()
 
 const firstFields = computed(() => props.blocks.findIndex((block) => block.type === 'fields'))
@@ -68,7 +68,7 @@ const tones = {
       </dl>
       <div v-else-if="block.type === 'fields' && index === firstFields && formActions" class="view-blocks__form">
         <div class="view-blocks__form-fields"><slot name="fields" /></div>
-        <ViewActions :actions="formActions.actions" :plugin-id="pluginId" :prefix="prefix!" :pressing="pressing" @press="emit('press', $event, null)" />
+        <ViewActions :actions="formActions.actions" :plugin-id="pluginId" :prefix="prefix!" :pressing="pressing" @press="emit('press', $event, [])" />
       </div>
       <slot v-else-if="block.type === 'fields' && index === firstFields" name="fields" />
       <ViewActions
@@ -77,7 +77,7 @@ const tones = {
         :plugin-id="pluginId"
         :prefix="prefix"
         :pressing="pressing"
-        @press="emit('press', $event, null)"
+        @press="emit('press', $event, [])"
       />
       <ViewItems
         v-else-if="block.type === 'items'"
@@ -93,19 +93,19 @@ const tones = {
         :titled="!alone"
         :prefix="prefix"
         :pressing="pressing"
-        @press="(action, row) => emit('press', action, row)"
+        @press="(action, rows) => emit('press', action, rows)"
       />
-      <section v-else-if="block.type === 'group'" class="view-blocks__group" :data-group="block.key">
-        <h4 class="view-blocks__heading">{{ groupTitle(block) }}</h4>
+      <section v-else-if="block.type === 'group'" class="view-blocks__group" :class="{ 'view-blocks__group--section': sections }" :data-group="block.key">
+        <component :is="sections ? 'h2' : 'h4'" class="view-blocks__heading" :class="{ headline: sections }">{{ groupTitle(block) }}</component>
         <PluginBlocks
           :blocks="block.blocks"
           :plugin-id="pluginId"
           :chosen="chosen"
-          :alone="block.blocks.length === 1"
+          :alone="hasSingleContent(block.blocks)"
           :prefix="prefix"
           :pressing="pressing"
           @choose="(key, chosen) => emit('choose', key, chosen)"
-          @press="(action, row) => emit('press', action, row)"
+          @press="(action, rows) => emit('press', action, rows)"
         />
       </section>
     </template>
@@ -127,6 +127,12 @@ const tones = {
 .view-blocks__heading {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
+}
+.view-blocks__group--section {
+  margin-top: var(--space-3);
+}
+.view-blocks__group--section .view-blocks__heading {
+  font-size: var(--text-lg);
 }
 /* A form's fields and its buttons beside them, at the foot of the fields, or below them where there's no room */
 .view-blocks__form {

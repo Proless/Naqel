@@ -88,7 +88,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | resume | Go on with a paused one where it stopped. | continue, restart, start | `ResumeAsync` | استئناف | Fortsetzen | |
 | retry | Try a failed one again, from where it stopped. | restart, redo | `ResumeAsync` | إعادة المحاولة | Erneut versuchen | |
 | remove | Take it off the list; what it saved stays, unless deleted too. | delete, clear | `RemoveAsync` | إزالة | Entfernen | |
-| delete | Throw away what was saved, its files. | remove, erase | `deleteData` | حذف | Löschen | Only for files and data. |
+| delete | Throw away what was saved, its files. | remove, erase | `deleteData` | حذف | Löschen | For files and data, and what's in the account at Real-Debrid (*Delete from Real-Debrid*). |
 
 ## Places
 
@@ -133,6 +133,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Real-Debrid | The service, and its plugin, that downloads files from file hosts through the user's account there. | debrid, RD | `real-debrid`, `Naqel.Plugin.RealDebrid` | Real-Debrid | Real-Debrid | A name: don't translate it. |
 | file host | A site that keeps files for others to download, such as 1fichier. | hoster, one-click host, provider | `Hosters` | موقع استضافة ملفات | Filehoster | German says *Filehoster*. |
 | remote traffic | What Real-Debrid calls downloads to a server or a VPN, which it counts apart. | server mode, proxy | `remote` | حركة البيانات عن بُعد | Remote-Traffic | As Real-Debrid calls it. |
+| Added, Not added | Whether an item in the Real-Debrid account has a transfer in Naqel, completed ones too, on its page. | in Naqel, imported, synced | `AccountPage` | مُضاف، غير مُضاف | Hinzugefügt, Nicht hinzugefügt | |
+| Torrents, Downloads | The two lists of the Real-Debrid account on its page, as Real-Debrid's site names them. | entries, files | `AccountPage` | ملفات التورنت، التنزيلات | Torrents, Downloads | *Downloads* only for that list; Naqel's own are transfers. |
 | Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New transfer*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
 | preset | How yt-dlp downloads and saves a video, chosen at once in *New transfer*: Naqel's own, *Music*, *Maximum compatibility* and *Archive*, or the user's. | profile, template, mode | `Preset` | إعداد مسبق (pl. إعدادات مسبقة) | Vorlage | |
 | extra options | yt-dlp's own options, typed as on its command line, for what has no field. Those that could do harm are *left out*. | flags, arguments, parameters | `ExtraOptions` | خيارات إضافية | Zusätzliche Optionen | |

@@ -20,6 +20,12 @@ public sealed record PluginPage(string Key, string Title, PageIcon Icon)
     /// it again every few seconds, with what's typed in it.
     /// </summary>
     public bool Live { get; init; }
+
+    /// <summary>
+    /// The service whose accounts it's about (<see cref="IAccountProvider.Service"/>), such as one's files there, or
+    /// <c>null</c>: the UIs list it only while the user is signed in to one.
+    /// </summary>
+    public string? Service { get; init; }
 }
 
 /// <summary>
@@ -75,10 +81,11 @@ public sealed record PageRequest
     public string? Action { get; init; }
 
     /// <summary>
-    /// For a button of a table's rows (<see cref="TableBlock.Actions"/>), the row's id (<see cref="TableRow.Id"/>), or
-    /// <c>null</c>.
+    /// For a button of a table's rows (<see cref="TableBlock.Actions"/>), the ids of those it was pressed for
+    /// (<see cref="TableRow.Id"/>): the row it's on, or each one selected (<see cref="TableBlock.Selectable"/>); empty
+    /// for any other button.
     /// </summary>
-    public string? Row { get; init; }
+    public IReadOnlyList<string> Rows { get; init; } = [];
 }
 
 /// <summary>
@@ -97,6 +104,12 @@ public sealed record PageResponse
     /// go, rather than adding them itself.
     /// </summary>
     public IReadOnlyList<Uri> Links { get; init; } = [];
+
+    /// <summary>
+    /// The resolver the <see cref="Links"/> are for (<see cref="TransferResolver.Name"/>), such as the plugin's own for what's
+    /// in the user's account, which each starts with in a UI, or <c>null</c> for the first that takes it, in the user's order.
+    /// </summary>
+    public string? Resolver { get; init; }
 
     /// <summary>What happened, in Naqel's language, such as <c>Saved</c>, or <c>null</c> for nothing to say.</summary>
     public string? Message { get; init; }

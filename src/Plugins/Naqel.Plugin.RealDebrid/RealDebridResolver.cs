@@ -10,7 +10,7 @@ namespace Naqel.Plugin.RealDebrid;
 /// Real-Debrid downloads first. It checks each host's link for its name and size, which costs nothing, and leaves fetching
 /// the file to its source.
 /// </summary>
-internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Torrents torrents, HttpTransport transport, IAccounts accounts, Func<string, string?> setting, Texts texts)
+internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Torrents torrents, HandedOut handedOut, HttpTransport transport, IAccounts accounts, Func<string, string?> setting, Texts texts)
     : ISourceResolver, ISiteHost
 {
     // How many links are checked at once: a folder's one after another would take a while
@@ -63,6 +63,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
             }
             yield break;
         }
+        var jobId = context.Get<JobContext>()?.JobId;
         var kind = hosters.KindOf(reference);
         var links = kind switch
         {
@@ -78,7 +79,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
                 throw new TransferException(texts.Of("empty"), TransferErrorKind.NotFound, side: TransferSide.Source);
             }
             var file = await CheckAsync(reference, cancellationToken).ConfigureAwait(false);
-            yield return new ResolvedSource(SourceOf(reference, file), "", InfoOf(file));
+            yield return new ResolvedSource(SourceOf(reference, file, jobId), "", InfoOf(file));
             yield break;
         }
 
@@ -92,7 +93,7 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
                 // One that couldn't be checked goes by its link, until it's fetched and says its name, or why it can't be
                 var known = SafeName(file?.Name);
                 var name = Unique(known ?? NameOf(link), taken);
-                yield return new ResolvedSource(SourceOf(link, file), RelativePath.Combine(folder, name), known == null ? null : InfoOf(file)! with { Name = name })
+                yield return new ResolvedSource(SourceOf(link, file, jobId), RelativePath.Combine(folder, name), known == null ? null : InfoOf(file)! with { Name = name })
                 {
                     NameIsPlaceholder = known == null,
                     Link = hosters.KindOf(link) == LinkKind.None ? null : link
@@ -108,7 +109,13 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
         if (context.Get<JobContext>()?.JobId is not { } jobId)
         {
             var found = await torrents.LookAsync(reference, reader, cancellationToken).ConfigureAwait(false);
-            return PlacesOf(found).Select(file => new ResolvedSource(new TorrentSource(found, file.File, () => torrents.NotYet(found)), file.Path, file.Info));
+            var places = PlacesOf(found);
+            // Of one the user has in the account, those selected there, which Real-Debrid has or gets; before that, all to choose from
+            var there = places.Where(file => file.File.IsSelected).ToList();
+            places = there.Count > 0 ? there : places;
+            // Once Real-Debrid has them, each can be a transfer of its own
+            var separate = Torrents.IsReady(found) && found.Links.Count == places.Count && found.Links.All(link => hosters.KindOf(link) == LinkKind.File);
+            return places.Select((file, i) => new ResolvedSource(new TorrentSource(found, file.File, () => torrents.NotYet(found)), file.Path, file.Info) { Link = separate ? found.Links[i] : null });
         }
 
         // The files chosen are those the job keeps when they come out of here
@@ -131,12 +138,12 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
         }
         // Many small files can come packed in fewer: each of those is where one of its files would be, under its own name
         return torrent.Links.Count > 0 && torrent.Links.Count < files.Count
-            ? torrent.Links.Select((link, i) => new ResolvedSource(new HosterSource(link, null, api, transport, () => Remote), files[i].Path) { NameIsPlaceholder = true })
+            ? torrent.Links.Select((link, i) => new ResolvedSource(SourceOf(link, null, jobId), files[i].Path) { NameIsPlaceholder = true })
             : throw new TransferException(texts.Of("torrentFailed"), TransferErrorKind.Protocol, side: TransferSide.Source);
     }
 
     private TorrentSource SourceOf(TorrentInfo torrent, TorrentFile file, Uri link, string jobId) =>
-        new(torrent, file, new HosterSource(link, null, api, transport, () => Remote), () => torrents.ForgetAsync(jobId, CancellationToken.None));
+        new(torrent, file, SourceOf(link, null, jobId), () => torrents.ForgetAsync(jobId, CancellationToken.None));
 
     // Each file of a torrent with where it goes: one alone by its name, and several in a folder of the torrent's name
     private static List<(TorrentFile File, string Path, SourceInfo Info)> PlacesOf(TorrentInfo torrent)
@@ -195,7 +202,8 @@ internal sealed class RealDebridResolver(RealDebridApi api, Hosters hosters, Tor
 
     private bool Remote => setting(RealDebridPlugin.RemoteSetting) == "true";
 
-    private HosterSource SourceOf(Uri link, CheckedFile? file) => new(link, file, api, transport, () => Remote);
+    private HosterSource SourceOf(Uri link, CheckedFile? file, string? jobId) =>
+        new(link, file, api, transport, () => Remote, jobId == null ? null : ready => handedOut.Add(jobId, ready));
 
     private static SourceInfo? InfoOf(CheckedFile? file) => file == null ? null : new SourceInfo { Name = file.Name, Length = file.Length };
 

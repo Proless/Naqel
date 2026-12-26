@@ -177,10 +177,15 @@ public sealed record TableBlock(string Key, string Title, IReadOnlyList<TableCol
     public string? Empty { get; init; }
 
     /// <summary>
-    /// Buttons on each row, such as a found video's <c>Download</c>, each pressed with the row's id as the request's
-    /// <see cref="PageRequest.Row"/>; only a page's, as an <see cref="ActionsBlock"/>'s are.
+    /// Buttons on each row, such as a found video's <c>Download</c>, each pressed with the row's id among the request's
+    /// <see cref="PageRequest.Rows"/>; only a page's, as an <see cref="ActionsBlock"/>'s are.
     /// </summary>
     public IReadOnlyList<ViewAction> Actions { get; init; } = [];
+
+    /// <summary>
+    /// Whether several rows can be selected, for one of the <see cref="Actions"/> to be pressed for all of them at once.
+    /// </summary>
+    public bool Selectable { get; init; }
 }
 
 /// <summary>A column of a <see cref="TableBlock"/>: what's in it, and of what kind, which says how a UI shows it.</summary>
@@ -251,6 +256,12 @@ public sealed record ViewAction(string Key, string Title)
     /// video's own: it neither asks the page again nor responds to the prompt.
     /// </summary>
     public Uri? Url { get; init; }
+
+    /// <summary>
+    /// What to know before a page's button does it, such as what's deleted, in English, or <c>null</c>: a UI then asks first,
+    /// naming the rows it's for. Worded as its title is, <c>pages.&lt;page&gt;.actions.&lt;key&gt;.confirm</c>.
+    /// </summary>
+    public string? Confirm { get; init; }
 }
 
 /// <summary>

@@ -2677,7 +2677,8 @@
           "Rate",
           "Ratio",
           "Duration",
-          "Percent"
+          "Percent",
+          "Time"
         ],
         "description": "What a fact's value is, so it reads as values of its kind do everywhere."
       },
@@ -3584,12 +3585,12 @@
             ],
             "description": "The key of the button pressed (string ViewAction.Key), or `null` to show the page as it is now."
           },
-          "row": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "For a button of a table's rows (IReadOnlyList&lt;ViewAction&gt; TableBlock.Actions), the row's id (string TableRow.Id), or\n`null`."
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For a button of a table's rows (IReadOnlyList&lt;ViewAction&gt; TableBlock.Actions), the ids of those it was pressed for\n(string TableRow.Id): the row it's on, or each one selected (bool TableBlock.Selectable); empty\nfor any other button."
           }
         },
         "description": "What a PluginPage is asked: to show itself, or to do what one of its view's buttons says."
@@ -3614,6 +3615,13 @@
               "type": "string"
             },
             "description": "Links for the user to add, such as a video found: a UI starts a new transfer with them, where the user chooses where they\ngo, rather than adding them itself."
+          },
+          "resolver": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The resolver the IReadOnlyList&lt;Uri&gt; PageResponse.Links are for (string TransferResolver.Name), such as the plugin's own for what's\nin the user's account, which each starts with in a UI, or `null` for the first that takes it, in the user's order."
           },
           "message": {
             "type": [
@@ -3858,7 +3866,7 @@
             "items": {
               "$ref": "#/components/schemas/PluginPage"
             },
-            "description": "A loaded plugin's pages of its own, such as a search, which the UIs list with their sections and\n`ShowPageAsync` shows."
+            "description": "A loaded plugin's pages of its own, such as a search, which the UIs list with their sections and\n`ShowPageAsync` shows; one about a service's accounts only while there's one of them."
           },
           "hasSettings": {
             "type": "boolean",
@@ -3949,6 +3957,13 @@
           "live": {
             "type": "boolean",
             "description": "Whether what it shows changes by itself, such as a feed's new items: while it's open and in sight, a UI asks for\nit again every few seconds, with what's typed in it."
+          },
+          "service": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The service whose accounts it's about (string IAccountProvider.Service), such as one's files there, or\n`null`: the UIs list it only while the user is signed in to one."
           }
         },
         "description": "A page of a plugin's own, which the UIs list with their sections, such as a search: it shows a\nPluginView of the plugin's, and its fields and buttons go back to the plugin, which responds with the\nview as it is then, or with links for the user to add. Its title and description are English: the plugin's catalogs\nword them as `pages.&lt;key&gt;.title` and `.description`, and its view's fields and buttons as\n`pages.&lt;key&gt;.fields.&lt;field&gt;.…` and `pages.&lt;key&gt;.actions.&lt;action&gt;.title`."
@@ -4801,6 +4816,13 @@
             ],
             "description": "A web page (http or https) the button opens in the browser instead, such as a service's sign-in page or a found\nvideo's own: it neither asks the page again nor responds to the prompt.",
             "format": "uri"
+          },
+          "confirm": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to know before a page's button does it, such as what's deleted, in English, or `null`: a UI then asks first,\nnaming the rows it's for. Worded as its title is, `pages.&lt;page&gt;.actions.&lt;key&gt;.confirm`."
           }
         },
         "description": "A button of a view, worded as its page's `pages.&lt;page&gt;.actions.&lt;key&gt;.title`, or its prompt's\n`&lt;key&gt;.actions.&lt;key&gt;.title`."
@@ -5086,7 +5108,11 @@
             "items": {
               "$ref": "#/components/schemas/ViewAction"
             },
-            "description": "Buttons on each row, such as a found video's `Download`, each pressed with the row's id as the request's\nstring? PageRequest.Row; only a page's, as an ActionsBlock's are."
+            "description": "Buttons on each row, such as a found video's `Download`, each pressed with the row's id among the request's\nIReadOnlyList&lt;string&gt; PageRequest.Rows; only a page's, as an ActionsBlock's are."
+          },
+          "selectable": {
+            "type": "boolean",
+            "description": "Whether several rows can be selected, for one of the IReadOnlyList&lt;ViewAction&gt; TableBlock.Actions to be pressed for all of them at once."
           }
         },
         "description": "Rows of the same facts, such as a torrent's peers, each a row with a cell for each column, which a UI shows as a\ntable where there's room, or else a row below another, each with its columns' titles. Worded as\n`tables.&lt;key&gt;.title` and `.empty`, a column's title as `tables.&lt;key&gt;.columns.&lt;column&gt;.title`\nand a text in it as `.values.&lt;text&gt;`, as a fact's is."

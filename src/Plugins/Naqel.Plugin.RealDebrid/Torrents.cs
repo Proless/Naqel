@@ -8,7 +8,8 @@ namespace Naqel.Plugin.RealDebrid;
 /// <summary>
 /// Torrents that Real-Debrid downloads, for magnet links and torrent files: each job's is in the account from its first run
 /// until the job completes or is removed, by an id kept in a file, so a job that goes on later finds it again. One that's only
-/// looked at is taken out of the account again at once. One the user has there already is never taken out.
+/// looked at is taken out of the account again at once. One the user has there already is never taken out, such as one added
+/// on Real-Debrid's site, which has a link of its own (<see cref="LinkOf"/>).
 /// </summary>
 internal sealed class Torrents : IJobObserver
 {
@@ -27,7 +28,12 @@ internal sealed class Torrents : IJobObserver
     private readonly Texts _texts;
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<string, JobTorrent> _ofJobs;
+    private readonly ConcurrentDictionary<string, bool> _lookedAt = new(StringComparer.Ordinal);
     private readonly Lock _writing = new();
+
+    // Of a link to a torrent in the account
+    private const string Scheme = "real-debrid";
+    private const string Host = "real-debrid.com";
 
     public Torrents(RealDebridApi api, string path, Texts texts, TimeProvider time)
     {
@@ -38,19 +44,46 @@ internal sealed class Torrents : IJobObserver
         _ofJobs = Load();
     }
 
-    /// <summary>Whether a link is a magnet link or leads to a torrent file, by its address alone.</summary>
+    /// <summary>Whether a link is a magnet link or leads to a torrent file or to one in the account, by its address alone.</summary>
     public static bool IsTorrent(Uri link) => link.IsAbsoluteUri &&
-        (IsMagnet(link) || link.Scheme is "http" or "https" or "file" or "location" && link.AbsolutePath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase));
+        (IsMagnet(link) || IdOf(link) != null || link.Scheme is "http" or "https" or "file" or "location" && link.AbsolutePath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The link to a torrent that's in the account, <c>real-debrid://real-debrid.com/torrents/&lt;id&gt;/&lt;name&gt;</c>, which only this plugin
+    /// takes: its files are those selected there. Its name is only for people to read.
+    /// </summary>
+    public static Uri LinkOf(string id, string name) =>
+        new($"{Scheme}://{Host}/torrents/{Uri.EscapeDataString(id)}{(name.Trim('.', ' ').Length > 0 ? "/" + Uri.EscapeDataString(name) : "")}");
+
+    /// <summary>The id of the torrent in the account that a link leads to (<see cref="LinkOf"/>), or <c>null</c> for any other link.</summary>
+    public static string? IdOf(Uri link) =>
+        link.IsAbsoluteUri && link.Scheme == Scheme && link.Host == Host && link.Segments is [_, "torrents/", var id, ..] && id.Trim('/') is { Length: > 0 } found ? Uri.UnescapeDataString(found) : null;
+
+    /// <summary>Whether a torrent in the account is there for a job, or only to be looked at, rather than for the user.</summary>
+    public (bool ForAJob, bool OnlyLookedAt) UseOf(TorrentId torrent) =>
+        (_ofJobs.Values.Any(job => job.Torrent == torrent), _lookedAt.ContainsKey(torrent.Id));
 
     /// <summary>What a torrent holds, for a link that's only looked at.</summary>
     public async Task<TorrentInfo> LookAsync(Uri link, ILinkReader? reader, CancellationToken cancellationToken)
     {
+        if (IdOf(link) is { } id)
+        {
+            var there = await InAccountAsync(() => _api.FindTorrentAsync(id, cancellationToken)).ConfigureAwait(false);
+            var found = await UntilAsync(there.Torrent, now => now.State != "magnet_conversion", LookPatience, cancellationToken).ConfigureAwait(false);
+            ThrowIfFailed(found);
+            return found.Files.Count > 0 ? found : throw NotYet(found);
+        }
         var added = await AddAsync(link, reader, cancellationToken).ConfigureAwait(false);
         var isOurs = true;
+        _lookedAt[added.Id] = true;
         try
         {
             var info = await UntilAsync(added, now => now.State != "magnet_conversion", LookPatience, cancellationToken).ConfigureAwait(false);
             isOurs = !IsUnderWay(info);
+            if (!isOurs)
+            {
+                _lookedAt.TryRemove(added.Id, out _);
+            }
             ThrowIfFailed(info);
             return info.Files.Count > 0 ? info : throw NotYet(info);
         }
@@ -65,6 +98,7 @@ internal sealed class Torrents : IJobObserver
             }
             catch (Exception ex) when (ex is TransferException or InvalidOperationException)
             {
+                _lookedAt.TryRemove(added.Id, out _);
                 Trace.TraceWarning($"A torrent that was only looked at stays in Real-Debrid's list: {ex.Message}");
             }
         }
@@ -82,6 +116,10 @@ internal sealed class Torrents : IJobObserver
     /// <exception cref="TransferException">What's in it isn't known yet, or it can't be downloaded</exception>
     public async Task<TorrentInfo> OfJobAsync(string jobId, Uri link, ILinkReader? reader, Func<TorrentInfo, IReadOnlyCollection<long>?> choose, CancellationToken cancellationToken)
     {
+        if (IdOf(link) is { } id)
+        {
+            return await OfAccountAsync(jobId, id, choose, cancellationToken).ConfigureAwait(false);
+        }
         var torrent = _ofJobs.GetValueOrDefault(jobId)?.Torrent;
         if (torrent == null || await FindAsync(jobId, torrent, cancellationToken).ConfigureAwait(false) is null)
         {
@@ -92,12 +130,7 @@ internal sealed class Torrents : IJobObserver
                 Keep(jobId, new JobTorrent(torrent, IsOurs: false));
             }
         }
-        var info = await UntilAsync(torrent, now => now.State != "magnet_conversion", JobPatience, cancellationToken).ConfigureAwait(false);
-        if (info.State == "waiting_files_selection")
-        {
-            await _api.SelectAsync(torrent, choose(info), cancellationToken).ConfigureAwait(false);
-            info = await UntilAsync(torrent, now => now.State != "waiting_files_selection" && !IsAtWork(now), JobPatience, cancellationToken).ConfigureAwait(false);
-        }
+        var info = await SelectedAsync(torrent, choose, cancellationToken).ConfigureAwait(false);
         if (IsFailed(info))
         {
             // Tried again, it's added anew
@@ -105,6 +138,48 @@ internal sealed class Torrents : IJobObserver
             ThrowIfFailed(info);
         }
         return info.Files.Count > 0 ? info : throw NotYet(info);
+    }
+
+    // One the user has in the account. Once Real-Debrid has all of it, what it holds is kept with the job: its files can be had
+    // by their links also after the user took it out of the account, as they may once it's in Naqel
+    private async Task<TorrentInfo> OfAccountAsync(string jobId, string id, Func<TorrentInfo, IReadOnlyCollection<long>?> choose, CancellationToken cancellationToken)
+    {
+        if (_ofJobs.GetValueOrDefault(jobId)?.Ready is { } ready)
+        {
+            return ready;
+        }
+        var (torrent, info) = await InAccountAsync(() => _api.FindTorrentAsync(id, cancellationToken)).ConfigureAwait(false);
+        if (!IsReady(info))
+        {
+            info = await SelectedAsync(torrent, choose, cancellationToken).ConfigureAwait(false);
+        }
+        ThrowIfFailed(info);
+        Keep(jobId, new JobTorrent(torrent, IsOurs: false, IsReady(info) ? info : null));
+        return info.Files.Count > 0 ? info : throw NotYet(info);
+    }
+
+    private async Task<T> InAccountAsync<T>(Func<Task<T>> ask)
+    {
+        try
+        {
+            return await ask().ConfigureAwait(false);
+        }
+        catch (RealDebridException ex) when (ex.Code == RealDebridException.NoSuchThing)
+        {
+            throw new TransferException(_texts.Of("torrentGone"), TransferErrorKind.NotFound, side: TransferSide.Source, innerException: ex);
+        }
+    }
+
+    // Once its files are known and those chosen are selected, and as far as Real-Debrid gets with them in a moment
+    private async Task<TorrentInfo> SelectedAsync(TorrentId torrent, Func<TorrentInfo, IReadOnlyCollection<long>?> choose, CancellationToken cancellationToken)
+    {
+        var info = await UntilAsync(torrent, now => now.State != "magnet_conversion", JobPatience, cancellationToken).ConfigureAwait(false);
+        if (info.State == "waiting_files_selection")
+        {
+            await _api.SelectAsync(torrent, choose(info), cancellationToken).ConfigureAwait(false);
+            info = await UntilAsync(torrent, now => now.State != "waiting_files_selection" && !IsAtWork(now), JobPatience, cancellationToken).ConfigureAwait(false);
+        }
+        return info;
     }
 
     /// <summary>Takes a job's torrent out of the account, if it has one there.</summary>
@@ -122,9 +197,24 @@ internal sealed class Torrents : IJobObserver
     }
 
     /// <inheritdoc />
-    public Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken) =>
+    public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
+    {
+        var job = jobEvent.Job;
         // Also once the user has another resolver take it
-        jobEvent.Kind is JobEventKind.Completed or JobEventKind.Removed || jobEvent.Job.Resolver != RealDebridApi.Service ? ForgetAsync(jobEvent.Job.Id, cancellationToken) : Task.CompletedTask;
+        if (jobEvent.Kind is JobEventKind.Completed or JobEventKind.Removed || job.Resolver != RealDebridApi.Service)
+        {
+            await ForgetAsync(job.Id, cancellationToken).ConfigureAwait(false);
+        }
+        else if (jobEvent.Kind == JobEventKind.Added && IdOf(job.Reference) is { } id)
+        {
+            // It may wait in the queue for long, and the user take the torrent out of the account meanwhile
+            var (torrent, info) = await _api.FindTorrentAsync(id, cancellationToken).ConfigureAwait(false);
+            if (IsReady(info) && !_ofJobs.ContainsKey(job.Id))
+            {
+                Keep(job.Id, new JobTorrent(torrent, IsOurs: false, info));
+            }
+        }
+    }
 
     /// <summary>Whether Real-Debrid has all it was told to download.</summary>
     public static bool IsReady(TorrentInfo info) => info.State == "downloaded";
@@ -240,6 +330,6 @@ internal sealed class Torrents : IJobObserver
         }
     }
 
-    // A job's torrent, and whether it's there for the job, so it goes with it
-    private sealed record JobTorrent(TorrentId Torrent, bool IsOurs);
+    // A job's torrent, whether it's there for the job, so it goes with it, and for the user's own what's in it, once Real-Debrid has it
+    private sealed record JobTorrent(TorrentId Torrent, bool IsOurs, TorrentInfo? Ready = null);
 }

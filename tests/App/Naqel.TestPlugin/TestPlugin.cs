@@ -12,7 +12,8 @@ namespace Naqel.TestPlugin;
 /// shouts. With the setting <c>fail</c> set to <c>true</c>, it fails while registering. Its greeting is in a group of
 /// its own, <c>words</c>, and it refuses one that shouts too; it can say it (the action <c>say</c>, which fails for
 /// <c>silence</c>), and a greeter can try its words (<c>try</c>). Its page, <c>echo</c>, says words back
-/// (<see cref="EchoPage"/>).
+/// (<see cref="EchoPage"/>), and another, <c>deliveries</c>, there only while the user is signed in to <c>cloud</c>, lists
+/// the jobs there are.
 /// </summary>
 public sealed class TestPlugin : INaqelPlugin
 {
@@ -65,12 +66,20 @@ public sealed class TestPlugin : INaqelPlugin
         registry.AddObserver(new Repeater(context.Jobs, Path.Combine(context.DataDirectory, "refused.txt")));
         registry.AddEngine(new IdleEngine(context.Manifest.Id, context.Settings));
         registry.AddPage(new PluginPage("echo", "Echo", PageIcon.Search) { Description = "Says words back" }, EchoPage.ShowAsync);
+        registry.AddPage(new PluginPage("deliveries", "Deliveries", PageIcon.List) { Service = "cloud" }, (_, _) => Task.FromResult(new PageResponse
+        {
+            View = new PluginView
+            {
+                Blocks = [new TableBlock("jobs", "Jobs", [new TableColumn("link", "Link", FactKind.Text)], [.. context.Jobs.All.Select(job => new TableRow(job.Id, [TableCell.TextOf(job.Reference.OriginalString)]))])]
+            }
+        }));
     }
 }
 
 /// <summary>
 /// A page that says words back: a field for them and buttons to say them, as a table of a row for each, or to fail; a
-/// row's <c>add</c> hands over a <c>greeting:</c> link of its word. It refuses to say nothing.
+/// row's <c>add</c>, which asks first, hands over a <c>greeting:</c> link of its word, or of each selected, for the courier.
+/// It refuses to say nothing.
 /// </summary>
 public static class EchoPage
 {
@@ -82,7 +91,7 @@ public static class EchoPage
             null => Task.FromResult(new PageResponse { View = ViewOf(text, said: false) }),
             "say" when text.Trim().Length == 0 => throw new ArgumentException("Say something"),
             "say" => Task.FromResult(new PageResponse { View = ViewOf(text, said: true) }),
-            "add" => Task.FromResult(new PageResponse { Links = [new Uri($"greeting:{request.Row}")], Message = $"Handed over {request.Row}" }),
+            "add" => Task.FromResult(new PageResponse { Links = [.. request.Rows.Select(word => new Uri($"greeting:{word}"))], Resolver = "courier", Message = $"Handed over {string.Join(" and ", request.Rows)}" }),
             "fail" => throw new InvalidOperationException("It failed on purpose"),
             _ => throw new ArgumentException($"No button {request.Action}")
         };
@@ -100,7 +109,8 @@ public static class EchoPage
             blocks.Add(new TableBlock("said", "Said", [new TableColumn("word", "Word", FactKind.Text), new TableColumn("length", "Length", FactKind.Count)],
                 [.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => new TableRow(word, [TableCell.TextOf(word), TableCell.NumberOf(word.Length)]))])
             {
-                Actions = [new ViewAction("add", "Add")]
+                Actions = [new ViewAction("add", "Add") { Confirm = "It's said out loud." }],
+                Selectable = true
             });
         }
         return new PluginView { Blocks = blocks };

@@ -3,7 +3,8 @@ using Naqel.Storage;
 namespace Naqel.Plugins;
 
 /// <summary>
-/// The jobs, for a plugin that adds some itself, such as a feed's new episodes, or links another program hands over.
+/// The jobs, for a plugin that adds some itself, such as a feed's new episodes, or links another program hands over, or that
+/// says of something it lists whether there's a job for it already.
 /// </summary>
 /// <remarks>
 /// A job a plugin adds runs as one the user adds does, and says which plugin added it. A plugin adds only what the user
@@ -12,6 +13,12 @@ namespace Naqel.Plugins;
 /// </remarks>
 public interface IJobs
 {
+    /// <summary>
+    /// Every job there is, whoever added it, in the order they were added, as they are now; none while Naqel is still
+    /// starting. An <see cref="IJobObserver"/> is told what happens to them.
+    /// </summary>
+    IReadOnlyList<JobInfo> All { get; }
+
     /// <summary>
     /// Adds a job, which waits in the queue until it may start.
     /// </summary>

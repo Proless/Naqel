@@ -272,7 +272,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _manager.Faulted += exception => System.Diagnostics.Trace.TraceWarning($"Naqel couldn't take in what an engine or a prompt said, or an engine that files moved: {exception.Message}");
         // Before the jobs that go on start, as a plugin may need an account for them, such as to take their links at all
         _host.Bind(_manager.Accounts);
-        _host.Bind(_jobs.AddForPluginAsync);
+        _host.Bind(() => _manager.Jobs, _jobs.AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
         StoredFiles.Sweep();
         _runtime = new PluginRuntime(_host, _manager, engine);

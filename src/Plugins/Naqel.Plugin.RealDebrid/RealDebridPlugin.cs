@@ -6,7 +6,8 @@ namespace Naqel.Plugin.RealDebrid;
 /// <summary>
 /// Real-Debrid for the Naqel app, as a resolver: once the user signed in to it, links to the file hosts it supports, to
 /// their folders and to link containers are downloaded through the account, at Real-Debrid's speed and without the hosts'
-/// own waits, and torrents where the user has it take them, which it downloads itself first.
+/// own waits, and torrents where the user has it take them, which it downloads itself first. Its page lists what's in the
+/// account, to add to Naqel or to delete there.
 /// </summary>
 public sealed class RealDebridPlugin : INaqelPlugin
 {
@@ -38,23 +39,23 @@ public sealed class RealDebridPlugin : INaqelPlugin
         [
             new SettingDefinition(AtOnceSetting, "Simultaneous transfers", SettingKind.Number)
             {
-                Description = "How many run at once through Real-Debrid. Empty: as Naqel's settings say."
+                Description = "Maximum number of simultaneous transfers through Real-Debrid. Leave empty to use Naqel's general setting."
             },
             new SettingDefinition(RemoteSetting, "Remote traffic", SettingKind.Boolean)
             {
-                Description = "For Naqel on a server or behind a VPN, whose addresses Real-Debrid refuses otherwise. It counts against your account's remote traffic.",
+                Description = "Required when Naqel runs on a server or behind a VPN, as Real-Debrid blocks their IP addresses. Counts toward your account's remote traffic.",
                 Default = "false"
             },
             new SettingDefinition(ExcludedSetting, "Excluded domains", SettingKind.Text)
             {
-                Description = "Links to these domains and their subdomains go through Real-Debrid only where you choose it, one per line.",
+                Description = "Links to these domains and their subdomains use Real-Debrid only when it's selected as the resolver. One domain per line.",
                 Multiline = true
             }
         ], values =>
         {
             if (AtOnceOf(values.GetValueOrDefault(AtOnceSetting)) is < 1)
             {
-                throw new ArgumentException(context.Localizer.Format("atLeastOne", "At least one transfer must be allowed to run"));
+                throw new ArgumentException(context.Localizer.Format("atLeastOne", Texts.English["atLeastOne"]));
             }
         });
 
@@ -63,10 +64,13 @@ public sealed class RealDebridPlugin : INaqelPlugin
         var api = new RealDebridApi(client, context.Accounts, texts, time);
         registry.AddAccountProvider(new RealDebridAccounts(client, hosters, texts, time));
         var torrents = new Torrents(api, Path.Combine(context.DataDirectory, "torrents.json"), texts, time);
-        var resolver = new RealDebridResolver(api, hosters, torrents, transport, context.Accounts, context.Settings.GetValue, texts);
+        var handedOut = new HandedOut(Path.Combine(context.DataDirectory, "handed-out.txt"), () => context.Jobs.All);
+        var resolver = new RealDebridResolver(api, hosters, torrents, handedOut, transport, context.Accounts, context.Settings.GetValue, texts);
         registry.AddResolver(new TransferResolver(RealDebridApi.Service, "Real-Debrid") { Sources = resolver, HandlesAutomatically = resolver.HandlesAutomatically });
         registry.AddObserver(torrents);
-        registry.AddAction(new PluginAction("check", "Check the account") { Description = "Asks Real-Debrid whether it takes the account, and until when it's premium." },
+        registry.AddObserver(handedOut);
+        registry.AddPage(AccountPage.Page, new AccountPage(api, torrents, handedOut, context.Accounts, context.Jobs, texts, time).ShowAsync);
+        registry.AddAction(new PluginAction("check", "Check account") { Description = "Checks whether the account is valid and when Premium expires." },
             (_, cancellationToken) => api.DescribeAccountAsync(cancellationToken));
     }
 

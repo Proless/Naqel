@@ -71,28 +71,33 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     if (resolver.value && known.value && !resolverNames.value.includes(resolver.value)) resolver.value = undefined
   })
   // Each link's resolver looks at it, and asks for its transfer with a form of its own, such as a video's qualities
-  const { stateOf, look, offerOf, ask, transfersOf, unchosen } = useLinkInspections(links, resolver, takersOf)
+  const { stateOf, look, offerOf, ask, transfersOf, unchosen } = useLinkInspections(links, resolver, takersOf, (link) => items.value.find((item) => item.reference === link)?.resolver)
+
+  // One chosen for all is for those handed over for another, too
+  watch(resolver, () => (items.value = items.value.map((item) => ({ ...item, resolver: undefined }))), { flush: 'sync' })
 
   // What was wrong goes once something it was about changes, at once, so what's found wrong in the same step stays
   watch([text, items, to, uploadTo, resolver], () => (problem.value = null), { flush: 'sync' })
 
   /** Takes in links pasted, dropped or handed over, or for none what's typed; what isn't a link stays to be typed, saying so. */
-  function take(some?: string): boolean {
+  function take(some?: string, by?: string): boolean {
     const { links: found, invalid } = parseLinks(some ?? text.value)
-    items.value = withItems(items.value, found.map((reference) => ({ reference })))
+    // One that's there already goes to the resolver it's handed over for now
+    if (by) found.filter((link) => stateOf(link) && stateOf(link)!.asked !== by).forEach((link) => ask(link, by))
+    items.value = withItems(items.value, found.map((reference) => ({ reference, resolver: by })))
     text.value = [some === undefined ? '' : text.value.trim(), ...invalid].filter(Boolean).join(' ')
     if (invalid.length > 0) problem.value = t('transfers.adding.notALink', { text: invalid[0]! })
     return invalid.length === 0
   }
 
-  /** Opens New with what's typed, or has links join what's in it already. */
-  function start(some = ''): void {
+  /** Opens New with what's typed, or has links join what's in it already, for a resolver where whoever hands them over says. */
+  function start(some = '', by?: string): void {
     if (!open.value) {
       open.value = true
       void locations.load().catch(() => undefined)
       if (text.value.trim()) take()
     }
-    if (some.trim()) take(some)
+    if (some.trim()) take(some, by)
     started.value++
   }
 

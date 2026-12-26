@@ -11,7 +11,7 @@ import type { PluginSource } from '../lib/server-settings'
 
 /**
  * The server's plugins: those installed, listed when they're first needed, as the side bar lists their pages, and again
- * when the events say they changed,
+ * when the events say they changed, or the accounts some of their pages are about,
  * the updates the catalog has for them, and what the catalog found. Installing, updating, removing and turning plugins off and on take effect at once.
  */
 export const usePlugins = defineStore('plugins', () => {
@@ -79,9 +79,10 @@ export const usePlugins = defineStore('plugins', () => {
       return updates.value.find((update) => update.id.toLowerCase() === pluginId.toLowerCase())
     },
     take(event: NaqelEvent | null): void {
-      if (loaded.value && (event === null || event.type === 'plugins')) {
+      // A page about a service's accounts is there only while there's one
+      if (loaded.value && (event === null || event.type === 'plugins' || event.type === 'accounts')) {
         void load().catch(() => undefined)
-        if (updatesWanted) void checkUpdates()
+        if (updatesWanted && event?.type !== 'accounts') void checkUpdates()
       }
     },
     async search(query: string): Promise<void> {

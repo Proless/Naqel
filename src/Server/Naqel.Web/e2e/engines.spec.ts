@@ -522,7 +522,7 @@ test('a link alone can go to another resolver than the others, and a torrent to 
     if (!asked.reference.startsWith('magnet:')) return route.fulfill({ json: { resolver: 'naqel', view: null } })
     if (asked.resolver !== 'real-debrid') return route.fulfill({ json: { resolver: 'bittorrent', view: null } })
     return asked.reference.includes('signed-out')
-      ? route.fulfill({ status: 422, json: { code: 'SignInNeeded', detail: 'Sign in to Real-Debrid in Accounts first', service: 'real-debrid' } })
+      ? route.fulfill({ status: 422, json: { code: 'SignInNeeded', detail: 'Not signed in to Real-Debrid. Sign in under Accounts', service: 'real-debrid' } })
       : route.fulfill({ json: { resolver: 'real-debrid', view: inspectAlbum() } })
   })
   const album = 'magnet:?xt=urn:btih:def&dn=album'
@@ -554,7 +554,7 @@ test('a link alone can go to another resolver than the others, and a torrent to 
   // Where it needs an account it says so, and stays the one chosen until another is
   await card(other).getByRole('combobox', { name: 'Resolver' }).click()
   await page.getByRole('option', { name: 'Real-Debrid' }).click()
-  await expect(card(other).getByRole('alert')).toHaveText('Sign in to Real-Debrid in Accounts first')
+  await expect(card(other).getByRole('alert')).toHaveText('Not signed in to Real-Debrid. Sign in under Accounts')
   await expect(card(other).getByRole('button', { name: 'Sign in' })).toBeVisible()
   await expect(card(other).getByRole('combobox', { name: 'Resolver' })).toContainText('Real-Debrid')
   await card(other).getByRole('combobox', { name: 'Resolver' }).click()
@@ -568,7 +568,7 @@ test('a link alone can go to another resolver than the others, and a torrent to 
 })
 
 test('a transfer says which resolver it has, and one that failed starts over with another once it is chosen', async ({ page }) => {
-  const error = { kind: 'NotFound', message: "Real-Debrid doesn't offer this file", isTransient: false, retryDelay: null, key: null, arguments: {} }
+  const error = { kind: 'NotFound', message: "The file isn't available through Real-Debrid", isTransient: false, retryDelay: null, key: null, arguments: {} }
   const refused = job('r1', 'Failed', 'magnet:?xt=urn:btih:abc&dn=film', 'film.mkv', 0, null, 0, { resolver: 'real-debrid', error })
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: [refused] }))
   const chosen: unknown[] = []

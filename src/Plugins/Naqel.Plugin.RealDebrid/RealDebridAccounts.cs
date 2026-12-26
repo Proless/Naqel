@@ -160,16 +160,16 @@ internal sealed class RealDebridAccounts(HttpClient client, Hosters hosters, Tex
         var code = new Dictionary<string, string> { ["code"] = userCode };
         List<ViewBlock> blocks =
         [
-            new TextBlock($"Open Real-Debrid's page, sign in there if it asks, and allow the code {userCode}. This closes by itself then.") { Key = "prompts.signIn.text", Arguments = code },
+            new TextBlock($"Open the Real-Debrid page and authorize the code {userCode}. Sign in if prompted. This dialog closes automatically.") { Key = "prompts.signIn.text", Arguments = code },
             new ActionsBlock(
             [
-                new ViewAction("page", "Open the page") { Url = page, Kind = ActionKind.Primary },
+                new ViewAction("page", "Open page") { Url = page, Kind = ActionKind.Primary },
                 new ViewAction("check", "Continue")
             ])
         ];
         if (notYet)
         {
-            blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Not allowed yet") { Text = "Real-Debrid hasn't confirmed the code yet.", Key = "prompts.signIn.notYet" });
+            blocks.Insert(0, new NoticeBlock(NoticeTone.Warning, "Authorization pending") { Text = "Real-Debrid hasn't confirmed the code yet.", Key = "prompts.signIn.notYet" });
         }
         return new PromptRequest("prompts.signIn", "Sign in to Real-Debrid", new PluginView { Blocks = blocks });
     }

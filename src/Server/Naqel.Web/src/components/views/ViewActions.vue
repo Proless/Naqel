@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { actionLink, actionLooks, actionTitle, type ViewAction } from '../../lib/views'
+import { actionLink, actionLooks, actionTitle, isPressed, type Pressed, type ViewAction } from '../../lib/views'
 
 // A view's buttons, a page's or a prompt's, in the plugin's words (under `prefix`), each looking as its kind says: one
 // pressed is busy until the plugin answers, and the others wait for it. One with a web page opens it in a new tab
 // instead, and is never pressed; one with another kind of address isn't shown.
-const props = defineProps<{ actions: readonly ViewAction[]; pluginId: string | null; prefix: string; pressing?: { action: string; row: string | null } | null }>()
+const props = defineProps<{ actions: readonly ViewAction[]; pluginId: string | null; prefix: string; pressing?: Pressed | null }>()
 const emit = defineEmits<{ press: [action: ViewAction] }>()
+// Its own, not a row's
+const none = new Set<string>()
 const shown = (action: ViewAction) => !action.url || actionLink(action) !== null
 </script>
 
@@ -27,7 +29,7 @@ const shown = (action: ViewAction) => !action.url || actionLink(action) !== null
         v-else-if="shown(action)"
         type="button"
         :kind="actionLooks[action.kind]"
-        :loading="pressing?.action === action.key && pressing.row === null"
+        :loading="isPressed(pressing, action.key, none)"
         :disabled="pressing != null"
         :data-action="action.key"
         @click="emit('press', action)"

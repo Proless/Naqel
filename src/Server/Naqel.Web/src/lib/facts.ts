@@ -1,6 +1,6 @@
 import type { components } from '../api/schema'
 import { currentLocale, joinParts, t } from '../i18n'
-import { bytes, count, duration } from './format'
+import { absoluteTime, bytes, count, duration } from './format'
 import { translatePlugin } from '../i18n/plugins'
 
 export type EngineFact = components['schemas']['EngineFact']
@@ -17,7 +17,7 @@ export function factTitle(fact: EngineFact, pluginId: string | null | undefined)
 
 /**
  * A fact's value as everything of its kind reads: sizes and speeds in decimal units, ratios to two places, how long in hours, minutes and seconds, a
- * share as a percentage, a text translated by its plugin where it has a translation.
+ * share as a percentage, a moment in the user's own time, a text translated by its plugin where it has a translation.
  */
 export function factValue(fact: EngineFact, pluginId?: string | null): string {
   return valueOf(fact.kind, fact.number, fact.text, pluginId, `facts.${fact.key}.values`)
@@ -41,6 +41,8 @@ export function valueOf(kind: FactKind, number: number | null | undefined, text:
       return ratio().format(value)
     case 'Duration':
       return duration(value)
+    case 'Time':
+      return absoluteTime(new Date(value * 1000))
     case 'Percent':
       return percent().format(Math.floor(value * 1000 + 1e-9) / 1000)
     default:

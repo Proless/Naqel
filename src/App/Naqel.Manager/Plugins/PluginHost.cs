@@ -29,6 +29,7 @@ public sealed class PluginHost
     private readonly List<(PluginManifest Manifest, Action<IPluginRegistry> Register)> _builtIn = [];
     private readonly AccountsProxy _accounts = new();
     private volatile Func<string, NewJob, CancellationToken, Task<JobInfo>>? _addJob;
+    private volatile Func<IReadOnlyList<JobInfo>>? _allJobs;
     private readonly Dictionary<string, PluginSettings> _settings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PluginEntries> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _lock = new();
@@ -87,10 +88,15 @@ public sealed class PluginHost
     public void Bind(IAccounts accounts) => _accounts.Bind(accounts ?? throw new ArgumentNullException(nameof(accounts)));
 
     /// <summary>
-    /// Lets the plugins add jobs (<see cref="IPluginContext.Jobs"/>) through <paramref name="add"/>, which gets the
-    /// plugin's id and the job. Until then, a plugin that adds one is refused.
+    /// Gives the plugins the jobs (<see cref="IPluginContext.Jobs"/>), once there's a manager of them: those there are from
+    /// <paramref name="all"/>, and theirs added through <paramref name="add"/>, which gets the plugin's id and the job. Until
+    /// then, there are none, and a plugin that adds one is refused.
     /// </summary>
-    public void Bind(Func<string, NewJob, CancellationToken, Task<JobInfo>> add) => _addJob = add ?? throw new ArgumentNullException(nameof(add));
+    public void Bind(Func<IReadOnlyList<JobInfo>> all, Func<string, NewJob, CancellationToken, Task<JobInfo>> add)
+    {
+        _allJobs = all ?? throw new ArgumentNullException(nameof(all));
+        _addJob = add ?? throw new ArgumentNullException(nameof(add));
+    }
 
     /// <summary>
     /// Loads the installed plugins and what the host built in, once, as Naqel starts.
@@ -482,6 +488,8 @@ public sealed class PluginHost
     // The accounts exist once the manager does, which needs the plugins first
     private sealed class Jobs(PluginHost host, string pluginId) : IJobs
     {
+        public IReadOnlyList<JobInfo> All => host._allJobs?.Invoke() ?? [];
+
         public Task<JobInfo> AddAsync(NewJob job, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(job);

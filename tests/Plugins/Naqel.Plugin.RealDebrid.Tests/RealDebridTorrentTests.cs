@@ -45,7 +45,7 @@ public sealed class RealDebridTorrentTests
         run.Service.Swarm[Magnet] = Album() with { Conversion = 1_000 };
         var looking = run.InspectAsync(Magnet);
         await run.AdvanceUntilAsync(() => looking.IsCompleted, "given up");
-        Assert.Equal("Real-Debrid is still finding out what the torrent holds", (await Assert.ThrowsAsync<TransferException>(() => looking)).Message);
+        Assert.Equal("Real-Debrid is retrieving the torrent's metadata", (await Assert.ThrowsAsync<TransferException>(() => looking)).Message);
         Assert.Empty(run.Service.Torrents);
     }
 
@@ -81,7 +81,7 @@ public sealed class RealDebridTorrentTests
 
         await run.AdvanceUntilAsync(() => run.Manager.Find(job.Id) is { State: JobState.Queued, WaitsUntil: not null }, "waiting");
         var waiting = run.Manager.Find(job.Id)!;
-        Assert.Equal("Real-Debrid is downloading the torrent: 45%", waiting.Error!.Message);
+        Assert.Equal("Downloading on Real-Debrid: 45%", waiting.Error!.Message);
         // What's in it shows already
         Assert.Equal((3, 5_100L), (waiting.Progress.Files.Count, waiting.Progress.Total));
 
@@ -109,13 +109,13 @@ public sealed class RealDebridTorrentTests
 
         await File.WriteAllTextAsync(file, "<html>Sign in first</html>", Token);
         var refused = await Assert.ThrowsAsync<TransferException>(() => run.InspectAsync(file, "real-debrid"));
-        Assert.Equal((TransferErrorKind.Unsupported, "Real-Debrid can't read this torrent"), (refused.Kind, refused.Message));
+        Assert.Equal((TransferErrorKind.Unsupported, "Invalid or unsupported torrent"), (refused.Kind, refused.Message));
         Assert.Equal(2, run.Service.CountOf("torrents/addTorrent"));
     }
 
     [Theory]
-    [InlineData("dead", "This torrent has no seeds, so Real-Debrid can't download it")]
-    [InlineData("virus", "Real-Debrid found a virus in the torrent")]
+    [InlineData("dead", "Real-Debrid can't download the torrent: no seeds")]
+    [InlineData("virus", "Real-Debrid detected a virus in the torrent")]
     [InlineData("error", "Real-Debrid couldn't download the torrent")]
     public async Task One_it_cant_download_fails_saying_why_and_is_added_anew_when_its_retried(string state, string why)
     {
@@ -196,7 +196,7 @@ public sealed class RealDebridTorrentTests
 
         var refused = await Assert.ThrowsAsync<TransferException>(() => run.InspectAsync(Magnet, "real-debrid"));
 
-        Assert.Equal((TransferErrorKind.Unauthorized, "Sign in to Real-Debrid in Accounts first"), (refused.Kind, refused.Message));
+        Assert.Equal((TransferErrorKind.Unauthorized, "Not signed in to Real-Debrid. Sign in under Accounts"), (refused.Kind, refused.Message));
         Assert.False(run.Resolver.Sources!.CanResolve(new Uri("https://hoster.test/abc")));
         Assert.Empty(run.Service.Asked);
     }

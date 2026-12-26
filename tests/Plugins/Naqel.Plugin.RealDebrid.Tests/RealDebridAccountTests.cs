@@ -57,7 +57,7 @@ public sealed class RealDebridAccountTests
 
         run.Manager.Prompts.Respond(second.Id, PromptResponse.Declined);
         var canceled = await Assert.ThrowsAsync<TransferException>(() => signingIn);
-        Assert.Equal((TransferErrorKind.Unauthorized, "Signing in to Real-Debrid was canceled"), (canceled.Kind, canceled.Message));
+        Assert.Equal((TransferErrorKind.Unauthorized, "Sign-in to Real-Debrid was canceled"), (canceled.Kind, canceled.Message));
         Assert.Empty(run.Manager.Accounts.All);
     }
 
@@ -119,11 +119,11 @@ public sealed class RealDebridAccountTests
     {
         await using var run = await StartAsync("alice");
         var day = new DateTime(2027, 3, 4).ToString("D", System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
-        Assert.Equal($"alice is premium until {day}", await run.CheckAccountAsync());
+        Assert.Equal($"alice: Premium until {day}", await run.CheckAccountAsync());
 
         await run.Manager.Accounts.SignOutAsync("real-debrid", "5", Token);
         Assert.Equal(TransferErrorKind.Unauthorized, (await Assert.ThrowsAsync<TransferException>(run.CheckAccountAsync)).Kind);
         await run.SignInAsync("free");
-        Assert.Equal("free isn't premium, so Real-Debrid downloads only little for it", await run.CheckAccountAsync());
+        Assert.Equal("free: Free account with limited downloads", await run.CheckAccountAsync());
     }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pluginMessages } from '../i18n/plugins'
 import { factsLine, factTitle, factValue, type EngineFact } from './facts'
+import { absoluteTime } from './format'
 
 // Numbers as the machine's language writes them, as the UI's are
 const decimal = (value: number) => new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value)
@@ -25,6 +26,7 @@ describe("an engine's facts", () => {
     // Nearly all isn't all
     expect(factValue(fact('Percent', 0.9999))).toBe(share(0.999))
     expect(factValue(fact('Percent', 1))).toBe(share(1))
+    expect(factValue(fact('Time', 1_798_106_400))).toBe(absoluteTime(new Date('2026-12-24T10:00:00Z')))
   })
 
   it('show the first few in a row, in the order the engine gives them', () => {

@@ -8,6 +8,8 @@ import type { Added, NewTransfer } from './jobs'
 export interface NewItem {
   /** The link, or what a file is read by: location://… or file:… */
   reference: string
+  /** The resolver whoever handed the link over wants it to go to, such as a plugin's own for what's in the user's account. */
+  resolver?: string
   /** The file or folder, for one that was picked. */
   file?: PickedItem
   /** Why it couldn't be added, once that was tried. */

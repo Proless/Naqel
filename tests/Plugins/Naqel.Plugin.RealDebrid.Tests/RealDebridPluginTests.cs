@@ -16,9 +16,9 @@ public sealed class RealDebridPluginTests : IDisposable
     private static readonly (string Key, string English)[] Prompt =
     [
         ("prompts.signIn.title", "Sign in to Real-Debrid"),
-        ("prompts.signIn.text", "Open Real-Debrid's page, sign in there if it asks, and allow the code {code}. This closes by itself then."),
-        ("prompts.signIn.notYet.title", "Not allowed yet"), ("prompts.signIn.notYet.text", "Real-Debrid hasn't confirmed the code yet."),
-        ("prompts.signIn.actions.page.title", "Open the page"), ("prompts.signIn.actions.check.title", "Continue")
+        ("prompts.signIn.text", "Open the Real-Debrid page and authorize the code {code}. Sign in if prompted. This dialog closes automatically."),
+        ("prompts.signIn.notYet.title", "Authorization pending"), ("prompts.signIn.notYet.text", "Real-Debrid hasn't confirmed the code yet."),
+        ("prompts.signIn.actions.page.title", "Open page"), ("prompts.signIn.actions.check.title", "Continue")
     ];
 
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "NaqelRealDebridPluginTests", Guid.NewGuid().ToString("N"));
@@ -60,7 +60,9 @@ public sealed class RealDebridPluginTests : IDisposable
         Assert.Equal(("real-debrid", "Real-Debrid"), (resolver.Name, resolver.Title));
         Assert.True(resolver.Sources!.CanResolve(new Uri("magnet:?xt=urn:btih:abc")));
         Assert.False(resolver.HandlesAutomatically!(new Uri("magnet:?xt=urn:btih:abc")));
-        PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Texts.English.Select(text => (text.Key, text.Value))], Prompt);
+        var page = Assert.Single(plugin.Pages);
+        Assert.Equal(("account", "Real-Debrid", "real-debrid", true), (page.Key, page.Title, page.Service, page.Live));
+        PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Texts.English.Select(text => (text.Key, text.Value))], [.. Prompt, .. AccountPage.Words.Select(text => (text.Key, text.Value))]);
         Assert.False(File.Exists(Path.Combine(Output, "Naqel.Abstractions.dll")));
     }
 

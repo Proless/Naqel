@@ -10,29 +10,120 @@
   "settings": {
     "atOnce": {
       "title": "Gleichzeitige Übertragungen",
-      "description": "Wie viele gleichzeitig über Real-Debrid laufen. Leer: wie in den Einstellungen von Naqel."
+      "description": "Höchstzahl gleichzeitiger Übertragungen über Real-Debrid. Lassen Sie das Feld leer, um die allgemeine Einstellung von Naqel zu verwenden."
     },
     "remote": {
       "title": "Remote-Traffic",
-      "description": "Für Naqel auf einem Server oder hinter einem VPN, deren Adressen Real-Debrid sonst ablehnt. Er zählt zum Remote-Traffic Ihres Kontos."
+      "description": "Erforderlich, wenn Naqel auf einem Server oder hinter einem VPN läuft, da Real-Debrid deren IP-Adressen blockiert. Wird auf den Remote-Traffic Ihres Kontos angerechnet."
     },
     "excluded": {
       "title": "Ausgenommene Domains",
-      "description": "Links zu diesen Domains und ihren Subdomains laufen nur dort über Real-Debrid, wo Sie es auswählen, eine pro Zeile."
+      "description": "Links zu diesen Domains und ihren Subdomains verwenden Real-Debrid nur, wenn es als Resolver ausgewählt ist. Eine Domain pro Zeile."
     }
   },
   "actions": {
     "check": {
       "title": "Konto prüfen",
-      "description": "Fragt Real-Debrid, ob es das Konto annimmt und bis wann es Premium ist."
+      "description": "Prüft, ob das Konto gültig ist und wann Premium abläuft."
     }
+  },
+  "pages": {
+    "account": {
+      "title": "Real-Debrid",
+      "description": "Torrents und Downloads in Ihrem Real-Debrid-Konto verwalten.",
+      "fields": {
+        "filter": {
+          "title": "Filter",
+          "choices": {
+            "notAdded": "Nicht hinzugefügt",
+            "all": "Alle"
+          }
+        },
+        "name": { "title": "Nach Name filtern" }
+      },
+      "actions": {
+        "add": { "title": "Zu Naqel hinzufügen" },
+        "delete": {
+          "title": "Aus Real-Debrid löschen",
+          "confirm": "Die ausgewählten Elemente werden endgültig aus Ihrem Real-Debrid-Konto gelöscht. Heruntergeladene Dateien bleiben erhalten. Übertragungen, die noch auf Real-Debrid warten, können fehlschlagen."
+        }
+      }
+    }
+  },
+  "groups": {
+    "torrents": { "title": "Torrents" },
+    "downloads": { "title": "Downloads" }
+  },
+  "tables": {
+    "torrents": {
+      "title": "Torrents",
+      "columns": {
+        "name": { "title": "Name" },
+        "size": { "title": "Größe" },
+        "added": { "title": "Datum" },
+        "state": {
+          "title": "Status",
+          "values": {
+            "Added": "Hinzugefügt",
+            "Ready": "Bereit",
+            "Downloading": "Wird heruntergeladen",
+            "Queued": "In der Warteschlange",
+            "Processing": "Wird verarbeitet",
+            "Retrieving metadata": "Metadaten werden abgerufen",
+            "Awaiting file selection": "Wartet auf Dateiauswahl",
+            "Failed": "Fehlgeschlagen"
+          }
+        },
+        "progress": { "title": "Fortschritt" },
+        "account": { "title": "Konto" }
+      }
+    },
+    "downloads": {
+      "title": "Downloads",
+      "columns": {
+        "name": { "title": "Name" },
+        "size": { "title": "Größe" },
+        "added": { "title": "Datum" },
+        "state": {
+          "title": "Status",
+          "values": {
+            "Added": "Hinzugefügt",
+            "Ready": "Bereit"
+          }
+        },
+        "account": { "title": "Konto" }
+      }
+    }
+  },
+  "facts": {
+    "account": { "title": "Konto" },
+    "premium": { "title": "Premium bis" },
+    "type": {
+      "title": "Kontotyp",
+      "values": { "Free": "Kostenlos" }
+    },
+    "active": { "title": "Aktive Torrents" }
+  },
+  "texts": {
+    "torrents": {
+      "none": "Keine Torrents",
+      "noMatch": "Keine passenden Torrents"
+    },
+    "downloads": {
+      "none": "Keine Downloads",
+      "noMatch": "Keine passenden Downloads"
+    },
+    "newest": "Die neuesten {shown} von {count} werden angezeigt. Filtern Sie nach Name, um ältere Elemente zu finden."
+  },
+  "notices": {
+    "unread": { "title": "Konto {name} konnte nicht geladen werden" }
   },
   "prompts": {
     "signIn": {
       "title": "Bei Real-Debrid anmelden",
-      "text": "Öffnen Sie die Seite von Real-Debrid, melden Sie sich dort an, falls nötig, und erlauben Sie den Code {code}. Diese Frage schließt sich dann von selbst.",
+      "text": "Öffnen Sie die Seite von Real-Debrid und autorisieren Sie den Code {code}. Melden Sie sich bei Bedarf an. Dieses Dialogfeld wird automatisch geschlossen.",
       "notYet": {
-        "title": "Noch nicht erlaubt",
+        "title": "Autorisierung ausstehend",
         "text": "Real-Debrid hat den Code noch nicht bestätigt."
       },
       "actions": {
@@ -42,37 +133,42 @@
     }
   },
   "messages": {
-    "atLeastOne": "Mindestens eine Übertragung muss laufen dürfen",
-    "notSignedIn": "Melden Sie sich zuerst unter Konten bei Real-Debrid an",
-    "signInAgain": "Real-Debrid nimmt das Konto nicht mehr an. Melden Sie es unter Konten ab und dann wieder an",
+    "atLeastOne": "Es muss mindestens 1 gleichzeitige Übertragung erlaubt sein",
+    "notSignedIn": "Nicht bei Real-Debrid angemeldet. Melden Sie sich unter Konten an",
+    "signInAgain": "Die Real-Debrid-Sitzung ist nicht mehr gültig. Melden Sie sich unter Konten ab und dann erneut an",
     "signInCanceled": "Die Anmeldung bei Real-Debrid wurde abgebrochen",
-    "signInExpired": "Der Code ist abgelaufen, bevor er eingegeben wurde. Melden Sie sich erneut an",
-    "premium": "{name} ist Premium bis {date}",
-    "free": "{name} ist nicht Premium, daher lädt Real-Debrid nur wenig herunter",
-    "needsPremium": "Real-Debrid lädt das nur für Premium-Konten herunter",
-    "locked": "Real-Debrid hat das Konto gesperrt oder noch nicht aktiviert",
-    "address": "Real-Debrid lehnt die Adresse dieses Computers ab, wie bei Servern und VPNs. Schalten Sie in den Einstellungen des Plugins den Remote-Traffic ein",
-    "addressRemote": "Real-Debrid lehnt die Adresse dieses Computers ab, auch mit Remote-Traffic",
-    "gone": "Die Datei ist bei {host} nicht mehr verfügbar",
-    "blocked": "Real-Debrid bietet diese Datei nicht an",
+    "signInExpired": "Der Code ist abgelaufen. Melden Sie sich erneut an",
+    "premium": "{name}: Premium bis {date}",
+    "free": "{name}: Kostenloses Konto mit eingeschränkten Downloads",
+    "needsPremium": "Dieser Download erfordert ein Premium-Konto bei Real-Debrid",
+    "locked": "Das Real-Debrid-Konto ist gesperrt oder nicht aktiviert",
+    "address": "Real-Debrid blockiert diese IP-Adresse, wie bei Servern und VPNs üblich. Aktivieren Sie den Remote-Traffic in den Einstellungen des Plugins",
+    "addressRemote": "Real-Debrid blockiert diese IP-Adresse, auch mit aktiviertem Remote-Traffic",
+    "gone": "Die Datei ist auf {host} nicht mehr verfügbar",
+    "blocked": "Die Datei ist über Real-Debrid nicht verfügbar",
     "unsupported": "Real-Debrid unterstützt {host} nicht",
-    "tooBig": "Größer, als Real-Debrid erlaubt",
-    "notATorrent": "Real-Debrid kann diesen Torrent nicht lesen",
-    "torrentActive": "Real-Debrid lädt diesen Torrent schon für Sie herunter",
-    "torrentReading": "Real-Debrid ermittelt noch, was der Torrent enthält",
+    "tooBig": "Die Datei überschreitet die maximale Dateigröße von Real-Debrid",
+    "notATorrent": "Ungültiger oder nicht unterstützter Torrent",
+    "torrentActive": "Der Torrent ist im Real-Debrid-Konto bereits aktiv",
+    "torrentReading": "Real-Debrid ruft die Metadaten des Torrents ab",
     "torrentQueued": "In der Warteschlange von Real-Debrid",
-    "torrentDownloading": "Real-Debrid lädt den Torrent herunter: {progress} %",
-    "torrentPreparing": "Real-Debrid bereitet die Dateien des Torrents vor",
-    "torrentDead": "Dieser Torrent hat keine Seeds, daher kann Real-Debrid ihn nicht herunterladen",
-    "torrentVirus": "Real-Debrid hat im Torrent einen Virus gefunden",
-    "magnetFailed": "Real-Debrid konnte nicht ermitteln, was der Magnet-Link enthält",
+    "torrentDownloading": "Wird von Real-Debrid heruntergeladen: {progress} %",
+    "torrentPreparing": "Wird von Real-Debrid verarbeitet",
+    "torrentDead": "Real-Debrid kann den Torrent nicht herunterladen: keine Seeds",
+    "torrentVirus": "Real-Debrid hat im Torrent einen Virus erkannt",
+    "magnetFailed": "Real-Debrid konnte die Metadaten des Magnet-Links nicht abrufen",
     "torrentFailed": "Real-Debrid konnte den Torrent nicht herunterladen",
-    "down": "Real-Debrid erreicht {host} gerade nicht",
-    "limit": "Das Limit von Real-Debrid für {host} ist aufgebraucht",
-    "fairUse": "Das Fair-Use-Limit von Real-Debrid ist aufgebraucht",
-    "busy": "Real-Debrid wurde zu viel auf einmal gefragt",
-    "empty": "Real-Debrid hat darin keine Links gefunden",
-    "refused": "Real-Debrid hat abgelehnt: {reason}",
-    "unreachable": "Real-Debrid ist nicht erreichbar: {reason}"
+    "torrentGone": "Der Torrent ist im Real-Debrid-Konto nicht mehr vorhanden",
+    "down": "{host} ist über Real-Debrid derzeit nicht verfügbar",
+    "limit": "Das Real-Debrid-Limit für {host} ist erreicht",
+    "fairUse": "Das Fair-Use-Limit von Real-Debrid ist erreicht",
+    "busy": "Zu viele Anfragen an Real-Debrid",
+    "empty": "Real-Debrid hat keine Links gefunden",
+    "unknownAction": "Unbekannte Aktion: {action}",
+    "entryGone": "Das Element ist im Real-Debrid-Konto nicht mehr vorhanden",
+    "deleted": "Aus Real-Debrid gelöscht",
+    "notAllDeleted": "Einige Elemente konnten nicht gelöscht werden: {reason}",
+    "refused": "Real-Debrid hat einen Fehler gemeldet: {reason}",
+    "unreachable": "Verbindung zu Real-Debrid fehlgeschlagen: {reason}"
   }
 }

@@ -10,29 +10,120 @@
   "settings": {
     "atOnce": {
       "title": "عمليات النقل المتزامنة",
-      "description": "عدد ما يعمل منها في الوقت نفسه عبر Real-Debrid. إن تُرك فارغًا فكما في إعدادات Naqel."
+      "description": "الحد الأقصى لعمليات النقل المتزامنة عبر Real-Debrid. اتركه فارغًا لاستخدام الإعداد العام في Naqel."
     },
     "remote": {
       "title": "حركة البيانات عن بُعد",
-      "description": "لتشغيل Naqel على خادم أو خلف VPN، إذ يرفض Real-Debrid عناوينها دون ذلك. تُحتسب من حصة حسابك لحركة البيانات عن بُعد."
+      "description": "مطلوب عند تشغيل Naqel على خادم أو خلف VPN، لأن Real-Debrid يحظر عناوين IP الخاصة بها. يُحتسب من حصة حسابك لحركة البيانات عن بُعد."
     },
     "excluded": {
       "title": "النطاقات المستثناة",
-      "description": "لا تمر روابط هذه النطاقات ونطاقاتها الفرعية عبر Real-Debrid إلا حيث تختاره، نطاق واحد في كل سطر."
+      "description": "لا تستخدم روابط هذه النطاقات ونطاقاتها الفرعية Real-Debrid إلا عند اختياره مُحلِّلًا. نطاق واحد في كل سطر."
     }
   },
   "actions": {
     "check": {
       "title": "فحص الحساب",
-      "description": "يسأل Real-Debrid هل يقبل الحساب، وحتى متى هو مميز."
+      "description": "يتحقق من صلاحية الحساب وتاريخ انتهاء العضوية المميزة."
     }
+  },
+  "pages": {
+    "account": {
+      "title": "Real-Debrid",
+      "description": "إدارة ملفات التورنت والتنزيلات في حسابك على Real-Debrid.",
+      "fields": {
+        "filter": {
+          "title": "عامل التصفية",
+          "choices": {
+            "notAdded": "غير مُضاف",
+            "all": "الكل"
+          }
+        },
+        "name": { "title": "التصفية بالاسم" }
+      },
+      "actions": {
+        "add": { "title": "إضافة إلى Naqel" },
+        "delete": {
+          "title": "حذف من Real-Debrid",
+          "confirm": "ستُحذف العناصر المحددة نهائيًا من حسابك على Real-Debrid. تبقى الملفات التي نُزّلت. قد تفشل عمليات النقل التي ما زالت تنتظر Real-Debrid."
+        }
+      }
+    }
+  },
+  "groups": {
+    "torrents": { "title": "ملفات التورنت" },
+    "downloads": { "title": "التنزيلات" }
+  },
+  "tables": {
+    "torrents": {
+      "title": "ملفات التورنت",
+      "columns": {
+        "name": { "title": "الاسم" },
+        "size": { "title": "الحجم" },
+        "added": { "title": "التاريخ" },
+        "state": {
+          "title": "الحالة",
+          "values": {
+            "Added": "مُضاف",
+            "Ready": "جاهز",
+            "Downloading": "قيد التنزيل",
+            "Queued": "في قائمة الانتظار",
+            "Processing": "قيد المعالجة",
+            "Retrieving metadata": "جارٍ جلب البيانات الوصفية",
+            "Awaiting file selection": "بانتظار تحديد الملفات",
+            "Failed": "فشل"
+          }
+        },
+        "progress": { "title": "التقدم" },
+        "account": { "title": "الحساب" }
+      }
+    },
+    "downloads": {
+      "title": "التنزيلات",
+      "columns": {
+        "name": { "title": "الاسم" },
+        "size": { "title": "الحجم" },
+        "added": { "title": "التاريخ" },
+        "state": {
+          "title": "الحالة",
+          "values": {
+            "Added": "مُضاف",
+            "Ready": "جاهز"
+          }
+        },
+        "account": { "title": "الحساب" }
+      }
+    }
+  },
+  "facts": {
+    "account": { "title": "الحساب" },
+    "premium": { "title": "مميز حتى" },
+    "type": {
+      "title": "نوع الحساب",
+      "values": { "Free": "مجاني" }
+    },
+    "active": { "title": "ملفات التورنت النشطة" }
+  },
+  "texts": {
+    "torrents": {
+      "none": "لا توجد ملفات تورنت",
+      "noMatch": "لا توجد ملفات تورنت مطابقة"
+    },
+    "downloads": {
+      "none": "لا توجد تنزيلات",
+      "noMatch": "لا توجد تنزيلات مطابقة"
+    },
+    "newest": "يُعرض أحدث {shown} من أصل {count}. استخدم التصفية بالاسم للعثور على العناصر الأقدم."
+  },
+  "notices": {
+    "unread": { "title": "تعذّر تحميل الحساب {name}" }
   },
   "prompts": {
     "signIn": {
       "title": "تسجيل الدخول إلى Real-Debrid",
-      "text": "افتح صفحة Real-Debrid، وسجّل الدخول فيها إن طُلب ذلك، واسمح بالرمز {code}. يُغلق هذا السؤال بعدها من تلقاء نفسه.",
+      "text": "افتح صفحة Real-Debrid وصرّح بالرمز {code}. سجّل الدخول إن طُلب منك ذلك. تُغلق هذه النافذة تلقائيًا.",
       "notYet": {
-        "title": "لم يُسمح به بعد",
+        "title": "التصريح معلّق",
         "text": "لم يؤكّد Real-Debrid الرمز بعد."
       },
       "actions": {
@@ -42,37 +133,42 @@
     }
   },
   "messages": {
-    "atLeastOne": "يجب السماح بتشغيل عملية نقل واحدة على الأقل",
-    "notSignedIn": "سجّل الدخول إلى Real-Debrid في الحسابات أولًا",
-    "signInAgain": "لم يعد Real-Debrid يقبل الحساب. سجّل الخروج منه في الحسابات، ثم سجّل الدخول من جديد",
+    "atLeastOne": "يجب ألا يقل عدد عمليات النقل المتزامنة عن 1",
+    "notSignedIn": "لم يتم تسجيل الدخول إلى Real-Debrid. سجّل الدخول من قسم الحسابات",
+    "signInAgain": "لم تعد جلسة Real-Debrid صالحة. سجّل الخروج من قسم الحسابات، ثم سجّل الدخول من جديد",
     "signInCanceled": "أُلغي تسجيل الدخول إلى Real-Debrid",
-    "signInExpired": "انتهت صلاحية الرمز قبل إدخاله. سجّل الدخول من جديد",
-    "premium": "{name} حساب مميز حتى {date}",
-    "free": "{name} ليس حسابًا مميزًا، لذا لا ينزّل Real-Debrid له إلا القليل",
-    "needsPremium": "لا ينزّل Real-Debrid هذا إلا للحسابات المميزة",
-    "locked": "قفل Real-Debrid الحساب أو لم يفعّله بعد",
-    "address": "يرفض Real-Debrid عنوان هذا الحاسوب، كما يفعل مع الخوادم وشبكات VPN. فعّل حركة البيانات عن بُعد في إعدادات الإضافة",
-    "addressRemote": "يرفض Real-Debrid عنوان هذا الحاسوب، حتى مع حركة البيانات عن بُعد",
+    "signInExpired": "انتهت صلاحية الرمز. سجّل الدخول من جديد",
+    "premium": "{name}: حساب مميز حتى {date}",
+    "free": "{name}: حساب مجاني بتنزيلات محدودة",
+    "needsPremium": "يتطلب هذا التنزيل حسابًا مميزًا على Real-Debrid",
+    "locked": "حساب Real-Debrid مقفل أو غير مفعّل",
+    "address": "يحظر Real-Debrid عنوان IP هذا، كما هو الحال مع الخوادم وشبكات VPN. فعّل حركة البيانات عن بُعد في إعدادات الإضافة",
+    "addressRemote": "يحظر Real-Debrid عنوان IP هذا، حتى مع تفعيل حركة البيانات عن بُعد",
     "gone": "لم يعد الملف متاحًا على {host}",
-    "blocked": "لا يوفّر Real-Debrid هذا الملف",
+    "blocked": "الملف غير متاح عبر Real-Debrid",
     "unsupported": "لا يدعم Real-Debrid الموقع {host}",
-    "tooBig": "أكبر مما يسمح به Real-Debrid",
-    "notATorrent": "لا يستطيع Real-Debrid قراءة هذا التورنت",
-    "torrentActive": "ينزّل Real-Debrid هذا التورنت لك بالفعل",
-    "torrentReading": "ما زال Real-Debrid يتبيّن محتوى التورنت",
-    "torrentQueued": "في قائمة الانتظار لدى Real-Debrid",
-    "torrentDownloading": "ينزّل Real-Debrid التورنت: {progress}%",
-    "torrentPreparing": "يحضّر Real-Debrid ملفات التورنت",
-    "torrentDead": "لا توجد بذور لهذا التورنت، لذا لا يستطيع Real-Debrid تنزيله",
-    "torrentVirus": "عثر Real-Debrid على فيروس في التورنت",
-    "magnetFailed": "لم يستطع Real-Debrid معرفة محتوى الرابط المغناطيسي",
-    "torrentFailed": "لم يستطع Real-Debrid تنزيل التورنت",
-    "down": "لا يستطيع Real-Debrid الوصول إلى {host} الآن",
-    "limit": "استُنفد حد Real-Debrid للموقع {host}",
-    "fairUse": "استُنفد حد الاستخدام العادل في Real-Debrid",
-    "busy": "طُلب من Real-Debrid الكثير دفعة واحدة",
-    "empty": "لم يجد Real-Debrid روابط في هذا",
-    "refused": "رفض Real-Debrid الطلب: {reason}",
-    "unreachable": "تعذّر الوصول إلى Real-Debrid: {reason}"
+    "tooBig": "يتجاوز الملف الحد الأقصى للحجم في Real-Debrid",
+    "notATorrent": "ملف تورنت غير صالح أو غير مدعوم",
+    "torrentActive": "التورنت نشط بالفعل في حساب Real-Debrid",
+    "torrentReading": "يجلب Real-Debrid البيانات الوصفية للتورنت",
+    "torrentQueued": "في قائمة الانتظار على Real-Debrid",
+    "torrentDownloading": "قيد التنزيل على Real-Debrid: {progress}%",
+    "torrentPreparing": "قيد المعالجة على Real-Debrid",
+    "torrentDead": "تعذّر على Real-Debrid تنزيل التورنت: لا توجد بذور",
+    "torrentVirus": "اكتشف Real-Debrid فيروسًا في التورنت",
+    "magnetFailed": "تعذّر على Real-Debrid جلب البيانات الوصفية للرابط المغناطيسي",
+    "torrentFailed": "تعذّر على Real-Debrid تنزيل التورنت",
+    "torrentGone": "لم يعد التورنت موجودًا في حساب Real-Debrid",
+    "down": "الموقع {host} غير متاح حاليًا عبر Real-Debrid",
+    "limit": "تم بلوغ حد Real-Debrid للموقع {host}",
+    "fairUse": "تم بلوغ حد الاستخدام العادل في Real-Debrid",
+    "busy": "طلبات كثيرة جدًا إلى Real-Debrid",
+    "empty": "لم يعثر Real-Debrid على روابط",
+    "unknownAction": "إجراء غير معروف: {action}",
+    "entryGone": "لم يعد العنصر موجودًا في حساب Real-Debrid",
+    "deleted": "حُذف من Real-Debrid",
+    "notAllDeleted": "تعذّر حذف بعض العناصر: {reason}",
+    "refused": "أبلغ Real-Debrid عن خطأ: {reason}",
+    "unreachable": "تعذّر الاتصال بـ Real-Debrid: {reason}"
   }
 }

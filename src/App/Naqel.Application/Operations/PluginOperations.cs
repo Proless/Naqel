@@ -17,7 +17,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
             EntryKinds = plugin.EntryKinds,
             SettingGroups = plugin.SettingGroups,
             Actions = plugin.Actions,
-            Pages = plugin.Pages,
+            Pages = [.. plugin.Pages.Where(page => page.Service == null || app.Manager.Accounts.OfService(page.Service).Count > 0)],
             HasSettings = plugin.SettingDefinitions.Count > 0 || plugin.EntryKinds.Count > 0 || plugin.Actions.Count > 0
         }));
         plugins.AddRange(set.Disabled.Select(manifest => From(manifest) with { Status = PluginStatus.Disabled }));
@@ -262,6 +262,7 @@ internal sealed class PluginOperations(NaqelApp app) : IPluginOperations
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Values);
+        ArgumentNullException.ThrowIfNull(request.Rows);
         var plugin = Loaded(pluginId);
         if (!plugin.Pages.Any(known => known.Key == page))
         {

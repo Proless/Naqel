@@ -115,6 +115,10 @@ internal sealed class RealDebridRun : IAsyncDisposable
         Manager.AddAsync(new Uri(link), new Uri(Output + Path.DirectorySeparatorChar), limits: new JobLimits { MaxConnections = connections }, resolver: resolver,
             resolverSettings: files == null ? null : new Dictionary<string, IReadOnlyDictionary<string, string>> { ["real-debrid"] = new Dictionary<string, string> { ["files"] = files } }, cancellationToken: Token);
 
+    /// <summary>What the page of the account answers: as it opens, or with a button pressed for rows.</summary>
+    public Task<PageResponse> ShowPageAsync(string? action = null, string[]? rows = null, string filter = "notAdded", string name = "") =>
+        _plugin!.ShowPageAsync(AccountPage.Key, new PageRequest { Action = action, Rows = rows ?? [], Values = new Dictionary<string, string> { [AccountPage.FilterField] = filter, [AccountPage.NameField] = name } }, Token);
+
     /// <summary>What the plugin's action answers.</summary>
     public Task<string> CheckAccountAsync() => _plugin!.RunActionAsync(_plugin.Actions.Single(action => action.Key == "check"), new Dictionary<string, string>(), Token);
 
@@ -190,13 +194,21 @@ internal sealed class RealDebridRun : IAsyncDisposable
             (arguments ?? new Dictionary<string, object?>()).Aggregate(english, (text, argument) => text.Replace($"{{{argument.Key}}}", argument.Value?.ToString(), StringComparison.Ordinal));
     }
 
+    // The manager's, which exists after the plugin registered
+    private sealed class JobList(RealDebridRun run) : IJobs
+    {
+        public IReadOnlyList<JobInfo> All => run._manager?.Jobs ?? [];
+
+        public Task<JobInfo> AddAsync(NewJob job, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
     private sealed class Context(RealDebridRun run, IAccounts accounts) : IPluginContext, IPluginSettings, IAppEnvironment
     {
         public PluginManifest Manifest { get; } = new() { Id = "Naqel.Plugin.RealDebrid" };
         public IPluginSettings Settings => this;
         public IPluginEntries Entries => throw new NotSupportedException();
         public IAccounts Accounts => accounts;
-        public IJobs Jobs => throw new NotSupportedException();
+        public IJobs Jobs => new JobList(run);
         public string DataDirectory => run.Data;
         public IAppEnvironment Environment => this;
         public IPluginLocalizer Localizer => run.Words;

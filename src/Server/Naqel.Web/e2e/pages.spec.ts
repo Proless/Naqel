@@ -37,7 +37,7 @@ const results = {
 }
 const view = (blocks: object[]) => ({ title: null, image: '', imageType: null, facts: [], blocks, refreshOn: [] })
 
-type Asked = { action: string | null; row: string | null; values: Record<string, string> }
+type Asked = { action: string | null; rows: string[]; values: Record<string, string> }
 
 // The search as yt-dlp's would answer it: the page, what it found for what's typed, and a video handed over
 async function answerSearch(page: Page): Promise<Asked[]> {
@@ -45,7 +45,7 @@ async function answerSearch(page: Page): Promise<Asked[]> {
   await page.route(`**/api/v1/plugins/Naqel.Plugin.YtDlp/pages/search`, (route) => {
     const request = route.request().postDataJSON() as Asked
     asked.push(request)
-    if (request.action === 'download') return route.fulfill({ json: { view: null, links: [request.row], message: null } })
+    if (request.action === 'download') return route.fulfill({ json: { view: null, links: request.rows, resolver: 'ytdlp', message: null } })
     const field = { ...query, default: request.values.query ?? '' }
     return route.fulfill({
       json: { view: view(request.action === 'search' ? [{ type: 'fields', fields: [field] }, buttons, results] : [{ type: 'fields', fields: [field] }, buttons]), links: [], message: null },
@@ -97,7 +97,7 @@ test("a search shows what's found, each with its picture, and Download adds a vi
   // Its title above its head
   const caption = (await table.locator('caption').boundingBox())!
   expect(caption.y + caption.height).toBeLessThanOrEqual((await table.locator('thead').boundingBox())!.y)
-  expect(asked.at(-1)).toEqual({ action: 'search', row: null, values: { query: 'cats' } })
+  expect(asked.at(-1)).toEqual({ action: 'search', rows: [], values: { query: 'cats' } })
   const first = table.locator('[data-row="https://www.youtube.com/watch?v=f0"]')
   await expect(first.locator('img')).toHaveJSProperty('complete', true)
   await expect(first.locator('[data-column="duration"]')).toHaveText('3 min 32 s')
@@ -109,7 +109,7 @@ test("a search shows what's found, each with its picture, and Download adds a vi
   await page.screenshot({ path: `${screenshots}/plugin-page-results.png` })
 
   await first.getByRole('button', { name: 'Download: Cats at the window, and what they see all day long' }).click()
-  expect(asked.at(-1)).toMatchObject({ action: 'download', row: 'https://www.youtube.com/watch?v=f0' })
+  expect(asked.at(-1)).toMatchObject({ action: 'download', rows: ['https://www.youtube.com/watch?v=f0'] })
   await expect.poll(itemsIn(page)).toEqual(['https://www.youtube.com/watch?v=f0'])
   await expect(itemIn(page)).toContainText('Cats at the window')
   await settled(page)

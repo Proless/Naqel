@@ -17,7 +17,7 @@ import { groupLooks } from '../../lib/groups'
 import { writeModes } from '../../lib/jobs'
 import { segmentsOf } from '../../lib/parts'
 import { chosenOf } from '../../lib/settings'
-import { tabsOf } from '../../lib/views'
+import { hasSingleContent, tabsOf } from '../../lib/views'
 import { useEngines } from '../../stores/engines'
 import { usePlugins } from '../../stores/plugins'
 import { useResolvers } from '../../stores/resolvers'
@@ -259,7 +259,7 @@ const links = computed(() =>
     data-testid="details-tabs"
   />
   <section v-if="shownGroup" class="part-of part-of--first" :data-group="shownGroup.key">
-    <PluginBlocks :blocks="shownGroup.blocks" :plugin-id="pluginId" :alone="shownGroup.blocks.length === 1" />
+    <PluginBlocks :blocks="shownGroup.blocks" :plugin-id="pluginId" :alone="hasSingleContent(shownGroup.blocks)" />
     <p v-if="viewError" class="stale" data-testid="view-error">{{ t('transfers.details.viewStale', { reason: viewError }) }}</p>
   </section>
   <template v-else>
