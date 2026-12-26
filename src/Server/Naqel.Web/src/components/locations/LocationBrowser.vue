@@ -57,7 +57,7 @@ watch([() => props.location, path], () => void look(), { immediate: true })
           v-if="!foldersOnly"
           :model-value="picked?.has(item.uri)"
           :aria-label="t('locations.browser.pick', { name: item.name })"
-          @update:model-value="(value) => emit('toggle', { name: item.name, uri: item.uri, isFolder: item.isFolder }, value === true)"
+          @update:model-value="(value) => emit('toggle', { name: item.name, uri: item.uri, isFolder: item.isFolder, size: item.size }, value === true)"
         />
         <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" class="browser__icon" aria-hidden="true" />
         <AppButton kind="link" v-if="item.isFolder" class="browser__name p-0" @click="path = item.path">{{ item.name }}</AppButton>

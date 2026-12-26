@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, reactive, watch, type Ref } from 'vue'
+import { onScopeDispose, reactive, watch, type Ref } from 'vue'
 import { api, dataOf, NaqelError } from '../api/client'
 import { pluginMessages } from '../i18n/plugins'
 import { inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen, transfersForEach } from '../lib/inspections'
@@ -34,15 +34,14 @@ export interface InspectedLinkState {
   nothing: { resolver: string; reason: string } | null
 }
 
-// Not at each key, and as many at once as yt-dlp looks at; a hundred links pasted take their turns
-const TYPING_MS = 500
+// As many at once as yt-dlp looks at; a hundred links pasted take their turns
 const SLOW_MS = 300
 const AT_ONCE = 3
 
 /**
- * Has the links in New looked at as they're typed, each once: by the resolver chosen for it, or for all, or the one that takes
- * it. A link to what may be a web page, which none knows, can be looked at by one that takes any link, once the user says so.
- * Looking stops for a link that's gone, and for all of them once New closes or another resolver is chosen for all.
+ * Has the links in New looked at as they're added to it, each once: by the resolver chosen for it, or for all, or the one that
+ * takes it. A link to what may be a web page, which none knows, can be looked at by one that takes any link, once the user says
+ * so. Looking stops for a link that's gone, and for all of them once another resolver is chosen for all.
  */
 export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | undefined>, takersOf: ReturnType<typeof useLinkResolvers>['takersOf']) {
   const resolvers = useResolvers()
@@ -50,7 +49,6 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
   const running = new Map<string, AbortController>()
   let waiting: { link: string; stop: AbortController }[] = []
   let atWork = 0
-  let typing: ReturnType<typeof setTimeout> | undefined
 
   function forget(link: string): void {
     running.get(link)?.abort()
@@ -151,24 +149,18 @@ export function useLinkInspections(links: Ref<string[]>, resolver: Ref<string | 
   watch([pluginMessages, () => resolvers.all.map((each) => each.name).join()], () => [...byLink.values()].filter((state) => state.resolver).forEach(draft))
   watch(resolver, () => [...byLink.keys()].forEach(forget))
   watch([links, resolver], () => {
-    clearTimeout(typing)
-    const now = links.value
-    ;[...byLink.keys()].filter((link) => !now.includes(link)).forEach(forget)
-    if (now.some((link) => !byLink.has(link))) typing = setTimeout(sync, TYPING_MS)
+    const now = new Set(links.value)
+    ;[...byLink.keys()].filter((link) => !now.has(link)).forEach(forget)
+    sync()
   }, { immediate: true })
-  onScopeDispose(() => {
-    clearTimeout(typing)
-    ;[...byLink.keys()].forEach(forget)
-  })
+  onScopeDispose(() => [...byLink.keys()].forEach(forget))
 
   return {
-    /** The links there's something to show of, in their order: what was found, what to choose, a resolver too, why not, or that it takes a while */
-    shown: computed(() => links.value.flatMap((link) => {
-      const state = byLink.get(link)
-      return state && (state.view || state.drafts.length > 0 || state.error || state.slow || state.asked || offerOf(state) || takersOf(link).length > 1) ? [state] : []
-    })),
+    /** A link as its resolver sees it */
+    stateOf: (link: string): InspectedLinkState | undefined => byLink.get(link),
     /** Has a link looked at again, with what's chosen for it now */
     look,
+    /** The resolver that can look for videos on a link that may be a web page none knows */
     offerOf,
     /** Has another resolver look at a link, which it then goes to, or, for null, the one it goes to by itself again */
     ask,

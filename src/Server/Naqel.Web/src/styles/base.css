@@ -12,6 +12,11 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* An empty field that takes its direction from what's typed shows its placeholder in the page's */
+[dir='rtl'] [dir='auto']:placeholder-shown {
+  direction: rtl;
+}
+
 ::selection {
   background: var(--color-accent-soft);
   color: var(--color-text);

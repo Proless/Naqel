@@ -40,6 +40,7 @@
   },
   "common": {
     "cancel": "Cancel",
+    "close": "Close",
     "tryAgain": "Try again",
     "listFailed": "{what} couldn't be listed",
     "loading": "{what}, loading",
@@ -143,7 +144,7 @@
     "empty": {
       "none": {
         "title": "No transfers yet",
-        "description": "Paste a link above, or choose New transfer."
+        "description": "Choose New transfer to add links or files."
       },
       "attention": {
         "title": "No transfers need attention"
@@ -258,19 +259,19 @@
       "size": "Size"
     },
     "adding": {
-      "title": "New transfer",
-      "linksDescription": "Paste or drop links, one per line.",
-      "filesDescription": "Choose files and folders, and where they go.",
-      "what": "What to transfer",
-      "links": "Links",
-      "files": "Files",
-      "linkCount": "{count, plural, one {# link} other {# links}}",
-      "saveTo": "Save to",
-      "chooseFolderOrLocation": "Choose a folder or a location",
       "chooseLocation": "Choose a location",
       "from": "From",
-      "chooseFrom": "Choose a location",
-      "picked": "Selected",
+      "paste": "Paste or drop links",
+      "pasteOnly": "Paste links",
+      "chooseFiles": "Choose files",
+      "fromLocation": "From a location…",
+      "fromComputer": "From this computer…",
+      "torrentFile": "Torrent file…",
+      "choose": "Choose",
+      "chosen": "{count, number} selected",
+      "items": "Links and files",
+      "nothingYet": "Paste or drop links here, or choose files from a location.",
+      "nothingChosen": "Enter a link or choose a file.",
       "remove": "Remove {name}",
       "to": "To",
       "chooseTo": "Choose a location or a link",
@@ -279,23 +280,20 @@
       "whenThere": "If the file exists",
       "newLocation": "New location…",
       "computerFolder": "Folder on this computer…",
-      "thisComputer": "This computer",
       "uploadLink": "Upload link…",
       "pickFolder": "Save to",
-      "pickFiles": "Choose files",
       "unhandledLinks": "{scheme} links aren't supported. Install a plugin for them, then add them again.",
       "unhandledUpload": "Uploading to {scheme} links isn't supported. Install a plugin for it, then try again.",
       "findPlugin": "Find a plugin for {scheme} links",
-      "addDownloads": "{count, plural, one {Add download} other {Add # downloads}}",
       "addTransfers": "{count, plural, one {Add transfer} other {Add # transfers}}",
+      "total": "{count, plural, one {# transfer} other {# transfers}}",
+      "totalSize": "{count, plural, one {# transfer} other {# transfers}}, {size}",
+      "remains": "{free} will remain free in {location}",
+      "tooLarge": "Not enough space in {location}: {size} more needed",
       "notALink": "“{text}” isn't a valid link.",
-      "noLinks": "Enter at least one link.",
       "chooseWhere": "Choose a destination.",
       "chooseWhereServer": "Choose a location.",
-      "pickSome": "Choose at least one file or folder.",
-      "addedDownloads": "{count, plural, one {Added a download} other {Added # downloads}}",
       "addedTransfers": "{count, plural, one {Added a transfer} other {Added # transfers}}",
-      "chooseFiles": "Choose files…",
       "automatic": "Automatic",
       "automaticHelp": "Each link goes to the first resolver that takes it, in the order set in Settings.",
       "default": "Default",
@@ -318,8 +316,7 @@
       "asEachListed": "Adds only the {count, number} listed. One transfer can get the rest too.",
       "resolver": "Resolver",
       "resolverHelp": "It takes every link, also pages of sites it doesn't know.",
-      "resolverOwnLinks": "It takes only the links it knows; the others aren't added, saying why.",
-      "torrentFile": "Torrent file…"
+      "resolverOwnLinks": "It takes only the links it knows; the others aren't added, saying why."
     },
     "remove": {
       "one": "Remove {name}?",
@@ -329,10 +326,6 @@
       "cantUndo": "This can't be undone.",
       "remove": "Remove",
       "removeAndDelete": "Remove and delete"
-    },
-    "addBar": {
-      "label": "Paste links",
-      "placeholder": "Paste or drop links"
     },
     "toast": {
       "failed": "{count, plural, one {{name} failed} other {# transfers failed}}",
@@ -715,6 +708,7 @@
       "sites": "Sites",
       "labels": "Labels",
       "labelsHelp": "A transfer needs one of them. Set labels in New.",
+      "saveTo": "Save to",
       "names": "Folders named after the transfer; one that isn't known is left out",
       "labelled": "Labeled {labels}",
       "everything": "Every transfer",

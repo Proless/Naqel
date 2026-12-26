@@ -85,7 +85,7 @@ async function save(): Promise<void> {
               <AppButton v-for="label in known" :key="label" kind="secondary" size="xs" icon="i-lucide-plus" @click="draft.labels.push(label)"><bdi>{{ label }}</bdi></AppButton>
             </div>
           </UFormField>
-          <UFormField class="field field--half" :label="t('transfers.adding.saveTo')">
+          <UFormField class="field field--half" :label="t('settings.rules.saveTo')">
             <USelect v-model="location" :items="choices" :placeholder="t('transfers.adding.chooseLocation')" class="w-full" />
           </UFormField>
           <UFormField class="field field--half" :label="t('locations.folder.label')">

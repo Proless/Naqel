@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { itemIn, itemsIn, newOf, sendTo } from './new'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
 // FR-RES: which resolver gets a link, and torrent files of the user's own device
@@ -45,23 +46,21 @@ test("a torrent file of this device is kept with the server, and any other isn't
   const torrent = Buffer.concat([Buffer.from('d4:infod6:lengthi5e4:name9:notes.txt12:piece lengthi16384e6:pieces20:'), Buffer.alloc(20, 7), Buffer.from('ee')])
   await page.goto('/transfers')
   await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /e2e-out/ }).click()
-  await dialog.getByTestId('torrent-files').setInputFiles({ name: 'photos.zip', mimeType: 'application/zip', buffer: Buffer.from('PK') })
-  await expect(dialog.getByRole('alert')).toHaveText('Nothing can open photos.zip. Install a plugin for such files, then try again')
+  const adding = newOf(page)
+  await sendTo(page, /e2e-out/)
+  await adding.getByTestId('torrent-files').setInputFiles({ name: 'photos.zip', mimeType: 'application/zip', buffer: Buffer.from('PK') })
+  await expect(adding.getByRole('alert')).toHaveText('Nothing can open photos.zip. Install a plugin for such files, then try again')
 
-  await dialog.getByTestId('torrent-files').setInputFiles({ name: 'my notes.torrent', mimeType: 'application/x-bittorrent', buffer: torrent })
-  await expect(dialog.getByLabel('Links')).toHaveValue(/^location:\/\/from-your-device\/[0-9a-f]+\/my%20notes\.torrent$/)
-  await expect(dialog.getByRole('alert')).toHaveCount(0)
-  const card = dialog.locator('[data-link]')
+  await adding.getByTestId('torrent-files').setInputFiles({ name: 'my notes.torrent', mimeType: 'application/x-bittorrent', buffer: torrent })
+  await expect.poll(itemsIn(page)).toEqual([expect.stringMatching(/^location:\/\/from-your-device\/[0-9a-f]+\/my%20notes\.torrent$/)])
+  await expect(adding.getByRole('alert')).toHaveCount(0)
+  const card = itemIn(page)
   await expect(card).toContainText('notes.txt')
   await expect(card.getByRole('combobox', { name: 'Resolver' })).toContainText('BitTorrent')
-  await expect(dialog.getByRole('group', { name: 'Resolver' }).getByRole('tab')).toHaveText(['Automatic', 'BitTorrent', 'Real-Debrid', 'Direct'])
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-torrent-file.png` })
-  await dialog.getByRole('button', { name: 'Add download' }).click()
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
 
-  await expect(dialog).toHaveCount(0)
+  await expect(adding).toHaveCount(0)
   await expect.poll(async () => (await jobsOf(request)).map((job) => [job.resolver, job.engine])).toEqual([['bittorrent', 'bittorrent']])
 })

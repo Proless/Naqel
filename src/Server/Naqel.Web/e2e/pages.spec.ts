@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { itemIn, itemsIn, newOf } from './new'
 import { screenshots, servers, settled } from './servers'
 
 // A plugin's pages in the side bar, as yt-dlp's search: the page as its plugin shows it, without the internet, and a
@@ -109,18 +110,17 @@ test("a search shows what's found, each with its picture, and Download hands a v
 
   await first.getByRole('button', { name: 'Download: Cats at the window, and what they see all day long' }).click()
   expect(asked.at(-1)).toMatchObject({ action: 'download', row: 'https://www.youtube.com/watch?v=f0' })
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await expect(dialog.getByLabel('Links')).toHaveValue('https://www.youtube.com/watch?v=f0')
-  await expect(dialog.locator('[data-link="https://www.youtube.com/watch?v=f0"]')).toContainText('Cats at the window')
+  await expect.poll(itemsIn(page)).toEqual(['https://www.youtube.com/watch?v=f0'])
+  await expect(itemIn(page)).toContainText('Cats at the window')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/plugin-page-new.png` })
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect(dialog).toHaveCount(0)
+  await newOf(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(newOf(page)).toHaveCount(0)
   await expect(table.locator('[data-row]')).toHaveCount(3)
 
   // The same video again opens New again
   await first.getByRole('button', { name: /^Download/ }).click()
-  await expect(page.getByRole('dialog', { name: 'New transfer' }).getByLabel('Links')).toHaveValue('https://www.youtube.com/watch?v=f0')
+  await expect.poll(itemsIn(page)).toEqual(['https://www.youtube.com/watch?v=f0'])
 })
 
 test("on a phone, a video found is below another, its picture beside its title and its button below, and right to left in Arabic", async ({ browser }) => {

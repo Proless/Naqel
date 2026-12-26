@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { takeAdded } from './jobs'
+import { itemIn, newOf, pasteLinks } from './new'
 import { screenshots, servers, settled } from './servers'
 
 // yt-dlp's presets: the user's own, set up with the plugin's list in the image, and what New makes of them, whose looks
@@ -94,10 +95,8 @@ test('New starts from a preset, and sends it with what was changed after', async
   const posted = await takeAdded<{ settings: unknown }>(page, { code: 'Failed', message: 'Only a test' })
 
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByLabel('Links').fill(link)
-  const card = dialog.locator('[data-link]')
+  await pasteLinks(page, link)
+  const card = itemIn(page)
   await card.getByRole('combobox', { name: 'Preset' }).click()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-preset-choices.png` })
@@ -129,7 +128,7 @@ test('New starts from a preset, and sends it with what was changed after', async
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-more-options.png`, fullPage: true })
   await card.getByRole('button', { name: 'Fewer options' }).click()
-  await dialog.getByRole('button', { name: 'Add download' }).click()
+  await newOf(page).getByRole('button', { name: 'Add transfer' }).click()
 
   await expect.poll(() => posted.length).toBe(1)
   // Without the file name and the cover, which weren't changed

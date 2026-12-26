@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { itemIn, newOf, pasteLinks } from './new'
 import { feedOnly, screenshots, servers, settled } from './servers'
 
 const http = 'Naqel.Plugin.Http'
@@ -158,13 +159,12 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await feedOnly(request)
     expect((await request.delete(`/api/v1/plugins/${http}`)).ok()).toBeTruthy()
     await page.goto('/transfers')
-    await page.getByTestId('new-transfer').click()
-    const dialog = page.getByRole('dialog', { name: 'New transfer' })
-    await dialog.getByLabel('Links').fill('https://example.test/a.iso')
-    await dialog.getByRole('button', { name: 'Add download' }).click()
-    await expect(dialog.getByRole('alert')).toContainText('https://example.test/a.iso')
+    await pasteLinks(page, 'https://example.test/a.iso')
+    const adding = newOf(page)
+    await adding.getByRole('button', { name: 'Add transfer' }).click()
+    await expect(itemIn(page, 'https://example.test/a.iso').getByRole('alert')).toBeVisible()
 
-    await dialog.getByRole('button', { name: 'Find a plugin for http links' }).click()
+    await adding.getByRole('button', { name: 'Find a plugin for http links' }).click()
     const finding = page.getByRole('dialog', { name: 'Find a plugin' })
     await expect(finding.getByLabel('Search plugins')).toHaveValue('http')
     const found = finding.getByTestId('catalog').locator(`[data-package="${http}"]`)
@@ -176,9 +176,9 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     await expect(finding).toHaveCount(0)
 
     // The link stayed, to add again
-    await dialog.getByRole('button', { name: 'Add download' }).click()
-    await expect(toast(page, 'Added a download')).toBeVisible()
-    await expect(dialog).toHaveCount(0)
+    await adding.getByRole('button', { name: 'Add transfer' }).click()
+    await expect(toast(page, 'Added a transfer')).toBeVisible()
+    await expect(adding).toHaveCount(0)
     for (const job of (await (await request.get('/api/v1/jobs')).json()) as { id: string }[]) {
       await request.delete(`/api/v1/jobs/${job.id}`)
     }

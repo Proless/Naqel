@@ -5,19 +5,19 @@ import { useRoute } from 'vue-router'
 import FieldGroup from '../components/common/FieldGroup.vue'
 import PageHeader from '../components/layout/PageHeader.vue'
 import SettingField from '../components/settings/SettingField.vue'
-import NewTransferDialog from '../components/transfers/NewTransferDialog.vue'
+import NewTransfer from '../components/transfers/NewTransfer.vue'
 import PluginBlocks from '../components/views/PluginBlocks.vue'
 import { usePluginPage } from '../composables/usePluginPage'
 import { wideFields } from '../lib/field-layout'
 import { pagePrefix } from '../lib/pages'
 import { shownDrafts } from '../lib/settings'
 import { blocksOf, defaultAction, interactiveBlocks } from '../lib/views'
+import { useNewTransfer } from '../stores/new-transfer'
 import { usePlugins } from '../stores/plugins'
 
 // A plugin's page, such as yt-dlp's search: its title and what it's for, and below them on a sheet the view its plugin
 // answers, drawn as data as a link's is in New: its fields, two beside each other where there are several, in which
-// Enter presses its first primary button, its buttons and its tables' rows', each sent with what's typed. Links it hands
-// over open New on top of it, so the page stays as it was.
+
 const route = useRoute()
 const plugins = usePlugins()
 const { t } = useI18n()
@@ -45,18 +45,21 @@ function enter(event: KeyboardEvent): void {
   void press(action)
 }
 
-const adding = ref(false)
-const handed = ref('')
+// New shows here once this page handed over links, not for what was started elsewhere
+const draft = useNewTransfer()
+const handed = ref(false)
 watch(links, (now) => {
   if (now.length === 0) return
-  handed.value = now.join('\n')
-  adding.value = true
+  handed.value = true
+  draft.start(now.join('\n'))
 })
+watch(() => draft.open, (isOpen) => !isOpen && (handed.value = false))
 </script>
 
 <template>
   <div class="page" :data-page="`${pluginId}/${key}`">
     <PageHeader :title="title" :subtitle="entry?.description ?? undefined" />
+    <NewTransfer v-if="handed" />
     <section class="plugin-page" data-testid="plugin-page" :aria-label="title" :aria-busy="loading || pressing !== null">
       <div v-if="loading && !view" class="plugin-page__loading">
         <span class="sr-only" role="status">{{ t('common.loading', { what: title }) }}</span>
@@ -86,7 +89,6 @@ watch(links, (now) => {
         </PluginBlocks>
       </form>
     </section>
-    <NewTransferDialog v-model:open="adding" :links="handed" />
   </div>
 </template>
 

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { itemIn, newOf } from './new'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
@@ -29,7 +30,7 @@ const video = {
 async function openNew(page: Page): Promise<Locator> {
   await page.route('**/api/v1/jobs/inspect', (route) => route.fulfill({ json: video }))
   await page.goto(`/transfers?add=${encodeURIComponent('https://www.youtube.com/watch?v=one')}`)
-  const card = page.locator('[data-link]')
+  const card = itemIn(page)
   await expect(card).toContainText('Me at the zoo')
   await settled(page)
   return card
@@ -52,10 +53,12 @@ test('fields are beside each other where there is room', async ({ page }) => {
   expect(await beside(location.getByLabel('User name'), location.getByLabel('Password', { exact: true }))).toBe(true)
   expect(await beside(location.getByLabel('URL'), location.getByLabel('User name'))).toBe(false)
 
-  // New has the links beside where they go, and a link's choices in a line
+  // New has where it's from beside where it goes, open or not, and a link's choices in a line
+  await page.goto('/transfers')
+  expect(await beside(page.getByLabel('From', { exact: true }), page.getByRole('combobox', { name: 'To', exact: true }))).toBe(true)
   const card = await openNew(page)
-  const adding = page.getByRole('dialog', { name: 'New transfer' })
-  expect(await beside(adding.getByLabel('Links'), adding.getByRole('combobox', { name: 'Save to' }))).toBe(true)
+  const adding = newOf(page)
+  expect(await beside(adding.getByLabel('From', { exact: true }), adding.getByRole('combobox', { name: 'To', exact: true }))).toBe(true)
   expect(await beside(card.getByRole('combobox', { name: 'Quality' }), card.getByRole('combobox', { name: 'Save as' }))).toBe(true)
   await page.screenshot({ path: `${screenshots}/new-one-link.png` })
 })
@@ -75,7 +78,7 @@ for (const [name, locale, colorScheme] of [['german', 'de-DE', 'light'], ['arabi
       expect(await fits()).toBe(true)
 
       const card = await openNew(page)
-      expect(await beside(page.getByRole('dialog').getByRole('textbox').first(), page.getByRole('dialog').getByRole('combobox').first())).toBe(false)
+      expect(await beside(newOf(page).getByRole('textbox').first(), newOf(page).getByTestId('new-to'))).toBe(false)
       expect(await fits()).toBe(true)
       await page.screenshot({ path: `${screenshots}/phone-new-${name}.png` })
       await card.scrollIntoViewIfNeeded()
