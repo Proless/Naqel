@@ -10,10 +10,10 @@ using smb::Naqel.Smb;
 namespace Naqel.Core.Tests.Storage;
 
 /// <summary>
-/// A folder in a share on an SMB server as a storage, over a server in memory: listing, reading and writing through the
-/// engine, in parts, each on a connection of its own, and after a connection broke, the write modes, names, deleting and
-/// moving, signing in, and the connections kept for the next request and closed when idle; and the real connection
-/// where there's no server to talk to. The real one meets Samba in the browser tests.
+/// What only a folder in a share on an SMB server as a storage does, beside what all storages do (<see cref="StorageTests"/>),
+/// over a server in memory: parts each on a connection of its own, also after one broke, names whatever their case and those
+/// a server refuses, links, signing in, and the connections kept for the next request and closed when idle; and the real
+/// connection where there's no server to talk to.
 /// </summary>
 public sealed class SmbStorageTests
 {
@@ -50,27 +50,29 @@ public sealed class SmbStorageTests
     private static byte[] Content(int length) => [.. Enumerable.Range(0, length).Select(i => (byte)(i % 251))];
 
     [Fact]
-    public async Task A_folder_lists_its_folders_and_files_depth_first_in_name_order_without_partial_files()
+    public async Task A_name_that_would_lead_out_of_its_folder_isnt_listed()
     {
-        _server.AddFile("files/b.txt", [1]);
         _server.AddFile("files/a/one.txt", [2, 2]);
-        _server.AddFile("files/a/deep/two.txt", [3]);
-        _server.AddFile("files/c.mkv.naqel-part", [4]);
         // What a server must not make Naqel follow
         _server.AddFile("files/..\\..\\evil.txt", [5]);
         using var storage = Storage();
 
-        var all = await ListAsync(storage, "", recursive: true);
+        Assert.Equal(["a", "a/one.txt"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
+    }
 
-        Assert.Equal(["a", "a/deep", "a/deep/two.txt", "a/one.txt", "b.txt"], all.Select(item => item.Path));
-        Assert.Equal(["a", "b.txt"], (await ListAsync(storage, "", recursive: false)).Select(item => item.Path));
-        var one = all.Single(item => item.Path == "a/one.txt");
-        Assert.Equal(("one.txt", false, 2L), (one.Name, one.IsFolder, one.Size));
-        Assert.NotNull(one.Version);
-        var missing = await Assert.ThrowsAsync<TransferException>(() => ListAsync(storage, "nowhere", recursive: false));
-        Assert.Equal(TransferErrorKind.NotFound, missing.Kind);
-        Assert.Null(await storage.GetAsync("nowhere.txt", Token));
-        Assert.True((await storage.GetAsync("", Token))!.IsFolder);
+    [Fact]
+    public async Task A_file_thats_there_in_another_case_is_kept_or_replaced_all_the_same()
+    {
+        _server.AddFile("files/A.txt", [1]);
+        using var storage = Storage();
+
+        var kept = await WriteAsync(storage, "a.txt", [2], WriteMode.KeepBoth);
+        await Assert.ThrowsAsync<TransferFailedException>(() => WriteAsync(storage, "a.txt", [4], WriteMode.Fail));
+        await WriteAsync(storage, "a.txt", [5]);
+
+        Assert.Equal("a (1).txt", kept.TargetMetadata[StorageMetadata.Path]);
+        Assert.Equal([5], _server.FileAt("files/a.txt"));
+        Assert.Equal([2], _server.FileAt("files/a (1).txt"));
     }
 
     [Fact]
@@ -164,45 +166,6 @@ public sealed class SmbStorageTests
     }
 
     [Fact]
-    public async Task The_write_modes_replace_keep_both_or_fail_on_a_file_thats_there()
-    {
-        _server.AddFile("files/A.txt", [1]);
-        using var storage = Storage();
-
-        var kept = await WriteAsync(storage, "a.txt", [2], WriteMode.KeepBoth);
-        var failed = await Assert.ThrowsAsync<TransferFailedException>(() => WriteAsync(storage, "a.txt", [4], WriteMode.Fail));
-        await WriteAsync(storage, "a.txt", [5]);
-
-        Assert.Equal(TransferErrorKind.AlreadyExists, failed.Error.Kind);
-        Assert.Equal("a (1).txt", kept.TargetMetadata[StorageMetadata.Path]);
-        Assert.Equal([5], _server.FileAt("files/a.txt"));
-        Assert.Equal([2], _server.FileAt("files/a (1).txt"));
-    }
-
-    [Fact]
-    public async Task A_file_made_while_a_write_ran_fails_it_or_is_kept_beside_it_as_asked()
-    {
-        using var storage = Storage();
-        var request = new TargetOpenRequest(new SourceInfo { Length = 1 });
-        await using var kept = await storage.OpenWrite("a.txt", WriteMode.KeepBoth, null).OpenAsync(request, Token);
-        await using var failing = await storage.OpenWrite("b.txt", WriteMode.Fail, null).OpenAsync(request, Token);
-        await kept.WritePartAsync(new ByteRange(0, 1), new MemoryStream([1]), Token);
-        await failing.WritePartAsync(new ByteRange(0, 1), new MemoryStream([2]), Token);
-        _server.AddFile("files/a.txt", [3]);
-        _server.AddFile("files/b.txt", [4]);
-
-        await kept.CompleteAsync(Token);
-        var failed = await Assert.ThrowsAsync<TransferException>(() => failing.CompleteAsync(Token));
-        await failing.AbortAsync(Token);
-
-        Assert.Equal("a (1).txt", kept.Metadata[StorageMetadata.Path]);
-        Assert.Equal(TransferErrorKind.AlreadyExists, failed.Kind);
-        Assert.Equal([1], _server.FileAt("files/a (1).txt"));
-        Assert.Equal([3], _server.FileAt("files/a.txt"));
-        Assert.Equal(["files", "files/a (1).txt", "files/a.txt", "files/b.txt"], _server.Paths());
-    }
-
-    [Fact]
     public async Task Names_a_server_refuses_are_made_ones_it_takes_and_found_by_either()
     {
         using var storage = Storage();
@@ -234,39 +197,6 @@ public sealed class SmbStorageTests
         Assert.Equal(["elsewhere", "elsewhere/keep.txt", "files"], _server.Paths());
         var root = (await storage.GetAsync("", Token))!;
         await Assert.ThrowsAsync<TransferException>(() => storage.DeleteAsync(root, Token));
-    }
-
-    [Fact]
-    public async Task Items_move_with_folders_made_on_the_way_but_never_over_another()
-    {
-        _server.AddFile("files/b.txt", [3]);
-        _server.AddFile("files/c.txt", [4]);
-        using var storage = Storage();
-
-        var moved = await storage.MoveAsync((await storage.GetAsync("b.txt", Token))!, "z/b2.txt", Token);
-        var over = await Assert.ThrowsAsync<TransferException>(() => storage.MoveAsync(moved, "c.txt", Token));
-
-        Assert.Equal(("z/b2.txt", "b2.txt"), (moved.Path, moved.Name));
-        Assert.Equal(TransferErrorKind.AlreadyExists, over.Kind);
-        Assert.Equal([4], _server.FileAt("files/c.txt"));
-    }
-
-    [Fact]
-    public async Task An_empty_folder_is_made_once_and_deleted_only_while_nothing_is_in_it()
-    {
-        _server.AddFile("files/shows/b.bin" + StorageFileNames.PartialExtension, [2]);
-        using var storage = Storage();
-
-        Assert.Equal(("a/new", true), (await storage.CreateFolderAsync("a/new", Token)) is var made ? (made.Path, made.IsFolder) : default);
-        var again = await Assert.ThrowsAsync<TransferException>(() => storage.CreateFolderAsync("a/new", Token));
-
-        Assert.Equal(TransferErrorKind.AlreadyExists, again.Kind);
-        // Not in the storage's listing, but there
-        Assert.False(await storage.DeleteEmptyFolderAsync("shows", Token));
-        Assert.False(await storage.DeleteEmptyFolderAsync("", Token));
-        Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
-        Assert.True(await storage.DeleteEmptyFolderAsync("a/new", Token));
-        Assert.Null(await storage.GetAsync("a/new", Token));
     }
 
     [Fact]

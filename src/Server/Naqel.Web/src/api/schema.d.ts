@@ -1594,12 +1594,11 @@ export interface components {
             available?: boolean;
             /** @description Why it isn't available, or `null`. */
             problem?: null | string;
-            /** @description Whether what's in it can be moved and renamed, as its storage can. */
-            canMove?: boolean;
-            /** @description Whether what's in it can be deleted, to its trash first. */
-            canTrash?: boolean;
-            /** @description Whether an empty folder can be made in it. */
-            canCreateFolders?: boolean;
+            /**
+             * @description What its storage can do, and so what can be done with what's in it: nothing while it isn't available. What's deleted
+             *     goes to its trash first, so that takes moving as well as deleting.
+             */
+            abilities?: components["schemas"]["StorageAbilities"];
         };
         /** @description A folder or file in a storage location. */
         LocationItem: {
@@ -2238,6 +2237,32 @@ export interface components {
              * @description The speeds of the jobs that were transferring, together
              */
             bytesPerSecond: number;
+        };
+        /**
+         * @description What a storage can do, read in one place from the interfaces it has and the targets it opens (StorageAbilities StorageAbilities.Of(IStorage storage)), so
+         *     whoever uses storages asks here instead of knowing each: which engine can save into it, and by which route, and what the
+         *     UIs offer for what's in it.
+         */
+        StorageAbilities: {
+            /**
+             * @description A file whose writing was interrupted goes on where it stopped (bool TargetCapabilities.Resumable), rather than
+             *     from its start.
+             */
+            resumable?: boolean;
+            /** @description Several parts of a file are written at once (bool TargetCapabilities.ParallelParts). */
+            parallelParts?: boolean;
+            /** @description A file can be read and written anywhere in it, in any order (IStorageRandomAccess). */
+            randomAccess?: boolean;
+            /** @description It's a folder of this computer, which other programs can use by its path (ILocalStorage). */
+            localFolder?: boolean;
+            /** @description It copies files within itself, without their content passing through the app (IStorageCopy). */
+            copy?: boolean;
+            /** @description It moves and renames items within itself (IStorageMove). */
+            move?: boolean;
+            /** @description It deletes items (IStorageDelete). */
+            delete?: boolean;
+            /** @description It makes empty folders and deletes them (IStorageFolders). */
+            folders?: boolean;
         };
         /** @description A kind of storage a location can be. */
         StorageKindInfo: {

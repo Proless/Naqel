@@ -31,3 +31,5 @@ Naqel.Storage.PartialFile.Path.get -> string!
 Naqel.Storage.PartialFile.TakeNameAsync(System.Func<string!, bool, System.Threading.Tasks.Task<bool>!>! rename, System.Func<string!, System.Threading.Tasks.Task<bool>!>! exists, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Storage.PathLock
 static Naqel.Storage.PathLock.AcquireAsync(string! root, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.IDisposable!>!
+Naqel.Files.FileStorage.LocalPathOf(string! path) -> string!
+Naqel.Files.FileStorage.OpenAsync(string! path, bool write, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.IStorageFile!>!

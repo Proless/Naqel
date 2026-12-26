@@ -49,7 +49,7 @@ What stays as it is: sources and targets with their parts, retries and checkpoin
 | Copy on the server | By the system | To build (23a), if the server can | No: SSH.NET doesn't offer it | Yes | Yes |
 | Move on the server | Same disk | Same share | Same server | Yes | No |
 
-The first two are known already, from the target a storage opens (`TargetCapabilities`). The others stay small interfaces a storage has or doesn't, as today. The manager reads them all in one place, and `LocationInfo.Abilities` tells the UIs, in place of `CanMove`, `CanTrash` and `CanCreateFolders`.
+`StorageAbilities.Of` reads them in one place: the first two from the target a storage opens (`TargetCapabilities`), the others from small interfaces a storage has or doesn't. `LocationInfo.Abilities` tells the UIs. Whether a WebDAV server lets a file be read from its middle, only its answers say, so that isn't among them.
 
 ### 2.2 What an engine needs
 

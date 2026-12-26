@@ -712,3 +712,37 @@ static Naqel.Storage.StorageFileNames.CreatePartial(string! path) -> string!
 static Naqel.Storage.StorageFileNames.IsPartial(string! path) -> bool
 static Naqel.Storage.StorageFileNames.IsPartialOf(string! partial, string! path, bool ignoreCase = false) -> bool
 static Naqel.Storage.StorageFileNames.WithNumber(string! path, int number) -> string!
+Naqel.Storage.ILocalStorage
+Naqel.Storage.IStorageRandomAccess
+Naqel.Storage.IStorageFile
+Naqel.Storage.StorageAbilities
+override Naqel.Storage.StorageAbilities.ToString() -> string!
+static Naqel.Storage.StorageAbilities.operator !=(Naqel.Storage.StorageAbilities? left, Naqel.Storage.StorageAbilities? right) -> bool
+static Naqel.Storage.StorageAbilities.operator ==(Naqel.Storage.StorageAbilities? left, Naqel.Storage.StorageAbilities? right) -> bool
+override Naqel.Storage.StorageAbilities.GetHashCode() -> int
+override Naqel.Storage.StorageAbilities.Equals(object? obj) -> bool
+Naqel.Storage.StorageAbilities.Equals(Naqel.Storage.StorageAbilities? other) -> bool
+Naqel.Storage.StorageAbilities.<Clone>$() -> Naqel.Storage.StorageAbilities!
+Naqel.Storage.StorageAbilities.StorageAbilities() -> void
+Naqel.Storage.ILocalStorage.LocalPathOf(string! path) -> string!
+Naqel.Storage.StorageAbilities.Resumable.init -> void
+Naqel.Storage.StorageAbilities.Resumable.get -> bool
+Naqel.Storage.StorageAbilities.ParallelParts.init -> void
+Naqel.Storage.StorageAbilities.ParallelParts.get -> bool
+Naqel.Storage.StorageAbilities.RandomAccess.get -> bool
+Naqel.Storage.StorageAbilities.RandomAccess.init -> void
+Naqel.Storage.StorageAbilities.LocalFolder.get -> bool
+Naqel.Storage.StorageAbilities.LocalFolder.init -> void
+Naqel.Storage.StorageAbilities.Copy.init -> void
+Naqel.Storage.StorageAbilities.Copy.get -> bool
+Naqel.Storage.StorageAbilities.Move.get -> bool
+Naqel.Storage.StorageAbilities.Delete.get -> bool
+Naqel.Storage.StorageAbilities.Move.init -> void
+Naqel.Storage.StorageAbilities.Delete.init -> void
+Naqel.Storage.StorageAbilities.Folders.init -> void
+Naqel.Storage.StorageAbilities.Folders.get -> bool
+Naqel.Storage.IStorageFile.ReadAsync(long position, System.Memory<byte> buffer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+Naqel.Storage.IStorageFile.WriteAsync(long position, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static Naqel.Storage.StorageAbilities.Of(Naqel.Storage.IStorage! storage) -> Naqel.Storage.StorageAbilities!
+Naqel.Storage.IStorageFile.FlushAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Storage.IStorageRandomAccess.OpenAsync(string! path, bool write, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.IStorageFile!>!

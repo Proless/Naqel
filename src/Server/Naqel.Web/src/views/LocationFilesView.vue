@@ -14,7 +14,7 @@ import { copyText } from '../lib/clipboard'
 import { cleanFolder } from '../lib/destinations'
 import { folderOf, iconOf, pathIn } from '../lib/files'
 import { absoluteTime, bytes, relativeTime } from '../lib/format'
-import { locationTitle, summaryOf, type LocationItem, type TrashedItem } from '../lib/locations'
+import { locationTitle, summaryOf, type LocationInfo, type LocationItem, type TrashedItem } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 
@@ -32,6 +32,9 @@ const name = computed(() => String(route.params.name))
 const path = computed(() => (typeof route.query.path === 'string' ? cleanFolder(route.query.path) : ''))
 const inTrash = computed(() => route.params.trash === 'trash')
 const location = computed(() => locations.all.find((each) => each.name === name.value))
+const abilities = computed<Partial<LocationInfo['abilities']>>(() => location.value?.abilities ?? {})
+// What's deleted moves to the trash first, and is deleted from there
+const canTrash = computed(() => abilities.value.move && abilities.value.delete)
 const open = (folder: string) => void router.push({ params: { name: name.value, trash: '' }, query: folder ? { path: folder } : {} })
 
 const items = ref<LocationItem[] | null>(null)
@@ -142,7 +145,7 @@ async function end(run: () => Promise<void>): Promise<void> {
 
 function menu(item: LocationItem): DropdownMenuItem[] {
   return [
-    ...(location.value?.canMove
+    ...(abilities.value.move
       ? [
           { label: t('files.rename'), icon: 'i-lucide-pencil', onSelect: () => ((renaming.value = item), (renameOpen.value = true)) },
           { label: t('files.move'), icon: 'i-lucide-folder-input', onSelect: () => askMove([item]) },
@@ -156,7 +159,7 @@ function menu(item: LocationItem): DropdownMenuItem[] {
         toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })
       },
     },
-    ...(location.value?.canTrash ? [{ label: t('files.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => void remove([item]) }] : []),
+    ...(canTrash.value ? [{ label: t('files.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => void remove([item]) }] : []),
   ]
 }
 </script>
@@ -169,8 +172,8 @@ function menu(item: LocationItem): DropdownMenuItem[] {
         <AppButton kind="danger" size="lg" icon="i-lucide-trash-2" :disabled="!trash?.length" @click="emptyOpen = true">{{ t('files.emptyTrash') }}</AppButton>
       </template>
       <template v-else>
-        <AppButton v-if="location?.canTrash" kind="secondary" size="lg" icon="i-lucide-trash-2" @click="router.push({ params: { name, trash: 'trash' } })">{{ t('files.trash') }}</AppButton>
-        <AppButton v-if="location?.canCreateFolders" size="lg" icon="i-lucide-folder-plus" :disabled="items === null" @click="naming = true">{{ t('locations.folder.new') }}</AppButton>
+        <AppButton v-if="canTrash" kind="secondary" size="lg" icon="i-lucide-trash-2" @click="router.push({ params: { name, trash: 'trash' } })">{{ t('files.trash') }}</AppButton>
+        <AppButton v-if="abilities.folders" size="lg" icon="i-lucide-folder-plus" :disabled="items === null" @click="naming = true">{{ t('locations.folder.new') }}</AppButton>
       </template>
     </PageHeader>
 
@@ -201,8 +204,8 @@ function menu(item: LocationItem): DropdownMenuItem[] {
           <FolderTrail :location="name" :path="path" @open="open" />
           <div v-if="chosen.length > 0" class="bar__chosen" role="group" :aria-label="t('files.selected', { count: chosen.length })">
             <span class="bar__count">{{ t('files.selected', { count: chosen.length }) }}</span>
-            <AppButton v-if="location?.canMove" kind="secondary" size="sm" icon="i-lucide-folder-input" @click="askMove(chosen)">{{ t('files.move') }}</AppButton>
-            <AppButton v-if="location?.canTrash" kind="danger-quiet" size="sm" icon="i-lucide-trash-2" @click="remove(chosen)">{{ t('files.delete') }}</AppButton>
+            <AppButton v-if="abilities.move" kind="secondary" size="sm" icon="i-lucide-folder-input" @click="askMove(chosen)">{{ t('files.move') }}</AppButton>
+            <AppButton v-if="canTrash" kind="danger-quiet" size="sm" icon="i-lucide-trash-2" @click="remove(chosen)">{{ t('files.delete') }}</AppButton>
           </div>
           <AppButton v-else kind="quiet" size="sm" icon="i-lucide-refresh-cw" class="bar__refresh" :aria-label="t('files.refresh')" :title="t('files.refresh')" @click="load" />
         </div>

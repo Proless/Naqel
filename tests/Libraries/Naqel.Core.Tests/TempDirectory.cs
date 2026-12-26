@@ -7,10 +7,12 @@ namespace Naqel.Core.Tests;
 /// </summary>
 public sealed class TempDirectory : IDisposable
 {
-    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NaqelTests", Guid.NewGuid().ToString("N"));
+    public string Path { get; }
 
-    public TempDirectory()
+    /// <param name="folder">The folder it's made in; one of the tests' own in the system's for temporary files by default</param>
+    public TempDirectory(string? folder = null)
     {
+        Path = System.IO.Path.Combine(folder ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NaqelTests"), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path);
     }
 

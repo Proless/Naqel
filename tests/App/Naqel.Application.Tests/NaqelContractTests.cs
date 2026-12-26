@@ -1054,7 +1054,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
     {
         var naqel = await StartAsync();
         var location = await FolderAsync(naqel, "downloads", Downloads);
-        Assert.Equal((true, true, true), (location.CanMove, location.CanTrash, location.CanCreateFolders));
+        Assert.Equal(new StorageAbilities { Resumable = true, ParallelParts = true, RandomAccess = true, LocalFolder = true, Copy = true, Move = true, Delete = true, Folders = true }, location.Abilities);
         WriteFile("in/a.txt", "a");
         WriteFile("in/deep/b.txt", "b");
         await FolderAsync(naqel, "inbox", Path.Combine(_temp, "in"));

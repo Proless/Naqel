@@ -53,32 +53,15 @@ serve protected -e NAQEL_PASSWORD=e2e-password
 serve fresh
 serve plugins
 
-# An SSH server with SFTP, whose user me signs in with the password secret or the key it made, which the tests get
-docker build --quiet --tag naqel-e2e-sftp - >/dev/null <<'DOCKERFILE'
-FROM alpine:3.21
-RUN apk add --no-cache openssh-server openssh-sftp-server openssh-keygen \
-    && ssh-keygen -A \
-    && adduser -D me && echo 'me:secret' | chpasswd \
-    && mkdir -p /home/me/.ssh /home/me/upload && ssh-keygen -q -t ed25519 -N '' -C e2e -f /key \
-    && cp /key.pub /home/me/.ssh/authorized_keys && chown -R me:me /home/me && chmod 700 /home/me/.ssh
-CMD ["/usr/sbin/sshd", "-D", "-e"]
-DOCKERFILE
+# An SSH server with SFTP, whose key the tests get too
+servers="$(dirname "${BASH_SOURCE[0]}")/../../build/storage-servers"
+docker build --quiet --tag naqel-e2e-sftp - < "$servers/sftp.Dockerfile" >/dev/null
 docker run -d --name "$run-sftp" --network "$run" naqel-e2e-sftp >/dev/null
 sftp_key="$(docker exec "$run-sftp" cat /key)"
 sftp_host_key="$(docker exec "$run-sftp" ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2)"
 
-# A Samba server, whose user me signs in with the password secret to the share media, and to sealed, the same encrypted.
-# Its log is only looked at when a test fails
-docker build --quiet --tag naqel-e2e-smb - >/dev/null <<'DOCKERFILE'
-FROM alpine:3.21
-RUN apk add --no-cache samba-server samba-common-tools \
-    && adduser -D me && mkdir /media/share && chown me /media/share \
-    && printf '%s\n' '[global]' 'server role = standalone server' 'server min protocol = SMB2_02' 'map to guest = never' \
-        '[media]' 'path = /media/share' 'read only = no' 'valid users = me' \
-        '[sealed]' 'path = /media/share' 'read only = no' 'valid users = me' 'smb encrypt = required' > /etc/samba/smb.conf \
-    && printf 'secret\nsecret\n' | smbpasswd -a -s me
-CMD ["smbd", "--foreground", "--no-process-group", "--debug-stdout"]
-DOCKERFILE
+# A Samba server; its log is only looked at when a test fails
+docker build --quiet --tag naqel-e2e-smb - < "$servers/smb.Dockerfile" >/dev/null
 docker run -d --name "$run-smb" --network "$run" naqel-e2e-smb >/dev/null
 
 # The tests run on a copy of what they need of the web project, with only the packages they use, in the versions it has

@@ -277,7 +277,8 @@ public sealed class FakeSftpServer
             {
                 throw new NotSupportedException("The server has no posix-rename");
             }
-            if (server._nodes.ContainsKey(target) && !replace)
+            // OpenSSH's rename that replaces replaces no folder with a file either
+            if (server._nodes.TryGetValue(target, out var there) && (!replace || there.IsFolder))
             {
                 throw new TransferException($"The server refused it ({from})", TransferErrorKind.Protocol);
             }
