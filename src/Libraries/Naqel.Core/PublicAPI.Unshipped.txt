@@ -15,3 +15,19 @@ Naqel.RetryPolicy.MaxRequestedDelay.get -> System.TimeSpan?
 Naqel.Files.FileStorage.CreateFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
 Naqel.Files.FileStorage.DeleteEmptyFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 Naqel.Files.FileStorage.GetDetailsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageDetails!>!
+Naqel.Files.FileTarget.PathOf(Naqel.SourceInfo! source) -> string!
+Naqel.Storage.DurableWrites
+Naqel.Storage.DurableWrites.DurableWrites() -> void
+Naqel.Storage.DurableWrites.DurableWrites(System.TimeSpan interval) -> void
+Naqel.Storage.DurableWrites.End.get -> long
+static Naqel.Storage.DurableWrites.DefaultInterval.get -> System.TimeSpan
+Naqel.Storage.DurableWrites.LengthFrom(long position) -> long
+Naqel.Storage.DurableWrites.WriteAsync(long position, System.Func<System.Func<int, System.Threading.Tasks.Task!>!, System.Threading.Tasks.Task!>! write, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! flush, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Storage.PartialFile
+Naqel.Storage.PartialFile.CheckLength(long actual, long expected) -> bool
+Naqel.Storage.PartialFile.PartialFile(string! root, string! partialPath, string! path, Naqel.Storage.WriteMode mode) -> void
+Naqel.Storage.PartialFile.PartialPath.get -> string!
+Naqel.Storage.PartialFile.Path.get -> string!
+Naqel.Storage.PartialFile.TakeNameAsync(System.Func<string!, bool, System.Threading.Tasks.Task<bool>!>! rename, System.Func<string!, System.Threading.Tasks.Task<bool>!>! exists, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Storage.PathLock
+static Naqel.Storage.PathLock.AcquireAsync(string! root, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.IDisposable!>!

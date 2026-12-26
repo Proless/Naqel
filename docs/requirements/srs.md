@@ -357,8 +357,8 @@ Requirement keywords: *must* for Must, *should* for Should, *could* for Could.
 | NFR-REL-02 | A crash or restart must lose at most progress since the last checkpoint. | Must | Done | `NaqelEngineTests`, `DatabaseTests` |
 | NFR-REL-03 | A failing plugin, observer or subscriber must not fail jobs or the app. | Must | Done | `JobManagerTests`, `PluginHostTests`, `EventHubTests` |
 | NFR-REL-04 | Long transfers must keep their guarantees over time, against real servers. | Should | Done | soak test |
-| NFR-REL-05 | Transfers running at once must never write into each other's files, whatever their write modes, storages and routes: an unfinished file belongs to one transfer, and one file is written by one transfer at a time. | Must | Planned (phase 21, first) | — |
-| NFR-REL-06 | A file must have its final name only once it's whole and its storage has it for good, on every storage that can rename, so that nothing that breaks off, a power cut included, leaves a file that looks complete. | Must | Planned (phase 21, first) | — |
+| NFR-REL-05 | Transfers running at once must never write into each other's files, whatever their write modes, storages and routes: an unfinished file belongs to one transfer, and one file is written by one transfer at a time. | Must | Partial: Naqel's own engine, on every storage; the files yt-dlp and torrents save join it in phase 21 | `WholeFileTests`, `WholeFilePropertyTests`, `NaqelEngineTests` |
+| NFR-REL-06 | A file must have its final name only once it's whole and its storage has it for good, on every storage that can rename, so that nothing that breaks off, a power cut included, leaves a file that looks complete. | Must | Partial: Naqel's own engine, on every storage; torrents' unfinished files in phase 21c | `WholeFileTests`, `WholeFilePropertyTests`, `DurableWritesTests` |
 | NFR-REL-07 | Saved files must be read back from their storage and compared with what was transferred: always before a move deletes an original and for torrents on network storages, and for every transfer where the user turns it on. | Must | Planned (phase 21) | — |
 
 ### 5.4 Performance

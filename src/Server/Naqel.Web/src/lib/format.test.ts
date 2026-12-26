@@ -16,7 +16,7 @@ import {
   stateText,
   stateTone,
   statusText,
-  waitsForStorage,
+  isHeld,
   waitsUntil,
 } from './format'
 
@@ -129,9 +129,9 @@ describe('formats', () => {
   it('says that a queued job waits for its location, which has an error but no time', () => {
     const error = { kind: 'Network' as const, message: "nas:/films isn't mounted", isTransient: true, key: null } as unknown as JobInfo['error']
     const held = { state: 'Queued' as const, waitsUntil: null, error }
-    expect([statusText(held), waitsForStorage(held)]).toEqual(['Waiting', true])
-    expect(waitsForStorage({ ...held, state: 'Failed' })).toBe(false)
-    expect(waitsForStorage({ ...held, waitsUntil: '2026-01-02T03:04:05+00:00' })).toBe(false)
+    expect([statusText(held), isHeld(held)]).toEqual(['Waiting', true])
+    expect(isHeld({ ...held, state: 'Failed' })).toBe(false)
+    expect(isHeld({ ...held, waitsUntil: '2026-01-02T03:04:05+00:00' })).toBe(false)
   })
 
   it('splits a share into its number and its percent sign, in the language\'s order', () => {

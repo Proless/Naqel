@@ -28,6 +28,12 @@ public sealed class FakeHttpServer : HttpMessageHandler
     /// <summary>When set, the server sends this Last-Modified date and accepts it in If-Range</summary>
     public DateTimeOffset? LastModified { get; set; }
 
+    /// <summary>
+    /// The server's time, if it says it: as Apache, it then sends ranges by the content's date only once that's a minute old,
+    /// as content that's changed again in the same second has the same one.
+    /// </summary>
+    public DateTimeOffset? Date { get; set; }
+
     /// <summary>Extra response headers, such as Repr-Digest</summary>
     public Dictionary<string, string> Headers { get; } = new();
 
@@ -88,7 +94,7 @@ public sealed class FakeHttpServer : HttpMessageHandler
 
         // With If-Range, a changed file is answered with the whole new content instead of the range
         var ifRange = request.Headers.IfRange;
-        var rangeStillValid = ifRange == null || (ifRange.EntityTag is { } tag ? !tag.IsWeak && tag.ToString() == ETag : ifRange.Date == LastModified);
+        var rangeStillValid = ifRange == null || (ifRange.EntityTag is { } tag ? !tag.IsWeak && tag.ToString() == ETag : ifRange.Date == LastModified && !(Date - LastModified < TimeSpan.FromMinutes(1)));
 
         if (SupportsRanges && rangeStillValid && request.Headers.Range is { } range)
         {
@@ -131,6 +137,7 @@ public sealed class FakeHttpServer : HttpMessageHandler
             response.Headers.ETag = EntityTagHeaderValue.Parse(ETag);
         }
         response.Content.Headers.LastModified = LastModified;
+        response.Headers.Date = Date;
 
         if (SupportsRanges)
         {

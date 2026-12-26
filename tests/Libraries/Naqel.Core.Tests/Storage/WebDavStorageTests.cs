@@ -51,11 +51,12 @@ public sealed class WebDavStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task A_folder_lists_its_folders_and_files_depth_first_in_name_order()
+    public async Task A_folder_lists_its_folders_and_files_depth_first_in_name_order_without_partial_files()
     {
         _server.AddFile("b.txt", [1]);
         _server.AddFile("a/one.txt", [2]);
         _server.AddFile("a/deep/two.txt", [3]);
+        _server.AddFile("c.mkv.0123abcd.naqel-part", [4]);
         var storage = Storage();
 
         var all = await ListAsync(storage, "", recursive: true);
@@ -138,6 +139,39 @@ public sealed class WebDavStorageTests : IDisposable
         Assert.Equal(TransferErrorKind.AlreadyExists, refused.Kind);
         Assert.Equal("a.txt", replaced.TargetMetadata[StorageMetadata.Path]);
         Assert.Equal("a (2).txt", kept.TargetMetadata[StorageMetadata.Path]);
+    }
+
+    [Fact]
+    public async Task A_file_is_uploaded_under_a_name_of_its_own_and_moved_to_its_name_once_its_whole()
+    {
+        _server.AddFile("a.txt", [1]);
+        var storage = Storage();
+
+        await Transfer.From(new MemorySource([2, 3])).To(storage.OpenWrite("a.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
+
+        var uploads = _server.Requests.Where(request => request.StartsWith("PUT", StringComparison.Ordinal) || request.StartsWith("MOVE", StringComparison.Ordinal)).ToList();
+        var partial = uploads[0].Substring("PUT /remote.php/dav/files/me/".Length);
+        Assert.True(StorageFileNames.IsPartialOf(partial, "a.txt"));
+        Assert.Equal("MOVE /remote.php/dav/files/me/" + partial, uploads[1]);
+        Assert.Equal(["a.txt"], _server.Paths());
+        Assert.Equal([2, 3], _server.ContentOf("a.txt"));
+    }
+
+    [Fact]
+    public async Task A_file_never_replaces_a_folder_with_what_is_in_it()
+    {
+        _server.AddFile("first/b.txt", [1]);
+        var storage = Storage();
+        var late = await storage.OpenWrite("second", WriteMode.Overwrite, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 1 }), Token);
+        await late.WritePartAsync(ByteRange.All, new MemoryStream([2]), Token);
+        _server.AddFile("second/b.txt", [3]);
+
+        var there = await Assert.ThrowsAnyAsync<TransferException>(() => Transfer.From(new MemorySource([4])).To(storage.OpenWrite("first", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token));
+        var meanwhile = await Assert.ThrowsAsync<TransferException>(() => late.CompleteAsync(Token));
+        await late.AbortAsync(Token);
+
+        Assert.Equal((TransferErrorKind.AlreadyExists, TransferErrorKind.AlreadyExists), (there.Kind, meanwhile.Kind));
+        Assert.Equal(["first", "first/b.txt", "second", "second/b.txt"], _server.Paths());
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 import type { JobInfo, JobState } from '../api/client'
 import { t } from '../i18n'
-import { jobName, waitsForStorage } from './format'
+import { jobName, isHeld } from './format'
 import type { Group } from './groups'
 
 /** Whether a job can be paused now, as on the desktop. */
@@ -13,9 +13,9 @@ export function canResume(state: JobState): boolean {
   return state === 'Paused' || state === 'Failed'
 }
 
-/** Whether a job can be made to go on, also one that waits to be tried again, or for its location, which is then tried now. */
+/** Whether a job can be made to go on, also one that waits to be tried again, for its location or for a file, which is then tried now. */
 export function canContinue(job: JobInfo): boolean {
-  return canResume(job.state) || job.waitsUntil != null || waitsForStorage(job)
+  return canResume(job.state) || job.waitsUntil != null || isHeld(job)
 }
 
 /** The links in what was pasted, typed or dropped: one or more, split by lines or spaces, each once. */

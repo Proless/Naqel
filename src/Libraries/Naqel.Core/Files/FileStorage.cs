@@ -17,7 +17,7 @@ namespace Naqel.Files;
 /// <remarks>
 /// <list type="bullet">
 /// <item>Paths ignore case on Windows, as its file systems usually do, and keep it elsewhere.</item>
-/// <item>Files a transfer is still writing (<see cref="FileTarget.PartialExtension"/>) and checkpoints
+/// <item>Files a transfer is still writing (<see cref="StorageFileNames.IsPartial"/>) and checkpoints
 /// (<see cref="FileCheckpointStore.Extension"/>) aren't listed, since they aren't content.</item>
 /// <item>Written names are made safe for every OS, as <see cref="FileTarget.InDirectory"/> does.</item>
 /// </list>
@@ -185,7 +185,16 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
             }
             else
             {
-                File.Move(from, to);
+                switch (AtomicFile.Move(from, to, replace: false))
+                {
+                    case AtomicFile.Outcome.NameTaken:
+                        throw Taken(path);
+                    case AtomicFile.Outcome.OtherFileSystem:
+                        // Such as a disk mounted on a folder in this one
+                        Copy(from, to, path);
+                        File.Delete(from);
+                        break;
+                }
             }
         }
         catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
@@ -201,7 +210,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         var full = WritePath(path);
         if (File.Exists(full) || Directory.Exists(full))
         {
-            throw new TransferException($"Something is at '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
+            throw Taken(path);
         }
         try
         {
@@ -261,7 +270,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         var (from, to, copied) = Prepare(file, path);
         try
         {
-            File.Copy(from, to, overwrite: false);
+            Copy(from, to, path);
         }
         catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
         {
@@ -270,8 +279,35 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         return Task.FromResult(Find(RelativePath.Split(copied))!);
     }
 
+    // Whole before it has its name, as a file written is
+    private static void Copy(string from, string to, string path)
+    {
+        var partial = Path.Combine(Path.GetDirectoryName(to)!, StorageFileNames.CreatePartial(Path.GetFileName(to)));
+        try
+        {
+            File.Copy(from, partial, overwrite: false);
+            using (var file = new FileStream(partial, FileMode.Open, FileAccess.Write))
+            {
+                file.Flush(flushToDisk: true);
+            }
+            if (AtomicFile.Move(partial, to, replace: false) != AtomicFile.Outcome.Moved)
+            {
+                throw Taken(path);
+            }
+        }
+        catch (Exception)
+        {
+            File.Delete(partial);
+            throw;
+        }
+        AtomicFile.FlushName(to);
+    }
+
+    private static TransferException Taken(string path) =>
+        new($"Something is at '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
+
     private static bool IsInProgress(FileInfo file) =>
-        file.Name.EndsWith(FileTarget.PartialExtension, StringComparison.OrdinalIgnoreCase) ||
+        StorageFileNames.IsPartial(file.Name) ||
         file.Name.EndsWith(FileCheckpointStore.Extension, StringComparison.OrdinalIgnoreCase);
 
     // The item at the path, with the case it has on disk
@@ -317,7 +353,7 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         var to = WritePath(path);
         if (File.Exists(to) || Directory.Exists(to))
         {
-            throw new TransferException($"Something is at '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
+            throw Taken(path);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         return (from, to, PathOf(to));

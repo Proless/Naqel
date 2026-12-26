@@ -155,14 +155,14 @@ export function waitsUntil(job: Pick<JobInfo, 'waitsUntil'>): Date | null {
   return job.waitsUntil ? new Date(job.waitsUntil) : null
 }
 
-/** Whether a job waits in the queue for what its location is on, such as a share that isn't mounted, for as long as it takes. */
-export function waitsForStorage(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): boolean {
+/** Whether a job waits in the queue for as long as it takes: for what its location is on, such as a share that isn't mounted, or for a file another writes. */
+export function isHeld(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): boolean {
   return job.state === 'Queued' && job.error != null && !job.waitsUntil
 }
 
-/** Where a job stands, as the UI says it: its state, or that it waits, to be tried again or for its location. */
+/** Where a job stands, as the UI says it: its state, or that it waits, to be tried again, for its location or for a file. */
 export function statusText(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): string {
-  return waitsUntil(job) || waitsForStorage(job) ? t('states.Waiting') : stateText(job.state)
+  return waitsUntil(job) || isHeld(job) ? t('states.Waiting') : stateText(job.state)
 }
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'

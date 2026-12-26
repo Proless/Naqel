@@ -6,7 +6,7 @@ import { joinParts } from '../i18n'
 import { translatePluginMessage } from '../i18n/plugins'
 import { canPause, canResume } from '../lib/actions'
 import { factsLine } from '../lib/facts'
-import { bytes, isDone, isRunning, jobName, percent, rate, relativeTime, remaining, statusText, waitsForStorage, waitsUntil } from '../lib/format'
+import { bytes, isDone, isRunning, jobName, percent, rate, relativeTime, remaining, statusText, isHeld, waitsUntil } from '../lib/format'
 import { groupOf } from '../lib/groups'
 import { placeText, siteOf, typeLooks, typeOf } from '../lib/jobs'
 import { segmentsOf } from '../lib/parts'
@@ -78,8 +78,8 @@ export function useTransfer(source: () => JobInfo) {
     const until = waitsUntil(job.value)
     return until && new Date(Math.max(until.getTime(), clock.value.getTime()))
   })
-  /** Whether it waits for more than its turn: for a time, or for its location's storage. */
-  const held = computed(() => waiting.value !== null || waitsForStorage(job.value))
+  /** Whether it waits for more than its turn: for a time, for its location's storage, or for a file. */
+  const held = computed(() => waiting.value !== null || isHeld(job.value))
   const completed = computed(() => (job.value.completed ? new Date(Math.min(Date.parse(job.value.completed), clock.value.getTime())) : null))
 
   /** Why it failed or waits, in the words of the plugin whose engine ran it, where they name it. */

@@ -10,9 +10,10 @@ namespace Naqel.Manager;
 /// <param name="jobs">The manager's jobs</param>
 /// <param name="resolvers">Say where a job's content comes from</param>
 /// <param name="locations">Say whether what a job reads from and saves to is there</param>
+/// <param name="files">Say whether another job writes the file one is to replace</param>
 /// <param name="time">The clock</param>
 /// <param name="waited">Called when the first of the jobs that wait may be tried again</param>
-internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, StorageLocations locations, TimeProvider time, Action waited) : IAsyncDisposable
+internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, StorageLocations locations, WrittenFiles files, TimeProvider time, Action waited) : IAsyncDisposable
 {
     /// <summary>How often a location whose storage is missing is looked at again, while jobs wait for it.</summary>
     internal static readonly TimeSpan LooksAgain = TimeSpan.FromSeconds(30);
@@ -85,17 +86,24 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
 
     private static bool IsDue(ManagedJob job, DateTimeOffset now) => job.Info.State == JobState.Queued && !(job.Info.WaitsUntil > now);
 
-    // A queued job has an error only while it waits: for a time, or, without one, for a location's storage
+    // A queued job has an error only while it waits: for a time, or, without one, for a location's storage or for a file
     private static bool IsHeld(ManagedJob job) => job.Info is { State: JobState.Queued, Error: not null, WaitsUntil: null };
 
-    // Has the queued jobs whose storage is missing wait for it, and those whose storage is back wait for their turn
+    // Has the queued jobs whose storage is missing, or whose file another job writes, wait for it, and those that have it
+    // again wait for their turn
     private async Task HoldAsync(DateTimeOffset now)
     {
         var asked = new Dictionary<string, JobError?>(StringComparer.Ordinal);
+        // The first of those that wait for a file has it next, and may be on its way to it already
+        var given = jobs.All.Where(job => job.Info.State.IsActive()).Select(job => files.WaitOf(job.Info.Id)?.Key).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var changed = new List<(ManagedJob Job, JobError? Missing)>();
         foreach (var job in jobs.All.Where(job => IsDue(job, now)))
         {
             var missing = await MissingAsync(job.Info, asked, fresh: false).ConfigureAwait(false);
+            if (missing == null && files.WaitOf(job.Info.Id) is { } wait && (files.IsWritten(wait.Key) || !given.Add(wait.Key)))
+            {
+                missing = FileInUse.ErrorFor(wait.Name);
+            }
             // By its words, as an error is equal only to itself
             if (missing == null ? IsHeld(job) : missing.Message != job.Info.Error?.Message || !IsHeld(job))
             {
@@ -137,11 +145,12 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
 
     /// <summary>
     /// Takes in that a job failed: one whose location's storage is missing waits in the queue until
-    /// it's back; one asked to come back later waits there, unless it has only been waiting for too long; any other failed.
+    /// it's back, and one that's to replace a file another job writes until that's done; one asked to come back later waits there, unless it has only been waiting for too long; any other failed.
     /// </summary>
     public async Task FailAsync(ManagedJob job, JobError error)
     {
-        if (await MissingAsync(job.Info, new Dictionary<string, JobError?>(StringComparer.Ordinal), fresh: true).ConfigureAwait(false) is { } missing)
+        if (await MissingAsync(job.Info, new Dictionary<string, JobError?>(StringComparer.Ordinal), fresh: true).ConfigureAwait(false) is { } missing
+            || FileInUse.Is(missing = error))
         {
             job.WaitingSince = null;
             await jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = missing, WaitsUntil = null }, JobEventKind.StateChanged).ConfigureAwait(false);

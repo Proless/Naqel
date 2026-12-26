@@ -164,7 +164,7 @@ public sealed class CheckpointStoreTests : IDisposable
     {
         var store = FileCheckpointStore.For(_temp.File("out.bin"));
         await CancelWhenStalledAsync(FileTarget.InDirectory(_temp.Path, conflict: FileConflict.KeepBoth), store);
-        Assert.Contains("memory.bin" + FileTarget.PartialExtension, Directory.GetFiles(_temp.Path).Select(Path.GetFileName));
+        Assert.Single(TempDirectory.PartialsOf(_temp.File("memory.bin")));
         var changed = new MemorySource(_content) { Version = "v2" };
 
         var result = await new TransferClient(Options).From(changed).To(FileTarget.InDirectory(_temp.Path, conflict: FileConflict.KeepBoth))

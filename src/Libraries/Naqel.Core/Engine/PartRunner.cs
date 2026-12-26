@@ -327,7 +327,8 @@ internal sealed class PartRunner
     /// <summary>
     /// After a failed attempt, sets the part back to the bytes the target is known to keep, so the next attempt
     /// continues from there: all it read when <paramref name="resume"/> says the target kept them, what it acknowledged
-    /// for an <see cref="IAcknowledgingSession"/>, even when the session itself failed, and nothing otherwise.
+    /// for an <see cref="IAcknowledgingSession"/> or has on its disk for an <see cref="IDurableSession"/>, even when the
+    /// session itself failed, and nothing otherwise.
     /// </summary>
     /// <returns><c>false</c> when the part would have to go back behind what an acknowledging session already
     /// acknowledged, which that session can't take again; the part is left as it was then</returns>
@@ -342,6 +343,11 @@ internal sealed class PartRunner
             {
                 kept = acknowledged;
             }
+        }
+        else if (_state.Durable is { } durable && _state.CanResumePart())
+        {
+            // Also after the source failed, as what the session couldn't flush then may be lost
+            kept = Math.Min(RunState.DurableOf(durable, part), part.Consumed);
         }
         if (kept < part.Consumed && _state.IsHashing)
         {
@@ -463,7 +469,7 @@ internal sealed class PartRunner
         }
         finally
         {
-            part.Attempt = null;
+            _state.EndAttempt(part);
             watchdog?.Dispose();
             source?.Dispose();
         }

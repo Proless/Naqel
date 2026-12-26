@@ -64,7 +64,7 @@ public sealed class HttpSourceTests : IDisposable
         Assert.Equal(server.Content, File.ReadAllBytes(path));
         Assert.Equal(1, server.RequestCount);
         Assert.Null(Assert.Single(server.RequestedRanges));
-        Assert.False(File.Exists(path + FileTarget.PartialExtension));
+        Assert.Empty(TempDirectory.PartialsOf(path));
         Assert.Equal("\"v1\"", result.Source.Version);
         Assert.True(result.Source.SupportsRanges);
     }
@@ -505,7 +505,7 @@ public sealed class HttpSourceTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
 
         Assert.False(File.Exists(path));
-        var partial = File.ReadAllBytes(path + FileTarget.PartialExtension);
+        var partial = File.ReadAllBytes(Assert.Single(TempDirectory.PartialsOf(path)));
         Assert.Equal(server.Content.AsSpan(0, 10_000).ToArray(), partial.AsSpan(0, 10_000).ToArray());
     }
 

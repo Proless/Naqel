@@ -52,6 +52,15 @@ internal interface ISmbFile
     /// <summary>Writes all of <paramref name="content"/> at <paramref name="offset"/>; the server has it once this returns.</summary>
     Task WriteAsync(long offset, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Has the server put what was written to the file on its disk, also what other connections wrote.
+    /// </summary>
+    /// <returns><c>false</c> when the server refused: it can't, or it couldn't</returns>
+    Task<bool> FlushAsync(CancellationToken cancellationToken);
+
+    /// <summary>How many bytes the file has.</summary>
+    Task<long> GetLengthAsync(CancellationToken cancellationToken);
+
     /// <summary>Makes the file <paramref name="length"/> bytes long.</summary>
     Task SetLengthAsync(long length, CancellationToken cancellationToken);
 
@@ -70,7 +79,7 @@ internal enum SmbOpenMode
     /// <summary>To write into one that's there.</summary>
     Write,
 
-    /// <summary>To write one made anew, empty, in place of one that's there.</summary>
+    /// <summary>To write one made anew, empty; it fails as <see cref="TransferErrorKind.AlreadyExists"/> when there's one.</summary>
     Create
 }
 

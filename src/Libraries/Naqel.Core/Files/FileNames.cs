@@ -13,10 +13,10 @@ namespace Naqel.Files;
 internal static class FileNames
 {
     /// <summary>
-    /// The most UTF-8 bytes in a safe name. File systems allow 255; this leaves room for
-    /// <see cref="FileTarget.PartialExtension"/> and the <c>" (n)"</c> that <see cref="FileConflict.KeepBoth"/> adds.
+    /// The most UTF-8 bytes in a safe name. File systems allow 255; this leaves room for what's added to a name, such as
+    /// <see cref="FileCheckpointStore.Extension"/> or the <c>" (n)"</c> of <see cref="FileConflict.KeepBoth"/>.
     /// </summary>
-    public const int MaxBytes = 255 - 10 - 8;
+    public const int MaxBytes = 255 - 18;
 
     // Not allowed on Windows; '/' and '\' are treated as separators before this applies
     private static readonly char[] Invalid = ("\"<>|:*?\\/" + ControlCharacters()).ToCharArray();

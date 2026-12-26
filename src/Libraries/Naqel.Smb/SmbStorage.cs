@@ -27,7 +27,7 @@ namespace Naqel.Smb;
 /// <item>Paths match whatever their case, and items have the case they have on the server. Characters a server refuses in
 /// names, such as <c>:</c> and <c>?</c>, become <c>_</c>.</item>
 /// <item>An item's <see cref="StorageItem.Version"/> is its length and the time it last changed.</item>
-/// <item>A file being written is <c>name.naqel-part</c> until it's whole, and isn't listed.</item>
+/// <item>A file being written has a name of its own until it's whole (<see cref="StorageFileNames"/>), and isn't listed.</item>
 /// <item><see cref="WriteMode.Fail"/> and <see cref="WriteMode.KeepBoth"/> look before they write, and the partial file
 /// takes the file's name only where there's none, so a file made meanwhile fails the write or makes it take the next free
 /// name.</item>
@@ -44,6 +44,7 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
     private readonly string _folder;
     private Timer? _idle;
     private bool _disposed;
+    private bool? _canFlush;
 
     /// <summary>
     /// The folder <see cref="SmbOptions.Folder"/> of the share <paramref name="options"/> name as a storage. Nothing
@@ -161,7 +162,7 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
         using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
         var entries = await lease.Connection.ListAsync(FullPath(folder), cancellationToken).ConfigureAwait(false);
         var children = entries
-            .Where(entry => entry.IsFolder || !entry.Name.EndsWith(FileTarget.PartialExtension, StringComparison.OrdinalIgnoreCase))
+            .Where(entry => entry.IsFolder || !StorageFileNames.IsPartial(entry.Name))
             .Where(entry => IsName(entry.Name))
             .OrderByDescending(entry => entry.Name, StringComparer.Ordinal);
         // Last to first, so the first comes out first
@@ -232,6 +233,8 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
             throw new TransferException("The storage's own folder can't be moved", TransferErrorKind.Unsupported, side: TransferSide.Target);
         }
         using (var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false))
+        // After the connection, as a transfer does, so neither waits for what the other has
+        using (await PathLock.AcquireAsync(Describe(), to, cancellationToken).ConfigureAwait(false))
         {
             if (await lease.Connection.GetAsync(FullPath(to), cancellationToken).ConfigureAwait(false) != null)
             {
@@ -387,6 +390,32 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
             }
         }
         idle.ForEach(each => each.Connection.Dispose());
+    }
+
+    /// <summary>
+    /// How often a file is flushed while it's written.
+    /// </summary>
+    internal TimeSpan FlushInterval { get; init; } = DurableWrites.DefaultInterval;
+
+    /// <summary>
+    /// Whether the server puts files on its disk when asked to, once it was asked.
+    /// </summary>
+    internal bool? CanFlush
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _canFlush;
+            }
+        }
+        set
+        {
+            lock (_lock)
+            {
+                _canFlush = value;
+            }
+        }
     }
 
     /// <summary>

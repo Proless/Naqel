@@ -184,7 +184,6 @@ Naqel.TransferResult.TargetMetadata.get -> System.Collections.Generic.IReadOnlyD
 Naqel.TransferResult.Transferred.get -> long
 Naqel.TransferResult.VerifiedChecksum.get -> Naqel.Checksum?
 const Naqel.Files.FileCheckpointStore.Extension = ".naqel-checkpoint" -> string!
-const Naqel.Files.FileTarget.PartialExtension = ".naqel-part" -> string!
 const Naqel.NaqelDiagnostics.ActivitySourceName = "Naqel" -> string!
 const Naqel.NaqelDiagnostics.MeterName = "Naqel" -> string!
 const Naqel.Resolve.DefaultMaxDepth = 8 -> int

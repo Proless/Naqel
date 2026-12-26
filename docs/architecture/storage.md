@@ -1,7 +1,7 @@
 # Any storage, any engine
 
 - **Date:** 2026-12-26
-- **Status:** approved on 2026-12-26; nothing of it is built yet
+- **Status:** approved on 2026-12-26; its first part, whole files, is built, and 21a is next
 - **Phases:** 21 to 23 of [the app's plan](app.md#8-phases)
 
 Naqel is meant to carry anything from anywhere to anywhere. For links and files it does: Naqel's own engine moves any source to any storage. This plan makes the same true for the other engines, for files on the user's own device, and for copying and moving between locations.
@@ -283,9 +283,9 @@ Both are transfers, with a queue, progress, pause and retry, for files and whole
 
 **A file Naqel calls completed is whole and the same as its source.** That comes before speed and before space, for every route and storage, with any number of transfers at once.
 
-### Where it falls short today
+### Where it fell short
 
-Parts, retries and checkpoints already keep content whole for one transfer (`PropertyTests`). Looking at several at once for this plan found gaps:
+Parts, retries and checkpoints already keep content whole for one transfer (`PropertyTests`). Looking at several at once for this plan found gaps. The first part of phase 21 closed the first four, for Naqel's own engine on every storage ([whole files](libraries.md#461-whole-files)); reading back comes with 21b, and torrents' unfinished files with 21c:
 
 | Gap | What happens | Seen |
 |---|---|---|
@@ -300,8 +300,8 @@ Parts, retries and checkpoints already keep content whole for one transfer (`Pro
 
 ### Rules for content
 
-1. **A file gets its name only once it's whole.** Until then it has a name of its own that isn't listed, torrents' files too. WebDAV gets the upload under such a name and then a `MOVE`. Only an upload link can't have this.
-2. **On the disk before it counts:** content is flushed, where the storage can, before a file gets its name and before a checkpoint says it's there.
+1. **A file gets its name only once it's whole.** Until then it has a name of its own that isn't listed, torrents' files too, once Naqel writes their pieces itself (21c): MonoTorrent's own names for unfinished files don't work reliably in the version there is. WebDAV gets the upload under such a name and then a `MOVE`. Only an upload link can't have this.
+2. **On the disk before it counts:** content is flushed, where the storage can, before a file gets its name and before a checkpoint says it's there. A *Folder* and SMB can. SSH.NET has no way to ask an SFTP server for it, and WebDAV has none at all, so there a server's power cut can still take what it said it had, and only reading back (rule 4) finds that.
 3. **The size is always checked** with the storage after writing, and a checksum wherever the source gives one.
 4. **Reading back:** as content passes through, Naqel keeps a hash of every 8 MB. Afterwards it can read the file from its storage and compare, without the source. A block that differs is written again, and the transfer fails if it still does.
 5. **When it's read back:** always for a move, before the original is deleted, and for a torrent on anything but a *Folder*, against the torrent's own hashes. For all other transfers a setting, *Check files after saving*, turns it on.
@@ -311,7 +311,7 @@ Parts, retries and checkpoints already keep content whole for one transfer (`Pro
 ### Rules for transfers at once
 
 1. **An unfinished file belongs to one transfer:** its name has the transfer's own id in it, and it's made only if there's none of that name. So no two transfers can write into the same one, not even from two Naqels, or through two locations that lead to one folder.
-2. **One transfer at a time for a file:** the manager knows which files are being written, ignoring case where the storage does. A second one for the same file takes the next name with *Keep both*, waits for the first with *Replace*, and fails at once with *Fail*.
+2. **One transfer at a time for a file:** the manager knows which files are being written, ignoring case where the storage does. A second one for the same file takes the next name with *Keep both*, waits for the first with *Replace*, and fails at once with *Fail*. Naqel's own engine goes by this list now; yt-dlp and BitTorrent do once they save through Naqel's storages (21c to 21e).
 3. **The last step is one the storage can't do halfway:** a rename that refuses when something is there, unless it's to be replaced.
 4. **What's being written isn't read, moved or deleted.** Transfers, moves and a location's page go by the same list.
 5. **Late writes do no harm:** when a request is given up, its connection is closed, and anything of it that still arrives reaches only that transfer's own unfinished file, with the same bytes for the same place.
@@ -337,10 +337,10 @@ Each is reviewed before the next starts. Each part is a branch of its own, with 
 
 | Part | What | Done when |
 |---|---|---|
-| First | The gaps of section 8 in what's there now: an unfinished file for each transfer alone, one transfer at a time for a file, WebDAV under a name of its own, flushing | The tests of section 11 for transfers at once pass on all four storages, and fail without the fix |
+| First (done) | The gaps of section 8 in what's there now, but for torrents' unfinished files, which 21c brings: an unfinished file for each transfer alone, one transfer at a time for a file, WebDAV under a name of its own, flushing | The tests of section 11 for transfers at once pass on all four storages, and fail without the fix |
 | 21a | The trial of section 6; its result is written here | The table there has its answers |
 | 21b | Abilities, needs, routes, a job's saved files and reading back in the contracts and the manager; one set of tests every storage passes | Folder, SMB, SFTP and WebDAV pass the same tests, and `LocationInfo` says what each can |
-| 21c | Reading and writing anywhere on SMB and SFTP; torrents directly there; seeding from storages | A torrent goes to SMB and SFTP and seeds from there with nothing on Naqel's disk, and survives the server being gone |
+| 21c | Reading and writing anywhere on SMB and SFTP; torrents directly there, their unfinished files under names of their own, in a *Folder* too; seeding from storages | A torrent goes to SMB and SFTP and seeds from there with nothing on Naqel's disk, and survives the server being gone |
 | 21d | Torrents in order, to WebDAV and upload links | A torrent larger than the free space arrives on a slow WebDAV server, within its buffer, and seeds from there |
 | 21e | The work folder: the default, `NAQEL_WORKFOLDER`, changing it while transfers run, its limit and its test; delivery; yt-dlp, and with *When there's room* torrents and files, on them | A playlist larger than the limit is saved whole into WebDAV; a delivery into SMB continues after a restart; a container with `/work` mounted uses it from its first start; and with the mount gone, nothing is written below it |
 | 21f | Room counted for each disk, waiting for space, and all of it in the UI | A full disk has transfers wait and go on, in browser tests |
@@ -383,7 +383,7 @@ These run for every storage and route, and a part isn't done before they pass on
 - **One set of tests for every storage** (21b): what each must do, and what each says it can. A storage that says it can do something and can't fails there. A new storage only adds its fixture.
 - **Every engine with every storage:** a small table of tests with fake engines for each need, so a new route can't break a pair nobody tried.
 - **A small disk:** the transfers of 21 and 22 also run in a container whose data is on a disk of 1 GB, with content larger than that. Whatever keeps more than it should fails there.
-- **Real servers:** Samba, OpenSSH and WebDAV in containers, as the browser tests have them already.
+- **Real servers:** Samba, OpenSSH and WebDAV (Apache and rclone) in containers, with the tests for transfers at once too, from 21b on. A trial of the first part against them found what the servers in memory hadn't shown: Samba and Apache look whether a name is free and then rename, so files that finished in the same moment replaced each other, and Apache refuses a folder another transfer is just making. The servers in memory do the same now.
 - **Interruptions** at each step of a delivery, a device's file and a move.
 - **By hand, by the user:** a real NAS or Windows server, which there's none of here.
 

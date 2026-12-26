@@ -26,8 +26,8 @@ namespace Naqel.WebDav;
 /// <item>Paths keep their case, as most servers do; an item's <see cref="StorageItem.Version"/> is its ETag.</item>
 /// <item>A folder is asked for with its <c>/</c>, and a path the server says is a folder by redirecting to it with its
 /// <c>/</c> is asked again that way, as a redirect drops the credentials.</item>
-/// <item><see cref="WriteMode.Fail"/> and <see cref="WriteMode.KeepBoth"/> look before they write, so a file written by
-/// someone else meanwhile can still be replaced.</item>
+/// <item>A file is uploaded under a name of its own (<see cref="StorageFileNames"/>), which isn't listed, and takes the one
+/// asked for with a <c>MOVE</c> once it's whole.</item>
 /// </list>
 /// </remarks>
 public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageDetails
@@ -124,7 +124,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     {
         var items = await FindAsync(folder, depth: 1, TransferSide.Source, cancellationToken).ConfigureAwait(false)
             ?? throw new TransferException($"There's no folder '{folder}' in {Root}", TransferErrorKind.NotFound, side: TransferSide.Source);
-        var children = items.Where(item => item.Path != folder).OrderBy(item => item.Name, StringComparer.Ordinal).ToList();
+        var children = items.Where(item => item.Path != folder && (item.IsFolder || !StorageFileNames.IsPartial(item.Name))).OrderBy(item => item.Name, StringComparer.Ordinal).ToList();
         for (var i = children.Count - 1; i >= 0; i--)
         {
             pending.Push(children[i]);
@@ -274,22 +274,32 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
             throw new TransferException("The storage's own folder can't be moved or copied", TransferErrorKind.Unsupported, side: TransferSide.Target);
         }
         await MakeFoldersAsync(Parent(to), cancellationToken).ConfigureAwait(false);
-        using var request = new HttpRequestMessage(method, UriOf(item.Path, item.IsFolder));
-        request.Headers.Add("Destination", UriOf(to, item.IsFolder).AbsoluteUri);
         // Never over what's there, as a folder storage doesn't either
-        request.Headers.Add("Overwrite", "F");
-        using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.PreconditionFailed)
+        using var held = await PathLock.AcquireAsync(Root.AbsoluteUri, to, cancellationToken).ConfigureAwait(false);
+        if (!await SendToAsync(method, UriOf(item.Path, item.IsFolder), UriOf(to, item.IsFolder), replace: false, cancellationToken).ConfigureAwait(false))
         {
-            throw new TransferException($"There's something at '{to}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
-        }
-        if (!response.IsSuccessStatusCode)
-        {
-            throw Failure(response, TransferSide.Target);
+            throw AlreadyExists(to);
         }
         return await GetAsync(to, cancellationToken).ConfigureAwait(false)
             ?? throw new TransferException($"The server reported writing '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
     }
+
+    // Moves or copies on the server; false when something is there that isn't to be replaced
+    private async Task<bool> SendToAsync(HttpMethod method, Uri from, Uri to, bool replace, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, from);
+        request.Headers.Add("Destination", to.AbsoluteUri);
+        request.Headers.Add("Overwrite", replace ? "T" : "F");
+        using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.PreconditionFailed && !replace)
+        {
+            return false;
+        }
+        return response.IsSuccessStatusCode ? true : throw Failure(response, TransferSide.Target);
+    }
+
+    private static TransferException AlreadyExists(string path) =>
+        new($"There's something at '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
 
     // The folders on the way to a file, made from the first missing one; a folder that's there is answered 405
     internal async Task MakeFoldersAsync(string folder, CancellationToken cancellationToken)
@@ -304,7 +314,9 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
             path = RelativePath.Combine(path, segment);
             using var request = new HttpRequestMessage(MakeCollection, UriOf(path, folder: true));
             using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.MethodNotAllowed)
+            // One that another makes in the same moment is refused in other ways, such as 403 by Apache
+            if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.MethodNotAllowed &&
+                await GetAsync(path, cancellationToken).ConfigureAwait(false) is not { IsFolder: true })
             {
                 throw Failure(response, TransferSide.Target);
             }
@@ -431,73 +443,66 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     }
 
     /// <summary>
-    /// Writes a file with <c>PUT</c>, once the folders on its way are there and its name is settled by the mode.
+    /// Writes a file with <c>PUT</c>, once the folders on its way are there, into a partial file, which a <c>MOVE</c> then
+    /// gives the file's name.
     /// </summary>
     private sealed class WebDavTarget(WebDavStorage storage, string path, WriteMode mode) : ITransferTarget
     {
-        private readonly HttpTarget _put = storage.Transport.Put(storage.UriOf(path));
-
-        public TargetCapabilities Capabilities => _put.Capabilities;
+        public TargetCapabilities Capabilities { get; } = storage.Transport.Put(storage.UriOf(path)).Capabilities;
 
         public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
         {
+            ArgumentNullException.ThrowIfNull(request);
             await storage.MakeFoldersAsync(Parent(path), cancellationToken).ConfigureAwait(false);
-            var written = path;
-            if (mode != WriteMode.Overwrite && await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) != null)
+            // A MOVE that replaces a folder deletes everything in it
+            if (mode != WriteMode.KeepBoth && await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { } there && (there.IsFolder || mode == WriteMode.Fail))
             {
-                if (mode == WriteMode.Fail)
-                {
-                    throw new TransferException($"There's a file '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
-                }
-                written = await FreePathAsync(cancellationToken).ConfigureAwait(false);
+                throw AlreadyExists(path);
             }
-            var target = written == path ? _put : storage.Transport.Put(storage.UriOf(written));
-            return new WrittenSession(await target.OpenAsync(request, cancellationToken).ConfigureAwait(false), written);
-        }
-
-        // "a (1).txt", "a (2).txt", …: the first that isn't there
-        private async Task<string> FreePathAsync(CancellationToken cancellationToken)
-        {
-            var parent = Parent(path);
-            var name = path.Substring(parent.Length == 0 ? 0 : parent.Length + 1);
-            var dot = name.LastIndexOf('.');
-            var (stem, extension) = dot > 0 ? (name.Substring(0, dot), name.Substring(dot)) : (name, "");
-            for (var number = 1; ; number++)
-            {
-                var candidate = RelativePath.Combine(parent, $"{stem} ({number.ToString(CultureInfo.InvariantCulture)}){extension}");
-                if (await storage.GetAsync(candidate, cancellationToken).ConfigureAwait(false) == null)
-                {
-                    return candidate;
-                }
-            }
+            // HTTP has no way to make a file only if there's none that every server knows, but no other transfer has this name
+            var partial = new PartialFile(storage.Root.AbsoluteUri, StorageFileNames.CreatePartial(path), path, mode);
+            var put = storage.Transport.Put(storage.UriOf(partial.PartialPath));
+            return new WebDavSession(storage, partial, await put.OpenAsync(request, cancellationToken).ConfigureAwait(false), request.Source.Length);
         }
     }
 
     /// <summary>
-    /// A <c>PUT</c>'s session that says the path it wrote.
+    /// A <c>PUT</c>'s session, whose file takes its name at the end.
     /// </summary>
-    private sealed class WrittenSession(ITargetSession inner, string path) : ITargetSession
+    private sealed class WebDavSession(WebDavStorage storage, PartialFile file, ITargetSession put, long? length) : ITargetSession
     {
-        public string? ResumeToken => inner.ResumeToken;
+        public string? ResumeToken => put.ResumeToken;
 
-        public string? Location => inner.Location;
+        public string? Location => storage.UriOf(file.Path).AbsoluteUri;
 
-        public IReadOnlyDictionary<string, string> Metadata
+        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = file.Path };
+
+        public Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken) => put.WritePartAsync(range, content, cancellationToken);
+
+        public async Task CompleteAsync(CancellationToken cancellationToken)
         {
-            get
+            await put.CompleteAsync(cancellationToken).ConfigureAwait(false);
+            // Not every server says how long a file is
+            if (length is long whole && await storage.GetAsync(file.PartialPath, cancellationToken).ConfigureAwait(false) is { Size: long written } && file.CheckLength(written, whole))
             {
-                var metadata = inner.Metadata.ToDictionary(pair => pair.Key, pair => pair.Value);
-                metadata[StorageMetadata.Path] = path;
-                return metadata;
+                throw new TransferException($"The server has {written} bytes of a file of {whole}", TransferErrorKind.Integrity, side: TransferSide.Target);
             }
+            await file.TakeNameAsync(async (path, replace) =>
+            {
+                if (replace && await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { IsFolder: true })
+                {
+                    throw AlreadyExists(path);
+                }
+                return await storage.SendToAsync(Move, storage.UriOf(file.PartialPath), storage.UriOf(path), replace, cancellationToken).ConfigureAwait(false);
+            }, async path => await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) != null, cancellationToken).ConfigureAwait(false);
         }
 
-        public Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken) => inner.WritePartAsync(range, content, cancellationToken);
+        public async Task AbortAsync(CancellationToken cancellationToken)
+        {
+            await put.AbortAsync(cancellationToken).ConfigureAwait(false);
+            await storage.DeleteAsync(new StorageItem(file.PartialPath, file.PartialPath, IsFolder: false), cancellationToken).ConfigureAwait(false);
+        }
 
-        public Task CompleteAsync(CancellationToken cancellationToken) => inner.CompleteAsync(cancellationToken);
-
-        public Task AbortAsync(CancellationToken cancellationToken) => inner.AbortAsync(cancellationToken);
-
-        public ValueTask DisposeAsync() => inner.DisposeAsync();
+        public ValueTask DisposeAsync() => put.DisposeAsync();
     }
 }

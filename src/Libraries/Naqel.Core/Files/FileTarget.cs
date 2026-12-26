@@ -30,17 +30,14 @@ public enum FileConflict
 /// Writes a local file, for example a download.
 /// </summary>
 /// <remarks>
-/// The content is written to <c>name.naqel-part</c> next to the file and renamed when the transfer completes, so the
-/// file never exists half-written. Parts are written in parallel at their offsets. A partial file is kept when the
-/// transfer fails or is canceled, and its path is the session's <see cref="ITargetSession.ResumeToken"/>.
+/// The content is written to a partial file of the transfer's own next to the file, such as
+/// <c>name.3f9c2a71.naqel-part</c> (<see cref="StorageFileNames"/>), is flushed to the disk, and takes the file's name in
+/// one step when the transfer completes. So the file never exists half-written, and transfers that write the same file at
+/// once don't mix. Parts are written in parallel at their offsets. A partial file is kept when the transfer fails or is
+/// canceled, and its path is the session's <see cref="ITargetSession.ResumeToken"/>.
 /// </remarks>
 public sealed class FileTarget : ITransferTarget
 {
-    /// <summary>
-    /// Added to the file name while the content is being written.
-    /// </summary>
-    public const string PartialExtension = ".naqel-part";
-
     private const string DefaultName = "download";
 
     private readonly string? _file;
@@ -104,8 +101,7 @@ public sealed class FileTarget : ITransferTarget
         ArgumentNullException.ThrowIfNull(request);
         try
         {
-            string path;
-            string partial;
+            var path = PathOf(request.Source);
             if (request.ResumeToken is string token)
             {
                 // Continue writing the partial file of an earlier transfer, but only one this target could have written:
@@ -118,21 +114,21 @@ public sealed class FileTarget : ITransferTarget
                 {
                     throw new TransferException($"There is no partial file '{token}' to continue", TransferErrorKind.NotFound, side: TransferSide.Target);
                 }
-                partial = token;
-                path = token[..^PartialExtension.Length];
-            }
-            else
-            {
-                using var file = CreatePartial(ResolvePath(request.Source), out path);
-                partial = path + PartialExtension;
-                if (request.Source.Length is long length)
-                {
-                    // Reserve the space up front: parallel parts write at their offsets, and a full disk fails early
-                    file.SetLength(length);
-                }
+                return Task.FromResult<ITargetSession>(new FileSession(path, token, request.Source.Length, Conflict, request.BufferSize, _storagePath));
             }
 
-            return Task.FromResult<ITargetSession>(new FileSession(path, partial, request.Source.Length, Conflict, request.BufferSize, _storagePath));
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+            if (Conflict == FileConflict.Fail && AtomicFile.IsTaken(path))
+            {
+                throw AlreadyExists(path);
+            }
+            using var file = CreatePartial(path);
+            if (request.Source.Length is long length)
+            {
+                // Reserve the space up front: parallel parts write at their offsets, and a full disk fails early
+                file.SetLength(length);
+            }
+            return Task.FromResult<ITargetSession>(new FileSession(path, file.Name, request.Source.Length, Conflict, request.BufferSize, _storagePath));
         }
         catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
         {
@@ -147,42 +143,43 @@ public sealed class FileTarget : ITransferTarget
     private bool IsOwnPartialFile(string token)
     {
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        if (!token.EndsWith(PartialExtension, comparison) || !System.IO.Path.IsPathFullyQualified(token) ||
+        if (!StorageFileNames.IsPartial(token) || !System.IO.Path.IsPathFullyQualified(token) ||
             !string.Equals(System.IO.Path.GetFullPath(token), token, comparison))
         {
             return false;
         }
-
-        if (_file != null && Conflict != FileConflict.KeepBoth)
-        {
-            return string.Equals(token, _file + PartialExtension, comparison);
-        }
-
-        // A file kept next to an existing one, or a name from the source, can be any file in the directory
         var directory = _directory ?? System.IO.Path.GetDirectoryName(_file)!;
-        return string.Equals(System.IO.Path.GetDirectoryName(token), System.IO.Path.TrimEndingDirectorySeparator(directory), comparison);
+        return string.Equals(System.IO.Path.GetDirectoryName(token), System.IO.Path.TrimEndingDirectorySeparator(directory), comparison) &&
+            // A file kept next to an existing one, or a name from the source, can be any file in the directory
+            (_file == null || Conflict == FileConflict.KeepBoth ||
+                StorageFileNames.IsPartialOf(System.IO.Path.GetFileName(token), System.IO.Path.GetFileName(_file), OperatingSystem.IsWindows()));
     }
 
-    // The partial file for the path wanted, or for the one that's free instead
-    private FileStream CreatePartial(string wanted, out string path)
+    // One that's there belongs to another transfer, so it's never opened
+    private static FileStream CreatePartial(string path)
     {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(wanted)!);
         while (true)
         {
-            path = ApplyConflict(wanted);
+            var partial = Beside(path, StorageFileNames.CreatePartial(System.IO.Path.GetFileName(path)));
             try
             {
-                return new FileStream(path + PartialExtension, Conflict == FileConflict.KeepBoth ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                return new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             }
-            catch (IOException) when (Conflict == FileConflict.KeepBoth && File.Exists(path + PartialExtension))
+            catch (IOException) when (File.Exists(partial))
             {
-                // Another transfer has just started to write a file of that name: the next free one
             }
         }
     }
 
-    private string ResolvePath(SourceInfo source)
+    private static string Beside(string path, string name) => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, name);
+
+    /// <summary>
+    /// The full path of the file a session for <paramref name="source"/> writes, before
+    /// <see cref="FileConflict.KeepBoth"/> gives it another name.
+    /// </summary>
+    public string PathOf(SourceInfo source)
     {
+        ArgumentNullException.ThrowIfNull(source);
         if (_file != null)
         {
             return _file;
@@ -192,55 +189,25 @@ public sealed class FileTarget : ITransferTarget
         return System.IO.Path.Combine(_directory!, name);
     }
 
-    private string ApplyConflict(string path)
-    {
-        // With both to be kept, one another transfer is writing, or goes on with later, counts as there
-        if (!File.Exists(path) && !(Conflict == FileConflict.KeepBoth && File.Exists(path + PartialExtension)))
-        {
-            return path;
-        }
-
-        return Conflict switch
-        {
-            FileConflict.Fail => throw AlreadyExists(path),
-            FileConflict.KeepBoth => FreePath(path),
-            _ => path
-        };
-    }
-
-    // "a (1).txt", "a (2).txt", …: the first that isn't there, nor being written
-    private static string FreePath(string path)
-    {
-        var directory = System.IO.Path.GetDirectoryName(path)!;
-        var name = System.IO.Path.GetFileNameWithoutExtension(path);
-        var extension = System.IO.Path.GetExtension(path);
-        for (var i = 1; ; i++)
-        {
-            var candidate = System.IO.Path.Combine(directory, $"{name} ({i}){extension}");
-            if (!File.Exists(candidate) && !File.Exists(candidate + PartialExtension))
-            {
-                return candidate;
-            }
-        }
-    }
-
     private static TransferException AlreadyExists(string path)
     {
         return new TransferException($"The file '{path}' already exists", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
     }
 
-    private sealed class FileSession : ITargetSession, IVerifiableSession
+    private sealed class FileSession : ITargetSession, IDurableSession, IVerifiableSession
     {
         private readonly string _partial;
         private readonly long? _length;
         private readonly FileConflict _conflict;
         private readonly int _bufferSize;
         private readonly Func<string, string>? _storagePath;
+        private readonly DurableWrites _durable = new();
+        private readonly string _wanted;
         private string _path;
 
         public FileSession(string path, string partial, long? length, FileConflict conflict, int bufferSize, Func<string, string>? storagePath)
         {
-            _path = path;
+            _path = _wanted = path;
             _partial = partial;
             _length = length;
             _conflict = conflict;
@@ -256,6 +223,8 @@ public sealed class FileTarget : ITransferTarget
             ? new Dictionary<string, string>()
             : new Dictionary<string, string> { [StorageMetadata.Path] = _storagePath(_path) };
 
+        public long DurableFrom(long position) => _durable.LengthFrom(position);
+
         public async Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken)
         {
             var buffer = ArrayPool<byte>.Shared.Rent(_bufferSize);
@@ -265,23 +234,31 @@ public sealed class FileTarget : ITransferTarget
                 // the next read, which lets a failed part continue where it stopped, and parallel parts share no position
 #if NET8_0_OR_GREATER
                 using var file = File.OpenHandle(_partial, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous);
-                var position = range.Start;
-                int read;
-                while ((read = await content.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                await _durable.WriteAsync(range.Start, async written =>
                 {
-                    await RandomAccess.WriteAsync(file, buffer.AsMemory(0, read), position, cancellationToken).ConfigureAwait(false);
-                    position += read;
-                }
+                    var position = range.Start;
+                    int read;
+                    while ((read = await content.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        await RandomAccess.WriteAsync(file, buffer.AsMemory(0, read), position, cancellationToken).ConfigureAwait(false);
+                        position += read;
+                        await written(read).ConfigureAwait(false);
+                    }
+                }, token => Task.Run(() => RandomAccess.FlushToDisk(file), token).WaitAsync(token), cancellationToken).ConfigureAwait(false);
 #else
                 // Without RandomAccess, each part has its own unbuffered stream (a buffer size of 1 turns buffering
                 // off), so its position is its own and every write goes straight to the file
                 using var file = new FileStream(_partial, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, useAsync: true);
                 file.Seek(range.Start, SeekOrigin.Begin);
-                int read;
-                while ((read = await content.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false)) > 0)
+                await _durable.WriteAsync(range.Start, async written =>
                 {
-                    await file.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
-                }
+                    int read;
+                    while ((read = await content.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        await file.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
+                        await written(read).ConfigureAwait(false);
+                    }
+                }, token => Task.Run(() => { file.Flush(flushToDisk: true); return true; }, token).WaitAsync(token), cancellationToken).ConfigureAwait(false);
 #endif
             }
             catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
@@ -298,36 +275,37 @@ public sealed class FileTarget : ITransferTarget
         {
             try
             {
-                if (_length is long length)
+                CheckLength(_length ?? _durable.End);
+                for (var number = 1; AtomicFile.Move(_partial, _path, replace: _conflict == FileConflict.Overwrite) != AtomicFile.Outcome.Moved; number++)
                 {
-                    using var file = new FileStream(_partial, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                    if (file.Length != length)
+                    // Someone created the file while the transfer ran, or it was there and is to be kept
+                    if (_conflict == FileConflict.Fail)
                     {
-                        file.SetLength(length);
+                        throw AlreadyExists(_path);
                     }
+                    _path = Beside(_wanted, StorageFileNames.WithNumber(System.IO.Path.GetFileName(_wanted), number));
                 }
-
-                if (File.Exists(_path))
-                {
-                    // Someone created the file while the transfer ran
-                    switch (_conflict)
-                    {
-                        case FileConflict.Fail:
-                            throw AlreadyExists(_path);
-                        case FileConflict.KeepBoth:
-                            _path = FreePath(_path);
-                            break;
-                        default:
-                            File.Delete(_path);
-                            break;
-                    }
-                }
-                File.Move(_partial, _path);
+                AtomicFile.FlushName(_path);
                 return Task.CompletedTask;
             }
             catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
             {
                 throw error;
+            }
+        }
+
+        // One that's shorter lost something it was written, which giving it its length would only hide
+        private void CheckLength(long length)
+        {
+            using var file = new FileStream(_partial, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            if (file.Length < length)
+            {
+                throw new TransferException($"The file '{_partial}' has {file.Length} bytes of the {length} written", TransferErrorKind.Integrity, side: TransferSide.Target);
+            }
+            if (file.Length > length)
+            {
+                file.SetLength(length);
+                file.Flush(flushToDisk: true);
             }
         }
 

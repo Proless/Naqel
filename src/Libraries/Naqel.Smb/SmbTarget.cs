@@ -1,19 +1,22 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Naqel.Files;
 using Naqel.Storage;
 
 namespace Naqel.Smb;
 
 /// <summary>
-/// Writes a file of an <see cref="SmbStorage"/>: into <c>name.naqel-part</c>, in parts at their offsets, which can run at
-/// once, each on a connection of its own, and continue where they stopped, then renamed to the file's name once it's whole.
+/// Writes a file of an <see cref="SmbStorage"/>: into a partial file of the transfer's own, in parts at their offsets, which
+/// can run at once, each on a connection of its own, and continue where they stopped, then renamed to the file's name once
+/// it's whole.
 /// </summary>
+/// <remarks>
+/// A part has the server flush what it wrote over the connection it wrote it on, so a server that restarted since makes the
+/// flush fail instead of losing content without a word.
+/// </remarks>
 internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode) : ITransferTarget
 {
     public TargetCapabilities Capabilities { get; } = new()
@@ -23,6 +26,9 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
         ResumableParts = true,
         Resumable = true
     };
+
+    // The partial file an attempt to open may have made before its connection broke, which the next deletes
+    private string? _left;
 
     public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
     {
@@ -41,90 +47,111 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
             {
                 throw new TransferException($"There is no partial file '{token}' to continue", TransferErrorKind.NotFound, side: TransferSide.Target);
             }
-            return new SmbSession(storage, token.Substring(0, token.Length - FileTarget.PartialExtension.Length), token, request, mode);
+            await LearnToFlushAsync(connection, token, cancellationToken).ConfigureAwait(false);
+            return new SmbSession(storage, new PartialFile(storage.Describe(), token, path, mode), request);
         }
 
+        if (_left is { } left && await connection.GetAsync(storage.FullPath(left), cancellationToken).ConfigureAwait(false) is { } entry)
+        {
+            await connection.DeleteAsync(storage.FullPath(left), entry, cancellationToken).ConfigureAwait(false);
+        }
         await storage.MakeFoldersAsync(connection, SmbStorage.Parent(path), cancellationToken).ConfigureAwait(false);
-        var written = path;
         if (mode == WriteMode.Fail && await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) != null)
         {
             throw SmbStorage.AlreadyExists(path);
         }
-        // With both to be kept, one another transfer is writing, or goes on with later, counts as there
-        if (mode == WriteMode.KeepBoth && !await IsFreeAsync(storage, connection, path, cancellationToken).ConfigureAwait(false))
+        while (true)
         {
-            written = await FreePathAsync(storage, connection, path, cancellationToken).ConfigureAwait(false);
-        }
-        var partial = written + FileTarget.PartialExtension;
-        var file = await connection.OpenAsync(storage.FullPath(partial), SmbOpenMode.Create, cancellationToken).ConfigureAwait(false);
-        await file.CloseAsync().ConfigureAwait(false);
-        return new SmbSession(storage, written, partial, request, mode);
-    }
-
-    private bool IsOwnPartialFile(string token)
-    {
-        if (!token.EndsWith(FileTarget.PartialExtension, StringComparison.Ordinal) || !RelativePath.IsValid(token))
-        {
-            return false;
-        }
-        // A file kept next to one that's there can be any file in the folder
-        return mode == WriteMode.KeepBoth
-            ? SmbStorage.Parent(token) == SmbStorage.Parent(path)
-            : token == path + FileTarget.PartialExtension;
-    }
-
-    // "a (1).txt", "a (2).txt", …: the first that isn't there, nor being written
-    private static async Task<string> FreePathAsync(SmbStorage storage, ISmbConnection connection, string path, CancellationToken cancellationToken)
-    {
-        var parent = SmbStorage.Parent(path);
-        var name = SmbStorage.NameOf(path);
-        var dot = name.LastIndexOf('.');
-        var (stem, extension) = dot > 0 ? (name.Substring(0, dot), name.Substring(dot)) : (name, "");
-        for (var number = 1; ; number++)
-        {
-            var candidate = RelativePath.Combine(parent, $"{stem} ({number.ToString(CultureInfo.InvariantCulture)}){extension}");
-            if (await IsFreeAsync(storage, connection, candidate, cancellationToken).ConfigureAwait(false))
+            var partial = StorageFileNames.CreatePartial(path);
+            _left = partial;
+            try
             {
-                return candidate;
+                var made = await connection.OpenAsync(storage.FullPath(partial), SmbOpenMode.Create, cancellationToken).ConfigureAwait(false);
+                await made.CloseAsync().ConfigureAwait(false);
             }
+            catch (TransferException ex) when (ex.Kind == TransferErrorKind.AlreadyExists)
+            {
+                // It belongs to another transfer
+                _left = null;
+                continue;
+            }
+            await LearnToFlushAsync(connection, partial, cancellationToken).ConfigureAwait(false);
+            _left = null;
+            return new SmbSession(storage, new PartialFile(storage.Describe(), partial, path, mode), request);
         }
     }
 
-    private static async Task<bool> IsFreeAsync(SmbStorage storage, ISmbConnection connection, string path, CancellationToken cancellationToken) =>
-        await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) == null &&
-        await connection.GetAsync(storage.FullPath(path + FileTarget.PartialExtension), cancellationToken).ConfigureAwait(false) == null;
+    private bool IsOwnPartialFile(string token) =>
+        StorageFileNames.IsPartial(token) && RelativePath.IsValid(token) &&
+        // A file kept next to one that's there can be any file in the folder
+        (mode == WriteMode.KeepBoth
+            ? string.Equals(SmbStorage.Parent(token), SmbStorage.Parent(path), StringComparison.OrdinalIgnoreCase)
+            : StorageFileNames.IsPartialOf(token, path, ignoreCase: true));
 
-    private sealed class SmbSession(SmbStorage storage, string path, string partial, TargetOpenRequest request, WriteMode mode) : ITargetSession
+    // Asked once, with a file that has nothing to lose, as later a refusal means that something may be lost
+    private async Task LearnToFlushAsync(ISmbConnection connection, string partial, CancellationToken cancellationToken)
     {
-        private string _path = path;
+        if (storage.CanFlush != null)
+        {
+            return;
+        }
+        var file = await connection.OpenAsync(storage.FullPath(partial), SmbOpenMode.Write, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            storage.CanFlush = await file.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await file.CloseAsync().ConfigureAwait(false);
+        }
+    }
 
-        public string? ResumeToken => partial;
+    private sealed class SmbSession(SmbStorage storage, PartialFile file, TargetOpenRequest request) : ITargetSession, IDurableSession
+    {
+        private readonly DurableWrites _durable = new(storage.FlushInterval);
 
-        public string? Location => storage.Describe().TrimEnd('/') + "/" + _path;
+        public string? ResumeToken => file.PartialPath;
 
-        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = _path };
+        public string? Location => storage.Describe().TrimEnd('/') + "/" + file.Path;
+
+        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = file.Path };
+
+        public long DurableFrom(long position) => _durable.LengthFrom(position);
 
         public async Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(content);
             using var lease = await storage.LeaseAsync(cancellationToken).ConfigureAwait(false);
-            var file = await lease.Connection.OpenAsync(storage.FullPath(partial), SmbOpenMode.Write, cancellationToken).ConfigureAwait(false);
+            var open = await lease.Connection.OpenAsync(storage.FullPath(file.PartialPath), SmbOpenMode.Write, cancellationToken).ConfigureAwait(false);
             var buffer = ArrayPool<byte>.Shared.Rent(request.BufferSize);
             try
             {
-                // Each read is written before the next, so a part that fails has kept every byte it read
-                var position = range.Start;
-                int read;
-                while ((read = await content.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+                await _durable.WriteAsync(range.Start, async written =>
                 {
-                    await file.WriteAsync(position, buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                    position += read;
-                }
+                    // Each read is written before the next, so a part that fails has written every byte it read
+                    var position = range.Start;
+                    int read;
+                    while ((read = await content.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        await open.WriteAsync(position, buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                        position += read;
+                        await written(read).ConfigureAwait(false);
+                    }
+                }, token => FlushAsync(open, token), cancellationToken).ConfigureAwait(false);
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
-                await file.CloseAsync().ConfigureAwait(false);
+                await open.CloseAsync().ConfigureAwait(false);
+            }
+        }
+
+        // A server that can't flush at all has written it once it says so, as far as anyone can know
+        private async Task FlushAsync(ISmbFile open, CancellationToken cancellationToken)
+        {
+            if (storage.CanFlush != false && !await open.FlushAsync(cancellationToken).ConfigureAwait(false))
+            {
+                throw new TransferException($"The server couldn't save '{file.PartialPath}' to its disk", TransferErrorKind.Network, isTransient: true, side: TransferSide.Target);
             }
         }
 
@@ -132,40 +159,43 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
         {
             using var lease = await storage.LeaseAsync(cancellationToken).ConfigureAwait(false);
             var connection = lease.Connection;
-            if (request.Source.Length is long length)
+            async Task<bool> ExistsAsync(string path) => await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) != null;
+
+            if (await ExistsAsync(file.PartialPath).ConfigureAwait(false))
             {
-                // A partial file continued may be longer
-                var file = await connection.OpenAsync(storage.FullPath(partial), SmbOpenMode.Write, cancellationToken).ConfigureAwait(false);
+                var open = await connection.OpenAsync(storage.FullPath(file.PartialPath), SmbOpenMode.Write, cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    await file.SetLengthAsync(length, cancellationToken).ConfigureAwait(false);
+                    var length = request.Source.Length ?? _durable.End;
+                    if (file.CheckLength(await open.GetLengthAsync(cancellationToken).ConfigureAwait(false), length))
+                    {
+                        await open.SetLengthAsync(length, cancellationToken).ConfigureAwait(false);
+                        await FlushAsync(open, cancellationToken).ConfigureAwait(false);
+                    }
                 }
                 finally
                 {
-                    await file.CloseAsync().ConfigureAwait(false);
+                    await open.CloseAsync().ConfigureAwait(false);
                 }
             }
-            while (true)
+            await file.TakeNameAsync(async (path, replace) =>
             {
                 try
                 {
-                    await connection.RenameAsync(storage.FullPath(partial), storage.FullPath(_path), replace: mode == WriteMode.Overwrite, cancellationToken).ConfigureAwait(false);
-                    return;
+                    await connection.RenameAsync(storage.FullPath(file.PartialPath), storage.FullPath(path), replace, cancellationToken).ConfigureAwait(false);
+                    return true;
                 }
-                catch (TransferException ex) when (ex.Kind == TransferErrorKind.AlreadyExists && mode != WriteMode.Overwrite)
+                catch (TransferException ex) when (ex.Kind == TransferErrorKind.AlreadyExists && !replace)
                 {
-                    // Someone made the file while the transfer ran
-                    _path = mode == WriteMode.Fail
-                        ? throw SmbStorage.AlreadyExists(_path)
-                        : await FreePathAsync(storage, connection, _path, cancellationToken).ConfigureAwait(false);
+                    return false;
                 }
-            }
+            }, ExistsAsync, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task AbortAsync(CancellationToken cancellationToken)
         {
             using var lease = await storage.LeaseAsync(cancellationToken).ConfigureAwait(false);
-            var full = storage.FullPath(partial);
+            var full = storage.FullPath(file.PartialPath);
             if (await lease.Connection.GetAsync(full, cancellationToken).ConfigureAwait(false) is { } entry)
             {
                 await lease.Connection.DeleteAsync(full, entry, cancellationToken).ConfigureAwait(false);

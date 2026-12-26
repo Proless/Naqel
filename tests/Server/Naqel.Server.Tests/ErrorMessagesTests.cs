@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Naqel.Application;
 using Naqel.Contracts;
+using Naqel.Manager;
 using Naqel.Server.Access;
 
 namespace Naqel.Server.Tests;
@@ -11,7 +12,7 @@ namespace Naqel.Server.Tests;
 /// </summary>
 public sealed class ErrorMessagesTests
 {
-    private static Dictionary<string, string> Catalog()
+    private static Dictionary<string, string> Catalog(params string[] section)
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (folder != null && !File.Exists(Path.Combine(folder.FullName, "Naqel.slnx")))
@@ -21,7 +22,7 @@ public sealed class ErrorMessagesTests
         Assert.NotNull(folder);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder.FullName, "src", "Server", "Naqel.Web", "src", "locales", "en.json")));
         var messages = new Dictionary<string, string>(StringComparer.Ordinal);
-        Flatten(json.RootElement.GetProperty("server"), "", messages);
+        Flatten(section.Aggregate(json.RootElement, (element, name) => element.GetProperty(name)), "", messages);
         return messages;
     }
 
@@ -44,13 +45,26 @@ public sealed class ErrorMessagesTests
     [Fact]
     public void Every_error_the_server_names_is_in_the_web_catalog_with_the_same_english()
     {
-        var catalog = Catalog();
+        var catalog = Catalog("server");
         var english = ErrorMessages.Templates.Concat(AccessErrors.Templates).ToList();
 
         Assert.Empty(english.Where(message => !catalog.ContainsKey(message.Key)).Select(message => message.Key));
         Assert.Empty(english.Where(message => catalog.TryGetValue(message.Key, out var text) && text != message.Value).Select(message => message.Key));
         // And the catalog has no server message the server doesn't name
         Assert.Empty(catalog.Keys.Except(english.Select(message => message.Key)));
+    }
+
+    [Fact]
+    public void What_a_transfer_waits_for_is_in_the_web_catalog_with_the_same_english_too()
+    {
+        var english = new Dictionary<string, string>
+        {
+            [FileInUse.Key] = FileInUse.Template,
+            ["naqel.locations.missing"] = ErrorMessages.Templates["locations.missing"],
+            ["naqel.locations.silent"] = ErrorMessages.Templates["locations.silent"]
+        };
+
+        Assert.Equal(english.OrderBy(message => message.Key), Catalog("builtIn", "naqel").Select(message => KeyValuePair.Create("naqel." + message.Key, message.Value)).OrderBy(message => message.Key));
     }
 
     [Fact]

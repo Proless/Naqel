@@ -10,11 +10,14 @@ namespace Naqel.Manager;
 /// What the manager gives one engine: reports go into the manager's queue, state goes to the job store, and links
 /// to files on disk become their paths.
 /// </summary>
-internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, bool localFiles,
+internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, WrittenFiles files, bool localFiles,
     Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place)
     : IEngineHost, IEngineState
 {
     public IEngineState State => this;
+
+    /// <summary>The files Naqel's own engine writes, by which the queue has a job wait.</summary>
+    public WrittenFiles Files => files;
 
     public IUserPrompt PromptFor(string jobId) => prompts.For(jobId);
 

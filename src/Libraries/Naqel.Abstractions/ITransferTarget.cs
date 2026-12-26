@@ -114,6 +114,8 @@ public interface ITargetSession : IAsyncDisposable
     /// <summary>
     /// Makes the result visible, for example by renaming a temporary file or completing a multipart upload.
     /// </summary>
+    /// <exception cref="TransferException">With <see cref="TransferErrorKind.Integrity"/> when what's there isn't what was
+    /// written, such as a file that's too short; the engine then discards it and starts over, once</exception>
     Task CompleteAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -149,6 +151,34 @@ public interface IAcknowledgingSession
     /// the session already knows, without asking the server.
     /// </remarks>
     long Kept(long position);
+}
+
+/// <summary>
+/// A session that knows how much of what it wrote is on its target's disk, where neither a power cut nor a server that
+/// restarts can take it back, such as a file's that has the system flush what it wrote.
+/// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>Only those bytes count in checkpoints, and a part that failed goes on from there, whichever side failed: what was
+/// written after may be lost without anyone saying so. The target declares <see cref="TargetCapabilities.ResumableParts"/>
+/// for that.</item>
+/// <item>A <see cref="ITargetSession.WritePartAsync"/> that returns has its whole part there. One that fails or is canceled
+/// tries to get there with what it wrote.</item>
+/// <item>A session opened with a <see cref="TargetOpenRequest.ResumeToken"/> doesn't know what's there from before: the
+/// checkpoint does.</item>
+/// </list>
+/// </remarks>
+public interface IDurableSession
+{
+    /// <summary>
+    /// How many bytes from <paramref name="position"/> of the content on this session has written and has on the disk,
+    /// without a gap; 0 when it has none there.
+    /// </summary>
+    /// <remarks>
+    /// The engine calls it while writes run and from other threads, for checkpoints, and once more after the session is
+    /// disposed, for the last checkpoint. It must be safe to call at any of those times and answer at once.
+    /// </remarks>
+    long DurableFrom(long position);
 }
 
 /// <summary>

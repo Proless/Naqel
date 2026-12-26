@@ -1107,6 +1107,47 @@ public sealed class TransferEngineTests
         Assert.Single(source.Reads);
     }
 
+    [Theory]
+    [InlineData(1, true, 2)]
+    [InlineData(2, false, 2)]
+    public async Task Content_a_target_lost_is_written_again_once(int losses, bool completes, int sessions)
+    {
+        var content = Content(10_000);
+        var lost = 0;
+        var target = new MemoryTarget { OnComplete = _ => lost++ < losses ? throw new TransferException("It has less than was written", TransferErrorKind.Integrity) : Task.CompletedTask };
+        var source = new MemorySource(content);
+        var operation = new TransferClient(Parallel).From(source).To(target).Build();
+
+        if (completes)
+        {
+            var result = await operation.RunAsync(cancellationToken: Token);
+            Assert.Equal((content.Length, 0), (result.Transferred, result.Resumed));
+        }
+        else
+        {
+            var failed = await Assert.ThrowsAsync<TransferFailedException>(() => operation.RunAsync(cancellationToken: Token));
+            Assert.Equal((TransferErrorKind.Integrity, TransferSide.Target), (failed.Error.Kind, failed.Side));
+            // Nothing to go on from, as nobody knows what's missing
+            Assert.Null(operation.GetCheckpoint());
+        }
+
+        Assert.Equal(sessions, target.Sessions.Count);
+        Assert.All(target.Sessions, session => Assert.Equal(content, session.Data));
+        Assert.All(target.Sessions, session => Assert.NotEqual(session.Completed, session.Aborted));
+        Assert.Equal(completes ? 1 : 0, target.Sessions.Count(session => session.Completed));
+    }
+
+    [Fact]
+    public async Task Content_a_target_lost_cant_be_written_again_from_a_source_thats_read_once()
+    {
+        var target = new MemoryTarget { OnComplete = _ => throw new TransferException("It has less than was written", TransferErrorKind.Integrity) };
+
+        var failed = await Assert.ThrowsAsync<TransferFailedException>(() => RunAsync(new MemorySource(Content(1_000)) { IsRepeatable = false, SupportsRanges = false }, target));
+
+        Assert.Equal(TransferErrorKind.Integrity, failed.Error.Kind);
+        Assert.True(target.Session.Aborted);
+    }
+
     [Fact]
     public async Task The_speed_limit_applies_to_the_whole_transfer()
     {
