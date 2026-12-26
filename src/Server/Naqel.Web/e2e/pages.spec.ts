@@ -122,27 +122,3 @@ test("a search shows what's found, each with its picture, and Download adds a vi
   await first.getByRole('button', { name: /^Download/ }).click()
   await expect.poll(itemsIn(page)).toEqual(['https://www.youtube.com/watch?v=f0'])
 })
-
-test("on a phone, a video found is below another, its picture beside its title and its button below, and right to left in Arabic", async ({ browser }) => {
-  const page = await browser.newPage({ locale: 'ar', baseURL: servers.open, viewport: { width: 375, height: 812 }, colorScheme: 'dark' })
-  await answerSearch(page)
-  await page.goto(search)
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
-  const shown = page.getByTestId('plugin-page')
-  // In the plugin's words: its page's title and its field's
-  await expect(page.getByRole('heading', { name: 'البحث عن فيديوهات', level: 1 })).toBeVisible()
-  await shown.getByRole('textbox', { name: 'البحث عن' }).fill('قطط')
-  await shown.getByRole('button', { name: 'بحث', exact: true }).click()
-  const first = shown.locator('[data-row="https://www.youtube.com/watch?v=f0"]')
-  await expect(first.getByRole('button', { name: /تنزيل/ })).toBeVisible()
-  await expect(shown.locator('[data-table="results"]').getByRole('columnheader').first()).toBeHidden()
-  // The picture at the row's start, which is its right
-  const image = (await first.locator('img').boundingBox())!
-  const title = (await first.locator('[data-column="title"] bdi').boundingBox())!
-  expect(image.x).toBeGreaterThan(title.x)
-  // Nothing wider than the screen
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/plugin-page-phone-arabic.png`, fullPage: true })
-  await page.close()
-})

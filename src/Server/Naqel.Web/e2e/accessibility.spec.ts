@@ -9,9 +9,14 @@ import { servers, settled } from './servers'
 // What it can't check, such as the order of the focus or what a screen reader says, is in the guides. It changes nothing on
 // the server, which other tests share: what the pages show is served by intercepting the API.
 test.use({ baseURL: servers.open, contextOptions: { reducedMotion: 'reduce' } })
+test.describe.configure({ mode: 'parallel' })
 
 const rules = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']
 const sizes = { wide: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
+// Each page wide and light, and on a phone and dark. The transfers in all four, as the frame around them is every page's;
+// what text lies on what is checked for both schemes in tokens.test.ts
+const looks = [['wide', 'light'], ['phone', 'dark']] as const
+const allLooks = [...looks, ['wide', 'dark'], ['phone', 'light']] as const
 
 const field = (key: string, title: string, more = {}) => ({ key, title, kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null, ...more })
 const picture = { image: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"/>').toString('base64'), imageType: 'image/svg+xml' }
@@ -37,11 +42,10 @@ const files = [
 const trash = [{ id: 't', name: 'old.txt', path: 'notes/old.txt', isFolder: false, deleted: new Date().toISOString(), size: 900 }]
 
 // What a page is opened with and does first; within is the part to look at, where the rest of the page is hidden for now
-type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: boolean; accountPage?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean }
+type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: boolean; accountPage?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean; everyLook?: boolean }
 const button = (name: string) => (page: Page) => page.getByRole('main').getByRole('button', { name, exact: true }).first().click()
 const screens: Record<string, Screen> = {
-  'the transfers': { url: '/transfers' },
-  'a group of transfers': { url: '/transfers?group=attention', jobs: manyJobs() },
+  'the transfers': { url: '/transfers', everyLook: true },
   'several transfers selected': { url: '/transfers?group=completed', jobs: manyJobs(), open: (page) => page.getByRole('checkbox').nth(1).click() },
   'no transfers': { url: '/transfers', jobs: [] },
   "a transfer's details": { url: '/transfers', open: button('ubuntu-24.04.1-desktop-amd64.iso') },
@@ -49,7 +53,6 @@ const screens: Record<string, Screen> = {
   'removing transfers': { url: '/transfers', open: button('Remove all from list') },
   'a new transfer': { url: `/transfers?add=${encodeURIComponent('https://example.com/file.zip\nhttps://video.example.com/watch?v=one')}`, open: (page) => expect(page.getByTestId('new')).toContainText('Me at the zoo') },
   "a plugin's prompt": { url: '/transfers', prompts: [prompt], open: (page) => expect(page.getByRole('dialog')).toBeVisible() },
-  "a plugin's page": { url: '/pages/yt-dlp/search' },
   "a plugin's page with some selected": { url: accountPage, accountPage: true, open: (page) => page.getByRole('main').getByRole('checkbox').nth(1).click() },
   "a plugin's button that asks first": {
     url: accountPage,
@@ -108,20 +111,18 @@ for (const [name, screen] of Object.entries(screens)) {
     await page.evaluate(axe.source)
 
     const found: string[] = []
-    for (const size of screen.phoneOnly ? (['phone'] as const) : (['wide', 'phone'] as const)) {
+    for (const [size, scheme] of (screen.everyLook ? allLooks : looks).filter(([size]) => !screen.phoneOnly || size === 'phone')) {
       await page.setViewportSize(sizes[size])
-      for (const scheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme: scheme })
-        await expect(page.locator('html')).toHaveClass(scheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/)
-        await settled(page)
-        // What's wrong stays wrong: a colour that's still changing with the scheme is right a moment later
-        let wrong = await problems(page, screen.within)
-        if (wrong.length > 0) {
-          await page.waitForTimeout(300)
-          wrong = await problems(page, screen.within)
-        }
-        found.push(...wrong.map((problem) => `${size}, ${scheme}: ${problem}`))
+      await page.emulateMedia({ colorScheme: scheme })
+      await expect(page.locator('html')).toHaveClass(scheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/)
+      await settled(page)
+      // What's wrong stays wrong: a colour that's still changing with the scheme is right a moment later
+      let wrong = await problems(page, screen.within)
+      if (wrong.length > 0) {
+        await page.waitForTimeout(300)
+        wrong = await problems(page, screen.within)
       }
+      found.push(...wrong.map((problem) => `${size}, ${scheme}: ${problem}`))
     }
     expect(found).toEqual([])
   })

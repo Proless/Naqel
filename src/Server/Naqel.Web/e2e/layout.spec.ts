@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { manyJobs } from './jobs'
+import { galleryJobs, manyJobs } from './jobs'
 import { itemIn, newOf } from './new'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
+// They change nothing on their server
+test.describe.configure({ mode: 'parallel' })
 
 const box = async (element: Locator) => (await element.boundingBox())!
 /** Whether one is beside the other, sharing a line, rather than above or below it. */
@@ -65,57 +67,79 @@ test('fields are beside each other where there is room', async ({ page }) => {
   await page.screenshot({ path: `${screenshots}/new-one-link.png` })
 })
 
-for (const [name, locale, colorScheme] of [['german', 'de-DE', 'light'], ['arabic', 'ar', 'dark']] as const) {
-  test.describe(`on a phone, in ${name}`, () => {
-    test.use({ locale, colorScheme, viewport: { width: 375, height: 760 } })
+// Every page on a phone: German's long words and Arabic's right to left both fit without scrolling sideways (NFR-USA-07, NFR-USA-08)
+const pages = ['transfers', 'locations', 'locations/downloads', 'locations/downloads/trash', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugins/bittorrent', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'about']
+for (const [language, locale, dir, colorScheme] of [['german', 'de-DE', 'ltr', 'light'], ['arabic', 'ar-EG', 'rtl', 'dark']] as const) {
+  test.describe(`in ${language}`, () => {
+    test.use({ locale, colorScheme, viewport: { width: 375, height: 812 } })
 
-    test('fields are one below another, and nothing is wider than the screen', async ({ page }) => {
-      const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-      await page.goto('/settings/transfers')
-      const settings = page.getByTestId('transfers')
-      const [label, field] = [settings.locator('.field label').first(), settings.locator('.field input').first()]
-      await expect(field).toBeVisible()
-      expect((await box(label)).y).toBeLessThan((await box(field)).y)
-      expect(await beside(label, field)).toBe(false)
-      expect(await fits()).toBe(true)
-
-      const card = await openNew(page)
-      expect(await beside(newOf(page).getByRole('textbox').first(), newOf(page).getByTestId('new-to'))).toBe(false)
-      expect(await fits()).toBe(true)
-      await page.screenshot({ path: `${screenshots}/phone-new-${name}.png` })
-      await card.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: `${screenshots}/phone-new-card-${name}.png` })
-      await page.goto('/settings/access')
-      expect(await fits()).toBe(true)
-
-      // What opens over the page is over the bar at the bottom too
-      await page.getByTestId('keys').getByRole('button').first().click()
-      await expect(page.getByRole('dialog')).toBeVisible()
-      await settled(page)
-      expect(await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 30)?.closest('nav') ?? null)).toBeNull()
-    })
-
-    test("a dialog's buttons and the group that's shown are in sight, however long the words", async ({ page }) => {
-      const within = async (one: Locator, other: Locator) => {
-        const [a, b] = [await box(one), await box(other)]
-        return a.x >= b.x && a.x + a.width <= b.x + b.width
+    test('no page is wider than a phone', async ({ page }) => {
+      // It opens every page, one after another
+      test.slow()
+      await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: galleryJobs() }))
+      for (const path of pages) {
+        await page.goto(`/${path}`)
+        await expect(page.locator('html')).toHaveAttribute('dir', dir)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+        await settled(page)
+        await page.screenshot({ path: `${screenshots}/phone-${language}-${path.replaceAll('/', '-')}.png`, fullPage: true })
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375)
       }
-      await page.goto('/settings/plugins/webhook')
-      await page.getByTestId('entries-webhook').getByRole('button').first().click()
-      const dialog = page.getByRole('dialog')
-      await expect(dialog.getByTestId('plugin-entry')).toBeVisible()
-      await settled(page)
-      const buttons = dialog.getByRole('button')
-      for (const button of await buttons.all()) expect(await within(button, dialog)).toBe(true)
-      // Those that end it stay together
-      expect(await beside(buttons.nth(-2), buttons.nth(-1))).toBe(true)
-
-      await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: manyJobs() }))
-      await page.goto('/transfers?group=completed')
-      await expect(page.getByRole('table')).toBeVisible()
-      await settled(page)
-      const groups = page.getByTestId('groups')
-      await expect.poll(() => within(groups.locator('[aria-current]'), groups)).toBe(true)
     })
   })
 }
+
+// In German, whose words are the longest
+test.describe('on a phone', () => {
+  test.use({ locale: 'de-DE', viewport: { width: 375, height: 760 } })
+
+  test('fields are one below another, and nothing is wider than the screen', async ({ page }) => {
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    await page.goto('/settings/transfers')
+    const settings = page.getByTestId('transfers')
+    const [label, field] = [settings.locator('.field label').first(), settings.locator('.field input').first()]
+    await expect(field).toBeVisible()
+    expect((await box(label)).y).toBeLessThan((await box(field)).y)
+    expect(await beside(label, field)).toBe(false)
+    expect(await fits()).toBe(true)
+
+    const card = await openNew(page)
+    expect(await beside(newOf(page).getByRole('textbox').first(), newOf(page).getByTestId('new-to'))).toBe(false)
+    expect(await fits()).toBe(true)
+    await page.screenshot({ path: `${screenshots}/phone-new.png` })
+    await card.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${screenshots}/phone-new-card.png` })
+    await page.goto('/settings/access')
+    expect(await fits()).toBe(true)
+
+    // What opens over the page is over the bar at the bottom too
+    await page.getByTestId('keys').getByRole('button').first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await settled(page)
+    expect(await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 30)?.closest('nav') ?? null)).toBeNull()
+  })
+
+  test("a dialog's buttons and the group that's shown are in sight, however long the words", async ({ page }) => {
+    const within = async (one: Locator, other: Locator) => {
+      const [a, b] = [await box(one), await box(other)]
+      return a.x >= b.x && a.x + a.width <= b.x + b.width
+    }
+    await page.goto('/settings/plugins/webhook')
+    await page.getByTestId('entries-webhook').getByRole('button').first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('plugin-entry')).toBeVisible()
+    await settled(page)
+    const buttons = dialog.getByRole('button')
+    for (const button of await buttons.all()) expect(await within(button, dialog)).toBe(true)
+    // Those that end it stay together
+    expect(await beside(buttons.nth(-2), buttons.nth(-1))).toBe(true)
+
+    await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: manyJobs() }))
+    await page.goto('/transfers?group=completed')
+    await expect(page.getByRole('table')).toBeVisible()
+    await settled(page)
+    const groups = page.getByTestId('groups')
+    await expect.poll(() => within(groups.locator('[aria-current]'), groups)).toBe(true)
+  })
+})

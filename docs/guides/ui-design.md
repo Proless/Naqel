@@ -234,7 +234,7 @@ A menu beside its pages. A page is sheets of settings that belong together; thos
 
 ## 6. Accessibility
 
-`e2e/accessibility.spec.ts` has axe look at every page and each kind of dialog, in light and dark, wide and on a phone, so a new one is added there. It finds missing names, weak contrast and headings out of order, but not whether a page makes sense with the keyboard or read aloud; that's for whoever changes it.
+`e2e/accessibility.spec.ts` has axe look at every page and each kind of dialog, wide in light and on a phone in dark, so a new one is added there. It finds missing names, weak contrast and headings out of order, but not whether a page makes sense with the keyboard or read aloud; that's for whoever changes it.
 
 - [ ] Everything can be reached and used with the keyboard alone, in the order it's read, and the focus is always seen.
 - [ ] Text has a contrast of 4.5:1, large text and what has to be seen to be used 3:1, in light and dark.

@@ -17,7 +17,7 @@ const jobs = [
   }),
 ]
 
-test("a torrent file's download links to the torrent it continued as, and back", async ({ page }) => {
+test("a torrent file's download links to the torrent it continued as, and back, and says why one couldn't continue", async ({ page }) => {
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
   await page.goto('/transfers')
 
@@ -32,11 +32,6 @@ test("a torrent file's download links to the torrent it continued as, and back",
   await expect(details.getByTestId('continues')).toHaveText('film.torrent')
   await details.getByTestId('continues').getByRole('button', { name: 'film.torrent' }).click()
   await expect(page.getByRole('complementary', { name: 'film.torrent' })).toBeVisible()
-})
-
-test("a torrent file that couldn't continue says why", async ({ page }) => {
-  await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
-  await page.goto('/transfers')
 
   await page.locator('[data-job="d2"]').getByRole('button', { name: 'other.torrent', exact: true }).click()
   await expect(page.getByTestId('details').getByTestId('hand-over-problem')).toContainText('BitTorrent can only save to folder locations')
