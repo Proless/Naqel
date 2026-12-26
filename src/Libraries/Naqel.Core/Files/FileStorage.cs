@@ -22,7 +22,7 @@ namespace Naqel.Files;
 /// <item>Written names are made safe for every OS, as <see cref="FileTarget.InDirectory"/> does.</item>
 /// </list>
 /// </remarks>
-public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageSpace
+public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageDetails
 {
     private static readonly bool IgnoresCase = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
@@ -49,10 +49,11 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
 
     /// <inheritdoc />
     /// <remarks>
-    /// The room on the disk the folder is on, or would be on once it's made; <c>null</c> where the system can't say,
-    /// such as a network share on Windows.
+    /// The room on the file system the folder is on, or would be on once it's made, and which that is, as far
+    /// as the system can say. A network share whose server doesn't answer can keep it waiting forever, so it's asked on a
+    /// thread of its own, which can't be stopped once it asks.
     /// </remarks>
-    public Task<StorageSpace?> GetSpaceAsync(CancellationToken cancellationToken)
+    public Task<StorageDetails> GetDetailsAsync(CancellationToken cancellationToken) => Task.Factory.StartNew(() =>
     {
         // The folder, or the nearest folder above it that's there
         var folder = new DirectoryInfo(Root);
@@ -60,21 +61,8 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         {
             folder = folder.Parent;
         }
-        if (folder == null)
-        {
-            return Task.FromResult<StorageSpace?>(null);
-        }
-        try
-        {
-            // On Windows a drive is named by its root; elsewhere any path names the file system it's on
-            var drive = new DriveInfo(RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? Path.GetPathRoot(folder.FullName)! : folder.FullName);
-            return Task.FromResult<StorageSpace?>(drive.IsReady ? new StorageSpace(drive.AvailableFreeSpace) { Total = drive.TotalSize } : null);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return Task.FromResult<StorageSpace?>(null);
-        }
-    }
+        return (folder == null ? new StorageDetails() : FileSystems.DetailsOf(folder.FullName)) with { Path = Root };
+    }, cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     /// <inheritdoc />
     public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken)

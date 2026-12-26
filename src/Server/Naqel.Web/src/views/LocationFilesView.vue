@@ -14,12 +14,12 @@ import { copyText } from '../lib/clipboard'
 import { cleanFolder } from '../lib/destinations'
 import { folderOf, iconOf, pathIn } from '../lib/files'
 import { absoluteTime, bytes, relativeTime } from '../lib/format'
-import { spaceText, type LocationItem, type TrashedItem } from '../lib/locations'
+import { locationTitle, summaryOf, type LocationItem, type TrashedItem } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 
 // What's in a location, a folder at a time, the folder in the address (?path=), to tidy up: new folders, and files and
-// folders renamed, moved and deleted, one or several at once; and its trash (?trash), where what's deleted waits to be
+// folders renamed, moved and deleted, one or several at once; and its trash (…/trash), where what's deleted waits to be
 // restored or deleted for good. Naqel keeps its transfers in step, and refuses what one not yet completed uses, saying
 // which. Only what the location's storage can do is offered.
 const route = useRoute()
@@ -30,9 +30,9 @@ const { t } = useI18n()
 
 const name = computed(() => String(route.params.name))
 const path = computed(() => (typeof route.query.path === 'string' ? cleanFolder(route.query.path) : ''))
-const inTrash = computed(() => route.query.trash !== undefined)
+const inTrash = computed(() => route.params.trash === 'trash')
 const location = computed(() => locations.all.find((each) => each.name === name.value))
-const open = (folder: string) => void router.push({ query: folder ? { path: folder } : {} })
+const open = (folder: string) => void router.push({ params: { name: name.value, trash: '' }, query: folder ? { path: folder } : {} })
 
 const items = ref<LocationItem[] | null>(null)
 const trash = ref<TrashedItem[] | null>(null)
@@ -163,13 +163,13 @@ function menu(item: LocationItem): DropdownMenuItem[] {
 
 <template>
   <div class="page">
-    <PageHeader :title="name" :subtitle="spaceText(locations.spaces[name]) ?? undefined">
+    <PageHeader :title="locationTitle(name)" :subtitle="summaryOf(locations.details[name]) ?? undefined">
       <template v-if="inTrash">
         <AppButton kind="secondary" size="lg" icon="i-lucide-arrow-left" class="rtl:[&_[data-slot=leadingIcon]]:-scale-x-100" @click="open('')">{{ t('files.backToFiles') }}</AppButton>
         <AppButton kind="danger" size="lg" icon="i-lucide-trash-2" :disabled="!trash?.length" @click="emptyOpen = true">{{ t('files.emptyTrash') }}</AppButton>
       </template>
       <template v-else>
-        <AppButton v-if="location?.canTrash" kind="secondary" size="lg" icon="i-lucide-trash-2" @click="router.push({ query: { trash: null } })">{{ t('files.trash') }}</AppButton>
+        <AppButton v-if="location?.canTrash" kind="secondary" size="lg" icon="i-lucide-trash-2" @click="router.push({ params: { name, trash: 'trash' } })">{{ t('files.trash') }}</AppButton>
         <AppButton v-if="location?.canCreateFolders" size="lg" icon="i-lucide-folder-plus" :disabled="items === null" @click="naming = true">{{ t('locations.folder.new') }}</AppButton>
       </template>
     </PageHeader>
@@ -194,7 +194,7 @@ function menu(item: LocationItem): DropdownMenuItem[] {
       </template>
     </ItemList>
 
-    <ItemList v-else :label="t('files.in', { path: pathIn(name, path) })" :loaded="items !== null" :count="items?.length ?? 0" :error="problem" data-testid="files" @retry="load">
+    <ItemList v-else :label="t('files.in', { path: pathIn(locationTitle(name), path) })" :loaded="items !== null" :count="items?.length ?? 0" :error="problem" data-testid="files" @retry="load">
       <template #header>
         <div class="bar">
           <UCheckbox v-if="items?.length" v-model="all" :aria-label="t('files.selectAll')" />

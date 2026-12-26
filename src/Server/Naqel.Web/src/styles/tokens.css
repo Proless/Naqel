@@ -122,7 +122,6 @@
   --weight-bold: 700;
 
   /* Spacing: a 4px scale, and steps finer than it, inside small things */
-  --space-px: 1px;
   --space-0-5: 2px;
   --space-1: 4px;
   --space-1-5: 6px;

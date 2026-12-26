@@ -7,23 +7,23 @@ test.use({ baseURL: servers.open })
 
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Sections' })
 
-test('the side bar has the transfers and the plugins\' pages, the locations, and the settings at its foot, which have the rest', async ({ page }) => {
+test('the side bar has the transfers and the plugins\' pages, the locations, and at its foot the settings, which have the rest, and About', async ({ page }) => {
   await page.goto('/transfers')
   const sections = sidebar(page)
   // The plugins' pages after the transfers, and each location, leading to its files, under Locations
-  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', /^downloads/, 'Settings'])
+  await expect(sections.getByRole('link')).toHaveText([/^Transfers/, 'Search videos', 'Locations', /^downloads/, 'Settings', 'About'])
   await expect(sections.getByRole('button', { name: 'New location' })).toBeEnabled()
 
   const settings = page.getByRole('navigation', { name: 'Settings' })
   for (const [from, name, path, title, tab, shows] of [
-    [sections, 'Search videos', '/pages/Naqel.Plugin.YtDlp/search', 'Search videos', 'Search videos', 'plugin-page'],
+    [sections, 'Search videos', '/pages/yt-dlp/search', 'Search videos', 'Search videos', 'plugin-page'],
     [sections, 'Locations', '/locations', 'Locations', 'Locations', 'locations'],
     [sections, 'downloads', '/locations/downloads', 'downloads', 'downloads – Locations', 'files'],
     [sections, 'Settings', '/settings/transfers', 'Transfers', 'Transfers – Settings', 'transfers'],
     [settings, 'Plugins', '/settings/plugins', 'Plugins', 'Plugins – Settings', 'plugins'],
     [settings, 'Accounts', '/settings/accounts', 'Accounts', 'Accounts – Settings', 'services'],
     [settings, 'Access', '/settings/access', 'Access', 'Access – Settings', 'keys'],
-    [settings, 'About', '/settings/about', 'About', 'About – Settings', 'naqel'],
+    [sections, 'About', '/about', 'About', 'About', 'naqel'],
   ] as const) {
     // A location's has its free space after its name, once its storage said it
     const link = new RegExp(`^${name}`)
@@ -42,7 +42,7 @@ test('the side bar has the transfers and the plugins\' pages, the locations, and
 
 test('About says which Naqel it is, links to the project, and lists the libraries with their licences', async ({ page, request }) => {
   const info = (await (await request.get('/api/info')).json()) as { version: string }
-  await page.goto('/settings/about')
+  await page.goto('/about')
   const naqel = page.getByTestId('naqel')
   await expect(naqel).toContainText(info.version)
   await expect(naqel).toContainText('Server')

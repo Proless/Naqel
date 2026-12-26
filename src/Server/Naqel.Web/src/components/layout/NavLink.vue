@@ -1,14 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { useCurrent } from '../../composables/useCurrent'
 import type { Section } from '../../composables/useSections'
 
-// A link to a section, or to a page of the settings: its icon, its name and a count, raised while it's shown
-defineProps<{ section: Section }>()
+// A link to a section, or to a page of the settings: its icon, its name and a count, raised while it's shown, or, where
+// the pages below it have links of their own, only while it's shown itself (exact)
+const props = defineProps<{ section: Section; exact?: boolean }>()
+const route = useRoute()
 const isCurrent = useCurrent()
+const current = computed(() => (props.exact ? route.path === props.section.to : isCurrent(props.section.to)))
 </script>
 
 <template>
-  <RouterLink :to="section.to" class="nav-link" :aria-current="isCurrent(section.to) ? 'page' : undefined">
+  <RouterLink :to="section.to" class="nav-link" :aria-current="current ? 'page' : undefined">
     <UIcon :name="section.icon" class="nav-link__icon" aria-hidden="true" />
     <span class="nav-link__label">{{ section.label }}</span>
     <span v-if="section.count !== undefined" class="nav-link__count">{{ section.count }}</span>

@@ -12,7 +12,7 @@ const toast = (page: Page, text: string) => page.locator('[data-slot="title"]', 
 test.describe('the settings pages', () => {
   test.use({ baseURL: servers.open })
   const menu = (page: Page) => page.getByRole('navigation', { name: 'Settings' })
-  const pages = ['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language', 'About']
+  const pages = ['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language']
 
   test('are chosen in their menu, each at its address, and /settings and a page there isn\'t show the first', async ({ page }) => {
     await page.goto('/settings')
@@ -59,12 +59,19 @@ test.describe('the settings pages', () => {
     await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
     await page.getByRole('link', { name: 'Back to Settings' }).click()
     await expect(menu(page)).toBeVisible()
+
+    // About has no section of its own here, so it's below the menu
+    await page.getByRole('main').getByRole('link', { name: 'About' }).click()
+    await expect(page).toHaveURL('/about')
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+    await page.getByRole('link', { name: 'Back to Settings' }).click()
+    await expect(menu(page)).toBeVisible()
   })
 
   test('have a page for each plugin with settings, reached from its row, and one for the plugin sources', async ({ page }) => {
     await page.goto('/settings/plugins')
     await page.locator('[data-plugin="Naqel.Plugin.BitTorrent"]').getByRole('link', { name: 'Settings' }).click()
-    await expect(page).toHaveURL('/settings/plugins/Naqel.Plugin.BitTorrent')
+    await expect(page).toHaveURL('/settings/plugins/bittorrent')
     await expect(page).toHaveTitle('BitTorrent – Plugins – Naqel')
     await expect(page.getByRole('heading', { name: 'BitTorrent', level: 1 })).toBeVisible()
     await expect(menu(page).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
@@ -83,7 +90,7 @@ test.describe('the settings pages', () => {
     await expect(page.getByRole('heading', { name: 'Plugin sources', level: 1 })).toBeVisible()
     await expect(menu(page).getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page')
     // A plugin without a page, such as WebDAV, which has nothing to set, is sent to the plugins
-    await page.goto('/settings/plugins/Naqel.Plugin.WebDav')
+    await page.goto('/settings/plugins/webdav')
     await expect(page).toHaveURL(/\/settings\/plugins$/)
   })
 })
@@ -261,7 +268,7 @@ test.describe("a password from the server's configuration", () => {
 test.describe('on a phone, in dark', () => {
   test.use({ baseURL: servers.open, viewport: { width: 375, height: 812 }, colorScheme: 'dark' })
 
-  for (const section of ['locations', 'locations/downloads', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugins/Naqel.Plugin.BitTorrent', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'settings/about']) {
+  for (const section of ['locations', 'locations/downloads', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugins/bittorrent', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'about']) {
     test(`${section} fits without scrolling sideways`, async ({ page }) => {
       await page.goto(`/${section}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -295,7 +302,7 @@ for (const [language, locale, dir] of [['arabic', 'ar-EG', 'rtl'], ['german', 'd
   test.describe(`on a phone, in ${language}`, () => {
     test.use({ baseURL: servers.open, locale, viewport: { width: 375, height: 812 } })
 
-    for (const section of ['transfers', 'locations', 'locations/downloads', 'locations/downloads?trash', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'settings/about']) {
+    for (const section of ['transfers', 'locations', 'locations/downloads', 'locations/downloads/trash', 'settings', 'settings/transfers', 'settings/plugins', 'settings/plugin-sources', 'settings/accounts', 'settings/access', 'about']) {
       test(`${section} fits without scrolling sideways`, async ({ page }) => {
         await page.goto(`/${section}`)
         await expect(page.locator('html')).toHaveAttribute('dir', dir)

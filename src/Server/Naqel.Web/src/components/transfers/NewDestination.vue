@@ -30,8 +30,8 @@ const PICK = '__pick__'
 const NEW = '__new__'
 
 function choiceOf(location: LocationInfo): Choice {
-  const available = locations.spaces[location.name]?.available
-  return { label: location.name, value: location.uri, icon: iconOf(location), free: available == null ? undefined : t('locations.space.free', { free: bytes(available) }) }
+  const available = locations.details[location.name]?.available
+  return { label: location.title, value: location.uri, icon: iconOf(location), free: available == null ? undefined : t('locations.space.free', { free: bytes(available) }) }
 }
 // A destination in a location is chosen as the location, and its folder has a field of its own (DestinationFolder)
 const now = computed(() => placeOf(draft.to)?.location ?? draft.to)

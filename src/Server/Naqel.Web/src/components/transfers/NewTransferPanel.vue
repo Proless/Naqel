@@ -7,6 +7,7 @@ import { useNewDrop } from '../../composables/useNewDrop'
 import { useOpenDialog } from '../../composables/useOpenDialogs'
 import { useSignIn } from '../../composables/useSignIn'
 import { placeOf } from '../../lib/destinations'
+import { locationTitle } from '../../lib/locations'
 import { bytes } from '../../lib/format'
 import { useLocations } from '../../stores/locations'
 import { useNewTransfer } from '../../stores/new-transfer'
@@ -66,11 +67,11 @@ async function signInFor(link: string, service: string): Promise<void> {
 const total = computed(() => (draft.size === null ? t('transfers.adding.total', { count: draft.count }) : t('transfers.adding.totalSize', { count: draft.count, size: bytes(draft.size) })))
 const room = computed(() => {
   const location = placeOf(draft.to)?.name
-  const available = location ? locations.spaces[location]?.available : null
+  const available = location ? locations.details[location]?.available : null
   if (!location || draft.size === null || available == null) return null
   return draft.size <= available
-    ? { fits: true, text: t('transfers.adding.remains', { free: bytes(available - draft.size), location }) }
-    : { fits: false, text: t('transfers.adding.tooLarge', { size: bytes(draft.size - available), location }) }
+    ? { fits: true, text: t('transfers.adding.remains', { free: bytes(available - draft.size), location: locationTitle(location) }) }
+    : { fits: false, text: t('transfers.adding.tooLarge', { size: bytes(draft.size - available), location: locationTitle(location) }) }
 })
 
 async function add(): Promise<void> {

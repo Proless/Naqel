@@ -81,6 +81,8 @@ internal sealed class LocationRow
 
     public string Name { get; set; } = "";
 
+    public string Title { get; set; } = "";
+
     public string Kind { get; set; } = "";
 
     public string Settings { get; set; } = "";

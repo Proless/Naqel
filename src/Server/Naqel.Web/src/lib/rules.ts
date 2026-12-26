@@ -2,6 +2,7 @@ import type { Complete } from '../api/client'
 import type { components } from '../api/schema'
 import { joinParts, t } from '../i18n'
 import { placeOf } from './destinations'
+import { locationTitle } from './locations'
 
 export type FileType = components['schemas']['FileType']
 export type DestinationRule = Complete<components['schemas']['DestinationRule']>
@@ -46,5 +47,5 @@ export function ruleSubject(rule: DestinationRule): string {
 /** Where a rule saves to: its location's name and the folder in it, such as media/videos/{channel}. */
 export function ruleTarget(rule: DestinationRule): string {
   const place = placeOf(rule.destination)
-  return [place?.name ?? rule.destination.replace(/\/+$/, ''), place?.folder, rule.folder].filter(Boolean).join('/')
+  return [(place && locationTitle(place.name)) ?? rule.destination.replace(/\/+$/, ''), place?.folder, rule.folder].filter(Boolean).join('/')
 }

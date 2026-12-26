@@ -365,15 +365,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/locations/{name}/space": {
+    "/api/v1/locations/{name}/details": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** How much room a location has, as its storage said it within the last five minutes; nothing where it can't say. */
-        get: operations["GetLocationSpace"];
+        /** Where a location really is, its path and the disk, share or server that holds it, and how much room it has, as its storage said it within the last five minutes; nothing where it can't say. */
+        get: operations["GetLocationDetails"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1110,10 +1110,15 @@ export interface components {
         };
         /** @description A storage location to add. */
         AddLocationRequest: {
-            /** @description Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit */
-            name: string;
+            /**
+             * @description Its name in links: lowercase letters, digits and hyphens, starting and ending with a letter or digit; `null` for
+             *     one made from its title, such as `films-on-the-nas`
+             */
+            name: null | string;
             /** @description The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken)) */
             kind: string;
+            /** @description What the user calls it, any text no other location has, or `null` for its name. */
+            title?: null | string;
             /** @description The settings the kind needs, secret ones included. */
             settings?: {
                 [key: string]: string;
@@ -1516,9 +1521,34 @@ export interface components {
             /** @description The name of the one a job for it goes to while none is chosen, or `null` when none takes it */
             automatic: null | string;
         };
+        /**
+         * @description Where a location really is and how much room it has, in the same terms for every kind of storage; nothing where its
+         *     storage can't say.
+         */
+        LocationDetails: {
+            /** @description The path of its folder on what holds it, such as `/downloads`, or `null` where its storage can't say. */
+            path?: null | string;
+            /**
+             * @description What holds it: a disk, such as `/dev/sda1`, a network share, such as `10.0.0.2:/films`, or a server, such
+             *     as `nas.example:22`; `null` where its storage can't say.
+             */
+            backend?: null | string;
+            /** @description The backend's file system or protocol, such as `ext4`, `nfs4` or `SFTP`, or `null` where its storage can't say. */
+            backendType?: null | string;
+            /**
+             * Format: int64
+             * @description The bytes that can still be written there, or `null` where its storage can't say, or has no limit.
+             */
+            available?: null | number;
+            /**
+             * Format: int64
+             * @description All the bytes there's room for, written or not, or `null` where its storage can't say.
+             */
+            total?: null | number;
+        };
         /** @description A storage location. */
         LocationInfo: {
-            /** @description Its name */
+            /** @description Its name in links, which stays */
             name: string;
             /** @description The kind of storage, such as `folder` */
             kind: string;
@@ -1527,6 +1557,8 @@ export interface components {
              * @description How jobs refer to it, `location://name/`
              */
             uri: string;
+            /** @description What the user calls it, such as `Films on the NAS`, which the UIs show. */
+            title?: string;
             /** @description Its settings, without the secret ones. */
             settings?: {
                 [key: string]: string;
@@ -1567,19 +1599,6 @@ export interface components {
              * @description When it last changed, where the storage says.
              */
             modified?: null | string;
-        };
-        /** @description How much room a location has; nothing where its storage can't say. */
-        LocationSpace: {
-            /**
-             * Format: int64
-             * @description The bytes that can still be written there, or `null` where its storage can't say, or has no limit.
-             */
-            available?: null | number;
-            /**
-             * Format: int64
-             * @description All the bytes there's room for, written or not, or `null` where its storage can't say.
-             */
-            total?: null | number;
         };
         /** @description How a location that works was tried. */
         LocationTest: {
@@ -2289,6 +2308,8 @@ export interface components {
         };
         /** @description What a storage location becomes. */
         UpdateLocationRequest: {
+            /** @description What the user calls it, or `null` to leave it; its name in links stays. */
+            title?: null | string;
             /** @description The settings the kind needs; a secret one not given keeps its value, and one given as empty has none. */
             settings?: {
                 [key: string]: string;
@@ -3062,7 +3083,7 @@ export interface operations {
             };
         };
     };
-    GetLocationSpace: {
+    GetLocationDetails: {
         parameters: {
             query?: never;
             header?: never;
@@ -3079,7 +3100,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LocationSpace"];
+                    "application/json": components["schemas"]["LocationDetails"];
                 };
             };
         };

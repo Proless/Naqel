@@ -134,20 +134,6 @@ Naqel.Contracts.TestLocationRequest.Name.init -> void
 Naqel.Contracts.TestLocationRequest.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 Naqel.Contracts.TestLocationRequest.Settings.init -> void
 Naqel.Contracts.ILocationOperations.TestSettingsAsync(Naqel.Contracts.TestLocationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationTest!>!
-Naqel.Contracts.LocationSpace
-override Naqel.Contracts.LocationSpace.ToString() -> string!
-static Naqel.Contracts.LocationSpace.operator !=(Naqel.Contracts.LocationSpace? left, Naqel.Contracts.LocationSpace? right) -> bool
-static Naqel.Contracts.LocationSpace.operator ==(Naqel.Contracts.LocationSpace? left, Naqel.Contracts.LocationSpace? right) -> bool
-override Naqel.Contracts.LocationSpace.GetHashCode() -> int
-override Naqel.Contracts.LocationSpace.Equals(object? obj) -> bool
-Naqel.Contracts.LocationSpace.Equals(Naqel.Contracts.LocationSpace? other) -> bool
-Naqel.Contracts.LocationSpace.<Clone>$() -> Naqel.Contracts.LocationSpace!
-Naqel.Contracts.LocationSpace.LocationSpace() -> void
-Naqel.Contracts.ILocationOperations.GetSpaceAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationSpace!>!
-Naqel.Contracts.LocationSpace.Available.get -> long?
-Naqel.Contracts.LocationSpace.Available.init -> void
-Naqel.Contracts.LocationSpace.Total.get -> long?
-Naqel.Contracts.LocationSpace.Total.init -> void
 Naqel.Contracts.AddJobRequest.WriteMode.get -> Naqel.Storage.WriteMode?
 Naqel.Contracts.AddJobRequest.WriteMode.init -> void
 Naqel.Contracts.NaqelSettings.WriteMode.get -> Naqel.Storage.WriteMode
@@ -523,3 +509,32 @@ Naqel.Contracts.IJobOperations.PauseManyAsync(System.Collections.Generic.IReadOn
 Naqel.Contracts.IJobOperations.ResumeManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! jobIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobFailure!>!>!
 Naqel.Contracts.IJobOperations.RemoveManyAsync(System.Collections.Generic.IReadOnlyCollection<string!>! jobIds, bool deleteData = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.JobFailure!>!>!
 Naqel.Contracts.JobFailure.JobFailure(string! JobId, Naqel.Contracts.NaqelError! Error) -> void
+Naqel.Contracts.LocationDetails
+override Naqel.Contracts.LocationDetails.ToString() -> string!
+static Naqel.Contracts.LocationDetails.operator !=(Naqel.Contracts.LocationDetails? left, Naqel.Contracts.LocationDetails? right) -> bool
+static Naqel.Contracts.LocationDetails.operator ==(Naqel.Contracts.LocationDetails? left, Naqel.Contracts.LocationDetails? right) -> bool
+override Naqel.Contracts.LocationDetails.GetHashCode() -> int
+override Naqel.Contracts.LocationDetails.Equals(object? obj) -> bool
+Naqel.Contracts.LocationDetails.Equals(Naqel.Contracts.LocationDetails? other) -> bool
+Naqel.Contracts.LocationDetails.<Clone>$() -> Naqel.Contracts.LocationDetails!
+Naqel.Contracts.LocationDetails.LocationDetails() -> void
+Naqel.Contracts.ILocationOperations.GetDetailsAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationDetails!>!
+Naqel.Contracts.LocationDetails.Path.get -> string?
+Naqel.Contracts.LocationDetails.Path.init -> void
+Naqel.Contracts.LocationDetails.Backend.get -> string?
+Naqel.Contracts.LocationDetails.Backend.init -> void
+Naqel.Contracts.LocationDetails.BackendType.get -> string?
+Naqel.Contracts.LocationDetails.BackendType.init -> void
+Naqel.Contracts.LocationDetails.Available.get -> long?
+Naqel.Contracts.LocationDetails.Available.init -> void
+Naqel.Contracts.LocationDetails.Total.get -> long?
+Naqel.Contracts.LocationDetails.Total.init -> void
+Naqel.Contracts.AddLocationRequest.Deconstruct(out string? Name, out string! Kind) -> void
+Naqel.Contracts.AddLocationRequest.Name.get -> string?
+Naqel.Contracts.LocationInfo.Title.get -> string!
+Naqel.Contracts.LocationInfo.Title.init -> void
+Naqel.Contracts.UpdateLocationRequest.Title.init -> void
+Naqel.Contracts.UpdateLocationRequest.Title.get -> string?
+Naqel.Contracts.AddLocationRequest.AddLocationRequest(string? Name, string! Kind) -> void
+Naqel.Contracts.AddLocationRequest.Title.get -> string?
+Naqel.Contracts.AddLocationRequest.Title.init -> void

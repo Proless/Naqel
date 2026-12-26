@@ -781,13 +781,13 @@
         }
       }
     },
-    "/api/v1/locations/{name}/space": {
+    "/api/v1/locations/{name}/details": {
       "get": {
         "tags": [
           "Locations"
         ],
-        "summary": "How much room a location has, as its storage said it within the last five minutes; nothing where it can't say.",
-        "operationId": "GetLocationSpace",
+        "summary": "Where a location really is, its path and the disk, share or server that holds it, and how much room it has, as its storage said it within the last five minutes; nothing where it can't say.",
+        "operationId": "GetLocationDetails",
         "parameters": [
           {
             "name": "name",
@@ -804,7 +804,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LocationSpace"
+                  "$ref": "#/components/schemas/LocationDetails"
                 }
               }
             }
@@ -2344,12 +2344,22 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "description": "Its name: lowercase letters, digits and hyphens, starting and ending with a letter or digit"
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name in links: lowercase letters, digits and hyphens, starting and ending with a letter or digit; `null` for\none made from its title, such as `films-on-the-nas`"
           },
           "kind": {
             "type": "string",
             "description": "The kind of storage, one of Task&lt;IReadOnlyList&lt;StorageKindInfo&gt;&gt; ILocationOperations.ListKindsAsync(CancellationToken cancellationToken = default(CancellationToken))"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the user calls it, any text no other location has, or `null` for its name."
           },
           "settings": {
             "type": "object",
@@ -3126,6 +3136,49 @@
         },
         "description": "The resolvers of one link."
       },
+      "LocationDetails": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The path of its folder on what holds it, such as `/downloads`, or `null` where its storage can't say."
+          },
+          "backend": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What holds it: a disk, such as `/dev/sda1`, a network share, such as `10.0.0.2:/films`, or a server, such\nas `nas.example:22`; `null` where its storage can't say."
+          },
+          "backendType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The backend's file system or protocol, such as `ext4`, `nfs4` or `SFTP`, or `null` where its storage can't say."
+          },
+          "available": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The bytes that can still be written there, or `null` where its storage can't say, or has no limit.",
+            "format": "int64"
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "All the bytes there's room for, written or not, or `null` where its storage can't say.",
+            "format": "int64"
+          }
+        },
+        "description": "Where a location really is and how much room it has, in the same terms for every kind of storage; nothing where its\nstorage can't say."
+      },
       "LocationInfo": {
         "required": [
           "name",
@@ -3136,7 +3189,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its name"
+            "description": "Its name in links, which stays"
           },
           "kind": {
             "type": "string",
@@ -3146,6 +3199,10 @@
             "type": "string",
             "description": "How jobs refer to it, `location://name/`",
             "format": "uri"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the user calls it, such as `Films on the NAS`, which the UIs show."
           },
           "settings": {
             "type": "object",
@@ -3231,28 +3288,6 @@
           }
         },
         "description": "A folder or file in a storage location."
-      },
-      "LocationSpace": {
-        "type": "object",
-        "properties": {
-          "available": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "The bytes that can still be written there, or `null` where its storage can't say, or has no limit.",
-            "format": "int64"
-          },
-          "total": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "All the bytes there's room for, written or not, or `null` where its storage can't say.",
-            "format": "int64"
-          }
-        },
-        "description": "How much room a location has; nothing where its storage can't say."
       },
       "LocationTest": {
         "required": [
@@ -4661,6 +4696,13 @@
       "UpdateLocationRequest": {
         "type": "object",
         "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the user calls it, or `null` to leave it; its name in links stays."
+          },
           "settings": {
             "type": "object",
             "additionalProperties": {

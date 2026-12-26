@@ -1,38 +1,29 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LocationDialog from '../locations/LocationDialog.vue'
 import AppLogo from './AppLogo.vue'
 import AppStatus from './AppStatus.vue'
-import LocationLink from './LocationLink.vue'
 import NavLink from './NavLink.vue'
+import NavSection from './NavSection.vue'
 import { useSections } from '../../composables/useSections'
-import { useLocations } from '../../stores/locations'
 
-// The side bar: Naqel's name, the transfers and the plugins' pages, the locations, each leading to its files, with how
-// much room it has, and at its foot the settings, the connection, light or dark, and signing out. Below 1024px BottomBar takes its place.
-const { sections, settings } = useSections()
-const locations = useLocations()
+// The side bar: Naqel's name, the sections, each with what's on its page below it where that has pages of its own, as the
+// locations do, and at its foot the settings, About, the connection, light or dark, and signing out. Below 1024px
+// BottomBar takes its place.
+const { sections, settings, about, addingLocation } = useSections()
 const { t } = useI18n()
-const adding = ref(false)
 </script>
 
 <template>
   <aside class="side">
     <RouterLink to="/" class="side__brand"><AppLogo /></RouterLink>
     <nav class="side__nav" :aria-label="t('nav.sections')">
-      <NavLink v-for="section in sections" :key="section.to" :section="section" />
-      <div class="side__locations">
-        <RouterLink to="/locations" class="side__heading">{{ t('nav.locations') }}</RouterLink>
-        <LocationLink v-for="location in locations.all" :key="location.name" :location="location" :space="locations.spaces[location.name]" />
-        <button type="button" class="side__add" :disabled="!locations.loaded" @click="adding = true">
-          <UIcon name="i-lucide-plus" class="side__add-icon" aria-hidden="true" />{{ t('locations.new') }}
-        </button>
-      </div>
+      <NavSection v-for="section in sections" :key="section.to" :section="section" />
       <NavLink class="side__settings" :section="settings" />
+      <NavLink :section="about" />
     </nav>
     <AppStatus class="side__status" />
-    <LocationDialog v-model:open="adding" />
+    <LocationDialog v-model:open="addingLocation" />
   </aside>
 </template>
 
@@ -63,47 +54,7 @@ const adding = ref(false)
   margin-inline: calc(-1 * var(--space-1));
   padding: var(--space-1);
 }
-.side__locations {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  margin-block: var(--space-2) var(--space-4);
-  padding-top: var(--space-3);
-  border-top: var(--line-thin) solid var(--color-border);
-}
-.side__heading {
-  align-self: flex-start;
-  margin-bottom: var(--space-1);
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-.side__heading:hover {
-  color: var(--color-accent-strong);
-}
-.side__add {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--control-lg);
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-md);
-  color: var(--color-accent-strong);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-.side__add:hover:not(:disabled) {
-  text-decoration: underline;
-  text-underline-offset: var(--underline-offset);
-}
-.side__add-icon {
-  flex: none;
-  font-size: var(--icon-lg);
-}
-.side__brand:focus-visible,
-.side__heading:focus-visible,
-.side__add:focus-visible {
+.side__brand:focus-visible {
   outline: var(--line-medium) solid var(--color-accent);
   outline-offset: var(--focus-offset);
 }

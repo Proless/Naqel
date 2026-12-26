@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import { currentLocale, t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
+import { pluginSettingsPath, pluginSlugs } from '../lib/addresses'
 import { pagesOf } from '../lib/pages'
 import { restartNeeded, withSettingsPages, type PluginEntry, type PluginInfo, type PluginPackage } from '../lib/plugins'
 import type { SettingValue } from '../lib/settings'
@@ -29,6 +30,9 @@ export const usePlugins = defineStore('plugins', () => {
     loaded.value = true
   }
 
+  // Each as its addresses have it
+  const slugs = computed(() => pluginSlugs(all.value))
+
   const path = (pluginId: string) => ({ params: { path: { pluginId } } })
 
   async function checkUpdates(): Promise<void> {
@@ -48,6 +52,10 @@ export const usePlugins = defineStore('plugins', () => {
     restartNeeded: computed(() => restartNeeded(all.value)),
     /** Those with a page of their own in Settings, by name. */
     withSettings: computed(() => withSettingsPages(all.value, currentLocale())),
+    /** Where a plugin's settings are. */
+    settingsPathOf: (pluginId: string) => pluginSettingsPath(slugs.value.get(pluginId) ?? ''),
+    /** The plugin an address has, or undefined where none is called that. */
+    atAddress: (slug: unknown) => all.value.find((plugin) => slugs.value.get(plugin.id) === slug),
     /** The pages of those loaded, for the side bar, by their plugins' names. */
     pages: computed(() => pagesOf(all.value, currentLocale())),
     loaded,

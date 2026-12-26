@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
-import PageHeader from '../../components/layout/PageHeader.vue'
-import PageSheet from '../../components/common/PageSheet.vue'
-import { appLibraries, desktopLibraries, project, webLibraries } from '../../lib/about'
-import { useServer } from '../../stores/server'
+import PageHeader from '../components/layout/PageHeader.vue'
+import PageSheet from '../components/common/PageSheet.vue'
+import { appLibraries, desktopLibraries, project, webLibraries } from '../lib/about'
+import { useServer } from '../stores/server'
 
 const { t } = useI18n()
 

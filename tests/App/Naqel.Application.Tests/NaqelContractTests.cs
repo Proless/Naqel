@@ -1213,6 +1213,51 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Empty(await naqel.Locations.ListAsync(Token));
     }
 
+    [Theory]
+    [InlineData("Films on the NAS", "films-on-the-nas")]
+    [InlineData("  Büro & Entwürfe!  ", "buro-entwurfe")]
+    [InlineData("أفلام", "location")]
+    [InlineData("0123456789012345678901234567890123456789012345678901234567 more", "0123456789012345678901234567890123456789012345678901234567")]
+    public async Task A_location_is_called_anything_and_its_name_in_links_is_made_from_that(string title, string name)
+    {
+        var naqel = await StartAsync();
+
+        var added = await TitledAsync(naqel, title);
+
+        Assert.Equal((title.Trim(), name, $"location://{name}/"), (added.Title, added.Name, added.Uri.ToString()));
+        // Another whose name would be the same gets a number, and one called the same is refused
+        Assert.Equal($"{name}-2", (await TitledAsync(naqel, name + "?")).Name);
+        Assert.Equal("locations.exists", await KeyOfAsync(() => TitledAsync(naqel, title.ToUpperInvariant())));
+        Assert.Equal("locations.noTitle", await KeyOfAsync(() => TitledAsync(naqel, "  ")));
+        Assert.Equal("locations.noTitle", await KeyOfAsync(() => TitledAsync(naqel, null)));
+    }
+
+    [Fact]
+    public async Task A_location_called_something_else_keeps_its_name_in_links()
+    {
+        var naqel = await StartAsync();
+        var settings = new Dictionary<string, string> { ["path"] = _temp };
+        // One without a title is called by its name
+        Assert.Equal("media", (await FolderAsync(naqel, "media", _temp)).Title);
+        await FolderAsync(naqel, "other", _temp);
+
+        var changed = await naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Title = " Films ", Settings = settings }, Token);
+        Assert.Equal(("media", "Films"), (changed.Name, changed.Title));
+        // Not given, it stays; its own, in other letters, isn't another's
+        Assert.Equal("Films", (await naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Settings = settings }, Token)).Title);
+        Assert.Equal("FILMS", (await naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Title = "FILMS", Settings = settings }, Token)).Title);
+        Assert.Equal("locations.exists", await KeyOfAsync(() => naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Title = "Other", Settings = settings }, Token)));
+        Assert.Equal("locations.noTitle", await KeyOfAsync(() => naqel.Locations.UpdateAsync("media", new UpdateLocationRequest { Title = "", Settings = settings }, Token)));
+        Assert.Equal(["FILMS", "other"], (await naqel.Locations.ListAsync(Token)).Select(location => location.Title).Order());
+
+        // What goes wrong in it is said of what the user calls it
+        var gone = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.TrashAsync("media", "gone.txt", Token));
+        Assert.Equal("FILMS", gone.Arguments["name"]);
+    }
+
+    private Task<LocationInfo> TitledAsync(INaqel naqel, string? title) =>
+        naqel.Locations.AddAsync(new AddLocationRequest(null, NaqelApp.FolderKind) { Title = title, Settings = new Dictionary<string, string> { ["path"] = _temp } }, Token);
+
     [Fact]
     public async Task A_location_is_changed_in_place_its_secrets_kept_unless_given_and_its_jobs_save_where_it_now_says()
     {
@@ -1407,7 +1452,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var without = await StartAsync();
 
         Assert.Equal(NaqelErrorCode.InvalidState, await CodeOfAsync(() => without.Locations.TestAsync("vault", Token)));
-        Assert.Equal(NaqelErrorCode.InvalidState, await CodeOfAsync(() => without.Locations.GetSpaceAsync("vault", Token)));
+        Assert.Equal(NaqelErrorCode.InvalidState, await CodeOfAsync(() => without.Locations.GetDetailsAsync("vault", Token)));
     }
 
     [Fact]
@@ -1415,9 +1460,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
     {
         var scales = new BuiltInPlugin("test.scales", registry =>
         {
-            registry.AddStorageKind("quota", "Quota", [], _ => new MeasuredStorage(new StorageSpace(5_000) { Total = 8_000 }));
-            registry.AddStorageKind("unlimited", "Unlimited", [], _ => new MeasuredStorage(null));
-            registry.AddStorageKind("tipped", "Tipped", [], _ => new MeasuredStorage(null, broken: true));
+            registry.AddStorageKind("quota", "Quota", [], _ => new MeasuredStorage(new StorageDetails { Path = "/films", Backend = "nas:/films", BackendType = "nfs4", Available = 5_000, Total = 8_000 }));
+            registry.AddStorageKind("unlimited", "Unlimited", [], _ => new MeasuredStorage(new StorageDetails()));
+            registry.AddStorageKind("tipped", "Tipped", [], _ => new MeasuredStorage(new StorageDetails(), broken: true));
             registry.AddStorageKind("shelf", "Shelf", [], _ => new ReadOnlyStorage(new FileStorage(Downloads)));
         });
         var naqel = await StartAsync(builtIns: scales);
@@ -1427,28 +1472,30 @@ public abstract class NaqelContractTests : IAsyncLifetime
         }
         await FolderAsync(naqel, "inbox", Downloads);
 
-        Assert.Equal(new LocationSpace { Available = 5_000, Total = 8_000 }, await naqel.Locations.GetSpaceAsync("quota", Token));
-        Assert.Equal(new LocationSpace(), await naqel.Locations.GetSpaceAsync("unlimited", Token));
-        Assert.Equal(new LocationSpace(), await naqel.Locations.GetSpaceAsync("shelf", Token));
+        Assert.Equal(new LocationDetails { Available = 5_000, Total = 8_000, Path = "/films", Backend = "nas:/films", BackendType = "nfs4" }, await naqel.Locations.GetDetailsAsync("quota", Token));
+        Assert.Equal(new LocationDetails(), await naqel.Locations.GetDetailsAsync("unlimited", Token));
+        Assert.Equal(new LocationDetails(), await naqel.Locations.GetDetailsAsync("shelf", Token));
         // A folder's is its disk's
-        var downloads = await naqel.Locations.GetSpaceAsync("inbox", Token);
-        Assert.Equal((await new FileStorage(Downloads).GetSpaceAsync(Token))?.Total, downloads.Total);
+        var downloads = await naqel.Locations.GetDetailsAsync("inbox", Token);
+        Assert.Equal((await new FileStorage(Downloads).GetDetailsAsync(Token)).Total, downloads.Total);
+        Assert.Equal(Path.GetFullPath(Downloads), downloads.Path);
+        Assert.NotNull(downloads.BackendType);
         Assert.NotNull(downloads.Available);
-        var tipped = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.GetSpaceAsync("tipped", Token));
-        Assert.Equal((NaqelErrorCode.Failed, "locations.spaceFailed"), (tipped.Code, tipped.Key));
+        var tipped = await Assert.ThrowsAsync<NaqelException>(() => naqel.Locations.GetDetailsAsync("tipped", Token));
+        Assert.Equal((NaqelErrorCode.Failed, "locations.detailsFailed"), (tipped.Code, tipped.Key));
         Assert.Contains("The scales tipped over", tipped.Message, StringComparison.Ordinal);
-        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.GetSpaceAsync("nowhere", Token)));
+        Assert.Equal(NaqelErrorCode.NotFound, await CodeOfAsync(() => naqel.Locations.GetDetailsAsync("nowhere", Token)));
     }
 
     // A storage that says how much room it has, or fails to
-    private sealed class MeasuredStorage(StorageSpace? space, bool broken = false) : IStorage, IStorageSpace
+    private sealed class MeasuredStorage(StorageDetails details, bool broken = false) : IStorage, IStorageDetails
     {
         private readonly FileStorage _inner = new(Path.GetTempPath());
 
         public StorageCapabilities Capabilities => _inner.Capabilities;
 
-        public Task<StorageSpace?> GetSpaceAsync(CancellationToken cancellationToken) =>
-            broken ? throw new TransferException("The scales tipped over", TransferErrorKind.Network) : Task.FromResult(space);
+        public Task<StorageDetails> GetDetailsAsync(CancellationToken cancellationToken) =>
+            broken ? throw new TransferException("The scales tipped over", TransferErrorKind.Network) : Task.FromResult(details);
 
         public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken) => _inner.GetAsync(path, cancellationToken);
 

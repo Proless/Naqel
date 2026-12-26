@@ -1,5 +1,6 @@
 import type { Complete } from '../api/client'
-import { t } from '../i18n'
+import { shallowRef } from 'vue'
+import { joinParts, t } from '../i18n'
 import type { components } from '../api/schema'
 import { translateSetting } from '../i18n/plugins'
 import { bytes, clampPercent } from './format'
@@ -9,7 +10,7 @@ export type StorageKindInfo = Complete<components['schemas']['StorageKindInfo']>
 export type LocationItem = Complete<components['schemas']['LocationItem']>
 export type TrashedItem = Complete<components['schemas']['TrashedItem']>
 export type LocationTest = Complete<components['schemas']['LocationTest']>
-export type LocationSpace = components['schemas']['LocationSpace']
+export type LocationDetails = components['schemas']['LocationDetails']
 
 /** A location's icon: a folder of the computer Naqel runs on, or another machine. */
 export function iconOf(location: { kind: string }): string {
@@ -17,36 +18,43 @@ export function iconOf(location: { kind: string }): string {
 }
 
 /** How much room a location has, such as 12 GB free of 500 GB; null where its storage can't say. */
-export function spaceText(space: LocationSpace | undefined): string | null {
-  if (space?.available == null) return null
-  return space.total == null
-    ? t('locations.space.free', { free: bytes(space.available) })
-    : t('locations.space.freeOf', { free: bytes(space.available), total: bytes(space.total) })
+export function spaceText(details: LocationDetails | undefined): string | null {
+  if (details?.available == null) return null
+  return details.total == null
+    ? t('locations.space.free', { free: bytes(details.available) })
+    : t('locations.space.freeOf', { free: bytes(details.available), total: bytes(details.total) })
 }
+
+/** What holds a location: a disk, a share or a server, such as 10.0.0.2:/films (nfs4); null where its storage can't say. */
+export function backendText(details: LocationDetails | undefined): string | null {
+  const { backend, backendType } = details ?? {}
+  // One without a name of its own, such as a container's own files, is named as its type
+  return backend && backendType && backend !== backendType ? `${backend} (${backendType})` : backend || backendType || null
+}
+
+/** Its free space and what holds it, for a line about a location; null where its storage says neither. */
+export const summaryOf = (details: LocationDetails | undefined): string | null => joinParts(spaceText(details), backendText(details)) || null
 
 /** How much of a location is taken, from 0 to 100; null where its storage can't say. */
-export function spaceTaken(space: LocationSpace | undefined): number | null {
-  if (space?.available == null || !space.total) return null
-  return clampPercent((1 - space.available / space.total) * 100)
+export function spaceTaken(details: LocationDetails | undefined): number | null {
+  if (details?.available == null || !details.total) return null
+  return clampPercent((1 - details.available / details.total) * 100)
 }
 
-/**
- * Why a name can't be a new location's, or null. A name is the host of its links, so it's what a host may be, as the
- * manager checks: lowercase letters, digits and hyphens, starting and ending with a letter or digit.
- */
-export function locationNameError(name: string, existing: readonly { name: string }[]): string | null {
-  if (!name) {
-    return t('locations.name.empty')
-  }
-  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(name)) {
-    return /[A-Z]/.test(name) && /^[a-z0-9-]+$/i.test(name)
-      ? t('locations.name.lowercase')
-      : t('locations.name.form')
-  }
-  if (existing.some((location) => location.name.toLowerCase() === name.toLowerCase())) {
-    return t('locations.name.taken')
-  }
-  return null
+// What the user calls each location, by its name in links, as the store listed them last; a transfer has only its link
+const titles = shallowRef<Record<string, string>>({})
+
+export function setLocationTitles(locations: readonly { name: string; title: string }[]): void {
+  titles.value = Object.fromEntries(locations.map(({ name, title }) => [name, title]))
+}
+
+/** What the user calls the location with this name in links, or the name itself for one that's gone or not listed yet. */
+export const locationTitle = (name: string): string => titles.value[name] ?? name
+
+/** Why the user can't call a location this, or null: every other one is called something else. */
+export function locationTitleError(title: string, others: readonly { title: string }[]): string | null {
+  if (!title.trim()) return t('locations.name.empty')
+  return others.some((location) => location.title.toLowerCase() === title.trim().toLowerCase()) ? t('locations.name.taken') : null
 }
 
 /** A location's settings to show, such as its folder, by their titles where its kind has them. */

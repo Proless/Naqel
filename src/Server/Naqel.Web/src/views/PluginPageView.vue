@@ -22,9 +22,10 @@ const route = useRoute()
 const plugins = usePlugins()
 const { t } = useI18n()
 
-const pluginId = computed(() => String(route.params.pluginId ?? ''))
 const key = computed(() => String(route.params.page ?? ''))
-const entry = computed(() => plugins.pages.find((page) => page.pluginId === pluginId.value && page.key === key.value))
+const entry = computed(() => plugins.pages.find((page) => page.plugin === route.params.plugin && page.key === key.value))
+// Which plugin the address names is known once they're listed; one that isn't among them, the server says isn't there
+const pluginId = computed(() => entry.value?.pluginId ?? (plugins.loaded ? String(route.params.plugin ?? '') : ''))
 const title = computed(() => entry.value?.title ?? '')
 const { view, drafts, chosen, failed, loading, pressing, links, show, press, choose, type } = usePluginPage(
   pluginId,

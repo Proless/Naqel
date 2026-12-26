@@ -17,7 +17,7 @@ test.afterEach(async ({ request }) => {
 })
 
 test("a preset of the user's own is set up in yt-dlp's settings, which refuse a name that names nothing", async ({ page, request }) => {
-  await page.goto(`/settings/plugins/${id}`)
+  await page.goto(`/settings/plugins/yt-dlp`)
   await page.getByRole('button', { name: 'Add Preset' }).click()
   const dialog = page.getByRole('dialog', { name: 'Add Preset' })
   await dialog.getByLabel('Name', { exact: true }).fill('For the car')
@@ -137,7 +137,7 @@ test('New starts from a preset, and sends it with what was changed after', async
 })
 
 test('what every video is downloaded with is set on the plugin\'s page, where its options can be tried', async ({ page, request }) => {
-  await page.goto(`/settings/plugins/${id}`)
+  await page.goto(`/settings/plugins/yt-dlp`)
   const settings = page.getByTestId('plugin-settings')
   await expect(settings.getByRole('heading', { name: 'Videos', level: 2 })).toBeVisible()
   await settings.getByLabel('Cover').click()

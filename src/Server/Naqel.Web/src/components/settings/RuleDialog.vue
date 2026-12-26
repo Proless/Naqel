@@ -32,7 +32,7 @@ watch(draft, () => (problem.value = null), { deep: true })
 const types = computed(() => fileTypes.map((value) => ({ value, label: t(`settings.rules.types.${value}`) })))
 const NEW = '__new__'
 const choices = computed(() => [
-  ...locations.all.map((location) => ({ label: location.name, value: location.uri, icon: iconOf(location) })),
+  ...locations.all.map((location) => ({ label: location.title, value: location.uri, icon: iconOf(location) })),
   { label: t('settings.transfers.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const making = ref(false)

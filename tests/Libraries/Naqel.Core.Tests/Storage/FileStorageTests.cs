@@ -243,14 +243,18 @@ public sealed class FileStorageTests : IDisposable
     [Fact]
     public async Task The_room_is_what_the_disk_has_free_even_before_the_folder_is_made()
     {
-        var made = await new FileStorage(_temp.File("made")).GetSpaceAsync(Token);
+        var made = await new FileStorage(_temp.File("made")).GetDetailsAsync(Token);
         Directory.CreateDirectory(Root);
 
-        var space = await new FileStorage(Root).GetSpaceAsync(Token);
+        var space = await new FileStorage(Root).GetDetailsAsync(Token);
 
-        Assert.NotNull(space);
-        Assert.InRange(space.Available, 1, space.Total!.Value);
+        Assert.InRange(space.Available!.Value, 1, space.Total!.Value);
+        Assert.Equal(Root, space.Path);
         Assert.Equal(new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(Root)! : Root).TotalSize, space.Total);
-        Assert.Equal(space.Total, made?.Total);
+        Assert.Equal(space.Total, made.Total);
+        // And says what disk that is
+        Assert.False(string.IsNullOrEmpty(space.BackendType));
+        Assert.False(string.IsNullOrEmpty(space.Backend));
+        Assert.Equal((space.BackendType, space.Backend), (made.BackendType, made.Backend));
     }
 }

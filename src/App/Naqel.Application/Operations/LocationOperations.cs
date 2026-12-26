@@ -29,13 +29,15 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task<LocationInfo> AddAsync(AddLocationRequest request, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Name == StoredFiles.Location || Registry.Find(request.Name) != null)
+        var title = CheckedTitle(request.Title ?? request.Name, of: null);
+        var name = request.Name ?? LocationNames.From(title, IsTaken);
+        if (IsTaken(name))
         {
-            throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.exists", ("name", request.Name));
+            throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.exists", ("name", name));
         }
         var kind = Registry.KindOf(request.Kind)
             ?? throw Errors.Invalid("locations.noKind", ("kind", request.Kind));
-        var stored = await StoredAsync(request.Name, kind, request.Settings, kept: null, cancellationToken).ConfigureAwait(false);
+        var stored = await StoredAsync(name, kind, request.Settings, kept: null, cancellationToken).ConfigureAwait(false) with { Title = title };
         var entry = await Registry.AddAsync(stored, kind, Create(kind, stored), cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new LocationsChanged { Time = app.Now });
         return ToInfo(entry);
@@ -46,12 +48,30 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         ArgumentNullException.ThrowIfNull(request);
         var known = Registry.Find(name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
         var kind = Registry.KindOf(known.Stored.Kind)
-            ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", known.Problem));
-        var stored = await StoredAsync(name, kind, request.Settings, kept: known.Stored.Secrets, cancellationToken).ConfigureAwait(false);
+            ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", known.Stored.Title), ("problem", known.Problem));
+        var title = request.Title is { } given ? CheckedTitle(given, of: name) : known.Stored.Title;
+        var stored = await StoredAsync(name, kind, request.Settings, kept: known.Stored.Secrets, cancellationToken).ConfigureAwait(false) with { Title = title };
         var entry = await Registry.UpdateAsync(stored, kind, Create(kind, stored), cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new LocationsChanged { Time = app.Now });
         return ToInfo(entry);
     }, cancellationToken);
+
+    private string TitleOf(string name) => Registry.Find(name)?.Stored.Title ?? name;
+
+    private bool IsTaken(string name) => name == StoredFiles.Location || Registry.Find(name) != null;
+
+    // What the user calls a location, which tells it from the others wherever they're listed
+    private string CheckedTitle(string? title, string? of)
+    {
+        title = title?.Trim();
+        if (string.IsNullOrEmpty(title))
+        {
+            throw Errors.Invalid("locations.noTitle");
+        }
+        return Registry.Entries.Any(entry => entry.Stored.Name != of && string.Equals(entry.Stored.Title, title, StringComparison.OrdinalIgnoreCase))
+            ? throw ErrorMessages.Create(NaqelErrorCode.AlreadyExists, "locations.exists", ("name", title))
+            : title;
+    }
 
     // A location as it's kept from what the user gave, checked, with the defaults, and made ready by its kind; a secret
     // not given keeps its value, and one given as empty, as any other value, is none
@@ -94,6 +114,8 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         ArgumentNullException.ThrowIfNull(name);
         var location = Available(name);
+        // Whoever tries it wants to know how it is now, such as after mounting its share
+        app.Details.Forget(location.Storage);
         return await TryAsync(location.Storage, cancellationToken).ConfigureAwait(false);
     });
 
@@ -199,22 +221,22 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     private StorageLocation Available(string name)
     {
         var entry = Registry.Find(name) ?? throw Errors.NotFound("locations.notFound", ("name", name));
-        return Registry.StorageOf(entry) ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", name), ("problem", entry.Problem));
+        return Registry.StorageOf(entry) ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", entry.Stored.Title), ("problem", entry.Problem));
     }
 
     private static string ReasonOf(Exception error) => error is TransferFailedException failed ? failed.Error.Message : error.Message;
 
-    public Task<LocationSpace> GetSpaceAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    public Task<LocationDetails> GetDetailsAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
         var location = Available(name);
         try
         {
-            return await app.Spaces.OfAsync(location.Storage, cancellationToken).ConfigureAwait(false);
+            return await app.Details.OfAsync(location.Storage, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.spaceFailed", ex, ("reason", ReasonOf(ex)));
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.detailsFailed", ex, ("reason", ReasonOf(ex)));
         }
     });
 
@@ -255,7 +277,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         path = PathOf(path, needed: true);
         if (Available(name).Storage is not IStorageFolders storage)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantCreateFolders", ("name", name));
+            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantCreateFolders", ("name", TitleOf(name)));
         }
         return ToItem(name, await StoredAsync(path, () => storage.CreateFolderAsync(path, cancellationToken)).ConfigureAwait(false));
     });
@@ -281,7 +303,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var (storage, moves) = Moving(name);
         if (storage is not IStorageDelete)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantDelete", ("name", name));
+            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantDelete", ("name", TitleOf(name)));
         }
         var item = await FindAsync(storage, name, PathOf(path, needed: true), cancellationToken).ConfigureAwait(false);
         var trashed = Trash.PathFor(item.Path, app.Now);
@@ -312,7 +334,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var storage = Available(name).Storage;
         var (_, trashed) = await TrashedAsync(storage, trashedId, cancellationToken).ConfigureAwait(false);
         await DeleteAsync(storage, $"{StorageLocations.TrashFolder}/{trashed.Id}", cancellationToken).ConfigureAwait(false);
-        app.Spaces.Forget(storage);
+        app.Details.Forget(storage);
         return true;
     });
 
@@ -321,7 +343,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         ArgumentNullException.ThrowIfNull(name);
         var storage = Available(name).Storage;
         await DeleteAsync(storage, StorageLocations.TrashFolder, cancellationToken).ConfigureAwait(false);
-        app.Spaces.Forget(storage);
+        app.Details.Forget(storage);
         return true;
     });
 
@@ -337,11 +359,11 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     private (IStorage Storage, IStorageMove Moves) Moving(string name)
     {
         var storage = Available(name).Storage;
-        return storage is IStorageMove moves ? (storage, moves) : throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantMove", ("name", name));
+        return storage is IStorageMove moves ? (storage, moves) : throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantMove", ("name", TitleOf(name)));
     }
 
-    private static async Task<StorageItem> FindAsync(IStorage storage, string name, string path, CancellationToken cancellationToken) =>
-        await StoredAsync(path, () => storage.GetAsync(path, cancellationToken)).ConfigureAwait(false) ?? throw Errors.NotFound("locations.pathNotFound", ("path", path), ("name", name));
+    private async Task<StorageItem> FindAsync(IStorage storage, string name, string path, CancellationToken cancellationToken) =>
+        await StoredAsync(path, () => storage.GetAsync(path, cancellationToken)).ConfigureAwait(false) ?? throw Errors.NotFound("locations.pathNotFound", ("path", path), ("name", TitleOf(name)));
 
     private static async Task<(StorageItem Item, TrashedItem Trashed)> TrashedAsync(IStorage storage, string id, CancellationToken cancellationToken) =>
         await Trash.ReadAsync(storage, id ?? "", cancellationToken).ConfigureAwait(false) ?? throw Errors.NotFound("locations.notInTrash");
@@ -407,6 +429,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var storage = Registry.StorageOf(entry)?.Storage;
         return new LocationInfo(entry.Stored.Name, entry.Stored.Kind, StorageLocations.UriOf(entry.Stored.Name))
         {
+            Title = entry.Stored.Title,
             Settings = entry.Stored.Settings,
             Secrets = [.. entry.Stored.Secrets.Where(secret => secret.Value.Length > 0).Select(secret => secret.Key)],
             Available = entry.Problem == null,

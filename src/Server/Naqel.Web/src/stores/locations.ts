@@ -3,13 +3,14 @@ import { ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
 import { placeOf } from '../lib/destinations'
-import type { LocationInfo, LocationItem, LocationSpace, LocationTest, StorageKindInfo, TrashedItem } from '../lib/locations'
+import { setLocationTitles } from '../lib/locations'
+import type { LocationInfo, LocationItem, LocationDetails, LocationTest, StorageKindInfo, TrashedItem } from '../lib/locations'
 import { translatePlugin } from '../i18n/plugins'
 
 export type { LocationInfo } from '../lib/locations'
 
-/** How long a location's free space is taken as it was: the server asks a storage no more often either. */
-export const SPACE_FOR = 5 * 60_000
+/** How long a location's details are taken as they were: the server asks a storage no more often either. */
+export const DETAILS_FOR = 5 * 60_000
 
 /**
  * The server's storage locations, where transfers read from and save to, what's in them, and the kinds of storage they can be: listed when they're
@@ -21,8 +22,8 @@ export const useLocations = defineStore('locations', () => {
   const kinds = ref<StorageKindInfo[]>([])
   /** Whether they've been listed once, so the page shows skeletons until then. */
   const loaded = ref(false)
-  /** How much room each location has, as its storage said it last; nothing for one that couldn't be asked. */
-  const spaces = ref<Record<string, LocationSpace>>({})
+  /** Where each location really is and how much room it has, as its storage said it last; nothing for one that couldn't be asked. */
+  const details = ref<Record<string, LocationDetails>>({})
   // When each was asked, with its settings then, as others are another storage, and the one to be asked again later
   const asked = new Map<string, { at: number; settings: string }>()
   const later = new Map<string, ReturnType<typeof setTimeout>>()
@@ -30,36 +31,41 @@ export const useLocations = defineStore('locations', () => {
   async function load(): Promise<void> {
     const [locations, storageKinds] = await Promise.all([api.GET('/api/v1/locations'), api.GET('/api/v1/storage-kinds')])
     all.value = dataOf(locations)
+    setLocationTitles(all.value)
     kinds.value = dataOf(storageKinds)
     loaded.value = true
-    all.value.forEach((location) => askSpace(location.name))
+    all.value.forEach((location) => askDetails(location.name))
   }
 
-  /** Asks how much room a location has, unless that's known from the last five minutes, or once they're over. */
-  function askSpace(name: string, whenOver = false): void {
+  /** Asks for a location's details, unless that's known from the last five minutes, or once they're over. */
+  function askDetails(name: string, whenOver = false): void {
     const location = all.value.find((each) => each.name === name)
     if (!location?.available) return
     const settings = JSON.stringify(location.settings)
     const last = asked.get(name)
-    const left = last?.settings === settings ? last.at + SPACE_FOR - Date.now() : 0
+    const left = last?.settings === settings ? last.at + DETAILS_FOR - Date.now() : 0
     if (left > 0) {
-      if (whenOver && !later.has(name)) later.set(name, setTimeout(() => askSpace(name), left))
+      if (whenOver && !later.has(name)) later.set(name, setTimeout(() => askDetails(name), left))
       return
     }
     clearTimeout(later.get(name))
     later.delete(name)
     asked.set(name, { at: Date.now(), settings })
     void api
-      .GET('/api/v1/locations/{name}/space', { params: { path: { name } } })
-      .then((answer) => (spaces.value = { ...spaces.value, [name]: dataOf(answer) }))
-      // Asked again as they're listed the next time
-      .catch(() => asked.delete(name))
+      .GET('/api/v1/locations/{name}/details', { params: { path: { name } } })
+      .then((answer) => (details.value = { ...details.value, [name]: dataOf(answer) }))
+      // What it said before may be wrong by now, so it goes; asked again as they're listed the next time
+      .catch(() => {
+        asked.delete(name)
+        const { [name]: _, ...others } = details.value
+        details.value = others
+      })
   }
 
-  /** Asks it at once, as its room changed much. */
-  function askSpaceAnew(name: string): void {
+  /** Asks for them at once, as they changed, or may have. */
+  function askDetailsAnew(name: string): void {
     asked.delete(name)
-    askSpace(name)
+    askDetails(name)
   }
 
   return {
@@ -71,7 +77,7 @@ export const useLocations = defineStore('locations', () => {
     all,
     kinds,
     loaded,
-    spaces,
+    details,
     load,
     /** Lists them again once they've changed, or after the connection was lost, if they're listed at all. */
     take(event: NaqelEvent | null): void {
@@ -80,22 +86,24 @@ export const useLocations = defineStore('locations', () => {
         void load().catch(() => undefined)
       } else if (event.type === 'job' && event.kind === 'Completed') {
         const place = placeOf(event.job.destination)
-        if (place) askSpace(place.name, true)
+        if (place) askDetails(place.name, true)
       }
     },
-    /** Adds a location, and lists them again, so a choice of locations has it at once. */
-    async add(name: string, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
-      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, kind, settings } }))
+    /** Adds a location, called this, and lists them again, so a choice of locations has it at once. */
+    async add(title: string, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
+      const added = dataOf(await api.POST('/api/v1/locations', { body: { name: null, title, kind, settings } }))
       await load().catch(() => undefined)
       return added
     },
-    /** Changes a location's settings; a secret not sent is kept. */
-    async update(name: string, settings: Record<string, string>): Promise<LocationInfo> {
-      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { settings } }))
+    /** Changes what a location is called and its settings; a secret not sent is kept. */
+    async update(name: string, title: string, settings: Record<string, string>): Promise<LocationInfo> {
+      return dataOf(await api.PUT('/api/v1/locations/{name}', { params: { path: { name } }, body: { title, settings } }))
     },
     /** Tries a kept location: lists its folder, and writes a file there and deletes it, where its storage can delete. */
     async test(name: string): Promise<LocationTest> {
-      return dataOf(await api.POST('/api/v1/locations/{name}/test', { params: { path: { name } } }))
+      const result = dataOf(await api.POST('/api/v1/locations/{name}/test', { params: { path: { name } } }))
+      askDetailsAnew(name)
+      return result
     },
     /** Tries settings before they're kept; with the name of the location being changed, a secret not sent is its. */
     async testSettings(kind: string, settings: Record<string, string>, name: string | null): Promise<LocationTest> {
@@ -129,11 +137,11 @@ export const useLocations = defineStore('locations', () => {
     /** Deletes something in the trash for good. */
     async deleteTrashed(name: string, trashedId: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}/trash/{trashedId}', { params: { path: { name, trashedId } } })
-      askSpaceAnew(name)
+      askDetailsAnew(name)
     },
     async emptyTrash(name: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}/trash', { params: { path: { name } } })
-      askSpaceAnew(name)
+      askDetailsAnew(name)
     },
   }
 })

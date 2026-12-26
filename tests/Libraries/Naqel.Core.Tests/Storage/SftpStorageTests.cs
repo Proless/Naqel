@@ -321,12 +321,16 @@ public sealed class SftpStorageTests
     {
         _server.AddFolder("/srv/media");
 
-        Assert.Equal(new StorageSpace(5_000) { Total = 8_000 }, await Storage("/srv/media/films/new").GetSpaceAsync(Token));
-        Assert.NotNull(await Storage("").GetSpaceAsync(Token));
-        Assert.NotNull(await Storage("later").GetSpaceAsync(Token));
+        var details = await Storage("/srv/media/films/new").GetDetailsAsync(Token);
+        Assert.Equal((5_000, 8_000), (details.Available, details.Total));
+        Assert.Equal(("/srv/media/films/new", "SFTP"), (details.Path, details.BackendType));
+        Assert.EndsWith(":22", details.Backend, StringComparison.Ordinal);
+        Assert.Equal("~", (await Storage("").GetDetailsAsync(Token)).Path);
+        Assert.Equal("~/later", (await Storage("later").GetDetailsAsync(Token)).Path);
         Assert.Equal(["/srv/media", FakeSftpServer.Home, FakeSftpServer.Home], _server.SpaceAsked);
 
         _server.Space = null;
-        Assert.Null(await Storage("/srv/media").GetSpaceAsync(Token));
+        details = await Storage("/srv/media").GetDetailsAsync(Token);
+        Assert.Equal(("/srv/media", null), (details.Path, details.Available));
     }
 }

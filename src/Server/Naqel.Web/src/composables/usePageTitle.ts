@@ -2,6 +2,7 @@ import { useTitle } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { locationTitle } from '../lib/locations'
 import { usePlugins } from '../stores/plugins'
 import { useTransfers } from '../stores/transfers'
 
@@ -16,14 +17,14 @@ export function usePageTitle() {
   const { t } = useI18n()
   // What isn't named by the catalog: a plugin's page, a plugin's settings and a location's files
   const named = computed(() => {
-    const { pluginId, page, name } = route.params
+    const { plugin, page, name } = route.params
     switch (route.name) {
       case 'plugin-page':
-        return plugins.pages.find((each) => each.pluginId === pluginId && each.key === page)?.title
+        return plugins.pages.find((each) => each.plugin === plugin && each.key === page)?.title
       case 'plugin-settings':
-        return plugins.all.find((each) => each.id === pluginId)?.name
+        return plugins.atAddress(plugin)?.name
       case 'location-files':
-        return String(name)
+        return locationTitle(String(name))
       default:
         return undefined
     }
@@ -38,7 +39,7 @@ export function usePageTitle() {
     const page = named.value ?? (route.meta.title ? t(route.meta.title) : null)
     const parent = route.meta.parent
     if (!page) return t('app.name')
-    return parent ? t('title.page', { page, section: t(parent.title) }) : t('title.section', { section: page })
+    return parent && !parent.narrow ? t('title.page', { page, section: t(parent.title) }) : t('title.section', { section: page })
   })
   useTitle(title)
 }

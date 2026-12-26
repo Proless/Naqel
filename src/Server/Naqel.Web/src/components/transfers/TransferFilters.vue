@@ -15,7 +15,7 @@ const locations = useLocations()
 const { t } = useI18n()
 
 const types = computed(() => [{ label: t('transfers.filter.allTypes'), value: 'any' }, ...transferTypes.map((type) => ({ label: typeLooks[type].label, value: type, icon: typeLooks[type].icon }))])
-const places = computed(() => [{ label: t('transfers.filter.everyLocation'), value: 'any' }, ...locations.all.map(({ name }) => ({ label: name, value: name }))])
+const places = computed(() => [{ label: t('transfers.filter.everyLocation'), value: 'any' }, ...locations.all.map(({ name, title }) => ({ label: title, value: name }))])
 const chosen = computed(() => [
   { name: 'type', label: t('transfers.filter.type'), items: types.value, value: filter.value.type ?? 'any', set: (value: string) => (filter.value = { ...filter.value, type: value === 'any' ? null : (value as TransferType) }) },
   { name: 'location', label: t('transfers.filter.location'), items: places.value, value: filter.value.location ?? 'any', set: (value: string) => (filter.value = { ...filter.value, location: value === 'any' ? null : value }) },

@@ -15,7 +15,7 @@ const { t } = useI18n()
 
 const NEW = '__new__'
 const sources = computed(() => [
-  ...locations.all.filter((location) => location.available).map((location) => ({ label: location.name, value: location.name, icon: iconOf(location) })),
+  ...locations.all.filter((location) => location.available).map((location) => ({ label: location.title, value: location.name, icon: iconOf(location) })),
   { label: t('transfers.adding.newLocation'), value: NEW, icon: 'i-lucide-folder-plus' },
 ])
 const making = ref(false)

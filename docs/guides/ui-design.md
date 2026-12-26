@@ -83,7 +83,8 @@ Motion explains a change, and is short (120 to 260 ms). A page's parts settle in
 └───────────┴──────────────────────────────────────────────┴──────────────┘
 ```
 
-- **The side bar,** 248px wide: the logo, *Transfers* with how many aren't completed, the plugins' pages, the locations, each with its free space and leading to its files, and at the foot *Settings*, the connection, light or dark, and signing out. The page that's open is raised, white on the side bar's grey. It doesn't fold.
+- **The side bar,** 248px wide: the logo, *Transfers* with how many aren't completed, the plugins' pages, *Locations*, and at the foot *Settings*, *About*, the connection, light or dark, and signing out. The page that's open is raised, white on the side bar's grey. It doesn't fold.
+- **A section** has an icon and leads to a page. What's on its page and has a page of its own is listed below it, set in along a line, as each location with its free space and how full it is; a plus beside the section adds one more. A new section with things of its own is drawn the same way, never as a heading that happens to be a link.
 - **Below 1024px** a bar at the bottom has the sections, five at most, and the rest under *More*. There's no drawer: every section is one tap away. The settings' menu is then a page of its own, with what the side bar has at its foot.
 - **The page's header** is its title, a line about it and its actions at the end. On a phone it's a bar at the top with the logo, or the way back to the page it belongs to; actions that would squeeze the title go below it.
 - **A sheet** (`PageSheet`) has everything a page holds. Its strip has its title, how many it holds, what it's about and its actions; the button that adds to a list is in that list's strip. A sheet the page's title says enough about has no strip.

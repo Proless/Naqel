@@ -19,12 +19,12 @@ test("the desktop's window shows no password banner, password or API keys", asyn
   await expect(page.getByTestId('keys')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
   // Nor a page for them, even by its address
-  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Appearance', 'Language', 'About'])
+  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Appearance', 'Language'])
   await page.goto('/settings/access')
   await expect(page).toHaveURL(/\/settings\/transfers$/)
 
   // About says it's the desktop app, and lists the desktop app's libraries too
-  await page.goto('/settings/about')
+  await page.goto('/about')
   await expect(page.getByTestId('naqel')).toContainText('Desktop app')
   await expect(page.getByTestId('libraries')).toContainText('Avalonia')
 })
@@ -141,7 +141,7 @@ test("this computer's options are switched in Settings, and what the system refu
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/settings/desktop')
-  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Appearance', 'Language', 'Desktop', 'About'])
+  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Appearance', 'Language', 'Desktop'])
   const computer = page.getByTestId('desktop')
   const start = computer.getByRole('switch', { name: 'Start with the system' })
   await expect(start).not.toBeChecked()
@@ -169,7 +169,7 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await page.goto('/settings/desktop')
   await expect(page).toHaveURL(/\/settings\/transfers$/)
   await expect(page.getByTestId('transfers')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language', 'About'])
+  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language'])
   await page.goto('/transfers')
   // The server's own default location is chosen, and there's no folder of this computer to pick
   const to = page.getByRole('combobox', { name: 'To', exact: true })

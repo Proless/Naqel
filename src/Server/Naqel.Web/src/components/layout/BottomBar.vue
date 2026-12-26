@@ -3,7 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCurrent } from '../../composables/useCurrent'
-import { useSections, type Section } from '../../composables/useSections'
+import { useSections } from '../../composables/useSections'
 
 // The sections below 1024px, as on a phone: a bar at the bottom, five at most. Where the plugins have more pages than
 // there's room for, More has the rest.
@@ -12,10 +12,10 @@ const { t } = useI18n()
 const isCurrent = useCurrent()
 
 const room = 5
-const all = computed<Section[]>(() => [...sections.value, { label: t('nav.locations'), icon: 'i-lucide-folder', to: '/locations' }, settings.value])
+const all = computed(() => [...sections.value, settings.value])
 const crowded = computed(() => all.value.length > room)
 // The transfers, the locations and the settings are always there, so what's left out are plugins' pages
-const pages = computed(() => sections.value.slice(1))
+const pages = computed(() => sections.value.filter((section) => section.givesWay))
 const shown = computed(() => (crowded.value ? all.value.filter((section) => !pages.value.includes(section) || section === pages.value[0]) : all.value))
 const more = computed<DropdownMenuItem[]>(() => pages.value.slice(1).map(({ label, icon, to }) => ({ label, icon, to })))
 </script>

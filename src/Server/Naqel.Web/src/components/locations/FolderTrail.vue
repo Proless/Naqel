@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { locationTitle } from '../../lib/locations'
 
 // Where a folder is in its location: the location and each folder on the way, which open, and the folder itself.
 const props = defineProps<{ location: string; path: string }>()
@@ -9,7 +10,7 @@ const { t } = useI18n()
 
 const steps = computed(() => {
   const parts = props.path ? props.path.split('/') : []
-  return [{ label: props.location, path: '' }, ...parts.map((part, i) => ({ label: part, path: parts.slice(0, i + 1).join('/') }))]
+  return [{ label: locationTitle(props.location), path: '' }, ...parts.map((part, i) => ({ label: part, path: parts.slice(0, i + 1).join('/') }))]
 })
 </script>
 

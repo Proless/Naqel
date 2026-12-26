@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { describeSettings, locationNameError, spaceTaken, spaceText, type LocationInfo, type StorageKindInfo } from './locations'
+import { backendText, describeSettings, locationTitle, locationTitleError, setLocationTitles, spaceTaken, spaceText, summaryOf, type LocationInfo, type StorageKindInfo } from './locations'
 
 describe('storage locations', () => {
-  it('takes names a host may have, as the manager does, and each once', () => {
-    const existing = [{ name: 'downloads' }]
-    expect(locationNameError('movies', existing)).toBeNull()
-    expect(locationNameError('nas-2', existing)).toBeNull()
-    expect(locationNameError('a', existing)).toBeNull()
-    expect(locationNameError('', existing)).toBe('Enter a name.')
-    expect(locationNameError('Movies', existing)).toBe('Use lowercase letters.')
-    for (const name of ['my_files', 'my.files', '-start', 'end-', 'a b', 'x'.repeat(64)]) {
-      expect(locationNameError(name, existing)).toBe('Use lowercase letters, digits and hyphens, starting and ending with a letter or digit.')
-    }
-    expect(locationNameError('downloads', existing)).toBe('This name is already in use.')
+  it('are called anything no other is', () => {
+    const others = [{ title: 'Downloads' }]
+    expect(locationTitleError('Films on the NAS', others)).toBeNull()
+    expect(locationTitleError('أفلام', others)).toBeNull()
+    expect(locationTitleError('  ', others)).toBe('Enter a name.')
+    expect(locationTitleError(' downloads', others)).toBe('This name is already in use.')
+  })
+
+  it('are shown as they are called, one that is not listed by its name in links', () => {
+    setLocationTitles([{ name: 'nas', title: 'Films on the NAS' }])
+    expect(locationTitle('nas')).toBe('Films on the NAS')
+    expect(locationTitle('gone')).toBe('gone')
+    setLocationTitles([])
   })
 
   it("shows a location's settings by their titles, and by their keys where its kind isn't known", () => {
@@ -28,6 +30,15 @@ describe('storage locations', () => {
     expect(spaceText({ available: 0, total: 10 })).toBe('0 B free of 10 B')
     expect(spaceText({})).toBeNull()
     expect(spaceText(undefined)).toBeNull()
+  })
+
+  it('says what disk or share it is on', () => {
+    expect(backendText({ backend: '10.0.0.2:/films', backendType: 'nfs4' })).toBe('10.0.0.2:/films (nfs4)')
+    expect(backendText({ backend: 'overlay', backendType: 'overlay' })).toBe('overlay')
+    expect(backendText({ available: 10 })).toBeNull()
+    expect(backendText(undefined)).toBeNull()
+    expect(summaryOf({ available: 10, backend: '/dev/sda1', backendType: 'ext4' })?.replace(/[\u2066-\u2069]/g, '')).toBe('10 B free · /dev/sda1 (ext4)')
+    expect(summaryOf({})).toBeNull()
   })
 
   it('says how much of it is taken, only where its storage says how big it is', () => {

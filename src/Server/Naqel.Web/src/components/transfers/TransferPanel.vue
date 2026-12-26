@@ -9,6 +9,7 @@ import { useTransferActions } from '../../composables/useTransferActions'
 import { joinParts } from '../../i18n'
 import { translatePlugin, translateSetting } from '../../i18n/plugins'
 import { placeOf } from '../../lib/destinations'
+import { locationTitle } from '../../lib/locations'
 import { messageOf } from '../../lib/errors'
 import { factTitle, factValue } from '../../lib/facts'
 import { absoluteTime, bytes, isRunning, jobName, percent, percentParts, stateTone, statusText } from '../../lib/format'
@@ -271,7 +272,7 @@ const links = computed(() =>
           <dt>{{ t('transfers.details.to') }}</dt>
           <dd>
             <template v-if="place"
-              ><RouterLink :to="{ name: 'location-files', params: { name: place.name }, query: place.folder ? { path: place.folder } : {} }" class="facts__link"><bdi>{{ place.name }}</bdi></RouterLink
+              ><RouterLink :to="{ name: 'location-files', params: { name: place.name }, query: place.folder ? { path: place.folder } : {} }" class="facts__link"><bdi>{{ locationTitle(place.name) }}</bdi></RouterLink
               ><template v-if="place.folder"> / <bdi>{{ place.folder }}</bdi></template></template
             ><bdi v-else>{{ job.destination }}</bdi
             ><span v-if="job.data.byRules" class="facts__by-rules"> · {{ t('transfers.details.byRules') }}</span>

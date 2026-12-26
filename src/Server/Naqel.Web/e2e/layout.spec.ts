@@ -100,7 +100,7 @@ for (const [name, locale, colorScheme] of [['german', 'de-DE', 'light'], ['arabi
         const [a, b] = [await box(one), await box(other)]
         return a.x >= b.x && a.x + a.width <= b.x + b.width
       }
-      await page.goto('/settings/plugins/Naqel.Plugin.Webhook')
+      await page.goto('/settings/plugins/webhook')
       await page.getByTestId('entries-webhook').getByRole('button').first().click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByTestId('plugin-entry')).toBeVisible()

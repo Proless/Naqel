@@ -288,7 +288,7 @@ public sealed class ServerTests : IAsyncLifetime
         _servers.Add(server);
         var browser = server.CreateClient();
 
-        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings", "/settings/plugins/Naqel.Plugin.Http", "/pages/Naqel.Plugin.YtDlp/search" })
+        foreach (var page in new[] { "/", "/downloads/active", "/sign-in?next=%2Fsettings", "/settings/plugins/http", "/pages/yt-dlp/search" })
         {
             using var response = await browser.GetAsync(new Uri(page, UriKind.Relative), Token);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -364,7 +364,7 @@ public sealed class ServerTests : IAsyncLifetime
         string[] expected =
         [
             "GetInfo", "ListJobs", "GetSpeedHistory", "GetJob", "GetJobView", "AddJob", "AddJobs", "InspectLink", "PauseJob", "ResumeJob", "RemoveJob", "PauseJobs", "ResumeJobs", "RemoveJobs", "SetJobLimits", "SetJobLabels", "StoreFile", "SetJobResolver", "ListResolvers", "FindResolvers",
-            "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationSpace", "RemoveLocation", "BrowseLocation",
+            "ListStorageKinds", "ListLocations", "AddLocation", "UpdateLocation", "TestLocation", "TestLocationSettings", "GetLocationDetails", "RemoveLocation", "BrowseLocation",
             "CreateLocationFolder", "MoveLocationItem", "TrashLocationItem", "ListLocationTrash", "RestoreLocationItem", "DeleteTrashedItem", "EmptyLocationTrash", "ListPrompts", "RespondToPrompt",
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ShowPluginPage", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "ListEngines",

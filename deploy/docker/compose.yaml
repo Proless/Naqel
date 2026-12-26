@@ -26,6 +26,8 @@ services:
       - naqel-data:/data
       # Folders to save to, writable by the server's user (id 1654), added as storage locations
       - /srv/downloads:/downloads
+      # A network share the host mounts, seen even where it's mounted after the container started:
+      # - /mnt/downloads:/downloads:rslave
 
 volumes:
   naqel-data:

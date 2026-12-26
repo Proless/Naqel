@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JobInfo } from '../api/client'
-import { SPACE_FOR, useLocations } from './locations'
+import { DETAILS_FOR, useLocations } from './locations'
 
 // The server, as far as the locations need it: what it lists, and how often it was asked how much room each has
 const server = vi.hoisted(() => ({ locations: [] as object[], asked: [] as string[], fails: false }))
@@ -16,6 +16,7 @@ vi.mock('../api/client', async (original) => ({
       return { data: { available: 10 * server.asked.length, total: 100 } }
     },
     DELETE: async () => ({}),
+    POST: async () => ({ data: { written: true } }),
   },
 }))
 
@@ -36,12 +37,12 @@ describe('how much room the locations have', () => {
     await locations.load()
     await vi.advanceTimersByTimeAsync(0)
     expect(server.asked).toEqual(['downloads', 'nas'])
-    expect(locations.spaces.downloads?.available).toBe(10)
+    expect(locations.details.downloads?.available).toBe(10)
 
     await locations.load()
     expect(server.asked).toHaveLength(2)
 
-    await vi.advanceTimersByTimeAsync(SPACE_FOR)
+    await vi.advanceTimersByTimeAsync(DETAILS_FOR)
     await locations.load()
     expect(server.asked).toEqual(['downloads', 'nas', 'downloads', 'nas'])
   })
@@ -53,15 +54,15 @@ describe('how much room the locations have', () => {
 
     for (let i = 0; i < 20; i++) locations.take(completed('location://nas/Backups/'))
     locations.take(completed('https://dav.example.test/'))
-    await vi.advanceTimersByTimeAsync(SPACE_FOR - 61_000)
+    await vi.advanceTimersByTimeAsync(DETAILS_FOR - 61_000)
     expect(server.asked).toHaveLength(2)
     await vi.advanceTimersByTimeAsync(2_000)
     expect(server.asked).toEqual(['downloads', 'nas', 'nas'])
-    await vi.advanceTimersByTimeAsync(3 * SPACE_FOR)
+    await vi.advanceTimersByTimeAsync(3 * DETAILS_FOR)
     expect(server.asked).toHaveLength(3)
   })
 
-  it('is asked at once where it changed much: other settings, or an empty trash', async () => {
+  it('is asked at once where it changed much: other settings, an empty trash, or a test', async () => {
     const locations = useLocations()
     await locations.load()
     server.locations = [location('downloads'), location('nas', { path: '/elsewhere' })]
@@ -70,6 +71,18 @@ describe('how much room the locations have', () => {
 
     await locations.emptyTrash('downloads')
     expect(server.asked).toEqual(['downloads', 'nas', 'nas', 'downloads'])
+    await locations.test('nas')
+    expect(server.asked).toEqual(['downloads', 'nas', 'nas', 'downloads', 'nas'])
+  })
+
+  it('is no longer shown once a storage stops saying it', async () => {
+    const locations = useLocations()
+    await locations.load()
+    await vi.advanceTimersByTimeAsync(0)
+    server.fails = true
+    await locations.test('nas')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(Object.keys(locations.details)).toEqual(['downloads'])
   })
 
   it('is asked again with the next list where a storage could not say', async () => {
@@ -77,11 +90,11 @@ describe('how much room the locations have', () => {
     const locations = useLocations()
     await locations.load()
     await vi.advanceTimersByTimeAsync(0)
-    expect(locations.spaces).toEqual({})
+    expect(locations.details).toEqual({})
     server.fails = false
     await locations.load()
     await vi.advanceTimersByTimeAsync(0)
     expect(server.asked).toHaveLength(4)
-    expect(locations.spaces.nas?.total).toBe(100)
+    expect(locations.details.nas?.total).toBe(100)
   })
 })
