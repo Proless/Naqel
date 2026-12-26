@@ -43,7 +43,7 @@ const libraries = computed(() => [
       <dl class="facts">
         <template v-for="fact in facts" :key="fact.term">
           <dt>{{ fact.term }}</dt>
-          <dd>{{ fact.value }}</dd>
+          <dd><bdi>{{ fact.value }}</bdi></dd>
         </template>
       </dl>
     </PageSheet>
@@ -66,8 +66,8 @@ const libraries = computed(() => [
         <h3 class="libraries__title">{{ group.title }}</h3>
         <ul class="libraries__list">
           <li v-for="library in group.items" :key="library.name" class="library">
-            <a :href="library.url" target="_blank" rel="noopener noreferrer" class="library__name">{{ library.name }}</a>
-            <span class="library__licence">{{ library.licence }}</span>
+            <a :href="library.url" target="_blank" rel="noopener noreferrer" class="library__name"><bdi>{{ library.name }}</bdi></a>
+            <span class="library__licence"><bdi>{{ library.licence }}</bdi></span>
           </li>
         </ul>
       </div>

@@ -4,7 +4,7 @@ namespace Naqel.Plugin.YtDlp;
 
 /// <summary>
 /// The plugin's page that searches YouTube with yt-dlp: a field for what to look for and a button, then the videos found,
-/// each with its picture, channel, duration and views, and a button that hands its link to New, which adds it; the page
+/// each with its picture, channel, duration and views, and a button that hands its link to New transfer, which adds it; the page
 /// adds nothing itself.
 /// </summary>
 public sealed class SearchPage(YtDlpEngine engine, IPluginLocalizer localizer)

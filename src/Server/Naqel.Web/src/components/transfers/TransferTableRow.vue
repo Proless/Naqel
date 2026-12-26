@@ -59,7 +59,7 @@ function onClick(event: MouseEvent): void {
         <UIcon :name="typeIcon" class="name__type" aria-hidden="true" />
         <TransferName :name="name" @open="open" />
       </div>
-      <span class="name__state">{{ state }}</span>
+      <div class="name__state"><span class="place" dir="auto">{{ state }}</span></div>
     </td>
     <td class="cell cell--type"><span class="type"><UIcon :name="typeIcon" class="type__icon" aria-hidden="true" />{{ typeText }}</span></td>
     <td class="cell cell--from" :title="from"><span class="place" dir="auto">{{ from }}</span></td>
@@ -67,7 +67,7 @@ function onClick(event: MouseEvent): void {
     <td class="cell cell--state" :title="more">
       <div class="state">
         <ProgressLine v-if="bar && !waiting && group !== 'attention'" :value="bar.value" :state="bar.state" size="sm" :label="name" class="state__bar" />
-        <component :is="done && job.completed ? 'time' : 'span'" class="state__text" :datetime="done ? (job.completed ?? undefined) : undefined">{{ state }}</component>
+        <component :is="done && job.completed ? 'time' : 'span'" class="state__text place" dir="auto" :datetime="done ? (job.completed ?? undefined) : undefined">{{ state }}</component>
       </div>
     </td>
     <td class="cell cell--size">{{ size }}</td>
@@ -139,10 +139,6 @@ function onClick(event: MouseEvent): void {
   flex: none;
   width: var(--progress-width-sm);
 }
-.state__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 @container sheet (max-width: 899px) {
   .name__type {
     display: inline-flex;
@@ -154,10 +150,8 @@ function onClick(event: MouseEvent): void {
   }
   .name__state {
     display: block;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-    text-overflow: ellipsis;
   }
   .name__type {
     font-size: var(--icon-sm);

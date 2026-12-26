@@ -90,6 +90,7 @@ function choose(folder: string): void {
 }
 .finder__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   width: 100%;

@@ -41,13 +41,14 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
 | transfer | Moving content from where it is to where it goes: a download, an upload or a copy. Naqel's list of them is *Transfers*. | job, task, item, entry | `JobInfo`, `/api/v1/jobs` | نقل (pl. عمليات النقل) | Übertragung | The general word; never translate it as *download*. |
+| New transfer | What starts transfers: the bar *From* something *To* somewhere, and the panel it opens into, with the links and files to transfer, where they go and how. | add download, new download, add links | `stores/new-transfer.ts` | عملية نقل جديدة | Neue Übertragung | |
 | download | A transfer from a link to a location, or to a folder on the desktop. | fetch, grab | `'download'` (`TransferType`) | تنزيل | Download | |
 | upload | A transfer from a location or a file to a link. | publish, send | `'upload'` | رفع | Upload | |
 | copy | A transfer from one location to another. | move, duplicate | `'copy'` | نسخ | Kopie | |
 | type | Whether a transfer is a download, an upload or a copy; the transfers are filtered by it, *All types* unless one is chosen. | direction, way | `typeOf()` | النوع | Typ | |
 | link | What a transfer starts from, or goes to in an upload: a web address, a magnet link, a torrent file, a location's path. | URL, reference, address | `reference` | رابط | Link | *URL* only where only a web address will do. |
 | destination | Where a transfer saves: a location, and a folder in it. | target, output | `destination` | الوجهة | Ziel | |
-| keep both | What a transfer does with a file that's there, unless the settings or *New* say otherwise: it saves beside it, its name with a number, such as `report (1).pdf`. The others are *Replace* and *Fail the transfer*; the choice is *If the file exists*. | rename | `WriteMode.KeepBoth` | الإبقاء على كليهما | Beide behalten | |
+| keep both | What a transfer does with a file that's there, unless the settings or *New transfer* say otherwise: it saves beside it, its name with a number, such as `report (1).pdf`. The others are *Replace* and *Fail the transfer*; the choice is *If the file exists*. | rename | `WriteMode.KeepBoth` | الإبقاء على كليهما | Beide behalten | |
 | part | A piece of a transfer moved over a connection of its own. | chunk, segment | `JobPart`, `PartState` | جزء | Teil | |
 | connection | One of the links to a server a transfer moves its parts over at once. | thread, stream | `MaxConnections` | اتصال | Verbindung | |
 | speed limit | The most bytes per second a transfer, or all of them together, may move. | throttle, bandwidth | `MaxBytesPerSecond` | حد السرعة | Geschwindigkeitsbegrenzung | |
@@ -95,7 +96,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 |---|---|---|---|---|---|---|
 | location | A named place transfers read from and save to: a folder, or a service's storage. | storage location, storage, drive | `LocationInfo`, `location://` | موقع | Speicherort | |
 | default location | Where downloads go when nothing says. | default destination, default folder | `DefaultDestination` | الموقع الافتراضي | Standardspeicherort | |
-| rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New*, *Use rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
+| rule | Where new transfers of some kind are saved: those with a file type, from a site or with a label. In *New transfer*, *Use rules* is the choice to go by them. | filter, automation, category | `DestinationRule` | قاعدة (pl. قواعد) | Regel | |
 | file type | What a file is, by its name: a video, music, a picture, a document, an archive, a program, or another. | kind, category, format | `FileType` | نوع الملف | Dateityp | *Type* alone is a transfer's. |
 | Files (of a location) | A location's page, with what's in it, to rename, move and delete. | file manager, browser, explorer | `LocationFilesView` | الملفات | Dateien | |
 | trash | Where what's deleted in a location waits, in the location, until it's restored or *deleted permanently*. | recycle bin, bin, wastebasket | `TrashedItem`, `.naqel-trash` | سلة المهملات | Papierkorb | |
@@ -110,12 +111,12 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Use | Means | Avoid | In code | Arabic | German | For translators |
 |---|---|---|---|---|---|---|
 | engine | What moves a transfer's bytes: Naqel's own, or one a plugin brings, such as BitTorrent. Its transfers are in *Transfers* with all others; its name is in a transfer's details where it isn't the resolver's. | backend, protocol, downloader | `ITransferEngine` | محرّك | Engine | |
-| resolver | What gets at what a link leads to, for an engine to move: Real-Debrid, or an engine itself, such as BitTorrent, for the links it takes. Chosen in *New*, or *Automatic*: the first in the order in *Settings* that takes the link. | method, provider, service, handler | `TransferResolver`, `JobResolver` | مُحلِّل (pl. مُحلِّلات) | Resolver | |
+| resolver | What gets at what a link leads to, for an engine to move: Real-Debrid, or an engine itself, such as BitTorrent, for the links it takes. Chosen in *New transfer*, or *Automatic*: the first in the order in *Settings* that takes the link. | method, provider, service, handler | `TransferResolver`, `JobResolver` | مُحلِّل (pl. مُحلِّلات) | Resolver | |
 | Direct | Naqel's own engine: links, files and copies it moves itself. | Naqel, HTTP | `naqel` | مباشر | Direkt | A name: keep it short. |
 | plugin | Something installed into Naqel that adds protocols, sites, kinds of storage, services or engines. | extension, add-on, module | `PluginInfo` | إضافة | Plugin | |
 | category (of a plugin) | What a plugin is mostly for, which it says itself, one of a fixed list: *Protocols*, *Media*, *File hosts*, *Storage*, *Search*, *Automation*, *Processing*, *Notifications* or *Integrations*. Plugins are listed by category; one that names none, or one Naqel doesn't know, is *Uncategorized*. | type, group, tag, other | `PluginCategories` | فئة | Kategorie | A transfer has *labels*, not a category. |
 | plugin source | A NuGet feed or folder plugins are installed from. What it offers is *Available plugins*, found with *Search plugins*. | repository, registry, catalog | `PluginSources`, `PluginCatalog` | مصدر الإضافات | Plugin-Quelle | |
-| page (of a plugin) | A plugin's page of its own in the side bar, under *Main*, such as yt-dlp's *Search videos*, with buttons that ask the plugin, and links it hands to *New*. | screen, panel, tab, app | `PluginPage` | صفحة | Seite | |
+| page (of a plugin) | A plugin's page of its own in the side bar, after *Transfers*, such as yt-dlp's *Search videos*, with buttons that ask the plugin, and links it hands to *New transfer*. | screen, panel, tab, app | `PluginPage` | صفحة | Seite | |
 | built-in | What comes with Naqel: the plugins it ships with and their folder. | comes with Naqel, bundled | `BuiltIn` | مدمج | Integriert | |
 | torrent | What BitTorrent downloads, from a magnet link or a torrent file. | | | تورنت | Torrent | |
 | magnet link | A link to a torrent, starting `magnet:`. | magnet URI | | رابط مغناطيسي | Magnet-Link | |
@@ -128,21 +129,21 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | Real-Debrid | The service, and its plugin, that downloads files from file hosts through the user's account there. | debrid, RD | `real-debrid`, `Naqel.Plugin.RealDebrid` | Real-Debrid | Real-Debrid | A name: don't translate it. |
 | file host | A site that keeps files for others to download, such as 1fichier. | hoster, one-click host, provider | `Hosters` | موقع استضافة ملفات | Filehoster | German says *Filehoster*. |
 | remote traffic | What Real-Debrid calls downloads to a server or a VPN, which it counts apart. | server mode, proxy | `remote` | حركة البيانات عن بُعد | Remote-Traffic | As Real-Debrid calls it. |
-| Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
-| preset | How yt-dlp downloads and saves a video, chosen at once in *New*: Naqel's own, *Music*, *Maximum compatibility* and *Archive*, or the user's. | profile, template, mode | `Preset` | إعداد مسبق (pl. إعدادات مسبقة) | Vorlage | |
+| Search videos | yt-dlp's page that searches YouTube; *Download* on a video hands its link to *New transfer*. | Find videos, YouTube search | `search` (`SearchPage`) | البحث عن فيديوهات | Videos suchen | |
+| preset | How yt-dlp downloads and saves a video, chosen at once in *New transfer*: Naqel's own, *Music*, *Maximum compatibility* and *Archive*, or the user's. | profile, template, mode | `Preset` | إعداد مسبق (pl. إعدادات مسبقة) | Vorlage | |
 | extra options | yt-dlp's own options, typed as on its command line, for what has no field. Those that could do harm are *left out*. | flags, arguments, parameters | `ExtraOptions` | خيارات إضافية | Zusätzliche Optionen | |
-| More options | What *New* shows of a link's options only once asked for. | advanced | `SettingDefinition.Advanced` | خيارات أكثر | Weitere Optionen | |
+| More options | What *New transfer* shows of a link's options only once asked for. | advanced | `SettingDefinition.Advanced` | خيارات أكثر | Weitere Optionen | |
 | cover | A video's thumbnail, put into its file, as players show it. | artwork, thumbnail | `cover` | الغلاف | Cover | A picture shown in the UI stays a thumbnail. |
 | chapters | The parts a video is made of, named, to jump between in a player. | sections, markers | `chapters` | الفصول | Kapitel | |
 | playlist | A list of videos on a site, which yt-dlp can download whole, in one transfer or one for each video. | list, channel, album | `playlist` | قائمة تشغيل | Playlist | |
 | quality | Which of a video's formats is downloaded: the best, up to a height such as 1080p, or audio only. | resolution, format | `quality` | الجودة | Qualität | |
 | format | One of the files a site offers for a video, of its picture, its sound or both, which *Choose the formats* chooses between. | stream, codec | `videoFormat`, `audioFormat` | صيغة | Format | |
 | subtitles | A video's text in a language, put into its file. | captions, subs | `subtitles` | الترجمة | Untertitel | |
-| look at (a link) | What an engine does with a link in *New*, before its transfer is added, to show what's there and what it can download. | inspect, probe, query, scan | `InspectAsync`, `PluginView` | يفحص | prüfen | |
+| look at (a link) | What an engine does with a link in *New transfer*, before its transfer is added, to show what's there and what it can download. | inspect, probe, query, scan | `InspectAsync`, `PluginView` | يفحص | prüfen | |
 | domain | A site's address without `https://` or a path, such as youtube.com; its subdomains go with it. *Excluded domains* are those a plugin leaves alone, *More domains* those it takes besides its own. | host, site, URL | `sites`, `excluded` | نطاق | Domain | |
 | site | Where a link's content comes from on the web, by its host, such as files.example.com, or as its plugin says; the settings limit how many transfers run at once from one. | host, server, provider | `JobHost` | موقع ويب | Website | Arabic says *موقع ويب*, as *موقع* alone is a location. |
-| web page | What a link leads to that isn't a file: *New* offers to look for videos on it. | page, website | `mayBePage` | صفحة ويب | Webseite | *Page* alone is a plugin's. |
-| Automatic | In *New*, each link going to the engine for it, rather than one chosen. | default, auto | | تلقائي | Automatisch | |
+| web page | What a link leads to that isn't a file: *New transfer* offers to look for videos on it. | page, website | `mayBePage` | صفحة ويب | Webseite | *Page* alone is a plugin's. |
+| Automatic | In *New transfer*, each link going to the engine for it, rather than one chosen. | default, auto | | تلقائي | Automatisch | |
 
 ## Accounts and access
 

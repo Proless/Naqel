@@ -5,7 +5,7 @@
 
 Naqel has two UIs today: the desktop app's, native with Avalonia 12, Semi.Avalonia and Ursa over the view models in `Naqel.Presentation`, and the server's web UI, Vue with components of its own on Reka UI. The plan shares all logic below the UIs but writes the UIs twice, and an Android app (phase 15) would be a third.
 
-This re-evaluates both, weighed as decided: **one UI for both apps** first, then **less code to maintain**, then **ecosystem and longevity**. How closely each can follow [the design guidelines](../guides/ui-design.md) and how native the desktop feels weren't asked to weigh, and are noted only where they decide something.
+This re-evaluates both, weighed as decided: **one UI for both apps** first, then **less code to maintain**, then **ecosystem and longevity**. How closely each can follow [the design guide](../guides/ui-design.md) and how native the desktop feels weren't asked to weigh, and are noted only where they decide something.
 
 ## Where we are
 

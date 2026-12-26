@@ -89,7 +89,7 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
         connector.ClientAsync(connection, cancellationToken);
 
     /// <summary>
-    /// Hands links to the server shown, such as from another start of Naqel: its page opens New download with them,
+    /// Hands links to the server shown, such as from another start of Naqel: its page opens New transfer with them,
     /// as a server's page has no bridge. Whether a server took them; for this computer, the bridge does.
     /// </summary>
     public bool HandOver(IReadOnlyList<string> links)
@@ -103,7 +103,7 @@ internal sealed class ConnectionSwitcher(ServerConnector connector, ConnectionSt
         return true;
     }
 
-    /// <summary>A server's page that opens New with links: its transfers, with them as <c>add</c>.</summary>
+    /// <summary>A server's page that opens New transfer with links: its transfers, with them as <c>add</c>.</summary>
     public static Uri LinksAddress(Uri server, IReadOnlyList<string> links) =>
         new(server, "transfers?add=" + Uri.EscapeDataString(string.Join('\n', links)));
 

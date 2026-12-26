@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { manyJobs } from './jobs'
 import { itemIn, newOf } from './new'
 import { screenshots, servers, settled } from './servers'
 
@@ -92,6 +93,29 @@ for (const [name, locale, colorScheme] of [['german', 'de-DE', 'light'], ['arabi
       await expect(page.getByRole('dialog')).toBeVisible()
       await settled(page)
       expect(await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 30)?.closest('nav') ?? null)).toBeNull()
+    })
+
+    test("a dialog's buttons and the group that's shown are in sight, however long the words", async ({ page }) => {
+      const within = async (one: Locator, other: Locator) => {
+        const [a, b] = [await box(one), await box(other)]
+        return a.x >= b.x && a.x + a.width <= b.x + b.width
+      }
+      await page.goto('/settings/plugins/Naqel.Plugin.Webhook')
+      await page.getByTestId('entries-webhook').getByRole('button').first().click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('plugin-entry')).toBeVisible()
+      await settled(page)
+      const buttons = dialog.getByRole('button')
+      for (const button of await buttons.all()) expect(await within(button, dialog)).toBe(true)
+      // Those that end it stay together
+      expect(await beside(buttons.nth(-2), buttons.nth(-1))).toBe(true)
+
+      await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: manyJobs() }))
+      await page.goto('/transfers?group=completed')
+      await expect(page.getByRole('table')).toBeVisible()
+      await settled(page)
+      const groups = page.getByTestId('groups')
+      await expect.poll(() => within(groups.locator('[aria-current]'), groups)).toBe(true)
     })
   })
 }

@@ -134,6 +134,18 @@ const heading = useId()
   .sheet__tile {
     margin-inline-end: 0;
   }
+  /* What it's about has the whole width, below the title and the actions */
+  .sheet__text--long {
+    display: contents;
+  }
+  .sheet__text--long .sheet__heading {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .sheet__description {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 .sheet__body {
   display: flex;

@@ -176,9 +176,11 @@ const links = computed(() =>
       <AppButton kind="quiet" square icon="i-lucide-x" :aria-label="t('transfers.details.close')" @click="actions.close" />
     </div>
     <div class="head__actions">
-      <AppButton v-if="main" :kind="main.needed ? 'attention' : 'primary'" :icon="main.icon" @click="main.run">{{ main.label }}</AppButton>
-      <AppButton kind="secondary" icon="i-lucide-copy" @click="actions.copy(job)">{{ t('transfers.details.copyLink') }}</AppButton>
-      <AppButton kind="danger-quiet" icon="i-lucide-trash-2" class="ms-auto" @click="actions.askRemove([job])">{{ t('transfers.details.remove') }}</AppButton>
+      <div class="head__first">
+        <AppButton v-if="main" :kind="main.needed ? 'attention' : 'primary'" :icon="main.icon" @click="main.run">{{ main.label }}</AppButton>
+        <AppButton kind="secondary" icon="i-lucide-copy" @click="actions.copy(job)">{{ t('transfers.details.copyLink') }}</AppButton>
+      </div>
+      <AppButton kind="danger-quiet" icon="i-lucide-trash-2" @click="actions.askRemove([job])">{{ t('transfers.details.remove') }}</AppButton>
     </div>
   </header>
 
@@ -400,9 +402,12 @@ const links = computed(() =>
   font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
-.head__actions {
+/* Removing is at the end, or at the start of a line of its own where there's no room */
+.head__actions,
+.head__first {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 /* How far it is, in its parts */

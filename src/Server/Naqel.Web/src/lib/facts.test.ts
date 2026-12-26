@@ -29,8 +29,8 @@ describe("an engine's facts", () => {
 
   it('show the first few in a row, in the order the engine gives them', () => {
     const facts = [fact('Count', 4, 'Seeds'), fact('Count', 12, 'Peers'), fact('Ratio', 0.42, 'Ratio'), fact('Bytes', 1e6, 'Uploaded')]
-    expect(factsLine(facts, null)).toBe(`Seeds 4 · Peers 12 · Ratio ${twoPlaces(0.42)}`)
-    expect(factsLine(facts, null, 1)).toBe('Seeds 4')
+    expect(factsLine(facts, null)).toBe(`Seeds\u00a04 · Peers\u00a012 · Ratio\u00a0${twoPlaces(0.42)}`)
+    expect(factsLine(facts, null, 1)).toBe('Seeds\u00a04')
     expect(factsLine([], null)).toBe('')
     expect(factsLine(undefined, null)).toBe('')
   })
@@ -39,8 +39,8 @@ describe("an engine's facts", () => {
     pluginMessages.value = { torrents: { 'facts.Seeds.title': 'Seeds!', 'facts.State.values.Off': 'Not on' } }
     try {
       const facts = [fact('Count', 4, 'Seeds'), fact('Count', 12, 'Peers')]
-      expect(factsLine(facts, 'torrents')).toBe('Seeds! 4 · Peers 12')
-      expect(factsLine(facts, 'someone-else')).toBe('Seeds 4 · Peers 12')
+      expect(factsLine(facts, 'torrents')).toBe('Seeds!\u00a04 · Peers\u00a012')
+      expect(factsLine(facts, 'someone-else')).toBe('Seeds\u00a04 · Peers\u00a012')
       expect(factTitle(fact('Text', 'Off', 'State'), 'torrents')).toBe('State')
       expect(factValue(fact('Text', 'Off', 'State'), 'torrents')).toBe('Not on')
       expect(factValue(fact('Text', 'On', 'State'), 'torrents')).toBe('On')

@@ -50,8 +50,9 @@ export function valueOf(kind: FactKind, number: number | null | undefined, text:
 
 /**
  * Facts in a line: a transfer's row shows its first three, "Seeds 4 · Peers 12 · Ratio 0.42", and a plugin's row every
- * one its engines give about themselves, "Port 6881 · DHT nodes 312".
+ * one its engines give about themselves, "Port 6881 · DHT nodes 312". A line never ends between a fact's last word and its
+ * value.
  */
 export function factsLine(facts: readonly EngineFact[] | undefined, pluginId: string | null | undefined, most = 3): string {
-  return joinParts(...(facts ?? []).slice(0, most).map((fact) => `${factTitle(fact, pluginId)} ${factValue(fact, pluginId)}`))
+  return joinParts(...(facts ?? []).slice(0, most).map((fact) => `${factTitle(fact, pluginId)}\u00a0${factValue(fact, pluginId)}`))
 }

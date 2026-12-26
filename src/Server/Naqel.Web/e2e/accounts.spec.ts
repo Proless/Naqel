@@ -35,8 +35,11 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s prom
   await settled(page)
   await page.screenshot({ path: `${screenshots}/accounts.png`, fullPage: true })
 
-  await page.getByRole('button', { name: 'Sign in to Example Video' }).click()
+  const signIn = page.getByRole('button', { name: 'Sign in to Example Video' })
+  await signIn.press('Enter')
   await expect(page.locator('[data-slot="title"]', { hasText: 'Signed in to Example Video as Sam' })).toBeVisible()
+  // It was off meanwhile, which takes the focus from a button
+  await expect(signIn).toBeFocused()
 
   await account.getByRole('button', { name: 'Sign out of sam@example.test' }).click()
   const confirm = page.getByRole('dialog', { name: 'Sign out of sam@example.test?' })
@@ -46,7 +49,7 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s prom
 
   // One cut off by a proxy, with no prompt waiting for it, failed
   await page.route('**/api/v1/accounts/video', (route) => route.fulfill({ status: 504, body: '<html>' }))
-  await page.getByRole('button', { name: 'Sign in to Example Video' }).click()
+  await signIn.click()
   await expect(page.locator('[data-slot="title"]', { hasText: "Couldn't sign in to Example Video" })).toBeVisible()
 
   // A sign-in's prompt, which belongs to no download, opens on this page too
@@ -87,12 +90,15 @@ test('accounts are listed, signed in to and signed out of, and a sign-in\'s prom
   await page.reload()
   const dialog = page.getByRole('dialog', { name: 'Sign in to Example Video' })
   await expect(dialog).toBeVisible()
-  // While its prompt waits, the sign-in goes on
+  // Put aside, it opens again with the button that signs in, which has the focus again when it's put aside once more
   await dialog.getByRole('button', { name: 'Later' }).click()
-  await page.getByRole('button', { name: 'Sign in to Example Video' }).click()
-  await expect(page.getByRole('button', { name: 'Sign in to Example Video' })).toBeEnabled()
-  await expect(page.locator('[data-slot="title"]', { hasText: "Couldn't sign in to Example Video" })).toHaveCount(0)
-  await page.reload()
+  await expect(dialog).toHaveCount(0)
+  await signIn.press('Enter')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(signIn).toBeFocused()
+  await signIn.press('Enter')
   // A button with a web page opens it in a tab of its own, and is no response
   const signInPage = dialog.getByRole('link', { name: 'Open the sign-in page' })
   await expect(signInPage).toHaveAttribute('href', 'https://video.example.test/device')
