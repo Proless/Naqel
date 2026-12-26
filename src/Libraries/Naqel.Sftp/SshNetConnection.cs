@@ -143,7 +143,7 @@ internal sealed class SshNetConnection : ISftpConnection
 
     public Task<Stream> OpenWriteAsync(string path, bool create, long offset, CancellationToken cancellationToken) => RunAsync(path, async () =>
     {
-        var stream = await _client.OpenAsync(path, create ? FileMode.Create : FileMode.Open, FileAccess.Write, cancellationToken).ConfigureAwait(false);
+        var stream = await _client.OpenAsync(path, create ? FileMode.CreateNew : FileMode.Open, FileAccess.Write, cancellationToken).ConfigureAwait(false);
         stream.Seek(offset, SeekOrigin.Begin);
         return (Stream)new MappedStream(stream, path);
     });

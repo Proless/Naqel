@@ -1,4 +1,5 @@
 using Naqel.Files;
+using Naqel.Storage;
 
 namespace Naqel.Core.Tests.Files;
 
@@ -54,7 +55,7 @@ public sealed class FileResolverTests : IDisposable
         Create("in/a.txt", 1);
         Create("in/sub/b.txt", 2);
         Create("in/sub/deeper/c.txt", 3);
-        Create("in/sub/d.txt" + FileTarget.PartialExtension, 4);
+        Create("in/sub/d.txt" + StorageFileNames.PartialExtension, 4);
         Create("in/e.txt" + FileCheckpointStore.Extension, 5);
 
         var all = await SourcesAsync(Folder(_temp.File("in")));

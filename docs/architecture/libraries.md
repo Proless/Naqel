@@ -166,6 +166,12 @@ public interface IAcknowledgingSession
     long Kept(long position);
 }
 
+public interface IDurableSession
+{
+    /// How far the content from this position on is on the target's disk for good, so that a power cut can't take it.
+    long DurableFrom(long position);
+}
+
 public interface IVerifiableSession
 {
     /// Hashes the first length bytes written so far, to verify a checksum before completing.
@@ -194,13 +200,14 @@ How existing and planned protocols fit:
 
 | Target | ParallelParts | ResumableParts | Resumable | RepeatableWrites | Commit (`CompleteAsync`) |
 |---|---|---|---|---|---|
-| File (`Naqel.Files`) | yes, writes at offsets | yes | yes, the temp file path | yes | rename `name.naqel-part` to `name` |
+| File (`Naqel.Files`) | yes, writes at offsets | yes | yes, the partial file's path | yes | flush, then rename the partial file to `name` |
 | HTTP PUT (`Naqel.Http`) | no, one part | no | no | yes | nothing, the request is the commit |
 | HTTP POST, forms (`Naqel.Http`) | no, one part | no | no | no | nothing, the request is the commit |
 | tus (`Naqel.Tus`) | no, in order | yes, the server keeps the offset | yes, the upload URL | yes | nothing |
 | S3 multipart (`Naqel.S3`) | yes | no, a part is redone | yes, the upload id | yes | `CompleteMultipartUpload` |
-| SFTP (`Naqel.Sftp`) | yes, writes at offsets | yes | yes, the remote temp path | yes | rename |
-| SMB (`Naqel.Smb`) | yes, writes at offsets, a connection each | yes | yes, the remote temp path | yes | rename |
+| SFTP (`Naqel.Sftp`) | yes, writes at offsets | yes | yes, the remote partial file's path | yes | rename |
+| SMB (`Naqel.Smb`) | yes, writes at offsets, a connection each | yes | yes, the remote partial file's path | yes | flush, then rename |
+| WebDAV (`Naqel.WebDav`) | no, one part | no | no | yes | `MOVE` from the partial file to `name` |
 | FTP (`Naqel.Ftp`) | no, one stream | yes, `APPE`/`REST` | yes | yes | rename |
 
 When a target isn't `RepeatableWrites`, the engine only writes a part again if the target failed before reading all of it: a request that never got its whole body can't have been processed, but a `POST` whose answer was lost may have created the upload already. The error stays as it was, transient or not, so a caller who knows the server can take a repeat may try again.
@@ -292,9 +299,18 @@ public sealed record StorageItem(string Path, string Name, bool IsFolder)
 
 - **Paths** are relative to the storage's root, in the form `RelativePath` describes, so they can't leave it.
 - **Optional operations** are interfaces of their own, so a storage implements only what it can: `IStorageDelete`, `IStorageMove`, `IStorageCopy` (a copy that doesn't move bytes through the app), `IStorageLookup` (finding an item by id), `IStorageFolders` (making an empty folder, and deleting one only when nothing is in it, not even a partial file a listing leaves out) and `IStorageDetails` (how much room there is: a disk's free space, a server's quota).
-- **One resolver pair for every storage.** `StorageSourceResolver` and `StorageTargetResolver` map the references under a root URI, such as `dropbox:/` or `location://media/`, to paths in a storage, so a storage package implements only listing, describing, reading and writing. A folder resolves to its files with their paths inside it, and a single file goes into a destination folder under its own name. Their targets are `StorageTarget`s, which say which storage and path they write, and a storage's write says in its session's metadata the path it wrote (`StorageMetadata.Path`), another when it kept both files or changed a name, so what a job wrote can be found again, such as to delete it. In a folder and on an SFTP or SMB server, keeping both and failing look again before the file takes its name, so a file made while the transfer ran is never replaced by them, and keeping both takes another name for a file that's still being written too; WebDAV's `PUT` can do neither.
+- **One resolver pair for every storage.** `StorageSourceResolver` and `StorageTargetResolver` map the references under a root URI, such as `dropbox:/` or `location://media/`, to paths in a storage, so a storage package implements only listing, describing, reading and writing. A folder resolves to its files with their paths inside it, and a single file goes into a destination folder under its own name. Their targets are `StorageTarget`s, which say which storage and path they write, and a storage's write says in its session's metadata the path it wrote (`StorageMetadata.Path`), another when it kept both files or changed a name, so what a job wrote can be found again, such as to delete it. While it's written, a file has a name of its own (see [whole files](#461-whole-files)), and only its last step gives it the one asked for, so a file made while the transfer ran is never replaced by keeping both or failing, on any storage.
 - **Google Drive's model.** Items have ids as well as paths, because some services identify files by id and allow two files with the same name in one folder. A path then doesn't always name one item; `GetAsync` returns one of them, `IStorageLookup` finds each by id, and `StorageSourceResolver` numbers the later ones of a folder, as in `a (1).txt`, so each keeps a place of its own wherever the folder goes.
 - **Local folders.** `FileStorage` in `Naqel.Files` is a local folder as a storage, with delete, move and copy. It ignores case on Windows, keeps it elsewhere, leaves out unfinished transfers and checkpoints, and writes names that are safe on every OS.
+
+#### 4.6.1 Whole files
+
+A file has its name only once it's whole, and no two transfers mix their content, however many run at once, in one app or in several, on a folder, WebDAV, SFTP or SMB alike:
+
+- **A partial file belongs to one transfer.** Its name has a random id in it, such as `film.mkv.3f9c2a71.naqel-part` (`StorageFileNames.CreatePartial`), it's created only if there's none of that name, and storages leave it out of their listings. Its path is the resume token, so only the transfer it belongs to finds it again.
+- **It takes its name in one step that says when something is there** (`PartialFile.TakeNameAsync`): keeping both then tries the next number, failing fails, and only replacing replaces. In a folder that's `renameat2` with `RENAME_NOREPLACE` on Linux, a hard link where the file system lacks that (NFS), or creating the empty file and renaming over it where it has neither; `MOVE` with `Overwrite: F` on WebDAV; the rename without *replace* on SFTP and SMB. Windows and OpenSSH do that in one step, while Samba, Apache and others look first and then rename, so within one process everything that takes a name on a server does so one at a time (`PathLock`), by the server's address and the path, also through two storages on one folder. Between two computers that finish a file of one name in the same moment, such a server decides. When the answer to a rename is lost, the retry sees that the partial file is gone and the file there, and doesn't make a second one.
+- **What isn't on the disk doesn't count.** A session that can flush is an `IDurableSession`: its writes go through `DurableWrites`, which flushes every two seconds and at the end of a part, and the engine takes only what was flushed into checkpoints and as where a failed part goes on. So after a power cut a transfer repeats a few seconds instead of leaving a gap, and what fails to flush is written again. A folder and SMB can flush, but for an SMB server that refuses it, which is asked once; SSH.NET can't ask an SFTP server for it, and WebDAV has no such thing, so there it's up to the server.
+- **The size is compared at the end.** A partial file shorter than what was written to it fails as `Integrity`, and the engine discards it and starts over once. A longer one is cut.
 
 ## 5. The engine
 
@@ -307,7 +323,7 @@ public sealed record StorageItem(string Path, string Name, bool IsFolder)
    2. Wrap the content in the metered stream.
    3. `session.WritePartAsync(range, meteredStream)`.
    4. On success, mark the part finished, which the next checkpoint reflects.
-   5. On a transient failure, wait according to the retry policy and try again. When the target has `ResumableParts` and the source `SupportsRanges`, continue after the bytes the target already consumed; otherwise redo the whole part.
+   5. On a transient failure, wait according to the retry policy and try again. When the target has `ResumableParts` and the source `SupportsRanges`, continue after the bytes the target already consumed, or, from an `IDurableSession`, has on its disk; otherwise redo the whole part.
 4. **Verify.** When the length is known, the bytes transferred must equal it, or the transfer fails with `Integrity`. When there is a checksum to check, it's checked now, before the target makes the result visible (see [6.5](#65-checksums)).
 5. **Commit.** `session.CompleteAsync`, then return a `TransferResult`.
 
@@ -316,7 +332,7 @@ Inside the engine, three types share this work: `TransferRun` runs steps 1, 2, 4
 Failures:
 
 - A part that fails with a non-transient error, or runs out of retries, cancels the other parts and fails the transfer.
-- `SourceChanged` restarts the whole transfer once from zero (the bytes already written belong to an old version), then fails if it happens again.
+- `SourceChanged` restarts the whole transfer once from zero (the bytes already written belong to an old version), then fails if it happens again. So does a target that finds on completing that it lost some of what was written (`Integrity`).
 - On failure or cancellation the engine disposes the session without aborting it, so the partial data stays for a resume. `TransferOptions.DiscardPartialOnFailure` calls `AbortAsync` instead. A transfer without a checkpoint to continue from, as its target isn't `Resumable` or its source has no version or ranges, is always aborted, since nothing would find its partial data again.
 - Exceptions thrown by the caller's own code (an `IProgress<T>` implementation, a callback) are never retried and surface unchanged.
 
@@ -583,7 +599,7 @@ How checkpoints behave:
 - **Resuming checks first.** It always asks the source for its info. When the identity, version or length differ, the target can't resume, or it reports `NotFound` for the resume token (the partial file is gone), the transfer starts over as if there were no checkpoint, first discarding what the target kept for one from the transfer's store, which nothing would find again once the new one replaces it. Otherwise it reopens the target with the token, skips finished parts and continues the others where they stopped, keeping the checkpoint's parts whatever `MaxConnections` is now; connections the checkpoint's parts leave free are filled by splitting them (see [5.2.1](#521-splitting-running-parts)).
 - **Identity, not just version.** `SourceInfo.Identity` (the requested URL, a file's full path) tells which content a checkpoint belongs to, so a checkpoint saved for one URL can't continue a download of another that happens to have the same ETag and length. The checkpoint keeps its SHA-256 (`TransferCheckpoint.Fingerprint`), so URLs with credentials or signatures aren't written to disk.
 - **Checked when created.** The parts must cover the content exactly once, in order and without gaps, or the constructor throws (and `Deserialize` throws `FormatException`): a damaged or hand-edited checkpoint can't complete a transfer with bytes missing.
-- **A target checks its token.** `FileTarget` only continues a partial file it could have written: the file's own for `FileTarget.At`, or one in its directory for `InDirectory` and `FileConflict.KeepBoth`. Any other path counts as `NotFound`, so the transfer starts over instead of writing somewhere else.
+- **A target checks its token.** `FileTarget` only continues a partial file it could have written: one with the file's name and an id for `FileTarget.At`, or any in its directory for `InDirectory` and `FileConflict.KeepBoth`. Any other path counts as `NotFound`, so the transfer starts over instead of writing somewhere else.
 - **`TransferResult.Resumed`** tells how many bytes came from the earlier run; `Transferred` counts them too, and `AverageRate` covers only this run.
 
 **Automatic checkpoints.** `WithCheckpointStore(ICheckpointStore)` lets the engine handle all of this:
@@ -711,7 +727,7 @@ Remote protocols always get their own package, even when they need no third-part
 
 How the file, stream and HTTP endpoints behave:
 
-- **`FileTarget`** writes `name.naqel-part`, reserves the full length up front when it's known, writes each part at its offset with positional writes, and renames the file on completion. `FileTarget.At(path)` writes a fixed path; `FileTarget.InDirectory(dir, nameSelector?)` names the file from the source and makes the name safe with the same rules on every OS: only the last path segment is kept, so it can't leave the directory; characters Windows doesn't allow become `_`; trailing dots and spaces go; names Windows reserves (`CON`, `NUL.txt`, `COM1`…) get a `_` in front; and a name longer than 237 UTF-8 bytes is shortened, keeping its extension, so it still fits in 255 bytes with `.naqel-part` and a ` (n)`. `FileConflict` chooses between overwriting an existing file (the default), failing with `AlreadyExists` before transferring, or keeping both (`name (1).ext`), where one another transfer is still writing counts as there. The partial file's path is the resume token.
+- **`FileTarget`** writes a partial file of its own, such as `name.3f9c2a71.naqel-part`, reserves the full length up front when it's known, writes each part at its offset with positional writes, and on completion flushes the file and renames it, in one step (see [whole files](#461-whole-files)). `FileTarget.At(path)` writes a fixed path; `FileTarget.InDirectory(dir, nameSelector?)` names the file from the source and makes the name safe with the same rules on every OS: only the last path segment is kept, so it can't leave the directory; characters Windows doesn't allow become `_`; trailing dots and spaces go; names Windows reserves (`CON`, `NUL.txt`, `COM1`…) get a `_` in front; and a name longer than 237 UTF-8 bytes is shortened, keeping its extension, so it still fits in 255 bytes with `.naqel-checkpoint` or a ` (n)`; a partial file's name is cut where it needs to be. `FileConflict` chooses between overwriting an existing file (the default), failing with `AlreadyExists`, before transferring or when the file was made meanwhile, or keeping both (`name (1).ext`), the number being taken on completion. The partial file's path is the resume token.
 - **`FileSource`** describes the file with its size and last write time as the version, and fails with `SourceChanged` when either changes.
 - **`StreamSource` and `StreamTarget`** wrap a stream the caller owns and never dispose it. A seekable stream takes ranges and parallel parts (each read or write seeks first, one at a time); a stream that can't seek is read once, or written in order, and can't be retried or rewritten.
 - **`ConcatenatedSource`** joins ordered pieces, each a source of its own, into one content: the segments of a stream such as HLS, the volumes of a split archive. It describes itself by asking each piece once. When every piece has a length and ranges, it has ranges too, so it splits into parallel parts across piece boundaries and resumes; otherwise it reads the pieces one after another. Its version and identity are fingerprints of the pieces' versions and identities, so it only has a version when every piece has one. A piece that ends before its length fails the read instead of shifting every later byte, and a piece that changed makes the next run describe the pieces again.
@@ -733,7 +749,7 @@ Authentication isn't part of the core: each protocol configures it in its own wa
 - **DiagnosticSource 8.0** is the newest version that supports .NET 6 and 7 without warnings, and it has `ActivitySource`, `Meter` and the instruments the engine uses.
 - **Fallbacks, not features.** The netstandard builds get the newer APIs the code calls from `src/Libraries/Compat`: internal polyfills, mostly as C# 14 extension members, so the code reads the same on every target. PolySharp adds the compiler-only types (`IsExternalInit`, the nullable attributes) at build time and isn't a dependency.
 - **Where the builds differ:**
-  - Without `RandomAccess`, `FileTarget` writes each part through its own unbuffered `FileStream`, which keeps the guarantee that every byte read is on disk before the next read.
+  - Without `RandomAccess`, `FileTarget` writes each part through its own unbuffered `FileStream`, which keeps the guarantee that every byte read is written before the next read.
   - `HttpTransport.Default` can't use `SocketsHttpHandler` with a pooled connection lifetime on the netstandard builds, so it doesn't notice DNS changes. Pass your own `HttpClient` when that matters.
   - An `HttpRequestException` carries no status code there.
   - .NET Framework allows two connections per server by default, which would make parallel parts beyond two wait until the response timeout fails them. `HttpTransport.Default` sets `MaxConnectionsPerServer` to unlimited, like .NET Core; an `HttpClient` of your own needs at least `MaxConnections`. A real 100 MB download in four throttled parts on .NET Framework 4.8 caught this, which the tests with fake servers couldn't.
@@ -757,8 +773,12 @@ Besides the contracts above, these behaviors each have a test:
 12. A checkpoint only continues the same content: a different identity, version or length starts over, and so does a resume token that doesn't belong to the target.
 13. Every retry shows as `Retrying`, with its error, in at least one progress report, however late the reports come.
 14. A part that's split while it fails is never read twice over the same bytes.
+15. Any number of transfers that write one file at once each end whole: every file with a final name is exactly one of the sources, on a folder, WebDAV, SFTP and SMB, with every write mode.
+16. Of many files that take one name at the same moment, transferred or moved, one gets it, and none is replaced that wasn't to be, also on a server that looks and renames in two steps.
+17. A file whose rename's answer was lost is there once, and a file shorter than what was written never gets its name.
+18. Checkpoints and retries count only what was flushed, where a target can flush; what a failed flush was for is written again.
 
-Property-based tests (with CsCheck) check the engine's guarantees on generated cases rather than examples: transfers with random content, connections, capabilities, retry budgets and faults on any attempt either commit exactly the content or fail only because of an injected fault and commit nothing; a target that isn't `RepeatableWrites` never gets a part twice; checkpoints count only kept bytes and continue to exactly the content; and transfers canceled at random moments end promptly and dispose every stream and session. Bugs planted in the engine make these properties fail, which shows they test something. Damaged checkpoint text, file names from servers and the part planner are fuzzed the same way. `tests/Libraries/Naqel.Soak` runs the library against real servers on .NET 10 and .NET Framework 4.8, which catches what no fake server shows, such as .NET Framework limiting a client to two connections per server (see [7.2](#72-target-frameworks)).
+Property-based tests (with CsCheck) check the engine's guarantees on generated cases rather than examples: transfers with random content, connections, capabilities, retry budgets and faults on any attempt either commit exactly the content or fail only because of an injected fault and commit nothing; a target that isn't `RepeatableWrites` never gets a part twice; checkpoints count only kept bytes and continue to exactly the content; transfers canceled at random moments end promptly and dispose every stream and session; and many transfers into the same few files, on each storage, started, stopped and continued at random, and with the power cut in between on one that forgets what wasn't flushed, leave only whole files. Bugs planted in the engine make these properties fail, which shows they test something. Damaged checkpoint text, file names from servers and the part planner are fuzzed the same way. `tests/Libraries/Naqel.Soak` runs the library against real servers on .NET 10 and .NET Framework 4.8, which catches what no fake server shows, such as .NET Framework limiting a client to two connections per server (see [7.2](#72-target-frameworks)).
 
 ## 9. Roadmap
 

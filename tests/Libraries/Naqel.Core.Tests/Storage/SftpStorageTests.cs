@@ -121,7 +121,7 @@ public sealed class SftpStorageTests
         await WriteAsync(storage, "new/deep/big.bin", content, options: new TransferOptions { MaxConnections = 4, MinSplitPartSize = 50_000 });
 
         Assert.Equal(content, _server.FileAt("files/new/deep/big.bin"));
-        Assert.False(_server.Exists("files/new/deep/big.bin.naqel-part"));
+        Assert.Equal(["new", "new/deep", "new/deep/big.bin"], _server.PathsUnder("files"));
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class SftpStorageTests
     {
         _server.AddFile("files/shows/one/a.txt", [1]);
         // Not in the storage's listing, but there
-        _server.AddFile("files/shows/two/b.bin" + FileTarget.PartialExtension, [2]);
+        _server.AddFile("files/shows/two/b.bin" + StorageFileNames.PartialExtension, [2]);
         using var storage = Storage();
         await storage.CreateFolderAsync("new", Token);
 
@@ -256,7 +256,7 @@ public sealed class SftpStorageTests
         Assert.False(await storage.DeleteEmptyFolderAsync("", Token));
         Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
         Assert.True(await storage.DeleteEmptyFolderAsync("new", Token));
-        Assert.Equal(["shows", "shows/one", "shows/one/a.txt", "shows/two", "shows/two/b.bin" + FileTarget.PartialExtension], _server.PathsUnder("files"));
+        Assert.Equal(["shows", "shows/one", "shows/one/a.txt", "shows/two", "shows/two/b.bin" + StorageFileNames.PartialExtension], _server.PathsUnder("files"));
     }
 
     [Fact]

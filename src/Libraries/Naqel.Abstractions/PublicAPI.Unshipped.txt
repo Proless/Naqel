@@ -704,3 +704,11 @@ Naqel.Plugins.PageRequest.Rows.get -> System.Collections.Generic.IReadOnlyList<s
 Naqel.Plugins.PageRequest.Rows.init -> void
 Naqel.Plugins.PluginPage.Service.init -> void
 Naqel.Plugins.PluginPage.Service.get -> string?
+Naqel.IDurableSession
+Naqel.IDurableSession.DurableFrom(long position) -> long
+Naqel.Storage.StorageFileNames
+const Naqel.Storage.StorageFileNames.PartialExtension = ".naqel-part" -> string!
+static Naqel.Storage.StorageFileNames.CreatePartial(string! path) -> string!
+static Naqel.Storage.StorageFileNames.IsPartial(string! path) -> bool
+static Naqel.Storage.StorageFileNames.IsPartialOf(string! partial, string! path, bool ignoreCase = false) -> bool
+static Naqel.Storage.StorageFileNames.WithNumber(string! path, int number) -> string!

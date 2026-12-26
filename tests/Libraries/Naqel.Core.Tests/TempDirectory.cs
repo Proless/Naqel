@@ -1,4 +1,6 @@
-﻿namespace Naqel.Core.Tests;
+﻿using Naqel.Storage;
+
+namespace Naqel.Core.Tests;
 
 /// <summary>
 /// A unique temporary directory that is deleted on dispose.
@@ -13,6 +15,13 @@ public sealed class TempDirectory : IDisposable
     }
 
     public string File(string name) => System.IO.Path.Combine(Path, name);
+
+    /// <summary>
+    /// The partial files of transfers that write the file at <paramref name="path"/>.
+    /// </summary>
+    public static IReadOnlyList<string> PartialsOf(string path) => Directory.Exists(System.IO.Path.GetDirectoryName(path))
+        ? [.. Directory.GetFiles(System.IO.Path.GetDirectoryName(path)!).Where(file => StorageFileNames.IsPartialOf(System.IO.Path.GetFileName(file), System.IO.Path.GetFileName(path)))]
+        : [];
 
     public void Dispose()
     {

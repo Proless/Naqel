@@ -1,5 +1,6 @@
 using System.Text;
 using Naqel.Files;
+using Naqel.Storage;
 
 namespace Naqel.Core.Tests.Files;
 
@@ -70,10 +71,10 @@ public sealed class FileNamesTests
     }
 
     [Fact]
-    public void A_long_name_still_fits_with_the_partial_extension_and_a_number()
+    public void A_long_name_still_fits_whole_with_a_number()
     {
-        var name = FileNames.ToSafeName(new string('x', 300))!;
+        var name = FileNames.ToSafeName(new string('x', 300) + ".txt")!;
 
-        Assert.True(Encoding.UTF8.GetByteCount($"{name} (1234){FileTarget.PartialExtension}") <= 255);
+        Assert.Equal(name.Replace(".txt", " (1234).txt"), StorageFileNames.WithNumber(name, 1234));
     }
 }

@@ -32,11 +32,13 @@ internal sealed class SmbLibraryConnection : ISmbConnection
 
     private readonly BlockingCollection<Action> _requests = new();
     private readonly Client _client;
+    private readonly TimeSpan _timeout;
     private SMB2FileStore? _share;
     private volatile bool _broken;
 
     private SmbLibraryConnection(TimeSpan timeout)
     {
+        _timeout = timeout;
         _client = new Client((int)Math.Min(timeout.TotalMilliseconds, int.MaxValue));
         new Thread(MakeRequests) { IsBackground = true, Name = "Naqel SMB" }.Start();
     }
@@ -180,7 +182,7 @@ internal sealed class SmbLibraryConnection : ISmbConnection
         var access = mode == SmbOpenMode.Read
             ? (AccessMask)FileAccessMask.FILE_READ_DATA | ReadAttributes
             : (AccessMask)(FileAccessMask.FILE_WRITE_DATA | FileAccessMask.FILE_WRITE_ATTRIBUTES) | ReadAttributes;
-        var handle = Open(path, access, mode == SmbOpenMode.Create ? CreateDisposition.FILE_OVERWRITE_IF : CreateDisposition.FILE_OPEN, CreateOptions.FILE_NON_DIRECTORY_FILE);
+        var handle = Open(path, access, mode == SmbOpenMode.Create ? CreateDisposition.FILE_CREATE : CreateDisposition.FILE_OPEN, CreateOptions.FILE_NON_DIRECTORY_FILE);
         if (mode == SmbOpenMode.Create)
         {
             // Parts are written far into the file before what's in front of them, which Windows would first fill with
@@ -425,6 +427,27 @@ internal sealed class SmbLibraryConnection : ISmbConnection
                 return true;
             }, cancellationToken);
         }
+
+        public Task<bool> FlushAsync(CancellationToken cancellationToken) => connection.RunAsync(path, () =>
+        {
+            var clock = Stopwatch.StartNew();
+            var status = connection.Share.FlushFileBuffers(handle);
+            // SMBLibrary calls a refusal a timeout too, but one comes before the time is up, on a connection that goes on
+            if (status == NTStatus.STATUS_IO_TIMEOUT && clock.Elapsed < TimeSpan.FromTicks(connection._timeout.Ticks / 2) && connection._client.IsConnected)
+            {
+                return false;
+            }
+            connection.Check(status, path);
+            return true;
+        }, cancellationToken);
+
+        public Task<long> GetLengthAsync(CancellationToken cancellationToken) => connection.RunAsync(path, () =>
+        {
+            connection.Check(connection.Share.GetFileInformation(out var information, handle, FileInformationClass.FileStandardInformation), path);
+            return information is FileStandardInformation standard
+                ? standard.EndOfFile
+                : throw new TransferException($"The server didn't say how long '{path}' is", TransferErrorKind.Protocol);
+        }, cancellationToken);
 
         public Task SetLengthAsync(long length, CancellationToken cancellationToken) => connection.RunAsync(path, () =>
         {

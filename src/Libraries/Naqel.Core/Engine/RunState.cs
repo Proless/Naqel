@@ -39,6 +39,7 @@ internal sealed class RunState
     private Exception? _lastError;
     private IncrementalHash? _hash;
     private IAcknowledgingSession? _acknowledging;
+    private IDurableSession? _durable;
     private bool _hashable;
 
     public RunState(TransferOptions options, TargetCapabilities capabilities, TagList tags)
@@ -292,6 +293,7 @@ internal sealed class RunState
 
         var resumableParts = _capabilities.ResumableParts;
         var acknowledging = Acknowledging;
+        var durable = Durable;
         CheckpointPart[] saved;
         lock (_partsLock)
         {
@@ -303,10 +305,11 @@ internal sealed class RunState
             saved = current.Select(part =>
             {
                 var range = part.Range.IsAll ? new ByteRange(0, info.Length) : part.Range;
-                // An acknowledging session says what it kept; otherwise what the session asked for again counts
+                // An acknowledging or durable session says what it kept; otherwise what the session asked for again counts
                 var completed = part.Done && range.Length is long length ? length
                     : !resumableParts ? 0
                     : acknowledging != null ? Acknowledged(acknowledging, range)
+                    : durable != null ? DurableOf(durable, part)
                     : part.Confirmed;
                 return new CheckpointPart(range, Math.Min(completed, range.Length ?? completed));
             }).ToArray();
@@ -322,6 +325,27 @@ internal sealed class RunState
     {
         get => Volatile.Read(ref _acknowledging);
         set => Volatile.Write(ref _acknowledging, value);
+    }
+
+    /// <summary>
+    /// The target's session when it knows what of the content is on its disk, for as long as the run might still ask it,
+    /// after it's disposed too.
+    /// </summary>
+    public IDurableSession? Durable
+    {
+        get => Volatile.Read(ref _durable);
+        set => Volatile.Write(ref _durable, value);
+    }
+
+    /// <summary>
+    /// How much of a part, from its start, is on the target's disk: what the checkpoint it goes on from says, and what the
+    /// session wrote after that.
+    /// </summary>
+    public static long DurableOf(IDurableSession session, PartRun part)
+    {
+        var range = part.Range;
+        var durable = part.Resumed + Math.Max(0, session.DurableFrom(range.Start + part.Resumed));
+        return range.Length is long length ? Math.Min(durable, length) : durable;
     }
 
     /// <summary>
@@ -363,7 +387,7 @@ internal sealed class RunState
             var acknowledged = acknowledging != null ? Acknowledged(acknowledging, saved.Range) : saved.Completed;
             var done = saved.Range.Length is long length && acknowledged == length;
             var kept = done || _capabilities.ResumableParts ? acknowledged : 0;
-            return new PartRun(saved.Range, saved.Range.Length) { Consumed = kept, Confirmed = kept, Done = done };
+            return new PartRun(saved.Range, saved.Range.Length) { Consumed = kept, Confirmed = kept, Resumed = kept, Done = done };
         }).ToList();
 
         var resumed = parts.Sum(part => part.Consumed);
@@ -528,6 +552,9 @@ internal sealed class PartRun
             }
         }
     }
+
+    /// <summary>The bytes of the part the checkpoint it goes on from had already.</summary>
+    public long Resumed { get; init; }
 
     /// <summary>
     /// The attempt moving the part right now, whose stream a split can end sooner, or <c>null</c> between attempts.

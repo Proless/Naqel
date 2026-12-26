@@ -54,6 +54,9 @@ public sealed class FakeSftpServer
     /// <summary>Makes the next writes fail after this many bytes, as a connection that breaks.</summary>
     public long? BreakWritesAfter { get; set; }
 
+    /// <summary>Makes the next rename the last that comes over its connection: it's done, but its answer is lost.</summary>
+    public bool LosesRenameAnswer { get; set; }
+
     /// <summary>The connect function <see cref="SftpStorage"/> takes.</summary>
     internal async Task<ISftpConnection> ConnectAsync(SftpOptions options, Action<string> hostKey, CancellationToken cancellationToken)
     {
@@ -210,6 +213,10 @@ public sealed class FakeSftpServer
                 {
                     throw new TransferException($"'{path}' not found", TransferErrorKind.NotFound);
                 }
+                if (server._nodes.ContainsKey(full))
+                {
+                    throw new TransferException($"The server refused it ({path})", TransferErrorKind.Protocol);
+                }
                 server._nodes[full] = Node.File([], DateTimeOffset.UtcNow);
             }
             return (Stream)new FileWriter(server, this, FileNode(path), offset);
@@ -279,6 +286,12 @@ public sealed class FakeSftpServer
                 var node = server._nodes[key];
                 server._nodes.Remove(key);
                 server._nodes[target + key.Substring(source.Length)] = node;
+            }
+            if (server.LosesRenameAnswer)
+            {
+                server.LosesRenameAnswer = false;
+                IsConnected = false;
+                throw new TransferException("The connection to the server failed", TransferErrorKind.Network, isTransient: true);
             }
             return true;
         });

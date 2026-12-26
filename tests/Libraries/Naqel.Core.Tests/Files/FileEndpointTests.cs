@@ -118,7 +118,7 @@ public sealed class FileEndpointTests : IDisposable
         {
             OnOpen = (_, _, _) =>
             {
-                sawPartial = File.Exists(path + FileTarget.PartialExtension) || sawPartial;
+                sawPartial = TempDirectory.PartialsOf(path).Count == 1 || sawPartial;
                 return Task.CompletedTask;
             }
         };
@@ -128,7 +128,7 @@ public sealed class FileEndpointTests : IDisposable
 
         Assert.True(sawPartial);
         Assert.Equal(content, File.ReadAllBytes(path));
-        Assert.False(File.Exists(path + FileTarget.PartialExtension));
+        Assert.Empty(TempDirectory.PartialsOf(path));
         Assert.Equal(Path.GetFullPath(path), result.Location);
     }
 
@@ -234,7 +234,7 @@ public sealed class FileEndpointTests : IDisposable
         await Assert.ThrowsAsync<TransferFailedException>(() => RunAsync(source, FileTarget.At(path), options));
 
         Assert.False(File.Exists(path));
-        Assert.False(File.Exists(path + FileTarget.PartialExtension));
+        Assert.Empty(TempDirectory.PartialsOf(path));
     }
 
     [Fact]

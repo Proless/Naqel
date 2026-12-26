@@ -96,7 +96,7 @@ public sealed class CheckpointTests : IDisposable
     [Fact]
     public void A_checkpoint_survives_serialization()
     {
-        var checkpoint = new TransferCheckpoint(10_000, "ABC123", "\"v1\" with spaces,\nnewlines & %25", @"C:\dir\file.bin.naqel-part",
+        var checkpoint = new TransferCheckpoint(10_000, "ABC123", "\"v1\" with spaces,\nnewlines & %25", @"C:\dir\file.bin.0123abcd.naqel-part",
             [new CheckpointPart(new ByteRange(0, 5_000), 5_000), new CheckpointPart(new ByteRange(5_000, 5_000), 1_234)]);
 
         var copy = TransferCheckpoint.Deserialize(checkpoint.Serialize());
@@ -311,7 +311,7 @@ public sealed class CheckpointTests : IDisposable
 
         Assert.Equal(_content, File.ReadAllBytes(path));
         Assert.Equal(3_000, result.Resumed);
-        Assert.False(File.Exists(path + FileTarget.PartialExtension));
+        Assert.Empty(TempDirectory.PartialsOf(path));
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class CheckpointTests : IDisposable
         var stalls = new List<StallingStream>();
         var path = _temp.File("out.bin");
         var (operation, _) = await CancelWhenStalledAsync(StallingSource(stalls), FileTarget.At(path), stalls);
-        File.Delete(path + FileTarget.PartialExtension);
+        File.Delete(Assert.Single(TempDirectory.PartialsOf(path)));
         var source = new MemorySource(_content);
 
         var result = await ResumeAsync(source, FileTarget.At(path), operation.GetCheckpoint()!);
@@ -371,7 +371,7 @@ public sealed class CheckpointTests : IDisposable
         Assert.Equal(_content, File.ReadAllBytes(second));
         Assert.Equal(0, result.Resumed);
         // The other target's partial file is left alone
-        Assert.True(File.Exists(first + FileTarget.PartialExtension));
+        Assert.Single(TempDirectory.PartialsOf(first));
         Assert.False(File.Exists(first));
     }
 

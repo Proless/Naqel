@@ -147,16 +147,16 @@ public sealed class SmbStorageTests
     public async Task A_partial_file_is_continued_but_only_the_targets_own_and_cut_to_the_contents_length()
     {
         using var storage = Storage();
-        _server.AddFile("files/a.bin" + FileTarget.PartialExtension, [1, 2, 9, 9, 9, 9]);
+        _server.AddFile("files/a.bin.0123abcd.naqel-part", [1, 2, 9, 9, 9, 9]);
         var target = storage.OpenWrite("a.bin", WriteMode.Overwrite, null);
         var source = new SourceInfo { Length = 4 };
 
-        await using var session = await target.OpenAsync(new TargetOpenRequest(source, "a.bin" + FileTarget.PartialExtension), Token);
+        await using var session = await target.OpenAsync(new TargetOpenRequest(source, "a.bin.0123abcd.naqel-part"), Token);
         await session.WritePartAsync(new ByteRange(2, 2), new MemoryStream([3, 4]), Token);
         await session.CompleteAsync(Token);
 
         Assert.Equal([1, 2, 3, 4], _server.FileAt("files/a.bin"));
-        foreach (var token in new[] { "b.bin" + FileTarget.PartialExtension, "../a.bin" + FileTarget.PartialExtension, "a.bin" })
+        foreach (var token in new[] { "b.bin.0123abcd.naqel-part", "../a.bin.0123abcd.naqel-part", "a.bin.naqel-part", "a.bin" })
         {
             var refused = await Assert.ThrowsAsync<TransferException>(() => target.OpenAsync(new TargetOpenRequest(source, token), Token));
             Assert.Equal(TransferErrorKind.NotFound, refused.Kind);
@@ -187,6 +187,7 @@ public sealed class SmbStorageTests
         await using var kept = await storage.OpenWrite("a.txt", WriteMode.KeepBoth, null).OpenAsync(request, Token);
         await using var failing = await storage.OpenWrite("b.txt", WriteMode.Fail, null).OpenAsync(request, Token);
         await kept.WritePartAsync(new ByteRange(0, 1), new MemoryStream([1]), Token);
+        await failing.WritePartAsync(new ByteRange(0, 1), new MemoryStream([2]), Token);
         _server.AddFile("files/a.txt", [3]);
         _server.AddFile("files/b.txt", [4]);
 
@@ -253,7 +254,7 @@ public sealed class SmbStorageTests
     [Fact]
     public async Task An_empty_folder_is_made_once_and_deleted_only_while_nothing_is_in_it()
     {
-        _server.AddFile("files/shows/b.bin" + FileTarget.PartialExtension, [2]);
+        _server.AddFile("files/shows/b.bin" + StorageFileNames.PartialExtension, [2]);
         using var storage = Storage();
 
         Assert.Equal(("a/new", true), (await storage.CreateFolderAsync("a/new", Token)) is var made ? (made.Path, made.IsFolder) : default);

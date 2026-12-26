@@ -43,7 +43,7 @@ public sealed class FileStorageTests : IDisposable
         Create("b.txt");
         Create("a/one.txt");
         Create("a/deep/two.txt");
-        Create("c.txt" + FileTarget.PartialExtension);
+        Create("c.txt" + StorageFileNames.PartialExtension);
         Create("c.txt" + FileCheckpointStore.Extension);
         var storage = new FileStorage(Root);
 
@@ -182,7 +182,7 @@ public sealed class FileStorageTests : IDisposable
     {
         Create("shows/one/a.txt");
         // Not in the storage's listing, but there
-        Create("shows/two/b.bin" + FileTarget.PartialExtension);
+        Create("shows/two/b.bin" + StorageFileNames.PartialExtension);
         var storage = new FileStorage(Root);
         await storage.CreateFolderAsync("new/inner: 1", Token);
 
@@ -195,7 +195,7 @@ public sealed class FileStorageTests : IDisposable
         // Found under the safe name it was made with
         Assert.True(await storage.DeleteEmptyFolderAsync("new/inner: 1", Token));
         Assert.Equal(["new", "shows", "shows/one", "shows/one/a.txt", "shows/two"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
-        Assert.True(File.Exists(Path.Combine(Root, "shows", "two", "b.bin" + FileTarget.PartialExtension)));
+        Assert.True(File.Exists(Path.Combine(Root, "shows", "two", "b.bin" + StorageFileNames.PartialExtension)));
     }
 
     [Fact]

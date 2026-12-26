@@ -156,7 +156,7 @@ public sealed class ChecksumTests : IDisposable
         await Assert.ThrowsAsync<TransferFailedException>(() => RunAsync(new MemorySource(_content), FileTarget.At(path), Parallel with { ExpectedChecksum = Wrong }));
 
         Assert.False(File.Exists(path));
-        Assert.False(File.Exists(path + FileTarget.PartialExtension));
+        Assert.Empty(TempDirectory.PartialsOf(path));
     }
 
     [Fact]

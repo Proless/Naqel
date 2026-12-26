@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Naqel.Storage;
 
 namespace Naqel.Files;
 
@@ -12,7 +13,7 @@ namespace Naqel.Files;
 /// files, with their paths inside the folder.
 /// </summary>
 /// <remarks>
-/// Files a transfer is still writing (<see cref="FileTarget.PartialExtension"/>) and checkpoints
+/// Files a transfer is still writing (<see cref="StorageFileNames.IsPartial"/>) and checkpoints
 /// (<see cref="FileCheckpointStore.Extension"/>) aren't content, so a folder leaves them out.
 /// </remarks>
 public sealed class FileSourceResolver : ISourceResolver
@@ -72,7 +73,7 @@ public sealed class FileSourceResolver : ISourceResolver
                 throw error;
             }
 
-            if (file.Name.EndsWith(FileTarget.PartialExtension, StringComparison.OrdinalIgnoreCase) ||
+            if (StorageFileNames.IsPartial(file.Name) ||
                 file.Name.EndsWith(FileCheckpointStore.Extension, StringComparison.OrdinalIgnoreCase))
             {
                 continue;

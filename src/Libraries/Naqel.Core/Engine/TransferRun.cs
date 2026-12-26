@@ -284,8 +284,8 @@ internal sealed class TransferRun
             catch (TransferException ex) when (!restarted && !token.IsCancellationRequested &&
                 (ex.Kind == TransferErrorKind.SourceChanged || ex is TransferFailedException { Error: StartOverException }))
             {
-                // What was written belongs to the old content, or the session can't take again what it acknowledged:
-                // discard it and start over with a new one, once
+                // What was written belongs to the old content or isn't whole, or the session can't take again what it
+                // acknowledged: discard it and start over with a new one, once
                 Activity.Current?.AddEvent(new ActivityEvent("naqel.restart", tags: new ActivityTagsCollection { ["exception.message"] = ex.Message }));
                 await DiscardSessionAsync().ConfigureAwait(false);
                 _state.Restart();
@@ -371,7 +371,16 @@ internal sealed class TransferRun
         await VerifyChecksumAsync(transferred, token).ConfigureAwait(false);
 
         _state.State = TransferState.Completing;
-        await _runner.RetryAsync(TransferSide.Target, t => _runner.WithResponseTimeoutAsync(TransferSide.Target, _session!.CompleteAsync, t), token).ConfigureAwait(false);
+        try
+        {
+            await _runner.RetryAsync(TransferSide.Target, t => _runner.WithResponseTimeoutAsync(TransferSide.Target, _session!.CompleteAsync, t), token).ConfigureAwait(false);
+        }
+        catch (TransferFailedException ex) when (ex.Error.Kind == TransferErrorKind.Integrity)
+        {
+            // What the target has isn't what it was given, such as after a server lost some of it: nothing to go on from
+            await DiscardSessionAsync().ConfigureAwait(false);
+            throw _state.Info!.IsRepeatable && _capabilities.RepeatableWrites ? new TransferFailedException(new StartOverException(ex.Error), ex.Side) : ex;
+        }
         _location = _session!.Location;
         _metadata = _session!.Metadata ?? ReadOnlyDictionary<string, string>.Empty;
         _state.Completed = true;
@@ -489,6 +498,7 @@ internal sealed class TransferRun
             throw new TransferFailedException(error, TransferSide.Target);
         }
         _state.Acknowledging = session as IAcknowledgingSession;
+        _state.Durable = session as IDurableSession;
         _session = session;
         _state.ResumeToken = _session.ResumeToken;
         _state.Discarded = false;

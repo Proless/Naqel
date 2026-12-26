@@ -42,6 +42,20 @@ public sealed class FakeSmbServer
     /// <summary>Breaks the connection the next writes come over, after this many bytes.</summary>
     public long? BreakWritesAfter { get; set; }
 
+    /// <summary>Makes the next rename the last that comes over its connection: it's done, but its answer is lost.</summary>
+    public bool LosesRenameAnswer { get; set; }
+
+    /// <summary>Runs after each write, with how many there were, such as to break something then.</summary>
+    public Action<int>? AfterWrite { get; set; }
+
+    private int _writes;
+
+    /// <summary>Whether it flushes a file when asked to; one that doesn't refuses.</summary>
+    public bool Flushes { get; set; } = true;
+
+    /// <summary>How many times it was asked to flush a file.</summary>
+    public int FlushesAsked { get; private set; }
+
     /// <summary>The connect function <see cref="SmbStorage"/> takes.</summary>
     internal async Task<ISmbConnection> ConnectAsync(SmbOptions options, CancellationToken cancellationToken)
     {
@@ -66,6 +80,24 @@ public sealed class FakeSmbServer
         lock (_lock)
         {
             _connections.ForEach(connection => connection.Dispose());
+        }
+    }
+
+    /// <summary>
+    /// Restarts the server after its power failed: every connection breaks, and what wasn't flushed is gone, while the files
+    /// keep their names and lengths, as they can on a real one.
+    /// </summary>
+    public void LosePower()
+    {
+        lock (_lock)
+        {
+            Disconnect();
+            foreach (var node in _nodes.Values.Where(node => node.Content != null))
+            {
+                var left = new byte[node.Content!.Length];
+                node.Flushed.AsSpan(0, Math.Min(left.Length, node.Flushed.Length)).CopyTo(left);
+                node.Content = left;
+            }
         }
     }
 
@@ -121,6 +153,9 @@ public sealed class FakeSmbServer
 
         public byte[]? Content { get; set; } = content;
 
+        /// <summary>What's on the disk.</summary>
+        public byte[] Flushed { get; set; } = content ?? [];
+
         public string? Target { get; init; }
 
         public DateTimeOffset Modified { get; set; } = DateTimeOffset.UtcNow;
@@ -150,6 +185,10 @@ public sealed class FakeSmbServer
             if (mode == SmbOpenMode.Create)
             {
                 Folder(Parent(path));
+                if (server._nodes.ContainsKey(path))
+                {
+                    throw new TransferException($"There's something at '{path}' already", TransferErrorKind.AlreadyExists);
+                }
                 server._nodes[path] = new Node(path, []);
             }
             if (!server._nodes.TryGetValue(path, out var node) || node.Content == null)
@@ -188,25 +227,41 @@ public sealed class FakeSmbServer
             return server._nodes.Remove(path);
         }, cancellationToken);
 
-        public Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken) => Ask(() =>
+        // As Samba does: it looks whether the name is free and then renames, and another connection can come between
+        public async Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken)
         {
-            CheckName(to);
-            if (!server._nodes.ContainsKey(from))
+            await Ask(() =>
             {
-                throw NotThere(from);
-            }
-            if (server._nodes.ContainsKey(to) && !replace)
-            {
-                throw new TransferException($"There's something at '{to}' already", TransferErrorKind.AlreadyExists);
-            }
+                CheckName(to);
+                if (!server._nodes.ContainsKey(from))
+                {
+                    throw NotThere(from);
+                }
+                if (server._nodes.ContainsKey(to) && !replace)
+                {
+                    throw new TransferException($"There's something at '{to}' already", TransferErrorKind.AlreadyExists);
+                }
+                return true;
+            }, cancellationToken);
+            await Ask(() => Rename(from, to), cancellationToken);
+        }
+
+        private bool Rename(string from, string to)
+        {
             foreach (var node in server._nodes.Values.Where(node => (node.Path + "/").StartsWith(from + "/", StringComparison.OrdinalIgnoreCase)).ToList())
             {
                 server._nodes.Remove(node.Path);
                 node.Path = to + node.Path.Substring(from.Length);
                 server._nodes[node.Path] = node;
             }
+            if (server.LosesRenameAnswer)
+            {
+                server.LosesRenameAnswer = false;
+                Dispose();
+                throw new TransferException("The connection to the server failed", TransferErrorKind.Network, isTransient: true);
+            }
             return true;
-        }, cancellationToken);
+        }
 
         public void Dispose() => IsConnected = false;
 
@@ -275,8 +330,21 @@ public sealed class FakeSmbServer
                 connection.Dispose();
                 throw new TransferException("The connection to the server failed", TransferErrorKind.Network, isTransient: true);
             }
+            server.AfterWrite?.Invoke(++server._writes);
             return true;
         }, cancellationToken);
+
+        public Task<bool> FlushAsync(CancellationToken cancellationToken) => connection.Ask(() =>
+        {
+            server.FlushesAsked++;
+            if (server.Flushes)
+            {
+                node.Flushed = [.. node.Content!];
+            }
+            return server.Flushes;
+        }, cancellationToken);
+
+        public Task<long> GetLengthAsync(CancellationToken cancellationToken) => connection.Ask(() => (long)node.Content!.Length, cancellationToken);
 
         public Task SetLengthAsync(long length, CancellationToken cancellationToken) => connection.Ask(() =>
         {

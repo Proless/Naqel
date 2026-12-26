@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Naqel.Files;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
@@ -363,9 +364,10 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         return folder;
     }
 
+    // Partial files without the random part of their names
     private static string[] FilesIn(string folder) =>
         Directory.Exists(folder)
-            ? [.. Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/')).Order(StringComparer.Ordinal)]
+            ? [.. Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(file => Regex.Replace(Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/'), @"\.[0-9a-f]{8}(?=\.naqel-part$)", "")).Order(StringComparer.Ordinal)]
             : [];
 
     [Fact]
@@ -440,7 +442,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var job = await manager.AddAsync(new Uri("slow:folder/"), located ? StorageLocations.UriOf("media") : Output, cancellationToken: Token);
         await EventuallyAsync(manager, job.Id, job => job.Progress.Transferred > 20_000, "some bytes arrived");
         await manager.PauseAsync(job.Id, Token);
-        Assert.Equal(["a.bin", "sub/big.bin" + FileTarget.PartialExtension], FilesIn(root));
+        Assert.Equal(["a.bin", "sub/big.bin" + StorageFileNames.PartialExtension], FilesIn(root));
 
         await manager.RemoveAsync(job.Id, deleteData, Token);
 
@@ -464,7 +466,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         await manager.RemoveAsync(job.Id, cancellationToken: Token);
 
         Assert.Null(manager.Find(job.Id));
-        Assert.Equal(["big.bin" + FileTarget.PartialExtension], FilesIn(root));
+        Assert.Equal(["big.bin" + StorageFileNames.PartialExtension], FilesIn(root));
     }
 
     [Theory]

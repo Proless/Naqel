@@ -27,7 +27,7 @@ internal interface ISftpConnection : IDisposable
 
     /// <summary>
     /// The file at <paramref name="path"/>, open for writing at <paramref name="offset"/>: made anew, empty, when
-    /// <paramref name="create"/>; otherwise as it is.
+    /// <paramref name="create"/>, which fails when there's one; otherwise as it is.
     /// </summary>
     Task<Stream> OpenWriteAsync(string path, bool create, long offset, CancellationToken cancellationToken);
 
@@ -47,8 +47,8 @@ internal interface ISftpConnection : IDisposable
     Task DeleteFolderAsync(string path, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Renames <paramref name="from"/> to <paramref name="to"/>; with <paramref name="replace"/>, over a file that's
-    /// there, at once, which throws <see cref="NotSupportedException"/> where the server can't (OpenSSH's
+    /// Renames <paramref name="from"/> to <paramref name="to"/>, which fails when something is there on most servers; with
+    /// <paramref name="replace"/>, over a file that's there, at once, which throws <see cref="NotSupportedException"/> where the server can't (OpenSSH's
     /// <c>posix-rename</c>).
     /// </summary>
     Task RenameAsync(string from, string to, bool replace, CancellationToken cancellationToken);

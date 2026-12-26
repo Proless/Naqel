@@ -1,19 +1,21 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Naqel.Files;
 using Naqel.Storage;
 
 namespace Naqel.Sftp;
 
 /// <summary>
-/// Writes a file of an <see cref="SftpStorage"/>: into <c>name.naqel-part</c>, in parts at their offsets, which can run
-/// at once and continue where they stopped, then renamed to the file's name once it's whole.
+/// Writes a file of an <see cref="SftpStorage"/>: into a partial file of the transfer's own, in parts at their offsets,
+/// which can run at once and continue where they stopped, then renamed to the file's name once it's whole.
 /// </summary>
+/// <remarks>
+/// SSH.NET can't have a server flush a file to its disk (OpenSSH's <c>fsync</c>), so a server that loses power can lose
+/// the last seconds of what it has said it wrote.
+/// </remarks>
 internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mode) : ITransferTarget
 {
     public TargetCapabilities Capabilities { get; } = new()
@@ -23,6 +25,9 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
         ResumableParts = true,
         Resumable = true
     };
+
+    // The partial file an attempt to open may have made before its connection broke, which the next deletes
+    private string? _left;
 
     public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
     {
@@ -41,95 +46,81 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
             {
                 throw new TransferException($"There is no partial file '{token}' to continue", TransferErrorKind.NotFound, side: TransferSide.Target);
             }
-            return new SftpSession(storage, token.Substring(0, token.Length - FileTarget.PartialExtension.Length), token, request.Source.Length, mode);
+            return new SftpSession(storage, new PartialFile(storage.Describe(), token, path, mode), request.Source.Length);
         }
 
+        if (_left is { } left && await connection.GetAsync(storage.FullPath(left), cancellationToken).ConfigureAwait(false) != null)
+        {
+            await connection.DeleteFileAsync(storage.FullPath(left), cancellationToken).ConfigureAwait(false);
+        }
         await storage.MakeFoldersAsync(connection, SftpStorage.Parent(path), cancellationToken).ConfigureAwait(false);
-        var written = path;
         if (mode == WriteMode.Fail && await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) != null)
         {
             throw AlreadyExists(path);
         }
-        // With both to be kept, one another transfer is writing, or goes on with later, counts as there
-        if (mode == WriteMode.KeepBoth && !await IsFreeAsync(storage, connection, path, cancellationToken).ConfigureAwait(false))
+        while (true)
         {
-            written = await FreePathAsync(storage, connection, path, cancellationToken).ConfigureAwait(false);
-        }
-        var partial = written + FileTarget.PartialExtension;
-        using (await connection.OpenWriteAsync(storage.FullPath(partial), create: true, 0, cancellationToken).ConfigureAwait(false))
-        {
-        }
-        return new SftpSession(storage, written, partial, request.Source.Length, mode);
-    }
-
-    private bool IsOwnPartialFile(string token)
-    {
-        if (!token.EndsWith(FileTarget.PartialExtension, StringComparison.Ordinal) || !RelativePath.IsValid(token))
-        {
-            return false;
-        }
-        // A file kept next to one that's there can be any file in the folder
-        return mode == WriteMode.KeepBoth
-            ? SftpStorage.Parent(token) == SftpStorage.Parent(path)
-            : token == path + FileTarget.PartialExtension;
-    }
-
-    // "a (1).txt", "a (2).txt", …: the first that isn't there, nor being written
-    private static async Task<string> FreePathAsync(SftpStorage storage, ISftpConnection connection, string path, CancellationToken cancellationToken)
-    {
-        var parent = SftpStorage.Parent(path);
-        var name = SftpStorage.NameOf(path);
-        var dot = name.LastIndexOf('.');
-        var (stem, extension) = dot > 0 ? (name.Substring(0, dot), name.Substring(dot)) : (name, "");
-        for (var number = 1; ; number++)
-        {
-            var candidate = RelativePath.Combine(parent, $"{stem} ({number.ToString(CultureInfo.InvariantCulture)}){extension}");
-            if (await IsFreeAsync(storage, connection, candidate, cancellationToken).ConfigureAwait(false))
+            var partial = StorageFileNames.CreatePartial(path);
+            // One that's there belongs to another transfer. SFTP has no error of its own for that, so it's looked for first,
+            // and creating it fails should it come meanwhile
+            if (await connection.GetAsync(storage.FullPath(partial), cancellationToken).ConfigureAwait(false) == null)
             {
-                return candidate;
+                _left = partial;
+                using (await connection.OpenWriteAsync(storage.FullPath(partial), create: true, 0, cancellationToken).ConfigureAwait(false))
+                {
+                }
+                _left = null;
+                return new SftpSession(storage, new PartialFile(storage.Describe(), partial, path, mode), request.Source.Length);
             }
         }
     }
 
-    private static async Task<bool> IsFreeAsync(SftpStorage storage, ISftpConnection connection, string path, CancellationToken cancellationToken) =>
-        await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) == null &&
-        await connection.GetAsync(storage.FullPath(path + FileTarget.PartialExtension), cancellationToken).ConfigureAwait(false) == null;
+    private bool IsOwnPartialFile(string token) =>
+        StorageFileNames.IsPartial(token) && RelativePath.IsValid(token) &&
+        // A file kept next to one that's there can be any file in the folder
+        (mode == WriteMode.KeepBoth ? SftpStorage.Parent(token) == SftpStorage.Parent(path) : StorageFileNames.IsPartialOf(token, path));
 
     internal static TransferException AlreadyExists(string path) =>
         new($"There's a file '{path}' already", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
 
-    private sealed class SftpSession(SftpStorage storage, string path, string partial, long? length, WriteMode mode) : ITargetSession
+    private sealed class SftpSession(SftpStorage storage, PartialFile file, long? length) : ITargetSession
     {
         private const int BufferSize = 64 * 1024;
 
-        private string _path = path;
+        private long _end;
 
-        public string? ResumeToken => partial;
+        public string? ResumeToken => file.PartialPath;
 
-        public string? Location => storage.Describe().TrimEnd('/') + "/" + _path;
+        public string? Location => storage.Describe().TrimEnd('/') + "/" + file.Path;
 
-        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = _path };
+        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = file.Path };
 
         public async Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(content);
             using var lease = await storage.LeaseAsync(cancellationToken).ConfigureAwait(false);
             var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+            var position = range.Start;
             try
             {
                 // Each read is written before the next, so a part that fails has kept every byte it read, and parallel
                 // parts each have a handle and a position of their own
-                using var file = await lease.Connection.OpenWriteAsync(storage.FullPath(partial), create: false, range.Start, cancellationToken).ConfigureAwait(false);
+                using var open = await lease.Connection.OpenWriteAsync(storage.FullPath(file.PartialPath), create: false, range.Start, cancellationToken).ConfigureAwait(false);
                 int read;
                 while ((read = await content.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
                 {
-                    await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                    await file.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    await open.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    await open.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    position += read;
                 }
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
+            }
+            lock (file)
+            {
+                _end = Math.Max(_end, position);
             }
         }
 
@@ -137,41 +128,66 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
         {
             using var lease = await storage.LeaseAsync(cancellationToken).ConfigureAwait(false);
             var connection = lease.Connection;
-            var written = await connection.GetAsync(storage.FullPath(partial), cancellationToken).ConfigureAwait(false)
-                ?? throw new TransferException($"The partial file '{partial}' is gone", TransferErrorKind.NotFound, side: TransferSide.Target);
-            if (length is long whole && written.Size != whole)
+            async Task<bool> ExistsAsync(string path) => await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) != null;
+
+            if (await connection.GetAsync(storage.FullPath(file.PartialPath), cancellationToken).ConfigureAwait(false) is { } written &&
+                file.CheckLength(written.Size, length ?? _end))
             {
-                using var file = await connection.OpenWriteAsync(storage.FullPath(partial), create: false, 0, cancellationToken).ConfigureAwait(false);
-                file.SetLength(whole);
+                using var open = await connection.OpenWriteAsync(storage.FullPath(file.PartialPath), create: false, 0, cancellationToken).ConfigureAwait(false);
+                open.SetLength(length ?? _end);
             }
-            // Someone made the file while the transfer ran
-            if (mode != WriteMode.Overwrite && await connection.GetAsync(storage.FullPath(_path), cancellationToken).ConfigureAwait(false) != null)
+            await file.TakeNameAsync(async (path, replace) =>
             {
-                _path = mode == WriteMode.Fail
-                    ? throw AlreadyExists(_path)
-                    : await FreePathAsync(storage, connection, _path, cancellationToken).ConfigureAwait(false);
-            }
+                if (replace)
+                {
+                    await ReplaceAsync(connection, path, cancellationToken).ConfigureAwait(false);
+                    return true;
+                }
+                // A server may replace a file though it wasn't asked to, so it's looked for first. OpenSSH's never does
+                if (await ExistsAsync(path).ConfigureAwait(false))
+                {
+                    return false;
+                }
+                try
+                {
+                    await connection.RenameAsync(storage.FullPath(file.PartialPath), storage.FullPath(path), replace: false, cancellationToken).ConfigureAwait(false);
+                    return true;
+                }
+                catch (TransferException ex) when (ex.Kind is TransferErrorKind.Protocol or TransferErrorKind.AlreadyExists)
+                {
+                    // SFTP has no error of its own for a name that was taken meanwhile
+                    if (await ExistsAsync(path).ConfigureAwait(false) && await ExistsAsync(file.PartialPath).ConfigureAwait(false))
+                    {
+                        return false;
+                    }
+                    throw;
+                }
+            }, ExistsAsync, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task ReplaceAsync(ISftpConnection connection, string path, CancellationToken cancellationToken)
+        {
             try
             {
-                await connection.RenameAsync(storage.FullPath(partial), storage.FullPath(_path), replace: true, cancellationToken).ConfigureAwait(false);
+                await connection.RenameAsync(storage.FullPath(file.PartialPath), storage.FullPath(path), replace: true, cancellationToken).ConfigureAwait(false);
             }
             catch (NotSupportedException)
             {
                 // Without OpenSSH's rename, one onto a file fails, so the file goes first
-                if (await connection.GetAsync(storage.FullPath(_path), cancellationToken).ConfigureAwait(false) is { IsFolder: false })
+                if (await connection.GetAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false) is { IsFolder: false })
                 {
-                    await connection.DeleteFileAsync(storage.FullPath(_path), cancellationToken).ConfigureAwait(false);
+                    await connection.DeleteFileAsync(storage.FullPath(path), cancellationToken).ConfigureAwait(false);
                 }
-                await connection.RenameAsync(storage.FullPath(partial), storage.FullPath(_path), replace: false, cancellationToken).ConfigureAwait(false);
+                await connection.RenameAsync(storage.FullPath(file.PartialPath), storage.FullPath(path), replace: false, cancellationToken).ConfigureAwait(false);
             }
         }
 
         public async Task AbortAsync(CancellationToken cancellationToken)
         {
             using var lease = await storage.LeaseAsync(cancellationToken).ConfigureAwait(false);
-            if (await lease.Connection.GetAsync(storage.FullPath(partial), cancellationToken).ConfigureAwait(false) != null)
+            if (await lease.Connection.GetAsync(storage.FullPath(file.PartialPath), cancellationToken).ConfigureAwait(false) != null)
             {
-                await lease.Connection.DeleteFileAsync(storage.FullPath(partial), cancellationToken).ConfigureAwait(false);
+                await lease.Connection.DeleteFileAsync(storage.FullPath(file.PartialPath), cancellationToken).ConfigureAwait(false);
             }
         }
 

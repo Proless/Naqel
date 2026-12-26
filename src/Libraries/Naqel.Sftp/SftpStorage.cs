@@ -6,7 +6,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Naqel.Files;
 using Naqel.Storage;
 
 namespace Naqel.Sftp;
@@ -22,7 +21,7 @@ namespace Naqel.Sftp;
 /// <see cref="SftpOptions.IdleTimeout"/> with nothing to do.</item>
 /// <item>Paths keep their case, as the server does; an item's <see cref="StorageItem.Version"/> is its length and the
 /// time it last changed. Links are followed.</item>
-/// <item>A file being written is <c>name.naqel-part</c> until it's whole, and isn't listed.</item>
+/// <item>A file being written has a name of its own until it's whole (<see cref="StorageFileNames"/>), and isn't listed.</item>
 /// <item><see cref="WriteMode.Fail"/> and <see cref="WriteMode.KeepBoth"/> look before they write and again before the
 /// partial file takes the file's name, so a file made meanwhile fails the write or makes it take the next free name.</item>
 /// </list>
@@ -160,7 +159,7 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
     {
         var entries = await connection.ListAsync(FullPath(folder), cancellationToken).ConfigureAwait(false);
         var children = entries
-            .Where(entry => entry.IsFolder || !entry.Name.EndsWith(FileTarget.PartialExtension, StringComparison.OrdinalIgnoreCase))
+            .Where(entry => entry.IsFolder || !StorageFileNames.IsPartial(entry.Name))
             .Where(entry => RelativePath.IsValid(entry.Name) && entry.Name.IndexOf('/') < 0)
             .OrderBy(entry => entry.Name, StringComparer.Ordinal)
             .Select(entry => ItemOf(RelativePath.Combine(folder, entry.Name), entry))
@@ -239,6 +238,8 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
             throw new TransferException("The storage's own folder can't be moved", TransferErrorKind.Unsupported, side: TransferSide.Target);
         }
         using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
+        // After the connection, as a transfer does, so neither waits for what the other has
+        using var held = await PathLock.AcquireAsync(Describe(), to, cancellationToken).ConfigureAwait(false);
         // Never over what's there, as a folder storage doesn't either
         if (await lease.Connection.GetAsync(FullPath(to), cancellationToken).ConfigureAwait(false) != null)
         {
@@ -326,7 +327,18 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
             switch (await connection.GetAsync(path, cancellationToken).ConfigureAwait(false))
             {
                 case null:
-                    await connection.CreateFolderAsync(path, cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        await connection.CreateFolderAsync(path, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (TransferException ex) when (ex.Kind is TransferErrorKind.Protocol or TransferErrorKind.AlreadyExists)
+                    {
+                        // Another transfer may have made it meanwhile, for which SFTP has no error of its own
+                        if (await connection.GetAsync(path, cancellationToken).ConfigureAwait(false) is not { IsFolder: true })
+                        {
+                            throw;
+                        }
+                    }
                     break;
                 case { IsFolder: false }:
                     throw new TransferException($"There's a file '{path}' where a folder should be", TransferErrorKind.AlreadyExists, side: TransferSide.Target);

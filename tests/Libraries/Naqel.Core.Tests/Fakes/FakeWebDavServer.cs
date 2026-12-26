@@ -38,6 +38,9 @@ public sealed class FakeWebDavServer : HttpMessageHandler
     /// <summary>Whether hrefs are whole URLs rather than paths, as some servers write them.</summary>
     public bool AbsoluteHrefs { get; set; }
 
+    /// <summary>Loses the answer to the next <c>MOVE</c>, which it does all the same.</summary>
+    public bool LosesRenameAnswer { get; set; }
+
     /// <summary>Each request as its method and path, such as <c>PROPFIND /remote.php/dav/files/me/a/</c>.</summary>
     public IReadOnlyList<string> Requests
     {
@@ -81,6 +84,15 @@ public sealed class FakeWebDavServer : HttpMessageHandler
         }
     }
 
+    /// <summary>Every path under <see cref="Root"/>, in order.</summary>
+    public List<string> Paths()
+    {
+        lock (_lock)
+        {
+            return [.. _items.Keys.Where(path => path.Length > 0).OrderBy(path => path, StringComparer.Ordinal)];
+        }
+    }
+
     public byte[]? ContentOf(string path)
     {
         lock (_lock)
@@ -104,6 +116,20 @@ public sealed class FakeWebDavServer : HttpMessageHandler
         lock (_lock)
         {
             _requests.Add($"{request.Method} {uri.AbsolutePath}");
+        }
+        // As Apache does: it looks whether a name is free and then takes it, and another request can come between
+        var free = true;
+        if (request.Method.Method is "MKCOL" or "MOVE" or "COPY")
+        {
+            var taken = request.Method.Method == "MKCOL" ? PathOf(uri) : DestinationOf(request);
+            lock (_lock)
+            {
+                free = taken == null || !_items.ContainsKey(taken);
+            }
+            await Task.Yield();
+        }
+        lock (_lock)
+        {
             if (Credentials != null && request.Headers.Authorization is not { Scheme: "Basic" } authorization
                 || Credentials != null && Encoding.UTF8.GetString(Convert.FromBase64String(request.Headers.Authorization!.Parameter!)) != Credentials)
             {
@@ -125,9 +151,9 @@ public sealed class FakeWebDavServer : HttpMessageHandler
                 "PROPFIND" => PropFind(request, path, Encoding.UTF8.GetString(body)),
                 "GET" or "HEAD" => Get(request, path),
                 "PUT" => Put(request, path, body),
-                "MKCOL" => MakeFolder(request, path),
+                "MKCOL" => MakeFolder(request, path, free),
                 "DELETE" => Delete(request, path),
-                "MOVE" or "COPY" => MoveOrCopy(request, path),
+                "MOVE" or "COPY" => MoveOrCopy(request, path, free),
                 _ => Answer(request, HttpStatusCode.MethodNotAllowed)
             };
         }
@@ -241,11 +267,11 @@ public sealed class FakeWebDavServer : HttpMessageHandler
         return Answer(request, existed ? HttpStatusCode.NoContent : HttpStatusCode.Created);
     }
 
-    private HttpResponseMessage MakeFolder(HttpRequestMessage request, string path)
+    private HttpResponseMessage MakeFolder(HttpRequestMessage request, string path, bool free)
     {
         if (_items.ContainsKey(path))
         {
-            return Answer(request, HttpStatusCode.MethodNotAllowed);
+            return Answer(request, free ? HttpStatusCode.Forbidden : HttpStatusCode.MethodNotAllowed);
         }
         if (!_items.ContainsKey(Parent(path)))
         {
@@ -268,15 +294,18 @@ public sealed class FakeWebDavServer : HttpMessageHandler
         return Answer(request, HttpStatusCode.NoContent);
     }
 
-    private HttpResponseMessage MoveOrCopy(HttpRequestMessage request, string path)
+    private static string? DestinationOf(HttpRequestMessage request) =>
+        request.Headers.TryGetValues("Destination", out var values) ? PathOf(new Uri(values.Single())) : null;
+
+    private HttpResponseMessage MoveOrCopy(HttpRequestMessage request, string path, bool free)
     {
-        var destination = request.Headers.TryGetValues("Destination", out var values) ? PathOf(new Uri(values.Single())) : null;
+        var destination = DestinationOf(request);
         if (!_items.ContainsKey(path) || destination == null)
         {
             return Answer(request, HttpStatusCode.NotFound);
         }
         var overwrite = !request.Headers.TryGetValues("Overwrite", out var flags) || flags.Single() != "F";
-        if (_items.ContainsKey(destination) && !overwrite)
+        if (!free && !overwrite)
         {
             return Answer(request, HttpStatusCode.PreconditionFailed);
         }
@@ -292,6 +321,11 @@ public sealed class FakeWebDavServer : HttpMessageHandler
             {
                 _items.Remove(each);
             }
+        }
+        if (LosesRenameAnswer && request.Method.Method == "MOVE")
+        {
+            LosesRenameAnswer = false;
+            throw new HttpRequestException("The connection was reset");
         }
         return Answer(request, HttpStatusCode.Created);
     }
