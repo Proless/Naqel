@@ -47,6 +47,8 @@ public sealed class FileSystemsTests
 
         Assert.Equal(FileSystems.Resolve(real), FileSystems.Resolve(temp.File("absolute/inner")));
         Assert.EndsWith("/real/inner", FileSystems.Resolve(temp.File("absolute/inner")), StringComparison.Ordinal);
+        // One that isn't there is what it was
+        Assert.Equal(temp.File("absolute/gone"), FileSystems.Resolve(temp.File("absolute/gone")));
     }
 #endif
 }

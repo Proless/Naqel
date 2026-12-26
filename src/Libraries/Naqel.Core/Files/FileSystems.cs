@@ -14,8 +14,8 @@ namespace Naqel.Files;
 /// </summary>
 internal static class FileSystems
 {
-    // As many as Linux follows in one path
-    private const int MostLinks = 40;
+    // Linux's PATH_MAX, the room realpath needs
+    private const int LongestPath = 4096;
 
     /// <summary>
     /// The room for a folder that's there, and what it's on, as far as the system can say. A network share
@@ -124,43 +124,13 @@ internal static class FileSystems
     /// <summary>
     /// A folder's path with every link in it followed, as mounts are listed by where they really are.
     /// </summary>
+    /// <remarks>By the system itself, as .NET follows links only in its newer versions.</remarks>
     internal static string Resolve(string folder)
     {
-#if NET
-        var left = new Stack<string>(Enumerable.Reverse(folder.Split('/', StringSplitOptions.RemoveEmptyEntries)));
-        var resolved = "/";
-        var links = 0;
-        while (left.Count > 0)
-        {
-            var name = left.Pop();
-            if (name == ".")
-            {
-                continue;
-            }
-            if (name == "..")
-            {
-                resolved = Path.GetDirectoryName(resolved) ?? "/";
-                continue;
-            }
-            var path = Path.Combine(resolved, name);
-            if (new DirectoryInfo(path).LinkTarget is not { } target || ++links > MostLinks)
-            {
-                resolved = path;
-                continue;
-            }
-            if (target.StartsWith('/'))
-            {
-                resolved = "/";
-            }
-            foreach (var part in Enumerable.Reverse(target.Split('/', StringSplitOptions.RemoveEmptyEntries)))
-            {
-                left.Push(part);
-            }
-        }
-        return resolved;
-#else
-        return folder;
-#endif
+        var resolved = new byte[LongestPath];
+        return RealPath(Encoding.UTF8.GetBytes(folder + "\0"), resolved) == IntPtr.Zero
+            ? folder
+            : Encoding.UTF8.GetString(resolved, 0, Array.IndexOf(resolved, (byte)0));
     }
 
     // By the folder, not its drive's letter: another disk or a share may be mounted in it, and a share needs no letter
@@ -191,6 +161,10 @@ internal static class FileSystems
         var end = Array.IndexOf(buffer, '\0');
         return new string(buffer, 0, end < 0 ? buffer.Length : end);
     }
+
+    [DllImport("libc", EntryPoint = "realpath", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static extern IntPtr RealPath(byte[] path, [Out] byte[] resolved);
 
     [DllImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", CharSet = CharSet.Unicode, ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
