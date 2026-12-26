@@ -90,7 +90,7 @@ public interface ILocationOperations
     Task<IReadOnlyList<LocationItem>> BrowseAsync(string name, string path = "", CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Makes an empty folder in a storage location, with the folders on the way (<see cref="LocationInfo.CanCreateFolders"/>).
+    /// Makes an empty folder in a storage location, with the folders on the way (<see cref="StorageAbilities.Folders"/>).
     /// </summary>
     /// <exception cref="NaqelException">There's something at the path already (<see cref="NaqelErrorCode.AlreadyExists"/>),
     /// the path isn't valid (<see cref="NaqelErrorCode.InvalidArgument"/>), there's no such location
@@ -99,7 +99,7 @@ public interface ILocationOperations
     Task<LocationItem> CreateFolderAsync(string name, string path, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Moves or renames a file or folder within a storage location (<see cref="LocationInfo.CanMove"/>), making the folders
+    /// Moves or renames a file or folder within a storage location (<see cref="StorageAbilities.Move"/>), making the folders
     /// on the way. Jobs keep in step: a completed one still finds its files, to delete them with it or to seed them.
     /// </summary>
     /// <returns>The file or folder where it is now</returns>
@@ -108,8 +108,9 @@ public interface ILocationOperations
     Task<LocationItem> MoveAsync(string name, MoveItemRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes a file or folder of a storage location by moving it to the location's trash (<see cref="LocationInfo.CanTrash"/>),
-    /// a folder in the location, from which it can be restored until it's deleted for good.
+    /// Deletes a file or folder of a storage location by moving it to the location's trash, a folder in the location, from
+    /// which it can be restored until it's deleted for good; so its storage has to move and to delete
+    /// (<see cref="StorageAbilities.Move"/>, <see cref="StorageAbilities.Delete"/>).
     /// </summary>
     /// <returns>What it is in the trash</returns>
     /// <exception cref="NaqelException">A job that isn't completed uses it, or one still shares it
@@ -212,14 +213,11 @@ public sealed record LocationInfo(string Name, string Kind, Uri Uri)
     /// <summary>Why it isn't available, or <c>null</c>.</summary>
     public string? Problem { get; init; }
 
-    /// <summary>Whether what's in it can be moved and renamed, as its storage can.</summary>
-    public bool CanMove { get; init; }
-
-    /// <summary>Whether what's in it can be deleted, to its trash first.</summary>
-    public bool CanTrash { get; init; }
-
-    /// <summary>Whether an empty folder can be made in it.</summary>
-    public bool CanCreateFolders { get; init; }
+    /// <summary>
+    /// What its storage can do, and so what can be done with what's in it: nothing while it isn't available. What's deleted
+    /// goes to its trash first, so that takes moving as well as deleting.
+    /// </summary>
+    public StorageAbilities Abilities { get; init; } = new();
 }
 
 /// <summary>

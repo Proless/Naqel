@@ -38,6 +38,9 @@ public sealed class FakeWebDavServer : HttpMessageHandler
     /// <summary>Whether hrefs are whole URLs rather than paths, as some servers write them.</summary>
     public bool AbsoluteHrefs { get; set; }
 
+    /// <summary>How many of the next requests that change something find it locked by another, as rclone locks a folder.</summary>
+    public int Locked { get; set; }
+
     /// <summary>Loses the answer to the next <c>MOVE</c>, which it does all the same.</summary>
     public bool LosesRenameAnswer { get; set; }
 
@@ -145,6 +148,11 @@ public sealed class FakeWebDavServer : HttpMessageHandler
                 // Followed by the client to the folder's /, without the credentials
                 var followed = new HttpRequestMessage(request.Method, new Uri(uri.AbsoluteUri + "/"));
                 return new HttpResponseMessage(Credentials != null ? HttpStatusCode.Unauthorized : HttpStatusCode.MovedPermanently) { RequestMessage = followed, Content = new ByteArrayContent([]) };
+            }
+            if (Locked > 0 && request.Method.Method is "MKCOL" or "MOVE" or "COPY" or "DELETE")
+            {
+                Locked--;
+                return Answer(request, (HttpStatusCode)423);
             }
             return request.Method.Method switch
             {
@@ -305,6 +313,12 @@ public sealed class FakeWebDavServer : HttpMessageHandler
             return Answer(request, HttpStatusCode.NotFound);
         }
         var overwrite = !request.Headers.TryGetValues("Overwrite", out var flags) || flags.Single() != "F";
+        // As Apache does with a file that's to go where a folder is, named without its /: it redirects to the folder, which
+        // can't go to itself
+        if (!_items[path].IsFolder && _items.TryGetValue(destination, out var there) && there.IsFolder)
+        {
+            return Answer(request, HttpStatusCode.Forbidden);
+        }
         if (!free && !overwrite)
         {
             return Answer(request, HttpStatusCode.PreconditionFailed);

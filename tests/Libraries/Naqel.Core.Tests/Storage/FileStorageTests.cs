@@ -6,8 +6,8 @@ using Naqel.Storage;
 namespace Naqel.Core.Tests.Storage;
 
 /// <summary>
-/// A local folder as a storage: listing, describing, writing through the generic resolvers, deleting, moving,
-/// copying, and paths that stay inside the folder.
+/// What only a local folder as a storage does, beside what all storages do (<see cref="StorageTests"/>): describing a file as
+/// a file source does, names the system can't take, the disk it's on, and writing through the generic resolvers.
 /// </summary>
 public sealed class FileStorageTests : IDisposable
 {
@@ -38,21 +38,32 @@ public sealed class FileStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task A_folder_lists_its_folders_and_files_in_name_order_without_unfinished_transfers()
+    public async Task Checkpoints_beside_a_file_arent_listed()
     {
-        Create("b.txt");
-        Create("a/one.txt");
-        Create("a/deep/two.txt");
-        Create("c.txt" + StorageFileNames.PartialExtension);
+        Create("c.txt");
         Create("c.txt" + FileCheckpointStore.Extension);
+
+        Assert.Equal(["c.txt"], (await ListAsync(new FileStorage(Root), "", recursive: true)).Select(item => item.Path));
+    }
+
+    [Fact]
+    public async Task A_name_the_system_cant_take_is_written_as_one_it_can_and_found_by_either()
+    {
         var storage = new FileStorage(Root);
 
-        var all = await ListAsync(storage, "", recursive: true);
-        var top = await ListAsync(storage, "", recursive: false);
+        var written = await Transfer.From(new MemorySource([3])).To(storage.OpenWrite("sub/a:b.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
+        var folder = await storage.CreateFolderAsync("new/inner: 1", Token);
+        await using (var file = await storage.OpenAsync("new/c?.bin", write: true, Token))
+        {
+            await file.WriteAsync(0, new byte[] { 7 }, Token);
+        }
 
-        Assert.Equal(["a", "a/deep", "a/deep/two.txt", "a/one.txt", "b.txt"], all.Select(item => item.Path));
-        Assert.Equal([true, true, false, false, false], all.Select(item => item.IsFolder));
-        Assert.Equal(["a", "b.txt"], top.Select(item => item.Path));
+        Assert.Equal("sub/a_b.txt", written.TargetMetadata[StorageMetadata.Path]);
+        Assert.Equal("new/inner_ 1", folder.Path);
+        Assert.True(await storage.DeleteEmptyFolderAsync("new/inner: 1", Token));
+        await using var reading = await storage.OpenAsync("new/c?.bin", write: false, Token);
+        Assert.Equal(1, await reading.ReadAsync(0, new byte[2], Token));
+        Assert.Equal(["new", "new/c_.bin", "sub", "sub/a_b.txt"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
     }
 
     [Fact]
@@ -120,124 +131,6 @@ public sealed class FileStorageTests : IDisposable
         // A name the file system can't take is written under a safe one
         var written = Assert.Single(Directory.GetFiles(Root));
         Assert.DoesNotContain(':', Path.GetFileName(written));
-    }
-
-    [Fact]
-    public async Task A_write_says_the_path_it_wrote_kept_beside_a_file_thats_there_or_one_made_meanwhile()
-    {
-        Create("a.txt", 1);
-        var storage = new FileStorage(Root);
-
-        var beside = await Transfer.From(new MemorySource([2])).To(storage.OpenWrite("a.txt", WriteMode.KeepBoth, null)).RunAsync(cancellationToken: Token);
-        var unsafeName = await Transfer.From(new MemorySource([3])).To(storage.OpenWrite("sub/a:b.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
-        await using var session = await storage.OpenWrite("late.txt", WriteMode.KeepBoth, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 1 }), Token);
-        await session.WritePartAsync(new ByteRange(0, 1), new MemoryStream([4]), Token);
-        Create("late.txt", 5);
-        await session.CompleteAsync(Token);
-
-        Assert.Equal("a (1).txt", beside.TargetMetadata[StorageMetadata.Path]);
-        Assert.Equal("sub/a_b.txt", unsafeName.TargetMetadata[StorageMetadata.Path]);
-        // A file made while the write ran is kept too
-        Assert.Equal("late (1).txt", session.Metadata[StorageMetadata.Path]);
-        Assert.Equal([4], File.ReadAllBytes(Path.Combine(Root, "late (1).txt")));
-        Assert.Equal(5, new FileInfo(Path.Combine(Root, "late.txt")).Length);
-        Assert.Equal(1, new FileInfo(Path.Combine(Root, "a.txt")).Length);
-    }
-
-    [Fact]
-    public async Task Files_and_folders_can_be_deleted_moved_and_copied()
-    {
-        Create("a.txt", 3);
-        Create("folder/b.txt", 4);
-        var storage = new FileStorage(Root);
-
-        var copied = await storage.CopyAsync((await storage.GetAsync("a.txt", Token))!, "copies/a.txt", Token);
-        var moved = await storage.MoveAsync((await storage.GetAsync("folder", Token))!, "renamed", Token);
-        await storage.DeleteAsync((await storage.GetAsync("a.txt", Token))!, Token);
-
-        Assert.Equal("copies/a.txt", copied.Path);
-        Assert.Equal(3, copied.Size);
-        Assert.Equal("renamed", moved.Path);
-        Assert.True(moved.IsFolder);
-        Assert.True(File.Exists(Path.Combine(Root, "renamed", "b.txt")));
-        Assert.False(File.Exists(Path.Combine(Root, "a.txt")));
-        Assert.Equal(["copies", "copies/a.txt", "renamed", "renamed/b.txt"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
-    }
-
-    [Fact]
-    public async Task An_empty_folder_is_made_with_those_on_the_way_but_not_twice()
-    {
-        var storage = new FileStorage(Root);
-
-        var made = await storage.CreateFolderAsync("a/new folder", Token);
-        var again = await Assert.ThrowsAsync<TransferException>(() => storage.CreateFolderAsync("a/new folder", Token));
-
-        Assert.Equal(("a/new folder", true), (made.Path, made.IsFolder));
-        Assert.Equal(TransferErrorKind.AlreadyExists, again.Kind);
-        Assert.True(Directory.Exists(Path.Combine(Root, "a", "new folder")));
-    }
-
-    [Fact]
-    public async Task An_empty_folder_is_deleted_and_one_with_anything_in_it_is_kept()
-    {
-        Create("shows/one/a.txt");
-        // Not in the storage's listing, but there
-        Create("shows/two/b.bin" + StorageFileNames.PartialExtension);
-        var storage = new FileStorage(Root);
-        await storage.CreateFolderAsync("new/inner: 1", Token);
-
-        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one", Token));
-        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one/a.txt", Token));
-        Assert.False(await storage.DeleteEmptyFolderAsync("shows/two", Token));
-        Assert.False(await storage.DeleteEmptyFolderAsync("new", Token));
-        Assert.False(await storage.DeleteEmptyFolderAsync("", Token));
-        Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
-        // Found under the safe name it was made with
-        Assert.True(await storage.DeleteEmptyFolderAsync("new/inner: 1", Token));
-        Assert.Equal(["new", "shows", "shows/one", "shows/one/a.txt", "shows/two"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
-        Assert.True(File.Exists(Path.Combine(Root, "shows", "two", "b.bin" + StorageFileNames.PartialExtension)));
-    }
-
-    [Fact]
-    public async Task Empty_folders_are_deleted_up_to_the_first_with_something_in_it_or_the_one_theyre_in()
-    {
-        Create("music/note.txt");
-        var storage = new FileStorage(Root);
-        await storage.CreateFolderAsync("music/band/album/cd 1", Token);
-        await storage.CreateFolderAsync("films/a/b", Token);
-        await storage.CreateFolderAsync("films2", Token);
-
-        await storage.DeleteEmptyFoldersAsync("music/band/album/cd 1", "", Token);
-        await storage.DeleteEmptyFoldersAsync("films/a/b", "films", Token);
-        // Its name only starts as the other's
-        await storage.DeleteEmptyFoldersAsync("films2", "films", Token);
-
-        Assert.Equal(["films", "films2", "music", "music/note.txt"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
-    }
-
-    [Fact]
-    public async Task Moving_onto_something_fails_and_the_storages_own_folder_cant_be_deleted()
-    {
-        Create("a.txt");
-        Create("b.txt");
-        var storage = new FileStorage(Root);
-
-        var taken = await Assert.ThrowsAsync<TransferException>(async () => await storage.MoveAsync((await storage.GetAsync("a.txt", Token))!, "b.txt", Token));
-        var root = await Assert.ThrowsAsync<TransferException>(async () => await storage.DeleteAsync((await storage.GetAsync("", Token))!, Token));
-
-        Assert.Equal(TransferErrorKind.AlreadyExists, taken.Kind);
-        Assert.Equal(TransferErrorKind.Unsupported, root.Kind);
-        Assert.True(File.Exists(Path.Combine(Root, "a.txt")));
-    }
-
-    [Fact]
-    public async Task Paths_stay_inside_the_folder()
-    {
-        Create("a.txt");
-        var storage = new FileStorage(Root);
-
-        await Assert.ThrowsAsync<ArgumentException>(() => storage.GetAsync("../outside.txt", Token));
-        Assert.Throws<ArgumentException>(() => storage.OpenWrite("sub/../../outside.txt", WriteMode.Overwrite, null));
     }
 
     [Fact]

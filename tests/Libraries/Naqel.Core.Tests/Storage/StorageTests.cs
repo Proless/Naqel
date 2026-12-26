@@ -1,0 +1,427 @@
+using Naqel.Core.Tests.Fakes;
+using Naqel.Files;
+using Naqel.Storage;
+
+namespace Naqel.Core.Tests.Storage;
+
+/// <summary>
+/// What every storage does alike, so whoever uses one needn't know which: listing, describing, reading, writing in each
+/// mode, and whatever its <see cref="StorageAbilities"/> say it can. A new storage only joins <see cref="StorageUnderTest"/>;
+/// what only one does is in its own tests, and what holds when transfers meet or break off in <see cref="WholeFileTests"/>.
+/// </summary>
+public sealed class StorageTests
+{
+    private static readonly byte[] Big = [.. Enumerable.Range(0, 300_000).Select(i => (byte)(i * 7 + i / 251))];
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public static TheoryData<StorageKind> Storages => [StorageKind.Folder, StorageKind.WebDav, StorageKind.Sftp, StorageKind.Smb];
+
+    private static async Task<List<StorageItem>> ListAsync(IStorage storage, string folder = "", bool recursive = true)
+    {
+        var items = new List<StorageItem>();
+        await foreach (var item in storage.ListAsync(folder, recursive, Token))
+        {
+            items.Add(item);
+        }
+        return items;
+    }
+
+    private static async Task<StorageItem> ItemAsync(IStorage storage, string path)
+    {
+        var item = await storage.GetAsync(path, Token);
+        Assert.NotNull(item);
+        return item;
+    }
+
+    private static async Task<byte[]> ReadAsync(IStorage storage, string path, int connections = 1)
+    {
+        var target = new MemoryTarget();
+        await Transfer.From(storage.OpenRead(await ItemAsync(storage, path))).To(target)
+            .WithOptions(new TransferOptions { MaxConnections = connections, MinSplitPartSize = 50_000 }).RunAsync(cancellationToken: Token);
+        return target.Session.Data;
+    }
+
+    // Answers the path the storage says it wrote
+    private static async Task<string> WriteAsync(IStorage storage, string path, byte[] content, WriteMode mode = WriteMode.Overwrite, int connections = 1) =>
+        (await Transfer.From(new MemorySource(content)).To(storage.OpenWrite(path, mode, null))
+            .WithOptions(new TransferOptions { MaxConnections = connections, MinSplitPartSize = 50_000 }).RunAsync(cancellationToken: Token)).TargetMetadata[StorageMetadata.Path];
+
+    private static async Task<TransferErrorKind> KindOfAsync(Func<Task> action) => (await Assert.ThrowsAnyAsync<TransferException>(action)) switch
+    {
+        TransferFailedException failed => failed.Error.Kind,
+        var error => error.Kind
+    };
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public void It_says_what_it_can_do_without_being_asked_anything_of_its_server(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+
+        var expected = new StorageAbilities { Move = true, Delete = true, Folders = true };
+        Assert.Equal(kind switch
+        {
+            StorageKind.Folder => expected with { Resumable = true, ParallelParts = true, RandomAccess = true, LocalFolder = true, Copy = true },
+            StorageKind.WebDav => expected with { Copy = true },
+            _ => expected with { Resumable = true, ParallelParts = true }
+        }, StorageAbilities.Of(under.Storage));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_folder_lists_its_folders_and_files_depth_first_in_name_order_without_unfinished_ones(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        under.Put("b.txt", [1]);
+        under.Put("a/one.txt", [2, 2]);
+        under.Put("a/deep/two.txt", [3]);
+        under.Put("c.mkv.0123abcd" + StorageFileNames.PartialExtension, [4]);
+
+        var all = await ListAsync(under.Storage);
+
+        Assert.Equal(["a", "a/deep", "a/deep/two.txt", "a/one.txt", "b.txt"], all.Select(item => item.Path));
+        Assert.Equal(["a", "deep", "two.txt", "one.txt", "b.txt"], all.Select(item => item.Name));
+        Assert.Equal([true, true, false, false, false], all.Select(item => item.IsFolder));
+        Assert.Equal([1L, 2L, 1L], all.Where(item => !item.IsFolder).Select(item => item.Size!.Value));
+        Assert.Equal(["a", "b.txt"], (await ListAsync(under.Storage, recursive: false)).Select(item => item.Path));
+        Assert.Equal(["a/deep", "a/one.txt"], (await ListAsync(under.Storage, "a", recursive: false)).Select(item => item.Path));
+        Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => ListAsync(under.Storage, "nowhere")));
+        Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => ListAsync(under.Storage, "b.txt")));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_file_is_described_until_it_changes_and_what_isnt_there_isnt(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        under.Put("docs/report.pdf", [1, 2, 3]);
+
+        var file = await ItemAsync(under.Storage, "docs/report.pdf");
+        under.Put("docs/report.pdf", [1, 2, 3, 4]);
+        var changed = await ItemAsync(under.Storage, "docs/report.pdf");
+
+        Assert.Equal(("docs/report.pdf", "report.pdf", false, 3L), (file.Path, file.Name, file.IsFolder, file.Size!.Value));
+        Assert.NotNull(file.Modified);
+        Assert.NotNull(file.Version);
+        Assert.NotEqual(file.Version, changed.Version);
+        Assert.True((await ItemAsync(under.Storage, "docs")).IsFolder);
+        Assert.True((await ItemAsync(under.Storage, "")).IsFolder);
+        Assert.Null(await under.Storage.GetAsync("docs/missing.pdf", Token));
+        Assert.Null(await under.Storage.GetAsync("missing/report.pdf", Token));
+        // As its server or system could be led out of the folder by one
+        await Assert.ThrowsAsync<ArgumentException>(() => under.Storage.GetAsync("../outside.txt", Token));
+        Assert.Throws<ArgumentException>(() => under.Storage.OpenWrite("docs/../../outside.txt", WriteMode.Overwrite, null));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_file_is_written_with_its_folders_and_read_whole_in_parts_and_from_its_middle(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+
+        Assert.Equal("new/deep/big.bin", await WriteAsync(under.Storage, "new/deep/big.bin", Big, connections: 4));
+        Assert.Equal("none.bin", await WriteAsync(under.Storage, "none.bin", []));
+
+        // Nothing unfinished is left either
+        Assert.Equal(["new/deep/big.bin", "none.bin"], under.Files().Keys.OrderBy(path => path, StringComparer.Ordinal));
+        Assert.Equal(Big, under.Files()["new/deep/big.bin"]);
+        Assert.Equal(Big, await ReadAsync(under.Storage, "new/deep/big.bin"));
+        Assert.Equal(Big, await ReadAsync(under.Storage, "new/deep/big.bin", connections: 4));
+        Assert.Empty(await ReadAsync(under.Storage, "none.bin"));
+        using var read = await under.Storage.OpenRead(await ItemAsync(under.Storage, "new/deep/big.bin")).OpenReadAsync(new ReadRequest(new ByteRange(123_456, 1_000)), Token);
+        using var middle = new MemoryStream();
+        await read.Content.CopyToAsync(middle, 81_920, Token);
+        Assert.Equal(Big.Skip(123_456).Take(1_000), middle.ToArray());
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_write_broken_off_goes_on_where_it_stopped_if_it_says_it_can_and_only_as_its_own(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var target = under.Storage.OpenWrite("film.bin", WriteMode.Overwrite, null);
+        var source = new SourceInfo { Length = 4 };
+        string? token;
+        if (!StorageAbilities.Of(under.Storage).Resumable)
+        {
+            await using var once = await target.OpenAsync(new TargetOpenRequest(source), Token);
+            Assert.Null(once.ResumeToken);
+            await once.AbortAsync(Token);
+            Assert.Empty(under.Files());
+            return;
+        }
+        await using (var first = await target.OpenAsync(new TargetOpenRequest(source), Token))
+        {
+            await first.WritePartAsync(new ByteRange(0, 2), new MemoryStream([1, 2]), Token);
+            token = first.ResumeToken;
+        }
+        Assert.Empty(await ListAsync(under.Storage));
+
+        var other = under.Storage.OpenWrite("other.bin", WriteMode.Overwrite, null);
+        Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => other.OpenAsync(new TargetOpenRequest(source, token), Token)));
+        await using (var second = await target.OpenAsync(new TargetOpenRequest(source, token), Token))
+        {
+            await second.WritePartAsync(new ByteRange(2, 2), new MemoryStream([3, 4]), Token);
+            await second.CompleteAsync(Token);
+        }
+        Assert.Equal([1, 2, 3, 4], Assert.Single(under.Files()).Value);
+        // Its unfinished file is the file now, so there's nothing left to go on with
+        Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => target.OpenAsync(new TargetOpenRequest(source, token), Token)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task The_write_modes_replace_keep_both_or_fail_on_a_file_thats_there(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        under.Put("a.txt", [1]);
+
+        var first = await WriteAsync(under.Storage, "a.txt", [2], WriteMode.KeepBoth);
+        var second = await WriteAsync(under.Storage, "a.txt", [3], WriteMode.KeepBoth);
+        var failed = await KindOfAsync(() => WriteAsync(under.Storage, "a.txt", [4], WriteMode.Fail));
+        Assert.Equal([1], under.Files()["a.txt"]);
+        var replaced = await WriteAsync(under.Storage, "a.txt", [5]);
+
+        Assert.Equal(TransferErrorKind.AlreadyExists, failed);
+        Assert.Equal(["a (1).txt", "a (2).txt", "a.txt"], [first, second, replaced]);
+        Assert.Equal([5], under.Files()["a.txt"]);
+        Assert.Equal([2], under.Files()["a (1).txt"]);
+        Assert.Equal([3], under.Files()["a (2).txt"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_file_made_while_a_write_ran_fails_it_or_is_kept_beside_it_as_asked(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var request = new TargetOpenRequest(new SourceInfo { Length = 1 });
+        await using var kept = await under.Storage.OpenWrite("a.txt", WriteMode.KeepBoth, null).OpenAsync(request, Token);
+        await using var failing = await under.Storage.OpenWrite("b.txt", WriteMode.Fail, null).OpenAsync(request, Token);
+        await kept.WritePartAsync(ByteRange.All, new MemoryStream([1]), Token);
+        await failing.WritePartAsync(ByteRange.All, new MemoryStream([2]), Token);
+        under.Put("a.txt", [3]);
+        under.Put("b.txt", [4]);
+
+        await kept.CompleteAsync(Token);
+        var failed = await KindOfAsync(() => failing.CompleteAsync(Token));
+        await failing.AbortAsync(Token);
+
+        Assert.Equal("a (1).txt", kept.Metadata[StorageMetadata.Path]);
+        Assert.Equal(TransferErrorKind.AlreadyExists, failed);
+        Assert.Equal(new Dictionary<string, byte[]> { ["a.txt"] = [3], ["a (1).txt"] = [1], ["b.txt"] = [4] }, under.Files());
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_file_never_replaces_a_folder(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        under.Put("films/a.txt", [1]);
+
+        await Assert.ThrowsAnyAsync<TransferException>(() => WriteAsync(under.Storage, "films", [2]));
+
+        Assert.Equal([1], under.Files()["films/a.txt"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_name_with_anything_a_system_takes_stays_as_it_is(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        foreach (var path in new[] { "Meine Dateien/Über uns #1 (100%) & mehr.txt", "ناقل/ملف.txt", "a+b/[c] 'd';=e.txt", "日本/🎬.txt" })
+        {
+            Assert.Equal(path, await WriteAsync(under.Storage, path, [7]));
+
+            Assert.Equal([7], under.Files()[path]);
+            Assert.Contains(await ListAsync(under.Storage), item => item.Path == path);
+            Assert.Equal([7], await ReadAsync(under.Storage, path));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task What_it_moves_takes_its_folders_with_it_but_never_the_place_of_something_else(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var storage = Assert.IsAssignableFrom<IStorageMove>(under.Storage);
+        under.Put("a.txt", [1]);
+        under.Put("b.txt", [2]);
+        under.Put("folder/deep/c.txt", [3]);
+
+        var file = await storage.MoveAsync(await ItemAsync(under.Storage, "a.txt"), "new/deep/a2.txt", Token);
+        var folder = await storage.MoveAsync(await ItemAsync(under.Storage, "folder"), "new/renamed", Token);
+        var overFile = await KindOfAsync(() => storage.MoveAsync(file, "b.txt", Token));
+        var overFolder = await KindOfAsync(() => storage.MoveAsync(file, "new/renamed", Token));
+
+        Assert.Equal(("new/deep/a2.txt", "a2.txt", false, 1L), (file.Path, file.Name, file.IsFolder, file.Size!.Value));
+        Assert.Equal(("new/renamed", true), (folder.Path, folder.IsFolder));
+        Assert.Equal((TransferErrorKind.AlreadyExists, TransferErrorKind.AlreadyExists), (overFile, overFolder));
+        Assert.Equal(new Dictionary<string, byte[]> { ["b.txt"] = [2], ["new/deep/a2.txt"] = [1], ["new/renamed/deep/c.txt"] = [3] }, under.Files());
+        Assert.Null(await under.Storage.GetAsync("folder", Token));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task What_it_copies_is_there_twice_but_never_in_the_place_of_something_else(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        if (under.Storage is not IStorageCopy storage)
+        {
+            return;
+        }
+        under.Put("a.bin", Big);
+        under.Put("b.txt", [2]);
+
+        var copy = await storage.CopyAsync(await ItemAsync(under.Storage, "a.bin"), "copies/a.bin", Token);
+        var over = await KindOfAsync(() => storage.CopyAsync(copy, "b.txt", Token));
+
+        Assert.Equal(("copies/a.bin", (long)Big.Length), (copy.Path, copy.Size!.Value));
+        Assert.Equal(TransferErrorKind.AlreadyExists, over);
+        Assert.Equal(new Dictionary<string, byte[]> { ["a.bin"] = Big, ["b.txt"] = [2], ["copies/a.bin"] = Big }, under.Files());
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task What_it_deletes_is_gone_with_whats_in_it_but_never_its_own_folder(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var storage = Assert.IsAssignableFrom<IStorageDelete>(under.Storage);
+        under.Put("a.txt", [1]);
+        under.Put("folder/b.txt", [2]);
+        under.Put("folder/deep/c.txt", [3]);
+        under.Put("kept.txt", [4]);
+        var file = await ItemAsync(under.Storage, "a.txt");
+
+        await storage.DeleteAsync(file, Token);
+        await storage.DeleteAsync(file, Token);
+        await storage.DeleteAsync(await ItemAsync(under.Storage, "folder"), Token);
+        var root = await KindOfAsync(async () => await storage.DeleteAsync(await ItemAsync(under.Storage, ""), Token));
+
+        Assert.Equal(TransferErrorKind.Unsupported, root);
+        Assert.Equal(["kept.txt"], (await ListAsync(under.Storage)).Select(item => item.Path));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task An_empty_folder_is_made_once_and_deleted_only_while_nothing_is_in_it(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var storage = Assert.IsAssignableFrom<IStorageFolders>(under.Storage);
+        under.Put("shows/one/a.txt", [1]);
+        // Not in the storage's listing, but there
+        under.Put("shows/two/b.bin.0123abcd" + StorageFileNames.PartialExtension, [2]);
+
+        var made = await storage.CreateFolderAsync("a/new folder", Token);
+        var again = await KindOfAsync(() => storage.CreateFolderAsync("a/new folder", Token));
+        var overFile = await KindOfAsync(() => storage.CreateFolderAsync("shows/one/a.txt", Token));
+
+        Assert.Equal(("a/new folder", "new folder", true), (made.Path, made.Name, made.IsFolder));
+        Assert.Equal((TransferErrorKind.AlreadyExists, TransferErrorKind.AlreadyExists), (again, overFile));
+        foreach (var kept in new[] { "a", "shows", "shows/one", "shows/one/a.txt", "shows/two", "" })
+        {
+            Assert.False(await storage.DeleteEmptyFolderAsync(kept, Token), kept);
+        }
+        Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
+        Assert.True(await storage.DeleteEmptyFolderAsync("a/new folder", Token));
+        Assert.Equal(["a", "shows", "shows/one", "shows/one/a.txt", "shows/two"], (await ListAsync(under.Storage)).Select(item => item.Path));
+        Assert.Equal(2, under.Files().Count);
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task Empty_folders_are_deleted_up_to_the_first_with_something_in_it_or_the_one_theyre_in(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        var storage = Assert.IsAssignableFrom<IStorageFolders>(under.Storage);
+        under.Put("music/note.txt", [1]);
+        await storage.CreateFolderAsync("music/band/album/cd 1", Token);
+        await storage.CreateFolderAsync("films/a/b", Token);
+        await storage.CreateFolderAsync("films2", Token);
+
+        await storage.DeleteEmptyFoldersAsync("music/band/album/cd 1", "", Token);
+        await storage.DeleteEmptyFoldersAsync("films/a/b", "films", Token);
+        // Its name only starts as the other's
+        await storage.DeleteEmptyFoldersAsync("films2", "films", Token);
+
+        Assert.Equal(["films", "films2", "music", "music/note.txt"], (await ListAsync(under.Storage)).Select(item => item.Path));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task It_says_where_it_is_and_no_more_room_than_there_is(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+
+        var details = await Assert.IsAssignableFrom<IStorageDetails>(under.Storage).GetDetailsAsync(Token);
+
+        Assert.False(string.IsNullOrEmpty(details.Path));
+        Assert.False(string.IsNullOrEmpty(details.Backend));
+        Assert.False(string.IsNullOrEmpty(details.BackendType));
+        if (details is { Available: { } available, Total: { } total })
+        {
+            Assert.InRange(available, 0, total);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_file_opened_anywhere_in_it_is_written_and_read_in_any_order_and_at_once(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        if (under.Storage is not IStorageRandomAccess storage)
+        {
+            return;
+        }
+        // In pieces of uneven lengths, the last first
+        var pieces = new List<(int Start, int Length)>();
+        for (var start = 0; start < Big.Length; start += pieces[pieces.Count - 1].Length)
+        {
+            pieces.Add((start, Math.Min(7_001 + pieces.Count * 13, Big.Length - start)));
+        }
+        var partial = StorageFileNames.CreatePartial("film.bin");
+        await using (var file = await storage.OpenAsync("new/" + partial, write: true, Token))
+        {
+            await Task.WhenAll(pieces.AsEnumerable().Reverse().Select(piece => file.WriteAsync(piece.Start, new ReadOnlyMemory<byte>(Big, piece.Start, piece.Length), Token)));
+            await file.FlushAsync(Token);
+        }
+        Assert.Equal(Big, under.Files()["new/" + partial]);
+
+        // Opened again, it has what it had, and what's written over some of it leaves the rest
+        await using (var file = await storage.OpenAsync("new/" + partial, write: true, Token))
+        {
+            await file.WriteAsync(10, new byte[] { 1, 2, 3 }, Token);
+            var around = new byte[5];
+            Assert.Equal(5, await file.ReadAsync(9, around, Token));
+            Assert.Equal([Big[9], 1, 2, 3, Big[13]], around);
+        }
+        await using var reading = await storage.OpenAsync("new/" + partial, write: false, Token);
+        await Task.WhenAll(pieces.Skip(1).Select(async piece =>
+        {
+            var read = new byte[piece.Length];
+            Assert.Equal(piece.Length, await reading.ReadAsync(piece.Start, read, Token));
+            Assert.Equal(Big.Skip(piece.Start).Take(piece.Length), read);
+        }));
+        // Less than asked for only where it ends
+        var end = new byte[10];
+        Assert.Equal(4, await reading.ReadAsync(Big.Length - 4, end, Token));
+        Assert.Equal(0, await reading.ReadAsync(Big.Length, end, Token));
+        Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => storage.OpenAsync("nowhere/film.bin", write: false, Token)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_local_one_says_the_path_other_programs_find_its_files_by(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        if (under.Storage is not ILocalStorage storage)
+        {
+            return;
+        }
+        under.Put("films/a.txt", [1]);
+
+        Assert.Equal([1], File.ReadAllBytes(storage.LocalPathOf("films/a.txt")));
+        Assert.True(Directory.Exists(storage.LocalPathOf("")));
+        Assert.Throws<ArgumentException>(() => storage.LocalPathOf("../outside.txt"));
+    }
+}

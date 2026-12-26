@@ -163,7 +163,7 @@ public sealed class WholeFileTests
     {
         using var under = new StorageUnderTest(kind);
         var content = Content(1, 50_000);
-        under.LoseRenameAnswer();
+        Assert.SkipUnless(under.LoseRenameAnswer(), "A real server answers");
 
         var result = await Transfer.From(new MemorySource(content)).To(under.Storage.OpenWrite("film.bin", mode, null)).WithOptions(Options).RunAsync(cancellationToken: Token);
 

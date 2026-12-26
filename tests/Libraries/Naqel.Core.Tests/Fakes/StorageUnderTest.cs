@@ -20,42 +20,64 @@ public enum StorageKind
 
 /// <summary>
 /// One of the storages files are written to, with what's behind it, for what all of them guarantee: a real folder, or one
-/// on a server in memory.
+/// on a server in memory; or on a real server, for a kind that <c>NAQEL_STORAGE_SERVERS</c> names one of, as
+/// <c>build/test-storage-servers.sh</c> does.
 /// </summary>
 public sealed class StorageUnderTest : IDisposable
 {
+    // Each with its address and where the folder it serves is here, so the tests see what it has without asking it
+    private static readonly IReadOnlyList<(Uri Address, string Folder)> Servers = [.. (Environment.GetEnvironmentVariable("NAQEL_STORAGE_SERVERS") ?? "")
+        .Split([';'], StringSplitOptions.RemoveEmptyEntries).Select(server => server.Split('|')).Select(server => (new Uri(server[0]), server[1]))];
+
     private readonly Func<IEnumerable<string>> _paths;
     private readonly Func<string, byte[]?> _content;
     private readonly Action<string, byte[]> _put;
-    private readonly Action _breakConnections;
-    private readonly Action _loseRenameAnswer;
+    private readonly Action _breakConnections = () => { };
+    private readonly Action? _loseRenameAnswer;
     private readonly List<IDisposable> _owned = [];
 
     public StorageUnderTest(StorageKind kind)
     {
+        var server = Servers.FirstOrDefault(server => server.Address.Scheme == (kind switch { StorageKind.WebDav => "http", StorageKind.Sftp => "sftp", StorageKind.Smb => "smb", _ => "" }));
+        if (kind == StorageKind.Folder || server.Address != null)
+        {
+            var folder = Own(new TempDirectory(server.Folder));
+            if (server.Address == null)
+            {
+                Storage = new FileStorage(folder.Path);
+            }
+            else
+            {
+                Shared(folder.Path);
+                Storage = Real(server.Address, Path.GetFileName(folder.Path));
+            }
+            _paths = () => Directory.GetFiles(folder.Path, "*", SearchOption.AllDirectories).Select(file => file.Substring(folder.Path.Length + 1).Replace(Path.DirectorySeparatorChar, '/'));
+            _content = path => File.Exists(folder.File(path)) ? File.ReadAllBytes(folder.File(path)) : null;
+            _put = (path, content) =>
+            {
+                for (var (within, slash) = ("", path.IndexOf('/')); slash >= 0; slash = path.IndexOf('/', slash + 1))
+                {
+                    within = folder.File(path.Substring(0, slash));
+                    if (!Directory.Exists(within))
+                    {
+                        Directory.CreateDirectory(within);
+                        Shared(within);
+                    }
+                }
+                // Also one that's open, as Windows asks for
+                using var file = new FileStream(folder.File(path), FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                file.Write(content, 0, content.Length);
+            };
+            return;
+        }
         switch (kind)
         {
-            case StorageKind.Folder:
-                var temp = Own(new TempDirectory());
-                Storage = new FileStorage(temp.Path);
-                _paths = () => Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories).Select(file => file.Substring(temp.Path.Length + 1).Replace(Path.DirectorySeparatorChar, '/'));
-                _content = path => File.Exists(temp.File(path)) ? File.ReadAllBytes(temp.File(path)) : null;
-                _put = (path, content) =>
-                {
-                    // Also one that's open, as Windows asks for
-                    using var file = new FileStream(temp.File(path), FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                    file.Write(content, 0, content.Length);
-                };
-                _breakConnections = () => { };
-                _loseRenameAnswer = () => { };
-                break;
             case StorageKind.WebDav:
                 var dav = Own(new FakeWebDavServer());
                 Storage = new WebDavStorage(FakeWebDavServer.Root, new HttpTransport(Own(dav.CreateClient())));
                 _paths = dav.Paths;
                 _content = dav.ContentOf;
                 _put = dav.AddFile;
-                _breakConnections = () => { };
                 _loseRenameAnswer = () => dav.LosesRenameAnswer = true;
                 break;
             case StorageKind.Sftp:
@@ -85,16 +107,50 @@ public sealed class StorageUnderTest : IDisposable
     public Dictionary<string, byte[]> Files() =>
         _paths().Select(path => (Path: path, Content: _content(path))).Where(file => file.Content != null).ToDictionary(file => file.Path, file => file.Content!);
 
-    /// <summary>Writes a file as someone else does, whatever is there.</summary>
+    /// <summary>Writes a file as someone else does, whatever is there, with its folders.</summary>
     public void Put(string path, byte[] content) => _put(path, content);
 
-    /// <summary>Breaks every open connection; nothing where there are none.</summary>
+    /// <summary>Breaks every open connection; nothing where there are none, or on a real server.</summary>
     public void BreakConnections() => _breakConnections();
 
-    /// <summary>Has the next rename done without an answer; nothing where a rename has its answer at once.</summary>
-    public void LoseRenameAnswer() => _loseRenameAnswer();
+    /// <summary>
+    /// Has the next rename done without an answer, which nothing can where a rename has its answer at once or on a real server.
+    /// </summary>
+    /// <returns>Whether it will be</returns>
+    public bool LoseRenameAnswer()
+    {
+        _loseRenameAnswer?.Invoke();
+        return _loseRenameAnswer != null;
+    }
 
     public void Dispose() => _owned.AsEnumerable().Reverse().ToList().ForEach(each => each.Dispose());
+
+    // The folder in the one the server serves, which is as well its address' path
+    private IStorage Real(Uri address, string folder)
+    {
+        var path = address.AbsolutePath.Trim('/');
+        var user = address.UserInfo.Split(':');
+        switch (address.Scheme)
+        {
+            case "sftp":
+                return Own(new SftpStorage(new SftpOptions(address.Host, user[0]) { Folder = $"{address.AbsolutePath}/{folder}", Password = user[1] }));
+            case "smb":
+                return Own(new SmbStorage(new SmbOptions(address.Host, path, user[0], user[1]) { Folder = folder }));
+            default:
+                return new WebDavStorage(new Uri(address, folder + "/"), new HttpTransport(Own(new HttpClient { Timeout = Timeout.InfiniteTimeSpan })));
+        }
+    }
+
+    // A server's own user has to write into it too
+    private static void Shared(string folder)
+    {
+#if NET
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(folder, (UnixFileMode)0b111_111_111);
+        }
+#endif
+    }
 
     private T Own<T>(T owned) where T : IDisposable
     {

@@ -288,12 +288,6 @@ Naqel.Contracts.MoveItemRequest.MoveItemRequest(string! Path, string! To) -> voi
 Naqel.Contracts.TrashedItem.TrashedItem(string! Id, string! Name, string! Path, bool IsFolder, System.DateTimeOffset Deleted) -> void
 Naqel.Contracts.TrashedItem.Size.get -> long?
 Naqel.Contracts.TrashedItem.Size.init -> void
-Naqel.Contracts.LocationInfo.CanMove.get -> bool
-Naqel.Contracts.LocationInfo.CanMove.init -> void
-Naqel.Contracts.LocationInfo.CanTrash.get -> bool
-Naqel.Contracts.LocationInfo.CanTrash.init -> void
-Naqel.Contracts.LocationInfo.CanCreateFolders.get -> bool
-Naqel.Contracts.LocationInfo.CanCreateFolders.init -> void
 Naqel.Contracts.AddJobResult
 override Naqel.Contracts.AddJobResult.ToString() -> string!
 static Naqel.Contracts.AddJobResult.operator !=(Naqel.Contracts.AddJobResult? left, Naqel.Contracts.AddJobResult? right) -> bool
@@ -543,3 +537,5 @@ Naqel.Contracts.LocationDetails.Missing.get -> string?
 Naqel.Contracts.LocationDetails.Silent.init -> void
 Naqel.Contracts.LocationDetails.Missing.init -> void
 Naqel.Contracts.LocationDetails.Silent.get -> bool
+Naqel.Contracts.LocationInfo.Abilities.get -> Naqel.Storage.StorageAbilities!
+Naqel.Contracts.LocationInfo.Abilities.init -> void

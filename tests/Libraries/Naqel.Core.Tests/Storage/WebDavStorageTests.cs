@@ -6,9 +6,9 @@ using Naqel.WebDav;
 namespace Naqel.Core.Tests.Storage;
 
 /// <summary>
-/// A folder on a WebDAV server as a storage: listing and describing with PROPFIND, reading and writing through the
-/// generic resolvers, the write modes, deleting, moving and copying on the server, signing in, and the redirects and
-/// answers servers give.
+/// What only a folder on a WebDAV server as a storage does, beside what all storages do (<see cref="StorageTests"/>): what
+/// PROPFIND says, the requests it writes, copies and deletes with, signing in, and the redirects, locks and answers servers
+/// give.
 /// </summary>
 public sealed class WebDavStorageTests : IDisposable
 {
@@ -48,27 +48,6 @@ public sealed class WebDavStorageTests : IDisposable
         var target = new MemoryTarget();
         await Transfer.From(storage.OpenRead(file)).To(target).RunAsync(cancellationToken: Token);
         return target.Session.Data;
-    }
-
-    [Fact]
-    public async Task A_folder_lists_its_folders_and_files_depth_first_in_name_order_without_partial_files()
-    {
-        _server.AddFile("b.txt", [1]);
-        _server.AddFile("a/one.txt", [2]);
-        _server.AddFile("a/deep/two.txt", [3]);
-        _server.AddFile("c.mkv.0123abcd.naqel-part", [4]);
-        var storage = Storage();
-
-        var all = await ListAsync(storage, "", recursive: true);
-        var top = await ListAsync(storage, "", recursive: false);
-        var inside = await ListAsync(storage, "a", recursive: false);
-
-        Assert.Equal(["a", "a/deep", "a/deep/two.txt", "a/one.txt", "b.txt"], all.Select(item => item.Path));
-        Assert.Equal([true, true, false, false, false], all.Select(item => item.IsFolder));
-        Assert.Equal(["a", "b.txt"], top.Select(item => item.Path));
-        Assert.Equal(["a/deep", "a/one.txt"], inside.Select(item => item.Path));
-        var missing = await Assert.ThrowsAsync<TransferException>(() => ListAsync(storage, "b.txt", recursive: false));
-        Assert.Equal(TransferErrorKind.NotFound, missing.Kind);
     }
 
     [Fact]
@@ -123,25 +102,6 @@ public sealed class WebDavStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task Writing_over_a_file_replaces_it_fails_or_keeps_both_as_asked()
-    {
-        _server.AddFile("a.txt", [1]);
-        _server.AddFile("a (1).txt", [2]);
-        var storage = Storage();
-
-        var replaced = await Transfer.From(new MemorySource([3])).To(storage.OpenWrite("a.txt", WriteMode.Overwrite, null)).RunAsync(cancellationToken: Token);
-        var kept = await Transfer.From(new MemorySource([4])).To(storage.OpenWrite("a.txt", WriteMode.KeepBoth, null)).RunAsync(cancellationToken: Token);
-        var refused = await Assert.ThrowsAnyAsync<TransferException>(() => Transfer.From(new MemorySource([5])).To(storage.OpenWrite("a.txt", WriteMode.Fail, null)).RunAsync(cancellationToken: Token));
-
-        Assert.Equal([3], _server.ContentOf("a.txt"));
-        Assert.Equal([2], _server.ContentOf("a (1).txt"));
-        Assert.Equal([4], _server.ContentOf("a (2).txt"));
-        Assert.Equal(TransferErrorKind.AlreadyExists, refused.Kind);
-        Assert.Equal("a.txt", replaced.TargetMetadata[StorageMetadata.Path]);
-        Assert.Equal("a (2).txt", kept.TargetMetadata[StorageMetadata.Path]);
-    }
-
-    [Fact]
     public async Task A_file_is_uploaded_under_a_name_of_its_own_and_moved_to_its_name_once_its_whole()
     {
         _server.AddFile("a.txt", [1]);
@@ -175,74 +135,49 @@ public sealed class WebDavStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task Files_and_folders_are_deleted_moved_and_copied_on_the_server()
+    public async Task A_file_is_copied_on_the_server_not_through_naqel()
     {
         _server.AddFile("a.txt", [1, 2, 3]);
-        _server.AddFile("folder/b.txt", [4]);
         var storage = Storage();
 
-        var copied = await storage.CopyAsync((await storage.GetAsync("a.txt", Token))!, "copies/a.txt", Token);
-        var moved = await storage.MoveAsync((await storage.GetAsync("folder", Token))!, "renamed", Token);
-        await storage.DeleteAsync((await storage.GetAsync("a.txt", Token))!, Token);
-        await storage.DeleteAsync(new StorageItem("gone.txt", "gone.txt", IsFolder: false), Token);
+        await storage.CopyAsync((await storage.GetAsync("a.txt", Token))!, "copies/a.txt", Token);
 
-        Assert.Equal(("copies/a.txt", 3L), (copied.Path, copied.Size!.Value));
-        Assert.Equal(("renamed", true), (moved.Path, moved.IsFolder));
-        Assert.Equal(["copies", "copies/a.txt", "renamed", "renamed/b.txt"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
-        // On the server, not through Naqel
         Assert.Contains("COPY /remote.php/dav/files/me/a.txt", _server.Requests);
         Assert.DoesNotContain(_server.Requests, request => request.StartsWith("GET", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task An_empty_folder_is_made_with_those_on_the_way_but_not_twice()
-    {
-        var storage = Storage();
-
-        var made = await storage.CreateFolderAsync("a/new folder", Token);
-        var again = await Assert.ThrowsAsync<TransferException>(() => storage.CreateFolderAsync("a/new folder", Token));
-
-        Assert.Equal(("a/new folder", true), (made.Path, made.IsFolder));
-        Assert.Equal(TransferErrorKind.AlreadyExists, again.Kind);
-        Assert.Equal(["a", "a/new folder"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
-    }
-
-    [Fact]
-    public async Task An_empty_folder_is_deleted_and_one_with_anything_in_it_is_kept()
+    public async Task A_folder_is_only_deleted_as_empty_when_the_server_answers_with_nothing_in_it()
     {
         _server.AddFile("shows/one/a.txt", [1]);
         var storage = Storage();
         await storage.CreateFolderAsync("new", Token);
+        await storage.CreateFolderAsync("odd", Token);
 
         Assert.False(await storage.DeleteEmptyFolderAsync("shows", Token));
-        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one", Token));
-        Assert.False(await storage.DeleteEmptyFolderAsync("shows/one/a.txt", Token));
-        Assert.False(await storage.DeleteEmptyFolderAsync("", Token));
-        Assert.True(await storage.DeleteEmptyFolderAsync("not/there", Token));
         Assert.True(await storage.DeleteEmptyFolderAsync("new", Token));
-        Assert.Equal(["shows", "shows/one", "shows/one/a.txt"], (await ListAsync(storage, "", recursive: true)).Select(item => item.Path));
         // Something's in it, even if Naqel can't say what
-        await storage.CreateFolderAsync("odd", Token);
         _server.StrayHref = "/elsewhere/file.txt";
         Assert.False(await storage.DeleteEmptyFolderAsync("odd", Token));
+
         // WebDAV deletes a folder with all that's in it, so it's never asked to unless there's nothing
         Assert.Equal(["DELETE /remote.php/dav/files/me/new/"], _server.Requests.Where(request => request.StartsWith("DELETE", StringComparison.Ordinal)));
     }
 
     [Fact]
-    public async Task Moving_onto_something_fails_and_the_storages_own_folder_cant_be_deleted()
+    public async Task What_another_request_has_locked_is_asked_for_again_until_it_takes_too_long()
     {
         _server.AddFile("a.txt", [1]);
-        _server.AddFile("b.txt", [2]);
         var storage = Storage();
 
-        var taken = await Assert.ThrowsAsync<TransferException>(async () => await storage.MoveAsync((await storage.GetAsync("a.txt", Token))!, "b.txt", Token));
-        var root = await Assert.ThrowsAsync<TransferException>(async () => await storage.DeleteAsync((await storage.GetAsync("", Token))!, Token));
+        _server.Locked = 3;
+        var moved = await storage.MoveAsync((await storage.GetAsync("a.txt", Token))!, "new/b.txt", Token);
+        _server.Locked = int.MaxValue;
+        var refused = await Assert.ThrowsAnyAsync<TransferException>(() => storage.DeleteAsync(moved, Token));
 
-        Assert.Equal(TransferErrorKind.AlreadyExists, taken.Kind);
-        Assert.Equal(TransferErrorKind.Unsupported, root.Kind);
-        Assert.Equal([1], _server.ContentOf("a.txt"));
-        Assert.Equal([2], _server.ContentOf("b.txt"));
+        Assert.Equal("new/b.txt", moved.Path);
+        Assert.Equal(["new", "new/b.txt"], _server.Paths());
+        Assert.Equal((TransferErrorKind.AccessDenied, true), (refused.Kind, refused.IsTransient));
     }
 
     [Fact]

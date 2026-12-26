@@ -8,7 +8,7 @@ Every change comes with tests, and each new test is proven able to fail: plant t
 
 | Where | What | Runs on |
 |---|---|---|
-| `tests/Libraries/Naqel.Core.Tests` | The libraries: examples and property-based tests (CsCheck) of the engine, files, streams, HTTP, storages, WebDAV, SFTP and SMB (against fake servers) | .NET 10 (the net8.0 build), and .NET Framework 4.8 on Windows (the netstandard2.0 build) |
+| `tests/Libraries/Naqel.Core.Tests` | The libraries: examples and property-based tests (CsCheck) of the engine, files, streams, HTTP, and storages, all by one set of tests (`StorageTests`, `WholeFileTests`) and WebDAV, SFTP and SMB by some of their own (against fake servers) | .NET 10 (the net8.0 build), and .NET Framework 4.8 on Windows (the netstandard2.0 build) |
 | `tests/Libraries/Naqel.Soak` | Long runs against real servers, checking every result | .NET 10 and .NET Framework 4.8 |
 | `tests/App/Naqel.Manager.Tests` | The manager with fake engines, Naqel's engine with real files, the plugin host and catalog | .NET 10 |
 | `tests/App/Naqel.Application.Tests` | The app through its contracts on a real database (`NaqelContractTests`), the database's stores, the contracts' JSON | .NET 10 |
@@ -36,6 +36,12 @@ dotnet run --project tests/Libraries/Naqel.Soak -c Release -f net10.0 -- --minut
 ```
 
 Tests run on Microsoft.Testing.Platform; xunit v3 filters such as `--filter-class "*AccessTests"` pick some. A property-based failure prints the seed to replay it. Without the SDK, put `build/dotnet.sh` in front of each command ([development](development.md#without-the-net-sdk)).
+
+What every storage guarantees also runs against real servers, OpenSSH, Samba, Apache and rclone in containers, which needs only Docker:
+
+```bash
+build/test-storage-servers.sh
+```
 
 The web UI:
 
@@ -76,4 +82,5 @@ That plain SDK image lacks Skia's native libraries, so the headless window tests
 `.github/workflows/ci.yml`, on every push and pull request:
 
 - **build** (Linux and Windows): builds, checks the docs' links (Linux), checks that the OpenAPI description and the web UI's generated types are current (Linux), checks, tests and builds the web UI (Linux), runs every .NET test, the netstandard2.1 build's tests (Linux), and packs.
+- **storages**: runs what every storage guarantees against real servers (`build/test-storage-servers.sh`).
 - **docker**: builds the image, runs the smoke test and the browser tests, and keeps their results.

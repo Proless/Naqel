@@ -28,6 +28,8 @@ namespace Naqel.WebDav;
 /// <c>/</c> is asked again that way, as a redirect drops the credentials.</item>
 /// <item>A file is uploaded under a name of its own (<see cref="StorageFileNames"/>), which isn't listed, and takes the one
 /// asked for with a <c>MOVE</c> once it's whole.</item>
+/// <item>What another request has locked for a moment, as some servers do with a folder two make at once, is asked for
+/// again.</item>
 /// </list>
 /// </remarks>
 public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageDetails
@@ -37,6 +39,10 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     private static readonly HttpMethod MakeCollection = new("MKCOL");
     private static readonly HttpMethod Move = new("MOVE");
     private static readonly HttpMethod Copy = new("COPY");
+
+    // 423, which .NET Framework has no name for, and how often it's asked again then: for about a second and a half
+    private const HttpStatusCode Locked = (HttpStatusCode)423;
+    private const int MostTriesLocked = 11;
 
     // Only what an item needs, so servers don't compute properties no one reads, such as quotas
     private const string Properties =
@@ -208,8 +214,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         {
             throw new TransferException("The storage's own folder can't be deleted", TransferErrorKind.Unsupported, side: TransferSide.Target);
         }
-        using var request = new HttpRequestMessage(HttpMethod.Delete, UriOf(item.Path, item.IsFolder));
-        using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+        using var response = await ChangeAsync(() => new HttpRequestMessage(HttpMethod.Delete, UriOf(item.Path, item.IsFolder)), cancellationToken).ConfigureAwait(false);
         // One that's gone already is deleted too
         if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
         {
@@ -276,7 +281,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         await MakeFoldersAsync(Parent(to), cancellationToken).ConfigureAwait(false);
         // Never over what's there, as a folder storage doesn't either
         using var held = await PathLock.AcquireAsync(Root.AbsoluteUri, to, cancellationToken).ConfigureAwait(false);
-        if (!await SendToAsync(method, UriOf(item.Path, item.IsFolder), UriOf(to, item.IsFolder), replace: false, cancellationToken).ConfigureAwait(false))
+        if (!await SendToAsync(method, item, to, replace: false, cancellationToken).ConfigureAwait(false))
         {
             throw AlreadyExists(to);
         }
@@ -285,17 +290,43 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     }
 
     // Moves or copies on the server; false when something is there that isn't to be replaced
-    private async Task<bool> SendToAsync(HttpMethod method, Uri from, Uri to, bool replace, CancellationToken cancellationToken)
+    private async Task<bool> SendToAsync(HttpMethod method, StorageItem item, string to, bool replace, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, from);
-        request.Headers.Add("Destination", to.AbsoluteUri);
-        request.Headers.Add("Overwrite", replace ? "T" : "F");
-        using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.PreconditionFailed && !replace)
+        using var response = await ChangeAsync(() =>
+        {
+            var request = new HttpRequestMessage(method, UriOf(item.Path, item.IsFolder));
+            request.Headers.Add("Destination", UriOf(to, item.IsFolder).AbsoluteUri);
+            request.Headers.Add("Overwrite", replace ? "T" : "F");
+            return request;
+        }, cancellationToken).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return true;
+        }
+        // A folder that's where a file is to go is refused in other ways too, such as by Apache, which redirects to it
+        if (!replace && (response.StatusCode == HttpStatusCode.PreconditionFailed ||
+            !item.IsFolder && await GetAsync(to, cancellationToken).ConfigureAwait(false) is { IsFolder: true }))
         {
             return false;
         }
-        return response.IsSuccessStatusCode ? true : throw Failure(response, TransferSide.Target);
+        throw Failure(response, TransferSide.Target);
+    }
+
+    // Sends a request that changes something. What another has locked while it changes the same, such as rclone a folder two
+    // make at once, is free again a moment later
+    private async Task<HttpResponseMessage> ChangeAsync(Func<HttpRequestMessage> make, CancellationToken cancellationToken)
+    {
+        for (var tries = 1; ; tries++)
+        {
+            using var request = make();
+            var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode != Locked || tries == MostTriesLocked)
+            {
+                return response;
+            }
+            response.Dispose();
+            await Task.Delay(TimeSpan.FromMilliseconds(25 * tries), cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static TransferException AlreadyExists(string path) =>
@@ -312,8 +343,8 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         foreach (var segment in RelativePath.Split(folder))
         {
             path = RelativePath.Combine(path, segment);
-            using var request = new HttpRequestMessage(MakeCollection, UriOf(path, folder: true));
-            using var response = await Transport.SendAsync(request, TransferSide.Target, cancellationToken).ConfigureAwait(false);
+            var folderUri = UriOf(path, folder: true);
+            using var response = await ChangeAsync(() => new HttpRequestMessage(MakeCollection, folderUri), cancellationToken).ConfigureAwait(false);
             // One that another makes in the same moment is refused in other ways, such as 403 by Apache
             if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.MethodNotAllowed &&
                 await GetAsync(path, cancellationToken).ConfigureAwait(false) is not { IsFolder: true })
@@ -332,11 +363,14 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     // Checked as a relative path; a name the server can't keep is its to refuse
     private static string SafePath(string path) => string.Join("/", RelativePath.Split(path));
 
-    // An unsuccessful answer as an error; one that refuses the credentials says so, as that's what it is for a storage
-    private static HttpTransferException Failure(HttpResponseMessage response, TransferSide side) =>
-        response.StatusCode == HttpStatusCode.Unauthorized
-            ? HttpTransferException.FromResponse(response, "The server refused the user name or password", TransferErrorKind.Unauthorized, isTransient: false, side)
-            : HttpTransferException.FromResponse(response, side);
+    // An unsuccessful answer as an error; one that refuses the credentials says so, as that's what it is for a storage, and
+    // one that says it's locked goes away, such as once whoever has a document open closes it
+    private static HttpTransferException Failure(HttpResponseMessage response, TransferSide side) => response.StatusCode switch
+    {
+        HttpStatusCode.Unauthorized => HttpTransferException.FromResponse(response, "The server refused the user name or password", TransferErrorKind.Unauthorized, isTransient: false, side),
+        Locked => HttpTransferException.FromResponse(response, "The server has it locked", TransferErrorKind.AccessDenied, isTransient: true, side),
+        _ => HttpTransferException.FromResponse(response, side)
+    };
 
     private static bool EndsWithSlash(string text) => text.Length > 0 && text[text.Length - 1] == '/';
 
@@ -493,7 +527,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
                 {
                     throw AlreadyExists(path);
                 }
-                return await storage.SendToAsync(Move, storage.UriOf(file.PartialPath), storage.UriOf(path), replace, cancellationToken).ConfigureAwait(false);
+                return await storage.SendToAsync(Move, new StorageItem(file.PartialPath, file.PartialPath, IsFolder: false), path, replace, cancellationToken).ConfigureAwait(false);
             }, async path => await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) != null, cancellationToken).ConfigureAwait(false);
         }
 

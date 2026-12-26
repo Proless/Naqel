@@ -473,9 +473,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             Secrets = [.. entry.Stored.Secrets.Where(secret => secret.Value.Length > 0).Select(secret => secret.Key)],
             Available = entry.Problem == null,
             Problem = entry.Problem,
-            CanMove = storage is IStorageMove,
-            CanTrash = storage is IStorageMove and IStorageDelete,
-            CanCreateFolders = storage is IStorageFolders
+            Abilities = storage == null ? new StorageAbilities() : StorageAbilities.Of(storage)
         };
     }
 }

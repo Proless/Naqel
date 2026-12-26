@@ -3272,17 +3272,9 @@
             ],
             "description": "Why it isn't available, or `null`."
           },
-          "canMove": {
-            "type": "boolean",
-            "description": "Whether what's in it can be moved and renamed, as its storage can."
-          },
-          "canTrash": {
-            "type": "boolean",
-            "description": "Whether what's in it can be deleted, to its trash first."
-          },
-          "canCreateFolders": {
-            "type": "boolean",
-            "description": "Whether an empty folder can be made in it."
+          "abilities": {
+            "description": "What its storage can do, and so what can be done with what's in it: nothing while it isn't available. What's deleted\ngoes to its trash first, so that takes moving as well as deleting.",
+            "$ref": "#/components/schemas/StorageAbilities"
           }
         },
         "description": "A storage location."
@@ -4499,6 +4491,44 @@
           }
         },
         "description": "How fast all jobs together went at a time."
+      },
+      "StorageAbilities": {
+        "type": "object",
+        "properties": {
+          "resumable": {
+            "type": "boolean",
+            "description": "A file whose writing was interrupted goes on where it stopped (bool TargetCapabilities.Resumable), rather than\nfrom its start."
+          },
+          "parallelParts": {
+            "type": "boolean",
+            "description": "Several parts of a file are written at once (bool TargetCapabilities.ParallelParts)."
+          },
+          "randomAccess": {
+            "type": "boolean",
+            "description": "A file can be read and written anywhere in it, in any order (IStorageRandomAccess)."
+          },
+          "localFolder": {
+            "type": "boolean",
+            "description": "It's a folder of this computer, which other programs can use by its path (ILocalStorage)."
+          },
+          "copy": {
+            "type": "boolean",
+            "description": "It copies files within itself, without their content passing through the app (IStorageCopy)."
+          },
+          "move": {
+            "type": "boolean",
+            "description": "It moves and renames items within itself (IStorageMove)."
+          },
+          "delete": {
+            "type": "boolean",
+            "description": "It deletes items (IStorageDelete)."
+          },
+          "folders": {
+            "type": "boolean",
+            "description": "It makes empty folders and deletes them (IStorageFolders)."
+          }
+        },
+        "description": "What a storage can do, read in one place from the interfaces it has and the targets it opens (StorageAbilities StorageAbilities.Of(IStorage storage)), so\nwhoever uses storages asks here instead of knowing each: which engine can save into it, and by which route, and what the\nUIs offer for what's in it."
       },
       "StorageKindInfo": {
         "required": [

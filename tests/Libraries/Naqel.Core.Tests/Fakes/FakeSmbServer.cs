@@ -241,6 +241,10 @@ public sealed class FakeSmbServer
                 {
                     throw new TransferException($"There's something at '{to}' already", TransferErrorKind.AlreadyExists);
                 }
+                if (server._nodes.TryGetValue(to, out var there) && there.Content == null)
+                {
+                    throw new TransferException($"The server doesn't allow this on '{to}'", TransferErrorKind.AccessDenied);
+                }
                 return true;
             }, cancellationToken);
             await Ask(() => Rename(from, to), cancellationToken);
