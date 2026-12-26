@@ -152,18 +152,7 @@ internal static class NaqelServer
         app.UseExceptionHandler();
         app.UseStatusCodePages();
 
-        // The web UI's files, open to anyone like any web page; what it shows comes from the API, which isn't. Vite
-        // names its assets by their content, so they never change and are kept for good
-        app.UseStaticFiles(new StaticFileOptions
-        {
-            OnPrepareResponse = file =>
-            {
-                if (file.Context.Request.Path.StartsWithSegments("/assets", StringComparison.Ordinal))
-                {
-                    file.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-                }
-            }
-        });
+        app.UseWebFiles();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
