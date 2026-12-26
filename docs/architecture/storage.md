@@ -1,7 +1,7 @@
 # Any storage, any engine
 
 - **Date:** 2026-12-26
-- **Status:** approved on 2026-12-26; its first part, whole files, is built, and 21a is next
+- **Status:** approved on 2026-12-26; its first part, whole files, is built, 21a's trial says torrents can go both ways, and 21b is next
 - **Phases:** 21 to 23 of [the app's plan](app.md#8-phases)
 
 Naqel is meant to carry anything from anywhere to anywhere. For links and files it does: Naqel's own engine moves any source to any storage. This plan makes the same true for the other engines, for files on the user's own device, and for copying and moving between locations.
@@ -238,20 +238,31 @@ These take a file only from its start to its end, and a torrent's pieces come in
 
 ### The trial
 
-21a answers this before anything is built on it, with a torrent of several GB from a seed on the same machine:
+21a answered this on 2026-12-26, before anything is built on it, with a throwaway program on `Naqel.Smb`, `Naqel.Sftp`, `Naqel.WebDav` and MonoTorrent 3.0.2. A torrent of 3.2 GB (43 files, pieces of 4 MB) came from four seeds, and everything, Samba, OpenSSH, Apache and rclone too, ran on one computer with six cores. MonoTorrent itself takes 66 to 77 MB/s there into a local folder, so nothing can show more than that.
 
-| Question | Good enough |
-|---|---|
-| Direct onto Samba and OpenSSH: speed | At least half of the same share mounted as a *Folder* |
-| In order onto WebDAV: speed | At least half of uploading the same file by itself |
-| In order: space used | Never more than the buffer, also when the storage is much slower than the peers |
-| Content | Identical, every time |
-| The server is gone for 15 seconds, and for 5 minutes | Direct: goes on without starting over. In order: only the file being written starts over |
-| Seeding from each | A peer gets the whole torrent |
-| Processor and memory | No more than twice a *Folder*'s, and the buffer |
+| Question | Good enough | Result |
+|---|---|---|
+| Direct onto Samba and OpenSSH: speed | At least half of the same share mounted as a *Folder* | **Yes:** SMB 52 to 67 MB/s, mounted 54; SFTP 48, mounted 49 |
+| In order onto WebDAV: speed | At least half of uploading the same file by itself | **Yes, as far as MonoTorrent goes:** Apache 69 MB/s, as fast as into a local folder, but 38% of an upload by itself (184); rclone 74 of 92; a server that takes 20 MB/s, 19.4 either way |
+| In order: space used | Never more than the buffer, also when the storage is much slower than the peers | **Yes:** 512 MB at most, also with that server and peers three times as fast |
+| Content | Identical, every time | **Yes, with MonoTorrent's own cache off.** With it on, files had holes after the server was gone for 5 minutes |
+| The server is gone for 15 seconds, and for 5 minutes | Direct: goes on without starting over. In order: only the file being written starts over | **Yes**, for both |
+| Seeding from each | A peer gets the whole torrent | **Yes:** from SMB with 33 MB/s, SFTP 36, WebDAV 43; also from a torrent that's still going in order |
+| Processor and memory | No more than twice a *Folder*'s, and the buffer | **Yes, with writes of up to 64 KB:** processor time 0.8 to 1.3 times a *Folder*'s; memory at most 132 MB for SMB, 137 for SFTP and 118 in order, against 76 to 96 |
 
-- **If direct isn't good enough**, SMB and SFTP go in order too, and there an interrupted file continues.
-- **If in order isn't good enough**, torrents to WebDAV stay refused, saying why, and Real-Debrid or a mounted share remain the way. Whoever gives the work folder the room for whole torrents can still have them, with *When there's room*.
+So SMB and SFTP are written directly (21c), and WebDAV in order (21d). One peer of the four with 200 KB/s didn't slow in order down. Not tried: a server that loses power, a real NAS, and the internet's peers.
+
+**What the trial found, which 21c and 21d keep to:**
+
+- **MonoTorrent's cache stays off for our writer.** It counts a block as written while it's only in memory, and a write that fails later is lost without a word: the piece passed its check, and the file has a hole. So a block counts only once the server has it.
+- **Neighbouring blocks are joined into writes of up to 64 KB.** Larger ones gain little here, as four connections write at once, but SMBLibrary copies each several times, which took up to 405 MB of memory with writes of 1 MB.
+- **After an error, MonoTorrent forgets what it has checked** and reads all of it back. So Naqel stops the torrent itself when the storage stays away, and hands it what was checked when it goes on, which is only right with the cache off.
+- **What's written since the last flush is checked again** when a server was gone, as it may have lost power (not tried).
+- **Never answer a read with less than was asked:** MonoTorrent sends the peer whatever is in its buffer then. A piece of a file still on its way to WebDAV is waited for.
+- **A second peer is asked only for the piece the storage waits for.** Asking for any piece in the buffer downloaded 39% more than the torrent while the storage was slow.
+- **A file smaller than half the buffer stays in it until it's whole**, so only a larger one is downloaded again.
+- **MonoTorrent makes empty files itself**, at the path it's given, so that's a folder in the work folder, and Naqel makes them in the storage.
+- **Apache takes no more than 1 GB in one upload** unless `LimitRequestBody 0` is set. It says so at once, and so must the transfer, rather than trying again.
 
 ## 7. Copying and moving between locations
 
@@ -338,7 +349,7 @@ Each is reviewed before the next starts. Each part is a branch of its own, with 
 | Part | What | Done when |
 |---|---|---|
 | First (done) | The gaps of section 8 in what's there now, but for torrents' unfinished files, which 21c brings: an unfinished file for each transfer alone, one transfer at a time for a file, WebDAV under a name of its own, flushing | The tests of section 11 for transfers at once pass on all four storages, and fail without the fix |
-| 21a | The trial of section 6; its result is written here | The table there has its answers |
+| 21a (done) | The trial of section 6; its result is written there | The table there has its answers |
 | 21b | Abilities, needs, routes, a job's saved files and reading back in the contracts and the manager; one set of tests every storage passes | Folder, SMB, SFTP and WebDAV pass the same tests, and `LocationInfo` says what each can |
 | 21c | Reading and writing anywhere on SMB and SFTP; torrents directly there, their unfinished files under names of their own, in a *Folder* too; seeding from storages | A torrent goes to SMB and SFTP and seeds from there with nothing on Naqel's disk, and survives the server being gone |
 | 21d | Torrents in order, to WebDAV and upload links | A torrent larger than the free space arrives on a slow WebDAV server, within its buffer, and seeds from there |
@@ -391,9 +402,9 @@ These run for every storage and route, and a part isn't done before they pass on
 
 | Risk | What's done about it |
 |---|---|
-| Torrents directly on SMB or SFTP are too slow or fragile | The trial comes first, and in order is there for them too |
-| Torrents in order are too slow, or stall on a rare piece | The trial comes first; the buffer's size is a setting; and it's used only where nothing else works |
-| After a restart, MonoTorrent believes it has pieces that never reached the storage | A file counts as there only once its storage has all of it; the resume data is written to match |
+| Torrents directly on SMB or SFTP are too slow or fragile | The trial says they aren't (section 6); a server that's gone for minutes is among 21c's tests |
+| Torrents in order are too slow, or stall on a rare piece | The trial says they aren't slow, also with a slow peer; the buffer's size is a setting; and it's used only where nothing else works |
+| MonoTorrent believes it has pieces that never reached the storage, as the trial saw | Its cache stays off, so a piece counts only once the storage has it; a file counts as there only once its storage has all of it; the resume data is written to match |
 | A mounted share as the work folder is slow, or goes away | It's tested before it's kept, watched as locations are, and used for more than videos only if the user says so |
 | Something fills Naqel's disk all the same | Room is reserved for each disk, 2 GB stay free, transfers wait, and tests run on a small disk |
 | A move loses a file | The original goes last, after its copy was read back and compared; tests stop it at every step |
