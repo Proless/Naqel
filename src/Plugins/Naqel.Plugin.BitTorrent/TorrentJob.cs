@@ -143,7 +143,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
     private async Task PlaceAsync(IReadOnlySet<int>? chosen)
     {
         var destination = await _engine.Host.PlaceAsync(_request, TorrentFiles.ContentOf(Manager.Torrent!, chosen), CancellationToken.None).ConfigureAwait(false);
-        if (destination == _request.Destination || _engine.Host.LocalPath(destination) is not { } folder)
+        if (destination == _request.Destination || BitTorrentEngine.LocalPathOf(_engine.Host, destination) is not { } folder)
         {
             return;
         }
@@ -192,7 +192,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
     /// </summary>
     public IReadOnlyList<string> Folders()
     {
-        if (_engine.Host.LocalPath(_request.Destination) is not { } destination)
+        if (BitTorrentEngine.LocalPathOf(_engine.Host, _request.Destination) is not { } destination)
         {
             return [];
         }

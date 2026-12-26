@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Channels;
-using Naqel.Files;
 using Naqel.Plugins;
 using Naqel.Storage;
 
@@ -8,9 +7,9 @@ namespace Naqel.Manager;
 
 /// <summary>
 /// What the manager gives one engine: reports go into the manager's queue, state goes to the job store, and links
-/// to files on disk become their paths.
+/// become the storages they're in.
 /// </summary>
-internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, WrittenFiles files, bool localFiles,
+internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, StorageRoutes routes, WrittenFiles files,
     Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place)
     : IEngineHost, IEngineState
 {
@@ -36,27 +35,10 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
         return place(request, content, cancellationToken);
     }
 
-    public string? LocalPath(Uri reference)
-    {
-        ArgumentNullException.ThrowIfNull(reference);
-        if (!reference.IsAbsoluteUri)
-        {
-            return null;
-        }
-        if (reference.IsFile)
-        {
-            return localFiles ? reference.LocalPath : null;
-        }
-        // A folder location's path is relative to its folder, with forward slashes, and can't leave it
-        return locations.TryLocate(reference, out var storage, out var path) && storage is FileStorage folder
-            ? Path.Combine(folder.Root, path.Replace('/', Path.DirectorySeparatorChar))
-            : null;
-    }
-
     public bool TryLocate(Uri reference, [NotNullWhen(true)] out IStorage? storage, [NotNullWhen(true)] out string? path)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        return locations.TryLocate(reference, out storage, out path);
+        return routes.TryLocate(reference, out storage, out path);
     }
 
     public async Task CheckStorageAsync(Uri reference, CancellationToken cancellationToken)

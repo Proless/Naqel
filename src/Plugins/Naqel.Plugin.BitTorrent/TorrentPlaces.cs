@@ -46,5 +46,5 @@ internal sealed class TorrentPlaces(IEngineHost host)
     }
 
     private string FullPath(Uri destination, string path) =>
-        Path.Combine(host.LocalPath(new Uri(destination, "/")) ?? throw new InvalidOperationException($"{destination} isn't in a folder location"), path.Replace('/', Path.DirectorySeparatorChar));
+        Path.Combine(BitTorrentEngine.LocalPathOf(host, new Uri(destination, "/")) ?? throw new InvalidOperationException($"{destination} isn't in a folder location"), path.Replace('/', Path.DirectorySeparatorChar));
 }

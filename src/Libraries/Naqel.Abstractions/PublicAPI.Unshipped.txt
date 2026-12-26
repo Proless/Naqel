@@ -746,3 +746,8 @@ Naqel.Storage.IStorageFile.WriteAsync(long position, System.ReadOnlyMemory<byte>
 static Naqel.Storage.StorageAbilities.Of(Naqel.Storage.IStorage! storage) -> Naqel.Storage.StorageAbilities!
 Naqel.Storage.IStorageFile.FlushAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Storage.IStorageRandomAccess.OpenAsync(string! path, bool write, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.IStorageFile!>!
+Naqel.Plugins.StorageNeeds.RandomAccess = 1 -> Naqel.Plugins.StorageNeeds
+Naqel.Plugins.StorageNeeds.Transfers = 0 -> Naqel.Plugins.StorageNeeds
+Naqel.Plugins.StorageNeeds.LocalFolder = 2 -> Naqel.Plugins.StorageNeeds
+Naqel.Plugins.StorageNeeds
+Naqel.Plugins.ITransferEngine.Needs.get -> Naqel.Plugins.StorageNeeds

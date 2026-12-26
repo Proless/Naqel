@@ -2,6 +2,7 @@ using System.Text.Json;
 using Naqel.Files;
 using Naqel.Http;
 using Naqel.Manager;
+using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
 using Naqel.Storage;
 
@@ -234,13 +235,13 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     {
         var locations = new StorageLocations();
         locations.Add("downloads", new FileStorage(Downloads));
-        locations.Add("cloud", new NotAFolder());
+        locations.Add("cloud", new CloudStorage(new FileStorage(Path.Combine(_temp, "cloud"))));
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }, locations, localFiles: false);
         await manager.StartAsync(Token);
         var magnet = new Uri("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=film");
 
         var cloud = await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(magnet, new Uri("location://cloud/"), cancellationToken: Token));
-        Assert.Contains("only save to folder locations", cloud.Message, StringComparison.Ordinal);
+        Assert.Contains("BitTorrent can't save to location://cloud/", cloud.Message, StringComparison.Ordinal);
         // A server's own files are out of reach but through its locations
         await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(magnet, new Uri(Downloads + "/"), cancellationToken: Token));
         Assert.Empty(manager.Jobs);
@@ -554,6 +555,31 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_torrent_file_in_a_location_that_isnt_a_folder_starts_too_and_another_file_named_as_one_is_refused()
+    {
+        _swarm = await Swarm.StartAsync(_temp);
+        var cloud = Directory.CreateDirectory(Path.Combine(_temp, "cloud", "torrents")).FullName;
+        File.Copy(Swarm.TorrentFile, Path.Combine(cloud, "film.torrent"));
+        await using (var file = File.Create(Path.Combine(cloud, "large.torrent")))
+        {
+            file.SetLength(60_000_000);
+        }
+        var locations = new StorageLocations();
+        locations.Add("downloads", new FileStorage(Downloads));
+        locations.Add("cloud", new CloudStorage(new FileStorage(Path.Combine(_temp, "cloud"))));
+        await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 }, locations, localFiles: false);
+        await manager.StartAsync(Token);
+
+        var job = await manager.AddAsync(new Uri("location://cloud/torrents/film.torrent"), new Uri("location://downloads/"), cancellationToken: Token);
+        await UntilAsync(manager, job.Id, JobState.Completed);
+
+        Assert.True(File.Exists(Path.Combine(Downloads, Swarm.FileName)));
+        var refused = await Assert.ThrowsAsync<TransferException>(() =>
+            manager.Engines.Single().InspectAsync(new Uri("location://cloud/torrents/large.torrent"), new Dictionary<string, string>(), Token));
+        Assert.Contains("too large for a torrent file", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Only_the_files_chosen_are_downloaded_counted_and_shared()
     {
         _swarm = await Swarm.StartAsync(_temp, Album);
@@ -758,19 +784,5 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         public string? GetValue(string key) => values.FirstOrDefault(value => value.Key == key).Value;
 
         public event Action<string>? Changed { add { } remove { } }
-    }
-
-    // A storage that isn't a folder on disk, such as a cloud drive
-    private sealed class NotAFolder : IStorage
-    {
-        public StorageCapabilities Capabilities { get; } = new();
-
-        public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken) => Task.FromResult<StorageItem?>(null);
-
-        public IAsyncEnumerable<StorageItem> ListAsync(string folder, bool recursive, CancellationToken cancellationToken) => AsyncEnumerable.Empty<StorageItem>();
-
-        public ITransferSource OpenRead(StorageItem file) => throw new NotSupportedException();
-
-        public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info) => throw new NotSupportedException();
     }
 }

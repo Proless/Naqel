@@ -403,10 +403,8 @@ public sealed class YtDlpEngine : ITransferEngine
     private sealed record Look(DateTimeOffset At, VideoDescription Description, ReadOnlyMemory<byte> Image, string? ImageType);
 
     /// <inheritdoc />
-    public string? CannotSaveTo(Uri destination) =>
-        _host is { } host && host.LocalPath(destination) == null && !host.TryLocate(destination, out _, out _)
-            ? "Videos can only be saved to a location, or to a folder on this computer in the desktop app"
-            : null;
+    /// <remarks>yt-dlp writes, joins and renames files itself.</remarks>
+    public StorageNeeds Needs => StorageNeeds.LocalFolder;
 
     /// <inheritdoc />
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)

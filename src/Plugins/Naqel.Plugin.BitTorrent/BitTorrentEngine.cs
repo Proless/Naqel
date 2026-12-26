@@ -4,12 +4,13 @@ using MonoTorrent;
 using MonoTorrent.Client;
 using MonoTorrent.Dht;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
-/// BitTorrent on MonoTorrent: <c>magnet:</c> links, and <c>.torrent</c> files on this computer or in a folder
-/// location, saved into folder locations only, as BitTorrent reads and writes its files at random. A job is one torrent,
+/// BitTorrent on MonoTorrent: <c>magnet:</c> links, and <c>.torrent</c> files on this computer or in any
+/// location, saved into folders only, as MonoTorrent writes its files itself. A job is one torrent,
 /// whose id is its info hash; it seeds after its content is complete, until it has uploaded its share, then completes.
 /// </summary>
 /// <remarks>
@@ -27,6 +28,9 @@ public sealed class BitTorrentEngine : ITransferEngine
 
     // The metadata of the magnet links looked at most lately, kept to add them with, by info hash
     private const int MostMetadataKept = 16;
+
+    // More than any torrent file has, so that another file named as one isn't read into memory
+    private const int MostTorrentBytes = 50_000_000;
 
     private readonly string _directory;
     private readonly ConcurrentDictionary<string, TorrentJob> _jobs = new(StringComparer.Ordinal);
@@ -102,10 +106,8 @@ public sealed class BitTorrentEngine : ITransferEngine
             || reference.AbsolutePath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && (reference.IsFile || reference.Scheme == "location"));
 
     /// <inheritdoc />
-    public string? CannotSaveTo(Uri destination) =>
-        _host?.LocalPath(destination) == null
-            ? "BitTorrent can only save to folder locations, or to a folder on this computer in the desktop app, because it requires random file access"
-            : null;
+    /// <remarks>A torrent's pieces come in any order.</remarks>
+    public StorageNeeds Needs => StorageNeeds.RandomAccess;
 
     /// <inheritdoc />
     /// <remarks>
@@ -250,7 +252,7 @@ public sealed class BitTorrentEngine : ITransferEngine
         {
             return known;
         }
-        if (Host.LocalPath(request.Destination) is not { } savePath)
+        if (LocalPathOf(Host, request.Destination) is not { } savePath)
         {
             return null;
         }
@@ -424,7 +426,11 @@ public sealed class BitTorrentEngine : ITransferEngine
     private static bool IsMagnet(Uri reference) => string.Equals(reference.Scheme, "magnet", StringComparison.OrdinalIgnoreCase);
 
     private string SavePathOf(JobRequest request) =>
-        Host.LocalPath(request.Destination) ?? throw new ArgumentException(CannotSaveTo(request.Destination), nameof(request));
+        LocalPathOf(Host, request.Destination) ?? throw new ArgumentException($"BitTorrent can't save to {request.Destination}", nameof(request));
+
+    /// <summary>The path on this computer a link stands for, as MonoTorrent writes files itself, or <c>null</c> where it has none.</summary>
+    internal static string? LocalPathOf(IEngineHost host, Uri reference) =>
+        host.TryLocate(reference, out var storage, out var path) && storage is ILocalStorage folder ? folder.LocalPathOf(path) : null;
 
     private static MagnetLink MagnetOf(Uri reference) =>
         MagnetLink.TryParse(reference.OriginalString, out var magnet)
@@ -433,17 +439,7 @@ public sealed class BitTorrentEngine : ITransferEngine
 
     private async Task<(Torrent Torrent, byte[] Content)> LoadAsync(Uri reference, CancellationToken cancellationToken)
     {
-        var path = Host.LocalPath(reference)
-            ?? throw new TransferException($"BitTorrent can only read torrent files on this computer or in folder locations, not {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
-        byte[] content;
-        try
-        {
-            content = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            throw new TransferException($"Torrent file {reference} not found", TransferErrorKind.NotFound, side: TransferSide.Source, innerException: ex);
-        }
+        var content = await ReadAsync(reference, cancellationToken).ConfigureAwait(false);
         try
         {
             return (Torrent.Load(content), content);
@@ -452,6 +448,31 @@ public sealed class BitTorrentEngine : ITransferEngine
         {
             throw new TransferException($"{reference} isn't a torrent file: {ex.Message}", TransferErrorKind.Protocol, side: TransferSide.Source, innerException: ex);
         }
+    }
+
+    // A torrent file, wherever its storage is
+    private async Task<byte[]> ReadAsync(Uri reference, CancellationToken cancellationToken)
+    {
+        if (!Host.TryLocate(reference, out var storage, out var path))
+        {
+            throw new TransferException($"BitTorrent can only read torrent files on this computer or in locations, not {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+        }
+        if (await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is not { IsFolder: false } file)
+        {
+            throw new TransferException($"Torrent file {reference} not found", TransferErrorKind.NotFound, side: TransferSide.Source);
+        }
+        using var read = await storage.OpenRead(file).OpenReadAsync(new ReadRequest(ByteRange.All), cancellationToken).ConfigureAwait(false);
+        using var content = new MemoryStream();
+        var buffer = new byte[81_920];
+        for (int count; (count = await read.Content.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0;)
+        {
+            if (content.Length + count > MostTorrentBytes)
+            {
+                throw new TransferException($"{reference} is too large for a torrent file", TransferErrorKind.Protocol, side: TransferSide.Source);
+            }
+            content.Write(buffer, 0, count);
+        }
+        return content.ToArray();
     }
 
     // A torrent the engine has already is a job already
