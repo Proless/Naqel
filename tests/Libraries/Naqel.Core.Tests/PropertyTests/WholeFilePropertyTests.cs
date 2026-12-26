@@ -46,7 +46,7 @@ public sealed class WholeFilePropertyTests
     [Fact]
     public Task Transfers_of_the_same_files_at_once_leave_each_whole_and_none_missing()
     {
-        return ScenarioGen.SampleAsync(RunAsync, iter: 400, threads: 1, print: Describe, writeLine: TestContext.Current.TestOutputHelper!.WriteLine);
+        return ScenarioGen.SampleAsync(RunAsync, iter: StorageUnderTest.OnServers ? 100 : 400, threads: 1, print: Describe, writeLine: TestContext.Current.TestOutputHelper!.WriteLine);
     }
 
     private static async Task RunAsync(Scenario scenario)

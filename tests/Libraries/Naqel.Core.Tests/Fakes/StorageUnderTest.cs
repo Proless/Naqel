@@ -29,6 +29,9 @@ public sealed class StorageUnderTest : IDisposable
     private static readonly IReadOnlyList<(Uri Address, string Folder)> Servers = [.. (Environment.GetEnvironmentVariable("NAQEL_STORAGE_SERVERS") ?? "")
         .Split([';'], StringSplitOptions.RemoveEmptyEntries).Select(server => server.Split('|')).Select(server => (new Uri(server[0]), server[1]))];
 
+    /// <summary>Whether any kind is on a real server, which takes its time.</summary>
+    public static bool OnServers => Servers.Count > 0;
+
     private readonly Func<IEnumerable<string>> _paths;
     private readonly Func<string, byte[]?> _content;
     private readonly Action<string, byte[]> _put;
