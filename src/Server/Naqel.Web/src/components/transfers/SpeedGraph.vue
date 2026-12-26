@@ -44,7 +44,7 @@ function onMove(event: PointerEvent): void {
     </svg>
     <template v-if="pointed">
       <span class="graph__at" :style="{ insetInlineStart: pointed.start }" aria-hidden="true" />
-      <span class="graph__said" :style="{ insetInlineStart: pointed.start }"><bdi class="graph__speed">{{ pointed.text }}</bdi> {{ pointed.when }}</span>
+      <span class="graph__said" :style="{ insetInlineStart: pointed.start }"><span class="graph__speed"><bdi>{{ pointed.text }}</bdi></span> {{ pointed.when }}</span>
     </template>
   </div>
 </template>

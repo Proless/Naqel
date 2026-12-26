@@ -3,6 +3,8 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
+import PageSheet from '../common/PageSheet.vue'
+import SmallRow from '../common/SmallRow.vue'
 import { copyText } from '../../lib/clipboard'
 import { absoluteTime } from '../../lib/format'
 import { messageOf } from '../../lib/errors'
@@ -10,7 +12,7 @@ import { useKeys, type ApiKeyInfo, type NewApiKey } from '../../stores/keys'
 import { useServer } from '../../stores/server'
 
 // The server's API keys, which apps and scripts use instead of the password: made with a name saying what uses it,
-// shown only once, and removed so what used it can't any more
+// shown only once, and removed so what used it can't any more. A sheet of the page
 const keys = useKeys()
 const server = useServer()
 const toast = useToast()
@@ -66,34 +68,35 @@ const removeOpen = ref(false)
 </script>
 
 <template>
-  <div class="keys">
-    <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('access.keys.listFailed')" :description="error" :actions="[{ label: t('common.tryAgain'), color: 'neutral', variant: 'outline', onClick: load }]" />
-    <div v-else-if="!keys.loaded" aria-busy="true" :aria-label="t('access.keys.loading')"><USkeleton class="h-10 w-full" /></div>
-    <p v-else-if="keys.all.length === 0" class="keys__empty">
+  <PageSheet id="keys" :title="t('access.keys.title')" :description="t('access.keys.description')">
+    <template #actions>
+      <AppButton kind="secondary" icon="i-lucide-plus" @click="creating = true">{{ t('access.keys.new') }}</AppButton>
+    </template>
+    <div v-if="error" class="keys__state">
+      <UAlert color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('access.keys.listFailed')" :description="error" :actions="[{ label: t('common.tryAgain'), color: 'neutral', variant: 'outline', onClick: load }]" />
+    </div>
+    <div v-else-if="!keys.loaded" class="keys__state" aria-busy="true" :aria-label="t('access.keys.loading')"><USkeleton class="h-10 w-full" /></div>
+    <p v-else-if="keys.all.length === 0" class="keys__state">
       {{ t('access.keys.none') }} <template v-if="!server.access?.passwordSet">{{ t('access.keys.noneWithoutPassword') }}</template>
     </p>
-    <ul v-else class="keys__list">
-      <li v-for="key in keys.all" :key="key.id" class="keys__key" :data-key="key.name">
-        <UIcon name="i-lucide-key-round" class="keys__icon" />
-        <div class="keys__about">
-          <span class="keys__name">{{ key.name }}</span>
-          <span class="keys__created">{{ t('access.keys.made', { date: absoluteTime(new Date(key.created)) }) }}</span>
-        </div>
-        <AppButton
-          kind="quiet"
-          icon="i-lucide-trash-2"
-          :aria-label="t('access.keys.remove', { name: key.name })"
-          @click="
-            removing = key;
-            removeOpen = true
-          "
-        />
-      </li>
+    <ul v-else>
+      <SmallRow v-for="key in keys.all" :key="key.id" :title="key.name" :data-key="key.name">
+        <template #lead><UIcon name="i-lucide-key-round" aria-hidden="true" /></template>
+        <span>{{ t('access.keys.made', { date: absoluteTime(new Date(key.created)) }) }}</span>
+        <template #actions>
+          <AppButton
+            kind="quiet"
+            icon="i-lucide-trash-2"
+            :aria-label="t('access.keys.remove', { name: key.name })"
+            @click="
+              removing = key;
+              removeOpen = true
+            "
+          />
+        </template>
+      </SmallRow>
     </ul>
-    <div class="keys__actions">
-      <AppButton kind="secondary" icon="i-lucide-plus" @click="creating = true">{{ t('access.keys.new') }}</AppButton>
-    </div>
-  </div>
+  </PageSheet>
 
   <AppDialog
     v-model:open="creating"
@@ -132,51 +135,10 @@ const removeOpen = ref(false)
 </template>
 
 <style scoped>
-.keys {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.keys__empty {
+.keys__state {
+  padding: var(--space-4);
   color: var(--color-text-muted);
 }
-.keys__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: var(--line-thin) solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-.keys__key {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding-block: var(--space-2);
-  padding-inline: var(--space-3) var(--space-2);
-  border-bottom: var(--line-thin) solid var(--color-border);
-}
-.keys__key:last-child {
-  border-bottom: none;
-}
-.keys__icon {
-  flex: none;
-  color: var(--color-text-muted);
-}
-.keys__about {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.keys__name {
-  font-weight: var(--weight-medium);
-  overflow-wrap: anywhere;
-}
-.keys__created {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-}
-.keys__actions,
 .keys__dialog-actions {
   display: flex;
   justify-content: flex-end;

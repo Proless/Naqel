@@ -49,13 +49,15 @@ const more = computed<DropdownMenuItem[]>(() => pages.value.slice(1).map(({ labe
 }
 .bar__link {
   display: flex;
-  flex: 1 1 0;
+  /* A longer label takes more of the bar than a shorter one */
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-0-5);
   min-width: 0;
   min-height: var(--bar-height);
+  padding-inline: var(--space-0-5);
   border-radius: var(--radius-md);
   color: var(--color-text-muted);
   font-size: var(--text-xs);

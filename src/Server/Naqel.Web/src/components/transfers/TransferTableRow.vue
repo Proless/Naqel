@@ -62,8 +62,8 @@ function onClick(event: MouseEvent): void {
       <span class="name__state">{{ state }}</span>
     </td>
     <td class="cell cell--type"><span class="type"><UIcon :name="typeIcon" class="type__icon" aria-hidden="true" />{{ typeText }}</span></td>
-    <td class="cell cell--from" :title="from"><bdi>{{ from }}</bdi></td>
-    <td class="cell cell--to" :title="to"><bdi>{{ to }}</bdi></td>
+    <td class="cell cell--from" :title="from"><span class="place" dir="auto">{{ from }}</span></td>
+    <td class="cell cell--to" :title="to"><span class="place" dir="auto">{{ to }}</span></td>
     <td class="cell cell--state" :title="more">
       <div class="state">
         <ProgressLine v-if="bar && !waiting && group !== 'attention'" :value="bar.value" :state="bar.state" size="sm" :label="name" class="state__bar" />
@@ -121,6 +121,14 @@ function onClick(event: MouseEvent): void {
 .type__icon {
   flex: none;
   font-size: var(--icon-sm);
+}
+/* At the page's start, but one too long is shortened at its own end */
+.place {
+  display: block;
+  overflow: hidden;
+  width: fit-content;
+  max-width: 100%;
+  text-overflow: ellipsis;
 }
 .state {
   display: flex;

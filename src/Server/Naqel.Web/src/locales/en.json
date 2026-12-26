@@ -141,11 +141,17 @@
         "description": "The existing file is kept, and the transfer fails."
       }
     },
+    "first": {
+      "title": "No transfers yet",
+      "description": "Download from links, upload files, or copy between locations.",
+      "link": "A web address, magnet link or torrent file",
+      "location": "A location",
+      "files": "Files in a location",
+      "filesOfComputer": "Files on this computer or in a location",
+      "toLink": "A link",
+      "otherLocation": "Another location"
+    },
     "empty": {
-      "none": {
-        "title": "No transfers yet",
-        "description": "Choose New transfer to add links or files."
-      },
       "attention": {
         "title": "No transfers need attention"
       },
@@ -444,7 +450,7 @@
     "updateLabel": "Update {name} to {version}",
     "by": "by {authors}",
     "use": "Enable {name}",
-    "settings": "Settings",
+    "settingsOf": "Settings for {name}",
     "more": "More for {name}",
     "empty": {
       "title": "No plugins installed",
@@ -620,7 +626,7 @@
     },
     "banner": {
       "title": "This server has no password.",
-      "description": "Anyone with network access can use it. Set a password before making it reachable outside a trusted network.",
+      "description": "Anyone with network access can use it.",
       "set": "Set password"
     },
     "keys": {
@@ -707,7 +713,7 @@
       "any": "Any",
       "sites": "Sites",
       "labels": "Labels",
-      "labelsHelp": "A transfer needs one of them. Set labels in New.",
+      "labelsHelp": "A transfer needs one of them. Labels are set when a transfer is added.",
       "saveTo": "Save to",
       "names": "Folders named after the transfer; one that isn't known is left out",
       "labelled": "Labeled {labels}",
@@ -742,7 +748,7 @@
     },
     "resolvers": {
       "title": "Resolvers",
-      "description": "A resolver gets what's behind a link, such as Real-Debrid or BitTorrent. Unless you choose one in New, the first in this order that takes the link is used.",
+      "description": "A resolver gets what's behind a link, such as Real-Debrid or BitTorrent. Unless you choose one for a transfer, the first in this order that takes its link is used.",
       "up": "Move up: {resolver}",
       "down": "Move down: {resolver}",
       "failed": "Couldn't save the order"
@@ -951,7 +957,6 @@
     }
   },
   "files": {
-    "open": "Files",
     "openOne": "Files in {name}",
     "in": "Files in {path}",
     "name": "Name",

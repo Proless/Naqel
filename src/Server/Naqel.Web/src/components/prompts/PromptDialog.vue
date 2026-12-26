@@ -122,7 +122,7 @@ function enter(event: KeyboardEvent): void {
         <div v-if="view?.title || image || facts" class="prompt__about">
           <img v-if="image" :src="image" :alt="view?.title ? '' : t('prompts.image')" class="prompt__image" :class="{ 'prompt__image--beside': view?.title }" />
           <div v-if="view?.title || facts" class="prompt__what">
-            <p v-if="view?.title" class="prompt__title" dir="auto">{{ view.title }}</p>
+            <p v-if="view?.title" class="prompt__title"><bdi>{{ view.title }}</bdi></p>
             <p v-if="facts" class="prompt__facts">{{ facts }}</p>
           </div>
         </div>

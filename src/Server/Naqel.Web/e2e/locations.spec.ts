@@ -18,7 +18,6 @@ test('a location is added, checked before it is sent, and removed after asking',
   await page.goto('/locations')
   await expect(page.getByRole('heading', { name: 'Locations', level: 1 })).toBeVisible()
   const list = page.getByTestId('locations')
-  await expect(list.locator('[data-location="e2e-in"]')).toContainText('location://e2e-in/')
   await expect(list.locator('[data-location="e2e-in"]')).toContainText(servers.input)
 
   await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
@@ -45,7 +44,8 @@ test('a location is added, checked before it is sent, and removed after asking',
 
   // It shows when the server says it changed
   const films = list.locator('[data-location="films"]')
-  await expect(films).toContainText('location://films/')
+  await expect(films).toContainText('films')
+  await expect(films).toContainText(servers.output)
   const added = (await (await request.get('/api/v1/locations')).json()) as { name: string; settings: Record<string, string> }[]
   expect(added.find((location) => location.name === 'films')).toMatchObject({ settings: { path: servers.output } })
   await page.screenshot({ path: `${screenshots}/locations.png` })
@@ -111,9 +111,17 @@ test('a location is tested from its row, and what is typed from its dialog befor
   await expect(page.getByTestId('locations').locator('[data-location="films"]')).toHaveCount(0)
 })
 
-test('each location says how much room it has, a folder its disk\'s', async ({ page }) => {
+test("each location says how much room it has, a folder its disk's, and leads to its files from anywhere on its row", async ({ page }) => {
   await page.goto('/locations')
-  await expect(page.locator('[data-location="e2e-in"]').getByTestId('location-space')).toHaveText(/^\d[\d.]* [kMGT]?B free of \d[\d.]* [kMGT]?B$/)
+  const row = page.locator('[data-location="e2e-in"]')
+  await expect(row.getByTestId('location-space')).toHaveText(/^\d[\d.]* [kMGT]?B free of \d[\d.]* [kMGT]?B$/)
+  // Its menu is a button of its own on it
+  await row.getByRole('button', { name: 'More for e2e-in' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/locations$/)
+  await row.click()
+  await expect(page).toHaveURL(/\/locations\/e2e-in$/)
 })
 
 test('a location added elsewhere shows without reloading', async ({ page, request }) => {

@@ -145,6 +145,7 @@ async function run(action: PluginAction): Promise<void> {
 }
 .form__actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
   width: 100%;

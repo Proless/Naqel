@@ -145,7 +145,7 @@
   "entryKinds": {
     "preset": {
       "title": "Vorlage",
-      "description": "Wie Videos heruntergeladen und gespeichert werden, in „Neu“ auf einmal zu wählen, neben Naqels eigenen: Musik, Maximale Kompatibilität und Archiv.",
+      "description": "Wie Videos heruntergeladen und gespeichert werden, für eine neue Übertragung auf einmal zu wählen, neben Naqels eigenen: Musik, Maximale Kompatibilität und Archiv.",
       "settings": {
         "quality": {
           "title": "Qualität",
@@ -608,6 +608,6 @@
     }
   },
   "texts": {
-    "searchFirst": "yt-dlp durchsucht YouTube, und Naqel holt die Bilder der gefundenen Videos. „Herunterladen“ übergibt ein Video an „Neu“."
+    "searchFirst": "yt-dlp durchsucht YouTube, und Naqel holt die Bilder der gefundenen Videos. „Herunterladen“ fügt ein Video einer neuen Übertragung hinzu."
   }
 }

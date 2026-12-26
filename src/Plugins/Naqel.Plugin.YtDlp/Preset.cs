@@ -215,7 +215,7 @@ public sealed record Preset(string Id, string Title)
     /// <summary>What the user sets a preset of their own up with.</summary>
     public static EntryKind Kind { get; } = new(KindName, "Preset", Definitions(Level.Preset))
     {
-        Description = "How videos are downloaded and saved, to choose at once in New, beside Naqel's own: Music, Maximum compatibility and Archive."
+        Description = "How videos are downloaded and saved, to choose at once for a new transfer, beside Naqel's own: Music, Maximum compatibility and Archive."
     };
 
     /// <summary>The plugin's settings for what neither a preset nor a transfer says.</summary>

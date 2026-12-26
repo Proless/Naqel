@@ -67,6 +67,7 @@ Links to try with:
 | Open *Settings* › *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid, all loaded and switched on |
 | Open *Locations* | `downloads`, marked *Default*: your Downloads folder on the desktop, `/downloads` on the server |
 | Look at the side bar | *Transfers*, with a count, *Search videos*, the locations with *New location*, and at the foot *Settings*, whether it's connected, and the switch between light and dark |
+| Open *Transfers* before adding anything | *No transfers yet*, the bar a new transfer starts from, and what a download, an upload and a copy go from and to; a phone has *New transfer* above the bar at the bottom instead |
 | Open *Settings* › *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
 
 ### Downloading over HTTP (both)

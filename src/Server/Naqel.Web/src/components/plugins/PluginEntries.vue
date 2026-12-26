@@ -2,14 +2,15 @@
 import { useI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
+import PageSheet from '../common/PageSheet.vue'
+import SmallRow from '../common/SmallRow.vue'
 import PluginEntryDialog from './PluginEntryDialog.vue'
 import { entrySummary, type EntryKind, type PluginEntry, type PluginInfo } from '../../lib/plugins'
 import { usePlugins } from '../../stores/plugins'
 import { translatePlugin, translateSetting } from '../../i18n/plugins'
 
-// A plugin's list of one kind of entry, such as its webhooks, in a section of its settings page, which titles it: each
-// by its name and its first setting, such as the URL, to edit or remove, and a button to add one. The page lists them
-// again after each change.
+// A plugin's list of one kind of entry, such as its webhooks, on a sheet of its settings page: each by its name and its
+// first setting, such as the URL, to edit or remove, and a button to add one. The page lists them again after each change.
 const props = defineProps<{ plugin: PluginInfo; kind: EntryKind; entries: PluginEntry[] }>()
 const pluginId = computed(() => props.plugin.id)
 const emit = defineEmits<{ changed: [] }>()
@@ -17,6 +18,7 @@ const plugins = usePlugins()
 const { t } = useI18n()
 
 const title = computed(() => translatePlugin(pluginId.value, `entryKinds.${props.kind.kind}.title`, props.kind.title))
+const description = computed(() => (props.kind.description ? translatePlugin(pluginId.value, `entryKinds.${props.kind.kind}.description`, props.kind.description) : undefined))
 // Its settings in the plugin's words, for what an entry shows of them
 const worded = computed(() => ({ ...props.kind, settings: props.kind.settings.map((setting) => translateSetting(setting, pluginId.value, `entryKinds.${props.kind.kind}.settings`)) }))
 
@@ -40,19 +42,20 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <div class="entries" :data-testid="`entries-${kind.kind}`">
-    <ul v-if="entries.length > 0" class="entries__list">
-      <li v-for="entry in entries" :key="entry.id" class="entry">
-        <div class="entry__text">
-          <bdi class="entry__name">{{ entry.name }}</bdi>
-          <bdi v-if="entrySummary(worded, entry)" class="entry__summary">{{ entrySummary(worded, entry) }}</bdi>
-        </div>
-        <AppButton kind="quiet" size="sm" icon="i-lucide-pencil" :aria-label="t('plugins.entries.edit', { name: entry.name })" @click="edit(entry)" />
-        <AppButton kind="danger-quiet" size="sm" icon="i-lucide-trash-2" :aria-label="t('plugins.entries.remove', { name: entry.name })" @click="askRemove(entry)" />
-      </li>
+  <PageSheet :id="`entries-${kind.kind}`" :title="title" :description="description">
+    <template #actions>
+      <AppButton kind="secondary" icon="i-lucide-plus" @click="edit(null)">{{ t('plugins.entries.addTitle', { kind: title }) }}</AppButton>
+    </template>
+    <ul v-if="entries.length > 0">
+      <SmallRow v-for="entry in entries" :key="entry.id" :title="entry.name">
+        <bdi v-if="entrySummary(worded, entry)">{{ entrySummary(worded, entry) }}</bdi>
+        <template #actions>
+          <AppButton kind="quiet" icon="i-lucide-pencil" :aria-label="t('plugins.entries.edit', { name: entry.name })" @click="edit(entry)" />
+          <AppButton kind="quiet" icon="i-lucide-trash-2" :aria-label="t('plugins.entries.remove', { name: entry.name })" @click="askRemove(entry)" />
+        </template>
+      </SmallRow>
     </ul>
-    <p v-else class="entries__none">{{ t('plugins.entries.none') }}</p>
-    <AppButton kind="secondary" icon="i-lucide-plus" class="self-start" @click="edit(null)">{{ t('plugins.entries.addTitle', { kind: title }) }}</AppButton>
+    <p v-else class="none">{{ t('plugins.entries.none') }}</p>
 
     <PluginEntryDialog v-model:open="dialogOpen" :plugin="plugin" :kind="kind" :entry="editing" @saved="emit('changed')" />
     <ConfirmDialog
@@ -63,45 +66,12 @@ async function remove(): Promise<void> {
       danger
       :run="remove"
     />
-  </div>
+  </PageSheet>
 </template>
 
 <style scoped>
-.entries {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.entries__none {
+.none {
+  padding: var(--space-4);
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-.entries__list {
-  display: flex;
-  flex-direction: column;
-  border: var(--line-thin) solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-.entry {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-}
-.entry + .entry {
-  border-top: var(--line-thin) solid var(--color-border);
-}
-.entry__text {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-.entry__summary {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

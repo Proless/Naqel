@@ -199,7 +199,7 @@ test.describe('the appearance', () => {
     await other.goto('/transfers')
     await expect(other.getByTestId('status')).toHaveText('Connected')
 
-    await appearance.getByRole('radio', { name: 'Dark' }).click()
+    await appearance.getByText('Dark', { exact: true }).click()
 
     await expect(html).toHaveClass(/\bdark\b/)
     await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked()

@@ -14,7 +14,7 @@ const { t } = useI18n()
   <div class="page">
     <PageHeader :title="t('nav.transfers')" />
     <PageSheet id="transfers" :label="t('nav.transfers')" padded><TransferSettings /></PageSheet>
-    <PageSheet id="rules" :title="t('settings.rules.title')" :description="t('settings.rules.description')" padded><DestinationRules /></PageSheet>
-    <PageSheet id="resolvers" :title="t('settings.resolvers.title')" :description="t('settings.resolvers.description')" padded><ResolverOrder /></PageSheet>
+    <DestinationRules />
+    <ResolverOrder />
   </div>
 </template>

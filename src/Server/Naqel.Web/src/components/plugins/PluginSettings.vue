@@ -158,16 +158,14 @@ async function run(action: PluginAction): Promise<void> {
         </FieldGroup>
       </PageSheet>
       <!-- In the form only so that sheets follow each other; their dialogs are forms of their own, elsewhere -->
-      <PageSheet
+      <PluginEntries
         v-for="kind in entryKinds"
-        :id="`list-${kind.kind}`"
         :key="kind.kind"
-        :title="translatePlugin(plugin.id, `entryKinds.${kind.kind}.title`, kind.title)"
-        :description="kind.description ? translatePlugin(plugin.id, `entryKinds.${kind.kind}.description`, kind.description) : undefined"
-        padded
-      >
-        <PluginEntries :plugin="plugin" :kind="kind" :entries="entries.filter((entry) => entry.kind === kind.kind)" @changed="listEntries" />
-      </PageSheet>
+        :plugin="plugin"
+        :kind="kind"
+        :entries="entries.filter((entry) => entry.kind === kind.kind)"
+        @changed="listEntries"
+      />
     </form>
   </div>
 </template>

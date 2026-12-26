@@ -141,11 +141,17 @@
         "description": "Die vorhandene Datei bleibt, und die Übertragung schlägt fehl."
       }
     },
+    "first": {
+      "title": "Noch keine Übertragungen",
+      "description": "Von Links herunterladen, Dateien hochladen oder zwischen Speicherorten kopieren.",
+      "link": "Eine Webadresse, ein Magnet-Link oder eine Torrent-Datei",
+      "location": "Ein Speicherort",
+      "files": "Dateien in einem Speicherort",
+      "filesOfComputer": "Dateien auf diesem Computer oder in einem Speicherort",
+      "toLink": "Ein Link",
+      "otherLocation": "Ein anderer Speicherort"
+    },
     "empty": {
-      "none": {
-        "title": "Noch keine Übertragungen",
-        "description": "Wählen Sie Neue Übertragung, um Links oder Dateien hinzuzufügen."
-      },
       "attention": {
         "title": "Keine Übertragungen mit Handlungsbedarf"
       },
@@ -444,7 +450,7 @@
     "updateLabel": "{name} auf {version} aktualisieren",
     "by": "von {authors}",
     "use": "{name} aktivieren",
-    "settings": "Einstellungen",
+    "settingsOf": "Einstellungen von {name}",
     "more": "Mehr zu {name}",
     "empty": {
       "title": "Keine Plugins installiert",
@@ -620,7 +626,7 @@
     },
     "banner": {
       "title": "Dieser Server hat kein Passwort.",
-      "description": "Jeder mit Netzwerkzugang kann ihn verwenden. Legen Sie ein Passwort fest, bevor er außerhalb eines vertrauenswürdigen Netzwerks erreichbar ist.",
+      "description": "Jeder mit Netzwerkzugang kann ihn verwenden.",
       "set": "Passwort festlegen"
     },
     "keys": {
@@ -707,7 +713,7 @@
       "any": "Beliebig",
       "sites": "Websites",
       "labels": "Labels",
-      "labelsHelp": "Eine Übertragung braucht eines davon. Labels vergeben Sie unter „Neu“.",
+      "labelsHelp": "Eine Übertragung braucht eines davon. Labels werden beim Hinzufügen einer Übertragung vergeben.",
       "saveTo": "Speichern in",
       "names": "Nach der Übertragung benannte Ordner; ein unbekannter wird weggelassen",
       "labelled": "Mit Label {labels}",
@@ -742,7 +748,7 @@
     },
     "resolvers": {
       "title": "Resolver",
-      "description": "Ein Resolver holt, was hinter einem Link steckt, etwa Real-Debrid oder BitTorrent. Wählen Sie unter „Neu“ keinen aus, wird der erste in dieser Reihenfolge verwendet, der den Link annimmt.",
+      "description": "Ein Resolver holt, was hinter einem Link steckt, etwa Real-Debrid oder BitTorrent. Wählen Sie für eine Übertragung keinen aus, wird der erste in dieser Reihenfolge verwendet, der ihren Link annimmt.",
       "up": "Nach oben: {resolver}",
       "down": "Nach unten: {resolver}",
       "failed": "Die Reihenfolge konnte nicht gespeichert werden"
@@ -951,7 +957,6 @@
     }
   },
   "files": {
-    "open": "Dateien",
     "openOne": "Dateien in {name}",
     "in": "Dateien in {path}",
     "name": "Name",

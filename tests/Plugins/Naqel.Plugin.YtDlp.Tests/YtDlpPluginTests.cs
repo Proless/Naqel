@@ -82,7 +82,7 @@ public sealed class YtDlpPluginTests : IDisposable
         ("prompts.signIn.actions.signIn.title", "Sign in"),
         // The search page's view
         ("pages.search.fields.query.title", "Search for"), ("pages.search.actions.search.title", "Search"), ("pages.search.actions.download.title", "Download"),
-        ("texts.searchFirst", "yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download hands a video to New."),
+        ("texts.searchFirst", "yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download adds a video to a new transfer."),
         ("tables.results.title", "Videos found"), ("tables.results.empty", "No video was found."), ("tables.results.columns.title.title", "Video"),
         ("tables.results.columns.channel.title", "Channel"), ("tables.results.columns.duration.title", "Duration"), ("tables.results.columns.views.title", "Views")
     ];

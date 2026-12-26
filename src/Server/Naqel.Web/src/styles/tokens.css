@@ -157,7 +157,6 @@
   --row-height-sm: 48px; /* a transfer on one line */
   --strip-height: 50px; /* a sheet's heading strip */
   --bar-height: 60px; /* the bar at the bottom of a phone */
-  --toolbar-height: 56px;
 
   /* The transfers: a running one's columns, then one's of a line, and the panel of its details beside them */
   --col-speed: 116px;
@@ -180,6 +179,9 @@
   --graph-width-sm: 90px;
   --graph-height: 28px;
   --form-width: 400px; /* a form on a page of its own, such as signing in */
+  --space-min-width: 190px; /* how much room a location has, in words over a bar */
+  --first-width: 880px; /* what's on the sheet of the first run */
+  --first-height: 80dvh;
   --rule-width: 10rem; /* the least a rule's words take beside its buttons, which go below them where there's less */
   --picker-height: 14rem; /* a list to pick from inside a dialog */
   --thumbnail-width: 128px; /* a picture of what a link is, such as a video's */
@@ -196,6 +198,7 @@
   --icon-lg: 20px;
   --tile-sm: 28px;
   --tile-md: 40px;
+  --tile-lg: 56px;
   --progress-height-xs: 5px;
   --progress-height-sm: 6px;
   --progress-height-md: 9px;

@@ -241,7 +241,7 @@ Each step is a branch of its own, merged into `main` once it builds and its test
 - The *From* and *To* bar and the panel, for links and files together, with what engines ask, such as a video's quality. It replaces the dialog.
 - **Tests:** a download, an upload and a copy, and links and files added in one go.
 
-### 20h. The remaining pages
+### 20h. The remaining pages (done)
 
 - *Settings* page by page, first run, *Sign in*, a location's files, the plugins' pages, *About*.
 

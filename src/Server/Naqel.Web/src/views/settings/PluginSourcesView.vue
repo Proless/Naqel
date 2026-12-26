@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import PageSheet from '../../components/common/PageSheet.vue'
 import PageHeader from '../../components/layout/PageHeader.vue'
 import PluginSources from '../../components/plugins/PluginSources.vue'
 
@@ -11,6 +10,6 @@ const { t } = useI18n()
 <template>
   <div class="page">
     <PageHeader :title="t('settings.pluginSources.title')" :subtitle="t('settings.pluginSources.description')" />
-    <PageSheet id="pluginSources" :label="t('settings.pluginSources.title')" padded><PluginSources /></PageSheet>
+    <PluginSources />
   </div>
 </template>

@@ -4,10 +4,10 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AppLogo from './AppLogo.vue'
 
-// A page's header: its title, what it holds below, and its actions at the end. Below 1024px it's a bar at the top,
+// A page's header: its title, a note beside it, such as a version, what it holds below, and its actions at the end. Below 1024px it's a bar at the top,
 // with Naqel's mark before the title, or the way back to the page it belongs to (the route's meta.parent); a page no
 // menu leads to has that way on any screen (parent.always).
-defineProps<{ title: string; subtitle?: string }>()
+defineProps<{ title: string; note?: string; subtitle?: string }>()
 const { t } = useI18n()
 const route = useRoute()
 const back = computed(() => route.meta.parent)
@@ -27,7 +27,10 @@ const back = computed(() => route.meta.parent)
     />
     <RouterLink v-else to="/" class="page-header__logo" :aria-label="t('app.name')"><AppLogo mark-only /></RouterLink>
     <div class="page-header__text" :class="{ 'page-header__text--long': subtitle }">
-      <h1 class="page-header__title headline">{{ title }}</h1>
+      <div class="page-header__heading">
+        <h1 class="page-header__title headline">{{ title }}</h1>
+        <span v-if="note" class="page-header__note">{{ note }}</span>
+      </div>
       <p v-if="subtitle" class="page-header__subtitle">{{ subtitle }}</p>
     </div>
     <div v-if="$slots.default" class="page-header__actions"><slot /></div>
@@ -55,13 +58,23 @@ const back = computed(() => route.meta.parent)
 .page-header__text--long {
   flex-basis: var(--title-min-width);
 }
+.page-header__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
 .page-header__title {
   font-size: var(--text-2xl);
   overflow-wrap: anywhere;
 }
+.page-header__note,
 .page-header__subtitle {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+.page-header__note {
+  font-size: var(--text-xs);
 }
 .page-header__actions {
   display: flex;

@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { ref, watch } from 'vue'
 import { NaqelError } from '../../api/client'
-import type { PickedItem } from '../../lib/files'
+import { iconOf, type PickedItem } from '../../lib/files'
 import { bytes } from '../../lib/format'
 import type { LocationItem } from '../../lib/locations'
 import { messageOf } from '../../lib/errors'
@@ -59,8 +59,8 @@ watch([() => props.location, path], () => void look(), { immediate: true })
           :aria-label="t('locations.browser.pick', { name: item.name })"
           @update:model-value="(value) => emit('toggle', { name: item.name, uri: item.uri, isFolder: item.isFolder, size: item.size }, value === true)"
         />
-        <UIcon :name="item.isFolder ? 'i-lucide-folder' : 'i-lucide-file'" class="browser__icon" aria-hidden="true" />
-        <AppButton kind="link" v-if="item.isFolder" class="browser__name p-0" @click="path = item.path">{{ item.name }}</AppButton>
+        <UIcon :name="iconOf(item)" class="browser__icon" aria-hidden="true" />
+        <AppButton kind="link" v-if="item.isFolder" class="browser__name p-0 text-(--color-text)" @click="path = item.path">{{ item.name }}</AppButton>
         <span v-else class="browser__name">{{ item.name }}</span>
         <span v-if="item.size !== null" class="browser__size">{{ bytes(item.size) }}</span>
       </li>
@@ -77,7 +77,7 @@ watch([() => props.location, path], () => void look(), { immediate: true })
 .browser__trail {
   padding: var(--space-2) var(--space-3);
   border-bottom: var(--line-thin) solid var(--color-border);
-  background: var(--color-surface-page);
+  background: var(--color-surface-strip);
 }
 .browser__rows {
   max-height: var(--picker-height);
@@ -90,15 +90,16 @@ watch([() => props.location, path], () => void look(), { immediate: true })
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: var(--control-md);
   padding: var(--space-1) var(--space-3);
-  font-size: var(--text-sm);
 }
 .browser__row + .browser__row {
-  border-top: var(--line-thin) solid var(--color-border);
+  border-top: var(--line-thin) solid var(--color-divider);
 }
 .browser__icon {
   flex: none;
   color: var(--color-text-muted);
+  font-size: var(--icon-md);
 }
 .browser__name {
   min-width: 0;

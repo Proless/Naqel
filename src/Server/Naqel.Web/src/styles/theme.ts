@@ -22,6 +22,16 @@ export const theme = {
   select: field,
   selectMenu: field,
   textarea: field,
+  // The one chosen lies raised on its track, as the current page's name does in the side bar
+  tabs: {
+    compoundVariants: [
+      { color: 'neutral', variant: 'pill', class: { list: 'bg-(--color-surface-page)', indicator: 'bg-default ring ring-default shadow-(--shadow-sm)', trigger: 'data-[state=active]:text-highlighted' } },
+    ],
+  },
+  // What's turned on, checked or chosen is told from its surface when it isn't, as a field is
+  switch: { slots: { base: 'data-[state=unchecked]:bg-(--color-border-field)' } },
+  checkbox: { slots: { base: 'ring-(color:--color-border-field)' } },
+  radioGroup: { slots: { base: 'ring-(color:--color-border-field)' } },
   tooltip: { slots: { content: 'bg-inverted text-inverted ring-0' } },
   modal: { variants: { fullscreen: { false: { content: above } }, overlay: { true: { overlay } } } },
   slideover: { slots: { overlay, content: `sm:${above}` } },

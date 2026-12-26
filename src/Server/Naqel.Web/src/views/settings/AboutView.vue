@@ -47,7 +47,7 @@ const libraries = computed(() => [
         </template>
       </dl>
     </PageSheet>
-    <PageSheet id="links" :title="t('about.links.title')" padded>
+    <PageSheet id="links" :title="t('about.links.title')">
       <ul class="links">
         <li v-for="link in links" :key="link.label">
           <a :href="link.to" target="_blank" rel="noopener noreferrer" class="link">
@@ -95,25 +95,26 @@ const libraries = computed(() => [
   padding: 0;
   list-style: none;
 }
-.links {
-  display: flex;
-  flex-direction: column;
-  margin: calc(-1 * var(--space-2));
+.links li {
+  margin-inline: var(--space-4);
+}
+.links li + li {
+  border-top: var(--line-thin) solid var(--color-divider);
 }
 .link {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
+  padding-block: var(--space-2);
   color: var(--color-text);
 }
-.link:hover {
-  background: var(--color-surface-muted);
+.link:hover .link__label {
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
 }
 .link:focus-visible {
+  border-radius: var(--radius-sm);
   outline: var(--line-medium) solid var(--color-accent);
-  outline-offset: var(--focus-offset);
 }
 .link__icon {
   flex: none;
