@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Naqel.Smb as a plugin for the Naqel app: a folder in a share on an SMB server as a kind of location. Its build
+		output, with the manifest, is a plugin folder the host loads; its package, made with -p:PackPlugins=true, is what
+		the plugin catalog installs, with its own Naqel.Smb, Naqel.Core and SMBLibrary, and SMBLibrary's licence.
+	-->
+	<PropertyGroup>
+		<!-- Its own version, raised when it changes; released on its own -->
+		<VersionPrefix>0.1.0</VersionPrefix>
+		<Title>SMB</Title>
+		<Description>Shares on a NAS, a Windows computer or a Samba server as locations, through SMB, without mounting them.</Description>
+		<NaqelPluginCategory>storage</NaqelPluginCategory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Libraries\Naqel.Smb\Naqel.Smb.csproj" />
+		<ProjectReference Include="..\..\Libraries\Naqel.Abstractions\Naqel.Abstractions.csproj" Private="false" />
+	</ItemGroup>
+
+	<!-- SMBLibrary is LGPL: whoever gets it gets its licence -->
+	<ItemGroup>
+		<None Include="licenses\**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="licenses\" />
+	</ItemGroup>
+
+</Project>

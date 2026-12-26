@@ -1,0 +1,35 @@
+{
+  "description": "Freigaben auf einem NAS, einem Windows-Computer oder einem Samba-Server als Speicherorte, über SMB, ohne sie einzuhängen.",
+  "storageKinds": {
+    "smb": {
+      "title": "SMB",
+      "settings": {
+        "host": {
+          "title": "Server",
+          "description": "Name oder Adresse des Servers, etwa nas.local oder 192.168.1.10."
+        },
+        "share": {
+          "title": "Freigabe",
+          "description": "Nur der Name der Freigabe, etwa media für \\\\nas\\media."
+        },
+        "folder": {
+          "title": "Ordner",
+          "description": "Der Ordner in der Freigabe, etwa films/new; leer für die ganze Freigabe."
+        },
+        "user": {
+          "title": "Benutzername"
+        },
+        "password": {
+          "title": "Passwort"
+        },
+        "domain": {
+          "title": "Domäne",
+          "description": "Die Windows-Domäne des Benutzers; leer für einen Benutzer des Servers selbst, wie auf einem NAS."
+        },
+        "port": {
+          "title": "Port"
+        }
+      }
+    }
+  }
+}

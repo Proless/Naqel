@@ -6,6 +6,7 @@
     <Project Path="src/Libraries/Naqel.Http/Naqel.Http.csproj" />
     <Project Path="src/Libraries/Naqel.WebDav/Naqel.WebDav.csproj" />
     <Project Path="src/Libraries/Naqel.Sftp/Naqel.Sftp.csproj" />
+    <Project Path="src/Libraries/Naqel.Smb/Naqel.Smb.csproj" />
   </Folder>
   <Folder Name="/src/App/">
     <Project Path="src/App/Naqel.Application/Naqel.Application.csproj" />
@@ -25,6 +26,7 @@
     <Project Path="src/Plugins/Naqel.Plugin.Http/Naqel.Plugin.Http.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.WebDav/Naqel.Plugin.WebDav.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Sftp/Naqel.Plugin.Sftp.csproj" />
+    <Project Path="src/Plugins/Naqel.Plugin.Smb/Naqel.Plugin.Smb.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Ntfy/Naqel.Plugin.Ntfy.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Gotify/Naqel.Plugin.Gotify.csproj" />
     <Project Path="src/Plugins/Naqel.Plugin.Webhook/Naqel.Plugin.Webhook.csproj" />

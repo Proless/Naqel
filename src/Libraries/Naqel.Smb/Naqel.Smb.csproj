@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Description>SMB for Naqel: a folder in a share on an SMB server, such as a NAS or a Windows computer, as a storage to list, read, write, delete and move without mounting it, with resumable, parallel reads and writes, over SMB 2 and 3, on SMBLibrary.</Description>
+		<PackageTags>naqel;transfer;download;upload;smb;cifs;samba;nas;storage</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="Naqel.Core.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Naqel.Core\Naqel.Core.csproj" />
+		<PackageReference Include="SMBLibrary" />
+	</ItemGroup>
+
+	<!-- The names every system takes, by the rules FileStorage has, compiled in, as Naqel.Core keeps them to itself -->
+	<ItemGroup>
+		<Compile Include="..\Naqel.Core\Files\FileNames.cs" Link="FileNames.cs" />
+	</ItemGroup>
+
+</Project>

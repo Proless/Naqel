@@ -118,8 +118,8 @@ test.describe.serial('on a server with the HTTP plugin', () => {
     // The others that come with Naqel stay
     // Each in its category, in the same order everywhere, and no category without a plugin
     await expect(page.getByTestId('plugins').getByRole('heading')).toHaveText(['Protocols', 'Media', 'File hosts', 'Storage', 'Notifications'])
-    await expect(page.getByTestId('plugins').getByRole('region', { name: 'Storage' }).locator('[data-plugin]')).toHaveCount(2)
-    const others = ['Naqel.Plugin.BitTorrent', 'Naqel.Plugin.WebDav', 'Naqel.Plugin.Sftp', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook', 'Naqel.Plugin.YtDlp', 'Naqel.Plugin.RealDebrid']
+    await expect(page.getByTestId('plugins').getByRole('region', { name: 'Storage' }).locator('[data-plugin]')).toHaveCount(3)
+    const others = ['Naqel.Plugin.BitTorrent', 'Naqel.Plugin.WebDav', 'Naqel.Plugin.Sftp', 'Naqel.Plugin.Smb', 'Naqel.Plugin.Ntfy', 'Naqel.Plugin.Gotify', 'Naqel.Plugin.Webhook', 'Naqel.Plugin.YtDlp', 'Naqel.Plugin.RealDebrid']
     await expect(page.getByTestId('plugins').locator('[data-plugin]')).toHaveCount(others.length)
     for (const other of others) await expect(page.getByTestId('plugins').locator(`[data-plugin="${other}"]`)).toBeVisible()
     await expect(page.getByTestId('restart-needed')).toHaveCount(0)

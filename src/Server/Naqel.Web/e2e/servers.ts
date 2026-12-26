@@ -13,6 +13,8 @@ export const servers = {
   sftp: process.env.NAQEL_SFTP ?? 'localhost',
   sftpKey: process.env.NAQEL_SFTP_KEY ?? '',
   sftpHostKey: process.env.NAQEL_SFTP_HOST_KEY ?? '',
+  // A Samba server, its user me signing in with the password secret, with the share media, and sealed, the same encrypted
+  smb: process.env.NAQEL_SMB ?? 'localhost',
   // Folders in the open server's container: one with a file in it, and one to save to
   input: '/e2e/in',
   output: '/e2e/out',

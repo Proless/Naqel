@@ -1,0 +1,32 @@
+#nullable enable
+Naqel.Smb.SmbOptions
+Naqel.Smb.SmbOptions.Domain.get -> string!
+Naqel.Smb.SmbOptions.Domain.init -> void
+Naqel.Smb.SmbOptions.Folder.get -> string!
+Naqel.Smb.SmbOptions.Folder.init -> void
+Naqel.Smb.SmbOptions.Host.get -> string!
+Naqel.Smb.SmbOptions.IdleTimeout.get -> System.TimeSpan
+Naqel.Smb.SmbOptions.IdleTimeout.init -> void
+Naqel.Smb.SmbOptions.Password.get -> string!
+Naqel.Smb.SmbOptions.Port.get -> int
+Naqel.Smb.SmbOptions.Port.init -> void
+Naqel.Smb.SmbOptions.Share.get -> string!
+Naqel.Smb.SmbOptions.SmbOptions(string! host, string! share, string! user, string! password) -> void
+Naqel.Smb.SmbOptions.Timeout.get -> System.TimeSpan
+Naqel.Smb.SmbOptions.Timeout.init -> void
+Naqel.Smb.SmbOptions.User.get -> string!
+Naqel.Smb.SmbStorage
+Naqel.Smb.SmbStorage.Capabilities.get -> Naqel.Storage.StorageCapabilities!
+Naqel.Smb.SmbStorage.ConnectAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Smb.SmbStorage.CreateFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
+Naqel.Smb.SmbStorage.DeleteAsync(Naqel.Storage.StorageItem! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Naqel.Smb.SmbStorage.DeleteEmptyFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+Naqel.Smb.SmbStorage.Dispose() -> void
+Naqel.Smb.SmbStorage.GetAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!
+Naqel.Smb.SmbStorage.GetDetailsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageDetails!>!
+Naqel.Smb.SmbStorage.ListAsync(string! folder, bool recursive, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Storage.StorageItem!>!
+Naqel.Smb.SmbStorage.MoveAsync(Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
+Naqel.Smb.SmbStorage.OpenRead(Naqel.Storage.StorageItem! file) -> Naqel.ITransferSource!
+Naqel.Smb.SmbStorage.OpenWrite(string! path, Naqel.Storage.WriteMode mode, Naqel.SourceInfo? info) -> Naqel.ITransferTarget!
+Naqel.Smb.SmbStorage.Options.get -> Naqel.Smb.SmbOptions!
+Naqel.Smb.SmbStorage.SmbStorage(Naqel.Smb.SmbOptions! options) -> void

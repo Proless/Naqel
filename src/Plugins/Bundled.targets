@@ -10,6 +10,7 @@
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.BitTorrent/Naqel.Plugin.BitTorrent.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.WebDav/Naqel.Plugin.WebDav.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Sftp/Naqel.Plugin.Sftp.csproj" />
+		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Smb/Naqel.Plugin.Smb.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Ntfy/Naqel.Plugin.Ntfy.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Gotify/Naqel.Plugin.Gotify.csproj" />
 		<BundledPlugin Include="$(MSBuildThisFileDirectory)Naqel.Plugin.Webhook/Naqel.Plugin.Webhook.csproj" />

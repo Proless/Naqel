@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.WebDav` and `Naqel.Sftp` are released together and share one version; `Naqel.Abstractions` has its own, the plugin contracts' version.
+All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.WebDav`, `Naqel.Sftp` and `Naqel.Smb` are released together and share one version; `Naqel.Abstractions` has its own, the plugin contracts' version.
 
 ## Naqel.Abstractions 2.0.0-preview - unreleased
 
@@ -47,11 +47,15 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 - Breaking: *prompt* and *response* replace *question*, *answer* and *interaction*. `IInteraction.AskAsync` is `IUserPrompt.PromptAsync`, `InteractionRequest` is `PromptRequest`, `InteractionAnswer` is `PromptResponse`, `IEngineHost.InteractionFor` is `PromptFor`, `JobContext.Interaction` is `Prompt`, and `JobState.NeedsAttention` is `AwaitingResponse`. A plugin's catalog has its prompts under the keys it names them by, `prompts.<key>` in Naqel's own plugins.
 - Breaking: a prompt is a view. `PromptRequest(Key, Title, View)` prompts with a `PluginView`, what it's about (a title, a picture and facts, such as a video's) and its blocks, such as a text, a captcha's picture and its fields, and its `ActionsBlock`s' buttons are what the user can respond with (`Responses`, at least one, outside any group, which `IUserPrompt.PromptAsync` checks), so one prompt can ask for several things at once, such as a user name and a password, and say what each choice means, such as a quality's size. Its key is required, and its words are its own: `<key>.title`, its fields `<key>.fields.<field>.…` and its buttons `<key>.actions.<action>.title`. `PromptResponse(Action)` is the button pressed, or `null` to decline, with what's typed and chosen in `Values`, by key, as a page's request has them; Naqel refuses a button the prompt doesn't have. `InteractionKind`, and the request's `Message`, `Choices`, `Url`, `Image` and `ImageType`, are gone, as is the response's `Value`. A plugin built against 1.x doesn't load: rebuild it against 2.0.
 
-## Naqel.Core, Naqel.Http, Naqel.WebDav and Naqel.Sftp 0.1.5-preview - unreleased
+## Naqel.Core, Naqel.Http, Naqel.WebDav, Naqel.Sftp and Naqel.Smb 0.1.5-preview - unreleased
 
 ### Naqel.Sftp
 
 - A new package: `SftpStorage`, a folder on an SSH server, such as a NAS, a VPS or any Linux machine, as an `IStorage` on SSH.NET: listed depth first in name order, read in resumable, parallel ranges, written in parallel parts into a partial file that takes its name once whole (OpenSSH's `posix-rename`, or deleting the file first where a server lacks it), with the folders on the way made, and deleted and moved on the server (`IStorageDelete`, `IStorageMove`), and the room on the server's disk (`IStorageDetails`, OpenSSH's `statvfs`). `SftpOptions` names the server, the port, the user, a password and/or a private key (OpenSSH or PEM text, with its passphrase), the folder (absolute, or within the user's home folder) and the host key's SHA-256 fingerprint, checked on each connection; without one, the key the server shows is kept in `SftpStorage.HostKeyFingerprint`, for the caller to keep. One connection serves every request, opened again once it breaks and closed when idle. Errors are `TransferException`s of the matching kind: a refused sign-in is `Unauthorized`, another host key `AccessDenied`. A write says the path it wrote (`StorageMetadata.Path`), and keeping both or failing looks again before the file takes its name, so a file made meanwhile is kept.
+
+### Naqel.Smb
+
+- A new package: `SmbStorage`, a folder in a share on an SMB server, such as a NAS, a Windows computer or Samba, as an `IStorage` on SMBLibrary (LGPL-3.0), without mounting it, over SMB 2 and 3: listed depth first in name order, read in resumable, parallel ranges, written in parallel parts, each on a connection of its own, into a partial file that takes its name once whole, at once and never over a file made meanwhile unless it's to replace it, with the folders on the way made, and deleted and moved on the server (`IStorageDelete`, `IStorageMove`, `IStorageFolders`), and the room on the server's disk (`IStorageDetails`). `SmbOptions` names the server, the port, the share, the folder in it, and the user with a password and a domain. Paths match whatever their case, and names get the safe form `FileStorage` gives them. Connections are kept for the next request and closed when idle; one that broke or got no answer isn't used again. With SMB 3.1.1 every request is signed; with an older version, only where the server asks for it.
 
 ### Naqel.WebDav
 
@@ -70,7 +74,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 
 ### Naqel.Http
 
-- No changes: released with `Naqel.WebDav`, `Naqel.Sftp` and `Naqel.Core`.
+- No changes: released with `Naqel.WebDav`, `Naqel.Sftp`, `Naqel.Smb` and `Naqel.Core`.
 
 ## Naqel.Abstractions 1.0.0-preview, Naqel.Core and Naqel.Http 0.1.4-preview - 2026-12-15
 

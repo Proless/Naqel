@@ -8,7 +8,7 @@
 		later; netstandard2.1 serves .NET 5 to 7, .NET Core 3.x, Mono and Unity; net8.0 serves .NET 8 and later with no
 		dependencies.
 	-->
-	<!-- The libraries' version, Naqel.Core's, Naqel.Http's, Naqel.WebDav's and Naqel.Sftp's, released together; Naqel.Abstractions has its own -->
+	<!-- The libraries' version, Naqel.Core's, Naqel.Http's, Naqel.WebDav's, Naqel.Sftp's and Naqel.Smb's, released together; Naqel.Abstractions has its own -->
 	<PropertyGroup>
 		<VersionPrefix>0.1.5</VersionPrefix>
 	</PropertyGroup>

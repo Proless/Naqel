@@ -59,6 +59,7 @@ export const appLibraries: Library[] = [
   { name: 'SQLite', licence: 'Public domain', url: 'https://sqlite.org', packages: [] },
   { name: 'NuGet client', licence: 'Apache-2.0', url: 'https://github.com/NuGet/NuGet.Client', packages: ['NuGet.Protocol'] },
   { name: 'SSH.NET', licence: 'MIT', url: 'https://github.com/sshnet/SSH.NET', packages: ['SSH.NET'] },
+  { name: 'SMBLibrary', licence: 'LGPL-3.0', url: 'https://github.com/TalAloni/SMBLibrary', packages: ['SMBLibrary'] },
   { name: 'Bouncy Castle', licence: 'MIT', url: 'https://www.bouncycastle.org/csharp/', packages: [] },
   { name: 'MonoTorrent', licence: 'MIT', url: 'https://github.com/alanmcgovern/monotorrent', packages: ['MonoTorrent'] },
   { name: 'Mono.Nat', licence: 'MIT', url: 'https://github.com/mono/Mono.Nat', packages: [] },

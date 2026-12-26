@@ -4,7 +4,7 @@
 Each part has its own version and its own release tag:
 
     v<version>                   the app: the server's image (src/Directory.Build.props)
-    libraries/v<version>         Naqel.Core, Naqel.Http, Naqel.WebDav and Naqel.Sftp (src/Libraries/Directory.Build.props)
+    libraries/v<version>         Naqel.Core, Naqel.Http, Naqel.WebDav, Naqel.Sftp and Naqel.Smb (src/Libraries/Directory.Build.props)
     abstractions/v<version>      Naqel.Abstractions, the plugin contracts (its project)
     plugins/<name>/v<version>    a plugin, such as plugins/http/v1.0.0 for Naqel.Plugin.Http (its project)
 
@@ -64,7 +64,7 @@ def referenced(project, seen=None):
 
 def parts():
     """Every part: its name, tag prefix, version, files and the packages it publishes."""
-    libraries = ["src/Libraries/Naqel.Core/Naqel.Core.csproj", "src/Libraries/Naqel.Http/Naqel.Http.csproj", "src/Libraries/Naqel.WebDav/Naqel.WebDav.csproj", "src/Libraries/Naqel.Sftp/Naqel.Sftp.csproj"]
+    libraries = ["src/Libraries/Naqel.Core/Naqel.Core.csproj", "src/Libraries/Naqel.Http/Naqel.Http.csproj", "src/Libraries/Naqel.WebDav/Naqel.WebDav.csproj", "src/Libraries/Naqel.Sftp/Naqel.Sftp.csproj", "src/Libraries/Naqel.Smb/Naqel.Smb.csproj"]
     found = [
         {
             "name": "app",
@@ -78,7 +78,7 @@ def parts():
             "prefix": "libraries/v",
             "version": full(element(read("src/Libraries/Directory.Build.props"), "VersionPrefix")),
             "paths": sorted({str(folder.relative_to(ROOT)) for project in libraries for folder in referenced(ROOT / project)}),
-            "packages": ["Naqel.Core", "Naqel.Http", "Naqel.WebDav", "Naqel.Sftp"],
+            "packages": ["Naqel.Core", "Naqel.Http", "Naqel.WebDav", "Naqel.Sftp", "Naqel.Smb"],
         },
         {
             "name": "abstractions",
