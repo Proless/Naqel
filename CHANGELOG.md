@@ -72,6 +72,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 - `StorageResolveOptions`: what a write does with a file that's there for one resolution, instead of `StorageTargetResolver.Mode`, passed with `ResolveContext.With`, as `FileResolveOptions` does for `FileTargetResolver`.
 - `FileStorage`'s writes say the path they wrote (`StorageMetadata.Path`), the safe name included.
 - `FileTarget` with `FileConflict.KeepBoth` keeps a file made while the transfer ran too, taking the next free name, where it replaced it before.
+- Fixed: a part that failed and was tried again in the same moment as another connection split it had some of its bytes transferred twice, so the transfer failed at its end, saying that more bytes were transferred than the source reported.
 
 ### Naqel.Http
 

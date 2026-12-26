@@ -282,6 +282,36 @@ public sealed class SplittingTests
         Assert.Equal(7_000, PartPlanner.SplitAt(0, 0, 14_000, minimum, Options));
     }
 
+    [Fact]
+    public async Task A_part_stays_as_it_is_once_its_attempt_is_over_so_the_next_moves_nothing_another_part_has()
+    {
+        // As close together as can be, often enough for the attempt to end in the middle of the split
+        for (var round = 0; round < 1_000; round++)
+        {
+            var state = new RunState(Options, Splittable, default);
+            state.SetInfo(new SourceInfo { Length = 10_000, SupportsRanges = true, Version = "1" });
+            var part = new PartRun(new ByteRange(0, 10_000), 10_000);
+            using var stream = new MeteredStream(Stream.Null, 10_000, 1_000, [], _ => { }, _ => { }, state.Clock);
+            part.Attempt = new PartAttempt(stream, 0);
+            state.SetParts([part]);
+
+            using var start = new Barrier(2);
+            var splitting = Task.Factory.StartNew(() =>
+            {
+                start.SignalAndWait(Token);
+                return state.TrySplit();
+            }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            start.SignalAndWait(Token);
+            state.EndAttempt(part);
+            // What the next attempt would move
+            var (range, length) = (part.Range, part.ExpectedLength);
+            var other = await splitting;
+
+            Assert.Equal((part.Range, part.ExpectedLength), (range, length));
+            Assert.Equal(10_000, length + (other?.ExpectedLength ?? 0));
+        }
+    }
+
     private sealed class SynchronousProgress(Action<TransferProgress> handler) : IProgress<TransferProgress>
     {
         public void Report(TransferProgress value) => handler(value);

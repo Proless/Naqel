@@ -216,6 +216,18 @@ internal sealed class RunState
     }
 
     /// <summary>
+    /// Says that an attempt at a part is over, so the part isn't split any more. A split that has begun is waited for: the
+    /// next attempt would else still move what it gives to another part.
+    /// </summary>
+    public void EndAttempt(PartRun part)
+    {
+        lock (_partsLock)
+        {
+            part.Attempt = null;
+        }
+    }
+
+    /// <summary>
     /// Forgets the content and everything moved, to start over with content that changed.
     /// </summary>
     public void Restart()

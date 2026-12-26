@@ -463,7 +463,7 @@ internal sealed class PartRunner
         }
         finally
         {
-            part.Attempt = null;
+            _state.EndAttempt(part);
             watchdog?.Dispose();
             source?.Dispose();
         }
