@@ -1,0 +1,428 @@
+# Any storage, any engine
+
+- **Date:** 2026-12-26
+- **Status:** approved on 2026-12-26; nothing of it is built yet
+- **Phases:** 21 to 23 of [the app's plan](app.md#8-phases)
+
+Naqel is meant to carry anything from anywhere to anywhere. For links and files it does: Naqel's own engine moves any source to any storage. This plan makes the same true for the other engines, for files on the user's own device, and for copying and moving between locations.
+
+Afterwards, a new storage works with every engine and a new engine with every storage, without either knowing the other.
+
+**Naqel's own disk is small.** The server or the computer Naqel runs on may have little free space, while the storages are large. So content passes through Naqel and isn't kept there: a transfer of any size needs no more than a small, fixed buffer. The one exception is a program that can only work in a real folder, yt-dlp, and that's kept to one video at a time. Whoever has another disk or a share to spare can give it to Naqel as its work folder, and Naqel does more with it.
+
+## 1. Today
+
+| From → to | Today | After this plan |
+|---|---|---|
+| Link → location | Works | Same |
+| Location → link | Works | Same |
+| Location → location, copy | Works, always through Naqel; empty folders are left out | On the server where the storage can; empty folders too (23a) |
+| Location → location, move | Only within one location | Between any two (23b) |
+| Video → location | Works, but its last copy into a storage that isn't a folder shows no progress and starts over when interrupted | Shows progress, and continues where the storage can (21e) |
+| Torrent → location | A *Folder* only; any, through Real-Debrid | Any that can be written to, needing no space on Naqel's computer (21c, 21d) |
+| Video or torrent → upload link | Refused | Works; such a torrent can't seed (21d, 21e) |
+| The computer's files → location, desktop app | Works through *Choose files*, not by dropping them | Both (22c) |
+| The device's files → location or upload link, browser | Refused, but for files a plugin opens, such as a torrent file | Works (22) |
+
+Four things in the code cause the gaps:
+
+1. **Engines ask whether a destination is a folder on this computer** (`IEngineHost.LocalPath`), not what its storage can do.
+2. **An engine can only refuse a storage** (`ITransferEngine.CannotSaveTo`). Nothing can offer it another way.
+3. **Saving, naming, deleting and following moved files are written again in each engine:** in `NaqelJob`, `YtDlpJob` and `TorrentJob` with `TorrentPlaces`.
+4. **Storages can copy on their server** (`IStorageCopy`), but nothing uses it.
+
+What stays as it is: sources and targets with their parts, retries and checkpoints; resolvers and how one is chosen; the queue, the rules and the trash.
+
+## 2. The idea
+
+**Storages say what they can do, engines say what they need, and Naqel picks the route.**
+
+### 2.1 What a storage can do
+
+| | Folder | SMB | SFTP | WebDAV | S3 (later) |
+|---|---|---|---|---|---|
+| Continue a file partly written | Yes | Yes | Yes | No | Yes |
+| Several parts at once | Yes | Yes | Yes | No | Yes |
+| Read from anywhere in a file | Yes | Yes | Yes | If its server can | Yes |
+| Write anywhere in a file | Yes | To build (21c) | To build (21c) | No | No |
+| A real path for other programs | Yes | No | No | No | No |
+| Copy on the server | By the system | To build (23a), if the server can | No: SSH.NET doesn't offer it | Yes | Yes |
+| Move on the server | Same disk | Same share | Same server | Yes | No |
+
+The first two are known already, from the target a storage opens (`TargetCapabilities`). The others stay small interfaces a storage has or doesn't, as today. The manager reads them all in one place, and `LocationInfo.Abilities` tells the UIs, in place of `CanMove`, `CanTrash` and `CanCreateFolders`.
+
+### 2.2 What an engine needs
+
+```csharp
+public enum StorageNeeds
+{
+    Transfers,      // writes whole files through storages' targets: Naqel's own engine
+    RandomAccess,   // reads and writes anywhere in files, or from start to end where it must: BitTorrent
+    LocalFolder     // a real folder: yt-dlp
+}
+```
+
+### 2.3 The routes
+
+The manager takes the first that fits; with *When there's room* (section 4), the work folder comes before *In order*, and before *Direct* where the storage can't continue a file:
+
+| Route | When | Space on Naqel's computer |
+|---|---|---|
+| **On the server** | A copy or a move the storage can do itself | None |
+| **Direct** | The storage has what the engine needs: every transfer of Naqel's own engine, and torrents on *Folder*, SMB and SFTP | None but memory |
+| **In order** | A torrent, where a file can only be written from its start to its end: WebDAV and upload links | A fixed buffer, 512 MB for each torrent |
+| **Through the work folder** | A program that needs a real folder: yt-dlp, for any destination that isn't one. Also torrents and files to storages of the two rows above that can't continue or write anywhere, if the user allows it and there's room (section 4) | What the user gives it; it can be another disk or a mounted share |
+
+- Nothing larger than the buffer is kept on Naqel's own disk unless the user gives the work folder the room.
+- The route is picked once the destination is known: after the rules have placed the job (`PlaceAsync`), before any content is written. It's kept with the job, so a restart doesn't change it.
+- A destination that's a `file:` folder on the desktop counts as a *Folder* storage, so engines see no difference.
+
+## 3. Contracts
+
+As in the app's plan, these show the shape; names and details are settled as each phase is built.
+
+```csharp
+public interface ITransferEngine
+{
+    StorageNeeds Needs => StorageNeeds.Transfers;     // replaces CannotSaveTo
+    // ... the rest as it is
+}
+
+public interface IEngineHost
+{
+    // Where the engine puts a job's files; replaces LocalPath. Asked again after a restart, it answers the same.
+    Task<IJobFiles> OpenFilesAsync(JobRequest request, long? expectedSize, CancellationToken cancellationToken);
+    // ... the rest as it is
+}
+
+public interface IJobFiles
+{
+    string? LocalFolder { get; }                      // the real folder, for an engine that needs one
+    Task<IStorageFile> OpenAsync(string path, bool write, CancellationToken cancellationToken);           // read and write anywhere
+    Task<Stream> OpenInOrderAsync(string path, long? length, CancellationToken cancellationToken);       // from start to end
+    Task<SavedFile> SaveAsync(string path, string savedAs, CancellationToken cancellationToken);          // the file is whole
+    Task<IReadOnlyList<SavedFile>> SavedAsync(CancellationToken cancellationToken);
+}
+
+public interface IStorageRandomAccess                 // Folder, SMB, SFTP
+{
+    Task<IStorageFile> OpenAsync(string path, bool write, CancellationToken cancellationToken);
+}
+
+public interface IStorageFile : IAsyncDisposable
+{
+    Task<int> ReadAsync(long position, Memory<byte> buffer, CancellationToken cancellationToken);
+    Task WriteAsync(long position, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
+    Task FlushAsync(CancellationToken cancellationToken);
+}
+
+public interface IStorageCopy                         // phase 23: now also into another storage
+{
+    bool CanCopyTo(IStorage other);
+    Task<StorageItem> CopyAsync(StorageItem file, IStorage to, string path, IProgress<long>? progress, CancellationToken cancellationToken);
+}                                                     // IStorageMove likewise
+```
+
+**`SaveAsync` does all that engines do for themselves today:** it takes the job's write mode and the next free name, moves or delivers the file, and keeps where it went. So the manager, not the engine, knows a job's saved files, deletes them with the job, and follows them when the user moves them.
+
+**What goes:** `LocalPath`, `CannotSaveTo`, the engines' own `FilesOfAsync` and `FilesMovedAsync` where the manager can answer, `YtDlpJob`'s `SaveAsync`, `Move` and `DeleteSavedAsync`, and the part of `TorrentPlaces` that keeps places. An engine reads a file such as a `.torrent` through its storage, so one in any location can be opened, not only in a *Folder*.
+
+## 4. Space on Naqel's computer
+
+### Room is counted for each disk
+
+- **Before a transfer starts**, what it will write to a local disk is reserved: its files, for a *Folder* on that disk, its buffer, or its video. Transfers that share a disk share its room.
+- **2 GB always stays free** on each disk Naqel writes to, as the system and Naqel's database need it.
+- **What doesn't fit now waits** in the queue without holding a place, saying how much is missing, and starts by itself once there's room. So does one whose disk fills up while it runs; it continues where it stopped.
+- **What could never fit** isn't started, and *New transfer* says so before it's added, with what helps: another location, fewer files, a lower quality, or another work folder.
+
+### The work folder
+
+A real folder Naqel can use where a protocol, an engine or a storage can't do what's needed. It's small and local unless the user says otherwise, and **the more room it's given, the more Naqel does with it**.
+
+**Which folder**
+
+- **By default** `work` in Naqel's data folder, so nothing has to be set up.
+- **Any other folder of the computer or the container:** another disk, or a share mounted from a NAS. It has to be a real path, so an SMB, SFTP or WebDAV location can't be one, but the same share mounted can.
+- **Preconfigured on the server** as the others are, with `NAQEL_WORKFOLDER`, `NAQEL_WORKFOLDERLIMIT` and `NAQEL_WORKFOLDERUSE`, or `--WorkFolder` and so on:
+
+  ```yaml
+  volumes:
+    - naqel-data:/data
+    - /mnt/nas/naqel-work:/work
+  environment:
+    NAQEL_WORKFOLDER: /work
+    NAQEL_WORKFOLDERLIMIT: 500GB
+    NAQEL_WORKFOLDERUSE: when-there-is-room
+  ```
+
+- **Changed at any time** in *Settings* › *Transfers*, in both apps. What's set there counts from then on, as with the plugin sources; *Use the server's setting* goes back to the configured one.
+- **Tested before it's kept:** Naqel writes a file there, reads it back, renames and deletes it, and shows the free space and what holds the folder. A configured one that fails the test is said in the UI and the log; transfers that need it wait, and Naqel doesn't quietly use another disk.
+- **After a change**, transfers that have content in the old folder finish there, and new ones use the new one. The old one is left empty.
+
+**What it's used for**
+
+| *Use the work folder* | Videos | Torrents to WebDAV and upload links | Files to a storage that can't continue an interrupted one |
+|---|---|---|---|
+| **When needed** (default) | Yes, unless they're saved to a local disk | In order, through the fixed buffer | Straight through; an interrupted file is sent again from its start |
+| **When there's room** | The same | Whole, if they fit: faster, as pieces come in any order, and seeded from there where the storage can't be read from the middle | Collected first, if they fit: retrying the upload needs neither the source nor the user's device again |
+
+- With *When there's room*, what doesn't fit takes the other route at once, rather than waiting.
+- Torrents and files to *Folder*, SMB and SFTP go directly either way, as they gain nothing from it.
+
+**How much of it**
+
+- **The limit** is 10 GB for the default folder, as it shares the disk with Naqel's data. For a folder the user names, it's all that's free but 2 GB, unless they set one.
+- **One video at a time:** a playlist's next video is downloaded only once there's room for it, so a slow storage doesn't fill the folder. A video needs about twice its size, as its picture and sound are downloaded apart and then joined.
+- Everything is deleted as soon as it's delivered, or with its job. What belongs to no job is deleted as Naqel starts.
+
+**When it's a share or another disk**
+
+- **It's watched as locations are:** when it isn't mounted, transfers that need it wait, and nothing is written to the disk below it.
+- **Each Naqel has a folder of its own in it**, so two can use one share without deleting each other's content.
+- The rules of section 8 hold there too: a file is delivered only after it was read whole from the work folder, against the hashes kept as it was written.
+- Naqel's database never goes there.
+
+**For a *Folder* location on a local disk**, yt-dlp works in `.naqel-work` inside that location, hidden as the trash is, and saving is only a rename. Today it works in Naqel's data folder, so on another disk each video is copied, and is there twice meanwhile.
+
+### Delivery
+
+- Naqel's own engine takes a file from the work folder to its storage, with parts, retries, limits and a checkpoint, so it continues where the storage can.
+- **What the user sees:** the transfer is *Finishing*, with the progress of the delivery. While a playlist's next video still downloads, it stays *Transferring*.
+- **A failed delivery fails only the delivery:** retrying it downloads nothing again.
+- A missing or silent location has the job wait, as today; the file stays in the work folder meanwhile, and counts towards the limit.
+
+## 5. Files from the user's device
+
+Naqel can't fetch these: the browser has to send them, and may be gone halfway. So the device becomes a source like any other, which Naqel's own engine reads from, and everything else follows from that: the queue, progress, limits, rules, labels and any destination, an upload link included.
+
+```text
+POST /api/v1/device-files                          the names, sizes and dates of files or a folder; answers a link, device://<id>/
+GET  /api/v1/device-files/{id}/next                waits until Naqel wants bytes; answers the file, the offset and the length
+PUT  /api/v1/device-files/{id}/{file}?offset=...   those bytes; answers what's wanted next
+```
+
+1. The user drops files or folders, or chooses them, says where they go, and gets normal transfers: a folder is one, each file otherwise one.
+2. When a transfer's turn comes, its source asks for a range. The page sends exactly that, 8 MB at a time, below the limits most reverse proxies have. Naqel answers once the bytes are written, so the page never sends faster than the destination takes them.
+3. After an error, the source asks for the range again, as the page can read any part of the file.
+4. **Nothing is kept on Naqel's computer**, unless the work folder is to be used when there's room: each range goes straight on to the destination. Where that can continue a file (*Folder*, SMB, SFTP), so does the transfer. Where it can't (WebDAV and most upload links), an interrupted file is sent again from its start, by itself, while the page is open.
+5. **When the device is gone** for a minute, the transfer waits in the queue without holding a place, saying *Waiting for your device*, and continues when it's back.
+6. **After closing or reloading the page**, a browser has lost the files. The transfer offers *Choose the file again*, and continues if its name, size and date are the same.
+
+- **A file a plugin opens**, such as a torrent file, is opened as today. Its row can switch to sending the file itself.
+- **The desktop app** reads the computer's files itself, so nothing needs to stay open. For dropped files it needs their paths, which the web view may not give; 22c finds out, and otherwise sends them as a browser does.
+- **`Naqel.Client`** gets the same, for the desktop app's servers, the later Android app and scripts.
+- **Security:** the same sign-in as the rest of the API; only ranges Naqel asked for are taken, never more than the file's stated size; names are checked as paths within the destination; and what belongs to no transfer is forgotten after a day.
+
+## 6. Torrents without space of their own
+
+### Direct: SMB and SFTP
+
+MonoTorrent lets its disk writer be replaced (`Factories.WithPieceWriterCreator`). What its source, version 3.0.2, says about that:
+
+- There's **one writer for all torrents**, given a file's full path, so ours finds the job and its storage by the path and leaves *Folder* locations to MonoTorrent's own.
+- It writes **blocks of 16 KB in any order**. Over a network each would be a request, so ours joins neighbouring blocks into larger writes.
+- **An error in the writer stops the torrent.** So ours tries again for a while when a connection is lost, and only then has the job wait for its location.
+
+### In order: WebDAV and upload links
+
+These take a file only from its start to its end, and a torrent's pieces come in any order. So Naqel asks the peers for the pieces in order:
+
+- **The buffer**, in the work folder, holds the pieces asked for but not yet passed on. Each is checked against the torrent before it goes to the storage. When the storage is slower than the peers, Naqel asks for no more until there's room again.
+- MonoTorrent has a mode for watching a video while it downloads, but that also fetches pieces from further on, so it isn't bounded. What chooses the pieces can be replaced too (`ChangePickerAsync`), and ours stays within the buffer.
+- **What it costs:** it can be slower, as Naqel can't take whichever piece is at hand; less is shared while downloading, as only what's in the buffer or saved can be; and when an upload to WebDAV breaks off, that one file starts over and is downloaded again. *New transfer* says so for a torrent with such a destination.
+
+### Seeding
+
+**Seeding only reads.** So a torrent seeds from the storage it's saved in, where that can read from anywhere in a file. Nothing is kept on Naqel's computer for it. Where a storage can't, and for an upload link, the torrent completes without seeding.
+
+### The trial
+
+21a answers this before anything is built on it, with a torrent of several GB from a seed on the same machine:
+
+| Question | Good enough |
+|---|---|
+| Direct onto Samba and OpenSSH: speed | At least half of the same share mounted as a *Folder* |
+| In order onto WebDAV: speed | At least half of uploading the same file by itself |
+| In order: space used | Never more than the buffer, also when the storage is much slower than the peers |
+| Content | Identical, every time |
+| The server is gone for 15 seconds, and for 5 minutes | Direct: goes on without starting over. In order: only the file being written starts over |
+| Seeding from each | A peer gets the whole torrent |
+| Processor and memory | No more than twice a *Folder*'s, and the buffer |
+
+- **If direct isn't good enough**, SMB and SFTP go in order too, and there an interrupted file continues.
+- **If in order isn't good enough**, torrents to WebDAV stay refused, saying why, and Real-Debrid or a mounted share remain the way. Whoever gives the work folder the room for whole torrents can still have them, with *When there's room*.
+
+## 7. Copying and moving between locations
+
+Both are transfers, with a queue, progress, pause and retry, for files and whole folders.
+
+### Copying
+
+- Within one storage, or between two on the same server signed in to as the same user, the storage copies by itself where it can: WebDAV with `COPY`, SMB with its copy request, folders on one disk through the system.
+- Everything else goes through Naqel's memory, as today, without using its disk. So does a copy whose server says it can't, without the user noticing.
+- Empty folders are made too, where the storage has folders.
+
+### Moving
+
+1. **On the server where possible:** within one storage, one disk, one share or one server, a move is a rename and takes a moment.
+2. **Otherwise file by file:** copy it, check the copy, note that it's there, and only then delete the original. Never in another order, so whatever happens halfway, each file is whole in at least one of the two places.
+3. **The check:** the original hasn't changed since it was read, and the copy is read back from its storage and compared as a whole (section 8), which takes about as long again. A move on the server has no copy to check.
+4. **A folder** is deleted once it's empty. A file that couldn't be moved stays with its folders, and the transfer fails saying which.
+5. **After a restart**, a file whose original is gone and whose copy was noted counts as moved.
+
+**What protects the user's files**
+
+- Files that a transfer not yet completed uses can't be moved, as today.
+- Completed transfers follow their files into the other location, and a torrent seeds on from there where that storage can (21c), or else stops seeding, which is said before.
+- **Removing a move from the list never deletes files.** The option isn't offered, as what it moved may be the only copy.
+- A location, or a folder into itself, can't be moved.
+- *If the file exists* applies to each file: keep both, replace or fail. Folders with the same name are merged.
+
+## 8. Whole files, whatever happens
+
+**A file Naqel calls completed is whole and the same as its source.** That comes before speed and before space, for every route and storage, with any number of transfers at once.
+
+### Where it falls short today
+
+Parts, retries and checkpoints already keep content whole for one transfer (`PropertyTests`). Looking at several at once for this plan found gaps:
+
+| Gap | What happens | Seen |
+|---|---|---|
+| **Two transfers with *Replace* or *Fail* to one file share its unfinished file**, `name.naqel-part` | Both write into it. The first says it's completed, with a file mixed from both | Reproduced on a *Folder*: 137,856 bytes of one and 262,144 of the other. SMB and SFTP open the file the same way |
+| *Keep both* on SMB and SFTP looks for a free name and then makes the file, in two steps | Two transfers in the same moment can get the same name | From the code |
+| *Keep both* and *Fail* on WebDAV look first and upload later, straight to the final name | The later one replaces the earlier; what breaks off may stay there under the file's own name | From the code |
+| Nothing is forced onto the disk before a file gets its name, or a checkpoint counts it | After a power cut, a completed file can miss content | From the code |
+| Content is compared only where the source gives a checksum | A mistake on the way to a storage can go unnoticed | From the code |
+| A torrent's unfinished files have their final names | Copying their folder meanwhile copies halves | From the code |
+
+*Keep both*, the default, was right on a *Folder* in the same test.
+
+### Rules for content
+
+1. **A file gets its name only once it's whole.** Until then it has a name of its own that isn't listed, torrents' files too. WebDAV gets the upload under such a name and then a `MOVE`. Only an upload link can't have this.
+2. **On the disk before it counts:** content is flushed, where the storage can, before a file gets its name and before a checkpoint says it's there.
+3. **The size is always checked** with the storage after writing, and a checksum wherever the source gives one.
+4. **Reading back:** as content passes through, Naqel keeps a hash of every 8 MB. Afterwards it can read the file from its storage and compare, without the source. A block that differs is written again, and the transfer fails if it still does.
+5. **When it's read back:** always for a move, before the original is deleted, and for a torrent on anything but a *Folder*, against the torrent's own hashes. For all other transfers a setting, *Check files after saving*, turns it on.
+6. **From the user's device**, each range comes with a checksum. A file chosen again must have the same name, size and date, and its last range is compared before it goes on.
+7. **A source that changes meanwhile** has the file start over, as today.
+
+### Rules for transfers at once
+
+1. **An unfinished file belongs to one transfer:** its name has the transfer's own id in it, and it's made only if there's none of that name. So no two transfers can write into the same one, not even from two Naqels, or through two locations that lead to one folder.
+2. **One transfer at a time for a file:** the manager knows which files are being written, ignoring case where the storage does. A second one for the same file takes the next name with *Keep both*, waits for the first with *Replace*, and fails at once with *Fail*.
+3. **The last step is one the storage can't do halfway:** a rename that refuses when something is there, unless it's to be replaced.
+4. **What's being written isn't read, moved or deleted.** Transfers, moves and a location's page go by the same list.
+5. **Late writes do no harm:** when a request is given up, its connection is closed, and anything of it that still arrives reaches only that transfer's own unfinished file, with the same bytes for the same place.
+6. **A connection does one thing at a time** where its library can't do more, as SMBLibrary, which mixed up content in every run of its trial when it shared one.
+
+## 9. In the UI
+
+- **New transfer** says how much room a transfer needs on Naqel's computer, where it needs any, and when there isn't enough. It says when a torrent goes in order, and what that means.
+- **New transfer** takes the device's files and folders, dropped or chosen, beside links and locations' files.
+- **New transfer**, for files of a location, has *Copy* or *Move*.
+- **A location's files** have *Copy to…* and *Move to…*, in a file's menu and for several selected, with the folder dialog that can now change location.
+- **A transfer's details** say its route, and show a delivery's progress.
+- **Transfers** can be filtered by the new type, *Move*. One from the user's device is an *Upload*, to a location as to a link.
+- **Settings** have the work folder: where it is, with a folder picker on the desktop, what holds it, its limit, how much is used and free, *Test*, and *When needed* or *When there's room*; and *Check files after saving*.
+
+New words go into the [glossary](../glossary.md) first: *work folder*, *Waiting for your device*, *Waiting for space*, and *move*, which today means only within a location.
+
+## 10. Phases
+
+Each is reviewed before the next starts. Each part is a branch of its own, with tests, merged once it's whole.
+
+### 21. Any engine, any storage
+
+| Part | What | Done when |
+|---|---|---|
+| First | The gaps of section 8 in what's there now: an unfinished file for each transfer alone, one transfer at a time for a file, WebDAV under a name of its own, flushing | The tests of section 11 for transfers at once pass on all four storages, and fail without the fix |
+| 21a | The trial of section 6; its result is written here | The table there has its answers |
+| 21b | Abilities, needs, routes, a job's saved files and reading back in the contracts and the manager; one set of tests every storage passes | Folder, SMB, SFTP and WebDAV pass the same tests, and `LocationInfo` says what each can |
+| 21c | Reading and writing anywhere on SMB and SFTP; torrents directly there; seeding from storages | A torrent goes to SMB and SFTP and seeds from there with nothing on Naqel's disk, and survives the server being gone |
+| 21d | Torrents in order, to WebDAV and upload links | A torrent larger than the free space arrives on a slow WebDAV server, within its buffer, and seeds from there |
+| 21e | The work folder: the default, `NAQEL_WORKFOLDER`, changing it while transfers run, its limit and its test; delivery; yt-dlp, and with *When there's room* torrents and files, on them | A playlist larger than the limit is saved whole into WebDAV; a delivery into SMB continues after a restart; a container with `/work` mounted uses it from its first start; and with the mount gone, nothing is written below it |
+| 21f | Room counted for each disk, waiting for space, and all of it in the UI | A full disk has transfers wait and go on, in browser tests |
+
+After 21, every engine saves into every location, whatever room there is on Naqel's own disk, but for a video larger than the work folder may be.
+
+### 22. Files from your device
+
+| Part | What | Done when |
+|---|---|---|
+| 22a | The device as a source, the API, and `Naqel.Client` | A file larger than the free space arrives identical, also after the connection was lost and the server restarted |
+| 22b | Dropping and choosing files and folders in the web UI, waiting for the device, choosing a file again | Browser tests: a folder into SMB, a file into WebDAV, a reload in the middle |
+| 22c | Files dropped on the desktop app | A dropped file is copied; by its path if the web view gives it |
+
+### 23. Copying and moving between locations
+
+| Part | What | Done when |
+|---|---|---|
+| 23a | Copies on the server, also between locations; empty folders | A copy within WebDAV moves no content through Naqel, and a server that can't is copied through it |
+| 23b | Moves, with the checks and the order of section 7 | Stopped at every step in tests, no file is ever missing from both places |
+| 23c | *Copy to…* and *Move to…* in the UI | Browser tests, for files, folders and several at once |
+
+Moving comes last, as it's the only part that deletes the user's files, and builds on all the others.
+
+## 11. Tests
+
+### Whole files
+
+These run for every storage and route, and a part isn't done before they pass on it:
+
+- **Many at once:** dozens of transfers of known, different content into the same few names, in every write mode, started, paused, stopped and resumed at random. At the end every completed file must be exactly one of the sources, and none may be missing. The random choices are repeatable from a number the test prints.
+- **Broken off at any moment:** the connection cut, the server restarted, Naqel killed, the disk full, a request given up whose writes arrive late. What's completed is whole, and what isn't doesn't look so.
+- **A power cut**, with a storage for tests that forgets everything not flushed.
+- **A storage that lies**, changing a byte here and there: reading back must find each.
+- **Against real servers** for hours, in the soak test, with Samba, OpenSSH and WebDAV.
+- Each of these is shown to fail once with the protection it's for taken out.
+
+### Everything else
+
+- **One set of tests for every storage** (21b): what each must do, and what each says it can. A storage that says it can do something and can't fails there. A new storage only adds its fixture.
+- **Every engine with every storage:** a small table of tests with fake engines for each need, so a new route can't break a pair nobody tried.
+- **A small disk:** the transfers of 21 and 22 also run in a container whose data is on a disk of 1 GB, with content larger than that. Whatever keeps more than it should fails there.
+- **Real servers:** Samba, OpenSSH and WebDAV in containers, as the browser tests have them already.
+- **Interruptions** at each step of a delivery, a device's file and a move.
+- **By hand, by the user:** a real NAS or Windows server, which there's none of here.
+
+## 12. Risks
+
+| Risk | What's done about it |
+|---|---|
+| Torrents directly on SMB or SFTP are too slow or fragile | The trial comes first, and in order is there for them too |
+| Torrents in order are too slow, or stall on a rare piece | The trial comes first; the buffer's size is a setting; and it's used only where nothing else works |
+| After a restart, MonoTorrent believes it has pieces that never reached the storage | A file counts as there only once its storage has all of it; the resume data is written to match |
+| A mounted share as the work folder is slow, or goes away | It's tested before it's kept, watched as locations are, and used for more than videos only if the user says so |
+| Something fills Naqel's disk all the same | Room is reserved for each disk, 2 GB stay free, transfers wait, and tests run on a small disk |
+| A move loses a file | The original goes last, after its copy was read back and compared; tests stop it at every step |
+| Reading back and flushing make transfers slower | Measured in the first part and the trial; reading back is only for moves, torrents on network storages, and who turns it on |
+| Several contracts change at once | 21b changes them with every engine, plugin and test in one branch; nothing older is kept |
+| WebDAV servers differ in reading from the middle of a file | Asked of each server, and seeding from there offered only where it works |
+| A media server or another program looks into `.naqel-work` in a location | It starts with a dot, as the trash does |
+| A video is larger than the work folder may be | It's said before it's added where its size is known; a mounted share as the work folder has the room |
+
+## 13. Not in this plan
+
+- Keeping two locations in sync, or watching a folder. Following a folder is out of scope for Naqel as a whole.
+- Copies on an SFTP server, until SSH.NET offers them.
+- Joining a video's picture and sound without a real folder. ffmpeg needs to go back in the file it writes, for most kinds of file.
+- Continuing uploads to WebDAV servers that have a way of their own for it, such as Nextcloud. It would spare starting files over there, and could follow later.
+- Mounting a storage so other programs see a real folder: it needs rights a container or a user often doesn't have.
+- New storages such as S3, which come with phase 14 and then fit in as they are.
+
+## 14. Decisions
+
+| Question | Decision |
+|---|---|
+| Space on Naqel's computer | Little is assumed: content passes through, and only what can't work otherwise uses a work folder, within a limit |
+| The work folder | Local by default; any other disk or mounted share, set in the UI at any time or preconfigured for Docker, for Naqel to get around what protocols, engines and storages can't do |
+| Moving between locations | Included, last |
+| Integrity | A completed file is whole and the same as its source, before speed and space; the gaps there are today are closed first |
+| Order | What's unsafe today, every engine on every storage, the device's files, copying and moving |
+| Using the work folder | *When needed* by default; *When there's room* is the user's choice, or `NAQEL_WORKFOLDERUSE`'s |
+| Limits | The default work folder takes 10 GB at most, one the user names all that's free but 2 GB; 2 GB always stay free; both are settings |
+| The originals after a move | Deleted for good, once the copy was read back and compared; a move on the server leaves none |
+| Reading back what was saved | Always for moves, and for torrents on network storages; for the rest *Check files after saving*, off by default |
+| A transfer from the device to a location | Its type is *Upload*, which the glossary then says too |
