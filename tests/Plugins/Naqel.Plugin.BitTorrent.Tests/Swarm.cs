@@ -18,6 +18,8 @@ internal sealed class Swarm : IAsyncDisposable
 
     private readonly HttpListener _tracker = new();
     private readonly CancellationTokenSource _stopping = new();
+    private readonly TaskCompletionSource _stopAnnounced = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Task _stopsAnswered = Task.CompletedTask;
     private readonly ClientEngine _seed;
     private readonly int _seedPort;
     private readonly string _directory;
@@ -181,6 +183,15 @@ internal sealed class Swarm : IAsyncDisposable
         _stopping.Dispose();
     }
 
+    /// <summary>Has the tracker answer no torrent that stops until it's told to, so it's stopping for as long.</summary>
+    /// <returns>What completes once one says it stops, and what has the tracker answer it.</returns>
+    public (Task Stopping, Action Answer) HoldStops()
+    {
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _stopsAnswered = answer.Task;
+        return (_stopAnnounced.Task, () => answer.TrySetResult());
+    }
+
     private async Task AnswerAsync()
     {
         while (!_stopping.IsCancellationRequested)
@@ -190,7 +201,7 @@ internal sealed class Swarm : IAsyncDisposable
                 await AnswerAsync(await _tracker.GetContextAsync());
             }
             // Stopping ends the wait for a request, and an answer on its way
-            catch (Exception ex) when (_stopping.IsCancellationRequested && ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+            catch (Exception ex) when (_stopping.IsCancellationRequested && ex is HttpListenerException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
             {
                 return;
             }
@@ -215,6 +226,8 @@ internal sealed class Swarm : IAsyncDisposable
             if (context.Request.QueryString["event"] == "stopped")
             {
                 _announced.TryRemove(port, out _);
+                _stopAnnounced.TrySetResult();
+                await _stopsAnswered.WaitAsync(_stopping.Token);
             }
             else
             {
