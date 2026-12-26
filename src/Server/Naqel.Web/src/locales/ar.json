@@ -217,7 +217,6 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (مؤقت)",
       "nextTry": "المحاولة التالية: {time}",
-      "nextOnceBack": "يتابع",
       "followUpProblem": "تعذّرت المتابعة عبر مُحلِّل آخر",
       "type": "النوع",
       "from": "من",
@@ -373,8 +372,8 @@
     "missing": {
       "badge": "غير موصول",
       "silent": "لا يستجيب",
-      "why": "{backend} غير موصول. تنتظر عمليات النقل حتى يعود.",
-      "whySilent": "{backend} لا يستجيب. تنتظر عمليات النقل حتى يستجيب.",
+      "why": "{backend} غير موصول",
+      "whySilent": "{backend} لا يستجيب",
       "use": "الاستخدام بدونه…",
       "useTitle": "استخدام {name} بدون {backend}؟",
       "useDescription": "سيحفظ ناقل عندئذ على القرص الذي يوجد عليه المجلد الآن.",

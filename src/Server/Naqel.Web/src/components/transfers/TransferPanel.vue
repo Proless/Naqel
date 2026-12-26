@@ -226,8 +226,8 @@ const links = computed(() =>
         waiting
           ? t('transfers.details.nextTry', { time: absoluteTime(waiting) })
           : held
-            ? t('transfers.details.nextOnceBack')
-          : t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })
+            ? undefined
+            : t(job.error.isTransient ? 'transfers.details.errorKindTransient' : 'transfers.details.errorKind', { kind: t(`errorKinds.${job.error.kind}`) })
       "
       data-testid="job-error"
     />

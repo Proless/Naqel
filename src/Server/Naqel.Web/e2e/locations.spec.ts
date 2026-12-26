@@ -110,7 +110,7 @@ test('a location whose share is not mounted says so, its transfers wait for it, 
   await page.goto('/locations')
   const row = page.locator('[data-location="e2e-in"]')
   await expect(row.getByTestId('location-missing')).toHaveText('Not mounted')
-  await expect(row).toContainText("nas:/films isn't mounted. Transfers wait until it's back.")
+  await expect(row).toContainText("nas:/films isn't mounted")
   await expect(row.getByTestId('location-space')).toHaveCount(0)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/location-missing.png` })
