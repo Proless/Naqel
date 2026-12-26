@@ -26,7 +26,7 @@ namespace Naqel.Sftp;
 /// partial file takes the file's name, so a file made meanwhile fails the write or makes it take the next free name.</item>
 /// </list>
 /// </remarks>
-public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageDetails, IDisposable
+public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageRandomAccess, IStorageDetails, IDisposable
 {
     private readonly Func<SftpOptions, Action<string>, CancellationToken, Task<ISftpConnection>> _connect;
     private readonly SemaphoreSlim _connecting = new(1, 1);
@@ -186,6 +186,44 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
             throw new ArgumentException("A file needs a path", nameof(path));
         }
         return new SftpTarget(this, safe, mode);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Its reads and writes run at once, over the storage's connection. SFTP can't have the server put a file on its disk, so
+    /// <see cref="IStorageFile.FlushAsync"/> only fails where the connection broke since something was written, as the
+    /// server may have lost it.
+    /// </remarks>
+    public async Task<IStorageFile> OpenAsync(string path, bool write, CancellationToken cancellationToken)
+    {
+        var safe = SafePath(path);
+        if (write)
+        {
+            if (safe.Length == 0)
+            {
+                throw new ArgumentException("A file needs a path", nameof(path));
+            }
+            using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
+            if (await lease.Connection.GetAsync(FullPath(safe), cancellationToken).ConfigureAwait(false) == null)
+            {
+                await MakeFoldersAsync(lease.Connection, Parent(safe), cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    using var made = await lease.Connection.OpenWriteAsync(FullPath(safe), create: true, 0, cancellationToken).ConfigureAwait(false);
+                }
+                catch (TransferException ex) when (ex.Kind is TransferErrorKind.Protocol or TransferErrorKind.AlreadyExists)
+                {
+                    // It may have been made meanwhile, for which SFTP has no error of its own
+                    if (await lease.Connection.GetAsync(FullPath(safe), cancellationToken).ConfigureAwait(false) == null)
+                    {
+                        throw;
+                    }
+                }
+            }
+        }
+        var file = new SftpStorageFile(this, safe, write);
+        await file.OpenAsync(cancellationToken).ConfigureAwait(false);
+        return file;
     }
 
     /// <inheritdoc />

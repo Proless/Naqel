@@ -44,7 +44,7 @@ What stays as it is: sources and targets with their parts, retries and checkpoin
 | Continue a file partly written | Yes | Yes | Yes | No | Yes |
 | Several parts at once | Yes | Yes | Yes | No | Yes |
 | Read from anywhere in a file | Yes | Yes | Yes | If its server can | Yes |
-| Write anywhere in a file | Yes | To build (21c) | To build (21c) | No | No |
+| Write anywhere in a file | Yes | Yes | Yes | No | No |
 | A real path for other programs | Yes | No | No | No | No |
 | Copy on the server | By the system | To build (23a), if the server can | No: SSH.NET doesn't offer it | Yes | Yes |
 | Move on the server | Same disk | Same share | Same server | Yes | No |

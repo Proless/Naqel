@@ -64,7 +64,7 @@ public sealed class StorageTests
         {
             StorageKind.Folder => expected with { Resumable = true, ParallelParts = true, RandomAccess = true, LocalFolder = true, Copy = true },
             StorageKind.WebDav => expected with { Copy = true },
-            _ => expected with { Resumable = true, ParallelParts = true }
+            _ => expected with { Resumable = true, ParallelParts = true, RandomAccess = true }
         }, StorageAbilities.Of(under.Storage));
     }
 
@@ -407,6 +407,85 @@ public sealed class StorageTests
         Assert.Equal(4, await reading.ReadAsync(Big.Length - 4, end, Token));
         Assert.Equal(0, await reading.ReadAsync(Big.Length, end, Token));
         Assert.Equal(TransferErrorKind.NotFound, await KindOfAsync(() => storage.OpenAsync("nowhere/film.bin", write: false, Token)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_file_opened_anywhere_in_it_reads_what_was_written_last_also_where_it_read_before(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        if (under.Storage is not IStorageRandomAccess storage)
+        {
+            return;
+        }
+        await using var file = await storage.OpenAsync("film.bin", write: true, Token);
+        await file.WriteAsync(0, Big, Token);
+        var piece = new byte[10_000];
+
+        for (var round = 1; round <= 3; round++)
+        {
+            // From where the last read ended, and from where it began
+            Assert.Equal(piece.Length, await file.ReadAsync(50_000, piece, Token));
+            await file.WriteAsync(60_000, Enumerable.Repeat((byte)round, piece.Length).ToArray(), Token);
+            await file.WriteAsync(50_000, Enumerable.Repeat((byte)(round * 10), piece.Length).ToArray(), Token);
+            Assert.Equal(piece.Length, await file.ReadAsync(60_000, piece, Token));
+            Assert.All(piece, value => Assert.Equal(round, value));
+            Assert.Equal(piece.Length, await file.ReadAsync(50_000, piece, Token));
+            Assert.All(piece, value => Assert.Equal(round * 10, value));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_file_opened_anywhere_in_it_goes_on_after_its_connection_broke_and_says_that_something_may_be_lost(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        if (under.Storage is not IStorageRandomAccess storage || !under.BreakConnections())
+        {
+            return;
+        }
+        await using var file = await storage.OpenAsync("film.bin", write: true, Token);
+        await file.WriteAsync(0, Big.AsMemory(0, 1_000), Token);
+        await file.FlushAsync(Token);
+        // Nothing was written since, so nothing can be lost
+        under.BreakConnections();
+        await file.FlushAsync(Token);
+
+        await file.WriteAsync(1_000, Big.AsMemory(1_000, 1_000), Token);
+        under.BreakConnections();
+        await file.WriteAsync(2_000, Big.AsMemory(2_000, 1_000), Token);
+        var lost = await Assert.ThrowsAsync<TransferException>(() => file.FlushAsync(Token));
+        Assert.True(lost.IsTransient);
+
+        // Said once, so what's written again since is there
+        await file.WriteAsync(1_000, Big.AsMemory(1_000, 2_000), Token);
+        await file.FlushAsync(Token);
+        var read = new byte[3_000];
+        Assert.Equal(3_000, await file.ReadAsync(0, read, Token));
+        Assert.Equal(Big.Take(3_000), read);
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
+    public async Task A_file_opened_anywhere_in_it_is_closed_while_others_are_open_and_then_does_nothing(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        if (under.Storage is not IStorageRandomAccess storage || under.Storage is not IStorageMove moves)
+        {
+            return;
+        }
+        await using var other = await storage.OpenAsync("other.bin", write: true, Token);
+        var file = await storage.OpenAsync("one.bin", write: true, Token);
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(i => (i % 2 == 0 ? file : other).WriteAsync(i * 100, new byte[] { (byte)(i + 1) }, Token)));
+        await file.FlushAsync(Token);
+        await file.DisposeAsync();
+
+        await Assert.ThrowsAnyAsync<ObjectDisposedException>(() => file.WriteAsync(0, new byte[] { 9 }, Token));
+        // Closed on the server too, so it can take another name
+        await moves.MoveAsync(await ItemAsync(under.Storage, "one.bin"), "two.bin", Token);
+        await other.WriteAsync(100, new byte[] { 7 }, Token);
+        Assert.Equal((1801, 1), (under.Files()["two.bin"].Length, under.Files()["two.bin"][0]));
+        Assert.Equal((1901, 7), (under.Files()["other.bin"].Length, under.Files()["other.bin"][100]));
     }
 
     [Theory]

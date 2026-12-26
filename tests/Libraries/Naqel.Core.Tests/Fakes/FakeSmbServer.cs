@@ -87,11 +87,12 @@ public sealed class FakeSmbServer
     /// Restarts the server after its power failed: every connection breaks, and what wasn't flushed is gone, while the files
     /// keep their names and lengths, as they can on a real one.
     /// </summary>
-    public void LosePower()
+    /// <param name="noticed">Whether the connections know it at once, and not only with the next request.</param>
+    public void LosePower(bool noticed = true)
     {
         lock (_lock)
         {
-            Disconnect();
+            _connections.ForEach(connection => connection.Break(noticed));
             foreach (var node in _nodes.Values.Where(node => node.Content != null))
             {
                 var left = new byte[node.Content!.Length];
@@ -166,6 +167,7 @@ public sealed class FakeSmbServer
     private sealed class Connection(FakeSmbServer server) : ISmbConnection
     {
         private int _asking;
+        private bool _broken;
 
         public bool IsConnected { get; private set; } = true;
 
@@ -269,6 +271,8 @@ public sealed class FakeSmbServer
 
         public void Dispose() => IsConnected = false;
 
+        public void Break(bool noticed) => (_broken, IsConnected) = (true, IsConnected && !noticed);
+
         private void Folder(string path)
         {
             if (path.Length > 0 && (!server._nodes.TryGetValue(path, out var node) || node.Content != null))
@@ -300,6 +304,7 @@ public sealed class FakeSmbServer
                 await Task.Yield();
                 lock (server._lock)
                 {
+                    IsConnected &= !_broken;
                     return IsConnected ? answer() : throw new TransferException("The connection to the server failed", TransferErrorKind.Network, isTransient: true);
                 }
             }
