@@ -1,14 +1,15 @@
 import { defineConfig } from '@playwright/test'
+import { workers } from './e2e/servers'
 
-// Runs against servers that tools/docker/e2e-web.sh starts from the image: NAQEL_OPEN without a password, and
-// NAQEL_PROTECTED with the password in NAQEL_PASSWORD
+// Runs against servers that deploy/docker/e2e-web.sh starts from the image. The specs run at once, NAQEL_WORKERS of them,
+// and the tests of one after another, but for a spec that says its tests may run at once too
 export default defineConfig({
   testDir: 'e2e',
   globalSetup: './e2e/global-setup.ts',
   outputDir: process.env.NAQEL_RESULTS ?? 'test-results',
   reporter: 'list',
   timeout: 30_000,
-  workers: 1,
+  workers,
   use: {
     browserName: 'chromium',
     viewport: { width: 1280, height: 800 },

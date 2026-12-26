@@ -1,8 +1,8 @@
-import { servers } from './servers'
+import { allServers } from './servers'
 
 // The servers start with the tests; each one answers /api/info once it's up
 export default async function waitForServers(): Promise<void> {
-  for (const server of [servers.open, servers.actions, servers.protected, servers.fresh, servers.plugins]) {
+  for (const server of allServers) {
     const until = Date.now() + 60_000
     for (;;) {
       try {

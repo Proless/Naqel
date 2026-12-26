@@ -1,8 +1,15 @@
-/** The servers the tests run against, which deploy/docker/e2e-web.sh starts. */
+/** How many tests run at once, each worker on an open and an actions server of its own, so no test sees another's changes. */
+export const workers = Number(process.env.NAQEL_WORKERS ?? 1)
+
+const ofWorker = (address: string, worker = process.env.TEST_PARALLEL_INDEX ?? '0') => address.replace('{worker}', worker)
+const open = process.env.NAQEL_OPEN ?? 'http://localhost:8080'
+const actions = process.env.NAQEL_ACTIONS ?? 'http://localhost:8083'
+
+/** The servers a test runs against, which deploy/docker/e2e-web.sh starts. Those that aren't a worker's own are one spec's. */
 export const servers = {
-  open: process.env.NAQEL_OPEN ?? 'http://localhost:8080',
+  open: ofWorker(open),
   // Like open, for the tests that add, pause and remove downloads, so they don't change what the others see
-  actions: process.env.NAQEL_ACTIONS ?? 'http://localhost:8083',
+  actions: ofWorker(actions),
   protected: process.env.NAQEL_PROTECTED ?? 'http://localhost:8081',
   // A server without a password that a test gives one, so it's used by that test only
   fresh: process.env.NAQEL_FRESH ?? 'http://localhost:8082',
@@ -19,6 +26,14 @@ export const servers = {
   input: '/e2e/in',
   output: '/e2e/out',
 }
+
+/** Every server, for all workers. */
+export const allServers = [
+  ...Array.from({ length: workers }, (_, worker) => [ofWorker(open, String(worker)), ofWorker(actions, String(worker))]).flat(),
+  servers.protected,
+  servers.fresh,
+  servers.plugins,
+]
 
 /** Where screenshots for people to look at go, as well as the failures'. */
 export const screenshots = `${process.env.NAQEL_RESULTS ?? 'test-results'}/screenshots`
