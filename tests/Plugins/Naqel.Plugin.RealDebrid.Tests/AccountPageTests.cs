@@ -22,6 +22,9 @@ public sealed class AccountPageTests
 
     private static IEnumerable<(object?, object?)> NamesOf(PageResponse page) => RowsOf(page).Select(row => (row["name"], row["state"]));
 
+    // Whether each was added to Naqel
+    private static IEnumerable<(object?, object?)> AddedOf(PageResponse page) => RowsOf(page).Select(row => (row["name"], row["naqel"]));
+
     private static string RowOf(PageResponse page, string name) => TablesOf(page).SelectMany(table => table.Rows).Single(row => row.Cells[0].Text == name).Id;
 
     // What the lists say, in the place of a table or below it
@@ -51,7 +54,7 @@ public sealed class AccountPageTests
 
         Assert.Equal([("torrents", "Torrents"), ("downloads", "Downloads")], page.View!.Blocks.OfType<GroupBlock>().Select(group => (group.Key, group.Title)));
         Assert.Equal([("album", "Ready", 2_100d), ("film.mkv", "Ready", 4_000d)], RowsOf(page).Select(row => ((string)row["name"]!, (string)row["state"]!, (double)row["size"]!)));
-        Assert.All(TablesOf(page), table => Assert.Equal(["name", "size", "added", "state"], table.Columns.Select(column => column.Key)));
+        Assert.All(TablesOf(page), table => Assert.Equal(["name", "size", "added", "state", "naqel"], table.Columns.Select(column => column.Key)));
         Assert.Equal(new DateTimeOffset(2026, 12, 24, 10, 1, 0, TimeSpan.Zero).ToUnixTimeSeconds(), (double)RowsOf(page)[0]["added"]!);
         Assert.Equal([("account", null, "alice"), ("premium", new DateTimeOffset(2027, 3, 4, 10, 20, 30, TimeSpan.Zero).ToUnixTimeSeconds(), null), ("active", 0d, null)],
             Assert.Single(page.View!.Blocks.OfType<FactsBlock>()).Facts.Select(fact => (fact.Key, fact.Number, fact.Text)));
@@ -64,15 +67,20 @@ public sealed class AccountPageTests
         await CompletedAsync(run, album);
 
         Assert.Equal(["album/cover.jpg", "album/one/track 2.flac", "film.mkv"], run.Saved.Keys.Order(StringComparer.Ordinal));
-        page = await run.ShowPageAsync();
-        Assert.Equal(["No matching torrents", "No matching downloads"], TextsOf(page));
-        Assert.Equal([("album", "Added"), ("film.mkv", "Added")], NamesOf(await run.ShowPageAsync(filter: "all")));
+        Assert.Equal(["No matching torrents", "No matching downloads"], TextsOf(await run.ShowPageAsync(filter: "notAdded")));
+        foreach (var filter in new[] { "all", "added" })
+        {
+            Assert.Equal([("album", "Added"), ("film.mkv", "Added")], AddedOf(await run.ShowPageAsync(filter: filter)));
+        }
+        // What it is at Real-Debrid stays there to see
+        Assert.Equal([("album", "Ready"), ("film.mkv", "Ready")], NamesOf(await run.ShowPageAsync()));
 
         // Nothing was taken out of the account, also not once the transfers are removed, which counts them as not added again
         await run.Manager.RemoveAsync(film.Id, cancellationToken: Token);
         await run.Manager.RemoveAsync(album.Id, cancellationToken: Token);
         run.Time.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal([("album", "Ready"), ("film.mkv", "Ready")], NamesOf(await run.ShowPageAsync()));
+        Assert.Equal([("album", "Not added"), ("film.mkv", "Not added")], AddedOf(await run.ShowPageAsync(filter: "notAdded")));
+        Assert.Equal(["No matching torrents", "No matching downloads"], TextsOf(await run.ShowPageAsync(filter: "added")));
         Assert.DoesNotContain(run.Service.Asked, asked => asked.Path.Contains("delete", StringComparison.Ordinal));
     }
 
@@ -87,14 +95,14 @@ public sealed class AccountPageTests
 
         // Its files stay in the account's downloads, with links that no transfer has
         Assert.Equal(3, run.Service.Downloads.Count);
-        Assert.Equal(["No torrents", "No matching downloads"], TextsOf(await run.ShowPageAsync()));
+        Assert.Equal(["No torrents", "No matching downloads"], TextsOf(await run.ShowPageAsync(filter: "notAdded")));
         await run.RestartAsync();
-        var all = await run.ShowPageAsync(filter: "all");
+        var all = await run.ShowPageAsync();
         Assert.Equal(["No torrents"], TextsOf(all));
-        Assert.Equal(3, NamesOf(all).Count(row => row.Item2 is "Added"));
+        Assert.Equal(3, AddedOf(all).Count(row => row.Item2 is "Added"));
 
         await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
-        Assert.Equal(["cover.jpg", "track 1.flac", "track 2.flac"], NamesOf(await run.ShowPageAsync()).Select(row => (string)row.Item1!).Order(StringComparer.Ordinal));
+        Assert.Equal(["cover.jpg", "track 1.flac", "track 2.flac"], NamesOf(await run.ShowPageAsync(filter: "notAdded")).Select(row => (string)row.Item1!).Order(StringComparer.Ordinal));
         await UntilAsync(() => File.ReadAllText(Path.Combine(run.Data, "handed-out.txt")).Length == 0, "which files were for it is forgotten");
     }
 
@@ -107,8 +115,44 @@ public sealed class AccountPageTests
         await run.AdvanceUntilAsync(() => run.Service.Torrents.Values.Any(torrent => torrent.State == "downloading"), "Naqel's is there");
         run.Service.AddOnSite("alice", Album(), 1);
 
-        Assert.Equal(["No matching torrents", "No downloads"], TextsOf(await run.ShowPageAsync()));
-        Assert.Equal(2, RowsOf(await run.ShowPageAsync(filter: "all")).Count);
+        Assert.Equal(["No matching torrents", "No downloads"], TextsOf(await run.ShowPageAsync(filter: "notAdded")));
+        Assert.Equal(2, RowsOf(await run.ShowPageAsync()).Count);
+    }
+
+    [Fact]
+    public async Task What_the_site_handed_out_of_a_torrent_is_the_torrents_and_one_file_however_often_it_was_handed_out()
+    {
+        await using var run = await StartAsync("alice");
+        var torrent = run.Service.AddOnSite("alice", Album(), 1);
+        var link = run.Service.Torrents[torrent].Links[0];
+        run.Service.HandOutOnSite("alice", link);
+        run.Service.HandOutOnSite("alice", link);
+        Assert.Equal([("album", "Not added")], AddedOf(await run.ShowPageAsync()));
+
+        // The torrent was deleted there, and its file is still among the downloads, as one
+        run.Service.Torrents.TryRemove(torrent, out _);
+        run.Time.Advance(TimeSpan.FromMinutes(1));
+        var page = await run.ShowPageAsync();
+        Assert.Equal([("cover.jpg", "Not added")], AddedOf(page));
+        await CompletedAsync(run, await AddFromPageAsync(run, "cover.jpg"));
+        Assert.Equal([("cover.jpg", "Added")], AddedOf(await run.ShowPageAsync()));
+
+        await run.ShowPageAsync(AccountPage.DeleteAction, [RowOf(page, "cover.jpg")]);
+        Assert.Empty(run.Service.Downloads);
+    }
+
+    [Fact]
+    public async Task What_another_resolver_transfers_isnt_added()
+    {
+        await using var run = await StartAsync("alice");
+        run.Service.Files[Link] = ("film.mkv", Content(4_000));
+        run.Service.HandOut("alice", Link);
+
+        var job = await run.AddAsync(Link, resolver: "naqel");
+        Assert.Equal([("film.mkv", "Not added")], AddedOf(await run.ShowPageAsync(filter: "notAdded")));
+        await run.Manager.RemoveAsync(job.Id, cancellationToken: Token);
+        await run.AddAsync(Link, resolver: "real-debrid");
+        Assert.Equal([("film.mkv", "Added")], AddedOf(await run.ShowPageAsync(filter: "added")));
     }
 
     [Fact]
@@ -121,7 +165,7 @@ public sealed class AccountPageTests
         await UntilAsync(() => run.Manager.Find(job.Id)!.Progress.Transferred > 20_000, "some of it arrived");
         await run.Manager.PauseAsync(job.Id, Token);
 
-        var deleted = await run.ShowPageAsync(AccountPage.DeleteAction, [RowOf(await run.ShowPageAsync(filter: "all"), "disc")], filter: "all");
+        var deleted = await run.ShowPageAsync(AccountPage.DeleteAction, [RowOf(await run.ShowPageAsync(), "disc")]);
         Assert.Equal("Deleted from Real-Debrid", deleted.Message);
         Assert.Equal(["No torrents", "No downloads"], TextsOf(deleted));
         Assert.False(run.Service.Torrents.ContainsKey(torrent));
@@ -189,9 +233,9 @@ public sealed class AccountPageTests
         Assert.Equal(run.Service.Torrents[torrent].Links.Order(StringComparer.Ordinal), links.Order(StringComparer.Ordinal));
 
         await run.AddAsync(links[0], resolver: "real-debrid");
-        Assert.Equal([("album", "Ready")], NamesOf(await run.ShowPageAsync()));
+        Assert.Equal([("album", "Not added")], AddedOf(await run.ShowPageAsync()));
         await run.AddAsync(links[1], resolver: "real-debrid");
-        Assert.Empty(NamesOf(await run.ShowPageAsync()));
+        Assert.Equal([("album", "Added")], AddedOf(await run.ShowPageAsync()));
 
         static IEnumerable<ViewItem> Leaves(IEnumerable<ViewItem> items) => items.SelectMany(item => item.Children.Count > 0 ? Leaves(item.Children) : [item]);
     }
@@ -290,7 +334,7 @@ public sealed class AccountPageTests
         Assert.Equal(["Episode 0.mkv"], RowsOf(await run.ShowPageAsync(name: " episode 0.")).Select(row => row["name"]));
         page = await run.ShowPageAsync(name: "season");
         Assert.Equal(["No torrents", "No matching downloads"], TextsOf(page));
-        Assert.Equal(["notAdded", "season"], Assert.Single(page.View!.Blocks.OfType<FieldsBlock>()).Fields.Select(field => field.Default));
+        Assert.Equal(["all", "season"], Assert.Single(page.View!.Blocks.OfType<FieldsBlock>()).Fields.Select(field => field.Default));
     }
 
     [Fact]
@@ -301,7 +345,7 @@ public sealed class AccountPageTests
         var looking = run.InspectAsync(Magnet);
         await UntilAsync(() => !run.Service.Torrents.IsEmpty, "it's there to be looked at");
 
-        Assert.Empty(RowsOf(await run.ShowPageAsync(filter: "all")));
+        Assert.Empty(RowsOf(await run.ShowPageAsync()));
         await run.AdvanceUntilAsync(() => looking.IsCompleted, "given up");
         await Assert.ThrowsAsync<TransferException>(() => looking);
 

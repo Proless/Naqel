@@ -116,7 +116,7 @@ internal sealed class RealDebridRun : IAsyncDisposable
             resolverSettings: files == null ? null : new Dictionary<string, IReadOnlyDictionary<string, string>> { ["real-debrid"] = new Dictionary<string, string> { ["files"] = files } }, cancellationToken: Token);
 
     /// <summary>What the page of the account answers: as it opens, or with a button pressed for rows.</summary>
-    public Task<PageResponse> ShowPageAsync(string? action = null, string[]? rows = null, string filter = "notAdded", string name = "") =>
+    public Task<PageResponse> ShowPageAsync(string? action = null, string[]? rows = null, string filter = "all", string name = "") =>
         _plugin!.ShowPageAsync(AccountPage.Key, new PageRequest { Action = action, Rows = rows ?? [], Values = new Dictionary<string, string> { [AccountPage.FilterField] = filter, [AccountPage.NameField] = name } }, Token);
 
     /// <summary>What the plugin's action answers.</summary>

@@ -7,13 +7,13 @@ export const accountPage = '/pages/real-debrid/account'
 export const plugin = 'Naqel.Plugin.RealDebrid'
 
 export type Asked = { action: string | null; rows: string[]; values: Record<string, string> }
-export type Entry = { id: string; name: string; size: number; minute: number; state: string; progress?: number; link: string }
+export type Entry = { id: string; name: string; size: number; minute: number; state: string; added?: boolean; progress?: number; link: string }
 
 export const entries: Entry[] = [
   { id: 'download:7:D2', name: 'A film with a rather long name that says everything about it (2026) 2160p.mkv', size: 14_200_000_000, minute: 40, state: 'Ready', link: 'https://hoster.example/film' },
   { id: 'torrent:7:T2', name: 'ubuntu-24.04.1-desktop-amd64.iso', size: 6_200_000_000, minute: 30, state: 'Downloading', progress: 0.45, link: 'real-debrid://real-debrid.com/torrents/T2/ubuntu-24.04.1-desktop-amd64.iso' },
   { id: 'torrent:7:T1', name: 'Holiday photos', size: 812_000_000, minute: 20, state: 'Awaiting file selection', link: 'real-debrid://real-debrid.com/torrents/T1/Holiday%20photos' },
-  { id: 'download:7:D1', name: 'manual.pdf', size: 12_400_000, minute: 10, state: 'Added', link: 'https://hoster.example/manual' },
+  { id: 'download:7:D1', name: 'manual.pdf', size: 12_400_000, minute: 10, state: 'Ready', added: true, link: 'https://hoster.example/manual' },
 ]
 
 const field = (key: string, title: string, kind: string, value: string, more = {}) => ({ key, title, kind, description: null, default: value, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null, advanced: false, ...more })
@@ -25,7 +25,7 @@ function listOf(key: 'torrents' | 'downloads', title: string, there: readonly En
   const found = all.filter(matches)
   const none = all.length === 0 ? { text: `No ${key}`, key: `texts.${key}.none` } : { text: `No matching ${key}`, key: `texts.${key}.noMatch` }
   const progress = found.some((entry) => entry.progress != null)
-  const columns = [['name', 'Name', 'Text'], ['size', 'Size', 'Bytes'], ['added', 'Date', 'Time'], ['state', 'Status', 'Text'], ...(progress ? [['progress', 'Progress', 'Percent']] : [])]
+  const columns = [['name', 'Name', 'Text'], ['size', 'Size', 'Bytes'], ['added', 'Date', 'Time'], ['state', 'Status', 'Text'], ['naqel', 'Naqel', 'Text'], ...(progress ? [['progress', 'Progress', 'Percent']] : [])]
   const table = {
     type: 'table',
     key,
@@ -33,7 +33,7 @@ function listOf(key: 'torrents' | 'downloads', title: string, there: readonly En
     empty: null,
     selectable: true,
     columns: columns.map(([key, title, kind]) => ({ key, title, kind })),
-    rows: found.map((entry) => ({ id: entry.id, image: '', imageType: null, cells: [entry.name, entry.size, time(entry.minute), entry.state, ...(progress ? [entry.progress ?? null] : [])].map(cell) })),
+    rows: found.map((entry) => ({ id: entry.id, image: '', imageType: null, cells: [entry.name, entry.size, time(entry.minute), entry.state, entry.added ? 'Added' : 'Not added', ...(progress ? [entry.progress ?? null] : [])].map(cell) })),
     actions: [
       { key: 'add', title: 'Add to Naqel', kind: 'Secondary', url: null, confirm: null },
       { key: 'delete', title: 'Delete from Real-Debrid', kind: 'Danger', url: null, confirm: 'The selected items will be permanently deleted from your Real-Debrid account. Downloaded files are kept. Transfers still waiting for Real-Debrid may fail.' },
@@ -43,9 +43,9 @@ function listOf(key: 'torrents' | 'downloads', title: string, there: readonly En
 }
 
 function viewOf(there: readonly Entry[], values: Record<string, string>): object {
-  const filter = values.filter === 'all' ? 'all' : 'notAdded'
+  const filter = values.filter ?? 'all'
   const name = values.name ?? ''
-  const matches = (entry: Entry) => (filter === 'all' || entry.state !== 'Added') && entry.name.toLowerCase().includes(name.toLowerCase())
+  const matches = (entry: Entry) => (filter === 'all' || (entry.added ?? false) === (filter === 'added')) && entry.name.toLowerCase().includes(name.toLowerCase())
   const facts = [
     { key: 'account', title: 'Account', kind: 'Text', number: null, text: 'alice' },
     { key: 'premium', title: 'Premium until', kind: 'Time', number: Date.UTC(2027, 2, 4, 10, 20) / 1000, text: null },
@@ -55,7 +55,7 @@ function viewOf(there: readonly Entry[], values: Record<string, string>): object
     title: null, image: '', imageType: null, facts: [], refreshOn: ['filter', 'name'],
     blocks: [
       { type: 'facts', facts },
-      { type: 'fields', fields: [field('filter', 'Filter', 'Choice', filter, { choices: ['notAdded', 'all'], choiceTitles: { notAdded: 'Not added', all: 'All' } }), field('name', 'Filter by name', 'Text', name)] },
+      { type: 'fields', fields: [field('filter', 'Filter', 'Choice', filter, { choices: ['all', 'notAdded', 'added'], choiceTitles: { all: 'All', notAdded: 'Not added', added: 'Added' } }), field('name', 'Filter by name', 'Text', name)] },
       listOf('torrents', 'Torrents', there, matches),
       listOf('downloads', 'Downloads', there, matches),
     ],

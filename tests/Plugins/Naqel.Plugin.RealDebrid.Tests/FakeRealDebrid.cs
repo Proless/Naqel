@@ -270,6 +270,22 @@ public sealed class FakeRealDebrid : HttpMessageHandler
         }
     }
 
+    /// <summary>
+    /// Hands out a torrent's file as Real-Debrid's site does, under its link with three characters more, and another entry of
+    /// the downloads each time: the entry's id.
+    /// </summary>
+    public string HandOutOnSite(string user, string link)
+    {
+        lock (Downloads)
+        {
+            var (name, content) = Files[link];
+            var entry = new FakeDownload(user, $"D{++_entries}", link + "44C", name, content.Length, Next());
+            Files[entry.Link] = (name, content);
+            Downloads[entry.Id] = entry;
+            return entry.Id;
+        }
+    }
+
     /// <summary>Adds a torrent as the user does on Real-Debrid's site, with the files selected there, or none yet: its id.</summary>
     public string AddOnSite(string user, FakeTorrent torrent, params int[] selected)
     {

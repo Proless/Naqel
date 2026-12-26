@@ -64,7 +64,7 @@ public sealed class RealDebridPlugin : INaqelPlugin
         var api = new RealDebridApi(client, context.Accounts, texts, time);
         registry.AddAccountProvider(new RealDebridAccounts(client, hosters, texts, time));
         var torrents = new Torrents(api, Path.Combine(context.DataDirectory, "torrents.json"), texts, time);
-        var handedOut = new HandedOut(Path.Combine(context.DataDirectory, "handed-out.txt"), () => context.Jobs.All);
+        var handedOut = new HandedOut(Path.Combine(context.DataDirectory, "handed-out.txt"), () => [.. context.Jobs.All.Where(job => job.Resolver == RealDebridApi.Service)]);
         var resolver = new RealDebridResolver(api, hosters, torrents, handedOut, transport, context.Accounts, context.Settings.GetValue, texts);
         registry.AddResolver(new TransferResolver(RealDebridApi.Service, "Real-Debrid") { Sources = resolver, HandlesAutomatically = resolver.HandlesAutomatically });
         registry.AddObserver(torrents);

@@ -35,8 +35,9 @@
         "filter": {
           "title": "عامل التصفية",
           "choices": {
+            "all": "الكل",
             "notAdded": "غير مُضاف",
-            "all": "الكل"
+            "added": "مُضاف"
           }
         },
         "name": { "title": "التصفية بالاسم" }
@@ -64,7 +65,6 @@
         "state": {
           "title": "الحالة",
           "values": {
-            "Added": "مُضاف",
             "Ready": "جاهز",
             "Downloading": "قيد التنزيل",
             "Queued": "في قائمة الانتظار",
@@ -72,6 +72,13 @@
             "Retrieving metadata": "جارٍ جلب البيانات الوصفية",
             "Awaiting file selection": "بانتظار تحديد الملفات",
             "Failed": "فشل"
+          }
+        },
+        "naqel": {
+          "title": "Naqel",
+          "values": {
+            "Added": "مُضاف",
+            "Not added": "غير مُضاف"
           }
         },
         "progress": { "title": "التقدم" },
@@ -87,8 +94,14 @@
         "state": {
           "title": "الحالة",
           "values": {
-            "Added": "مُضاف",
             "Ready": "جاهز"
+          }
+        },
+        "naqel": {
+          "title": "Naqel",
+          "values": {
+            "Added": "مُضاف",
+            "Not added": "غير مُضاف"
           }
         },
         "account": { "title": "الحساب" }

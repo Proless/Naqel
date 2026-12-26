@@ -18,11 +18,14 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     /// <summary>The filter by whether an entry was added to Naqel.</summary>
     public const string FilterField = "filter";
 
-    /// <summary>Its choice of those Naqel has no transfer for.</summary>
+    /// <summary>Its choice of all of them, which the page starts with.</summary>
+    public const string All = "all";
+
+    /// <summary>Its choice of those no transfer through Real-Debrid is there for.</summary>
     public const string NotAdded = "notAdded";
 
-    /// <summary>Its choice of all of them.</summary>
-    public const string All = "all";
+    /// <summary>Its choice of those there's one for.</summary>
+    public const string Added = "added";
 
     /// <summary>The field for a part of an entry's name.</summary>
     public const string NameField = "name";
@@ -59,8 +62,9 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     public static IReadOnlyDictionary<string, string> Words { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [$"pages.{Key}.fields.{FilterField}.title"] = "Filter",
-        [$"pages.{Key}.fields.{FilterField}.choices.{NotAdded}"] = "Not added",
         [$"pages.{Key}.fields.{FilterField}.choices.{All}"] = "All",
+        [$"pages.{Key}.fields.{FilterField}.choices.{NotAdded}"] = "Not added",
+        [$"pages.{Key}.fields.{FilterField}.choices.{Added}"] = "Added",
         [$"pages.{Key}.fields.{NameField}.title"] = "Filter by name",
         [$"pages.{Key}.actions.{AddAction}.title"] = "Add to Naqel",
         [$"pages.{Key}.actions.{DeleteAction}.title"] = "Delete from Real-Debrid",
@@ -83,7 +87,6 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         [$"tables.{TorrentsList}.columns.size.title"] = "Size",
         [$"tables.{TorrentsList}.columns.added.title"] = "Date",
         [$"tables.{TorrentsList}.columns.state.title"] = "Status",
-        [$"tables.{TorrentsList}.columns.state.values.Added"] = "Added",
         [$"tables.{TorrentsList}.columns.state.values.Ready"] = "Ready",
         [$"tables.{TorrentsList}.columns.state.values.Downloading"] = "Downloading",
         [$"tables.{TorrentsList}.columns.state.values.Queued"] = "Queued",
@@ -91,6 +94,9 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         [$"tables.{TorrentsList}.columns.state.values.Retrieving metadata"] = "Retrieving metadata",
         [$"tables.{TorrentsList}.columns.state.values.Awaiting file selection"] = "Awaiting file selection",
         [$"tables.{TorrentsList}.columns.state.values.Failed"] = "Failed",
+        [$"tables.{TorrentsList}.columns.naqel.title"] = "Naqel",
+        [$"tables.{TorrentsList}.columns.naqel.values.Added"] = "Added",
+        [$"tables.{TorrentsList}.columns.naqel.values.Not added"] = "Not added",
         [$"tables.{TorrentsList}.columns.progress.title"] = "Progress",
         [$"tables.{TorrentsList}.columns.account.title"] = "Account",
         [$"tables.{DownloadsList}.title"] = "Downloads",
@@ -98,8 +104,10 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         [$"tables.{DownloadsList}.columns.size.title"] = "Size",
         [$"tables.{DownloadsList}.columns.added.title"] = "Date",
         [$"tables.{DownloadsList}.columns.state.title"] = "Status",
-        [$"tables.{DownloadsList}.columns.state.values.Added"] = "Added",
         [$"tables.{DownloadsList}.columns.state.values.Ready"] = "Ready",
+        [$"tables.{DownloadsList}.columns.naqel.title"] = "Naqel",
+        [$"tables.{DownloadsList}.columns.naqel.values.Added"] = "Added",
+        [$"tables.{DownloadsList}.columns.naqel.values.Not added"] = "Not added",
         [$"tables.{DownloadsList}.columns.account.title"] = "Account"
     };
 
@@ -180,10 +188,10 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
 
     private PluginView ViewOf(IReadOnlyList<Contents> contents, IReadOnlyDictionary<string, string> values)
     {
-        var filter = values.GetValueOrDefault(FilterField) == All ? All : NotAdded;
+        var filter = values.GetValueOrDefault(FilterField) is (NotAdded or Added) and var chosen ? chosen : All;
         var name = values.GetValueOrDefault(NameField)?.Trim() ?? "";
         var entries = contents.SelectMany(EntriesOf).OrderByDescending(entry => entry.Added ?? DateTimeOffset.MinValue).ToLookup(entry => entry.Torrent != null);
-        bool Matches(Entry entry) => (filter == All || !entry.IsAdded) && (name.Length == 0 || entry.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase));
+        bool Matches(Entry entry) => (filter == All || entry.IsAdded == (filter == Added)) && (name.Length == 0 || entry.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase));
         return new PluginView
         {
             Blocks =
@@ -193,8 +201,8 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
                 [
                     new SettingDefinition(FilterField, Words[$"pages.{Key}.fields.{FilterField}.title"], SettingKind.Choice)
                     {
-                        Choices = [NotAdded, All], Default = filter,
-                        ChoiceTitles = new[] { NotAdded, All }.ToDictionary(choice => choice, choice => Words[$"pages.{Key}.fields.{FilterField}.choices.{choice}"])
+                        Choices = [All, NotAdded, Added], Default = filter,
+                        ChoiceTitles = new[] { All, NotAdded, Added }.ToDictionary(choice => choice, choice => Words[$"pages.{Key}.fields.{FilterField}.choices.{choice}"])
                     },
                     new SettingDefinition(NameField, Words[$"pages.{Key}.fields.{NameField}.title"], SettingKind.Text) { Default = name }
                 ]),
@@ -255,7 +263,8 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
             (ColumnOf("name", FactKind.Text), entry => TableCell.TextOf(entry.Name)),
             (ColumnOf("size", FactKind.Bytes), entry => new TableCell { Number = entry.Length }),
             (ColumnOf("added", FactKind.Time), entry => new TableCell { Number = entry.Added?.ToUnixTimeSeconds() }),
-            (ColumnOf("state", FactKind.Text), entry => TableCell.TextOf(entry.IsAdded ? "Added" : entry.State))
+            (ColumnOf("state", FactKind.Text), entry => TableCell.TextOf(entry.State)),
+            (ColumnOf("naqel", FactKind.Text), entry => TableCell.TextOf(entry.IsAdded ? "Added" : "Not added"))
         ];
         if (entries.Any(entry => entry.Progress != null))
         {
@@ -276,18 +285,19 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         };
     }
 
-    // The torrents, each with the entries its files have among the downloads, and then the other downloads
+    // The torrents, each with the entries its files have among the downloads, and then the other downloads, each file once.
+    // What another resolver transfers, such as BitTorrent the same torrent, isn't added from here
     private List<Entry> EntriesOf(Contents account)
     {
-        var there = jobs.All;
+        var there = jobs.All.Where(job => job.Resolver == RealDebridApi.Service).ToList();
         var jobIds = there.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         var references = there.Select(job => job.Reference).ToList();
-        var links = references.Select(reference => reference.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+        var links = references.Select(FileOf).ToHashSet(StringComparer.Ordinal);
         var ids = references.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var hashes = references.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var files = handedOut.Files;
-        var downloads = account.Downloads.ToLookup(download => download.Link.AbsoluteUri, StringComparer.Ordinal);
-        bool IsAdded(Uri link) => links.Contains(link.AbsoluteUri) || downloads[link.AbsoluteUri].Any(download => files.Contains(download.Id));
+        var downloads = account.Downloads.ToLookup(download => FileOf(download.Link), StringComparer.Ordinal);
+        bool IsAdded(string file) => links.Contains(file) || downloads[file].Any(download => files.Contains(download.Id));
 
         var entries = new List<Entry>();
         var ofTorrents = new HashSet<string>(StringComparer.Ordinal);
@@ -298,19 +308,33 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
             {
                 continue;
             }
-            ofTorrents.UnionWith(torrent.Links.Select(link => link.AbsoluteUri));
+            var its = torrent.Links.Select(FileOf).Distinct(StringComparer.Ordinal).ToList();
+            ofTorrents.UnionWith(its);
             var state = StateOf(torrent.State);
             entries.Add(new Entry($"torrent:{account.Account.Id}:{torrent.Torrent.Id}", account.Account.Id, torrent.Name, torrent.Length, torrent.Added, state,
                 state is "Ready" or "Failed" ? null : torrent.Progress / 100.0, Torrents.LinkOf(torrent.Torrent.Id, torrent.Name),
-                forAJob || ids.Contains(torrent.Torrent.Id) || hashes.Contains(torrent.Hash) || torrent.Links.Count > 0 && torrent.Links.All(IsAdded))
+                forAJob || ids.Contains(torrent.Torrent.Id) || hashes.Contains(torrent.Hash) || its.Count > 0 && its.All(IsAdded))
             {
                 Torrent = torrent.Torrent,
-                Downloads = [.. torrent.Links.SelectMany(link => downloads[link.AbsoluteUri]).Distinct()]
+                Downloads = [.. its.SelectMany(file => downloads[file])]
             });
         }
-        entries.AddRange(account.Downloads.Where(download => !ofTorrents.Contains(download.Link.AbsoluteUri)).Select(download =>
-            new Entry($"download:{account.Account.Id}:{download.Id}", account.Account.Id, download.Name, download.Length, download.Added, "Ready", null, download.Link, IsAdded(download.Link)) { Downloads = [download] }));
+        foreach (var file in downloads.Where(file => !ofTorrents.Contains(file.Key)))
+        {
+            // Known by the first of its entries, which stays the same as it's handed out again, and shown as in the last
+            List<ListedDownload> handed = [.. file.OrderBy(download => download.Added ?? DateTimeOffset.MinValue)];
+            var last = handed[^1];
+            entries.Add(new Entry($"download:{account.Account.Id}:{handed[0].Id}", account.Account.Id, last.Name, last.Length, last.Added, "Ready", null, last.Link, IsAdded(file.Key)) { Downloads = handed });
+        }
         return entries;
+    }
+
+    // Which file a link leads to. In Real-Debrid's own the first 13 characters say so; its site adds more to those it hands out,
+    // which the links of a torrent don't have
+    private static string FileOf(Uri link)
+    {
+        const int IdLength = 13;
+        return link.Host == "real-debrid.com" && link.Segments is [_, "d/", { Length: > IdLength } id] ? $"{link.GetLeftPart(UriPartial.Authority)}/d/{id[..IdLength]}" : link.AbsoluteUri;
     }
 
     // A torrent's status there, as the page words it
