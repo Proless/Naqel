@@ -27,7 +27,7 @@ public sealed class SearchPage(YtDlpEngine engine, IPluginLocalizer localizer)
     /// <summary>The page, as the side bar names it.</summary>
     public static PluginPage Page { get; } = new(Key, "Search videos", PageIcon.Search)
     {
-        Description = "Find videos on YouTube, and download those you choose."
+        Description = "Search YouTube and download videos."
     };
 
     private static readonly IReadOnlyList<TableColumn> Columns =
@@ -52,19 +52,19 @@ public sealed class SearchPage(YtDlpEngine engine, IPluginLocalizer localizer)
             case SearchAction:
                 if (query.Length == 0)
                 {
-                    throw new ArgumentException(localizer.Format("noQuery", "Type what to search for"));
+                    throw new ArgumentException(localizer.Format("noQuery", "Enter a search term"));
                 }
                 return new PageResponse { View = ViewOf(query, await engine.SearchAsync(query, cancellationToken).ConfigureAwait(false)) };
             case DownloadAction:
                 // The link of a video it found, which comes back from the UI
                 if (request.Rows is not [var row] || !Uri.TryCreate(row, UriKind.Absolute, out var link) || (link.Scheme != Uri.UriSchemeHttps && link.Scheme != Uri.UriSchemeHttp))
                 {
-                    throw new ArgumentException(localizer.Format("notAVideo", "Not a video link"));
+                    throw new ArgumentException(localizer.Format("notAVideo", "Invalid video link"));
                 }
                 return new PageResponse { Links = [link] };
             default:
-                throw new ArgumentException(localizer.Format("noSuchButton", "The page has no button {button}",
-                    new Dictionary<string, object?> { ["button"] = request.Action }));
+                throw new ArgumentException(localizer.Format("unknownAction", "Unknown action: {action}",
+                    new Dictionary<string, object?> { ["action"] = request.Action }));
         }
     }
 
@@ -76,10 +76,10 @@ public sealed class SearchPage(YtDlpEngine engine, IPluginLocalizer localizer)
             new FieldsBlock([new SettingDefinition(QueryField, "Search for", SettingKind.Text) { Default = query }]),
             new ActionsBlock([new ViewAction(SearchAction, "Search") { Kind = ActionKind.Primary }]),
             found == null
-                ? new TextBlock("yt-dlp searches YouTube, and Naqel gets the pictures of the videos it finds. Download adds a video to a new transfer.") { Key = "texts.searchFirst" }
-                : new TableBlock(ResultsTable, "Videos found", Columns, [.. found.Select(RowOf)])
+                ? new TextBlock("Searches YouTube with yt-dlp. Thumbnails are loaded by Naqel. Select Download to add a video to a new transfer.") { Key = "texts.searchFirst" }
+                : new TableBlock(ResultsTable, "Results", Columns, [.. found.Select(RowOf)])
                 {
-                    Empty = "No video was found.",
+                    Empty = "No videos found.",
                     Actions = [new ViewAction(DownloadAction, "Download")]
                 }
         ]

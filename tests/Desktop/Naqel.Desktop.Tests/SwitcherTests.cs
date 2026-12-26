@@ -153,7 +153,7 @@ public sealed class SwitcherTests : IAsyncLifetime
 
         address.Text = server.Server.BaseAddress.AbsoluteUri;
         await panel.SubmitAsync();
-        Assert.Contains("has a password", problem.Text, StringComparison.Ordinal);
+        Assert.Contains("requires a password", problem.Text, StringComparison.Ordinal);
         name.Text = "NAS";
         password.Text = Password;
         await panel.SubmitAsync();
@@ -164,10 +164,10 @@ public sealed class SwitcherTests : IAsyncLifetime
         var row = Assert.Single(list.Children.OfType<Border>());
         Assert.Contains(Texts(row), text => text.Contains("API key", StringComparison.Ordinal));
 
-        // Forgetting asks first
-        Click(row, "Forget");
+        // Removing asks first
+        Click(row, "Remove");
         Assert.Single(switcher.Servers);
-        Click(row, "Forget", last: true);
+        Click(row, "Remove", last: true);
         await WaitAsync(() => switcher.Servers.Count == 0);
         Assert.Null(switcher.Current);
 
@@ -188,9 +188,9 @@ public sealed class SwitcherTests : IAsyncLifetime
             var (switcher, _) = Switcher(server: null, window);
             window.Switcher = switcher;
             var nas = new ServerConnection("1", "NAS", new Uri("http://nas:8080/")) { KeyId = "k" };
-            window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Unauthorized, "nas:8080 didn't take the key Naqel kept for it"));
+            window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Unauthorized, "nas:8080 rejected the API key"));
             var texts = Texts(window);
-            Assert.True(texts.Contains("Naqel can't show NAS. nas:8080 didn't take the key Naqel kept for it."), string.Join(" | ", texts));
+            Assert.True(texts.Contains("Couldn't open NAS. nas:8080 rejected the API key."), string.Join(" | ", texts));
             Assert.Equal(["Sign in again", "Try again", "This computer"], Buttons(window));
 
             window.ShowProblem(nas, new ConnectionException(ConnectionProblem.Incompatible, "The server runs Naqel 0.0.1, which is too old for this app: update the server"));

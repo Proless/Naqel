@@ -41,7 +41,7 @@ internal static class TorrentView
         [
             new TableColumn("address", "Address", FactKind.Text),
             new TableColumn("client", "Client", FactKind.Text),
-            new TableColumn("progress", "Has", FactKind.Percent),
+            new TableColumn("progress", "Progress", FactKind.Percent),
             new TableColumn("downloading", "Downloading", FactKind.Rate),
             new TableColumn("uploading", "Uploading", FactKind.Rate)
         ],
@@ -62,7 +62,7 @@ internal static class TorrentView
                 ]))
         ])
     {
-        Empty = "No peer is connected now."
+        Empty = "No connected peers."
     };
 
     private static TableBlock TrackersOf(TorrentManager manager) => new(
@@ -91,7 +91,7 @@ internal static class TorrentView
             })).DistinctBy(row => row.Id)
         ])
     {
-        Empty = "It has no trackers: its peers come from the DHT and other peers."
+        Empty = "No trackers. Peers are found through DHT and peer exchange."
     };
 
     // A tracker's count, which it leaves out as less than none
@@ -105,7 +105,7 @@ internal static class TorrentView
         {
             facts.Add(EngineFact.NumberOf("pieces", "Pieces", FactKind.Count, torrent.PieceCount));
             facts.Add(EngineFact.NumberOf("pieceSize", "Piece size", FactKind.Bytes, torrent.PieceLength));
-            facts.Add(EngineFact.NumberOf("has", "Has", FactKind.Percent, manager.Bitfield.PercentComplete / 100));
+            facts.Add(EngineFact.NumberOf("has", "Downloaded", FactKind.Percent, manager.Bitfield.PercentComplete / 100));
             if (Said(torrent.CreatedBy) is { } createdBy)
             {
                 facts.Add(EngineFact.TextOf("createdBy", "Created by", createdBy));

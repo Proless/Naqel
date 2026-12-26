@@ -16,7 +16,7 @@ internal static class AccessErrors
         ["access.keysOnly"] = "Only apps with an API key can request sign-in links",
         ["access.linkUsedDesktop"] = "This sign-in link has expired. Open Naqel from the desktop app.",
         ["access.linkUsed"] = "This sign-in link has expired. Open the server again from the app.",
-        ["access.desktopHasNone"] = "The desktop app has no password or API keys",
+        ["access.desktopHasNone"] = "Passwords and API keys aren't available in the desktop app",
         ["access.currentWrong"] = "Incorrect current password",
         ["access.passwordEmpty"] = "The password can't be empty",
         ["access.keyName"] = "Enter a name of up to 100 characters",

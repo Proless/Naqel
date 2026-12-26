@@ -3,11 +3,11 @@
   "entryKinds": {
     "webhook": {
       "title": "خطاف ويب",
-      "description": "يتلقى كل خطاف ويب عمليات النقل التي تكتمل أو تفشل، كما تقول إعداداته، بصيغة JSON في طلب POST.",
+      "description": "يرسل طلب POST بصيغة JSON إلى كل خطاف ويب عند اكتمال عملية نقل أو فشلها، وفق إعداداته.",
       "settings": {
         "url": {
           "title": "عنوان URL",
-          "description": "حيث يُرسل JSON في طلب POST: عنوان URL يبدأ بـ http أو https."
+          "description": "عنوان URL يبدأ بـ http أو https ويتلقى طلب POST بصيغة JSON."
         },
         "authentication": {
           "title": "المصادقة",
@@ -20,7 +20,7 @@
         },
         "token": {
           "title": "الرمز",
-          "description": "يُرسل بصيغة Authorization: Bearer متبوعًا بالرمز."
+          "description": "يُرسل في الترويسة Authorization: Bearer."
         },
         "user": {
           "title": "اسم المستخدم"
@@ -58,10 +58,10 @@
       "message": "{name}: {reason}"
     },
     "notAUrl": "{url} ليس عنوان URL يبدأ بـ http أو https",
-    "notAHeader": "لا يمكن أن يكون {header} ترويسة للطلب",
+    "notAHeader": "«{header}» ليس اسم ترويسة صالحًا",
     "test": {
-      "title": "اختبار من ناقل",
-      "message": "تصل إشعارات عمليات النقل هنا.",
+      "title": "اختبار من Naqel",
+      "message": "هذا إشعار تجريبي.",
       "sent": "أُرسل إشعار تجريبي"
     }
   }

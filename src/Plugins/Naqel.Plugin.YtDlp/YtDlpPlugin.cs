@@ -53,23 +53,23 @@ public sealed class YtDlpPlugin : INaqelPlugin
         [
             new SettingDefinition(ExcludedSetting, "Excluded domains", SettingKind.Text)
             {
-                Description = "Links to every site yt-dlp knows go to it, but not to these domains and their subdomains, one per line.",
+                Description = "Links to these domains and their subdomains don't use yt-dlp automatically. One domain per line.",
                 Default = string.Join('\n', DefaultExcluded),
                 Multiline = true
             },
-            new SettingDefinition(SitesSetting, "More domains", SettingKind.Text)
+            new SettingDefinition(SitesSetting, "Additional domains", SettingKind.Text)
             {
-                Description = "Links to these domains go to yt-dlp too, one per line, such as a site it doesn't know whose pages have videos.",
+                Description = "Links to these domains also use yt-dlp, such as sites it doesn't support directly. One domain per line.",
                 Multiline = true
             },
-            new SettingDefinition(AutoUpdateSetting, "Keep yt-dlp up to date", SettingKind.Boolean)
+            new SettingDefinition(AutoUpdateSetting, "Update yt-dlp automatically", SettingKind.Boolean)
             {
-                Description = "Look for a new version once a day, as sites change often.",
+                Description = "Checks for a new version once a day.",
                 Default = "true"
             },
             new SettingDefinition(EasySetting, "Limit requests to YouTube", SettingKind.Boolean)
             {
-                Description = "Pauses between the videos of a playlist or a channel, and between many transfers, 10 to 20 seconds, as yt-dlp advises, so YouTube doesn't turn you away.",
+                Description = "Adds a delay of 10 to 20 seconds between the videos of a playlist or channel, and between large numbers of transfers, as recommended by yt-dlp, to reduce the risk of being blocked.",
                 Default = "true"
             },
             .. Preset.PluginSettings
@@ -86,7 +86,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
         });
         registry.AddSettingGroup(new SettingGroup(Preset.SettingsGroup, "Videos")
         {
-            Description = "How they're downloaded and saved, unless a preset or a transfer says otherwise."
+            Description = "Default download options. Presets and individual transfers can override them."
         });
 
         registry.AddEntryKind(Preset.Kind, values => Preset.Check(values, localizer));
@@ -96,17 +96,17 @@ public sealed class YtDlpPlugin : INaqelPlugin
         var engine = new YtDlpEngine(context.Settings.GetValue, tools, runner, context.DataDirectory, Client, context.Accounts, context.Entries, localizer, Browsers.OfThisComputer);
         registry.AddAction(new PluginAction(UpdateAction, "Update yt-dlp")
         {
-            Description = "Get the newest yt-dlp, and Deno and ffmpeg with it, now."
+            Description = "Installs the latest versions of yt-dlp, Deno and ffmpeg."
         }, async (_, cancellationToken) =>
         {
             var version = await engine.UpdateAsync(cancellationToken).ConfigureAwait(false);
-            return localizer.Format("updated", "yt-dlp {version} is ready", new Dictionary<string, object?> { ["version"] = version });
+            return localizer.Format("updated", "yt-dlp {version} installed", new Dictionary<string, object?> { ["version"] = version });
         });
         foreach (var kind in new[] { null, Preset.KindName })
         {
-            registry.AddAction(new PluginAction(TryOptionsAction, "Try the options")
+            registry.AddAction(new PluginAction(TryOptionsAction, "Validate options")
             {
-                Description = kind == null ? "Has yt-dlp check the extra options, and says which are left out." : null,
+                Description = kind == null ? "Checks the extra options with yt-dlp and lists those that are ignored." : null,
                 Group = kind == null ? Preset.SettingsGroup : null,
                 EntryKind = kind
             }, (values, cancellationToken) => engine.TryOptionsAsync(values.GetValueOrDefault(Preset.OptionsKey), cancellationToken));
@@ -118,7 +118,7 @@ public sealed class YtDlpPlugin : INaqelPlugin
 
     /// <summary>What to say to one that isn't a domain, in Naqel's language.</summary>
     internal static string NotADomain(IPluginLocalizer localizer, string domain) =>
-        localizer.Format("notADomain", "{domain} isn't a domain, such as youtube.com", new Dictionary<string, object?> { ["domain"] = domain });
+        localizer.Format("notADomain", "“{domain}” isn't a valid domain. Example: youtube.com", new Dictionary<string, object?> { ["domain"] = domain });
 
     /// <summary>
     /// The domains in a setting's value: one per line, in lower case, without spaces, a leading <c>www.</c> or a

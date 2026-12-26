@@ -75,7 +75,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 
 ### Naqel.Http
 
-- No changes: released with `Naqel.WebDav`, `Naqel.Sftp`, `Naqel.Smb` and `Naqel.Core`.
+- A refused request's error reads *The server responded with 404 Not Found*, no longer *answered*.
 
 ## Naqel.Abstractions 1.0.0-preview, Naqel.Core and Naqel.Http 0.1.4-preview - 2026-12-15
 

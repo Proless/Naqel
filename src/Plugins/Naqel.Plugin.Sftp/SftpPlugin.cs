@@ -53,24 +53,24 @@ public sealed class SftpPlugin : INaqelPlugin
             new SettingDefinition(UserSetting, "User name", SettingKind.Text) { Required = true },
             new SettingDefinition(PasswordSetting, "Password", SettingKind.Secret)
             {
-                Description = "To sign in with a password; leave it empty to sign in with a private key."
+                Description = "Leave empty to sign in with a private key."
             },
             new SettingDefinition(KeySetting, "Private key", SettingKind.Secret)
             {
-                Description = "To sign in with a key: its text, such as what ~/.ssh/id_ed25519 holds, starting with -----BEGIN.",
+                Description = "The content of a private key file, such as ~/.ssh/id_ed25519, starting with -----BEGIN.",
                 Multiline = true
             },
             new SettingDefinition(PassphraseSetting, "Passphrase", SettingKind.Secret)
             {
-                Description = "The private key's passphrase, if it has one."
+                Description = "The passphrase of the private key. Leave empty if it has none."
             },
             new SettingDefinition(FolderSetting, "Folder", SettingKind.Text)
             {
-                Description = "The folder on the server: absolute, such as /srv/media, or within the user's home folder; empty for the home folder."
+                Description = "Full path on the server, such as /srv/media, or a path relative to the home folder. Leave empty for the home folder."
             },
             new SettingDefinition(HostKeySetting, "Host key", SettingKind.Text)
             {
-                Description = "The server's host key fingerprint, as ssh-keygen -l shows it, such as SHA256:uNiVztk…. Left empty, the key the server has when the location is saved is kept, and a server with another key is refused."
+                Description = "Fingerprint of the server's host key, as shown by ssh-keygen -l, such as SHA256:uNiVztk…. Leave empty to trust the server's current key when saving. Connections to a server with a different key are rejected."
             }
         ], Create, PrepareAsync);
     }
@@ -97,7 +97,7 @@ public sealed class SftpPlugin : INaqelPlugin
         }
         catch (TransferException ex)
         {
-            throw new ArgumentException($"Couldn't learn the server's host key: {ex.Message}", ex);
+            throw new ArgumentException($"Couldn't retrieve the server's host key: {ex.Message}", ex);
         }
         return new Dictionary<string, string>(settings, StringComparer.Ordinal) { [HostKeySetting] = storage.HostKeyFingerprint! };
     }
@@ -108,7 +108,7 @@ public sealed class SftpPlugin : INaqelPlugin
         var port = settings.GetValueOrDefault(PortSetting) is { Length: > 0 } text ? text.Trim() : "22";
         if (!int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number is < 1 or > 65535)
         {
-            throw new ArgumentException($"{port} isn't a port");
+            throw new ArgumentException($"{port} isn't a valid port");
         }
         return new SftpOptions(settings.GetValueOrDefault(HostSetting) ?? "", settings.GetValueOrDefault(UserSetting) ?? "")
         {

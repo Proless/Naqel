@@ -82,7 +82,7 @@ public sealed class SftpPluginTests : IDisposable
         Assert.Equal(settings, await kind.Prepare(settings, Token));
         settings.Remove("hostKey");
         var failure = await Assert.ThrowsAsync<ArgumentException>(() => kind.Prepare(settings, Token));
-        Assert.StartsWith("Couldn't learn the server's host key: ", failure.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Couldn't retrieve the server's host key: ", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

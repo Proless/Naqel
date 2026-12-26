@@ -27,14 +27,14 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         ("groups.trackers.title", "Trackers"),
         ("groups.torrent.title", "Torrent"),
         ("tables.peers.title", "Peers"),
-        ("tables.peers.empty", "No peer is connected now."),
+        ("tables.peers.empty", "No connected peers."),
         ("tables.peers.columns.address.title", "Address"),
         ("tables.peers.columns.client.title", "Client"),
-        ("tables.peers.columns.progress.title", "Has"),
+        ("tables.peers.columns.progress.title", "Progress"),
         ("tables.peers.columns.downloading.title", "Downloading"),
         ("tables.peers.columns.uploading.title", "Uploading"),
         ("tables.trackers.title", "Trackers"),
-        ("tables.trackers.empty", "It has no trackers: its peers come from the DHT and other peers."),
+        ("tables.trackers.empty", "No trackers. Peers are found through DHT and peer exchange."),
         ("tables.trackers.columns.address.title", "Address"),
         ("tables.trackers.columns.status.title", "Status"),
         ("tables.trackers.columns.seeds.title", "Seeds"),
@@ -45,8 +45,8 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         ("tables.trackers.columns.status.values.Working", "Working"),
         ("tables.trackers.columns.status.values.Offline", "Offline"),
         ("tables.trackers.columns.status.values.Failing", "Failing"),
-        ("notices.noMetadata.title", "Its files aren't known yet"),
-        ("notices.noMetadata.text", "No peer sent what the torrent holds in time. Added, it downloads all of its files."),
+        ("notices.noMetadata.title", "Metadata unavailable"),
+        ("notices.noMetadata.text", "The torrent's metadata couldn't be retrieved in time. All files will be downloaded."),
     ];
 
     // An album: a folder of two files, and a file beside it, each of whole pieces, so none shares a piece with another
@@ -240,7 +240,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         var magnet = new Uri("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=film");
 
         var cloud = await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(magnet, new Uri("location://cloud/"), cancellationToken: Token));
-        Assert.Contains("only into folder locations", cloud.Message, StringComparison.Ordinal);
+        Assert.Contains("only save to folder locations", cloud.Message, StringComparison.Ordinal);
         // A server's own files are out of reach but through its locations
         await Assert.ThrowsAsync<ArgumentException>(() => manager.AddAsync(magnet, new Uri(Downloads + "/"), cancellationToken: Token));
         Assert.Empty(manager.Jobs);
@@ -556,10 +556,10 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("3")]
-    [InlineData("0,x")]
-    [InlineData(",")]
-    public async Task Files_that_arent_the_torrents_fail_its_transfer_before_it_downloads(string files)
+    [InlineData("3", "'3' isn't one of the torrent's files")]
+    [InlineData("0,x", "'x' isn't one of the torrent's files")]
+    [InlineData(",", "No files selected")]
+    public async Task Files_that_arent_the_torrents_fail_its_transfer_before_it_downloads(string files, string message)
     {
         _swarm = await Swarm.StartAsync(_temp, Album);
         await using var manager = Manager(new BitTorrentOptions { SeedRatio = 0 });
@@ -568,7 +568,7 @@ public sealed class BitTorrentPluginTests : IAsyncLifetime
         var job = await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/"), resolverSettings: Files(files), cancellationToken: Token);
         await UntilAsync(manager, job.Id, JobState.Failed);
 
-        Assert.Contains("of the torrent", manager.Find(job.Id)!.Error!.Message, StringComparison.Ordinal);
+        Assert.Equal(message, manager.Find(job.Id)!.Error!.Message);
         Assert.Empty(Directory.GetFiles(Path.Combine(EngineDirectory, "torrents")));
     }
 

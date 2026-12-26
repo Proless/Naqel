@@ -89,7 +89,7 @@ public sealed partial record DownloadChoices(string Quality)
         {
             throw new ArgumentException($"A video can't be saved as '{(Containers.Contains(choices.Container) ? choices.AudioFile : choices.Container)}'");
         }
-        return choices.To <= (choices.From ?? 0) ? throw new RefusedChoiceException("notAPart", "The part to download ends before it starts") : choices;
+        return choices.To <= (choices.From ?? 0) ? throw new RefusedChoiceException("notAPart", "The end time must be after the start time") : choices;
     }
 
     /// <summary>
@@ -104,7 +104,7 @@ public sealed partial record DownloadChoices(string Quality)
         }
         return Time().IsMatch(time.Trim())
             ? time.Trim().Split(':').Aggregate(0.0, (seconds, part) => seconds * 60 + double.Parse(part, CultureInfo.InvariantCulture))
-            : throw new RefusedChoiceException("notATime", "{time} isn't a time in the video, such as 1:30", ("time", time.Trim()));
+            : throw new RefusedChoiceException("notATime", "“{time}” isn't a valid time. Example: 1:30", ("time", time.Trim()));
     }
 
     /// <summary>
@@ -133,7 +133,7 @@ public sealed partial record DownloadChoices(string Quality)
                     return AudioFormat != null ? audio + "/ba/b"
                         : string.Join('/', new[] { fitting + language, language, fitting }.Where(filter => filter.Length > 0).Distinct().Select(filter => "ba" + filter).Append("ba/b"));
                 case VideoQuality.Formats:
-                    var video = VideoFormat is { } picture ? $"bv*[format_id={picture}]" : throw new ArgumentException("No format was picked for the video");
+                    var video = VideoFormat is { } picture ? $"bv*[format_id={picture}]" : throw new ArgumentException("No video format selected");
                     // A picture that has its own sound may be all there is
                     return AudioFormat == null ? video : $"{video}+{audio}";
                 case VideoQuality.Best:

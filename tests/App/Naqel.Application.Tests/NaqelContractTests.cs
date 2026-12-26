@@ -1597,7 +1597,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
 
         var waiting = await naqel.Jobs.GetAsync(job.Id, Token);
         Assert.Equal((JobState.Queued, null, "naqel.locations.missing"), (waiting.State, waiting.WaitsUntil, waiting.Error!.Key));
-        Assert.Equal("nas:/films isn't mounted, so location Films can't be used", waiting.Error.Message);
+        Assert.Equal("Location Films is unavailable: nas:/films isn't mounted", waiting.Error.Message);
         Assert.Equal(new Dictionary<string, string> { ["backend"] = "nas:/films", ["name"] = "Films" }, waiting.Error.Arguments);
         var details = await naqel.Locations.GetDetailsAsync("nas", Token);
         Assert.Equal(("nas:/films", false, null), (details.Missing, details.Silent, details.Available));

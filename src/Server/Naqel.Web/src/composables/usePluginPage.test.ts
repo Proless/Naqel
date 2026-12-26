@@ -126,9 +126,9 @@ describe("a plugin's page", () => {
 
   it("says why a button failed under its title, and why the page couldn't be shown, which it tries again", async () => {
     await settle()
-    server.failing = 'Failed: Type what to search for'
+    server.failing = 'Failed: Enter a search term'
     await shown.press(search)
-    expect(server.toasts).toEqual([{ color: 'error', icon: 'i-lucide-circle-x', title: 'Search', description: 'Failed: Type what to search for' }])
+    expect(server.toasts).toEqual([{ color: 'error', icon: 'i-lucide-circle-x', title: 'Search', description: 'Failed: Enter a search term' }])
     expect([shown.view.value?.title, shown.failed.value]).toEqual(['search 1', null])
 
     // Another page starts afresh, loading until it's answered
@@ -139,7 +139,7 @@ describe("a plugin's page", () => {
     expect([shown.view.value, shown.loading.value]).toEqual([null, true])
     release()
     await settle()
-    expect([shown.view.value, shown.failed.value, shown.loading.value]).toEqual([null, 'Failed: Type what to search for', false])
+    expect([shown.view.value, shown.failed.value, shown.loading.value]).toEqual([null, 'Failed: Enter a search term', false])
     server.hold = null
     server.failing = null
     await shown.show()

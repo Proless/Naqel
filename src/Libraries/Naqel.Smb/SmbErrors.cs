@@ -29,9 +29,9 @@ internal static class SmbErrors
     public static TransferException Of(NTStatus status, string what) => status switch
     {
         NTStatus.STATUS_NO_SUCH_FILE or NTStatus.STATUS_OBJECT_NAME_NOT_FOUND or NTStatus.STATUS_OBJECT_PATH_NOT_FOUND or NTStatus.STATUS_NOT_A_DIRECTORY =>
-            new($"'{what}' isn't there", TransferErrorKind.NotFound),
+            new($"'{what}' not found", TransferErrorKind.NotFound),
         NTStatus.STATUS_OBJECT_NAME_INVALID or NTStatus.STATUS_OBJECT_PATH_INVALID or NTStatus.STATUS_OBJECT_PATH_SYNTAX_BAD =>
-            new($"The server doesn't take the name '{what}'", TransferErrorKind.Unsupported),
+            new($"The server doesn't accept the name '{what}'", TransferErrorKind.Unsupported),
         NTStatus.STATUS_OBJECT_NAME_COLLISION => new($"There's something at '{what}' already", TransferErrorKind.AlreadyExists),
         NTStatus.STATUS_ACCESS_DENIED or NTStatus.STATUS_CANNOT_DELETE or NTStatus.STATUS_PRIVILEGE_NOT_HELD or NTStatus.STATUS_MEDIA_WRITE_PROTECTED =>
             new($"The server doesn't allow this on '{what}'", TransferErrorKind.AccessDenied),
@@ -42,8 +42,8 @@ internal static class SmbErrors
         NTStatus.STATUS_ACCOUNT_RESTRICTION or NTStatus.STATUS_INVALID_LOGON_HOURS or NTStatus.STATUS_INVALID_WORKSTATION or
             NTStatus.STATUS_PASSWORD_EXPIRED or NTStatus.STATUS_PASSWORD_MUST_CHANGE or NTStatus.STATUS_ACCOUNT_DISABLED or
             NTStatus.STATUS_ACCOUNT_EXPIRED or NTStatus.STATUS_ACCOUNT_LOCKED_OUT or NTStatus.STATUS_LOGON_TYPE_NOT_GRANTED =>
-            new($"The server doesn't let the user sign in ({status})", TransferErrorKind.Unauthorized),
-        NTStatus.STATUS_IO_TIMEOUT => new($"The server didn't answer in time ({what})", TransferErrorKind.Timeout, isTransient: true),
+            new($"The server rejected the sign-in ({status})", TransferErrorKind.Unauthorized),
+        NTStatus.STATUS_IO_TIMEOUT => new($"The server didn't respond in time ({what})", TransferErrorKind.Timeout, isTransient: true),
         NTStatus.STATUS_INVALID_SMB or NTStatus.STATUS_NETWORK_NAME_DELETED or NTStatus.STATUS_USER_SESSION_DELETED =>
             new($"The connection to the server failed ({what})", TransferErrorKind.Network, isTransient: true),
         NTStatus.STATUS_TOO_MANY_SESSIONS or NTStatus.STATUS_REQUEST_NOT_ACCEPTED or NTStatus.STATUS_INSUFFICIENT_RESOURCES or

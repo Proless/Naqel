@@ -39,20 +39,20 @@ public sealed class PlaylistChoices
     /// <summary>A transfer's own settings about playlists, for the engine.</summary>
     public static IReadOnlyList<SettingDefinition> Settings { get; } =
     [
-        new(TabsKey, "From the channel", SettingKind.Choice)
+        new(TabsKey, "Channel content", SettingKind.Choice)
         {
             Choices = [.. YouTube.Tabs.Keys],
             ChoiceTitles = new Dictionary<string, string> { ["videos"] = "Videos", ["shorts"] = "Shorts", ["live"] = "Live streams" },
             Multiple = true
         },
-        new(FirstKey, "At most", SettingKind.Number) { Description = "How many videos, from the top of the list, where a channel has its newest. Empty: all of them." },
-        new(LeaveOutKey, "Leave out", SettingKind.Choice)
+        new(FirstKey, "Maximum videos", SettingKind.Number) { Description = "Counted from the top of the list. Leave empty for all videos." },
+        new(LeaveOutKey, "Exclude", SettingKind.Choice)
         {
             Choices = [.. Filters.Keys],
-            ChoiceTitles = new Dictionary<string, string> { ["shorts"] = "Shorts", ["live"] = "Live streams", ["members"] = "For members only" },
+            ChoiceTitles = new Dictionary<string, string> { ["shorts"] = "Shorts", ["live"] = "Live streams", ["members"] = "Members only" },
             Multiple = true
         },
-        new(SinceKey, "Since", SettingKind.Text) { Description = "Only videos from that day on, such as 2026-01-31.", Advanced = true }
+        new(SinceKey, "Published since", SettingKind.Text) { Description = "Only videos published on or after this date, such as 2026-01-31.", Advanced = true }
     ];
 
     /// <summary>The links yt-dlp is given: the transfer's, or those of the parts of a channel.</summary>
@@ -127,7 +127,7 @@ public sealed class PlaylistChoices
             throw new ArgumentException($"'{string.Join(',', chosen)}' aren't places of videos in a playlist");
         }
         var most = settings.GetValueOrDefault(FirstKey) is { Length: > 0 } first
-            ? PlaceOf(first.Trim()) ?? throw new RefusedChoiceException("notANumber", "{number} isn't a number of videos", ("number", first))
+            ? PlaceOf(first.Trim()) ?? throw new RefusedChoiceException("notANumber", "“{number}” isn't a valid number of videos", ("number", first))
             : (int?)null;
         if (chosen.Length == 0)
         {
@@ -148,5 +148,5 @@ public sealed class PlaylistChoices
 
     private static string? SinceOf(string? since) => string.IsNullOrWhiteSpace(since) ? null
         : DateOnly.TryParseExact(since.Trim(), ["yyyy-MM-dd", "yyyyMMdd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
-        : throw new RefusedChoiceException("notADay", "{day} isn't a day, such as 2026-01-31", ("day", since.Trim()));
+        : throw new RefusedChoiceException("notADay", "“{day}” isn't a valid date. Example: 2026-01-31", ("day", since.Trim()));
 }

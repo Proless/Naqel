@@ -3,33 +3,33 @@
   "settings": {
     "seedRatio": {
       "title": "Seeding-Verhältnis",
-      "description": "Teilen bei diesem Upload-Verhältnis beenden. 0 beendet sofort."
+      "description": "Das Teilen endet bei diesem Upload-Verhältnis. 0 deaktiviert das Teilen."
     },
     "port": {
       "title": "Port",
-      "description": "Port für eingehende Peer-Verbindungen"
+      "description": "Port für eingehende Peer-Verbindungen."
     },
     "dht": {
       "title": "DHT",
-      "description": "Peers ohne Tracker finden. Die meisten Magnet-Links benötigen das."
+      "description": "Findet Peers ohne Tracker. Für die meisten Magnet-Links erforderlich."
     },
     "portForwarding": {
       "title": "Portweiterleitung",
-      "description": "Den Port am Router über UPnP oder NAT-PMP öffnen."
+      "description": "Öffnet den Port am Router über UPnP oder NAT-PMP."
     },
     "localPeerDiscovery": {
       "title": "Lokale Peer-Erkennung",
-      "description": "Peers im lokalen Netzwerk finden."
+      "description": "Findet Peers im lokalen Netzwerk."
     }
   },
   "settingGroups": {
     "seeding": {
       "title": "Teilen",
-      "description": "Was ein Torrent tut, nachdem er heruntergeladen ist."
+      "description": "Verhalten beim Teilen nach Abschluss eines Downloads."
     },
     "network": {
       "title": "Netzwerk",
-      "description": "Wie Peers gefunden werden und Naqel erreichen."
+      "description": "Peer-Erkennung und eingehende Verbindungen."
     }
   },
   "jobSettings": {
@@ -48,14 +48,14 @@
     "infoHash": { "title": "Info-Hash" },
     "pieces": { "title": "Teile" },
     "pieceSize": { "title": "Teilgröße" },
-    "has": { "title": "Vorhanden" },
+    "has": { "title": "Heruntergeladen" },
     "createdBy": { "title": "Erstellt mit" },
     "comment": { "title": "Kommentar" }
   },
   "notices": {
     "noMetadata": {
-      "title": "Seine Dateien sind noch nicht bekannt",
-      "text": "Kein Peer hat rechtzeitig gesendet, was der Torrent enthält. Hinzugefügt, lädt er alle seine Dateien herunter."
+      "title": "Metadaten nicht verfügbar",
+      "text": "Die Metadaten des Torrents konnten nicht rechtzeitig abgerufen werden. Alle Dateien werden heruntergeladen."
     }
   },
   "groups": {
@@ -66,18 +66,18 @@
   "tables": {
     "peers": {
       "title": "Peers",
-      "empty": "Gerade ist kein Peer verbunden.",
+      "empty": "Keine verbundenen Peers.",
       "columns": {
         "address": { "title": "Adresse" },
         "client": { "title": "Client" },
-        "progress": { "title": "Hat" },
+        "progress": { "title": "Fortschritt" },
         "downloading": { "title": "Lädt herunter" },
         "uploading": { "title": "Lädt hoch" }
       }
     },
     "trackers": {
       "title": "Tracker",
-      "empty": "Er hat keine Tracker: Seine Peers kommen aus dem DHT und von anderen Peers.",
+      "empty": "Keine Tracker. Peers werden über DHT und Peer-Austausch gefunden.",
       "columns": {
         "address": { "title": "Adresse" },
         "status": {

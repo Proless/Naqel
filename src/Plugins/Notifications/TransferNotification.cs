@@ -39,7 +39,7 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
     /// The test notification's title and message, in Naqel's language, to show where notifications arrive.
     /// </summary>
     public static (string Title, string Message) Test(IPluginLocalizer localizer) =>
-        (localizer.Format("test.title", "Test from Naqel"), localizer.Format("test.message", "Notifications of your transfers arrive here."));
+        (localizer.Format("test.title", "Test from Naqel"), localizer.Format("test.message", "This is a test notification."));
 
     /// <summary>What the user is told once a test notification is sent, in Naqel's language.</summary>
     public static string Sent(IPluginLocalizer localizer) => localizer.Format("test.sent", "Test notification sent");
@@ -160,7 +160,7 @@ internal sealed record TransferNotification(JobEvent Event, bool Completed, stri
         {
             if (!response.IsSuccessStatusCode)
             {
-                throw new HttpRequestException($"{service} answered {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
+                throw new HttpRequestException($"{service} responded with {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
             }
         }
     }

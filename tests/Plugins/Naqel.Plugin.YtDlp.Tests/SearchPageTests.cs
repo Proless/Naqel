@@ -64,7 +64,7 @@ public sealed class SearchPageTests : IAsyncDisposable
         Assert.Equal("cats -and dogs", Assert.Single(Assert.IsType<FieldsBlock>(shown.View!.Blocks[0]).Fields).Default);
 
         var table = Assert.IsType<TableBlock>(shown.View.Blocks[2]);
-        Assert.Equal((SearchPage.ResultsTable, "No video was found."), (table.Key, table.Empty));
+        Assert.Equal((SearchPage.ResultsTable, "No videos found."), (table.Key, table.Empty));
         Assert.Equal([("title", FactKind.Text), ("channel", FactKind.Text), ("duration", FactKind.Duration), ("views", FactKind.Count)],
             table.Columns.Select(column => (column.Key, column.Kind)));
         Assert.Equal(SearchPage.DownloadAction, Assert.Single(table.Actions).Key);
@@ -103,12 +103,12 @@ public sealed class SearchPageTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData(SearchPage.SearchAction, "", null, "noQuery", "Type what to search for")]
-    [InlineData(SearchPage.SearchAction, "   ", null, "noQuery", "Type what to search for")]
-    [InlineData(SearchPage.DownloadAction, "", null, "notAVideo", "Not a video link")]
-    [InlineData(SearchPage.DownloadAction, "", "file:///etc/passwd", "notAVideo", "Not a video link")]
-    [InlineData(SearchPage.DownloadAction, "", "not a link", "notAVideo", "Not a video link")]
-    [InlineData("upload", "cats", null, "noSuchButton", "The page has no button upload")]
+    [InlineData(SearchPage.SearchAction, "", null, "noQuery", "Enter a search term")]
+    [InlineData(SearchPage.SearchAction, "   ", null, "noQuery", "Enter a search term")]
+    [InlineData(SearchPage.DownloadAction, "", null, "notAVideo", "Invalid video link")]
+    [InlineData(SearchPage.DownloadAction, "", "file:///etc/passwd", "notAVideo", "Invalid video link")]
+    [InlineData(SearchPage.DownloadAction, "", "not a link", "notAVideo", "Invalid video link")]
+    [InlineData("upload", "cats", null, "unknownAction", "Unknown action: upload")]
     public async Task What_it_cant_do_is_refused_in_Naqels_language_without_running_yt_dlp(string action, string query, string? row, string key, string english)
     {
         var refused = await Assert.ThrowsAsync<ArgumentException>(() =>

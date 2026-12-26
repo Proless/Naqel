@@ -114,7 +114,7 @@ public sealed class ExtraOptionsTests
     {
         var localizer = new Localizer();
         Assert.Equal("", ExtraOptions.Parse("--retries 5").Explain(localizer));
-        Assert.Equal("--exec, --alias: can run other programs. -N: Naqel does this itself. x: not an option Naqel knows, or without its value.",
+        Assert.Equal("--exec, --alias: can run other programs. -N: managed by Naqel. x: unknown option or missing value.",
             ExtraOptions.Parse("--exec a -N 5 --alias b c --exec d x").Explain(localizer));
     }
 

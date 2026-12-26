@@ -257,6 +257,16 @@ Short, standard, and the same word for the same thing ([glossary](../glossary.md
 
 - **Labels are names or actions,** not sentences: *Simultaneous transfers*, *Color mode*, *Create key*. Sentence case everywhere: *New transfer*, not *New Transfer*.
 - **A description only where the label can't stand alone,** in one short sentence, and never one that repeats the label. A section, a field or a dialog has none by default.
+- **Professional and neutral, as in other software:** say what an option does or what happened, in a full, plain sentence or the usual term, never as if talking to someone, and never have Naqel, a link or an engine act like a person.
+
+  | Not | But |
+  |---|---|
+  | *It takes only the links it knows; the others aren't added, saying why.* | *Accepts supported links only. Other links are not added.* |
+  | *No rules yet: every transfer goes to the default location unless you choose another.* | *No rules. All transfers are saved to the default location unless another is selected.* |
+  | *soon isn't a time in the video, such as 1:30* | *“soon” isn't a valid time. Example: 1:30* |
+  | *At most*, *Since*, *Leave out* | *Maximum videos*, *Published since*, *Exclude* |
+
+  The same goes for plugins' texts, errors, German and Arabic: use each language's own standard terms, not a translation word for word.
 - **Never how it works inside:** no API, contracts, addresses such as `location://`, headers or ids. Someone using Naqel needs what to choose and what happens then; the docs explain the rest.
 - **Standard terms:** *Built-in*, *Enable* and *Disable*, *Default*, *System*, *Create*, *Choose*, *Unlimited*. A field's empty value is its placeholder (*Unlimited*), not a line of help.
 - **Errors say what happened and what to do,** in a few words: *Incorrect password*, *Enter a full link, such as https://…*.

@@ -3,6 +3,7 @@
     "name": "Naqel"
   },
   "title": {
+    "app": "Naqel",
     "section": "{section} – Naqel",
     "page": "{page} – {section} – Naqel",
     "running": "({running, number}) Naqel",
@@ -35,14 +36,14 @@
     "wrong": "Incorrect password.",
     "tooMany": "Too many attempts. Try again in a minute.",
     "desktopTitle": "Open Naqel from the desktop app",
-    "desktopText": "This page opens only in the desktop app's window. Open Naqel from its tray icon.",
+    "desktopText": "This page is only available in the desktop app. Open Naqel from the tray icon.",
     "empty": "Enter the password."
   },
   "common": {
     "cancel": "Cancel",
     "close": "Close",
     "tryAgain": "Try again",
-    "listFailed": "{what} couldn't be listed",
+    "listFailed": "{what} couldn't be loaded",
     "loading": "{what}, loading",
     "backTo": "Back to {page}"
   },
@@ -109,7 +110,7 @@
       "type": "Type",
       "allTypes": "All types",
       "location": "Location",
-      "everyLocation": "Every location",
+      "everyLocation": "All locations",
       "sort": "Sort",
       "filters": "Filters"
     },
@@ -117,7 +118,7 @@
       "graph": "Speed over the last 5 minutes",
       "limit": "Speed limit",
       "unlimited": "Unlimited",
-      "another": "Another limit…",
+      "another": "Custom…",
       "failed": "Couldn't change the speed limit"
     },
     "alike": {
@@ -302,28 +303,28 @@
       "chooseWhereServer": "Choose a location.",
       "addedTransfers": "{count, plural, one {Added a transfer} other {Added # transfers}}",
       "automatic": "Automatic",
-      "automaticHelp": "Each link goes to the first resolver that takes it, in the order set in Settings.",
+      "automaticHelp": "Uses the first resolver in the Settings order that supports the link.",
       "default": "Default",
       "on": "On",
       "off": "Off",
       "analyzing": "Analyzing the link…",
-      "mayBePage": "This looks like a web page. Added as it is, only the page itself is saved.",
-      "lookWith": "Look for videos with {resolver}",
+      "mayBePage": "This link appears to be a web page. Only the page itself will be downloaded.",
+      "lookWith": "Search for videos with {resolver}",
       "noResults": "No results from {resolver}: {reason}",
-      "pageItself": "Download the page itself",
+      "pageItself": "Download web page",
       "moreOptions": "More options",
       "fewerOptions": "Fewer options",
-      "chooseSome": "Choose at least one in {what} for {link}.",
+      "chooseSome": "Select at least one item under {what} for {link}.",
       "useRules": "Use rules",
-      "useRulesHelp": "Each goes where the first rule that fits says, or to the default location.",
+      "useRulesHelp": "Saves each transfer according to the first matching rule, or to the default location.",
       "addAs": "Add as",
-      "asOne": "One transfer",
-      "asEach": "One for each",
-      "asEachHelp": "Each can be paused, retried and removed by itself. They go into the same folder either way.",
-      "asEachListed": "Adds only the {count, number} listed. One transfer can get the rest too.",
+      "asOne": "Single transfer",
+      "asEach": "Separate transfers",
+      "asEachHelp": "Each file becomes a separate transfer that can be paused, retried and removed individually. The destination folder is the same.",
+      "asEachListed": "Only the {count, number} listed items are added. Use a single transfer to include all items.",
       "resolver": "Resolver",
-      "resolverHelp": "It takes every link, also pages of sites it doesn't know.",
-      "resolverOwnLinks": "It takes only the links it knows; the others aren't added, saying why."
+      "resolverHelp": "Accepts any link, including sites it doesn't explicitly support.",
+      "resolverOwnLinks": "Accepts supported links only. Other links are not added."
     },
     "remove": {
       "one": "Remove {name}?",
@@ -371,13 +372,13 @@
     "unavailable": "Unavailable",
     "missing": {
       "badge": "Not mounted",
-      "silent": "Not answering",
+      "silent": "Not responding",
       "why": "{backend} isn't mounted",
-      "whySilent": "{backend} doesn't answer",
-      "use": "Use without it…",
+      "whySilent": "{backend} isn't responding",
+      "use": "Use local folder…",
       "useTitle": "Use {name} without {backend}?",
-      "useDescription": "Naqel then saves to the disk the folder is on now.",
-      "useAction": "Use as it is"
+      "useDescription": "Files will be saved to the local folder instead.",
+      "useAction": "Use local folder"
     },
     "setting": "{kind} · {setting}",
     "space": {
@@ -399,7 +400,7 @@
       "description": "Folders and storage that transfers save to and read from."
     },
     "removeTitle": "Remove {name}?",
-    "removeDescription": "Transfers that use it will fail. Its files are kept.",
+    "removeDescription": "Transfers that use this location will fail. Files are kept.",
     "name": {
       "empty": "Enter a name.",
       "taken": "This name is already in use.",
@@ -427,8 +428,8 @@
     },
     "testing": {
       "works": "Connection successful",
-      "written": "Naqel listed its folder, wrote a file there and deleted it again.",
-      "read": "Naqel listed its folder. This kind of storage isn't written to when tested.",
+      "written": "Read and write access confirmed.",
+      "read": "Read access confirmed. Write access isn't tested for this kind of storage.",
       "failed": "Connection failed"
     },
     "browser": {
@@ -436,8 +437,8 @@
       "empty": "This folder is empty.",
       "in": "In {path}",
       "pick": "Choose {name}",
-      "newFolder": "A new folder. It's created when something is saved in it.",
-      "noFolders": "No folders in here."
+      "newFolder": "New folder. Created when the first file is saved.",
+      "noFolders": "No folders"
     },
     "folder": {
       "label": "Folder",
@@ -491,7 +492,7 @@
       "twice": "Already in the list"
     },
     "removeTitle": "Remove {name}?",
-    "removeDescription": "Locations and accounts that use it will stop working.",
+    "removeDescription": "Locations and accounts that use this plugin will stop working.",
     "categories": {
       "protocol": "Protocols",
       "media": "Media",
@@ -521,7 +522,7 @@
       "placeholder": "Search plugins",
       "submit": "Search",
       "failed": "Couldn't search for plugins",
-      "noneTitle": "Nothing found",
+      "noneTitle": "No results",
       "noneMatches": "No plugins match “{query}”.",
       "noneAtAll": "No plugins available.",
       "searching": "Searching for plugins"
@@ -556,10 +557,10 @@
       "editTitle": "Edit {name}",
       "remove": "Remove {name}",
       "removeTitle": "Remove {name}?",
-      "removeDescription": "Its settings are deleted, and nothing uses it any more.",
+      "removeDescription": "Its settings will be deleted.",
       "removeAction": "Remove",
       "name": "Name",
-      "nameHelp": "To tell it apart from the others.",
+      "nameHelp": "A name to identify this entry.",
       "nameNeeded": "Enter a name.",
       "save": "Save",
       "added": "{name} added",
@@ -581,7 +582,7 @@
     "signOut": "Sign out",
     "empty": {
       "title": "No accounts yet",
-      "description": "Sign in to services that need an account."
+      "description": "Sign in to services that require an account."
     },
     "signInToService": "Sign in to a service",
     "signInTo": "Sign in to {service}",
@@ -607,7 +608,7 @@
       "removeDescription": "Anyone with network access will be able to use the server.",
       "current": "Current password",
       "typeCurrent": "Enter the current password.",
-      "removed": "The server has no password now",
+      "removed": "Password removed",
       "removedDescription": "Anyone with network access can use it.",
       "show": "Show password",
       "hide": "Hide password"
@@ -623,7 +624,7 @@
       "newAgain": "New password again",
       "again": "Password again",
       "enter": "Enter a password.",
-      "hint": "Longer is stronger: several words, or letters with digits and symbols.",
+      "hint": "Use a long password with letters, digits and symbols.",
       "strength": {
         "label": "Strength: {level}",
         "weak": "Weak",
@@ -635,8 +636,8 @@
       "wrongCurrent": "Incorrect password.",
       "changed": "Password changed",
       "changedDescription": "Other sessions will be signed out. API keys stay valid.",
-      "nowSet": "The server has a password now",
-      "nowSetDescription": "Apps need the password or an API key.",
+      "nowSet": "Password set",
+      "nowSetDescription": "Apps must use the password or an API key.",
       "change": "Change password",
       "set": "Set password"
     },
@@ -650,15 +651,15 @@
       "description": "For apps and scripts.",
       "nameMissing": "Enter a name.",
       "copied": "Key copied",
-      "listFailed": "Couldn't list the API keys",
+      "listFailed": "Couldn't load the API keys",
       "loading": "Loading API keys",
       "none": "No API keys yet.",
-      "noneWithoutPassword": "API keys are needed only once the server has a password.",
+      "noneWithoutPassword": "API keys are only required when a password is set.",
       "made": "Created {date}",
       "remove": "Remove {name}",
       "new": "New API key",
       "copyNow": "Copy the key now",
-      "copyNowDescription": "You won't be able to see it again.",
+      "copyNowDescription": "The key is shown only once.",
       "theKey": "The new key",
       "copy": "Copy",
       "name": "Name",
@@ -675,7 +676,7 @@
       "loading": "Loading settings",
       "atOnce": "Simultaneous transfers",
       "perSite": "Simultaneous transfers per site",
-      "perSiteDescription": "For sites that allow only a few at once. The others wait, while transfers from other sites go on.",
+      "perSiteDescription": "Limits simultaneous transfers from the same site. Additional transfers are queued.",
       "connections": "Connections per transfer",
       "speedLimit": "Speed limit (KB/s)",
       "none": "Unlimited",
@@ -683,8 +684,8 @@
       "noDefault": "None",
       "newLocation": "New location…",
       "whenThere": "If the file exists",
-      "followUps": "Open downloaded torrent files",
-      "followUpsDescription": "Start them as torrents in the same location.",
+      "followUps": "Automatically open downloaded torrent files",
+      "followUpsDescription": "Starts the torrent in the same location.",
       "undo": "Undo changes",
       "save": "Save",
       "saved": "Settings saved",
@@ -708,7 +709,7 @@
     },
     "field": {
       "needed": "Enter a value.",
-      "wholeNumber": "Type a whole number.",
+      "wholeNumber": "Enter a whole number.",
       "chooseOne": "Choose a value."
     },
     "language": {
@@ -719,22 +720,22 @@
     },
     "rules": {
       "title": "Rules",
-      "description": "Where new transfers are saved, by what they are. The first rule that fits is used. Anything else goes to the default location.",
-      "none": "No rules yet: every transfer goes to the default location unless you choose another.",
+      "description": "Rules determine where new transfers are saved. The first matching rule applies. Transfers without a matching rule are saved to the default location.",
+      "none": "No rules. All transfers are saved to the default location unless another is selected.",
       "add": "Add rule",
       "edit": "Edit rule",
       "save": "Save",
-      "dialogDescription": "It applies to transfers that match everything filled in here. Leave a field empty to match any.",
+      "dialogDescription": "Applies to transfers that match all specified conditions. Leave a field empty to match any value.",
       "fileTypes": "File types",
       "any": "Any",
       "sites": "Sites",
       "labels": "Labels",
-      "labelsHelp": "A transfer needs one of them. Labels are set when a transfer is added.",
+      "labelsHelp": "Matches transfers with at least one of these labels.",
       "saveTo": "Save to",
-      "names": "Folders named after the transfer; one that isn't known is left out",
+      "names": "Placeholders (omitted when empty)",
       "labelled": "Labeled {labels}",
-      "everything": "Every transfer",
-      "use": "Use the rule: {rule}",
+      "everything": "All transfers",
+      "use": "Enable rule: {rule}",
       "up": "Move up: {rule}",
       "down": "Move down: {rule}",
       "editOne": "Edit: {rule}",
@@ -764,7 +765,7 @@
     },
     "resolvers": {
       "title": "Resolvers",
-      "description": "A resolver gets what's behind a link, such as Real-Debrid or BitTorrent. Unless you choose one for a transfer, the first in this order that takes its link is used.",
+      "description": "Resolvers determine how a link is downloaded, for example through Real-Debrid or BitTorrent. The first resolver in this list that supports a link is used, unless another is selected for the transfer.",
       "up": "Move up: {resolver}",
       "down": "Move down: {resolver}",
       "failed": "Couldn't save the order"
@@ -820,7 +821,7 @@
   },
   "server": {
     "events": {
-      "fellBehind": "The connection fell behind. Reload the page."
+      "fellBehind": "Connection out of sync. Reload the page."
     },
     "prompts": {
       "notWaiting": "Prompt {id} no longer needs a response",
@@ -830,16 +831,16 @@
       "notFound": "Transfer {id} doesn't exist",
       "destinationNotAbsolute": "{destination} isn't a valid destination",
       "noSuchLocation": "Location {name} doesn't exist",
-      "locationsOnly": "This server saves only to its locations, not to {destination}",
-      "folder": "“{folder}” isn't a folder in the destination",
+      "locationsOnly": "Can't save to {destination}: this server only saves to its locations",
+      "folder": "“{folder}” isn't a valid folder in the destination",
       "linkNotAbsolute": "Enter a full link, such as https://…",
       "noDestination": "Choose a destination, or set a default location",
-      "writeMode": "When a file is there already, a transfer keeps both, replaces it or fails",
+      "writeMode": "Invalid option for existing files",
       "nothingUploads": "Can't save to {destination}: uploading to {scheme} links isn't supported",
       "noSuchResolver": "Resolver {resolver} isn't available",
-      "resolverDoesntTake": "{resolver} doesn't take {link}",
+      "resolverDoesntTake": "{resolver} doesn't support {link}",
       "fileName": "{name} isn't a valid file name",
-      "fileNotTaken": "Nothing can open {name}. Install a plugin for such files, then try again",
+      "fileNotTaken": "Unsupported file type: {name}. Install a plugin that supports it, then try again",
       "fileTooBig": "{name} is larger than {most} MB"
     },
     "locations": {
@@ -847,22 +848,22 @@
       "notAPath": "{path} isn't a valid path",
       "storageFailed": "Couldn't set up the storage: {reason}",
       "notFound": "Location {name} doesn't exist",
-      "noTitle": "A location needs a name",
+      "noTitle": "Enter a name for the location",
       "exists": "A location named {name} already exists",
       "unavailable": "Location {name} is unavailable: {problem}",
-      "missing": "{backend} isn't mounted, so location {name} can't be used",
-      "silent": "{backend} doesn't answer, so location {name} can't be used",
+      "missing": "Location {name} is unavailable: {backend} isn't mounted",
+      "silent": "Location {name} is unavailable: {backend} isn't responding",
       "readFailed": "Couldn't read the location: {reason}",
-      "writeFailed": "The location can be read, but not written: {reason}",
-      "testTimedOut": "The location didn't answer within {seconds} seconds",
+      "writeFailed": "Read access confirmed, but writing failed: {reason}",
+      "testTimedOut": "The location didn't respond within {seconds} seconds",
       "detailsFailed": "Couldn't get the location's details: {reason}",
-      "cantMove": "Files in location {name} can't be moved or renamed",
-      "cantDelete": "Files in location {name} can't be deleted",
-      "cantCreateFolders": "Location {name} can't have empty folders",
+      "cantMove": "Location {name} doesn't support moving or renaming files",
+      "cantDelete": "Location {name} doesn't support deleting files",
+      "cantCreateFolders": "Location {name} doesn't support empty folders",
       "pathNotFound": "{path} not found in location {name}",
       "pathExists": "{path} already exists",
       "intoItself": "{path} can't be moved into itself",
-      "notInTrash": "It isn't in the trash anymore",
+      "notInTrash": "The item is no longer in the trash",
       "failed": "The operation failed: {reason}",
       "inUse": "{name} is used by {count, plural, one {a transfer} other {# transfers}} not yet completed ({transfers}). Wait until they finish, or remove them, then try again.",
       "shared": "{name} is still being seeded ({transfers}). Pause or remove the transfer first, then try again."
@@ -875,8 +876,8 @@
       "builtIn": "{id} is built in",
       "noSetting": "Plugin {id} has no setting {key}",
       "inUse": "{name} is used by {count, plural, one {a running transfer} other {# running transfers}} ({links}). Pause them or wait until they finish, then try again.",
-      "noEntryKind": "Plugin {id} keeps no list of {kind}",
-      "noEntry": "{entry} isn't in the lists of plugin {id}",
+      "noEntryKind": "Plugin {id} has no entries of type {kind}",
+      "noEntry": "Entry {entry} not found in plugin {id}",
       "settingsRefused": "Not saved: {reason}",
       "noAction": "Plugin {id} has no action {action}",
       "actionFailed": "Failed: {reason}",
@@ -891,21 +892,21 @@
       "number": "{title} must be a number",
       "boolean": "{title} must be on or off",
       "choice": "{title} must be one of {choices}",
-      "maxActiveJobs": "At least one transfer must be allowed to run",
-      "connections": "Each transfer needs at least one connection",
-      "negativeLimit": "A limit can't be negative",
+      "maxActiveJobs": "Simultaneous transfers must be at least 1",
+      "connections": "Connections per transfer must be at least 1",
+      "negativeLimit": "Limits can't be negative",
       "emptySource": "Enter an address for each plugin source",
       "unnamedSource": "Enter a name for each plugin source",
       "builtInSource": "The built-in plugin source can't be changed",
       "sameSource": "{address} is already a plugin source",
       "scheme": "The color mode must be System, Light or Dark",
-      "writeMode": "When a file is there already, a transfer keeps both, replaces it or fails",
+      "writeMode": "Invalid option for existing files",
       "language": "Unknown language",
-      "ruleFolder": "{folder} isn't a folder in a location",
-      "ruleName": "A folder can't have {name}",
-      "ruleSite": "{site} isn't a site, such as example.com",
+      "ruleFolder": "“{folder}” isn't a valid folder",
+      "ruleName": "Unknown placeholder in folder: {name}",
+      "ruleSite": "“{site}” isn't a valid site. Example: example.com",
       "ruleType": "Unknown file type",
-      "resolverOrder": "Each resolver has one place in the order"
+      "resolverOrder": "Each resolver can only appear once in the order"
     },
     "access": {
       "noPassword": "This server has no password",
@@ -913,7 +914,7 @@
       "keysOnly": "Only apps with an API key can request sign-in links",
       "linkUsedDesktop": "This sign-in link has expired. Open Naqel from the desktop app.",
       "linkUsed": "This sign-in link has expired. Open the server again from the app.",
-      "desktopHasNone": "The desktop app has no password or API keys",
+      "desktopHasNone": "Passwords and API keys aren't available in the desktop app",
       "currentWrong": "Incorrect current password",
       "passwordEmpty": "The password can't be empty",
       "keyName": "Enter a name of up to 100 characters",
@@ -976,14 +977,14 @@
     },
     "notices": {
       "tooManyFiles": {
-        "title": "Too many files to choose from",
-        "text": "Added, it downloads all of them."
+        "title": "File selection unavailable",
+        "text": "The link contains too many files to list. All files will be downloaded."
       }
     },
     "naqel": {
       "locations": {
-        "missing": "{backend} isn't mounted, so location {name} can't be used",
-        "silent": "{backend} doesn't answer, so location {name} can't be used"
+        "missing": "Location {name} is unavailable: {backend} isn't mounted",
+        "silent": "Location {name} is unavailable: {backend} isn't responding"
       }
     }
   },
@@ -995,22 +996,22 @@
     "create": "Create folder",
     "refresh": "Refresh",
     "select": "Select {name}",
-    "selectAll": "Select everything here",
+    "selectAll": "Select all",
     "selected": "{count, plural, one {# selected} other {# selected}}",
     "rename": "Rename",
     "renameTitle": "Rename {name}",
     "move": "Move…",
     "delete": "Delete",
     "undo": "Undo",
-    "failed": "{name} wasn't changed",
+    "failed": "Couldn't change {name}",
     "moved": "{count, plural, one {Moved {name}} other {Moved # files and folders}}",
     "trashed": "{count, plural, one {Moved {name} to the trash} other {Moved # files and folders to the trash}}",
     "empty": "This folder is empty",
-    "emptyDescription": "Transfers saved to this folder show up here.",
+    "emptyDescription": "Files saved to this folder appear here.",
     "trash": "Trash",
     "backToFiles": "Back to files",
     "trashEmpty": "The trash is empty",
-    "trashEmptyDescription": "What you delete in this location waits here until you delete it permanently. It keeps using the location's space.",
+    "trashEmptyDescription": "Deleted files are moved here. They use storage space until permanently deleted.",
     "deleted": "Deleted {when}",
     "restore": "Restore",
     "restoreOne": "Restore {name}",

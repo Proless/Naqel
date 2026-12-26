@@ -16,23 +16,23 @@
         },
         "password": {
           "title": "Passwort",
-          "description": "Zum Anmelden mit einem Passwort; leer lassen, um sich mit einem privaten Schlüssel anzumelden."
+          "description": "Leer lassen, um sich mit einem privaten Schlüssel anzumelden."
         },
         "privateKey": {
           "title": "Privater Schlüssel",
-          "description": "Zum Anmelden mit einem Schlüssel: sein Text, etwa der Inhalt von ~/.ssh/id_ed25519, beginnend mit -----BEGIN."
+          "description": "Der Inhalt einer privaten Schlüsseldatei wie ~/.ssh/id_ed25519, beginnend mit -----BEGIN."
         },
         "passphrase": {
           "title": "Passphrase",
-          "description": "Die Passphrase des privaten Schlüssels, falls er eine hat."
+          "description": "Die Passphrase des privaten Schlüssels. Leer lassen, wenn er keine hat."
         },
         "folder": {
           "title": "Ordner",
-          "description": "Der Ordner auf dem Server: absolut, etwa /srv/media, oder im Benutzerordner; leer für den Benutzerordner selbst."
+          "description": "Vollständiger Pfad auf dem Server, zum Beispiel /srv/media, oder ein Pfad relativ zum Benutzerordner. Leer lassen für den Benutzerordner."
         },
         "hostKey": {
           "title": "Hostschlüssel",
-          "description": "Der Fingerabdruck des Hostschlüssels des Servers, wie ssh-keygen -l ihn zeigt, etwa SHA256:uNiVztk…. Bleibt er leer, wird der Schlüssel behalten, den der Server beim Speichern des Orts hat, und ein Server mit einem anderen wird abgewiesen."
+          "description": "Fingerabdruck des Hostschlüssels des Servers, wie von ssh-keygen -l angezeigt, zum Beispiel SHA256:uNiVztk…. Leer lassen, um beim Speichern dem aktuellen Schlüssel des Servers zu vertrauen. Verbindungen zu einem Server mit einem anderen Schlüssel werden abgelehnt."
         }
       }
     }

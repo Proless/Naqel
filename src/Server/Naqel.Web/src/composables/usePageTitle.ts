@@ -38,7 +38,7 @@ export function usePageTitle() {
     }
     const page = named.value ?? (route.meta.title ? t(route.meta.title) : null)
     const parent = route.meta.parent
-    if (!page) return t('app.name')
+    if (!page) return t('title.app')
     return parent && !parent.narrow ? t('title.page', { page, section: t(parent.title) }) : t('title.section', { section: page })
   })
   useTitle(title)

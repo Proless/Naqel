@@ -235,7 +235,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         }
         await MakeFoldersAsync(folder, cancellationToken).ConfigureAwait(false);
         return await GetAsync(folder, cancellationToken).ConfigureAwait(false)
-            ?? throw new TransferException($"The server said it made '{folder}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target);
+            ?? throw new TransferException($"The server reported creating '{folder}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
     }
 
     /// <inheritdoc />
@@ -288,7 +288,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
             throw Failure(response, TransferSide.Target);
         }
         return await GetAsync(to, cancellationToken).ConfigureAwait(false)
-            ?? throw new TransferException($"The server said it wrote '{to}', but it isn't there", TransferErrorKind.Protocol, side: TransferSide.Target);
+            ?? throw new TransferException($"The server reported writing '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
     }
 
     // The folders on the way to a file, made from the first missing one; a folder that's there is answered 405
@@ -359,7 +359,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         if ((int)response.StatusCode != 207)
         {
             throw response.IsSuccessStatusCode
-                ? HttpTransferException.FromResponse(response, $"The server answered {(int)response.StatusCode} instead of listing; is {Root} a WebDAV folder?", TransferErrorKind.Protocol, isTransient: false, side)
+                ? HttpTransferException.FromResponse(response, $"The server responded with {(int)response.StatusCode} instead of a folder listing. Check that {Root} is a WebDAV folder", TransferErrorKind.Protocol, isTransient: false, side)
                 : Failure(response, side);
         }
 #if NET8_0_OR_GREATER

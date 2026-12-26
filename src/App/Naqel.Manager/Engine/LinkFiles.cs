@@ -35,9 +35,9 @@ internal static class LinkFiles
                 {
                     Blocks =
                     [
-                        new NoticeBlock(NoticeTone.Info, "Too many files to choose from")
+                        new NoticeBlock(NoticeTone.Info, "File selection unavailable")
                         {
-                            Text = "Added, it downloads all of them.",
+                            Text = "The link contains too many files to list. All files will be downloaded.",
                             Key = "notices.tooManyFiles"
                         }
                     ]

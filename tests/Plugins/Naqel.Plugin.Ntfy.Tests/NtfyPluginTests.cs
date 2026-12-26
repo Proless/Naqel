@@ -41,9 +41,9 @@ public sealed class NtfyPluginTests : IDisposable
         Assert.Equal(("Naqel.Plugin.Ntfy", "ntfy"), (plugin.Manifest.Id, plugin.Manifest.Name));
         IsAListWithATest(plugin, "topic");
         plugin.CheckEntry("topic", new Dictionary<string, string> { ["url"] = "https://ntfy.sh/downloads" });
-        Assert.Equal("https://ntfy.sh/ names no topic",
+        Assert.Equal("https://ntfy.sh/ doesn't contain a topic",
             Assert.Throws<ArgumentException>(() => plugin.CheckEntry("topic", new Dictionary<string, string> { ["url"] = "https://ntfy.sh/" })).Message);
-        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Messages, ("noTopic", "{url} names no topic")]);
+        Naqel.Manager.Tests.Fakes.PluginTranslationAssert.Complete(plugin, ["ar", "de"], [.. Messages, ("noTopic", "{url} doesn't contain a topic")]);
     }
 
     [Fact]
@@ -53,13 +53,13 @@ public sealed class NtfyPluginTests : IDisposable
 
         var request = Assert.Single(_services.Requests);
         Assert.Equal(("https://ntfy.sh/", "Bearer tk_typed", "downloads"), (request.Uri.AbsoluteUri, request.Authorization, request.Body.GetProperty("topic").GetString()));
-        Assert.Equal(("Test from Naqel", "Notifications of your transfers arrive here."), (request.Body.GetProperty("title").GetString(), request.Body.GetProperty("message").GetString()));
+        Assert.Equal(("Test from Naqel", "This is a test notification."), (request.Body.GetProperty("title").GetString(), request.Body.GetProperty("message").GetString()));
         Assert.Equal("Test notification sent", sent);
-        Assert.Equal("https://ntfy.sh/ names no topic",
+        Assert.Equal("https://ntfy.sh/ doesn't contain a topic",
             (await Assert.ThrowsAsync<ArgumentException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://ntfy.sh/" }, Token))).Message);
         _services.Answer = HttpStatusCode.Forbidden;
         var refused = await Assert.ThrowsAsync<HttpRequestException>(() => Notifier().SendTestAsync(new Dictionary<string, string> { ["url"] = "https://ntfy.sh/downloads" }, Token));
-        Assert.Equal(("ntfy answered 403 Forbidden", HttpStatusCode.Forbidden), (refused.Message, refused.StatusCode));
+        Assert.Equal(("ntfy responded with 403 Forbidden", HttpStatusCode.Forbidden), (refused.Message, refused.StatusCode));
     }
 
     [Fact]
@@ -105,5 +105,5 @@ public sealed class NtfyPluginTests : IDisposable
     [Fact]
     public Task A_topic_that_refuses_or_isnt_one_is_a_failure_that_names_it_and_the_others_still_get_it() =>
         AFailureNamesItsEntryAndTheOthersStillGetItAsync(Notifier(), _topics, _services, Topic,
-            "The ntfy topic Refusing answered 403 Forbidden; The ntfy topic Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
+            "The ntfy topic Refusing responded with 403 Forbidden; The ntfy topic Broken can't be sent: ftp://example.com/broken isn't an http or https URL");
 }

@@ -24,7 +24,7 @@ test.afterEach(({ request }) => request.put('/api/v1/settings', { data: before }
 test('rules are made in the settings, which says what is wrong with one', async ({ page, request }) => {
   await page.goto('/settings/transfers')
   const rules = page.getByTestId('rules')
-  await expect(rules).toContainText('No rules yet')
+  await expect(rules).toContainText('No rules. All transfers are saved to the default location')
 
   // Files with a label go into a folder of their type, below one of the label's
   await rules.getByRole('button', { name: 'Add rule' }).click()
@@ -52,7 +52,7 @@ test('rules are made in the settings, which says what is wrong with one', async 
   await dialog.getByLabel('Sites').fill('https://www.youtube.com/watch')
   await dialog.getByRole('textbox', { name: 'Folder' }).fill('{chanel}')
   await dialog.getByRole('button', { name: 'Add rule' }).click()
-  await expect(dialog.getByRole('alert')).toHaveText("A folder can't have {chanel}")
+  await expect(dialog.getByRole('alert')).toHaveText('Unknown placeholder in folder: {chanel}')
   await dialog.getByRole('textbox', { name: 'Folder' }).fill('{channel}')
   await dialog.getByRole('button', { name: 'Add rule' }).click()
   await expect(dialog).toHaveCount(0)
@@ -108,8 +108,8 @@ test('rules are moved, turned off, edited and removed, and one whose location is
   await page.goto('/settings/transfers')
   const items = page.getByTestId('rules').getByRole('listitem')
   await expect(items.nth(1)).toContainText("Location not found")
-  await expect(items.nth(1)).toContainText('Every transfer')
-  await items.nth(1).getByRole('button', { name: 'Move up: Every transfer' }).click()
+  await expect(items.nth(1)).toContainText('All transfers')
+  await items.nth(1).getByRole('button', { name: 'Move up: All transfers' }).click()
   await expect(items.nth(0)).toContainText('e2e-gone/two')
   await items.nth(0).getByRole('switch').click()
   await expect.poll(async () => (await settingsOf(request)).rules.map((each) => [each.folder, each.enabled])).toEqual([['two', false], ['one', true]])
@@ -121,7 +121,7 @@ test('rules are moved, turned off, edited and removed, and one whose location is
   await dialog.getByRole('textbox', { name: 'Folder' }).fill('films')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(items.nth(1)).toContainText('e2e-out/films')
-  await items.nth(0).getByRole('button', { name: 'Remove: Every transfer' }).click()
+  await items.nth(0).getByRole('button', { name: 'Remove: All transfers' }).click()
   await expect(items).toHaveCount(1)
   expect((await settingsOf(request)).rules.map((each) => each.folder)).toEqual(['films'])
 

@@ -231,7 +231,7 @@ test('New saves into a folder of a location, typed, found or a new one, and offe
   const finder = page.getByRole('dialog', { name: 'Choose a folder in e2e-out' })
   await finder.getByLabel('New folder').fill('films')
   await finder.getByRole('button', { name: 'Add folder' }).click()
-  await expect(finder.getByTestId('location-browser')).toContainText("A new folder. It's created when something is saved in it.")
+  await expect(finder.getByTestId('location-browser')).toContainText('New folder. Created when the first file is saved.')
   await finder.getByLabel('New folder').fill('My 2026')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/folder-dialog.png` })

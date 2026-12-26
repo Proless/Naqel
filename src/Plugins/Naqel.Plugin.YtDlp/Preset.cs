@@ -98,13 +98,13 @@ public sealed record Preset(string Id, string Title)
     {
         ["sponsor"] = "Sponsors",
         ["selfpromo"] = "Self-promotion",
-        ["interaction"] = "Reminders to subscribe",
+        ["interaction"] = "Subscription reminders",
         ["intro"] = "Intros",
         ["outro"] = "Credits and end cards",
         ["preview"] = "Previews and recaps",
         ["hook"] = "Greetings and hooks",
         ["filler"] = "Digressions",
-        ["music_offtopic"] = "Parts of music videos without music"
+        ["music_offtopic"] = "Non-music sections"
     };
 
     // Those nobody misses
@@ -215,7 +215,7 @@ public sealed record Preset(string Id, string Title)
     /// <summary>What the user sets a preset of their own up with.</summary>
     public static EntryKind Kind { get; } = new(KindName, "Preset", Definitions(Level.Preset))
     {
-        Description = "How videos are downloaded and saved, to choose at once for a new transfer, beside Naqel's own: Music, Maximum compatibility and Archive."
+        Description = "Reusable download options for new transfers. Built-in presets: Music, Maximum compatibility and Archive."
     };
 
     /// <summary>The plugin's settings for what neither a preset nor a transfer says.</summary>
@@ -297,7 +297,7 @@ public sealed record Preset(string Id, string Title)
     {
         if (Subtitles.Append(AudioLanguage).OfType<string>().FirstOrDefault(language => !DownloadChoices.IsPlainId(language)) is { } language)
         {
-            throw new RefusedChoiceException("notALanguage", "{language} isn't a language's code, such as en", ("language", language));
+            throw new RefusedChoiceException("notALanguage", "“{language}” isn't a valid language code. Example: en", ("language", language));
         }
         VideoName.Check(Name);
     }
@@ -347,14 +347,13 @@ public sealed record Preset(string Id, string Title)
         [
             new(QualityKey, "Quality", SettingKind.Choice)
             {
-                Description = isPreset ? null : "Which of a video's formats to download",
                 Default = isPreset ? AsSetting : VideoQuality.Best,
                 Choices = qualities,
                 ChoiceTitles = qualityTitles
             },
             new(CodecKey, "Codec", SettingKind.Choice)
             {
-                Description = "Where the video has it, even at a lower resolution. Every device plays H.264; AV1 is the smallest.",
+                Description = "Preferred codec, even at a lower resolution. H.264 has the widest device support; AV1 produces the smallest files.",
                 Default = AnyCodec,
                 Choices = Codecs,
                 ChoiceTitles = new Dictionary<string, string> { [AnyCodec] = "Any", ["h264"] = "H.264", ["h265"] = "H.265", ["vp9"] = "VP9", ["av01"] = "AV1" },
@@ -364,44 +363,44 @@ public sealed record Preset(string Id, string Title)
             {
                 Default = DownloadChoices.AnyContainer,
                 Choices = DownloadChoices.Containers,
-                ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.AnyContainer] = "As it comes" },
+                ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.AnyContainer] = "Original" },
                 VisibleWhen = video
             },
             new(AudioFileKey, "Save audio as", SettingKind.Choice)
             {
-                Description = level == Level.Plugin ? "For the sound alone." : null,
+                Description = level == Level.Plugin ? "Format for audio-only downloads." : null,
                 Default = DownloadChoices.OriginalAudio,
                 Choices = DownloadChoices.AudioFiles,
-                ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.OriginalAudio] = "As it comes" },
+                ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.OriginalAudio] = "Original" },
                 VisibleWhen = audio
             },
             new(AudioLanguageKey, "Audio language", SettingKind.Text)
             {
-                Description = "The code of the language to hear, such as de, for videos that have several. Empty: as the site plays them."
+                Description = "Language code of the preferred audio track, such as de. Leave empty to use the site's default."
             },
             new(SubtitlesKey, "Subtitles", SettingKind.Text)
             {
-                Description = "The codes of the languages to put into the file, such as en, de, or all.",
+                Description = "Language codes of the subtitles to embed, such as en, de, or all.",
                 VisibleWhen = video
             },
             new(NameKey, "File name", SettingKind.Text)
             {
-                Description = "Of {title}, {artist}, {channel}, {date}, {number} in the playlist, {site} and {id}; a / makes a folder.",
+                Description = "Available placeholders: {title}, {artist}, {channel}, {date}, {number} (playlist position), {site} and {id}. Use / to create a folder.",
                 Default = VideoName.Default
             },
-            new(StandardRangeKey, "No HDR", SettingKind.Boolean) { Description = "For screens that don't show it well.", Default = "false", VisibleWhen = video },
-            new(CoverKey, "Cover", SettingKind.Boolean) { Description = "Puts the thumbnail into the file. WebM can't hold one.", Default = on },
-            new(DetailsKey, "Details", SettingKind.Boolean) { Description = "Puts the title, channel, date and description into the file.", Default = on },
-            new(ChaptersKey, "Chapters", SettingKind.Boolean) { Description = "Puts them into the file, to jump between in the player.", Default = on },
-            new(SplitKey, "A file for each chapter", SettingKind.Boolean) { Description = "In a folder of the video's name, such as an album's songs, where it has chapters.", Default = "false" },
-            new(SegmentsKey, "Sponsors and more", SettingKind.Choice)
+            new(StandardRangeKey, "No HDR", SettingKind.Boolean) { Description = "For displays without HDR support.", Default = "false", VisibleWhen = video },
+            new(CoverKey, "Cover", SettingKind.Boolean) { Description = "Embeds the thumbnail in the file. Not supported by WebM.", Default = on },
+            new(DetailsKey, "Metadata", SettingKind.Boolean) { Description = "Embeds the title, channel, date and description in the file.", Default = on },
+            new(ChaptersKey, "Chapters", SettingKind.Boolean) { Description = "Embeds chapter markers in the file.", Default = on },
+            new(SplitKey, "Split by chapters", SettingKind.Boolean) { Description = "Saves each chapter as a separate file in a folder named after the video.", Default = "false" },
+            new(SegmentsKey, "SponsorBlock segments", SettingKind.Choice)
             {
-                Description = "For YouTube: which parts these are, its viewers say at SponsorBlock, which yt-dlp asks at sponsor.ajay.app.",
+                Description = "YouTube only. Segments are reported by the SponsorBlock community and retrieved from sponsor.ajay.app.",
                 Default = KeepSegments,
                 Choices = [KeepSegments, MarkSegments, RemoveSegments],
-                ChoiceTitles = new Dictionary<string, string> { [KeepSegments] = "Leave in", [MarkSegments] = "Mark as chapters", [RemoveSegments] = "Cut out" }
+                ChoiceTitles = new Dictionary<string, string> { [KeepSegments] = "Keep", [MarkSegments] = "Mark as chapters", [RemoveSegments] = "Remove" }
             },
-            new(SegmentKindsKey, "Which parts", SettingKind.Choice)
+            new(SegmentKindsKey, "Segment types", SettingKind.Choice)
             {
                 Default = string.Join(',', DefaultSegments),
                 Choices = [.. SegmentKinds.Keys],
@@ -412,20 +411,20 @@ public sealed record Preset(string Id, string Title)
             },
             new(BesideKey, "Save as separate files", SettingKind.Choice)
             {
-                Description = "Next to the video's file, as media servers read them.",
+                Description = "Saved next to the video file, for example for media servers.",
                 Choices = [.. BesideKinds.Keys],
                 ChoiceTitles = BesideKinds,
                 Multiple = true
             },
             new(OptionsKey, "Extra options", SettingKind.Text)
             {
-                Description = "yt-dlp's own, for what has no field, such as --proxy http://host:3128 or --sleep-interval 5. Those that could run programs or reach other files are left out.",
+                Description = "Additional yt-dlp options, such as --proxy http://host:3128 or --sleep-interval 5. Options that can run programs or access other files are ignored.",
                 Multiline = true
             }
         ];
         if (isPreset)
         {
-            settings.Add(new(DefaultKey, "For every transfer", SettingKind.Boolean) { Description = "Used wherever a transfer doesn't choose another, or none.", Default = "false" });
+            settings.Add(new(DefaultKey, "Default preset", SettingKind.Boolean) { Description = "Used unless another preset, or none, is selected for the transfer.", Default = "false" });
         }
         // A transfer has those that depend on the video from what it's looked at
         return level != Level.Transfer ? settings :

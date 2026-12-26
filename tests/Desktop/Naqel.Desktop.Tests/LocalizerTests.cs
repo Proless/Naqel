@@ -120,7 +120,7 @@ public sealed partial class LocalizerTests : IDisposable
             // The system's, invariant here, is English too
             Localizer.SetLanguage(null);
             Assert.Equal("en", Localizer.CurrentLanguage);
-            Assert.Equal("Naqel's page didn't load.", Localizer.Format("window.pageDidntLoad"));
+            Assert.Equal("The Naqel page couldn't be loaded.", Localizer.Format("window.pageDidntLoad"));
             Assert.Equal("Pause all on NAS", Localizer.Format("tray.pauseAllOn", ("server", "NAS")));
         }
         finally

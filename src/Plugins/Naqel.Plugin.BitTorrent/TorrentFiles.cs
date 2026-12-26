@@ -61,7 +61,7 @@ internal static class TorrentFiles
             }
             chosen.Add(index);
         }
-        return chosen.Count > 0 ? chosen : throw new ArgumentException("No file of the torrent is chosen");
+        return chosen.Count > 0 ? chosen : throw new ArgumentException("No files selected");
     }
 
     /// <summary>The places of the files a job chose, or <c>null</c> for all, as where none of those it chose is there.</summary>

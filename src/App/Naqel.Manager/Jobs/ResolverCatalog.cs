@@ -66,7 +66,7 @@ public sealed class ResolverCatalog
         var named = Find(name) ?? throw new ArgumentException($"There's no resolver {name}", nameof(name));
         return named.AcceptsAnyLink || named.CanHandle(reference, destination)
             ? named
-            : throw new TransferException($"The resolver {name} doesn't take {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
+            : throw new TransferException($"The resolver {name} doesn't support {reference}", TransferErrorKind.Unsupported, side: TransferSide.Source);
     }
 
     /// <summary>The resolver called <paramref name="name"/>, or <c>null</c>.</summary>

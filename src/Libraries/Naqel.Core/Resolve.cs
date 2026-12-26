@@ -105,7 +105,7 @@ public static class Resolve
 
                 default:
                     // Resolved can't be derived from outside this assembly, but a null item is still possible
-                    throw new TransferException($"A resolver gave nothing usable for {Describe(reference)}", TransferErrorKind.Protocol, side: TransferSide.Source);
+                    throw new TransferException($"A resolver returned no usable source for {Describe(reference)}", TransferErrorKind.Protocol, side: TransferSide.Source);
             }
         }
     }

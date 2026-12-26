@@ -170,32 +170,32 @@ public sealed class YtDlpEngine : ITransferEngine
         new(AudioFormatSetting, "Audio format", SettingKind.Choice),
         new(ContainerSetting, "Save as", SettingKind.Choice)
         {
-            Description = "Changing the kind of file keeps the picture and the sound as they are.",
+            Description = "Changing the file type doesn't affect video or audio quality.",
             Default = DownloadChoices.AnyContainer,
             Choices = DownloadChoices.Containers,
-            ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.AnyContainer] = "As it comes" }
+            ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.AnyContainer] = "Original" }
         },
         new(AudioFileSetting, "Save audio as", SettingKind.Choice)
         {
             Default = DownloadChoices.OriginalAudio,
             Choices = DownloadChoices.AudioFiles,
-            ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.OriginalAudio] = "As it comes" }
+            ChoiceTitles = new Dictionary<string, string> { [DownloadChoices.OriginalAudio] = "Original" }
         },
         new(SubtitlesSetting, "Subtitles", SettingKind.Choice)
         {
-            Description = "Put into the video's file, to turn on in the player.",
+            Description = "Embedded in the video file and selectable in the player.",
             Multiple = true
         },
         new(PlaylistSetting, "Whole playlist", SettingKind.Boolean)
         {
-            Description = "Downloads every video of the playlist the link is in, into a folder of the playlist's name",
+            Description = "Downloads all videos of the playlist into a folder named after it.",
             Default = "false"
         },
         new(VideosSetting, "Videos", SettingKind.Choice) { Multiple = true },
-        new(FromSetting, "Start at", SettingKind.Text) { Description = "Downloads only a part of the video, from there on, such as 1:30.", Advanced = true },
-        new(ToSetting, "End at", SettingKind.Text) { Description = "Downloads only a part of the video, up to there, such as 4:00.", Advanced = true },
+        new(FromSetting, "Start time", SettingKind.Text) { Description = "Beginning of the section to download, such as 1:30.", Advanced = true },
+        new(ToSetting, "End time", SettingKind.Text) { Description = "End of the section to download, such as 4:00.", Advanced = true },
         .. PlaylistChoices.Settings,
-        new(Preset.LanguagesKey, "Subtitles", SettingKind.Text) { Description = "The codes of the languages to put into the files, such as en, de, or all." },
+        new(Preset.LanguagesKey, "Subtitles", SettingKind.Text) { Description = "Language codes of the subtitles to embed, such as en, de, or all." },
         .. Preset.TransferSettings
     ];
 
@@ -365,7 +365,7 @@ public sealed class YtDlpEngine : ITransferEngine
         List<ViewBlock> blocks = [new FieldsBlock(description.SettingsFrom(JobSettings, Quality, preset, channel))];
         if (extra.Explain(_localizer) is { Length: > 0 } why)
         {
-            blocks.Add(new NoticeBlock(NoticeTone.Warning, "Some options are left out")
+            blocks.Add(new NoticeBlock(NoticeTone.Warning, "Some options are ignored")
             {
                 Text = why,
                 Key = "notices.leftOut",
@@ -405,7 +405,7 @@ public sealed class YtDlpEngine : ITransferEngine
     /// <inheritdoc />
     public string? CannotSaveTo(Uri destination) =>
         _host is { } host && host.LocalPath(destination) == null && !host.TryLocate(destination, out _, out _)
-            ? "Videos are saved only into locations, or a folder of this computer in the desktop app"
+            ? "Videos can only be saved to a location, or to a folder on this computer in the desktop app"
             : null;
 
     /// <inheritdoc />
@@ -567,8 +567,8 @@ public sealed class YtDlpEngine : ITransferEngine
                 throw output.Failure(exit);
             }
         }
-        var taken = extra.Arguments.Count > 0 ? _localizer.Format("optionsTaken", "yt-dlp takes these options.") : _localizer.Format("noOptions", "There are no options for yt-dlp.");
-        return extra.LeftOut.Count == 0 ? taken : $"{taken} {_localizer.Format("leftOut.title", "Left out:")} {extra.Explain(_localizer)}";
+        var taken = extra.Arguments.Count > 0 ? _localizer.Format("optionsTaken", "The options are valid.") : _localizer.Format("noOptions", "No valid options.");
+        return extra.LeftOut.Count == 0 ? taken : $"{taken} {_localizer.Format("leftOut.title", "Ignored:")} {extra.Explain(_localizer)}";
     }
 
     /// <summary>
@@ -594,7 +594,7 @@ public sealed class YtDlpEngine : ITransferEngine
     /// to it already. Its key, among the messages before there's a job and the errors of one, and its English.
     /// </summary>
     internal (string Key, string English) SignInError(Uri reference) => SignIns.IsSignedInTo(reference)
-        ? ("signInAgain", "{reason} The sign-in to the site may have ended: sign in to it again under Accounts, then retry.")
+        ? ("signInAgain", "{reason} The sign-in to the site may have expired. Sign in again under Accounts, then retry.")
         : ("signIn", "{reason} Sign in to the site under Accounts, then retry.");
 
     // What a site that wants a sign-in said, in Naqel's language, as there's no job to keep it by its key
@@ -647,7 +647,7 @@ public sealed class YtDlpEngine : ITransferEngine
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TransferException("The site took too long to answer", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Source, innerException: ex);
+            throw new TransferException("The site didn't respond in time", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Source, innerException: ex);
         }
         finally
         {

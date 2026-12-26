@@ -74,18 +74,18 @@ internal sealed class ServerApi(HttpClient http, Func<Task> beforeSending)
         try
         {
             return await response.Content.ReadFromJsonAsync<T>(NaqelJson.Options, cancellationToken).ConfigureAwait(false)
-                ?? throw new NaqelException(NaqelErrorCode.Failed, $"The server answered {response.RequestMessage?.RequestUri} with nothing");
+                ?? throw new NaqelException(NaqelErrorCode.Failed, $"The server returned an empty response to {response.RequestMessage?.RequestUri}");
         }
         catch (JsonException ex)
         {
-            throw new NaqelException(NaqelErrorCode.Failed, $"The server's answer to {response.RequestMessage?.RequestUri} isn't what Naqel expects: {ex.Message}", ex);
+            throw new NaqelException(NaqelErrorCode.Failed, $"The server returned an unexpected response to {response.RequestMessage?.RequestUri}: {ex.Message}", ex);
         }
     }
 
     // Only problem details with a code are the server's own errors; anything else, such as a proxy's 404, fails as itself
     private static async Task<NaqelException> ErrorOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var what = $"The server answered {response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} with {(int)response.StatusCode} {response.ReasonPhrase}";
+        var what = $"The server responded to {response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} with {(int)response.StatusCode} {response.ReasonPhrase}";
         if (response.Content.Headers.ContentType?.MediaType is "application/problem+json" or "application/json")
         {
             try

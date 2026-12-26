@@ -37,7 +37,7 @@ test("the banner's Set password gives the server one, and the banner goes", asyn
   await dialog.getByRole('button', { name: 'Set password' }).click()
 
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText('The server has a password now', { exact: true })).toBeVisible()
+  await expect(page.getByText('Password set', { exact: true })).toBeVisible()
   await expect(banner).toHaveCount(0)
   // This browser stays signed in; another one is asked for it
   await page.reload()

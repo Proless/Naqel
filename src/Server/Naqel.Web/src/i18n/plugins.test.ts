@@ -34,7 +34,7 @@ describe("the plugins' translations", () => {
     i18n.global.locale.value = 'de'
 
     expect(translatePluginMessage('torrents', 'naqel.locations.missing', 'English', { backend: 'nas:/films', name: 'Filme' })).toBe(
-      'nas:/films ist nicht eingehängt, daher kann der Speicherort Filme nicht verwendet werden',
+      'Speicherort Filme ist nicht verfügbar: nas:/films ist nicht eingehängt',
     )
   })
 

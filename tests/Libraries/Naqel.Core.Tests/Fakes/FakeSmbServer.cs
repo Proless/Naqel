@@ -222,11 +222,11 @@ public sealed class FakeSmbServer
         {
             if (path.IndexOfAny(['\\', ':', '*', '?', '"', '<', '>', '|']) >= 0)
             {
-                throw new TransferException($"The server doesn't take the name '{path}'", TransferErrorKind.Unsupported);
+                throw new TransferException($"The server doesn't accept the name '{path}'", TransferErrorKind.Unsupported);
             }
         }
 
-        private static TransferException NotThere(string path) => new($"'{path}' isn't there", TransferErrorKind.NotFound);
+        private static TransferException NotThere(string path) => new($"'{path}' not found", TransferErrorKind.NotFound);
 
         // Answers a moment later, so that requests made at once meet
         public async Task<T> Ask<T>(Func<T> answer, CancellationToken cancellationToken)
