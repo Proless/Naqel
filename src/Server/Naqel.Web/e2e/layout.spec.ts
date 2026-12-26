@@ -50,7 +50,7 @@ test('fields are beside each other where there is room', async ({ page }) => {
   const location = page.getByRole('dialog', { name: 'New location' })
   await location.getByRole('combobox', { name: 'Kind' }).click()
   await page.getByRole('option', { name: 'WebDAV' }).click()
-  expect(await beside(location.getByLabel('Name', { exact: true }), location.getByRole('combobox', { name: 'Kind' }))).toBe(true)
+  expect(await beside(location.getByLabel('Name', { exact: true }), location.getByLabel('Short name'))).toBe(true)
   expect(await beside(location.getByLabel('User name'), location.getByLabel('Password', { exact: true }))).toBe(true)
   expect(await beside(location.getByLabel('URL'), location.getByLabel('User name'))).toBe(false)
 

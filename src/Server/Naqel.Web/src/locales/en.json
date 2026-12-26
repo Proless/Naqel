@@ -391,12 +391,16 @@
     "removeDescription": "Transfers that use it will fail. Its files are kept.",
     "name": {
       "empty": "Enter a name.",
-      "taken": "This name is already in use."
+      "taken": "This name is already in use.",
+      "shortTaken": "This short name is already in use.",
+      "shortInvalid": "Use lowercase letters, digits and hyphens."
     },
     "adding": {
       "title": "New location",
       "name": "Name",
       "namePlaceholder": "Films on the NAS",
+      "shortName": "Short name",
+      "shortNameHelp": "Used in links: {link}",
       "kind": "Kind",
       "chooseFolder": "Choose a folder…",
       "add": "Add location",
@@ -406,6 +410,7 @@
     "editing": {
       "title": "Edit {name}",
       "kind": "Kind: {kind}",
+      "shortName": "Short name: {name}",
       "save": "Save",
       "saved": "{name} saved"
     },

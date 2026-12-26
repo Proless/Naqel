@@ -28,13 +28,15 @@ test('a location is added, checked before it is sent, and removed after asking',
   await dialog.getByRole('button', { name: 'Add location' }).click()
   await expect(dialog.getByText('Enter a name.')).toBeVisible()
   await expect(dialog.getByText('Enter a value.')).toBeVisible()
-  await dialog.getByLabel('Name').fill('Films')
+  await dialog.getByLabel('Name', { exact: true }).fill('Films')
   await dialog.getByLabel('Folder').fill(servers.output)
-  await dialog.getByLabel('Name').fill('E2E-in')
+  await dialog.getByLabel('Name', { exact: true }).fill('E2E-in')
   await dialog.getByRole('button', { name: 'Add location' }).click()
   await expect(dialog.getByText('This name is already in use.')).toBeVisible()
 
-  await dialog.getByLabel('Name').fill('Films & series')
+  await dialog.getByLabel('Name', { exact: true }).fill('Films & series')
+  await expect(dialog.getByLabel('Short name')).toHaveValue('films-series')
+  await expect(dialog.getByText('location://films-series/')).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-location.png` })
   await dialog.getByRole('button', { name: 'Add location' }).click()
@@ -51,7 +53,7 @@ test('a location is added, checked before it is sent, and removed after asking',
   await films.getByRole('button', { name: 'More for Films & series' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   const editing = page.getByRole('dialog', { name: 'Edit Films & series' })
-  await editing.getByLabel('Name').fill('Films on the NAS')
+  await editing.getByLabel('Name', { exact: true }).fill('Films on the NAS')
   await editing.getByRole('button', { name: 'Save' }).click()
   await expect(editing).toHaveCount(0)
 
@@ -70,6 +72,33 @@ test('a location is added, checked before it is sent, and removed after asking',
   await expect(films).toHaveCount(0)
 })
 
+test('a new location takes the short name typed, checked, and one made from its name again once it is emptied', async ({ page, request }) => {
+  await request.delete('/api/v1/locations/series')
+  await page.goto('/locations')
+  await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New location' })
+  const name = dialog.getByLabel('Name', { exact: true })
+  const short = dialog.getByLabel('Short name')
+  await name.fill('Films on the NAS')
+  await dialog.getByLabel('Folder').fill(servers.output)
+  await short.fill('My series')
+  await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(dialog.getByText('Use lowercase letters, digits and hyphens.')).toBeVisible()
+  await short.fill('e2e-in')
+  await expect(dialog.getByText('This short name is already in use.')).toBeVisible()
+  await short.fill('')
+  await name.focus()
+  await expect(short).toHaveValue('films-on-the-nas')
+  // Typed, it stays whatever the name is
+  await short.fill('series')
+  await name.fill('All films')
+  await expect(short).toHaveValue('series')
+  await dialog.getByRole('button', { name: 'Add location' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByTestId('locations').locator('[data-location="series"]')).toContainText('All films')
+  await request.delete('/api/v1/locations/series')
+})
+
 test('a location is edited in place, its kind kept and its password kept unless typed again', async ({ page, request }) => {
   await request.delete('/api/v1/locations/cloud')
   await request.post('/api/v1/locations', {
@@ -82,6 +111,7 @@ test('a location is edited in place, its kind kept and its password kept unless 
 
   const dialog = page.getByRole('dialog', { name: 'Edit cloud' })
   await expect(dialog.getByText('Kind: WebDAV')).toBeVisible()
+  await expect(dialog.getByText('Short name: cloud')).toBeVisible()
   await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('cloud')
   await expect(dialog.getByLabel('URL', { exact: true })).toHaveValue('https://dav.example.test/me/')
   await expect(dialog.getByLabel('Password', { exact: true })).toHaveValue('')
@@ -107,7 +137,7 @@ test('a location is tested from its row, and what is typed from its dialog befor
 
   await page.getByRole('main').getByRole('button', { name: 'New location' }).click()
   const dialog = page.getByRole('dialog', { name: 'New location' })
-  await dialog.getByLabel('Name').fill('films')
+  await dialog.getByLabel('Name', { exact: true }).fill('films')
   // A file isn't a folder to save into
   await dialog.getByLabel('Folder').fill('/etc/hostname')
   await dialog.getByRole('button', { name: 'Test' }).click()

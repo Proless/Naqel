@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backendText, describeSettings, locationTitle, locationTitleError, setLocationTitles, spaceTaken, spaceText, summaryOf, type LocationInfo, type StorageKindInfo } from './locations'
+import { backendText, describeSettings, locationTitle, locationTitleError, setLocationTitles, shortNameError, shortNameFor, spaceTaken, spaceText, summaryOf, type LocationInfo, type StorageKindInfo } from './locations'
 
 describe('storage locations', () => {
   it('are called anything no other is', () => {
@@ -8,6 +8,20 @@ describe('storage locations', () => {
     expect(locationTitleError('أفلام', others)).toBeNull()
     expect(locationTitleError('  ', others)).toBe('Enter a name.')
     expect(locationTitleError(' downloads', others)).toBe('This name is already in use.')
+  })
+
+  it('get a short name from what they are called, as the server makes it', () => {
+    expect(shortNameFor('Films on the NAS', [])).toBe('films-on-the-nas')
+    expect(shortNameFor('Ärger & Co.', [])).toBe('arger-co')
+    expect(shortNameFor('أفلام', [])).toBe('location')
+    expect(shortNameFor('Films', ['films', 'films-2'])).toBe('films-3')
+    expect(shortNameFor(`${'a'.repeat(57)} b`, [])).toBe('a'.repeat(57))
+  })
+
+  it('take a short name that fits a link and no other has', () => {
+    expect(['nas', 'a', 'films-2', 'a'.repeat(63)].map((name) => shortNameError(name, []))).toEqual([null, null, null, null])
+    for (const name of ['', 'NAS', 'my films', '-a', 'a-', 'a.b', 'a'.repeat(64)]) expect(shortNameError(name, [])).toBe('Use lowercase letters, digits and hyphens.')
+    expect(shortNameError('nas', ['nas'])).toBe('This short name is already in use.')
   })
 
   it('are shown as they are called, one that is not listed by its name in links', () => {

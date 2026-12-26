@@ -391,12 +391,16 @@
     "removeDescription": "Übertragungen, die ihn verwenden, schlagen fehl. Seine Dateien bleiben erhalten.",
     "name": {
       "empty": "Geben Sie einen Namen ein.",
-      "taken": "Dieser Name wird bereits verwendet."
+      "taken": "Dieser Name wird bereits verwendet.",
+      "shortTaken": "Dieser Kurzname wird bereits verwendet.",
+      "shortInvalid": "Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche."
     },
     "adding": {
       "title": "Neuer Speicherort",
       "name": "Name",
       "namePlaceholder": "Filme auf dem NAS",
+      "shortName": "Kurzname",
+      "shortNameHelp": "In Links verwendet: {link}",
       "kind": "Art",
       "chooseFolder": "Ordner wählen…",
       "add": "Speicherort hinzufügen",
@@ -406,6 +410,7 @@
     "editing": {
       "title": "{name} bearbeiten",
       "kind": "Art: {kind}",
+      "shortName": "Kurzname: {name}",
       "save": "Speichern",
       "saved": "{name} gespeichert"
     },

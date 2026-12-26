@@ -89,9 +89,9 @@ export const useLocations = defineStore('locations', () => {
         if (place) askDetails(place.name, true)
       }
     },
-    /** Adds a location, called this, and lists them again, so a choice of locations has it at once. */
-    async add(title: string, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
-      const added = dataOf(await api.POST('/api/v1/locations', { body: { name: null, title, kind, settings } }))
+    /** Adds a location, called this, with a short name for its links or null for one made from its name, and lists them again, so a choice of locations has it at once. */
+    async add(title: string, name: string | null, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
+      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, title, kind, settings } }))
       await load().catch(() => undefined)
       return added
     },

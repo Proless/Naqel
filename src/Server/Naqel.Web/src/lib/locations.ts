@@ -3,6 +3,7 @@ import { shallowRef } from 'vue'
 import { joinParts, t } from '../i18n'
 import type { components } from '../api/schema'
 import { translateSetting } from '../i18n/plugins'
+import { slugOf } from './addresses'
 import { bytes, clampPercent } from './format'
 
 export type LocationInfo = Complete<components['schemas']['LocationInfo']>
@@ -55,6 +56,23 @@ export const locationTitle = (name: string): string => titles.value[name] ?? nam
 export function locationTitleError(title: string, others: readonly { title: string }[]): string | null {
   if (!title.trim()) return t('locations.name.empty')
   return others.some((location) => location.title.toLowerCase() === title.trim().toLowerCase()) ? t('locations.name.taken') : null
+}
+
+// As long as the server makes one, with room for a number after it
+const SHORT_NAME_LETTERS = 58
+
+/** The short name, the one in links, that the server gives a location called this: from its name, with a number where it's taken. */
+export function shortNameFor(title: string, taken: readonly string[]): string {
+  const wanted = slugOf(title).slice(0, SHORT_NAME_LETTERS).replace(/-$/, '') || 'location'
+  let free = wanted
+  for (let number = 2; taken.includes(free); number++) free = `${wanted}-${number}`
+  return free
+}
+
+/** Why a location can't have this short name, or null. */
+export function shortNameError(name: string, taken: readonly string[]): string | null {
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(name)) return t('locations.name.shortInvalid')
+  return taken.includes(name) ? t('locations.name.shortTaken') : null
 }
 
 /** A location's settings to show, such as its folder, by their titles where its kind has them. */
