@@ -217,7 +217,6 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (vorübergehend)",
       "nextTry": "Nächster Versuch: {time}",
-      "nextOnceBack": "Setzt fort",
       "followUpProblem": "Konnte nicht mit einem anderen Resolver fortgesetzt werden",
       "type": "Typ",
       "from": "Von",
@@ -373,8 +372,8 @@
     "missing": {
       "badge": "Nicht eingehängt",
       "silent": "Antwortet nicht",
-      "why": "{backend} ist nicht eingehängt. Übertragungen warten, bis es wieder da ist.",
-      "whySilent": "{backend} antwortet nicht. Übertragungen warten, bis es antwortet.",
+      "why": "{backend} ist nicht eingehängt",
+      "whySilent": "{backend} antwortet nicht",
       "use": "Ohne verwenden…",
       "useTitle": "{name} ohne {backend} verwenden?",
       "useDescription": "Naqel speichert dann auf dem Datenträger, auf dem der Ordner jetzt liegt.",

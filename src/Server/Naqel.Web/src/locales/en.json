@@ -217,7 +217,6 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (temporary)",
       "nextTry": "Next try: {time}",
-      "nextOnceBack": "Continues",
       "followUpProblem": "Couldn't continue with another resolver",
       "type": "Type",
       "from": "From",
@@ -373,8 +372,8 @@
     "missing": {
       "badge": "Not mounted",
       "silent": "Not answering",
-      "why": "{backend} isn't mounted. Transfers wait until it's back.",
-      "whySilent": "{backend} doesn't answer. Transfers wait until it does.",
+      "why": "{backend} isn't mounted",
+      "whySilent": "{backend} doesn't answer",
       "use": "Use without it…",
       "useTitle": "Use {name} without {backend}?",
       "useDescription": "Naqel then saves to the disk the folder is on now.",
