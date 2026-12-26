@@ -292,11 +292,11 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         var there = jobs.All.Where(job => job.Resolver == RealDebridApi.Service).ToList();
         var jobIds = there.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         var references = there.Select(job => job.Reference).ToList();
-        var links = references.Select(FileOf).ToHashSet(StringComparer.Ordinal);
+        var links = references.Select(link => link.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
         var ids = references.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var hashes = references.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var files = handedOut.Files;
-        var downloads = account.Downloads.ToLookup(download => FileOf(download.Link), StringComparer.Ordinal);
+        var downloads = account.Downloads.ToLookup(download => download.Link.AbsoluteUri, StringComparer.Ordinal);
         bool IsAdded(string file) => links.Contains(file) || downloads[file].Any(download => files.Contains(download.Id));
 
         var entries = new List<Entry>();
@@ -308,7 +308,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
             {
                 continue;
             }
-            var its = torrent.Links.Select(FileOf).Distinct(StringComparer.Ordinal).ToList();
+            var its = torrent.Links.Select(link => link.AbsoluteUri).Distinct(StringComparer.Ordinal).ToList();
             ofTorrents.UnionWith(its);
             var state = StateOf(torrent.State);
             entries.Add(new Entry($"torrent:{account.Account.Id}:{torrent.Torrent.Id}", account.Account.Id, torrent.Name, torrent.Length, torrent.Added, state,
@@ -327,14 +327,6 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
             entries.Add(new Entry($"download:{account.Account.Id}:{handed[0].Id}", account.Account.Id, last.Name, last.Length, last.Added, "Ready", null, last.Link, IsAdded(file.Key)) { Downloads = handed });
         }
         return entries;
-    }
-
-    // Which file a link leads to. In Real-Debrid's own the first 13 characters say so; its site adds more to those it hands out,
-    // which the links of a torrent don't have
-    private static string FileOf(Uri link)
-    {
-        const int IdLength = 13;
-        return link.Host == "real-debrid.com" && link.Segments is [_, "d/", { Length: > IdLength } id] ? $"{link.GetLeftPart(UriPartial.Authority)}/d/{id[..IdLength]}" : link.AbsoluteUri;
     }
 
     // A torrent's status there, as the page words it

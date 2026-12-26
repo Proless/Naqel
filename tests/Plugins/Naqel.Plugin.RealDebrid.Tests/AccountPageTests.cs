@@ -324,17 +324,18 @@ public sealed class AccountPageTests
         await using var run = await StartAsync("alice");
         for (var i = 0; i < 201; i++)
         {
-            run.Service.Files[$"{Link}/{i}"] = ($"Episode {i}.mkv", Content(10));
-            run.Service.HandOut("alice", $"{Link}/{i}");
+            run.Service.AddOnSite("alice", new FakeTorrent($"Episode {i}.mkv", ($"/Episode {i}.mkv", Content(10))) { Cached = true }, 1);
         }
+        // What was handed out of the first is its own, on whichever page of the service's list it is
+        run.Service.HandOutOnSite("alice", run.Service.Torrents["T1"].Links[0]);
 
         var page = await run.ShowPageAsync();
         Assert.Equal((200, "Episode 200.mkv"), (RowsOf(page).Count, RowsOf(page)[0]["name"]));
-        Assert.Equal(["No torrents", "Showing the newest 200 of 201. Filter by name to find older items."], TextsOf(page));
+        Assert.Equal(["Showing the newest 200 of 201. Filter by name to find older items.", "No downloads"], TextsOf(page));
 
         Assert.Equal(["Episode 0.mkv"], RowsOf(await run.ShowPageAsync(name: " episode 0.")).Select(row => row["name"]));
         page = await run.ShowPageAsync(name: "season");
-        Assert.Equal(["No torrents", "No matching downloads"], TextsOf(page));
+        Assert.Equal(["No matching torrents", "No downloads"], TextsOf(page));
         Assert.Equal(["all", "season"], Assert.Single(page.View!.Blocks.OfType<FieldsBlock>()).Fields.Select(field => field.Default));
     }
 

@@ -194,10 +194,13 @@ public sealed class FakeRealDebrid : HttpMessageHandler
         switch (path)
         {
             case "torrents":
+                // It leaves out the links where it's asked for many at once
+                var saysLinks = int.Parse(form["limit"], CultureInfo.InvariantCulture) <= 100;
                 return Json(PageOf(Torrents.Where(torrent => torrent.Value.User == user && torrent.Value.State != "").OrderByDescending(torrent => torrent.Value.Added).Select(torrent => new
                 {
                     id = torrent.Key, filename = torrent.Value.Name, hash = torrent.Value.Hash, bytes = torrent.Value.Files.Where((_, i) => torrent.Value.Selected.Contains(i + 1)).Sum(file => file.Content.Length),
-                    host = "real-debrid.com", split = 2000, progress = torrent.Value.Progress, status = torrent.Value.State, added = TimeOf(torrent.Value.Added), links = torrent.Value.Links
+                    host = "real-debrid.com", split = 2000, progress = torrent.Value.Progress, status = torrent.Value.State, added = TimeOf(torrent.Value.Added),
+                    links = saysLinks ? torrent.Value.Links : []
                 }), form));
             case "downloads":
                 var downloads = PageOf(Downloads.Values.Where(download => download.User == user).OrderByDescending(download => download.Added).Select(download => new
@@ -271,16 +274,15 @@ public sealed class FakeRealDebrid : HttpMessageHandler
     }
 
     /// <summary>
-    /// Hands out a torrent's file as Real-Debrid's site does, under its link with three characters more, and another entry of
-    /// the downloads each time: the entry's id.
+    /// Hands out a file as Real-Debrid's site does, as another entry of the downloads each time, with the same link: the
+    /// entry's id.
     /// </summary>
     public string HandOutOnSite(string user, string link)
     {
         lock (Downloads)
         {
             var (name, content) = Files[link];
-            var entry = new FakeDownload(user, $"D{++_entries}", link + "44C", name, content.Length, Next());
-            Files[entry.Link] = (name, content);
+            var entry = new FakeDownload(user, $"D{++_entries}", link, name, content.Length, Next());
             Downloads[entry.Id] = entry;
             return entry.Id;
         }
