@@ -982,6 +982,9 @@
       }
     },
     "naqel": {
+      "jobs": {
+        "fileInUse": "Another transfer is saving {name}. This transfer continues when the other one finishes."
+      },
       "locations": {
         "missing": "Location {name} is unavailable: {backend} isn't mounted",
         "silent": "Location {name} is unavailable: {backend} isn't responding"

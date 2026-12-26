@@ -17,6 +17,8 @@ namespace Naqel.Manager;
 /// <item>A job moves its files one after another; each file uses parallel parts as the transfer options allow. One that's
 /// gone at its source doesn't keep the others from moving: the job fails once they have, and trying it again asks only
 /// for what's missing. One its resolver could only place, not name, takes its name from its source.</item>
+/// <item>Two jobs never write the same file at once (<see cref="WrittenFiles"/>): the later one keeps both under the next
+/// name, waits in the queue to replace it, or fails.</item>
 /// <item>What a job needs to continue lives in the manager's engine state: which files are done, and the current
 /// file's checkpoint. Pausing, a failure or a restart therefore continue where the job stopped.</item>
 /// <item>The engine's limit is one <see cref="BandwidthLimiter"/> all its jobs share; a job's own limits apply to its
@@ -38,6 +40,7 @@ public sealed class NaqelEngine : ITransferEngine
     private readonly BandwidthLimiter _limiter = new(0);
     private volatile ResolverSet _resolvers;
     private IEngineHost? _host;
+    private WrittenFiles _files = new(() => { });
 
     /// <summary>
     /// An engine with the resolvers and transfer settings in <paramref name="options"/>.
@@ -83,6 +86,9 @@ public sealed class NaqelEngine : ITransferEngine
     internal TransferClient Client { get; }
 
     internal IEngineHost Host => _host ?? throw new InvalidOperationException("The engine hasn't started");
+
+    /// <summary>The files its jobs write now, which the manager's queue knows too.</summary>
+    internal WrittenFiles Files => _files;
 
     /// <summary>
     /// Replaces the resolvers while the engine runs, such as when a plugin loads or unloads. Jobs that start after use
@@ -160,6 +166,7 @@ public sealed class NaqelEngine : ITransferEngine
     public Task StartAsync(IEngineHost host, CancellationToken cancellationToken)
     {
         _host = host ?? throw new ArgumentNullException(nameof(host));
+        _files = (host as EngineHost)?.Files ?? _files;
         return Task.CompletedTask;
     }
 

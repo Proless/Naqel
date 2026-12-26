@@ -54,6 +54,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly IJobStore _store;
     private readonly JobTable _jobs;
     private readonly FileMoves _moves;
+    private readonly WrittenFiles _files;
     private readonly JobFolders _folders;
     private readonly JobSchedule _schedule;
     private readonly CompletionRunner _completion;
@@ -91,10 +92,11 @@ public sealed class JobManager : IAsyncDisposable
         _jobs = new JobTable(_store, options.TimeProvider, _shutdown.Token);
         _jobs.Emitted += Dispatch;
         _moves = new FileMoves(_jobs, OnFaulted);
+        _files = new WrittenFiles(() => _reports.Writer.TryWrite(new QueueChanged()));
         _folders = new JobFolders(_locations, _localFiles);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
-        _schedule = new JobSchedule(_jobs, Resolvers, _locations, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
+        _schedule = new JobSchedule(_jobs, Resolvers, _locations, _files, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
         {
             MaxActive = options.MaxActiveJobs,
             MaxActivePerHost = options.MaxActiveJobsPerHost
@@ -195,7 +197,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _localFiles, PlaceAsync);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _files, _localFiles, PlaceAsync);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {

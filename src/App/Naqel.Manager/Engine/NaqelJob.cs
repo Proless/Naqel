@@ -91,6 +91,7 @@ internal sealed class NaqelJob : IEngineJob
                 Trace.TraceWarning($"What's left of the job {Id} couldn't be deleted: {ex.Message}");
             }
         }
+        _engine.Files.Forget(Id);
         _engine.Forget(this);
     }
 
@@ -381,6 +382,8 @@ internal sealed class NaqelJob : IEngineJob
                 {
                     Use(storage);
                 }
+                (target, var claim) = await _engine.Files.ClaimAsync(Id, _request.Destination, target, about, token).ConfigureAwait(false);
+                using var claimed = claim;
                 var operation = _engine.Client.From(item.Source).To(target)
                     .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
                     .Build();
@@ -419,7 +422,7 @@ internal sealed class NaqelJob : IEngineJob
         }
         catch (Exception ex)
         {
-            Report(Stopped(_snapshot) with { State = JobState.Failed, Error = JobError.From(ex) });
+            Report(Stopped(_snapshot) with { State = JobState.Failed, Error = ex is FileInUseException inUse ? inUse.Error : JobError.From(ex) });
         }
     }
 

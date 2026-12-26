@@ -34,6 +34,9 @@ public sealed class SlowSource(byte[] content, string name, TimeSpan delayPerRea
     /// <summary>What a listing says of it, whether or not it's still there.</summary>
     public SourceInfo KnownInfo => Info;
 
+    /// <summary>What every read waits for first, to hold a transfer where it is.</summary>
+    public Task Gate { get; set; } = Task.CompletedTask;
+
     /// <summary>What reading it fails with, if set, as one that's gone.</summary>
     public TransferException? Failure { get; set; }
 
@@ -51,10 +54,10 @@ public sealed class SlowSource(byte[] content, string name, TimeSpan delayPerRea
         }
         var start = (int)request.Range.Start;
         var length = (int)(request.Range.Length ?? Content.Length - start);
-        return Task.FromResult(new SourceRead(new SlowStream(new MemoryStream(Content, start, length, writable: false), delayPerRead), Info));
+        return Task.FromResult(new SourceRead(new SlowStream(new MemoryStream(Content, start, length, writable: false), this, delayPerRead), Info));
     }
 
-    private sealed class SlowStream(Stream inner, TimeSpan delay) : Stream
+    private sealed class SlowStream(Stream inner, SlowSource source, TimeSpan delay) : Stream
     {
         public override bool CanRead => true;
         public override bool CanSeek => false;
@@ -64,6 +67,7 @@ public sealed class SlowSource(byte[] content, string name, TimeSpan delayPerRea
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
+            await source.Gate.WaitAsync(cancellationToken);
             await Task.Delay(delay, cancellationToken);
             return await inner.ReadAsync(buffer, cancellationToken);
         }

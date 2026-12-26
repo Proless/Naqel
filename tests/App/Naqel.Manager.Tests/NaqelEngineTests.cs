@@ -53,7 +53,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         }
     }
 
-    private async Task<JobManager> StartAsync(TransferOptions? transfers = null)
+    private async Task<JobManager> StartAsync(TransferOptions? transfers = null, int maxActive = 10)
     {
         var engineOptions = new NaqelEngineOptions
         {
@@ -70,7 +70,7 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         engineOptions.SourceResolvers.Add(new FileSourceResolver());
         engineOptions.TargetResolvers.Add(_locations);
         engineOptions.TargetResolvers.Add(new FileTargetResolver());
-        var options = new JobManagerOptions { Store = _store, Locations = _locations };
+        var options = new JobManagerOptions { Store = _store, Locations = _locations, MaxActiveJobs = maxActive };
         options.Engines.Add(new NaqelEngine(engineOptions));
         var manager = new JobManager(options);
         _managers.Add(manager);
@@ -625,6 +625,177 @@ public sealed class NaqelEngineTests : IAsyncDisposable
         var failed = await StateAsync(manager, job.Id, JobState.Failed);
 
         Assert.Equal(TransferErrorKind.NotFound, failed.Error!.Kind);
+    }
+
+    #endregion
+
+    #region The same file
+
+    // The same folder, as a location and as one of the computer
+    private (Uri Located, Uri Plain, string Root) SameFile(string name)
+    {
+        var root = Location("media");
+        return (new Uri($"location://media/{name}"), new Uri(Path.Combine(root, name)), root);
+    }
+
+    private SlowSource Gated(string name, int seed, out TaskCompletionSource gate)
+    {
+        var source = Slow(name, 5_000, seed, delayMs: 0);
+        gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        source.Gate = gate.Task;
+        return source;
+    }
+
+    private static Task<JobInfo> WaitsAsync(JobManager manager, string jobId) =>
+        EventuallyAsync(manager, jobId, job => job is { State: JobState.Queued, WaitsUntil: null, Error.Key: "naqel.jobs.fileInUse" }, "it waits for the file");
+
+    [Fact]
+    public async Task A_job_that_replaces_a_file_another_writes_waits_for_it_without_holding_a_place()
+    {
+        var (located, plain, root) = SameFile("film.bin");
+        Gated("one", 1, out var gate);
+        var two = Slow("two", 6_000, 2, delayMs: 0);
+        var other = Slow("other", 4_000, 3, delayMs: 0);
+        var manager = await StartAsync(maxActive: 2);
+
+        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        await StateAsync(manager, first.Id, JobState.Transferring);
+        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        var waiting = await WaitsAsync(manager, second.Id);
+        var third = await manager.AddAsync(new Uri("slow:other"), new Uri("location://media/other.bin"), writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        await StateAsync(manager, third.Id, JobState.Completed);
+
+        Assert.Equal("Another transfer is saving film.bin. This transfer continues when the other one finishes.", waiting.Error!.Message);
+        Assert.Equal("film.bin", waiting.Error.Arguments["name"]);
+        Assert.Empty(two.Reads);
+        Assert.Equal(JobState.Queued, manager.Find(second.Id)!.State);
+        gate.SetResult();
+        await StateAsync(manager, first.Id, JobState.Completed);
+        Assert.Null((await StateAsync(manager, second.Id, JobState.Completed)).Error);
+        Assert.Equal(["film.bin", "other.bin"], FilesIn(root));
+        Assert.Equal(two.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
+        Assert.Equal(other.Content, File.ReadAllBytes(Path.Combine(root, "other.bin")));
+    }
+
+    [Fact]
+    public async Task Jobs_that_replace_the_same_file_do_so_in_the_order_they_were_added()
+    {
+        var (located, plain, root) = SameFile("film.bin");
+        Gated("one", 1, out var gate);
+        var sources = Enumerable.Range(2, 5).Select(number => Slow($"number{number}", 3_000, number)).ToList();
+        var manager = await StartAsync();
+
+        var jobs = new List<JobInfo> { await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token) };
+        await StateAsync(manager, jobs[0].Id, JobState.Transferring);
+        for (var number = 2; number < 7; number++)
+        {
+            jobs.Add(await manager.AddAsync(new Uri($"slow:number{number}"), number % 2 == 0 ? plain : located, writeMode: WriteMode.Overwrite, cancellationToken: Token));
+            await WaitsAsync(manager, jobs[^1].Id);
+        }
+        // One that's removed doesn't keep those after it waiting
+        await manager.RemoveAsync(jobs[2].Id, cancellationToken: Token);
+        jobs.RemoveAt(2);
+        gate.SetResult();
+
+        var done = new List<DateTimeOffset>();
+        foreach (var job in jobs)
+        {
+            done.Add((await StateAsync(manager, job.Id, JobState.Completed)).Completed!.Value);
+        }
+        Assert.Equal(done.Order(), done);
+        Assert.Equal(sources[^1].Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
+        Assert.Equal(["film.bin"], FilesIn(root));
+    }
+
+    [Fact]
+    public async Task A_job_that_waits_for_a_file_goes_on_when_the_one_that_wrote_it_is_paused()
+    {
+        var (located, plain, root) = SameFile("film.bin");
+        var one = Gated("one", 1, out var gate);
+        var two = Slow("two", 3_000, 2, delayMs: 0);
+        var manager = await StartAsync();
+        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        await StateAsync(manager, first.Id, JobState.Transferring);
+        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        await WaitsAsync(manager, second.Id);
+
+        await manager.PauseAsync(first.Id, Token);
+        await StateAsync(manager, second.Id, JobState.Completed);
+        Assert.Equal(two.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
+
+        gate.SetResult();
+        await manager.ResumeAsync(first.Id, Token);
+        await StateAsync(manager, first.Id, JobState.Completed);
+        Assert.Equal(one.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
+        Assert.Equal(["film.bin"], FilesIn(root));
+    }
+
+    [Fact]
+    public async Task A_job_that_waits_for_a_file_goes_on_once_its_written_though_the_other_has_more_to_write()
+    {
+        var (_, plain, root) = SameFile("a.bin");
+        Gated("a.bin", 1, out var writesA);
+        var b = Gated("b.bin", 2, out var writesB);
+        var manager = await StartAsync();
+        var first = await manager.AddAsync(new Uri("slow:folder/"), StorageLocations.UriOf("media"), writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        await StateAsync(manager, first.Id, JobState.Transferring);
+        var two = Slow("two", 3_000, 3, delayMs: 0);
+        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        await WaitsAsync(manager, second.Id);
+
+        writesA.SetResult();
+        await StateAsync(manager, second.Id, JobState.Completed);
+        Assert.Equal(JobState.Transferring, manager.Find(first.Id)!.State);
+        writesB.SetResult();
+        await StateAsync(manager, first.Id, JobState.Completed);
+
+        Assert.Equal(two.Content, File.ReadAllBytes(Path.Combine(root, "a.bin")));
+        Assert.Equal(b.Content, File.ReadAllBytes(Path.Combine(root, "b.bin")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_job_that_keeps_both_takes_the_next_name_while_another_replaces_the_file(bool asLocation)
+    {
+        var (located, plain, root) = SameFile("film.bin");
+        Directory.CreateDirectory(root);
+        File.WriteAllBytes(Path.Combine(root, "film (1).bin"), [1]);
+        var one = Gated("one", 1, out var gate);
+        var two = Slow("two", 3_000, 2, delayMs: 0);
+        var manager = await StartAsync();
+        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.Overwrite, cancellationToken: Token);
+        await StateAsync(manager, first.Id, JobState.Transferring);
+
+        var second = await manager.AddAsync(new Uri("slow:two"), asLocation ? located : plain, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
+        await StateAsync(manager, second.Id, JobState.Completed);
+        gate.SetResult();
+        await StateAsync(manager, first.Id, JobState.Completed);
+
+        Assert.Equal(["film (1).bin", "film (2).bin", "film.bin"], FilesIn(root));
+        Assert.Equal(one.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
+        Assert.Equal(two.Content, File.ReadAllBytes(Path.Combine(root, "film (2).bin")));
+    }
+
+    [Fact]
+    public async Task A_job_thats_to_fail_on_a_file_does_so_at_once_while_another_writes_it()
+    {
+        var (located, plain, root) = SameFile("film.bin");
+        var one = Gated("one", 1, out var gate);
+        var two = Slow("two", 3_000, 2, delayMs: 0);
+        var manager = await StartAsync();
+        var first = await manager.AddAsync(new Uri("slow:one"), located, writeMode: WriteMode.KeepBoth, cancellationToken: Token);
+        await StateAsync(manager, first.Id, JobState.Transferring);
+
+        var second = await manager.AddAsync(new Uri("slow:two"), plain, writeMode: WriteMode.Fail, cancellationToken: Token);
+        var failed = await StateAsync(manager, second.Id, JobState.Failed);
+        gate.SetResult();
+        await StateAsync(manager, first.Id, JobState.Completed);
+
+        Assert.Equal(TransferErrorKind.AlreadyExists, failed.Error!.Kind);
+        Assert.Empty(two.Reads);
+        Assert.Equal(["film.bin"], FilesIn(root));
+        Assert.Equal(one.Content, File.ReadAllBytes(Path.Combine(root, "film.bin")));
     }
 
     #endregion

@@ -982,6 +982,9 @@
       }
     },
     "naqel": {
+      "jobs": {
+        "fileInUse": "Eine andere Übertragung speichert {name} bereits. Diese Übertragung wird danach fortgesetzt."
+      },
       "locations": {
         "missing": "Speicherort {name} ist nicht verfügbar: {backend} ist nicht eingehängt",
         "silent": "Speicherort {name} ist nicht verfügbar: {backend} reagiert nicht"
