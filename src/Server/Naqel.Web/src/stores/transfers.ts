@@ -9,7 +9,7 @@ import { activity, apply, type Added, type NewTransfer, type WriteMode } from '.
  * How transfers are added: what they do with a file that's there (the setting's unless given), the resolver chosen for
  * them (the first that takes each link unless given), and their labels.
  */
-export type AddOptions = { writeMode?: WriteMode; resolver?: string; labels?: string[] }
+export type AddOptions = { writeMode?: WriteMode; labels?: string[] }
 
 /**
  * The server's jobs, its transfers of every type, in the order they were added: listed whole, then kept up to date by the events. Each job is
@@ -37,14 +37,14 @@ export const useTransfers = defineStore('transfers', () => {
    * Adds transfers in one step, each from what it reads to where it goes, or where the rules say without that, as the options say, with its own
    * settings where it has any; says for each, in their order, whether it was added, or why not. Stopped by the signal before that step, it adds none.
    */
-  async function addAll(transfers: NewTransfer[], { writeMode, resolver, labels }: AddOptions = {}, signal?: AbortSignal): Promise<Added[]> {
-    const body = transfers.map(({ reference, destination, folder, title, settings, resolver: own }) => ({
+  async function addAll(transfers: NewTransfer[], { writeMode, labels }: AddOptions = {}, signal?: AbortSignal): Promise<Added[]> {
+    const body = transfers.map(({ reference, destination, folder, title, settings, resolver }) => ({
       reference,
       destination,
       folder,
       title,
       writeMode,
-      resolver: own ?? resolver,
+      resolver,
       labels: labels?.length ? labels : undefined,
       settings,
     }))

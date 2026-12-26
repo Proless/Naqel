@@ -40,6 +40,7 @@
   },
   "common": {
     "cancel": "إلغاء",
+    "close": "إغلاق",
     "tryAgain": "حاول مجددًا",
     "listFailed": "تعذّر عرض {what}",
     "loading": "{what}، جارٍ التحميل",
@@ -143,7 +144,7 @@
     "empty": {
       "none": {
         "title": "لا عمليات نقل بعد",
-        "description": "الصق رابطًا في الأعلى، أو اختر «عملية نقل جديدة»."
+        "description": "اختر «عملية نقل جديدة» لإضافة روابط أو ملفات."
       },
       "attention": {
         "title": "لا توجد عمليات نقل تحتاج إلى انتباه"
@@ -258,19 +259,19 @@
       "size": "الحجم"
     },
     "adding": {
-      "title": "عملية نقل جديدة",
-      "linksDescription": "الصق الروابط أو أفلتها، رابطًا في كل سطر.",
-      "filesDescription": "اختر الملفات والمجلدات ووجهتها.",
-      "what": "ما يُنقل",
-      "links": "روابط",
-      "files": "ملفات",
-      "linkCount": "{count, plural, zero {لا روابط} one {رابط واحد} two {رابطان} few {# روابط} many {# رابطًا} other {# رابط}}",
-      "saveTo": "الحفظ في",
-      "chooseFolderOrLocation": "اختر مجلدًا أو موقعًا",
       "chooseLocation": "اختر موقعًا",
       "from": "من",
-      "chooseFrom": "اختر موقعًا",
-      "picked": "المحدد",
+      "paste": "الصق الروابط أو أفلتها",
+      "pasteOnly": "الصق الروابط",
+      "chooseFiles": "اختيار الملفات",
+      "fromLocation": "من موقع…",
+      "fromComputer": "من هذا الحاسوب…",
+      "torrentFile": "ملف تورنت…",
+      "choose": "اختيار",
+      "chosen": "المحدد: {count, number}",
+      "items": "الروابط والملفات",
+      "nothingYet": "الصق الروابط هنا أو أفلتها، أو اختر ملفات من موقع.",
+      "nothingChosen": "أدخل رابطًا أو اختر ملفًا.",
       "remove": "إزالة {name}",
       "to": "إلى",
       "chooseTo": "اختر موقعًا أو رابطًا",
@@ -279,23 +280,20 @@
       "whenThere": "إذا كان الملف موجودًا",
       "newLocation": "موقع جديد…",
       "computerFolder": "مجلد على هذا الحاسوب…",
-      "thisComputer": "هذا الحاسوب",
       "uploadLink": "رابط الرفع…",
       "pickFolder": "الحفظ في",
-      "pickFiles": "اختيار الملفات",
       "unhandledLinks": "روابط {scheme} غير مدعومة. ثبّت إضافة لها، ثم أضفها مجددًا.",
       "unhandledUpload": "الرفع إلى روابط {scheme} غير مدعوم. ثبّت إضافة لذلك، ثم حاول مجددًا.",
       "findPlugin": "البحث عن إضافة لروابط {scheme}",
-      "addDownloads": "{count, plural, one {إضافة تنزيل} two {إضافة تنزيلين} few {إضافة # تنزيلات} many {إضافة # تنزيلًا} other {إضافة # تنزيل}}",
       "addTransfers": "{count, plural, one {إضافة عملية نقل} two {إضافة عمليتي نقل} few {إضافة # عمليات نقل} many {إضافة # عملية نقل} other {إضافة # عملية نقل}}",
+      "total": "{count, plural, zero {لا عمليات نقل} one {عملية نقل واحدة} two {عمليتا نقل} few {# عمليات نقل} many {# عملية نقل} other {# عملية نقل}}",
+      "totalSize": "{count, plural, zero {لا عمليات نقل} one {عملية نقل واحدة} two {عمليتا نقل} few {# عمليات نقل} many {# عملية نقل} other {# عملية نقل}}، {size}",
+      "remains": "ستبقى {free} متاحة في {location}",
+      "tooLarge": "لا مساحة كافية في {location}: يلزم {size} إضافية",
       "notALink": "«{text}» ليس رابطًا صالحًا.",
-      "noLinks": "أدخل رابطًا واحدًا على الأقل.",
       "chooseWhere": "اختر وجهة.",
       "chooseWhereServer": "اختر موقعًا.",
-      "pickSome": "اختر ملفًا أو مجلدًا واحدًا على الأقل.",
-      "addedDownloads": "{count, plural, one {أُضيف تنزيل} two {أُضيف تنزيلان} few {أُضيفت # تنزيلات} many {أُضيف # تنزيلًا} other {أُضيف # تنزيل}}",
       "addedTransfers": "{count, plural, one {أُضيفت عملية نقل} two {أُضيفت عمليتا نقل} few {أُضيفت # عمليات نقل} many {أُضيفت # عملية نقل} other {أُضيفت # عملية نقل}}",
-      "chooseFiles": "اختيار الملفات…",
       "automatic": "تلقائي",
       "automaticHelp": "يذهب كل رابط إلى أول مُحلِّل يقبله، بالترتيب المحدد في الإعدادات.",
       "default": "الافتراضي",
@@ -318,8 +316,7 @@
       "asEachListed": "يُضاف المدرج هنا فقط، وعدده {count, number}. ويمكن لعملية نقل واحدة أن تشمل الباقي أيضًا.",
       "resolver": "المُحلِّل",
       "resolverHelp": "يأخذ أي رابط، حتى صفحات المواقع التي لا يعرفها.",
-      "resolverOwnLinks": "يأخذ الروابط التي يعرفها فقط؛ ولا تُضاف الأخرى، مع ذكر السبب.",
-      "torrentFile": "ملف تورنت…"
+      "resolverOwnLinks": "يأخذ الروابط التي يعرفها فقط؛ ولا تُضاف الأخرى، مع ذكر السبب."
     },
     "remove": {
       "one": "إزالة {name}؟",
@@ -329,10 +326,6 @@
       "cantUndo": "لا يمكن التراجع عن هذا.",
       "remove": "إزالة",
       "removeAndDelete": "إزالة وحذف"
-    },
-    "addBar": {
-      "label": "الصق الروابط",
-      "placeholder": "الصق الروابط أو أفلتها"
     },
     "toast": {
       "failed": "{count, plural, one {فشل {name}} two {فشلت عمليتا نقل} few {فشلت # عمليات نقل} many {فشلت # عملية نقل} other {فشلت # عملية نقل}}",
@@ -715,6 +708,7 @@
       "sites": "مواقع الويب",
       "labels": "الوسوم",
       "labelsHelp": "يكفي أن تحمل عملية النقل أحدها. تُضاف الوسوم في «جديد».",
+      "saveTo": "الحفظ في",
       "names": "مجلدات تُسمّى بحسب عملية النقل، ويُحذف منها ما ليس معروفًا",
       "labelled": "الوسم {labels}",
       "everything": "كل عملية نقل",

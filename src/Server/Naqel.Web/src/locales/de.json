@@ -40,6 +40,7 @@
   },
   "common": {
     "cancel": "Abbrechen",
+    "close": "Schließen",
     "tryAgain": "Erneut versuchen",
     "listFailed": "{what} konnten nicht aufgelistet werden",
     "loading": "{what}, wird geladen",
@@ -143,7 +144,7 @@
     "empty": {
       "none": {
         "title": "Noch keine Übertragungen",
-        "description": "Fügen Sie oben einen Link ein, oder wählen Sie Neue Übertragung."
+        "description": "Wählen Sie Neue Übertragung, um Links oder Dateien hinzuzufügen."
       },
       "attention": {
         "title": "Keine Übertragungen mit Handlungsbedarf"
@@ -258,19 +259,19 @@
       "size": "Größe"
     },
     "adding": {
-      "title": "Neue Übertragung",
-      "linksDescription": "Links einfügen oder ablegen, einer pro Zeile.",
-      "filesDescription": "Wählen Sie Dateien und Ordner und ihr Ziel.",
-      "what": "Was übertragen wird",
-      "links": "Links",
-      "files": "Dateien",
-      "linkCount": "{count, plural, one {# Link} other {# Links}}",
-      "saveTo": "Speichern in",
-      "chooseFolderOrLocation": "Ordner oder Speicherort wählen",
       "chooseLocation": "Speicherort wählen",
       "from": "Von",
-      "chooseFrom": "Speicherort wählen",
-      "picked": "Ausgewählt",
+      "paste": "Links einfügen oder ablegen",
+      "pasteOnly": "Links einfügen",
+      "chooseFiles": "Dateien wählen",
+      "fromLocation": "Aus einem Speicherort…",
+      "fromComputer": "Von diesem Computer…",
+      "torrentFile": "Torrent-Datei …",
+      "choose": "Auswählen",
+      "chosen": "{count, number} ausgewählt",
+      "items": "Links und Dateien",
+      "nothingYet": "Fügen Sie hier Links ein, legen Sie sie hier ab, oder wählen Sie Dateien aus einem Speicherort.",
+      "nothingChosen": "Geben Sie einen Link ein, oder wählen Sie eine Datei.",
       "remove": "{name} entfernen",
       "to": "Nach",
       "chooseTo": "Speicherort oder Link wählen",
@@ -279,23 +280,20 @@
       "whenThere": "Wenn die Datei existiert",
       "newLocation": "Neuer Speicherort…",
       "computerFolder": "Ordner auf diesem Computer…",
-      "thisComputer": "Dieser Computer",
       "uploadLink": "Upload-Link…",
       "pickFolder": "Speichern in",
-      "pickFiles": "Dateien wählen",
       "unhandledLinks": "{scheme}-Links werden nicht unterstützt. Installieren Sie ein Plugin dafür und fügen Sie sie erneut hinzu.",
       "unhandledUpload": "Das Hochladen zu {scheme}-Links wird nicht unterstützt. Installieren Sie ein Plugin dafür und versuchen Sie es erneut.",
       "findPlugin": "Plugin für {scheme}-Links suchen",
-      "addDownloads": "{count, plural, one {Download hinzufügen} other {# Downloads hinzufügen}}",
       "addTransfers": "{count, plural, one {Übertragung hinzufügen} other {# Übertragungen hinzufügen}}",
+      "total": "{count, plural, one {# Übertragung} other {# Übertragungen}}",
+      "totalSize": "{count, plural, one {# Übertragung} other {# Übertragungen}}, {size}",
+      "remains": "{free} bleiben in {location} frei",
+      "tooLarge": "Nicht genug Speicherplatz in {location}: {size} fehlen",
       "notALink": "„{text}“ ist kein gültiger Link.",
-      "noLinks": "Geben Sie mindestens einen Link ein.",
       "chooseWhere": "Wählen Sie ein Ziel.",
       "chooseWhereServer": "Wählen Sie einen Speicherort.",
-      "pickSome": "Wählen Sie mindestens eine Datei oder einen Ordner.",
-      "addedDownloads": "{count, plural, one {Download hinzugefügt} other {# Downloads hinzugefügt}}",
       "addedTransfers": "{count, plural, one {Übertragung hinzugefügt} other {# Übertragungen hinzugefügt}}",
-      "chooseFiles": "Dateien wählen…",
       "automatic": "Automatisch",
       "automaticHelp": "Jeder Link geht an den ersten Resolver, der ihn annimmt, in der Reihenfolge aus den Einstellungen.",
       "default": "Standard",
@@ -318,8 +316,7 @@
       "asEachListed": "Fügt nur die {count, number} aufgelisteten hinzu. Eine einzige Übertragung kann auch den Rest laden.",
       "resolver": "Resolver",
       "resolverHelp": "Er nimmt jeden Link, auch Seiten von Websites, die er nicht kennt.",
-      "resolverOwnLinks": "Er nimmt nur die Links, die er kennt; die anderen werden nicht hinzugefügt, mit Begründung.",
-      "torrentFile": "Torrent-Datei …"
+      "resolverOwnLinks": "Er nimmt nur die Links, die er kennt; die anderen werden nicht hinzugefügt, mit Begründung."
     },
     "remove": {
       "one": "{name} entfernen?",
@@ -329,10 +326,6 @@
       "cantUndo": "Dies kann nicht rückgängig gemacht werden.",
       "remove": "Entfernen",
       "removeAndDelete": "Entfernen und löschen"
-    },
-    "addBar": {
-      "label": "Links einfügen",
-      "placeholder": "Links einfügen oder ablegen"
     },
     "toast": {
       "failed": "{count, plural, one {{name} fehlgeschlagen} other {# Übertragungen fehlgeschlagen}}",
@@ -715,6 +708,7 @@
       "sites": "Websites",
       "labels": "Labels",
       "labelsHelp": "Eine Übertragung braucht eines davon. Labels vergeben Sie unter „Neu“.",
+      "saveTo": "Speichern in",
       "names": "Nach der Übertragung benannte Ordner; ein unbekannter wird weggelassen",
       "labelled": "Mit Label {labels}",
       "everything": "Jede Übertragung",

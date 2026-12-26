@@ -24,8 +24,8 @@ The guidelines and the mockup above are where the web UI's design started; it fo
 - **Forms and sections use the width they have,** rather than one field below another, and become one column where there's no room, as on a phone:
   - **A page's settings** are rows, a line between them: the label and what it's about on one side, the control on the other.
   - **A dialog's fields** are a grid of two, with what belongs together beside each other, such as a server and its port; a field of several lines, or one left over, takes the whole width.
-  - **What to choose and how** are two panes, as in *New*: the links or files beside where they go.
-  - **An item's options** are a line of chips, each a small control with its name in it, as a video's quality on its card.
+  - **What to choose and how** are two panes, as in *New*: the links and files, a row each, beside where they go. What's made of several things, and takes a while to put together, is a panel in the page with an accent edge, not a dialog: it stays as it was while another page is open, only its own buttons close it, and the one that finishes it stays in sight at its foot.
+  - **An item's options** are a line of chips, each a small control with its name in it, as a video's quality in its row of *New*.
   - **A page's sections** are sheets, one below another, each with its title in its strip.
   - **Facts** are a grid of a small term over its value, as in a transfer's details; a link takes the whole width.
   - **A plugin's table,** such as a torrent's peers, is a table where its sheet has room, numbers at the end of their cells, and on a phone a row below another, each value under its column's title; a running transfer's groups, such as *Peers* and *Trackers*, are tabs of its details beside *Overview*.
@@ -463,7 +463,7 @@ src/
     ui/               # BaseButton, BaseInput, BaseBadge, BaseProgress,
                       # BaseDialog, BaseMenu, BaseToast, BaseTooltip, EmptyState
     layout/           # AppHeader, AppSidebar, PageHeader, Toolbar
-    transfers/        # TransferGroup, TransferRow, TransferLine, TransferDetails, NewTransferDialog, NewLinks, NewFiles
+    transfers/        # TransferGroup, TransferRow, TransferLine, TransferDetails, NewTransferBar, NewTransferPanel
   composables/
     useTheme.ts
     useToasts.ts

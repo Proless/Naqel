@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { itemIn, itemsIn, pasteLinks } from './new'
 import { job } from './jobs'
 import { screenshots, servers, settled } from './servers'
 
@@ -54,7 +55,7 @@ test('a site is signed in to with its cookies or a password on the accounts page
   await page.screenshot({ path: `${screenshots}/site-accounts.png` })
 })
 
-test('a link that needs an account is signed in to from its card in New, and then looked at again', async ({ page }) => {
+test('a link that needs an account is signed in to from its row in New, and then looked at again', async ({ page }) => {
   let signedIn = false
   await page.route('**/api/v1/jobs/inspect', (route) =>
     signedIn
@@ -62,10 +63,8 @@ test('a link that needs an account is signed in to from its card in New, and the
       : route.fulfill({ status: 422, contentType: 'application/problem+json', json: { code: 'SignInNeeded', detail: `${why} Sign in to the site under Accounts, then retry.`, service: 'ytdlp' } }),
   )
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByLabel('Links').fill(link)
-  const card = dialog.locator('[data-link]')
+  await pasteLinks(page, link)
+  const card = itemIn(page)
   await expect(card).toContainText('Sign in to confirm you’re not a bot')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-needs-sign-in.png` })
@@ -81,7 +80,7 @@ test('a link that needs an account is signed in to from its card in New, and the
   await expect(toast(page, 'Signed in to Video sites (yt-dlp) as youtube.com')).toBeVisible()
   await expect(card).toContainText('Me at the zoo')
   await expect(card.getByRole('button', { name: 'Sign in' })).toHaveCount(0)
-  await expect(dialog.getByLabel('Links')).toHaveValue(link)
+  await expect.poll(itemsIn(page)).toEqual([link])
 })
 
 test('a transfer that failed for want of an account is signed in to from its row, and retried', async ({ page }) => {

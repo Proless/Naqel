@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { takeAdded } from './jobs'
+import { itemsIn, newOf, pasteLinks, sendTo } from './new'
 import { servers } from './servers'
 
 // The desktop app serves the same UI to its window, on an API with no password or API keys; its answer about access
@@ -57,6 +58,7 @@ async function fakeApp(page: Page, refuse = false): Promise<void> {
       const options = () => ({ canStartWithSystem: true, canOpenTorrents: true, ...state })
       const answer = (result: unknown, error: string | null = null) => setTimeout(() => window.naqelHost?.answer(message.id!, result, error), 50)
       if (message.call === 'pickFolder') answer({ path: '/home/sam/Downloads', uri: 'file:///home/sam/Downloads/' })
+      else if (message.call === 'pickFiles') answer([{ name: 'report.pdf', uri: 'file:///home/sam/report.pdf' }])
       else if (message.call === 'desktopOptions') answer(options())
       else if (message.call === 'setDesktopOption' && refused) answer(null, 'Access to the registry key is denied.')
       else if (message.call === 'setDesktopOption') {
@@ -77,44 +79,38 @@ test('links the app hands over open in New, joining those there', async ({ page 
 
   await handOver(page, ['https://example.test/a.iso'])
   await expect(page).toHaveURL(/\/transfers/)
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso')
+  await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso'])
   await handOver(page, ['magnet:?xt=urn:btih:abc'])
-  await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc')
+  await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso', 'magnet:?xt=urn:btih:abc'])
 })
 
-test("what's chosen in one tab of New stays while the other shows, and goes once New is closed", async ({ page }) => {
+test("what's chosen in New stays as files of the computer and links handed over join it, and goes once it's closed", async ({ page }) => {
   await desktop(page, true)
   await fakeApp(page)
   await page.goto('/transfers')
   await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('ready')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByLabel('Links').fill('https://example.test/a.iso')
-  await dialog.getByTestId('write-mode').click()
+  const adding = newOf(page)
+  await pasteLinks(page, 'https://example.test/a.iso')
+  await adding.getByTestId('write-mode').click()
   await page.getByRole('option', { name: 'Replace' }).click()
+  await sendTo(page, 'Upload link…')
+  await adding.getByLabel('Link', { exact: true }).fill('https://dav.example.test/files/')
 
-  await dialog.getByRole('tab', { name: 'Files' }).click()
-  await dialog.getByRole('combobox', { name: 'To' }).click()
-  await page.getByRole('option', { name: 'Upload link…' }).click()
-  await dialog.getByLabel('Link').fill('https://dav.example.test/files/')
-  // It's for both
-  await expect(dialog.getByTestId('write-mode')).toContainText('Replace')
-
-  // Links handed over meanwhile join those there, and show
+  await adding.getByRole('button', { name: 'Choose files' }).click()
+  await page.getByRole('menuitem', { name: 'From this computer…' }).click()
+  await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso', 'file:///home/sam/report.pdf'])
   await handOver(page, ['https://example.test/b.iso'])
-  await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nhttps://example.test/b.iso')
-  await expect(dialog.getByRole('button', { name: 'Add 2 downloads' })).toBeVisible()
-  await dialog.getByRole('tab', { name: 'Files' }).click()
-  await expect(dialog.getByLabel('Link')).toHaveValue('https://dav.example.test/files/')
+  await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso', 'file:///home/sam/report.pdf', 'https://example.test/b.iso'])
+  await expect(adding.getByRole('button', { name: 'Add 3 transfers' })).toBeVisible()
+  await expect(adding.getByLabel('Link', { exact: true })).toHaveValue('https://dav.example.test/files/')
+  await expect(adding.getByTestId('write-mode')).toContainText('Replace')
 
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Cancel' }).click()
+  await expect(adding).toHaveCount(0)
   await page.getByTestId('new-transfer').click()
-  await expect(dialog.getByLabel('Links')).toHaveValue('')
-  await expect(dialog.getByTestId('write-mode')).toContainText('Keep both')
-  await dialog.getByRole('tab', { name: 'Files' }).click()
-  await expect(dialog.getByRole('combobox', { name: 'To' })).toContainText('Choose a location or a link')
+  await expect.poll(itemsIn(page)).toEqual([])
+  await expect(adding.getByTestId('write-mode')).toContainText('Keep both')
+  await expect(adding.getByRole('combobox', { name: 'To', exact: true })).toContainText('downloads')
 })
 
 test('New saves links to a folder picked on the computer', async ({ page }) => {
@@ -122,14 +118,11 @@ test('New saves links to a folder picked on the computer', async ({ page }) => {
   await fakeApp(page)
   const added = await takeAdded(page)
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByLabel('Links').fill('https://example.test/a.iso')
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: 'Folder on this computer…' }).click()
-  await expect(dialog.getByRole('combobox', { name: 'Save to' })).toContainText('/home/sam/Downloads')
-  await dialog.getByRole('button', { name: 'Add download' }).click()
-  await expect(dialog).toHaveCount(0)
+  await pasteLinks(page, 'https://example.test/a.iso')
+  await sendTo(page, 'Folder on this computer…')
+  await expect(newOf(page).getByRole('combobox', { name: 'To', exact: true })).toContainText('/home/sam/Downloads')
+  await newOf(page).getByRole('button', { name: 'Add transfer' }).click()
+  await expect(newOf(page)).toHaveCount(0)
   expect(added).toEqual([{ reference: 'https://example.test/a.iso', destination: 'file:///home/sam/Downloads/', writeMode: 'KeepBoth' }])
   expect((await sent(page)).filter((message) => message.call === 'pickFolder')).toHaveLength(1)
 })
@@ -178,22 +171,20 @@ test('a browser on a server has no app to ask', async ({ page }) => {
   await expect(page.getByTestId('transfers')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link')).toHaveText(['Transfers', 'Plugins', 'Accounts', 'Access', 'Appearance', 'Language', 'About'])
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
   // The server's own default location is chosen, and there's no folder of this computer to pick
-  const saveTo = page.getByRole('dialog', { name: 'New transfer' }).getByRole('combobox', { name: 'Save to' })
-  await expect(saveTo).toContainText('location://downloads/')
-  await saveTo.click()
+  const to = page.getByRole('combobox', { name: 'To', exact: true })
+  await expect(to).toContainText('downloads')
+  await to.click()
   await expect(page.getByRole('option', { name: /downloads/ })).toBeVisible()
-  await expect(page.getByRole('option', { name: /folder on this computer/ })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: /folder on this computer/i })).toHaveCount(0)
 })
 
 test("links in a server's address, as the desktop app hands them over, fill in New once", async ({ page }) => {
   await page.goto(`/transfers?add=${encodeURIComponent('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')}`)
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await expect(dialog.getByLabel('Links')).toHaveValue('https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b')
+  await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso', 'magnet:?xt=urn:btih:abc&dn=b'])
   // They go from the address, so reloading doesn't bring them back
   await expect(page).toHaveURL(/\/transfers$/)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Transfers', level: 1 })).toBeVisible()
-  await expect(dialog).toHaveCount(0)
+  await expect(newOf(page)).toHaveCount(0)
 })

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { newOf, sendTo } from './new'
 import { screenshots, servers, settled } from './servers'
 
 // The sections and the settings' pages, and what's missing made where it's needed
@@ -65,10 +66,9 @@ test.describe('on a server whose locations change', () => {
   test("a location is made where one's chosen, in New and for the default location", async ({ page, request }) => {
     for (const name of ['e2e-made', 'e2e-default']) await request.delete(`/api/v1/locations/${name}`)
     await page.goto('/transfers')
+    const adding = newOf(page)
     await page.getByTestId('new-transfer').click()
-    const dialog = page.getByRole('dialog', { name: 'New transfer' })
-    await dialog.getByRole('combobox', { name: 'Save to' }).click()
-    await page.getByRole('option', { name: 'New location…' }).click()
+    await sendTo(page, 'New location…')
 
     const making = page.getByRole('dialog', { name: 'New location' })
     await making.getByLabel('Name').fill('e2e-made')
@@ -78,12 +78,16 @@ test.describe('on a server whose locations change', () => {
     await making.getByRole('button', { name: 'Add location' }).click()
     await expect(making).toHaveCount(0)
     // New stays open, and goes on with the location made
-    await expect(dialog.getByRole('combobox', { name: 'Save to' })).toContainText('e2e-made')
-    await dialog.getByRole('tab', { name: 'Files' }).click()
-    await dialog.getByRole('combobox', { name: 'From' }).click()
+    await expect(adding.getByRole('combobox', { name: 'To', exact: true })).toContainText('e2e-made')
+    // And has it to choose files from
+    await adding.getByRole('button', { name: 'Choose files' }).click()
+    await page.getByRole('menuitem', { name: 'From a location…' }).click()
+    const choosing = page.getByRole('dialog', { name: 'Choose files' })
+    await choosing.getByRole('combobox', { name: 'Location' }).click()
     await page.getByRole('option', { name: 'e2e-made' }).click()
-    await expect(dialog.getByTestId('location-browser')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(choosing.getByTestId('location-browser')).toBeVisible()
+    await choosing.getByRole('button', { name: 'Cancel' }).click()
+    await adding.getByRole('button', { name: 'Cancel' }).click()
 
     await page.goto('/settings')
     const section = page.getByTestId('transfers')

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { itemsIn, newOf, pasteLinks, sendTo } from './new'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
 // FR-LOC-12: rules say where new transfers go, by their files' type, their site and their labels
@@ -72,15 +73,14 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await request.put('/api/v1/settings', { data: { ...(await settingsOf(request)), rules: [byLabel] } })
   // Also when it opens with the page, before the settings are there
   await page.goto('/transfers?add=location%3A%2F%2Fe2e-in%2Fhello.bin')
-  const adding = page.getByRole('dialog', { name: 'New transfer' })
-  const saveTo = adding.getByRole('combobox', { name: 'Save to' })
-  await expect(saveTo).toContainText('Use rules')
+  const adding = newOf(page)
+  await expect(adding.getByRole('combobox', { name: 'To', exact: true })).toContainText('Use rules')
   await expect(adding.getByRole('textbox', { name: 'Folder' })).toHaveCount(0)
-  await expect(adding.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
+  await expect.poll(itemsIn(page)).toEqual(['location://e2e-in/hello.bin'])
   await adding.getByRole('button', { name: 'work', exact: true }).click()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-by-rules.png` })
-  await adding.getByRole('button', { name: 'Add download' }).click()
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding).toHaveCount(0)
   await expect.poll(async () => (await jobsOf(request)).map((job) => [job.destination, job.labels])).toEqual([['location://e2e-out/sorted/work/Programs/', ['work']]])
   const placed = (await jobsOf(request))[0]!
@@ -90,13 +90,11 @@ test('New goes by the rules, unless a location is chosen, and offers their label
   await expect(page.getByTestId('details')).toContainText('Set by rules')
   await page.keyboard.press('Escape')
 
-  await page.getByTestId('new-transfer').click()
-  await adding.getByLabel('Links').fill('location://e2e-in/hello.bin')
+  await pasteLinks(page, 'location://e2e-in/hello.bin')
   await adding.getByRole('button', { name: 'work', exact: true }).click()
-  await saveTo.click()
-  await page.getByRole('option', { name: /e2e-out/ }).click()
+  await sendTo(page, /e2e-out/)
   await adding.getByRole('textbox', { name: 'Folder' }).fill('chosen')
-  await adding.getByRole('button', { name: 'Add download' }).click()
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding).toHaveCount(0)
   await expect.poll(async () => (await jobsOf(request)).map((job) => job.destination)).toContain('location://e2e-out/chosen/')
 })

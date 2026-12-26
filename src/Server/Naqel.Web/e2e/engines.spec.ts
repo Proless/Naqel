@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { job, takeAdded } from './jobs'
+import { itemIn, itemsIn, newOf, pasteLinks, sendTo } from './new'
 import { screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.open })
@@ -287,21 +288,20 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   const magnet = 'magnet:?xt=urn:btih:abc'
   const album = 'magnet:?xt=urn:btih:def&dn=album'
   const file = 'https://example.test/file.iso'
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /downloads/ }).click()
-  await dialog.getByLabel('Links').fill([first, second, locked, magnet, album, file].join('\n'))
+  const adding = newOf(page)
+  await pasteLinks(page, first, second, locked, magnet, album, file)
+  await sendTo(page, /downloads/)
 
-  // A card for each link there's something to show of; none for a file, which its engine has nothing to say about
-  const card = (link: string) => dialog.locator(`[data-link="${link}"]`)
+  // A row for each, with what there is to show of it
+  const card = (link: string) => itemIn(page, link)
   await expect(card(first)).toContainText('Me at the zoo')
   await expect(card(first)).toContainText('Duration 1 min 19 s · Channel jawed')
   await expect(card(first)).toContainText('yt-dlp')
   await expect(card(first).locator('img')).toHaveJSProperty('complete', true)
   await expect(card(locked).getByRole('alert')).toHaveText('This video is private')
   await expect(card(magnet).getByRole('combobox', { name: 'Pace' })).toContainText('Default')
-  await expect(dialog.locator('[data-link]')).toHaveCount(5)
+  await expect.poll(itemsIn(page)).toEqual([first, second, locked, magnet, album, file])
+  await expect(adding.getByTestId('new-total')).toHaveText('6 transfers')
   expect(inspected.map((asked) => asked.reference).sort()).toEqual([first, second, locked, magnet, album, file].sort())
   expect(inspected.every((asked) => asked.resolver === undefined && Object.keys(asked.settings).length === 0)).toBe(true)
 
@@ -356,16 +356,16 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   // With nothing chosen, there's nothing to add
   await files.getByRole('button', { name: 'None' }).click()
   await expect(files).toContainText('0 of 3 selected · 0 B')
-  await dialog.getByRole('button', { name: 'Add 6 downloads' }).click()
-  await expect(dialog).toContainText(`Choose at least one in Files for ${album}.`)
+  await adding.getByRole('button', { name: 'Add 6 transfers' }).click()
+  await expect(adding).toContainText(`Choose at least one in Files for ${album}.`)
   expect(posted).toEqual([])
   await files.getByRole('button', { name: 'All' }).click()
   await files.getByRole('checkbox', { name: 'disc' }).click()
   await expect(files).toContainText('1 of 3 selected · 16 MB')
 
   // Each goes with its own, what's chosen of all there is only where it isn't all; one that couldn't be looked at may be added all the same
-  await dialog.getByRole('button', { name: 'Add 6 downloads' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Add 6 transfers' }).click()
+  await expect(adding).toHaveCount(0)
   expect(posted).toEqual([
     expect.objectContaining({ reference: first, settings: { ytdlp: { quality: 'formats', videoFormat: '137', container: 'auto', subtitles: 'de,en', playlist: 'false' } } }),
     expect.objectContaining({ reference: second, settings: { ytdlp: { quality: '720p', container: 'auto', playlist: 'true', videos: '1,3' } } }),
@@ -383,10 +383,9 @@ test('a playlist becomes one transfer, or one for each of its videos, which go i
   })
   const link = 'https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL1'
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByLabel('Links').fill(link)
-  const card = dialog.locator(`[data-link="${link}"]`)
+  const adding = newOf(page)
+  await pasteLinks(page, link)
+  const card = itemIn(page, link)
   // One video has nothing to choose between
   await expect(card).toContainText('Me at the zoo')
   const ways = card.getByTestId('add-as')
@@ -394,31 +393,31 @@ test('a playlist becomes one transfer, or one for each of its videos, which go i
 
   await card.getByRole('switch', { name: 'Whole playlist' }).click()
   await expect(ways.getByRole('tab', { name: 'One transfer' })).toHaveAttribute('aria-selected', 'true')
-  await expect(dialog.getByRole('button', { name: 'Add download', exact: true })).toBeVisible()
+  await expect(adding.getByRole('button', { name: 'Add transfer', exact: true })).toBeVisible()
   await ways.getByRole('tab', { name: 'One for each' }).click()
   await expect(ways).toContainText('Adds only the 3 listed.')
   await card.getByRole('region', { name: 'Videos' }).getByRole('checkbox', { name: 'Back at the zoo' }).click()
-  await expect(dialog.getByRole('button', { name: 'Add 2 downloads' })).toBeVisible()
+  await expect(adding.getByRole('button', { name: 'Add 2 transfers' })).toBeVisible()
   await settled(page)
   await page.screenshot({ path: `${screenshots}/one-for-each.png` })
 
   // None could be added: the playlist stays, with what was chosen
   const refused = await takeAdded(page, { code: 'InvalidArgument', message: 'Not now' })
-  await dialog.getByRole('button', { name: 'Add 2 downloads' }).click()
-  await expect(dialog.getByRole('alert')).toContainText(`${link}: Not now`)
-  await expect(dialog.getByLabel('Links')).toHaveValue(link)
-  await expect(dialog.getByRole('button', { name: 'Add 2 downloads' })).toBeVisible()
+  await adding.getByRole('button', { name: 'Add 2 transfers' }).click()
+  await expect(card.getByRole('alert')).toHaveText('Not now')
+  await expect.poll(itemsIn(page)).toEqual([link])
+  await expect(adding.getByRole('button', { name: 'Add 2 transfers' })).toBeVisible()
   expect(refused).toHaveLength(2)
 
   await page.unroute('**/api/v1/jobs/batch')
   const added = await takeAdded(page)
-  await dialog.getByRole('button', { name: 'Add 2 downloads' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Add 2 transfers' }).click()
+  await expect(adding).toHaveCount(0)
   const video = (id: string, title: string) => ({ reference: `https://www.youtube.com/watch?v=${id}`, title, folder: 'At the zoo', resolver: 'ytdlp', settings: { ytdlp: { quality: 'best', container: 'auto' } } })
   expect(added).toEqual([expect.objectContaining(video('zoo1', 'Me at the zoo')), expect.objectContaining(video('zoo3', 'Elephants'))])
 })
 
-test('the resolver chosen in its segment looks at every link again, and is the one that gets them', async ({ page }) => {
+test('the resolver chosen for all looks at every link again, and is the one that gets them', async ({ page }) => {
   const posted = await takeAdded(page)
   const inspected: Inspect[] = []
   await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: jobs }))
@@ -429,35 +428,41 @@ test('the resolver chosen in its segment looks at every link again, and is the o
   })
   const link = 'https://example.test/talk.html'
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /downloads/ }).click()
-  await dialog.getByLabel('Links').fill(link)
-  // Each that takes the link, or any, is a segment, Automatic first
-  const resolver = dialog.getByRole('group', { name: 'Resolver' })
-  await expect(resolver.getByRole('tab')).toHaveText(['Automatic', 'yt-dlp', 'Direct'])
-  await expect(resolver.getByRole('tab', { name: 'Automatic' })).toHaveAttribute('aria-selected', 'true')
-  await expect(dialog).toContainText('Each link goes to the first resolver that takes it, in the order set in Settings.')
+  const adding = newOf(page)
+  await pasteLinks(page, link)
+  await sendTo(page, /downloads/)
+  // Each that takes the link, or any, is a choice behind More options, Automatic first
+  const resolver = adding.getByTestId('resolver')
+  await expect(resolver).toHaveCount(0)
+  await adding.getByTestId('new-more').click()
+  await expect(resolver).toContainText('Automatic')
+  const choose = async (name: string) => {
+    await resolver.click()
+    await page.getByRole('option', { name, exact: true }).click()
+  }
+  await resolver.click()
+  await expect(page.getByRole('option')).toHaveText(['Automatic', 'yt-dlp', 'Direct'])
+  await page.keyboard.press('Escape')
+  await expect(adding).toContainText('Each link goes to the first resolver that takes it, in the order set in Settings.')
   await expect.poll(() => inspected.length).toBe(1)
-  await expect(dialog.locator('[data-link]')).toContainText('This looks like a web page.')
-  await resolver.getByRole('tab', { name: 'Direct' }).click()
-  await expect(dialog).toContainText("It takes only the links it knows; the others aren't added, saying why.")
+  await expect(itemIn(page)).toContainText('This looks like a web page.')
+  await choose('Direct')
+  await expect(adding).toContainText("It takes only the links it knows; the others aren't added, saying why.")
   // yt-dlp takes a page of any site, and finds its video
-  await resolver.getByRole('tab', { name: 'yt-dlp' }).click()
-  await expect(dialog).toContainText("It takes every link, also pages of sites it doesn't know.")
-  await expect(dialog.locator('[data-link]')).toContainText('Me at the zoo')
+  await choose('yt-dlp')
+  await expect(adding).toContainText("It takes every link, also pages of sites it doesn't know.")
+  await expect(itemIn(page)).toContainText('Me at the zoo')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-resolver.png` })
 
   // Back on Automatic, what was found and chosen for yt-dlp is gone, and nothing of it is sent
-  await resolver.getByRole('tab', { name: 'Automatic' }).click()
-  await expect(dialog.locator('[data-link]')).not.toContainText('Me at the zoo')
-  await resolver.getByRole('tab', { name: 'yt-dlp' }).click()
-  await dialog.locator('[data-link]').getByRole('combobox', { name: 'Quality' }).click()
+  await choose('Automatic')
+  await expect(itemIn(page)).not.toContainText('Me at the zoo')
+  await choose('yt-dlp')
+  await itemIn(page).getByRole('combobox', { name: 'Quality' }).click()
   await page.getByRole('option', { name: 'Audio only' }).click()
-  await dialog.getByRole('button', { name: 'Add download' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(adding).toHaveCount(0)
   expect(posted).toEqual([expect.objectContaining({ reference: link, resolver: 'ytdlp', settings: { ytdlp: { quality: 'audio', audioFile: 'original', playlist: 'false' } } })])
 })
 
@@ -477,16 +482,15 @@ test('a link that may be a web page can be looked at for videos, and is the page
   const plain = 'https://plain.example.test/about.html'
   const file = 'https://example.test/file.iso'
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /downloads/ }).click()
-  await dialog.getByLabel('Links').fill([story, plain, file].join('\n'))
+  const adding = newOf(page)
+  await pasteLinks(page, story, plain, file)
+  await sendTo(page, /downloads/)
 
-  // A card for each that may be a page, not for the file; nothing looks at them until it's asked to
-  const card = (link: string) => dialog.locator(`[data-link="${link}"]`)
+  // Each that may be a page says so, and not the file; nothing looks at them until it's asked to
+  const card = (link: string) => itemIn(page, link)
   await expect(card(story)).toContainText('This looks like a web page. Added as it is, only the page itself is saved.')
-  await expect(dialog.locator('[data-link]')).toHaveCount(2)
+  await expect(adding.getByTestId('offer')).toHaveCount(2)
+  await expect(card(file).getByTestId('offer')).toHaveCount(0)
   expect(inspected.every((asked) => asked.resolver === undefined)).toBe(true)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-web-page.png` })
@@ -495,7 +499,6 @@ test('a link that may be a web page can be looked at for videos, and is the page
   await expect(card(story)).toContainText('Me at the zoo')
   await card(plain).getByRole('button', { name: 'Look for videos with yt-dlp' }).click()
   await expect(card(plain)).toContainText('No results from yt-dlp: Unsupported URL')
-  await expect(card(plain)).toContainText('Direct')
   // The page itself after all, and the video again
   await card(story).getByRole('button', { name: 'Download the page itself' }).click()
   await expect(card(story)).toContainText('This looks like a web page.')
@@ -504,8 +507,8 @@ test('a link that may be a web page can be looked at for videos, and is the page
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-web-page-found.png` })
 
-  await dialog.getByRole('button', { name: 'Add 3 downloads' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Add 3 transfers' }).click()
+  await expect(adding).toHaveCount(0)
   expect(posted.map(({ reference, resolver }) => [reference, resolver])).toEqual([[story, 'ytdlp'], [plain, undefined], [file, undefined]])
   expect(posted[0]!.settings).toHaveProperty('ytdlp')
 })
@@ -526,16 +529,17 @@ test('a link alone can go to another resolver than the others, and a torrent to 
   const other = 'magnet:?xt=urn:btih:abc&dn=signed-out'
   const file = 'https://example.test/file.iso'
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /downloads/ }).click()
-  await dialog.getByLabel('Links').fill([album, other, file].join('\n'))
-
-  await expect(dialog.getByRole('group', { name: 'Resolver' }).getByRole('tab')).toHaveText(['Automatic', 'BitTorrent', 'yt-dlp', 'Real-Debrid', 'Direct'])
-  // A card for each there's a choice for, none for the file
-  const card = (link: string) => dialog.locator(`[data-link="${link}"]`)
-  await expect(dialog.locator('[data-link]')).toHaveCount(2)
+  const adding = newOf(page)
+  await pasteLinks(page, album, other, file)
+  await sendTo(page, /downloads/)
+  await adding.getByTestId('new-more').click()
+  await adding.getByTestId('resolver').click()
+  await expect(page.getByRole('option')).toHaveText(['Automatic', 'BitTorrent', 'yt-dlp', 'Real-Debrid', 'Direct'])
+  await page.keyboard.press('Escape')
+  // A choice for each that several take, none for the file
+  const card = (link: string) => itemIn(page, link)
+  await expect(adding.getByTestId('link-resolver')).toHaveCount(2)
+  await expect(card(file).getByTestId('link-resolver')).toHaveCount(0)
   await expect(card(album).getByRole('combobox', { name: 'Resolver' })).toContainText('BitTorrent')
   await expect(card(album).getByRole('combobox', { name: 'Pace' })).toBeVisible()
   await card(album).getByRole('combobox', { name: 'Resolver' }).click()
@@ -557,8 +561,8 @@ test('a link alone can go to another resolver than the others, and a torrent to 
   await page.getByRole('option', { name: 'BitTorrent' }).click()
   await expect(card(other).getByRole('alert')).toHaveCount(0)
 
-  await dialog.getByRole('button', { name: 'Add 3 downloads' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Add 3 transfers' }).click()
+  await expect(adding).toHaveCount(0)
   expect(posted.map(({ reference, resolver }) => [reference, resolver])).toEqual([[album, 'real-debrid'], [other, 'bittorrent'], [file, undefined]])
   expect(posted[0]!.settings).toEqual({ 'real-debrid': { files: '0,1' } })
 })
@@ -634,7 +638,7 @@ test.describe('in German', () => {
     })
     await page.route('**/api/v1/jobs/inspect', (route) => route.fulfill({ json: { resolver: 'ytdlp', view: inspectVideo(false) } }))
     await page.goto(`/transfers?add=${encodeURIComponent('https://www.youtube.com/watch?v=one')}`)
-    const card = page.locator('[data-link]')
+    const card = itemIn(page)
     await card.getByRole('combobox', { name: 'Quality' }).click()
     await page.getByRole('option', { name: /^720p/ }).click()
     translate()

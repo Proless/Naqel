@@ -1,40 +1,59 @@
-import type { Ref } from 'vue'
 import type { NaqelErrorCode } from '../api/client'
+import { iconOf, type PickedItem } from './files'
+import { jobName } from './format'
+import { mayBePage } from './inspections'
 import type { Added, NewTransfer } from './jobs'
 
-/** What of New couldn't be added, by its link or its name, and why. */
-export interface NotAdded {
-  what: string
-  error: string
-  code?: NaqelErrorCode
+/** Something in New to transfer: a link, or a file or folder picked in a location or on the computer. */
+export interface NewItem {
+  /** The link, or what a file is read by: location://… or file:… */
+  reference: string
+  /** The file or folder, for one that was picked. */
+  file?: PickedItem
+  /** Why it couldn't be added, once that was tried. */
+  problem?: { error: string; code?: NaqelErrorCode }
 }
 
-/** What a tab of New has to add: the transfers, and the resolver chosen for all of them; or why that can't be yet. */
-export type ToAdd = { transfers: NewTransfer[]; resolver?: string } | { problem: string }
-
-/** A tab of New, as the dialog around it uses it. */
-export interface NewTab {
-  /** How many transfers it would add. */
-  count: number
-  toAdd(): ToAdd
-  /** Takes in what became of them: what couldn't be added stays, to change or try again. */
-  settle(results: readonly Added[]): void
+/** The items with more of them at the end, each once. */
+export function withItems(items: readonly NewItem[], more: readonly NewItem[]): NewItem[] {
+  const all = new Map(items.map((item) => [item.reference, item]))
+  for (const item of more) if (!all.has(item.reference)) all.set(item.reference, item)
+  return [...all.values()]
 }
-
-/** The same, as the tab itself exposes it. */
-export type ExposedTab = Omit<NewTab, 'count'> & { count: Readonly<Ref<number>> }
 
 /**
- * What of the links couldn't be added, each being one transfer, or one for each of what it holds: a list none of whose transfers
- * was added is named itself, and of any other those that weren't.
+ * What stays in New once its transfers were added, as they couldn't be, saying why: an item, being one transfer, or one for each of
+ * what its link holds. A list some of whose transfers were added is replaced by those that weren't, each by its own link.
  */
-export function notAdded(links: readonly { link: string; transfers: readonly NewTransfer[] }[], results: readonly Added[]): NotAdded[] {
+export function notAdded(planned: readonly { item: NewItem; transfers: readonly NewTransfer[] }[], results: readonly Added[]): NewItem[] {
   let next = 0
-  return links.flatMap(({ link, transfers }) => {
+  return planned.flatMap(({ item, transfers }) => {
     const failed = transfers.flatMap(({ reference }) => {
       const { error, code } = results[next++]!
-      return error ? [{ what: reference, error, code }] : []
+      return error ? [{ reference, problem: { error, code } }] : []
     })
-    return failed.length > 0 && failed.length === transfers.length ? [{ ...failed[0]!, what: link }] : failed
+    return failed.length > 0 && failed.length === transfers.length ? [{ ...item, problem: failed[0]!.problem }] : failed
   })
+}
+
+/** What an item is called: a file's name, or what a link ends in, or names itself, as a magnet link does. */
+export function nameOf(item: NewItem): string {
+  if (item.file) return item.file.name
+  try {
+    const called = new URL(item.reference).protocol === 'magnet:' ? new URL(item.reference).searchParams.get('dn') : null
+    return called || jobName({ reference: item.reference, progress: { files: [] } as never })
+  } catch {
+    return item.reference
+  }
+}
+
+/** An item's icon: for what a file is, by its name, or a link's where it isn't one to a file. */
+export function iconFor(item: NewItem): string {
+  if (item.file) return iconOf(item.file)
+  return item.reference.startsWith('magnet:') || mayBePage(item.reference) ? 'i-lucide-link' : iconOf({ name: nameOf(item), isFolder: false })
+}
+
+/** How big the items are together, or null while that isn't known of each. */
+export function totalSize(sizes: readonly (number | null)[]): number | null {
+  return sizes.length > 0 && sizes.every((size) => size !== null) ? sizes.reduce((sum: number, size) => sum + size!, 0) : null
 }

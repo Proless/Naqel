@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { takeAdded } from './jobs'
+import { chooseFiles, itemIn, itemsIn, newOf, pasteLinks, sendTo } from './new'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
 test.use({ baseURL: servers.actions })
@@ -31,51 +33,68 @@ test('New adds links to a location, and keeps those it could not add with why', 
 
   // N opens it, as the button does
   await page.keyboard.press('n')
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await expect(dialog).toBeVisible()
-  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin\nnothing://handles/this')
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /e2e-out/ }).click()
-  await settled(page)
-  await page.screenshot({ path: `${screenshots}/new-download.png` })
-  await dialog.getByRole('button', { name: 'Add 2 downloads' }).click()
+  const adding = newOf(page)
+  await expect(adding).toBeVisible()
+  await expect(adding.getByLabel('From')).toBeFocused()
+  await expect(adding.getByLabel('From')).toHaveValue('')
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(adding.getByRole('alert')).toHaveText('Enter a link or choose a file.')
 
-  await expect(page.getByText('Added a download', { exact: true })).toBeVisible()
-  await expect(dialog.getByText(/nothing:\/\/handles\/this/).last()).toBeVisible()
-  await expect(dialog.getByLabel('Links')).toHaveValue('nothing://handles/this')
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  // A link typed is one of them on Enter; what isn't one stays, saying so
+  await adding.getByLabel('From').fill('location://e2e-in/hello.bin')
+  await adding.getByLabel('From').press('Enter')
+  await expect(adding.getByRole('alert')).toHaveCount(0)
+  await adding.getByLabel('From').fill('hello')
+  await adding.getByLabel('From').press('Enter')
+  await expect(adding.getByRole('alert')).toHaveText('“hello” isn\'t a valid link.')
+  await adding.getByLabel('From').fill('nothing://handles/this')
+  await adding.getByLabel('From').press('Enter')
+  await expect.poll(itemsIn(page)).toEqual(['location://e2e-in/hello.bin', 'nothing://handles/this'])
+  await sendTo(page, /e2e-out/)
+  await expect(adding.getByTestId('new-total')).toHaveText('2 transfers')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-transfer.png` })
+  await adding.getByRole('button', { name: 'Add 2 transfers' }).click()
+
+  await expect(page.getByText('Added a transfer', { exact: true })).toBeVisible()
+  await expect.poll(itemsIn(page)).toEqual(['nothing://handles/this'])
+  await expect(itemIn(page).getByRole('alert')).toBeVisible()
+  await adding.getByRole('button', { name: 'Cancel' }).click()
+  await expect(adding).toHaveCount(0)
 
   const jobs = (await (await request.get('/api/v1/jobs')).json()) as { id: string; destination: string }[]
   expect(jobs).toHaveLength(1)
   expect(jobs[0]!.destination).toBe('location://e2e-out/')
   await expect(row(page, jobs[0]!.id)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
 
-  // Pasting one link in the bar opens the dialog with it
-  await page.getByLabel('Paste links').fill('location://e2e-in/hello.bin')
-  await page.getByLabel('Paste links').press('Enter')
-  await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
+  // A link pasted into the bar, or typed there, opens New with it
+  await pasteLinks(page, 'location://e2e-in/hello.bin')
+  await expect.poll(itemsIn(page)).toEqual(['location://e2e-in/hello.bin'])
+  await adding.getByRole('button', { name: 'Close' }).click()
+  await page.getByLabel('From').fill('location://e2e-in/hello.bin')
+  await page.getByLabel('From').press('Enter')
+  await expect.poll(itemsIn(page)).toEqual(['location://e2e-in/hello.bin'])
 })
 
 test("New says in the UI's language that Naqel can't be reached, and adds the links once it can", async ({ page }) => {
   await page.goto('/transfers')
   await expect(page.getByText('No transfers yet')).toBeVisible()
-  await page.keyboard.press('n')
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
+  const adding = newOf(page)
+  await pasteLinks(page, 'location://e2e-in/hello.bin')
   await page.route('**/api/v1/jobs/batch', (route) => route.abort('connectionrefused'))
-  await dialog.getByRole('button', { name: 'Add download' }).click()
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
 
   // Not the browser's own "Failed to fetch"
-  await expect(dialog.getByText("Can't reach Naqel. Check the connection, then try again.")).toBeVisible()
-  await expect(dialog.getByLabel('Links')).toHaveValue('location://e2e-in/hello.bin')
+  await expect(adding.getByText("Can't reach Naqel. Check the connection, then try again.")).toBeVisible()
+  await expect.poll(itemsIn(page)).toEqual(['location://e2e-in/hello.bin'])
 
   await page.unroute('**/api/v1/jobs/batch')
-  await dialog.getByRole('button', { name: 'Add download' }).click()
-  await expect(dialog).toBeHidden()
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(adding).toBeHidden()
   await expect(page.locator('[data-job]')).toHaveCount(1)
 })
 
-test('New keeps where to save that was chosen while it was still loading', async ({ page }) => {
+test('New keeps where they go that was chosen while it was still loading', async ({ page }) => {
   await page.goto('/transfers')
   await expect(page.getByText('No transfers yet')).toBeVisible()
   // The locations are listed anew as it opens, on a slow line
@@ -86,12 +105,11 @@ test('New keeps where to save that was chosen while it was still loading', async
     await route.continue()
   })
   await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  const saveTo = dialog.getByRole('combobox', { name: 'Save to' })
-  await saveTo.click()
-  await page.getByRole('option', { name: /e2e-out/ }).click()
-  await expect(saveTo).toContainText('e2e-out')
-  await dialog.getByTestId('write-mode').click()
+  const adding = newOf(page)
+  const to = adding.getByRole('combobox', { name: 'To', exact: true })
+  await sendTo(page, /e2e-out/)
+  await expect(to).toContainText('e2e-out')
+  await adding.getByTestId('write-mode').click()
   await page.getByRole('option', { name: 'Replace' }).click()
 
   const answered = page.waitForResponse('**/api/v1/locations')
@@ -99,8 +117,8 @@ test('New keeps where to save that was chosen while it was still loading', async
   await (await answered).finished()
   await settled(page)
 
-  await expect(saveTo).toContainText('e2e-out')
-  await expect(dialog.getByTestId('write-mode')).toContainText('Replace')
+  await expect(to).toContainText('e2e-out')
+  await expect(adding.getByTestId('write-mode')).toContainText('Replace')
 })
 
 test('New adds many links in one step, and closed before that, in any way, adds none', async ({ page, request }) => {
@@ -116,37 +134,39 @@ test('New adds many links in one step, and closed before that, in any way, adds 
     await route.continue().catch(() => undefined)
   })
   await page.goto('/transfers')
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
+  const adding = newOf(page)
   const send = async (some: string[]) => {
-    await page.getByTestId('new-transfer').click()
-    await dialog.getByLabel('Links').fill(some.join('\n'))
-    await dialog.getByRole('combobox', { name: 'Save to' }).click()
-    await page.getByRole('option', { name: /e2e-out/ }).click()
-    await dialog.getByRole('button', { name: `Add ${some.length} downloads` }).click()
+    await pasteLinks(page, ...some)
+    await sendTo(page, /e2e-out/)
+    await adding.getByRole('button', { name: `Add ${some.length} transfers` }).click()
   }
 
   const ways = [
-    () => dialog.getByRole('button', { name: 'Cancel' }).click(),
-    () => page.keyboard.press('Escape'),
-    () => dialog.getByRole('button', { name: 'Close' }).click(),
+    () => adding.getByRole('button', { name: 'Cancel' }).click(),
+    () => adding.getByRole('button', { name: 'Close' }).click(),
   ]
   for (const [i, close] of ways.entries()) {
     await send(links.slice(0, 3))
     await expect.poll(() => requests).toBe(i + 1)
     await close()
-    await expect(dialog).toHaveCount(0)
+    await expect(adding).toHaveCount(0)
   }
   letGo()
   await page.unrouteAll({ behavior: 'wait' })
   expect(await added()).toEqual([])
 
-  // Opened again, it adds them all, in their order; they fail at once
-  await send(links)
-  await expect(dialog).toHaveCount(0, { timeout: 15_000 })
+  // Opened again, it adds them all, in their order, though it shows only the first; they fail at once
+  await pasteLinks(page, ...links)
+  await expect(itemIn(page)).toHaveCount(50)
+  await adding.getByRole('button', { name: 'Show all 60' }).click()
+  await expect(itemIn(page)).toHaveCount(60)
+  await sendTo(page, /e2e-out/)
+  await adding.getByRole('button', { name: 'Add 60 transfers' }).click()
+  await expect(adding).toHaveCount(0, { timeout: 15_000 })
   expect(await added()).toEqual(links)
 })
 
-test('transfers that fail are one notice, which counts them and keeps off an open dialog', async ({ page, request }) => {
+test('transfers that fail are one notice, which counts them and keeps off New', async ({ page, request }) => {
   // Nothing listens there, so each fails once its tries are over
   const fail = async (from: number, count: number) => {
     const added = await request.post('/api/v1/jobs/batch', {
@@ -167,15 +187,15 @@ test('transfers that fail are one notice, which counts them and keeps off an ope
 
   // It goes while New is open, and those that fail meanwhile wait, so New's buttons can be pressed
   await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await expect(dialog).toBeVisible()
+  const adding = newOf(page)
+  await expect(adding).toBeVisible()
   await expect(notice).toHaveCount(0)
   await fail(12, 3)
   await expect.poll(failed, { timeout: 30_000 }).toBe(15)
-  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
+  await pasteLinks(page, 'location://e2e-in/hello.bin')
   await expect(notice).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Add download' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(adding).toHaveCount(0)
   await expect(notice).toHaveText(['15 transfers failed'])
 
   // Dismissed, the next one starts anew
@@ -196,14 +216,12 @@ test('transfers that fail are one notice, which counts them and keeps off an ope
 test('New saves into a folder of a location, typed, found or a new one, and offers it again', async ({ page, request }) => {
   const destinations = async () => ((await (await request.get('/api/v1/jobs')).json()) as { destination: string }[]).map((job) => job.destination)
   await page.goto('/transfers')
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /e2e-out/ }).click()
+  const adding = newOf(page)
+  await pasteLinks(page, 'location://e2e-in/hello.bin')
+  await sendTo(page, /e2e-out/)
 
   // A folder that isn't there yet, inside another, is only named
-  await dialog.getByRole('button', { name: 'Choose a folder' }).click()
+  await adding.getByRole('button', { name: 'Choose a folder' }).click()
   const finder = page.getByRole('dialog', { name: 'Choose a folder in e2e-out' })
   await finder.getByLabel('New folder').fill('films')
   await finder.getByRole('button', { name: 'Add folder' }).click()
@@ -212,13 +230,13 @@ test('New saves into a folder of a location, typed, found or a new one, and offe
   await settled(page)
   await page.screenshot({ path: `${screenshots}/folder-dialog.png` })
   await finder.getByRole('button', { name: 'Use this folder' }).click()
-  const folder = dialog.getByRole('textbox', { name: 'Folder' })
+  const folder = adding.getByRole('textbox', { name: 'Folder' })
   await expect(folder).toHaveValue('films/My 2026')
-  await expect(dialog.getByRole('combobox', { name: 'Save to' })).toContainText('e2e-out')
+  await expect(adding.getByRole('combobox', { name: 'To', exact: true })).toContainText('e2e-out')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-folder.png` })
-  await dialog.getByRole('button', { name: 'Add download' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(adding).toHaveCount(0)
   expect(await destinations()).toEqual(['location://e2e-out/films/My%202026/'])
   await expect(page.locator('[data-job]')).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
   const saved = (await (await request.get('/api/v1/locations/e2e-out/items?path=films%2FMy%202026')).json()) as { name: string }[]
@@ -226,9 +244,8 @@ test('New saves into a folder of a location, typed, found or a new one, and offe
 
   // There now, it's found by opening folders, and among those used before
   await page.getByTestId('new-transfer').click()
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /e2e-out/ }).click()
-  await dialog.getByRole('button', { name: 'Choose a folder' }).click()
+  await sendTo(page, /e2e-out/)
+  await adding.getByRole('button', { name: 'Choose a folder' }).click()
   await expect(finder.getByRole('group', { name: 'Recent' }).getByRole('button')).toHaveText(['films/My 2026'])
   await finder.getByTestId('location-browser').getByRole('button', { name: 'films', exact: true }).click()
   await expect(finder.locator('[data-item="films/My 2026"]')).toBeVisible()
@@ -239,9 +256,9 @@ test('New saves into a folder of a location, typed, found or a new one, and offe
   await folder.fill('../ films / music ')
   await folder.blur()
   await expect(folder).toHaveValue('films/music')
-  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
-  await dialog.getByRole('button', { name: 'Add download' }).click()
-  await expect(dialog).toHaveCount(0)
+  await pasteLinks(page, 'location://e2e-in/hello.bin')
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(adding).toHaveCount(0)
   expect(await destinations()).toContain('location://e2e-out/films/music/')
 })
 
@@ -255,20 +272,19 @@ test('New says what a transfer does with a file that is there, from the setting 
 
   await page.goto('/transfers')
   await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  const mode = dialog.getByRole('combobox', { name: 'If the file exists' })
+  const adding = newOf(page)
+  const mode = adding.getByRole('combobox', { name: 'If the file exists' })
   await expect(mode).toContainText('Keep both')
-  await expect(dialog).toContainText('The new file gets a number in its name')
-  await dialog.getByLabel('Links').fill('location://e2e-in/hello.bin')
-  await dialog.getByRole('combobox', { name: 'Save to' }).click()
-  await page.getByRole('option', { name: /e2e-out/ }).click()
+  await expect(adding).toContainText('The new file gets a number in its name')
+  await pasteLinks(page, 'location://e2e-in/hello.bin')
+  await sendTo(page, /e2e-out/)
   await mode.click()
   await page.getByRole('option', { name: 'Fail the transfer' }).click()
-  await expect(dialog).toContainText('The existing file is kept, and the transfer fails.')
+  await expect(adding).toContainText('The existing file is kept, and the transfer fails.')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-write-mode.png` })
-  await dialog.getByRole('button', { name: 'Add download' }).click()
-  await expect(dialog).toHaveCount(0)
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(adding).toHaveCount(0)
 
   const jobs = (await (await request.get('/api/v1/jobs')).json()) as { id: string; writeMode: string }[]
   const failing = jobs.find((job) => job.id !== firstId)!
@@ -327,29 +343,24 @@ test('a download pauses, resumes, shows its details, takes labels and limits, an
 test('New sends files picked in a location to another, and the page shows them by type and location', async ({ page }) => {
   await page.goto('/transfers')
   await expect(page.getByText('No transfers yet')).toBeVisible()
-  await page.getByTestId('new-transfer').click()
-  const dialog = page.getByRole('dialog', { name: 'New transfer' })
-  await dialog.getByRole('tab', { name: 'Files' }).click()
-  await dialog.getByRole('combobox', { name: 'From' }).click()
-  await page.getByRole('option', { name: 'e2e-in' }).click()
-  const browser = dialog.getByTestId('location-browser')
-  await expect(browser.locator('[data-item="hello.bin"]')).toContainText('2.1 MB')
-  await browser.getByRole('checkbox', { name: 'Choose hello.bin' }).check()
-  await expect(dialog.getByLabel('Selected')).toContainText('hello.bin')
+  const adding = newOf(page)
+  await chooseFiles(page, 'e2e-in', 'hello.bin')
+  await expect(itemIn(page)).toContainText('hello.bin')
+  await expect(itemIn(page)).toContainText('Copy')
+  await expect(itemIn(page)).toContainText('2.1 MB')
+  await expect(adding.getByTestId('new-total')).toContainText('1 transfer, 2.1 MB')
 
   // A link to upload to is checked before anything is sent
-  await dialog.getByRole('combobox', { name: 'To' }).click()
-  await page.getByRole('option', { name: 'Upload link…' }).click()
-  await dialog.getByLabel('Link').fill('dav.example.test')
-  await dialog.getByRole('button', { name: 'Add transfer' }).click()
-  await expect(dialog.getByText('“dav.example.test” isn\'t a valid link.')).toBeVisible()
-  await dialog.getByRole('combobox', { name: 'To' }).click()
-  await page.getByRole('option', { name: /e2e-out/ }).click()
+  await sendTo(page, 'Upload link…')
+  await adding.getByLabel('Link', { exact: true }).fill('dav.example.test')
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
+  await expect(adding.getByText('“dav.example.test” isn\'t a valid link.')).toBeVisible()
+  await sendTo(page, /e2e-out/)
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-transfer-files.png` })
-  await dialog.getByRole('button', { name: 'Add transfer' }).click()
+  await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(page.getByText('Added a transfer', { exact: true })).toBeVisible()
-  await expect(dialog).toHaveCount(0)
+  await expect(adding).toHaveCount(0)
 
   const copy = page.locator('[data-type="copy"]')
   await expect(copy).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
@@ -376,6 +387,73 @@ test('New sends files picked in a location to another, and the page shows them b
   await expect(page.getByText('No matching transfers')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(copy).toBeVisible()
+})
+
+test('New adds links and files in one go, and says of each whether it is a download, an upload or a copy', async ({ page }) => {
+  // Taken here, as neither the site nor where to upload to is there
+  const added = await takeAdded(page)
+  await page.goto('/transfers')
+  const adding = newOf(page)
+  await pasteLinks(page, 'https://example.test/file.iso')
+  await chooseFiles(page, 'e2e-in', 'hello.bin')
+  await sendTo(page, /e2e-out/)
+  const link = itemIn(page, 'https://example.test/file.iso')
+  const file = itemIn(page, 'location://e2e-in/hello.bin')
+  await expect(link).toContainText('Download')
+  await expect(file).toContainText('Copy')
+  await expect(adding.getByTestId('new-total')).toHaveText('2 transfers')
+
+  // To a server, the file is an upload
+  await sendTo(page, 'Upload link…')
+  await adding.getByLabel('Link', { exact: true }).fill('https://dav.example.test/files/')
+  await expect(file).toContainText('Upload')
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/new-links-and-files.png` })
+
+  await sendTo(page, /e2e-out/)
+  await adding.getByRole('button', { name: 'Add 2 transfers' }).click()
+  await expect(page.getByText('Added 2 transfers', { exact: true })).toBeVisible()
+  expect(added).toEqual([
+    { reference: 'https://example.test/file.iso', destination: 'location://e2e-out/', writeMode: 'KeepBoth' },
+    { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', writeMode: 'KeepBoth' },
+  ])
+})
+
+test('a folder chosen in New goes into one of its name', async ({ page, request }) => {
+  // One made by a transfer into it, beside a file that isn't in it
+  const made = await request.post('/api/v1/jobs', { data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/boxed/', writeMode: 'Overwrite' } })
+  const { id } = (await made.json()) as { id: string }
+  await expect.poll(async () => ((await (await request.get(`/api/v1/jobs/${id}`)).json()) as { state: string }).state, { timeout: 15_000 }).toBe('Completed')
+
+  await page.goto('/transfers')
+  await chooseFiles(page, 'e2e-out', 'boxed')
+  await expect(itemIn(page)).toContainText('boxed')
+  await sendTo(page, /downloads/)
+  await newOf(page).getByRole('button', { name: 'Add transfer' }).click()
+  await expect(newOf(page)).toHaveCount(0)
+  const jobs = (await (await request.get('/api/v1/jobs')).json()) as { id: string; destination: string }[]
+  const copy = jobs.find((job) => job.id !== id)!
+  expect(copy.destination).toBe('location://downloads/boxed/')
+  await expect(row(page, copy.id)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
+  const saved = (await (await request.get('/api/v1/locations/downloads/items?path=boxed')).json()) as { name: string }[]
+  expect(saved.map((item) => item.name)).toContain('hello.bin')
+})
+
+test("what's in New stays while another page is open, until it's closed", async ({ page }) => {
+  await page.goto('/transfers')
+  await pasteLinks(page, 'location://e2e-in/hello.bin')
+  await sendTo(page, /e2e-out/)
+  const sections = page.getByRole('navigation', { name: 'Sections' })
+  await sections.getByRole('link', { name: 'Settings' }).click()
+  await expect(newOf(page)).toHaveCount(0)
+  await sections.getByRole('link', { name: /^Transfers/ }).click()
+  await expect.poll(itemsIn(page)).toEqual(['location://e2e-in/hello.bin'])
+  await expect(newOf(page).getByRole('combobox', { name: 'To', exact: true })).toContainText('e2e-out')
+
+  await newOf(page).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByTestId('new-transfer').click()
+  await expect(newOf(page)).toContainText('Paste or drop links here')
+  await expect(newOf(page).getByRole('combobox', { name: 'To', exact: true })).toContainText('downloads')
 })
 
 test('all in progress are paused together, and all completed go from the list', async ({ page, request }) => {

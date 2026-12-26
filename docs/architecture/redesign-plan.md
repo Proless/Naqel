@@ -236,7 +236,7 @@ Each step is a branch of its own, merged into `main` once it builds and its test
 - A group's table, selecting several, and the actions on several transfers in the contracts, the API and the client.
 - Measure with 5,000 transfers and compare with the target. Measured: the page opens in 0.9 seconds, so nothing is loaded in pages; pausing all took 29 seconds, waiting for the disk once for each, and takes 2 since they're kept in one step.
 
-### 20g. New transfer
+### 20g. New transfer (done)
 
 - The *From* and *To* bar and the panel, for links and files together, with what engines ask, such as a video's quality. It replaces the dialog.
 - **Tests:** a download, an upload and a copy, and links and files added in one go.

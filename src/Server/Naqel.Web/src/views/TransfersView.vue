@@ -5,9 +5,9 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { JobInfo } from '../api/client'
 import PageHeader from '../components/layout/PageHeader.vue'
-import AddBar from '../components/transfers/AddBar.vue'
 import GroupTabs from '../components/transfers/GroupTabs.vue'
-import NewTransferDialog from '../components/transfers/NewTransferDialog.vue'
+import NewTransfer from '../components/transfers/NewTransfer.vue'
+import NewTransferButton from '../components/transfers/NewTransferButton.vue'
 import RemoveDialog from '../components/transfers/RemoveDialog.vue'
 import TransferDetails from '../components/transfers/TransferDetails.vue'
 import TransferFilters from '../components/transfers/TransferFilters.vue'
@@ -20,6 +20,7 @@ import { arrange, search as found, type JobSort } from '../lib/actions'
 import { byGroup, groups, type Group } from '../lib/groups'
 import { matches, transferTypes, type TransferFilter, type TransferType } from '../lib/jobs'
 import { useDesktop } from '../stores/desktop'
+import { useNewTransfer } from '../stores/new-transfer'
 import { useSpeeds } from '../stores/speeds'
 import { useTransfers } from '../stores/transfers'
 
@@ -61,25 +62,19 @@ function clear(): void {
   filter.value = { type: null, location: null }
 }
 
-// Adding
-const adding = ref(false)
-const pasted = ref('')
-function add(links = ''): void {
-  pasted.value = links
-  adding.value = true
-}
 // N opens New, unless typing
+const draft = useNewTransfer()
 const keys = useMagicKeys()
 const active = useActiveElement()
 const typing = computed(() => ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.value?.tagName ?? '') || active.value?.isContentEditable === true)
-whenever(() => keys.n?.value === true && !typing.value && !adding.value, () => add())
+whenever(() => keys.n?.value === true && !typing.value, () => draft.start())
 // Links in the address, as the desktop app opens a server's page with those it was handed (?add=, one per line); they
 // only fill in New, and go from the address, so reloading doesn't bring them back
 watch(
   () => route.query.add,
   (links) => {
     if (typeof links !== 'string' || !links.trim()) return
-    add(links)
+    draft.start(links)
     const { add: _, ...rest } = route.query
     void router.replace({ query: rest })
   },
@@ -91,7 +86,7 @@ watch(
   () => desktop.handedOver,
   (links) => {
     if (!links) return
-    add((desktop.takeLinks() ?? []).join('\n'))
+    draft.start((desktop.takeLinks() ?? []).join('\n'))
   },
   { immediate: true },
 )
@@ -99,11 +94,11 @@ watch(
 
 <template>
   <div class="page">
-    <AddBar v-if="wide" @add="add" />
+    <NewTransfer v-if="wide" bar />
     <PageHeader :title="t('nav.transfers')">
       <TransferFilters v-if="transfers.all.length > 0" v-model:filter="filter" v-model:search="search" v-model:sort="sort" :narrow="narrow" />
     </PageHeader>
-    <AddBar v-if="!wide" @add="add" />
+    <NewTransfer v-if="!wide" :bar="!narrow" />
     <GroupTabs v-if="group" :current="group" :counts="counts" />
 
     <PageSheet v-if="!transfers.loaded" :label="t('transfers.loading')" aria-busy="true">
@@ -133,7 +128,7 @@ watch(
       </PageSheet>
     </div>
 
-    <NewTransferDialog v-model:open="adding" :links="pasted" />
+    <NewTransferButton v-if="narrow && !draft.open" />
     <RemoveDialog v-model:open="actions.removeOpen.value" :jobs="actions.removing.value.jobs" :delete-data="actions.removing.value.deleteData" @remove="actions.remove" />
     <TransferDetails />
   </div>

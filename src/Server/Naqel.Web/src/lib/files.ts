@@ -11,7 +11,7 @@ const kinds: Record<string, string> = {
   'i-lucide-file-video': 'avi m2ts m4v mkv mov mp4 mpeg mpg ts webm wmv',
   'i-lucide-file-audio': 'aac flac m4a mp3 ogg opus wav wma',
   'i-lucide-file-image': 'avif bmp gif heic jpeg jpg png svg tif tiff webp',
-  'i-lucide-file-archive': '7z bz2 gz rar tar tgz xz zip zst',
+  'i-lucide-file-archive': '7z bz2 gz iso rar tar tgz xz zip zst',
   'i-lucide-file-text': 'csv doc docx epub md odt pdf rtf txt xls xlsx',
 }
 
@@ -28,15 +28,8 @@ export interface PickedItem {
   /** How a job reads it: location://… or file:… */
   uri: string
   isFolder: boolean
-}
-
-/**
- * Where a picked item goes: a file into the folder the destination names, and a folder into a folder of its own name
- * there, as copying a folder does anywhere else, since a job puts a folder's content where it's told.
- */
-export function destinationFor(item: PickedItem, to: string): string {
-  const folder = to.endsWith('/') ? to : `${to}/`
-  return item.isFolder ? `${folder}${encodeURIComponent(item.name)}/` : folder
+  /** How big it is in bytes, or null for a folder, or where that isn't known. */
+  size: number | null
 }
 
 /**
