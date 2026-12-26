@@ -9,10 +9,14 @@ namespace Naqel.Manager;
 /// </summary>
 /// <param name="jobs">The manager's jobs</param>
 /// <param name="resolvers">Say where a job's content comes from</param>
+/// <param name="locations">Say whether what a job reads from and saves to is there</param>
 /// <param name="time">The clock</param>
 /// <param name="waited">Called when the first of the jobs that wait may be tried again</param>
-internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, TimeProvider time, Action waited) : IAsyncDisposable
+internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, StorageLocations locations, TimeProvider time, Action waited) : IAsyncDisposable
 {
+    /// <summary>How often a location whose storage is missing is looked at again, while jobs wait for it.</summary>
+    internal static readonly TimeSpan LooksAgain = TimeSpan.FromSeconds(30);
+
     private readonly ITimer _waits = time.CreateTimer(_ => waited(), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     private int _maxActive;
     private int _maxActivePerHost;
@@ -36,10 +40,14 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Time
     {
         var now = jobs.Now;
         var active = jobs.All.Count(job => job.Info.State.IsActive());
+        if (active < MaxActive || jobs.All.Exists(IsHeld))
+        {
+            await HoldAsync(now).ConfigureAwait(false);
+        }
         Dictionary<string, int>? activeByHost = null;
         // Once for all, as thousands can wait for the same host
         IReadOnlyList<JobResolver>? known = null;
-        foreach (var job in jobs.All.Where(job => job.Info.State == JobState.Queued && !(job.Info.WaitsUntil > now)).ToList())
+        foreach (var job in jobs.All.Where(job => IsDue(job, now) && !IsHeld(job)).ToList())
         {
             if (active >= MaxActive || jobs.Shutdown.IsCancellationRequested)
             {
@@ -66,17 +74,79 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Time
         if (!jobs.Shutdown.IsCancellationRequested)
         {
             var next = jobs.All.Where(job => job.Info.State == JobState.Queued && job.Info.WaitsUntil > now).Min(job => job.Info.WaitsUntil);
+            if (jobs.All.Exists(IsHeld) && !(next < now + LooksAgain))
+            {
+                next = now + LooksAgain;
+            }
             // Rounded up, as a timer that goes off a moment early would find the job still waiting
             _waits.Change(next is { } until ? until - now + TimeSpan.FromMilliseconds(1) : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
     }
 
-    /// <summary>
-    /// Takes in that a job failed: one asked to come back later waits in the queue, unless it has only been waiting for too
-    /// long; any other failed.
-    /// </summary>
-    public Task FailAsync(ManagedJob job, JobError error)
+    private static bool IsDue(ManagedJob job, DateTimeOffset now) => job.Info.State == JobState.Queued && !(job.Info.WaitsUntil > now);
+
+    // A queued job has an error only while it waits: for a time, or, without one, for a location's storage
+    private static bool IsHeld(ManagedJob job) => job.Info is { State: JobState.Queued, Error: not null, WaitsUntil: null };
+
+    // Has the queued jobs whose storage is missing wait for it, and those whose storage is back wait for their turn
+    private async Task HoldAsync(DateTimeOffset now)
     {
+        var asked = new Dictionary<string, JobError?>(StringComparer.Ordinal);
+        var changed = new List<(ManagedJob Job, JobError? Missing)>();
+        foreach (var job in jobs.All.Where(job => IsDue(job, now)))
+        {
+            var missing = await MissingAsync(job.Info, asked, fresh: false).ConfigureAwait(false);
+            // By its words, as an error is equal only to itself
+            if (missing == null ? IsHeld(job) : missing.Message != job.Info.Error?.Message || !IsHeld(job))
+            {
+                changed.Add((job, missing));
+            }
+        }
+        if (changed.Count > 0)
+        {
+            await jobs.TogetherAsync(async () =>
+            {
+                foreach (var (job, missing) in changed)
+                {
+                    await jobs.ChangeAsync(job, job.Info with { Error = missing, WaitsUntil = null }, JobEventKind.StateChanged).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+        }
+    }
+
+    // Each location asked once for all of the jobs, as thousands can use the same
+    private async Task<JobError?> MissingAsync(JobInfo job, Dictionary<string, JobError?> asked, bool fresh)
+    {
+        foreach (var reference in new[] { job.Destination, job.Reference })
+        {
+            if (!locations.CanResolve(reference))
+            {
+                continue;
+            }
+            if (!asked.TryGetValue(reference.Host, out var missing))
+            {
+                asked[reference.Host] = missing = await locations.MissingAsync(reference, fresh, jobs.Shutdown).ConfigureAwait(false);
+            }
+            if (missing != null)
+            {
+                return missing;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Takes in that a job failed: one whose location's storage is missing waits in the queue until
+    /// it's back; one asked to come back later waits there, unless it has only been waiting for too long; any other failed.
+    /// </summary>
+    public async Task FailAsync(ManagedJob job, JobError error)
+    {
+        if (await MissingAsync(job.Info, new Dictionary<string, JobError?>(StringComparer.Ordinal), fresh: true).ConfigureAwait(false) is { } missing)
+        {
+            job.WaitingSince = null;
+            await jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = missing, WaitsUntil = null }, JobEventKind.StateChanged).ConfigureAwait(false);
+            return;
+        }
         if (error.RetryDelay is { } delay && delay >= JobManager.ShortestWait && delay <= JobManager.LongestWait)
         {
             var now = jobs.Now;
@@ -87,10 +157,11 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Time
             }
             if (now + delay - job.WaitingSince <= JobManager.LongestWait)
             {
-                return jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = error, WaitsUntil = now + delay }, JobEventKind.StateChanged);
+                await jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = error, WaitsUntil = now + delay }, JobEventKind.StateChanged).ConfigureAwait(false);
+                return;
             }
         }
-        return jobs.ChangeAsync(job, job.Info with { State = JobState.Failed, Error = error }, JobEventKind.Failed);
+        await jobs.ChangeAsync(job, job.Info with { State = JobState.Failed, Error = error }, JobEventKind.Failed).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

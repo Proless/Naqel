@@ -1,5 +1,6 @@
 using Naqel.Contracts;
 using Naqel.Data;
+using Naqel.Files;
 using Naqel.Manager;
 using Naqel.Plugins;
 using Naqel.Storage;
@@ -116,6 +117,9 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var location = Available(name);
         // Whoever tries it wants to know how it is now, such as after mounting its share
         app.Details.Forget(location.Storage);
+        await ThrowIfMissingAsync(location, cancellationToken).ConfigureAwait(false);
+        // Jobs that wait for it go on now, not only once it's looked at again
+        await app.Manager.CheckQueueAsync(cancellationToken).ConfigureAwait(false);
         return await TryAsync(location.Storage, cancellationToken).ConfigureAwait(false);
     });
 
@@ -224,12 +228,33 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         return Registry.StorageOf(entry) ?? throw ErrorMessages.Create(NaqelErrorCode.InvalidState, "locations.unavailable", ("name", entry.Stored.Title), ("problem", entry.Problem));
     }
 
+    // The same, with what holds it there, so nothing's done on the disk below a share that isn't mounted
+    private async Task<StorageLocation> ReadyAsync(string name, CancellationToken cancellationToken)
+    {
+        var location = Available(name);
+        await ThrowIfMissingAsync(location, cancellationToken).ConfigureAwait(false);
+        return location;
+    }
+
+    private async Task ThrowIfMissingAsync(StorageLocation location, CancellationToken cancellationToken)
+    {
+        if (await app.Mounts.MissingAsync(location, fresh: true, cancellationToken).ConfigureAwait(false) is { } missing)
+        {
+            throw missing.For(TitleOf(location.Name));
+        }
+    }
+
     private static string ReasonOf(Exception error) => error is TransferFailedException failed ? failed.Error.Message : error.Message;
 
     public Task<LocationDetails> GetDetailsAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
         var location = Available(name);
+        if (await app.Mounts.MissingAsync(location, fresh: true, cancellationToken).ConfigureAwait(false) is { } missing)
+        {
+            // Its folder's, not what the disk below it has room for
+            return new LocationDetails { Path = (location.Storage as FileStorage)?.Root, Missing = missing.Backend, Silent = missing.Silent };
+        }
         try
         {
             return await app.Details.OfAsync(location.Storage, cancellationToken).ConfigureAwait(false);
@@ -240,6 +265,19 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         }
     });
 
+    public Task<LocationDetails> UseWithoutMountAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var location = Available(name);
+        await app.Mounts.ForgetAsync(name, cancellationToken).ConfigureAwait(false);
+        app.Details.Forget(location.Storage);
+        // What's there now is what it's on from here on
+        var details = await GetDetailsAsync(name, cancellationToken).ConfigureAwait(false);
+        app.Events.Publish(new LocationsChanged { Time = app.Now });
+        await app.Manager.CheckQueueAsync(cancellationToken).ConfigureAwait(false);
+        return details;
+    });
+
     public Task RemoveAsync(string name, CancellationToken cancellationToken = default) => app.ChangeAsync(async () =>
     {
         if (Registry.Find(name) == null)
@@ -247,6 +285,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             throw Errors.NotFound("locations.notFound", ("name", name));
         }
         await Registry.RemoveAsync(name, cancellationToken).ConfigureAwait(false);
+        await app.Mounts.ForgetAsync(name, cancellationToken).ConfigureAwait(false);
         app.Events.Publish(new LocationsChanged { Time = app.Now });
     }, cancellationToken);
 
@@ -254,7 +293,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         ArgumentNullException.ThrowIfNull(name);
         path = PathOf(path ?? "");
-        var location = Available(name);
+        var location = await ReadyAsync(name, cancellationToken).ConfigureAwait(false);
         var items = new List<LocationItem>();
         // A location's own folder is made with the first thing saved there, and is empty until then
         if (path.Length == 0 && await location.Storage.GetAsync("", cancellationToken).ConfigureAwait(false) == null)
@@ -275,7 +314,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         ArgumentNullException.ThrowIfNull(name);
         path = PathOf(path, needed: true);
-        if (Available(name).Storage is not IStorageFolders storage)
+        if ((await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage is not IStorageFolders storage)
         {
             throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantCreateFolders", ("name", TitleOf(name)));
         }
@@ -286,7 +325,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(request);
-        var (storage, moves) = Moving(name);
+        var (storage, moves) = await MovingAsync(name, cancellationToken).ConfigureAwait(false);
         var from = PathOf(request.Path, needed: true);
         var to = PathOf(request.To, needed: true);
         if (to.StartsWith(from + "/", StringComparison.Ordinal))
@@ -300,7 +339,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task<TrashedItem> TrashAsync(string name, string path, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
-        var (storage, moves) = Moving(name);
+        var (storage, moves) = await MovingAsync(name, cancellationToken).ConfigureAwait(false);
         if (storage is not IStorageDelete)
         {
             throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantDelete", ("name", TitleOf(name)));
@@ -320,7 +359,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task<LocationItem> RestoreAsync(string name, string trashedId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
-        var (storage, moves) = Moving(name);
+        var (storage, moves) = await MovingAsync(name, cancellationToken).ConfigureAwait(false);
         var (item, trashed) = await TrashedAsync(storage, trashedId, cancellationToken).ConfigureAwait(false);
         var restored = await MoveAsync(name, moves, item, trashed.Path, deleting: false, cancellationToken).ConfigureAwait(false);
         // The folders it was in, there, are empty now
@@ -331,7 +370,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task DeleteTrashedAsync(string name, string trashedId, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
-        var storage = Available(name).Storage;
+        var storage = (await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage;
         var (_, trashed) = await TrashedAsync(storage, trashedId, cancellationToken).ConfigureAwait(false);
         await DeleteAsync(storage, $"{StorageLocations.TrashFolder}/{trashed.Id}", cancellationToken).ConfigureAwait(false);
         app.Details.Forget(storage);
@@ -341,7 +380,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     public Task EmptyTrashAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
-        var storage = Available(name).Storage;
+        var storage = (await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage;
         await DeleteAsync(storage, StorageLocations.TrashFolder, cancellationToken).ConfigureAwait(false);
         app.Details.Forget(storage);
         return true;
@@ -356,9 +395,9 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
             : throw Errors.Invalid("locations.notAPath", ("path", path));
     }
 
-    private (IStorage Storage, IStorageMove Moves) Moving(string name)
+    private async Task<(IStorage Storage, IStorageMove Moves)> MovingAsync(string name, CancellationToken cancellationToken)
     {
-        var storage = Available(name).Storage;
+        var storage = (await ReadyAsync(name, cancellationToken).ConfigureAwait(false)).Storage;
         return storage is IStorageMove moves ? (storage, moves) : throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantMove", ("name", TitleOf(name)));
     }
 

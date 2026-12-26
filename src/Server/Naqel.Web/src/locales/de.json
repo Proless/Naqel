@@ -178,6 +178,7 @@
     "linkCopied": "Link kopiert",
     "row": {
       "retries": "Erneuter Versuch {when}",
+      "waitsFor": "Wartet auf {name}",
       "sizeOf": "{transferred} von {total}",
       "pausedAt": "Pausiert bei {size}",
       "pausedAtShare": "Pausiert bei {share, number, ::percent}",
@@ -216,6 +217,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (vorübergehend)",
       "nextTry": "Nächster Versuch: {time}",
+      "nextOnceBack": "Setzt fort",
       "followUpProblem": "Konnte nicht mit einem anderen Resolver fortgesetzt werden",
       "type": "Typ",
       "from": "Von",
@@ -368,6 +370,16 @@
     "new": "Neuer Speicherort",
     "default": "Standard",
     "unavailable": "Nicht verfügbar",
+    "missing": {
+      "badge": "Nicht eingehängt",
+      "silent": "Antwortet nicht",
+      "why": "{backend} ist nicht eingehängt. Übertragungen warten, bis es wieder da ist.",
+      "whySilent": "{backend} antwortet nicht. Übertragungen warten, bis es antwortet.",
+      "use": "Ohne verwenden…",
+      "useTitle": "{name} ohne {backend} verwenden?",
+      "useDescription": "Naqel speichert dann auf dem Datenträger, auf dem der Ordner jetzt liegt.",
+      "useAction": "So verwenden"
+    },
     "setting": "{kind} · {setting}",
     "space": {
       "free": "{free} frei",
@@ -391,12 +403,16 @@
     "removeDescription": "Übertragungen, die ihn verwenden, schlagen fehl. Seine Dateien bleiben erhalten.",
     "name": {
       "empty": "Geben Sie einen Namen ein.",
-      "taken": "Dieser Name wird bereits verwendet."
+      "taken": "Dieser Name wird bereits verwendet.",
+      "shortTaken": "Dieser Kurzname wird bereits verwendet.",
+      "shortInvalid": "Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche."
     },
     "adding": {
       "title": "Neuer Speicherort",
       "name": "Name",
       "namePlaceholder": "Filme auf dem NAS",
+      "shortName": "Kurzname",
+      "shortNameHelp": "In Links verwendet: {link}",
       "kind": "Art",
       "chooseFolder": "Ordner wählen…",
       "add": "Speicherort hinzufügen",
@@ -406,6 +422,7 @@
     "editing": {
       "title": "{name} bearbeiten",
       "kind": "Art: {kind}",
+      "shortName": "Kurzname: {name}",
       "save": "Speichern",
       "saved": "{name} gespeichert"
     },
@@ -834,6 +851,8 @@
       "noTitle": "Ein Speicherort braucht einen Namen",
       "exists": "Ein Speicherort namens {name} existiert bereits",
       "unavailable": "Speicherort {name} ist nicht verfügbar: {problem}",
+      "missing": "{backend} ist nicht eingehängt, daher kann der Speicherort {name} nicht verwendet werden",
+      "silent": "{backend} antwortet nicht, daher kann der Speicherort {name} nicht verwendet werden",
       "readFailed": "Der Ort konnte nicht gelesen werden: {reason}",
       "writeFailed": "Der Ort kann gelesen, aber nicht beschrieben werden: {reason}",
       "testTimedOut": "Der Ort hat nicht innerhalb von {seconds} Sekunden geantwortet",
@@ -954,6 +973,12 @@
       "tooManyFiles": {
         "title": "Zu viele Dateien zum Auswählen",
         "text": "Nach dem Hinzufügen werden alle heruntergeladen."
+      }
+    },
+    "naqel": {
+      "locations": {
+        "missing": "{backend} ist nicht eingehängt, daher kann der Speicherort {name} nicht verwendet werden",
+        "silent": "{backend} antwortet nicht, daher kann der Speicherort {name} nicht verwendet werden"
       }
     }
   },

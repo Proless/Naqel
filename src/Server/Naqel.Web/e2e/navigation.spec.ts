@@ -71,7 +71,7 @@ test.describe('on a server whose locations change', () => {
     await sendTo(page, 'New location…')
 
     const making = page.getByRole('dialog', { name: 'New location' })
-    await making.getByLabel('Name').fill('e2e-made')
+    await making.getByLabel('Name', { exact: true }).fill('e2e-made')
     await making.getByLabel('Folder').fill(servers.output)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/new-location-in-new.png` })
@@ -94,7 +94,7 @@ test.describe('on a server whose locations change', () => {
     await section.getByRole('combobox', { name: 'Default location' }).click()
     await page.getByRole('option', { name: 'New location…' }).click()
     const again = page.getByRole('dialog', { name: 'New location' })
-    await again.getByLabel('Name').fill('e2e-default')
+    await again.getByLabel('Name', { exact: true }).fill('e2e-default')
     await again.getByLabel('Folder').fill(servers.output)
     await again.getByRole('button', { name: 'Add location' }).click()
     await expect(again).toHaveCount(0)

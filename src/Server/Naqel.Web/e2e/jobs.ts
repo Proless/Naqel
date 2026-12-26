@@ -49,6 +49,17 @@ export const galleryJobs = (now = Date.now()) => [
     waitsUntil: new Date(now + 25 * 60_000).toISOString(),
     ...failure('QuotaExceeded', "This host's limit is reached."),
   }),
+  job('g12', 'Queued', 'https://media.example.org/season-1.zip', 'season-1.zip', 0, null, 0, {
+    destination: 'location://nas/',
+    error: {
+      kind: 'Network',
+      message: "10.0.0.2:/films isn't mounted, so location Films can't be used",
+      isTransient: true,
+      retryDelay: null,
+      key: 'naqel.locations.missing',
+      arguments: { backend: '10.0.0.2:/films', name: 'Films' },
+    },
+  }),
   job('g5', 'AwaitingResponse', 'https://files.example.net/protected/report.pdf', 'report.pdf', 0, 12e6),
   job('g6', 'Paused', 'https://media.example.org/conference-talk-recording.mp4', 'conference-talk-recording.mp4', 412e6, 980e6),
   job('g7', 'Completed', 'location://inbox/hello.bin', 'hello.bin', 2e6, 2e6, 0, { completed: new Date(now - 180_000).toISOString() }),

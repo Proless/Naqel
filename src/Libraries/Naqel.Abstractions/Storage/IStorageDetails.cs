@@ -39,6 +39,13 @@ public sealed record StorageDetails
     /// </summary>
     public string? BackendType { get; init; }
 
+    /// <summary>
+    /// The folder the backend is mounted on, such as <c>/downloads</c>, or the volume's root on Windows, for a storage the
+    /// system mounts; <c>null</c> for any other, or where it can't say. Once the backend is gone, such as a share that
+    /// isn't mounted, a folder above it is what's mounted there.
+    /// </summary>
+    public string? Mount { get; init; }
+
     /// <summary>How many bytes can still be written, or <c>null</c> when it can't say, or has no limit.</summary>
     public long? Available { get; init; }
 

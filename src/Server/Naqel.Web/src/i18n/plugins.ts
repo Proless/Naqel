@@ -77,5 +77,7 @@ export function translateSetting<
 
 /** Translates a message a plugin may name by key, such as a prompt or a job's error; without a key, `fallback`. */
 export function translatePluginMessage(pluginId: string | null | undefined, key: string | null | undefined, fallback: string, values?: Record<string, unknown>): string {
+  // Naqel's own words, such as why a transfer waits for its location, whatever engine runs it
+  if (key?.startsWith('naqel.')) return translatePlugin(null, key, fallback, values)
   return key ? translatePlugin(pluginId, key, fallback, values) : fallback
 }

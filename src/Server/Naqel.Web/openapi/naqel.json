@@ -812,6 +812,37 @@
         }
       }
     },
+    "/api/v1/locations/{name}/use-without-mount": {
+      "post": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on.",
+        "operationId": "UseLocationWithoutMount",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/locations/{name}/items": {
       "get": {
         "tags": [
@@ -2951,7 +2982,7 @@
                 "type": "null"
               },
               {
-                "description": "Why the job failed, when its state is JobState.Failed, or why it waits, when it has a time to wait\nfor (DateTimeOffset? JobInfo.WaitsUntil).",
+                "description": "Why the job failed, when its state is JobState.Failed, or why it waits in the\nqueue: until a time (DateTimeOffset? JobInfo.WaitsUntil), or, without one, until what holds its location is there, such as a\nnetwork share that isn't mounted.",
                 "$ref": "#/components/schemas/JobError"
               }
             ]
@@ -2961,7 +2992,7 @@
               "null",
               "string"
             ],
-            "description": "When a JobState.Queued job is tried again, as the other side asked it to come back later\n(TimeSpan? JobError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`\nfor a job that waits only for its turn. A job isn't kept waiting through a restart, but tried again.",
+            "description": "When a JobState.Queued job is tried again, as the other side asked it to come back later\n(TimeSpan? JobError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`\nfor a job that waits only for its turn, or for its location (JobError? JobInfo.Error). A job isn't kept waiting through a restart, but tried again.",
             "format": "date-time"
           }
         },
@@ -3175,6 +3206,17 @@
             ],
             "description": "All the bytes there's room for, written or not, or `null` where its storage can't say.",
             "format": "int64"
+          },
+          "missing": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The share or disk its folder was on, such as `10.0.0.2:/films`, where that isn't there now, or `null`.\nJobs that use the location wait until it's back, or the user goes on without it\n(Task&lt;LocationDetails&gt; ILocationOperations.UseWithoutMountAsync(string name, CancellationToken cancellationToken = default(CancellationToken)))."
+          },
+          "silent": {
+            "type": "boolean",
+            "description": "Whether what's string? LocationDetails.Missing is mounted, but doesn't answer, such as a share whose server is off."
           }
         },
         "description": "Where a location really is and how much room it has, in the same terms for every kind of storage; nothing where its\nstorage can't say."

@@ -178,6 +178,7 @@
     "linkCopied": "نُسخ الرابط",
     "row": {
       "retries": "تُعاد المحاولة {when}",
+      "waitsFor": "في انتظار {name}",
       "sizeOf": "{transferred} من {total}",
       "pausedAt": "متوقف مؤقتًا عند {size}",
       "pausedAtShare": "متوقف مؤقتًا عند {share, number, ::percent}",
@@ -216,6 +217,7 @@
       "errorKind": "{kind}",
       "errorKindTransient": "{kind} (مؤقت)",
       "nextTry": "المحاولة التالية: {time}",
+      "nextOnceBack": "يتابع",
       "followUpProblem": "تعذّرت المتابعة عبر مُحلِّل آخر",
       "type": "النوع",
       "from": "من",
@@ -368,6 +370,16 @@
     "new": "موقع جديد",
     "default": "الافتراضي",
     "unavailable": "غير متاح",
+    "missing": {
+      "badge": "غير موصول",
+      "silent": "لا يستجيب",
+      "why": "{backend} غير موصول. تنتظر عمليات النقل حتى يعود.",
+      "whySilent": "{backend} لا يستجيب. تنتظر عمليات النقل حتى يستجيب.",
+      "use": "الاستخدام بدونه…",
+      "useTitle": "استخدام {name} بدون {backend}؟",
+      "useDescription": "سيحفظ ناقل عندئذ على القرص الذي يوجد عليه المجلد الآن.",
+      "useAction": "الاستخدام كما هو"
+    },
     "setting": "{kind} · {setting}",
     "space": {
       "free": "{free} متاحة",
@@ -391,12 +403,16 @@
     "removeDescription": "ستفشل عمليات النقل التي تستخدمه. تبقى ملفاته.",
     "name": {
       "empty": "أدخل اسمًا.",
-      "taken": "هذا الاسم مستخدم بالفعل."
+      "taken": "هذا الاسم مستخدم بالفعل.",
+      "shortTaken": "هذا الاسم المختصر مستخدم بالفعل.",
+      "shortInvalid": "استخدم أحرفًا لاتينية صغيرة وأرقامًا وواصلات."
     },
     "adding": {
       "title": "موقع جديد",
       "name": "الاسم",
       "namePlaceholder": "أفلام على NAS",
+      "shortName": "الاسم المختصر",
+      "shortNameHelp": "يُستخدم في الروابط: {link}",
       "kind": "النوع",
       "chooseFolder": "اختيار مجلد…",
       "add": "إضافة الموقع",
@@ -406,6 +422,7 @@
     "editing": {
       "title": "تعديل {name}",
       "kind": "النوع: {kind}",
+      "shortName": "الاسم المختصر: {name}",
       "save": "حفظ",
       "saved": "حُفظ {name}"
     },
@@ -834,6 +851,8 @@
       "noTitle": "يحتاج الموقع إلى اسم",
       "exists": "يوجد موقع باسم {name} بالفعل",
       "unavailable": "الموقع {name} غير متاح: {problem}",
+      "missing": "{backend} غير موصول، لذا لا يمكن استخدام الموقع {name}",
+      "silent": "{backend} لا يستجيب، لذا لا يمكن استخدام الموقع {name}",
       "readFailed": "تعذّرت قراءة الموقع: {reason}",
       "writeFailed": "يمكن القراءة من الموقع، لكن لا يمكن الكتابة فيه: {reason}",
       "testTimedOut": "لم يُجب الموقع خلال {seconds} ثانية",
@@ -954,6 +973,12 @@
       "tooManyFiles": {
         "title": "الملفات أكثر من أن تُختار منها",
         "text": "عند إضافته، تُنزَّل كلها."
+      }
+    },
+    "naqel": {
+      "locations": {
+        "missing": "{backend} غير موصول، لذا لا يمكن استخدام الموقع {name}",
+        "silent": "{backend} لا يستجيب، لذا لا يمكن استخدام الموقع {name}"
       }
     }
   },

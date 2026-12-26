@@ -382,6 +382,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations/{name}/use-without-mount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Goes on with a location's folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on. */
+        post: operations["UseLocationWithoutMount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/locations/{name}/items": {
         parameters: {
             query?: never;
@@ -1434,7 +1451,7 @@ export interface components {
              * Format: date-time
              * @description When a JobState.Queued job is tried again, as the other side asked it to come back later
              *     (TimeSpan? JobError.RetryDelay); it holds no place meanwhile, and resuming it tries it at once. `null`
-             *     for a job that waits only for its turn. A job isn't kept waiting through a restart, but tried again.
+             *     for a job that waits only for its turn, or for its location (JobError? JobInfo.Error). A job isn't kept waiting through a restart, but tried again.
              */
             waitsUntil?: null | string;
         };
@@ -1545,6 +1562,14 @@ export interface components {
              * @description All the bytes there's room for, written or not, or `null` where its storage can't say.
              */
             total?: null | number;
+            /**
+             * @description The share or disk its folder was on, such as `10.0.0.2:/films`, where that isn't there now, or `null`.
+             *     Jobs that use the location wait until it's back, or the user goes on without it
+             *     (Task&lt;LocationDetails&gt; ILocationOperations.UseWithoutMountAsync(string name, CancellationToken cancellationToken = default(CancellationToken))).
+             */
+            missing?: null | string;
+            /** @description Whether what's string? LocationDetails.Missing is mounted, but doesn't answer, such as a share whose server is off. */
+            silent?: boolean;
         };
         /** @description A storage location. */
         LocationInfo: {
@@ -3084,6 +3109,28 @@ export interface operations {
         };
     };
     GetLocationDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetails"];
+                };
+            };
+        };
+    };
+    UseLocationWithoutMount: {
         parameters: {
             query?: never;
             header?: never;

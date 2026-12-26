@@ -85,6 +85,9 @@ internal sealed class LocationOperations(ServerApi api) : ILocationOperations
     public Task<LocationDetails> GetDetailsAsync(string name, CancellationToken cancellationToken = default) =>
         api.GetAsync<LocationDetails>($"locations/{Segment(name)}/details", cancellationToken);
 
+    public Task<LocationDetails> UseWithoutMountAsync(string name, CancellationToken cancellationToken = default) =>
+        api.SendAsync<LocationDetails>(HttpMethod.Post, $"locations/{Segment(name)}/use-without-mount", null, cancellationToken);
+
     public Task RemoveAsync(string name, CancellationToken cancellationToken = default) =>
         api.SendAsync(HttpMethod.Delete, $"locations/{Segment(name)}", cancellationToken);
 

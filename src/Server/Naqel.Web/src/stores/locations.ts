@@ -43,7 +43,8 @@ export const useLocations = defineStore('locations', () => {
     if (!location?.available) return
     const settings = JSON.stringify(location.settings)
     const last = asked.get(name)
-    const left = last?.settings === settings ? last.at + DETAILS_FOR - Date.now() : 0
+    // One whose share is missing may be back any time
+    const left = last?.settings === settings && !details.value[name]?.missing ? last.at + DETAILS_FOR - Date.now() : 0
     if (left > 0) {
       if (whenOver && !later.has(name)) later.set(name, setTimeout(() => askDetails(name), left))
       return
@@ -83,15 +84,17 @@ export const useLocations = defineStore('locations', () => {
     take(event: NaqelEvent | null): void {
       if (!loaded.value) return
       if (event === null || event.type === 'locations') {
+        // Whatever changed, such as a share that went missing, may be what they say
+        asked.clear()
         void load().catch(() => undefined)
       } else if (event.type === 'job' && event.kind === 'Completed') {
         const place = placeOf(event.job.destination)
         if (place) askDetails(place.name, true)
       }
     },
-    /** Adds a location, called this, and lists them again, so a choice of locations has it at once. */
-    async add(title: string, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
-      const added = dataOf(await api.POST('/api/v1/locations', { body: { name: null, title, kind, settings } }))
+    /** Adds a location, called this, with a short name for its links or null for one made from its name, and lists them again, so a choice of locations has it at once. */
+    async add(title: string, name: string | null, kind: string, settings: Record<string, string>): Promise<LocationInfo> {
+      const added = dataOf(await api.POST('/api/v1/locations', { body: { name, title, kind, settings } }))
       await load().catch(() => undefined)
       return added
     },
@@ -108,6 +111,11 @@ export const useLocations = defineStore('locations', () => {
     /** Tries settings before they're kept; with the name of the location being changed, a secret not sent is its. */
     async testSettings(kind: string, settings: Record<string, string>, name: string | null): Promise<LocationTest> {
       return dataOf(await api.POST('/api/v1/locations/test', { body: { kind, settings, name } }))
+    },
+    /** Goes on with its folder as it is, without the share or disk it was on. */
+    async useWithoutMount(name: string): Promise<void> {
+      const answer = dataOf(await api.POST('/api/v1/locations/{name}/use-without-mount', { params: { path: { name } } }))
+      details.value = { ...details.value, [name]: answer }
     },
     async remove(name: string): Promise<void> {
       await api.DELETE('/api/v1/locations/{name}', { params: { path: { name } } })

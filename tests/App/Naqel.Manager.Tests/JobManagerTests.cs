@@ -1,3 +1,4 @@
+using Naqel.Files;
 using Naqel.Manager.Tests.Fakes;
 using Naqel.Plugins;
 using Naqel.Storage;
@@ -753,6 +754,113 @@ public sealed class JobManagerTests : IAsyncDisposable
         }
 
         Assert.Equal([0, 1, 3, 5], RunningOf(manager));
+    }
+
+    #endregion
+
+    #region Waiting for a location's storage
+
+    private static readonly Uri OnShare = new("location://nas/");
+
+    // Whether the share the location "nas" is on is there, as the app would say
+    private sealed class Share
+    {
+        public volatile bool Missing = true;
+
+        public JobManagerOptions Options(ITransferEngine engine, TimeProvider time)
+        {
+            var options = JobManagerTests.Options(engine);
+            options.TimeProvider = time;
+            options.Locations.Add("nas", new FileStorage(Path.GetTempPath()));
+            // A new error each time, as from the app
+            options.Locations.Missing = (_, _, _) => Task.FromResult(Missing
+                ? new JobError(TransferErrorKind.Network, "The share isn't mounted", IsTransient: true) { Arguments = new Dictionary<string, string> { ["name"] = "NAS" } }
+                : null);
+            return options;
+        }
+    }
+
+    private static bool Waits(JobManager manager, string jobId) =>
+        manager.Find(jobId) is { State: JobState.Queued, WaitsUntil: null, Error.Message: "The share isn't mounted" };
+
+    [Fact]
+    public async Task A_job_whose_share_is_missing_waits_without_a_place_and_goes_on_by_itself_once_its_back()
+    {
+        var engine = new FakeEngine();
+        var time = new ManualTime();
+        var share = new Share();
+        var observer = new RecordingObserver();
+        var options = share.Options(engine, time);
+        options.MaxActiveJobs = 1;
+        options.Observers.Add(observer);
+        var manager = await StartAsync(options);
+
+        var held = await manager.AddAsync(Link(1), OnShare, cancellationToken: Token);
+        var other = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+
+        await StateAsync(manager, other.Id, JobState.Preparing);
+        Assert.True(Waits(manager, held.Id));
+        engine.Job(other.Id).Complete();
+        await StateAsync(manager, other.Id, JobState.Completed);
+
+        // Looked at again and again, without a word as long as nothing changed
+        var told = observer.Kinds(held.Id).Count;
+        time.Advance(TimeSpan.FromMinutes(1));
+        await manager.CheckQueueAsync(Token);
+        Assert.True(Waits(manager, held.Id));
+        Assert.Equal(told, observer.Kinds(held.Id).Count);
+        Assert.DoesNotContain(engine.Jobs, job => job.Request.JobId == held.Id);
+
+        share.Missing = false;
+        time.Advance(TimeSpan.FromSeconds(31));
+
+        await StateAsync(manager, held.Id, JobState.Preparing);
+        Assert.Null(manager.Find(held.Id)!.Error);
+    }
+
+    [Fact]
+    public async Task A_job_that_fails_as_its_share_went_away_waits_for_it_and_any_other_fails()
+    {
+        var engine = new FakeEngine();
+        var time = new ManualTime();
+        var share = new Share { Missing = false };
+        var manager = await StartAsync(share.Options(engine, time));
+        var job = await manager.AddAsync(Link(1), OnShare, cancellationToken: Token);
+        var other = await manager.AddAsync(Link(2), Destination, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+
+        share.Missing = true;
+        engine.Job(job.Id).Fail();
+        engine.Job(other.Id).Fail();
+
+        await StateAsync(manager, other.Id, JobState.Failed);
+        await EventuallyAsync(() => Waits(manager, job.Id), "the job waits for its share");
+        share.Missing = false;
+        time.Advance(TimeSpan.FromSeconds(31));
+        await StateAsync(manager, job.Id, JobState.Transferring);
+    }
+
+    [Fact]
+    public async Task A_job_that_waits_for_its_share_can_be_paused_and_keeps_its_files_there()
+    {
+        var engine = new FakeEngine();
+        var share = new Share { Missing = false };
+        var manager = await StartAsync(share.Options(engine, new ManualTime()));
+        var job = await manager.AddAsync(Link(1), OnShare, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+        share.Missing = true;
+        engine.Job(job.Id).Fail();
+        await EventuallyAsync(() => Waits(manager, job.Id), "the job waits for its share");
+
+        await manager.PauseAsync(job.Id, Token);
+
+        Assert.Equal((JobState.Paused, null), (manager.Find(job.Id)!.State, manager.Find(job.Id)!.Error));
+        var error = await Assert.ThrowsAsync<TransferException>(() => manager.RemoveAsync(job.Id, deleteData: true, Token));
+        Assert.Equal("The share isn't mounted", error.Message);
+        Assert.NotNull(manager.Find(job.Id));
+        // From the list alone, it can go
+        await manager.RemoveAsync(job.Id, deleteData: false, Token);
+        Assert.Null(manager.Find(job.Id));
     }
 
     #endregion

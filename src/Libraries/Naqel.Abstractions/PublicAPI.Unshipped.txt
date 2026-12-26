@@ -691,3 +691,6 @@ Naqel.Storage.StorageDetails.Available.get -> long?
 Naqel.Storage.StorageDetails.Available.init -> void
 Naqel.Storage.StorageDetails.Total.init -> void
 Naqel.Storage.StorageDetails.Total.get -> long?
+Naqel.Storage.StorageDetails.Mount.get -> string?
+Naqel.Storage.StorageDetails.Mount.init -> void
+Naqel.Plugins.IEngineHost.CheckStorageAsync(System.Uri! reference, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

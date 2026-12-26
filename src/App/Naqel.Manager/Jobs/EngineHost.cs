@@ -56,6 +56,15 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
         return locations.TryLocate(reference, out storage, out path);
     }
 
+    public async Task CheckStorageAsync(Uri reference, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (await locations.MissingAsync(reference, fresh: true, cancellationToken).ConfigureAwait(false) is { } missing)
+        {
+            throw StorageLocations.Gone(missing, TransferSide.Target);
+        }
+    }
+
     public Task<string?> GetAsync(string jobId, string key, CancellationToken cancellationToken) =>
         store.GetEngineStateAsync(jobId, key, cancellationToken);
 

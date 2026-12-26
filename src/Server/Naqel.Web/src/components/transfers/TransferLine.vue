@@ -12,7 +12,7 @@ import TransferRoute from './TransferRoute.vue'
 // A transfer on one line: one that waits for its turn or is over, with where it stands and how big it is, or one of many in
 // progress, with its progress, how fast and how long is left
 const props = defineProps<{ job: JobInfo }>()
-const { name, group, typeText, typeIcon, from, to, speed, left, status, waiting, failure, done, bar, main, menu, open } = useTransfer(() => props.job)
+const { name, group, typeText, typeIcon, from, to, speed, left, status, held, failure, done, bar, main, menu, open } = useTransfer(() => props.job)
 const running = computed(() => group.value === 'in-progress')
 const speedParts = computed(() => amountParts(speed.value))
 const whole = computed(() => {
@@ -20,7 +20,7 @@ const whole = computed(() => {
   return total === null && transferred === 0 ? '' : bytes(total ?? transferred)
 })
 // What there's no room for on the line: why it waits, or when exactly it completed
-const more = computed(() => (waiting.value ? failure.value : done.value && props.job.completed ? absoluteTime(new Date(props.job.completed)) : undefined))
+const more = computed(() => (held.value ? failure.value : done.value && props.job.completed ? absoluteTime(new Date(props.job.completed)) : undefined))
 </script>
 
 <template>
@@ -39,7 +39,7 @@ const more = computed(() => (waiting.value ? failure.value : done.value && props
       </template>
       <template v-else>
         <div class="line__state">
-          <ProgressLine v-if="bar && !waiting" v-bind="bar" size="sm" :label="name" class="line__part" />
+          <ProgressLine v-if="bar && !held" v-bind="bar" size="sm" :label="name" class="line__part" />
           <component :is="done && job.completed ? 'time' : 'span'" class="line__where" :datetime="done ? (job.completed ?? undefined) : undefined" :title="more">{{ status }}</component>
         </div>
         <span class="line__size">{{ whole }}</span>

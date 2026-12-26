@@ -13,7 +13,7 @@ import ShareBar from '../components/common/ShareBar.vue'
 import { copyText } from '../lib/clipboard'
 import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
-import { backendText, describeSettings, iconOf, spaceTaken, spaceText, type LocationInfo } from '../lib/locations'
+import { backendText, describeSettings, iconOf, missingText, spaceTaken, spaceText, type LocationInfo } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
@@ -50,6 +50,9 @@ const editing = ref<LocationInfo | null>(null)
 const editOpen = ref(false)
 const removing = ref<LocationInfo | null>(null)
 const removeOpen = ref(false)
+const without = ref<LocationInfo | null>(null)
+const withoutOpen = ref(false)
+const missingOf = (location: LocationInfo) => (location.available ? missingText(locations.details[location.name]) : null)
 
 // Where downloads go when they're added without saying, as Settings has it, maybe in a folder of it
 const isDefault = (location: LocationInfo) => placeOf(server.defaultDestination)?.name === location.name
@@ -78,6 +81,18 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         ]
       : []),
     ...(location.available ? [{ label: t('locations.test'), icon: 'i-lucide-plug-zap', disabled: tests.running.value, onSelect: () => void tests.test(location.name) }] : []),
+    ...(missingOf(location)
+      ? [
+          {
+            label: t('locations.missing.use'),
+            icon: 'i-lucide-unplug',
+            onSelect: () => {
+              without.value = location
+              withoutOpen.value = true
+            },
+          },
+        ]
+      : []),
     ...(isDefault(location) || !location.available
       ? []
       : [{ label: t('locations.makeDefault'), icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),
@@ -122,6 +137,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
         <template #badges>
           <UBadge v-if="isDefault(location)" color="primary" variant="soft" class="rounded-full">{{ t('locations.default') }}</UBadge>
           <UBadge v-if="!location.available" color="warning" variant="soft" icon="i-lucide-triangle-alert" class="rounded-full">{{ t('locations.unavailable') }}</UBadge>
+          <UBadge v-else-if="missingOf(location)" color="warning" variant="soft" icon="i-lucide-unplug" class="rounded-full" data-testid="location-missing">{{ missingOf(location)!.badge }}</UBadge>
         </template>
         <!-- The same for every kind, once its storage has said it; until then, or where it doesn't, its settings -->
         <template v-if="locations.details[location.name]?.path">
@@ -137,6 +153,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           </span>
         </template>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
+        <span v-else-if="missingOf(location)" class="problem">{{ missingOf(location)!.why }}</span>
         <template v-if="location.available && spaceText(locations.details[location.name])" #aside>
           <div class="room">
             <span data-testid="location-space">{{ spaceText(locations.details[location.name]) }}</span>
@@ -163,6 +180,13 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
 
     <LocationDialog v-model:open="adding" />
     <LocationDialog v-model:open="editOpen" :location="editing" />
+    <ConfirmDialog
+      v-model:open="withoutOpen"
+      :title="t('locations.missing.useTitle', { name: without?.title, backend: without ? locations.details[without.name]?.missing : '' })"
+      :description="t('locations.missing.useDescription')"
+      :action="t('locations.missing.useAction')"
+      :run="() => locations.useWithoutMount(without!.name)"
+    />
     <ConfirmDialog
       v-model:open="removeOpen"
       :title="t('locations.removeTitle', { name: removing?.title })"

@@ -1578,6 +1578,42 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Empty(await naqel.Plugins.GetTranslationsAsync("ar", Token));
     }
 
+    [Fact]
+    public async Task A_location_whose_share_isnt_mounted_keeps_transfers_waiting_and_saves_nothing_below_until_its_used_without()
+    {
+        WriteFile("in/a.txt", "content");
+        var naqel = await StartAsync();
+        await FolderAsync(naqel, "in", Path.Combine(_temp, "in"));
+        await naqel.Locations.AddAsync(new AddLocationRequest("nas", NaqelApp.FolderKind) { Title = "Films", Settings = new Dictionary<string, string> { ["path"] = Downloads } }, Token);
+        Assert.Null((await naqel.Locations.GetDetailsAsync("nas", Token)).Missing);
+        await StopAsync(naqel);
+        // It was on a share when Naqel last saw it, which this folder isn't on
+        var was = JsonSerializer.Serialize(new LocationMounts.HeldBy(new FileStorage(Downloads).Root, "/mnt/nas", "nas:/films", "nfs4", Apart: true));
+        Assert.Single(await DatabaseColumnAsync($"UPDATE Settings SET Value = '{was}' WHERE Scope = 'naqel.mounts' AND Key = 'nas' RETURNING Key"));
+
+        naqel = await StartAsync();
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://in/a.txt")) { Destination = new Uri("location://nas/") }, Token);
+        await Eventually.Async(() => naqel.Jobs.GetAsync(job.Id, Token).Result.Error != null, "the job says what it waits for");
+
+        var waiting = await naqel.Jobs.GetAsync(job.Id, Token);
+        Assert.Equal((JobState.Queued, null, "naqel.locations.missing"), (waiting.State, waiting.WaitsUntil, waiting.Error!.Key));
+        Assert.Equal("nas:/films isn't mounted, so location Films can't be used", waiting.Error.Message);
+        Assert.Equal(new Dictionary<string, string> { ["backend"] = "nas:/films", ["name"] = "Films" }, waiting.Error.Arguments);
+        var details = await naqel.Locations.GetDetailsAsync("nas", Token);
+        Assert.Equal(("nas:/films", false, null), (details.Missing, details.Silent, details.Available));
+        Assert.Equal("locations.missing", await KeyOfAsync(() => naqel.Locations.BrowseAsync("nas", cancellationToken: Token)));
+        Assert.Equal("locations.missing", await KeyOfAsync(() => naqel.Locations.TestAsync("nas", Token)));
+        Assert.False(Directory.Exists(Downloads));
+
+        // The user goes on with the folder as it is
+        details = await naqel.Locations.UseWithoutMountAsync("nas", Token);
+
+        Assert.Null(details.Missing);
+        Assert.NotNull(details.Available);
+        await CompletedAsync(naqel, job.Id);
+        Assert.Equal("content", await File.ReadAllTextAsync(Path.Combine(Downloads, "a.txt"), Token));
+    }
+
     #endregion
 
     #region Prompts and accounts

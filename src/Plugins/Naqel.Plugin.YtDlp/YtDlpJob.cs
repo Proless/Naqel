@@ -602,6 +602,7 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
     private async Task<(string Saved, string Location)> SaveAsync(string file, string name, string ending, bool only, CancellationToken cancellationToken)
     {
         var destination = _request.Destination;
+        await Host.CheckStorageAsync(destination, cancellationToken).ConfigureAwait(false);
         var named = only && !destination.AbsoluteUri.EndsWith('/');
         if (Host.LocalPath(destination) is { } local)
         {

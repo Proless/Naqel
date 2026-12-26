@@ -17,6 +17,11 @@ describe('what can be done with transfers', () => {
     expect([waiting, { ...waiting, waitsUntil: null }, { ...waiting, state: 'Failed' as const, waitsUntil: null }].map(canContinue)).toEqual([true, false, true])
   })
 
+  it('has one that waits for its location be tried again now', () => {
+    const error = { kind: 'Network', message: 'Not mounted' } as JobInfo['error']
+    expect(canContinue({ ...job('1', 'a.zip', 0, 1), state: 'Queued', waitsUntil: null, error })).toBe(true)
+  })
+
   it('finds the links in what was pasted, one per line or space, each once', () => {
     expect(parseLinks('https://a.test/1.iso\n  https://a.test/2.iso https://a.test/1.iso\n\nmagnet:?xt=urn:btih:abc')).toEqual({
       links: ['https://a.test/1.iso', 'https://a.test/2.iso', 'magnet:?xt=urn:btih:abc'],

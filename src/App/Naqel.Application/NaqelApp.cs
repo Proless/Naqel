@@ -47,6 +47,13 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Speeds = new SpeedHistory(options.TimeProvider);
         Details = new LocationDetailsCache(options.TimeProvider);
         LocationRegistry = new LocationRegistry(database, StorageLocations, () => PluginSet.StorageKinds);
+        Mounts = new LocationMounts(database.Settings, data, LocationRegistry, options.TimeProvider, location =>
+        {
+            Details.Forget(location.Storage);
+            Events.Publish(new LocationsChanged { Time = Now });
+        });
+        StorageLocations.Missing = async (location, fresh, cancellationToken) =>
+            (await Mounts.MissingAsync(location, fresh, cancellationToken).ConfigureAwait(false))?.ErrorFor(LocationRegistry.Find(location.Name)?.Stored.Title ?? location.Name);
         Jobs = _jobs = new JobOperations(this);
         Locations = _locations = new LocationOperations(this);
         Prompts = _prompts = new PromptOperations(this);
@@ -93,6 +100,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal SpeedHistory Speeds { get; }
 
     internal LocationDetailsCache Details { get; }
+
+    internal LocationMounts Mounts { get; }
 
     internal AppSettingsStore AppSettings { get; }
 
@@ -230,6 +239,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         }
         var set = await _host.LoadAsync(await AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         await LocationRegistry.LoadAsync(cancellationToken).ConfigureAwait(false);
+        await Mounts.LoadAsync(cancellationToken).ConfigureAwait(false);
         StoredFiles.Start(StorageLocations);
 
         var engineOptions = new NaqelEngineOptions();
