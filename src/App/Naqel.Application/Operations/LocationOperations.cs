@@ -94,6 +94,8 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
     {
         ArgumentNullException.ThrowIfNull(name);
         var location = Available(name);
+        // Whoever tries it wants to know how it is now, such as after mounting its share
+        app.Details.Forget(location.Storage);
         return await TryAsync(location.Storage, cancellationToken).ConfigureAwait(false);
     });
 
@@ -204,17 +206,17 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
 
     private static string ReasonOf(Exception error) => error is TransferFailedException failed ? failed.Error.Message : error.Message;
 
-    public Task<LocationSpace> GetSpaceAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
+    public Task<LocationDetails> GetDetailsAsync(string name, CancellationToken cancellationToken = default) => Errors.Guard(async () =>
     {
         ArgumentNullException.ThrowIfNull(name);
         var location = Available(name);
         try
         {
-            return await app.Spaces.OfAsync(location.Storage, cancellationToken).ConfigureAwait(false);
+            return await app.Details.OfAsync(location.Storage, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.spaceFailed", ex, ("reason", ReasonOf(ex)));
+            throw ErrorMessages.Create(NaqelErrorCode.Failed, "locations.detailsFailed", ex, ("reason", ReasonOf(ex)));
         }
     });
 
@@ -312,7 +314,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         var storage = Available(name).Storage;
         var (_, trashed) = await TrashedAsync(storage, trashedId, cancellationToken).ConfigureAwait(false);
         await DeleteAsync(storage, $"{StorageLocations.TrashFolder}/{trashed.Id}", cancellationToken).ConfigureAwait(false);
-        app.Spaces.Forget(storage);
+        app.Details.Forget(storage);
         return true;
     });
 
@@ -321,7 +323,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         ArgumentNullException.ThrowIfNull(name);
         var storage = Available(name).Storage;
         await DeleteAsync(storage, StorageLocations.TrashFolder, cancellationToken).ConfigureAwait(false);
-        app.Spaces.Forget(storage);
+        app.Details.Forget(storage);
         return true;
     });
 

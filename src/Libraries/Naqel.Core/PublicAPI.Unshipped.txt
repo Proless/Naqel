@@ -1,5 +1,4 @@
 #nullable enable
-Naqel.Files.FileStorage.GetSpaceAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageSpace?>!
 Naqel.Storage.StorageResolveOptions
 override Naqel.Storage.StorageResolveOptions.ToString() -> string!
 static Naqel.Storage.StorageResolveOptions.operator !=(Naqel.Storage.StorageResolveOptions? left, Naqel.Storage.StorageResolveOptions? right) -> bool
@@ -15,3 +14,4 @@ Naqel.RetryPolicy.MaxRequestedDelay.init -> void
 Naqel.RetryPolicy.MaxRequestedDelay.get -> System.TimeSpan?
 Naqel.Files.FileStorage.CreateFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
 Naqel.Files.FileStorage.DeleteEmptyFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+Naqel.Files.FileStorage.GetDetailsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageDetails!>!

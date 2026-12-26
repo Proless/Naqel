@@ -43,6 +43,18 @@ The server runs as the image's own user, id 1654, not as root. A named volume fo
 sudo chown -R 1654:1654 /srv/downloads
 ```
 
+### Network shares
+
+A share the host mounts, such as over NFS or SMB, is given to the container like any folder, with `rslave`:
+
+```bash
+-v /mnt/downloads:/downloads:rslave
+```
+
+Without `rslave`, a container that starts before the share is mounted, such as after a reboot, sees the empty folder below it: downloads then go to the host's own disk until the container is restarted. With it, the share shows in the container as soon as it's mounted. Until then downloads still go to the host's disk.
+
+*Locations* says what each folder is really on, such as `10.0.0.2:/downloads (nfs4)`; a disk there, such as `/dev/sda1 (ext4)`, means the share isn't mounted in the container. *Test*, in the location's menu, looks again at once.
+
 ### HTTPS and a reverse proxy
 
 The server speaks plain HTTP; HTTPS comes from a reverse proxy in front. Tell the server to trust the proxy's forwarded headers, so it sees the clients' addresses, which signing in is limited by, and that they came over HTTPS: set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`. Set it only behind a proxy, as clients could otherwise send those headers themselves.

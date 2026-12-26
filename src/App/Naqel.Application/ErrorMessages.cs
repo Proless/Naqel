@@ -40,7 +40,7 @@ internal static partial class ErrorMessages
         ["locations.readFailed"] = "Couldn't read the location: {reason}",
         ["locations.writeFailed"] = "The location can be read, but not written: {reason}",
         ["locations.testTimedOut"] = "The location didn't answer within {seconds} seconds",
-        ["locations.spaceFailed"] = "Couldn't get the free space: {reason}",
+        ["locations.detailsFailed"] = "Couldn't get the location's details: {reason}",
         ["locations.cantMove"] = "Files in location {name} can't be moved or renamed",
         ["locations.cantDelete"] = "Files in location {name} can't be deleted",
         ["locations.cantCreateFolders"] = "Location {name} can't have empty folders",

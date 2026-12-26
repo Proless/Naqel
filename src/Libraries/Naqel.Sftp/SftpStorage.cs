@@ -27,7 +27,7 @@ namespace Naqel.Sftp;
 /// partial file takes the file's name, so a file made meanwhile fails the write or makes it take the next free name.</item>
 /// </list>
 /// </remarks>
-public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageSpace, IDisposable
+public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageDetails, IDisposable
 {
     private readonly Func<SftpOptions, Action<string>, CancellationToken, Task<ISftpConnection>> _connect;
     private readonly SemaphoreSlim _connecting = new(1, 1);
@@ -106,10 +106,10 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
 
     /// <inheritdoc />
     /// <remarks>
-    /// The room on the server's disk the folder is on, or would be on once it's made; <c>null</c> where the server can't
+    /// The folder on the server, and the room on the disk it's on, or would be on once it's made, where the server can
     /// say, as OpenSSH's <c>statvfs</c> does.
     /// </remarks>
-    public async Task<StorageSpace?> GetSpaceAsync(CancellationToken cancellationToken)
+    public async Task<StorageDetails> GetDetailsAsync(CancellationToken cancellationToken)
     {
         using var lease = await LeaseAsync(cancellationToken).ConfigureAwait(false);
         // The folder, or the nearest folder above it that's there
@@ -119,9 +119,16 @@ public sealed class SftpStorage : IStorage, IStorageDelete, IStorageMove, IStora
             // Up to the root, or the user's home folder for a folder within it
             folder = Parent(folder) is { Length: > 0 } parent ? parent : folder.StartsWith('/') ? "/" : ".";
         }
-        return await lease.Connection.GetSpaceAsync(folder, cancellationToken).ConfigureAwait(false) is var (available, total)
-            ? new StorageSpace(available) { Total = total }
-            : null;
+        var space = await lease.Connection.GetSpaceAsync(folder, cancellationToken).ConfigureAwait(false);
+        return new StorageDetails
+        {
+            // One that isn't from the root is in the user's home folder
+            Path = _folder.Length == 0 || _folder == "." ? "~" : _folder.StartsWith('/') ? _folder : "~/" + _folder,
+            Backend = $"{Options.Host}:{Options.Port.ToString(CultureInfo.InvariantCulture)}",
+            BackendType = "SFTP",
+            Available = space?.Available,
+            Total = space?.Total
+        };
     }
 
     /// <inheritdoc />

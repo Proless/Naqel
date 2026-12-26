@@ -5,11 +5,11 @@ import { useRouter } from 'vue-router'
 import { useCurrent } from '../../composables/useCurrent'
 import { bytes } from '../../lib/format'
 import SpaceTaken from '../locations/SpaceTaken.vue'
-import { iconOf, type LocationInfo, type LocationSpace } from '../../lib/locations'
+import { iconOf, type LocationInfo, type LocationDetails } from '../../lib/locations'
 
 // A location in the side bar, which leads to its files: its name, and how much room it has, in words and as how much of it
 // is taken, where its storage can say
-const props = defineProps<{ location: LocationInfo; space?: LocationSpace }>()
+const props = defineProps<{ location: LocationInfo; space?: LocationDetails }>()
 const router = useRouter()
 const isCurrent = useCurrent()
 const { t } = useI18n()

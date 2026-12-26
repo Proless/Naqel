@@ -105,22 +105,6 @@ Naqel.Plugins.PluginAction.Group.get -> string?
 Naqel.Plugins.PluginAction.Group.init -> void
 Naqel.Plugins.PluginAction.EntryKind.init -> void
 Naqel.Plugins.PluginAction.EntryKind.get -> string?
-Naqel.Storage.IStorageSpace
-Naqel.Storage.StorageSpace
-override Naqel.Storage.StorageSpace.ToString() -> string!
-static Naqel.Storage.StorageSpace.operator !=(Naqel.Storage.StorageSpace? left, Naqel.Storage.StorageSpace? right) -> bool
-static Naqel.Storage.StorageSpace.operator ==(Naqel.Storage.StorageSpace? left, Naqel.Storage.StorageSpace? right) -> bool
-override Naqel.Storage.StorageSpace.GetHashCode() -> int
-override Naqel.Storage.StorageSpace.Equals(object? obj) -> bool
-Naqel.Storage.StorageSpace.Equals(Naqel.Storage.StorageSpace? other) -> bool
-Naqel.Storage.StorageSpace.<Clone>$() -> Naqel.Storage.StorageSpace!
-Naqel.Storage.StorageSpace.Deconstruct(out long Available) -> void
-Naqel.Storage.StorageSpace.Available.get -> long
-Naqel.Storage.StorageSpace.Available.init -> void
-Naqel.Storage.IStorageSpace.GetSpaceAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageSpace?>!
-Naqel.Storage.StorageSpace.Total.get -> long?
-Naqel.Storage.StorageSpace.Total.init -> void
-Naqel.Storage.StorageSpace.StorageSpace(long Available) -> void
 Naqel.Plugins.SettingDefinition.Multiline.get -> bool
 Naqel.Plugins.SettingDefinition.Multiline.init -> void
 Naqel.Plugins.IPluginRegistry.AddStorageKind(string! kind, string! title, System.Collections.Generic.IReadOnlyList<Naqel.Plugins.SettingDefinition!>! settings, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, Naqel.Storage.IStorage!>! create, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>! prepare) -> void
@@ -686,3 +670,24 @@ Naqel.Plugins.NewJob.Resolver.get -> string?
 Naqel.Plugins.NewJob.Resolver.init -> void
 Naqel.Plugins.NewJob.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
 Naqel.Plugins.NewJob.Settings.init -> void
+Naqel.Storage.StorageDetails
+override Naqel.Storage.StorageDetails.ToString() -> string!
+static Naqel.Storage.StorageDetails.operator !=(Naqel.Storage.StorageDetails? left, Naqel.Storage.StorageDetails? right) -> bool
+static Naqel.Storage.StorageDetails.operator ==(Naqel.Storage.StorageDetails? left, Naqel.Storage.StorageDetails? right) -> bool
+override Naqel.Storage.StorageDetails.GetHashCode() -> int
+Naqel.Storage.IStorageDetails
+override Naqel.Storage.StorageDetails.Equals(object? obj) -> bool
+Naqel.Storage.StorageDetails.Equals(Naqel.Storage.StorageDetails? other) -> bool
+Naqel.Storage.StorageDetails.<Clone>$() -> Naqel.Storage.StorageDetails!
+Naqel.Storage.StorageDetails.StorageDetails() -> void
+Naqel.Storage.StorageDetails.Path.get -> string?
+Naqel.Storage.IStorageDetails.GetDetailsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageDetails!>!
+Naqel.Storage.StorageDetails.Path.init -> void
+Naqel.Storage.StorageDetails.Backend.get -> string?
+Naqel.Storage.StorageDetails.Backend.init -> void
+Naqel.Storage.StorageDetails.BackendType.get -> string?
+Naqel.Storage.StorageDetails.BackendType.init -> void
+Naqel.Storage.StorageDetails.Available.get -> long?
+Naqel.Storage.StorageDetails.Available.init -> void
+Naqel.Storage.StorageDetails.Total.init -> void
+Naqel.Storage.StorageDetails.Total.get -> long?

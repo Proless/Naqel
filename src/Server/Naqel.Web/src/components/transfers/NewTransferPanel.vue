@@ -66,7 +66,7 @@ async function signInFor(link: string, service: string): Promise<void> {
 const total = computed(() => (draft.size === null ? t('transfers.adding.total', { count: draft.count }) : t('transfers.adding.totalSize', { count: draft.count, size: bytes(draft.size) })))
 const room = computed(() => {
   const location = placeOf(draft.to)?.name
-  const available = location ? locations.spaces[location]?.available : null
+  const available = location ? locations.details[location]?.available : null
   if (!location || draft.size === null || available == null) return null
   return draft.size <= available
     ? { fits: true, text: t('transfers.adding.remains', { free: bytes(available - draft.size), location }) }

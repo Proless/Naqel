@@ -13,7 +13,7 @@ import SpaceTaken from '../components/locations/SpaceTaken.vue'
 import { copyText } from '../lib/clipboard'
 import { placeOf } from '../lib/destinations'
 import { useLocationTest } from '../composables/useLocationTest'
-import { describeSettings, iconOf, spaceText, type LocationInfo } from '../lib/locations'
+import { backendText, describeSettings, iconOf, spaceText, type LocationInfo } from '../lib/locations'
 import { messageOf } from '../lib/errors'
 import { useLocations } from '../stores/locations'
 import { useServer } from '../stores/server'
@@ -123,15 +123,24 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
           <UBadge v-if="isDefault(location)" color="primary" variant="soft" class="rounded-full">{{ t('locations.default') }}</UBadge>
           <UBadge v-if="!location.available" color="warning" variant="soft" icon="i-lucide-triangle-alert" class="rounded-full">{{ t('locations.unavailable') }}</UBadge>
         </template>
-        <span v-for="setting in describeSettings(location, locations.kinds)" :key="setting.title">
-          {{ kindTitle(location.kind) === setting.title ? setting.title : t('locations.setting', { kind: kindTitle(location.kind), setting: setting.title }) }}:
-          <bdi>{{ setting.value }}</bdi>
-        </span>
+        <!-- The same for every kind, once its storage has said it; until then, or where it doesn't, its settings -->
+        <template v-if="locations.details[location.name]?.path">
+          <span data-testid="location-path">{{ t('locations.path') }}: <bdi>{{ locations.details[location.name]!.path }}</bdi></span>
+          <span v-if="backendText(locations.details[location.name])" data-testid="location-backend">
+            {{ t('locations.backend') }}: <bdi>{{ backendText(locations.details[location.name]) }}</bdi>
+          </span>
+        </template>
+        <template v-else>
+          <span v-for="setting in describeSettings(location, locations.kinds)" :key="setting.title">
+            {{ kindTitle(location.kind) === setting.title ? setting.title : t('locations.setting', { kind: kindTitle(location.kind), setting: setting.title }) }}:
+            <bdi>{{ setting.value }}</bdi>
+          </span>
+        </template>
         <span v-if="location.problem" class="problem">{{ location.problem }}</span>
-        <template v-if="location.available && spaceText(locations.spaces[location.name])" #aside>
+        <template v-if="location.available && spaceText(locations.details[location.name])" #aside>
           <div class="room">
-            <span data-testid="location-space">{{ spaceText(locations.spaces[location.name]) }}</span>
-            <SpaceTaken :space="locations.spaces[location.name]" />
+            <span data-testid="location-space">{{ spaceText(locations.details[location.name]) }}</span>
+            <SpaceTaken :space="locations.details[location.name]" />
           </div>
         </template>
         <template #actions>

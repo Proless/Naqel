@@ -626,7 +626,7 @@ test.describe('in German', () => {
     await page.screenshot({ path: `${screenshots}/plugin-settings-german.png` })
 
     await page.goto('/locations')
-    await expect(page.locator('[data-location="downloads"]')).toContainText('Ordner')
+    await expect(page.locator('[data-location="downloads"]')).toContainText('Pfad')
   })
 
   test("a link's fields are in German too where its engine answers before the plugins' translations are here, keeping what was chosen", async ({ page }) => {

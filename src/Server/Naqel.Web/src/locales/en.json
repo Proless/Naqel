@@ -373,6 +373,8 @@
       "free": "{free} free",
       "freeOf": "{free} free of {total}"
     },
+    "path": "Path",
+    "backend": "Storage",
     "more": "More for {name}",
     "makeDefault": "Set as default",
     "copyLink": "Copy link",
@@ -836,7 +838,7 @@
       "readFailed": "Couldn't read the location: {reason}",
       "writeFailed": "The location can be read, but not written: {reason}",
       "testTimedOut": "The location didn't answer within {seconds} seconds",
-      "spaceFailed": "Couldn't get the free space: {reason}",
+      "detailsFailed": "Couldn't get the location's details: {reason}",
       "cantMove": "Files in location {name} can't be moved or renamed",
       "cantDelete": "Files in location {name} can't be deleted",
       "cantCreateFolders": "Location {name} can't have empty folders",

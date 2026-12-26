@@ -115,6 +115,9 @@ test("each location says how much room it has, a folder its disk's, and leads to
   await page.goto('/locations')
   const row = page.locator('[data-location="e2e-in"]')
   await expect(row.getByTestId('location-space')).toHaveText(/^\d[\d.]* [kMGT]?B free of \d[\d.]* [kMGT]?B$/)
+  // And where it really is, in the same words whatever its kind
+  await expect(row.getByTestId('location-path')).toHaveText(`Path: ${servers.input}`)
+  await expect(row.getByTestId('location-backend')).toHaveText(/^Storage: \S+/)
   // Its menu is a button of its own on it
   await row.getByRole('button', { name: 'More for e2e-in' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible()
@@ -178,7 +181,10 @@ test('an SFTP location is added with a password, its host key learned, then sign
 
   // Its host key was learned as it was added, and it works, saying how much room the server has
   const nas = page.getByTestId('locations').locator('[data-location="nas"]')
-  await expect(nas).toContainText(servers.sftpHostKey)
+  const learned = ((await (await request.get('/api/v1/locations')).json()) as { name: string; settings: Record<string, string> }[]).find(({ name }) => name === 'nas')
+  expect(Object.values(learned!.settings)).toContain(servers.sftpHostKey)
+  await expect(nas.getByTestId('location-path')).toHaveText('Path: ~/upload')
+  await expect(nas.getByTestId('location-backend')).toHaveText(`Storage: ${servers.sftp}:22 (SFTP)`)
   await expect(nas.getByTestId('location-space')).toHaveText(/ free of /)
   await nas.getByRole('button', { name: 'More for nas' }).click()
   await page.getByRole('menuitem', { name: 'Test' }).click()

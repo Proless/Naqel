@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { spaceTaken, type LocationSpace } from '../../lib/locations'
+import { spaceTaken, type LocationDetails } from '../../lib/locations'
 
 // How much of a location is taken, as a bar, beside its words; nothing where its storage can't say
-const props = defineProps<{ space?: LocationSpace }>()
+const props = defineProps<{ space?: LocationDetails }>()
 const taken = computed(() => spaceTaken(props.space))
 </script>
 

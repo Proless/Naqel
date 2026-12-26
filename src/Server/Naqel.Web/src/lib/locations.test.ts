@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeSettings, locationNameError, spaceTaken, spaceText, type LocationInfo, type StorageKindInfo } from './locations'
+import { backendText, describeSettings, locationNameError, spaceTaken, spaceText, summaryOf, type LocationInfo, type StorageKindInfo } from './locations'
 
 describe('storage locations', () => {
   it('takes names a host may have, as the manager does, and each once', () => {
@@ -28,6 +28,15 @@ describe('storage locations', () => {
     expect(spaceText({ available: 0, total: 10 })).toBe('0 B free of 10 B')
     expect(spaceText({})).toBeNull()
     expect(spaceText(undefined)).toBeNull()
+  })
+
+  it('says what disk or share it is on', () => {
+    expect(backendText({ backend: '10.0.0.2:/films', backendType: 'nfs4' })).toBe('10.0.0.2:/films (nfs4)')
+    expect(backendText({ backend: 'overlay', backendType: 'overlay' })).toBe('overlay')
+    expect(backendText({ available: 10 })).toBeNull()
+    expect(backendText(undefined)).toBeNull()
+    expect(summaryOf({ available: 10, backend: '/dev/sda1', backendType: 'ext4' })?.replace(/[\u2066-\u2069]/g, '')).toBe('10 B free · /dev/sda1 (ext4)')
+    expect(summaryOf({})).toBeNull()
   })
 
   it('says how much of it is taken, only where its storage says how big it is', () => {

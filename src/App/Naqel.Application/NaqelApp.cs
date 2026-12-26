@@ -45,7 +45,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         PluginSources = new PluginSources(PluginsDirectory, options.BundledPlugins, AppSettings);
         Events = new EventHub(capacity: 10_000);
         Speeds = new SpeedHistory(options.TimeProvider);
-        Spaces = new LocationSpaces(options.TimeProvider);
+        Details = new LocationDetailsCache(options.TimeProvider);
         LocationRegistry = new LocationRegistry(database, StorageLocations, () => PluginSet.StorageKinds);
         Jobs = _jobs = new JobOperations(this);
         Locations = _locations = new LocationOperations(this);
@@ -92,7 +92,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal SpeedHistory Speeds { get; }
 
-    internal LocationSpaces Spaces { get; }
+    internal LocationDetailsCache Details { get; }
 
     internal AppSettingsStore AppSettings { get; }
 

@@ -5,15 +5,15 @@ using Naqel.Storage;
 
 namespace Naqel.Application.Tests;
 
-public sealed class LocationSpacesTests
+public sealed class LocationDetailsCacheTests
 {
     private readonly ManualTime _time = new();
-    private readonly LocationSpaces _spaces;
+    private readonly LocationDetailsCache _spaces;
     private readonly FillingStorage _storage = new();
 
-    public LocationSpacesTests() => _spaces = new LocationSpaces(_time);
+    public LocationDetailsCacheTests() => _spaces = new LocationDetailsCache(_time);
 
-    private Task<LocationSpace> AskAsync(IStorage? storage = null) => _spaces.OfAsync(storage ?? _storage, TestContext.Current.CancellationToken);
+    private Task<LocationDetails> AskAsync(IStorage? storage = null) => _spaces.OfAsync(storage ?? _storage, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task A_storage_is_asked_every_five_minutes_at_most_and_what_it_said_last_is_kept()
@@ -50,8 +50,27 @@ public sealed class LocationSpacesTests
         Assert.Equal(98, (await AskAsync()).Available);
     }
 
+    [Fact]
+    public async Task A_storage_that_doesnt_answer_is_given_up_waiting_for_but_not_asked_again_beside_that()
+    {
+        var answer = new TaskCompletionSource();
+        _storage.Answers = answer.Task;
+        for (var i = 0; i < 2; i++)
+        {
+            var asking = AskAsync();
+            Assert.False(asking.IsCompleted);
+            _time.Advance(LocationDetailsCache.AnswersWithin);
+            Assert.Contains("10 seconds", (await Assert.ThrowsAsync<TimeoutException>(() => asking)).Message, StringComparison.Ordinal);
+        }
+        Assert.Equal(1, _storage.Asked);
+
+        answer.SetResult();
+
+        Assert.Equal((99, 1), ((await AskAsync()).Available, _storage.Asked));
+    }
+
     // A storage that has less room each time it's asked
-    private sealed class FillingStorage : IStorage, IStorageSpace
+    private sealed class FillingStorage : IStorage, IStorageDetails
     {
         private readonly FileStorage _inner = new(Path.GetTempPath());
 
@@ -59,12 +78,15 @@ public sealed class LocationSpacesTests
 
         public bool Broken { get; set; }
 
+        public Task Answers { get; set; } = Task.CompletedTask;
+
         public StorageCapabilities Capabilities => _inner.Capabilities;
 
-        public Task<StorageSpace?> GetSpaceAsync(CancellationToken cancellationToken)
+        public async Task<StorageDetails> GetDetailsAsync(CancellationToken cancellationToken)
         {
             Asked++;
-            return Broken ? throw new IOException("Off") : Task.FromResult<StorageSpace?>(new StorageSpace(100 - Asked));
+            await Answers;
+            return Broken ? throw new IOException("Off") : new StorageDetails { Available = 100 - Asked };
         }
 
         public Task<StorageItem?> GetAsync(string path, CancellationToken cancellationToken) => _inner.GetAsync(path, cancellationToken);

@@ -373,6 +373,8 @@
       "free": "{free} متاحة",
       "freeOf": "{free} متاحة من {total}"
     },
+    "path": "المسار",
+    "backend": "التخزين",
     "more": "المزيد لـ {name}",
     "makeDefault": "تعيين كافتراضي",
     "copyLink": "نسخ الرابط",
@@ -836,7 +838,7 @@
       "readFailed": "تعذّرت قراءة الموقع: {reason}",
       "writeFailed": "يمكن القراءة من الموقع، لكن لا يمكن الكتابة فيه: {reason}",
       "testTimedOut": "لم يُجب الموقع خلال {seconds} ثانية",
-      "spaceFailed": "تعذّر الحصول على المساحة المتاحة: {reason}",
+      "detailsFailed": "تعذّر الحصول على تفاصيل الموقع: {reason}",
       "cantMove": "لا يمكن نقل ملفات الموقع {name} أو إعادة تسميتها",
       "cantDelete": "لا يمكن حذف ملفات الموقع {name}",
       "cantCreateFolders": "لا يمكن أن يحتوي الموقع {name} على مجلدات فارغة",

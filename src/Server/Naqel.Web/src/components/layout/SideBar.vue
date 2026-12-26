@@ -24,7 +24,7 @@ const adding = ref(false)
       <NavLink v-for="section in sections" :key="section.to" :section="section" />
       <div class="side__locations">
         <RouterLink to="/locations" class="side__heading">{{ t('nav.locations') }}</RouterLink>
-        <LocationLink v-for="location in locations.all" :key="location.name" :location="location" :space="locations.spaces[location.name]" />
+        <LocationLink v-for="location in locations.all" :key="location.name" :location="location" :space="locations.details[location.name]" />
         <button type="button" class="side__add" :disabled="!locations.loaded" @click="adding = true">
           <UIcon name="i-lucide-plus" class="side__add-icon" aria-hidden="true" />{{ t('locations.new') }}
         </button>

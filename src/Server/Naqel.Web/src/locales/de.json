@@ -373,6 +373,8 @@
       "free": "{free} frei",
       "freeOf": "{free} von {total} frei"
     },
+    "path": "Pfad",
+    "backend": "Speicher",
     "more": "Mehr zu {name}",
     "makeDefault": "Als Standard festlegen",
     "copyLink": "Link kopieren",
@@ -836,7 +838,7 @@
       "readFailed": "Der Ort konnte nicht gelesen werden: {reason}",
       "writeFailed": "Der Ort kann gelesen, aber nicht beschrieben werden: {reason}",
       "testTimedOut": "Der Ort hat nicht innerhalb von {seconds} Sekunden geantwortet",
-      "spaceFailed": "Der freie Speicherplatz konnte nicht abgerufen werden: {reason}",
+      "detailsFailed": "Die Angaben zum Speicherort konnten nicht abgerufen werden: {reason}",
       "cantMove": "Dateien am Speicherort {name} können nicht verschoben oder umbenannt werden",
       "cantDelete": "Dateien am Speicherort {name} können nicht gelöscht werden",
       "cantCreateFolders": "Am Speicherort {name} kann es keine leeren Ordner geben",

@@ -103,6 +103,8 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | restore | Put something in the trash back where it was. | recover, undelete | `RestoreAsync` | استعادة | Wiederherstellen | *Undo* is only right after deleting. |
 | move | Put a file or folder into another folder of its location. | transfer | `MoveAsync` | نقل | Verschieben | Within a location; to another is a *copy*. |
 | kind of storage | What a location is: a folder, or a service such as a cloud drive. | storage type, provider | `StorageKind` | نوع التخزين | Speicherart | |
+| path (of a location) | Where its folder is on what holds it, such as `/downloads`. | address, directory | `LocationDetails.Path` | المسار | Pfad | |
+| storage (of a location) | What holds a location: a disk, a network share or a server, and its file system or protocol, such as `10.0.0.2:/films (nfs4)` or `nas.example:22 (SFTP)`. | mount, volume, device, file system | `LocationDetails.Backend`, `BackendType` | التخزين | Speicher | |
 | folder | A folder on a disk, or in a location. | directory | `FileStorage` | مجلد | Ordner | |
 | file | One file. | document, item | | ملف | Datei | |
 

@@ -30,7 +30,7 @@ namespace Naqel.WebDav;
 /// someone else meanwhile can still be replaced.</item>
 /// </list>
 /// </remarks>
-public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageSpace
+public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageDetails
 {
     private static readonly XNamespace Dav = "DAV:";
     private static readonly HttpMethod PropFind = new("PROPFIND");
@@ -155,9 +155,9 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
 
     /// <inheritdoc />
     /// <remarks>
-    /// The folder's quota, as the server says it (RFC 4331); <c>null</c> when it doesn't, or says there's no limit.
+    /// The folder on the server, and its quota where the server says it (RFC 4331) and there's a limit.
     /// </remarks>
-    public async Task<StorageSpace?> GetSpaceAsync(CancellationToken cancellationToken)
+    public async Task<StorageDetails> GetDetailsAsync(CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(PropFind, Root) { Content = new StringContent(QuotaProperties, Encoding.UTF8, "application/xml") };
         request.Headers.Add("Depth", "0");
@@ -187,11 +187,17 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
                 .Select(element => long.TryParse(element.Value.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : (long?)null)
                 .FirstOrDefault();
         // Nextcloud says a negative number for no limit, or one it doesn't know
-        if (Bytes("quota-available-bytes") is not long available || available < 0)
+        var available = Bytes("quota-available-bytes") is long left and >= 0 ? left : (long?)null;
+        var path = Uri.UnescapeDataString(Root.AbsolutePath).TrimEnd('/');
+        return new StorageDetails
         {
-            return null;
-        }
-        return new StorageSpace(available) { Total = Bytes("quota-used-bytes") is long used and >= 0 ? available + used : null };
+            Path = path.Length == 0 ? "/" : path,
+            // Without the user's name and password, which a URL can have
+            Backend = $"{Root.Scheme}://{Root.Authority}",
+            BackendType = "WebDAV",
+            Available = available,
+            Total = available + (Bytes("quota-used-bytes") is long used and >= 0 ? used : null)
+        };
     }
 
     /// <inheritdoc />

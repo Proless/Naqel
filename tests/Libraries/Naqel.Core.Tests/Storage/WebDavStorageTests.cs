@@ -259,16 +259,20 @@ public sealed class WebDavStorageTests : IDisposable
     {
         _server.Quota = (available, used);
 
-        var space = await Storage().GetSpaceAsync(Token);
+        var space = await Storage().GetDetailsAsync(Token);
 
-        Assert.Equal(room, space?.Available);
-        Assert.Equal(total, space?.Total);
+        Assert.Equal(room, space.Available);
+        Assert.Equal(total, space.Total);
     }
 
     [Fact]
     public async Task A_server_that_doesnt_say_its_quota_has_no_room_to_tell()
     {
-        Assert.Null(await Storage().GetSpaceAsync(Token));
-        await Assert.ThrowsAsync<HttpTransferException>(() => Storage("me:wrong").GetSpaceAsync(Token));
+        var details = await Storage().GetDetailsAsync(Token);
+        Assert.Equal((null, null), (details.Available, details.Total));
+        // Where it is, it says all the same
+        Assert.Equal((Storage().Root.GetComponents(UriComponents.SchemeAndServer, UriFormat.Unescaped), "WebDAV"), (details.Backend, details.BackendType));
+        Assert.Equal("/" + Storage().Root.GetComponents(UriComponents.Path, UriFormat.Unescaped).TrimEnd('/'), details.Path);
+        await Assert.ThrowsAsync<HttpTransferException>(() => Storage("me:wrong").GetDetailsAsync(Token));
     }
 }

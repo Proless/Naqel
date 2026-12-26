@@ -53,13 +53,13 @@ public interface ILocationOperations
     Task<LocationTest> TestSettingsAsync(TestLocationRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// How much room a storage location has, as its storage says it: the disk's free space for a folder, a server's quota.
+    /// Where a storage location really is, and how much room it has, as its storage says it, each kind in the same terms.
     /// The storage, which may be on another machine, is asked every five minutes at most; in between, this answers what it
     /// said last.
     /// </summary>
     /// <exception cref="NaqelException">There's no such location (<see cref="NaqelErrorCode.NotFound"/>), it isn't
     /// available (<see cref="NaqelErrorCode.InvalidState"/>), or its storage couldn't be asked, saying why (<see cref="NaqelErrorCode.Failed"/>)</exception>
-    Task<LocationSpace> GetSpaceAsync(string name, CancellationToken cancellationToken = default);
+    Task<LocationDetails> GetDetailsAsync(string name, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Removes a storage location. Jobs that save to it fail when they next need it.
@@ -251,10 +251,23 @@ public sealed record TestLocationRequest(string Kind)
 public sealed record LocationTest(bool Written);
 
 /// <summary>
-/// How much room a location has; nothing where its storage can't say.
+/// Where a location really is and how much room it has, in the same terms for every kind of storage; nothing where its
+/// storage can't say.
 /// </summary>
-public sealed record LocationSpace
+public sealed record LocationDetails
 {
+    /// <summary>The path of its folder on what holds it, such as <c>/downloads</c>, or <c>null</c> where its storage can't say.</summary>
+    public string? Path { get; init; }
+
+    /// <summary>
+    /// What holds it: a disk, such as <c>/dev/sda1</c>, a network share, such as <c>10.0.0.2:/films</c>, or a server, such
+    /// as <c>nas.example:22</c>; <c>null</c> where its storage can't say.
+    /// </summary>
+    public string? Backend { get; init; }
+
+    /// <summary>The backend's file system or protocol, such as <c>ext4</c>, <c>nfs4</c> or <c>SFTP</c>, or <c>null</c> where its storage can't say.</summary>
+    public string? BackendType { get; init; }
+
     /// <summary>The bytes that can still be written there, or <c>null</c> where its storage can't say, or has no limit.</summary>
     public long? Available { get; init; }
 
