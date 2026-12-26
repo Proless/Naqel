@@ -1,11 +1,12 @@
 import axe from 'axe-core'
 import { expect, test, type Page } from '@playwright/test'
 import { galleryJobs, manyJobs, speeds } from './jobs'
-import { ensureLocations, servers, settled } from './servers'
+import { servers, settled } from './servers'
 
 // NFR-USA-05: every page and each kind of dialog keeps to what axe can check of WCAG 2.2, levels A and AA, and to its best
 // practices: names for controls and pictures, contrast, headings and landmarks, in light and dark, wide and on a phone.
-// What it can't check, such as the order of the focus or what a screen reader says, is in the guides.
+// What it can't check, such as the order of the focus or what a screen reader says, is in the guides. It changes nothing on
+// the server, which other tests share: what the pages show is served by intercepting the API.
 test.use({ baseURL: servers.open, contextOptions: { reducedMotion: 'reduce' } })
 
 const rules = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']
@@ -28,6 +29,12 @@ const prompt = {
   },
 }
 
+const files = [
+  { name: 'films', path: 'films', isFolder: true, uri: 'location://downloads/films/', size: null, modified: null },
+  { name: 'report.pdf', path: 'report.pdf', isFolder: false, uri: 'location://downloads/report.pdf', size: 12e6, modified: new Date().toISOString() },
+]
+const trash = [{ id: 't', name: 'old.txt', path: 'notes/old.txt', isFolder: false, deleted: new Date().toISOString(), size: 900 }]
+
 // What a page is opened with and does first; within is the part to look at, where the rest of the page is hidden for now
 type Screen = { url: string; jobs?: unknown[]; prompts?: unknown[]; signedOut?: boolean; open?: (page: Page) => Promise<void>; within?: string; phoneOnly?: boolean }
 const button = (name: string) => (page: Page) => page.getByRole('main').getByRole('button', { name, exact: true }).first().click()
@@ -44,8 +51,8 @@ const screens: Record<string, Screen> = {
   "a plugin's page": { url: '/pages/Naqel.Plugin.YtDlp/search' },
   'the locations': { url: '/locations' },
   'a new location': { url: '/locations', open: button('New location') },
-  "a location's files": { url: '/locations/e2e-in' },
-  "a location's trash": { url: '/locations/e2e-in?trash' },
+  "a location's files": { url: '/locations/downloads', open: (page) => expect(page.getByText('report.pdf')).toBeVisible() },
+  "a location's trash": { url: '/locations/downloads?trash', open: (page) => expect(page.getByText('old.txt', { exact: true })).toBeVisible() },
   'the settings': { url: '/settings', phoneOnly: true },
   'the settings of transfers': { url: '/settings/transfers' },
   'a new rule': { url: '/settings/transfers', open: button('Add rule') },
@@ -71,13 +78,13 @@ async function problems(page: Page, within?: string): Promise<string[]> {
   return violations.flatMap(({ id, nodes }) => nodes.map((node) => `${id}: ${node.target.join(' ')}: ${node.failureSummary?.replace(/\s+/g, ' ')}`))
 }
 
-test.beforeAll(({ request }) => ensureLocations(request))
-
 for (const [name, screen] of Object.entries(screens)) {
   test(`${name}: nothing axe finds, in light and dark, wide and on a phone`, async ({ page }) => {
     await page.route('**/api/v1/jobs', (route) => route.fulfill({ json: screen.jobs ?? galleryJobs() }))
     await page.route('**/api/v1/jobs/speed', (route) => route.fulfill({ json: speeds() }))
     await page.route('**/api/v1/jobs/inspect', (route) => route.fulfill({ json: (route.request().postDataJSON() as { reference: string }).reference.includes('video') ? video : { resolver: 'naqel', view: null } }))
+    await page.route('**/api/v1/locations/downloads/items*', (route) => route.fulfill({ json: files }))
+    await page.route('**/api/v1/locations/downloads/trash', (route) => route.fulfill({ json: trash }))
     await page.route('**/api/v1/prompts', (route) => route.fulfill({ json: screen.prompts ?? [] }))
     if (screen.signedOut) await page.route('**/api/v1/auth', (route) => route.fulfill({ json: { passwordSet: true, allowed: false, desktop: false, ui: { scheme: 'System', language: null } } }))
 
