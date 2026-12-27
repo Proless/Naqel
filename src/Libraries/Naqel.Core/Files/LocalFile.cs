@@ -32,8 +32,8 @@ internal sealed class LocalFile : IStorageFile
         return default;
     }
 #else
-    // Without RandomAccess, reads and writes take turns with the one position the file has; a buffer size of 1 turns
-    // buffering off, so a write is with the system once it's done
+    // Without RandomAccess, reads and writes take turns with the one position the file has; with a buffer size of 1, .NET
+    // Framework keeps no more than the one byte of a write that has no other
     private readonly FileStream _file;
     private readonly SemaphoreSlim _turns = new(1, 1);
 
@@ -59,6 +59,8 @@ internal sealed class LocalFile : IStorageFile
     {
         var bytes = content.ToArray();
         await _file.WriteAsync(bytes, 0, bytes.Length, cancellationToken).ConfigureAwait(false);
+        // With the system, where others who have the file open see it
+        _file.Flush();
         return bytes.Length;
     }, cancellationToken);
 
