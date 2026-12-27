@@ -183,6 +183,7 @@
       "waitsFor": "Waiting for {name}",
       "waitsForSpace": "Waiting for disk space",
       "waitsForWorkFolder": "Waiting for the work folder",
+      "waitsForDevice": "Waiting for your device",
       "sizeOf": "{transferred} of {total}",
       "pausedAt": "Paused at {size}",
       "pausedAtShare": "Paused at {share, number, ::percent}",
@@ -935,6 +936,16 @@
       "ruleType": "Unknown file type",
       "resolverOrder": "Each resolver can only appear once in the order"
     },
+    "deviceFiles": {
+      "none": "No files selected",
+      "tooMany": "Maximum of {most} files at once",
+      "path": "“{path}” isn't a valid file path",
+      "samePath": "{path} is included more than once",
+      "size": "Invalid size of {path}",
+      "notFound": "Files {id} are no longer needed",
+      "notWanted": "This part of the file isn't needed",
+      "incomplete": "The upload was interrupted"
+    },
     "workFolder": {
       "notAPath": "“{path}” isn't a full path to a folder",
       "notFound": "Work folder {path} doesn't exist",
@@ -1023,6 +1034,10 @@
       "locations": {
         "missing": "Location {name} is unavailable: {backend} isn't mounted",
         "silent": "Location {name} is unavailable: {backend} isn't responding"
+      },
+      "deviceFiles": {
+        "absent": "Waiting for your device",
+        "changed": "{name} was changed, moved or deleted on your device"
       },
       "disk": {
         "full": "Waiting for disk space: {needed} needed, {available} available",

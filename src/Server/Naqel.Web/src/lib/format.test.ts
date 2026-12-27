@@ -141,6 +141,7 @@ describe('formats', () => {
     expect(waitsFor('naqel.locations.missing', { name: 'Films', backend: 'nas:/films' })).toBe('Waiting for Films')
     expect(waitsFor('naqel.disk.full', { needed: '5', available: '1' })).toBe('Waiting for disk space')
     expect(waitsFor('naqel.workFolder.full', { needed: '5', available: '1' })).toBe('Waiting for disk space')
+    expect(waitsFor('naqel.deviceFiles.absent', {})).toBe('Waiting for your device')
     expect(waitsFor('naqel.workFolder.missing', { path: '/work', backend: 'nas:/work' })).toBe('Waiting for the work folder')
   })
 

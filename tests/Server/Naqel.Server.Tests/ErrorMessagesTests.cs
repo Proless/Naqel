@@ -62,6 +62,8 @@ public sealed class ErrorMessagesTests
             [FileInUse.Key] = FileInUse.Template,
             [DiskErrors.FullKey] = DiskErrors.Full,
             [DiskErrors.TooLargeKey] = DiskErrors.TooLarge,
+            [DeviceErrors.AbsentKey] = DeviceErrors.AbsentText,
+            [DeviceErrors.ChangedKey] = DeviceErrors.ChangedText,
             ["naqel.locations.missing"] = ErrorMessages.Templates["locations.missing"],
             ["naqel.locations.silent"] = ErrorMessages.Templates["locations.silent"],
             [WorkFolderErrors.FullKey] = WorkFolderErrors.Full,

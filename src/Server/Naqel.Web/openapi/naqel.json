@@ -2097,6 +2097,187 @@
         }
       }
     },
+    "/api/v1/device-files": {
+      "post": {
+        "tags": [
+          "Device files"
+        ],
+        "summary": "Announces files of the user's device, with a link to add a job for each file or folder. They're sent once a job reads them, and forgotten with it, or after a day without one.",
+        "operationId": "AddDeviceFiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDeviceFilesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceFiles"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device-files/{id}": {
+      "get": {
+        "tags": [
+          "Device files"
+        ],
+        "summary": "Files that were announced, such as to compare those the user chose again.",
+        "operationId": "GetDeviceFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceFiles"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device-files/next": {
+      "post": {
+        "tags": [
+          "Device files"
+        ],
+        "summary": "Waits until a job wants part of these files, for 25 seconds at most, after which it's to be asked again. Jobs wait for files nobody has asked this for in a minute.",
+        "operationId": "GetNextDeviceRange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NextDeviceRangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextDeviceRange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device-files/{id}/{file}": {
+      "put": {
+        "tags": [
+          "Device files"
+        ],
+        "summary": "Sends the part of a file that was asked for, and ends once the job has read it. What's missing where it breaks off is asked for again.",
+        "operationId": "SendDeviceRange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/device-files/{id}/{file}/refuse": {
+      "post": {
+        "tags": [
+          "Device files"
+        ],
+        "summary": "Says that a file can't be sent, as it was changed or deleted on the device.",
+        "operationId": "RefuseDeviceFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/auth": {
       "get": {
         "tags": [
@@ -2338,6 +2519,22 @@
           "Danger"
         ],
         "description": "How a ViewAction stands out."
+      },
+      "AddDeviceFilesRequest": {
+        "required": [
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceFile"
+            },
+            "description": "The files, 100,000 at most"
+          }
+        },
+        "description": "Files of the user's device to announce."
       },
       "AddJobRequest": {
         "required": [
@@ -2610,6 +2807,100 @@
           }
         },
         "description": "Where jobs of some kind go: those from a site, holding files of a type, or with a label. A rule is for a job that has\none of each it names; one that names none is for every job. A rule whose destination a job's engine can't save to, such\nas a torrent's to WebDAV, isn't for that job."
+      },
+      "DeviceFile": {
+        "required": [
+          "path",
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Its path from the folder the user chose, that folder included, such as `Trip/day 1/a.jpg`, or only its name"
+          },
+          "size": {
+            "type": "integer",
+            "description": "Its size in bytes",
+            "format": "int64"
+          },
+          "modified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was last changed, which with its size tells whether a file chosen again is the same.",
+            "format": "date-time"
+          }
+        },
+        "description": "A file of the user's device."
+      },
+      "DeviceFiles": {
+        "required": [
+          "id",
+          "name",
+          "link",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id"
+          },
+          "name": {
+            "type": "string",
+            "description": "The file's or the folder's name"
+          },
+          "link": {
+            "type": "string",
+            "description": "The link to add a job for it by. A folder's has the files in the folder, as any folder's link has, so\n            string AddJobRequest.Folder keeps its name",
+            "format": "uri"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceFile"
+            },
+            "description": "Its files; a range names one by its place here (int DeviceRange.File)"
+          },
+          "isFolder": {
+            "type": "boolean",
+            "description": "Whether it's a folder."
+          }
+        },
+        "description": "A file, or a folder with its files, of the user's device."
+      },
+      "DeviceRange": {
+        "required": [
+          "id",
+          "file",
+          "offset",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Which files it's of (string DeviceFiles.Id)"
+          },
+          "file": {
+            "type": "integer",
+            "description": "Which of them, by its place in IReadOnlyList&lt;DeviceFile&gt; DeviceFiles.Files, from 0",
+            "format": "int32"
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Where it starts",
+            "format": "int64"
+          },
+          "length": {
+            "type": "integer",
+            "description": "How many bytes it has, 8 MB at most",
+            "format": "int64"
+          }
+        },
+        "description": "Part of a file to send."
       },
       "EngineCapabilities": {
         "type": "object",
@@ -3655,6 +3946,50 @@
           }
         },
         "description": "A new API key, with the key itself, which is shown only this once."
+      },
+      "NextDeviceRange": {
+        "required": [
+          "range",
+          "forgotten"
+        ],
+        "type": "object",
+        "properties": {
+          "range": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What to send now, or `null` for nothing yet",
+                "$ref": "#/components/schemas/DeviceRange"
+              }
+            ]
+          },
+          "forgotten": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids nothing will ask for anymore, as their job was removed"
+          }
+        },
+        "description": "What's wanted of the files that can be sent."
+      },
+      "NextDeviceRangeRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Their ids (string DeviceFiles.Id)"
+          }
+        },
+        "description": "Which files can be sent."
       },
       "NoticeTone": {
         "enum": [
@@ -5501,6 +5836,9 @@
     },
     {
       "name": "Resolvers"
+    },
+    {
+      "name": "Device files"
     },
     {
       "name": "Access"

@@ -98,6 +98,7 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
         Plugins = new PluginOperations(serverApi);
         Engines = new EngineOperations(serverApi);
         Resolvers = new ResolverOperations(serverApi);
+        DeviceFiles = new DeviceFileOperations(serverApi);
         Settings = new SettingsOperations(serverApi);
     }
 
@@ -126,6 +127,9 @@ public sealed class NaqelClient : INaqel, IAsyncDisposable
 
     /// <inheritdoc/>
     public IResolverOperations Resolvers { get; }
+
+    /// <inheritdoc />
+    public IDeviceFileOperations DeviceFiles { get; }
 
     /// <inheritdoc/>
     public ISettingsOperations Settings { get; }

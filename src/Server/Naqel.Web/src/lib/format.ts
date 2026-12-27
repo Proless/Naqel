@@ -175,6 +175,7 @@ export function isHeld(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): bo
 export function waitsForText({ error }: Pick<JobInfo, 'error'>): string {
   const name = error?.arguments?.name
   if (name) return t('transfers.row.waitsFor', { name })
+  if (error?.key?.endsWith('.absent')) return t('transfers.row.waitsForDevice')
   return error?.key?.endsWith('.full') ? t('transfers.row.waitsForSpace') : t('transfers.row.waitsForWorkFolder')
 }
 
