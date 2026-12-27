@@ -105,7 +105,7 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
         var device = new Device(LongestAbsence, time);
         device.BeginAsking();
         files.ForEach(files => files.Device = device);
-        _ranges.Keep(request.Sending, device);
+        _ranges.Ask(request.Sending, device, request.SenderId);
         // The jobs that waited for them
         var starting = isBack ? manager().CheckQueueAsync(stopping) : Task.CompletedTask;
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stopping);
@@ -115,9 +115,9 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
             {
                 var changed = _ranges.Changed;
                 var forgotten = ids.Where(id => !_all.ContainsKey(id)).ToList();
-                var range = request.Sending.Count < DeviceRanges.MostAtOnce ? _ranges.Take(ids) : null;
+                var range = request.Sending.Count < DeviceRanges.MostAtOnce ? _ranges.Take(ids, device, request.SenderId) : null;
                 var left = LongestAsking - time.GetElapsedTime(started);
-                if (range != null || forgotten.Count > 0 || left <= TimeSpan.Zero)
+                if (range != null || forgotten.Count > 0 || left <= TimeSpan.Zero || _ranges.IsOver(device, request.SenderId))
                 {
                     return new NextDeviceRange(range, forgotten);
                 }
@@ -138,6 +138,7 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
         finally
         {
             device.EndAsking();
+            _ranges.EndAsking(device, request.SenderId);
             await StartedAsync(starting).ConfigureAwait(false);
         }
     }

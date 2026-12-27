@@ -1986,6 +1986,11 @@ export interface components {
             /** @description The ranges the caller is sending now, which nobody else is asked for meanwhile. */
             sending?: components["schemas"]["DeviceRange"][];
             /**
+             * @description Any id of the caller's own, the same each time it asks. A question it asked before gets nothing anymore, as it no longer waits
+             *     for the answer, and what it was asked for but doesn't say it's sending never reached it, so that's asked for again at once.
+             */
+            senderId?: null | string;
+            /**
              * @description Whether the files can't be sent from now on, as when the page that has them is closed; their jobs then wait at once, rather
              *     than after a minute, and nothing is answered.
              */

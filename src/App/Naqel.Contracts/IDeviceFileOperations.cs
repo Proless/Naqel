@@ -36,7 +36,7 @@ public interface IDeviceFileOperations
 
     /// <summary>
     /// Sends the range <see cref="NextAsync"/> asked for. Until it has begun, which can take a while behind a proxy, the caller says
-    /// so as it asks for the next (<see cref="NextDeviceRangeRequest.Sending"/>), or the range is asked for again after 15 seconds. It ends once the job has read all of
+    /// so as it asks for the next (<see cref="NextDeviceRangeRequest.Sending"/>), or the range is asked for again: at once where the caller says who it is (<see cref="NextDeviceRangeRequest.SenderId"/>), or after 15 seconds. It ends once the job has read all of
     /// it, so nothing is sent faster than the destination takes it. What's missing of a range that breaks off is asked for again.
     /// </summary>
     /// <param name="id">Which files (<see cref="DeviceFiles.Id"/>)</param>
@@ -93,6 +93,12 @@ public sealed record NextDeviceRangeRequest(IReadOnlyCollection<string> Ids)
 {
     /// <summary>The ranges the caller is sending now, which nobody else is asked for meanwhile.</summary>
     public IReadOnlyCollection<DeviceRange> Sending { get; init; } = [];
+
+    /// <summary>
+    /// Any id of the caller's own, the same each time it asks. A question it asked before gets nothing anymore, as it no longer waits
+    /// for the answer, and what it was asked for but doesn't say it's sending never reached it, so that's asked for again at once.
+    /// </summary>
+    public string? SenderId { get; init; }
 
     /// <summary>
     /// Whether the files can't be sent from now on, as when the page that has them is closed; their jobs then wait at once, rather

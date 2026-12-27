@@ -28,6 +28,7 @@ public sealed class DeviceFileSender : IAsyncDisposable
     private readonly CancellationTokenSource _stopping = new();
     private readonly ConcurrentDictionary<DeviceRange, Task> _sending = new();
     private readonly Lock _lock = new();
+    private readonly string _id = Guid.NewGuid().ToString("N");
     private CancellationTokenSource _changed = new();
     private Task? _running;
 
@@ -160,7 +161,7 @@ public sealed class DeviceFileSender : IAsyncDisposable
                 }
                 // It answers sooner, unless the connection is gone without a word
                 either.CancelAfter(LongestAnswer);
-                var next = await _operations.NextAsync(new NextDeviceRangeRequest([.. _all.Keys]) { Sending = [.. _sending.Keys] }, either.Token).ConfigureAwait(false);
+                var next = await _operations.NextAsync(new NextDeviceRangeRequest([.. _all.Keys]) { Sending = [.. _sending.Keys], SenderId = _id }, either.Token).ConfigureAwait(false);
                 wait = ShortestWait;
                 foreach (var id in next.Forgotten)
                 {
@@ -222,7 +223,8 @@ public sealed class DeviceFileSender : IAsyncDisposable
         }
         catch (Exception ex) when (ex is OperationCanceledException or NaqelException or HttpRequestException or IOException or ObjectDisposedException)
         {
-            // It's asked for again where it's still wanted
+            // It's asked for again where it's still wanted, but not at once, as that may fail the same way
+            await Task.Delay(ShortestWait, _stopping.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
         finally
         {

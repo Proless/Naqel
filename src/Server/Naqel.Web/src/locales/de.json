@@ -150,7 +150,9 @@
       "location": "Ein Speicherort",
       "files": "Dateien in einem Speicherort",
       "filesOfComputer": "Dateien auf diesem Computer oder in einem Speicherort",
+      "filesOfDevice": "Dateien auf Ihrem Gerät oder in einem Speicherort",
       "toLink": "Ein Link",
+      "toLocationOrLink": "Ein Speicherort oder ein Link",
       "otherLocation": "Ein anderer Speicherort"
     },
     "empty": {

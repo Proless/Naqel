@@ -21,6 +21,8 @@ internal sealed class DeviceRanges(TimeProvider time)
 
     private readonly Lock _lock = new();
     private readonly List<WantedRange> _wanted = [];
+    // The question each sender that says who it is waits for an answer to
+    private readonly Dictionary<string, Device> _askers = new(StringComparer.Ordinal);
     private TaskCompletionSource _changed = NewSignal();
 
     public TimeProvider Time => time;
@@ -48,33 +50,71 @@ internal sealed class DeviceRanges(TimeProvider time)
         return range;
     }
 
-    /// <summary>The one asked for first among these files that nobody is about to send, for the caller to send.</summary>
-    public DeviceRange? Take(IReadOnlySet<string> ids)
+    /// <summary>Whether whoever asked asks anew, and no longer waits for this answer.</summary>
+    public bool IsOver(Device device, string? sender)
     {
         lock (_lock)
         {
+            return sender != null && _askers.GetValueOrDefault(sender) != device;
+        }
+    }
+
+    /// <summary>The one asked for first among these files that nobody is about to send, for the caller to send.</summary>
+    public DeviceRange? Take(IReadOnlySet<string> ids, Device device, string? sender)
+    {
+        lock (_lock)
+        {
+            if (sender != null && _askers.GetValueOrDefault(sender) != device)
+            {
+                return null;
+            }
             var now = time.GetUtcNow();
             var range = _wanted.Find(range => ids.Contains(range.Files.Id) && !(now - range.TakenAt < ToBegin) && range.SentBy is not { IsAsking: true });
             if (range == null)
             {
                 return null;
             }
-            (range.TakenAt, range.SentBy) = (now, null);
+            (range.TakenAt, range.SentBy, range.AskedOf) = (now, null, sender);
             return new DeviceRange(range.Files.Id, range.File, range.Offset, range.Length);
         }
     }
 
-    /// <summary>Notes that a device is sending these, though nothing of them is here yet.</summary>
-    public void Keep(IEnumerable<DeviceRange> sending, Device device)
+    /// <summary>
+    /// Notes that a device asks, and is sending these, though nothing of them is here yet. What else its sender was asked for never
+    /// reached it, or couldn't be sent, so it's to be asked for again.
+    /// </summary>
+    public void Ask(IReadOnlyCollection<DeviceRange> sending, Device device, string? sender)
     {
         lock (_lock)
         {
+            if (sender != null)
+            {
+                _askers[sender] = device;
+                foreach (var range in _wanted.Where(range => range.AskedOf == sender && !sending.Any(sent => (sent.Id, sent.File, sent.Offset) == (range.Files.Id, range.File, range.Offset))))
+                {
+                    (range.TakenAt, range.SentBy, range.AskedOf) = (null, null, null);
+                }
+            }
             foreach (var sent in sending)
             {
                 if (Find(sent.Id, sent.File, sent.Offset) is { } range)
                 {
                     (range.TakenAt, range.SentBy) = (time.GetUtcNow(), device);
                 }
+            }
+        }
+        // For a question it asked before to end, and for others it was kept from
+        Signal();
+    }
+
+    /// <summary>Notes that a device doesn't wait for an answer anymore.</summary>
+    public void EndAsking(Device device, string? sender)
+    {
+        lock (_lock)
+        {
+            if (sender != null && _askers.GetValueOrDefault(sender) == device)
+            {
+                _askers.Remove(sender);
             }
         }
     }
@@ -191,6 +231,9 @@ internal sealed class WantedRange(DeviceRanges ranges, DeviceStorage files, int 
 
     /// <summary>The device that said it's sending it, though nothing of it is here yet.</summary>
     public Device? SentBy { get; set; }
+
+    /// <summary>Which sender was asked for it last, where it said who it is.</summary>
+    public string? AskedOf { get; set; }
 
     /// <summary>How much of it the job has.</summary>
     public long Received { get; private set; }
