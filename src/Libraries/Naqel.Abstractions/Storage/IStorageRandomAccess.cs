@@ -10,8 +10,8 @@ namespace Naqel.Storage;
 /// </summary>
 /// <remarks>
 /// What's written this way is there under the name it's opened by, whole or not. So a new file is made by the storage's
-/// target (<see cref="IStorage.OpenWrite"/>), whose session gives it a name of its own, which is its
-/// <see cref="ITargetSession.ResumeToken"/>, and the file's once it's whole.
+/// target (<see cref="IStorage.OpenWrite"/>), whose session gives it a name of its own, which its metadata say
+/// (<see cref="StorageMetadata.PartialPath"/>), and the file's once it's whole.
 /// </remarks>
 public interface IStorageRandomAccess
 {

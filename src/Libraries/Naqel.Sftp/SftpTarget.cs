@@ -94,7 +94,11 @@ internal sealed class SftpTarget(SftpStorage storage, string path, WriteMode mod
 
         public string? Location => storage.Describe().TrimEnd('/') + "/" + file.Path;
 
-        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = file.Path };
+        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string>
+        {
+            [StorageMetadata.Path] = file.Path,
+            [StorageMetadata.PartialPath] = file.PartialPath
+        };
 
         public async Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken)
         {

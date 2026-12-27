@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Naqel.Files;
 using Naqel.Plugins;
 using Naqel.Storage;
@@ -77,18 +78,19 @@ internal sealed class JobFiles : IJobFiles
         var target = RelativePath.Combine(_folder, path);
         var length = new FileInfo(file).Length;
         SavedFile saved;
+        string? partial = null;
         if (storage is FileStorage folder && await folder.TryMoveInAsync(file, target, _request.WriteMode, cancellationToken).ConfigureAwait(false) is { } item)
         {
             saved = new SavedFile(path, item.Path, folder.LocalPathOf(item.Path), length) { Tag = tag };
         }
         else
         {
-            var result = await Transfer.From(FileSource.At(file)).To(storage.OpenWrite(target, _request.WriteMode, null)).WithReadBack(_checkSaved())
+            var result = await Transfer.From(FileSource.At(file)).To(Noted(storage.OpenWrite(target, _request.WriteMode, null), path, goesOn: false)).WithReadBack(_checkSaved())
                 .RunAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
             saved = SavedAs(result, path, target, tag);
+            partial = PartialOf(result);
         }
-        // It's there now, whatever comes, so it's kept as saved
-        await AddAsync(saved, CancellationToken.None).ConfigureAwait(false);
+        await KeepAsync(saved, partial, cancellationToken).ConfigureAwait(false);
         File.Delete(file);
         return saved;
     }
@@ -109,18 +111,77 @@ internal sealed class JobFiles : IJobFiles
         else
         {
             within = RelativePath.Combine(_folder, path);
-            target = (await StorageAsync(cancellationToken).ConfigureAwait(false)).OpenWrite(within, _request.WriteMode, info);
+            target = Noted((await StorageAsync(cancellationToken).ConfigureAwait(false)).OpenWrite(within, _request.WriteMode, info), path, goesOn: false);
         }
         var result = await Transfer.From(content).To(target).WithReadBack(ReadsBack).RunAsync(progress, cancellationToken: cancellationToken).ConfigureAwait(false);
         var saved = SavedAs(result, path, within, tag);
-        await AddAsync(saved, CancellationToken.None).ConfigureAwait(false);
+        await KeepAsync(saved, PartialOf(result), cancellationToken).ConfigureAwait(false);
         return saved;
+    }
+
+    /// <summary>
+    /// Has a transfer's target note the partial file each of its sessions writes, so it's found where the transfer couldn't
+    /// delete it, as when Naqel stopped at once, or the server went on with an upload for a while. Those of earlier transfers
+    /// of the file are deleted when it's written anew, and once more when it's saved (<see cref="KeepAsync"/>), or with the
+    /// job.
+    /// </summary>
+    /// <param name="target">What writes the file into the job's storage</param>
+    /// <param name="path">The file's path in the job</param>
+    /// <param name="goesOn">Whether the transfer keeps what it needs to go on with a partial file, which then isn't noted</param>
+    public ITransferTarget Noted(ITransferTarget target, string path, bool goesOn) => _storage == null ? target : new NotedTarget(this, target, path, goesOn);
+
+    /// <summary>Keeps a file as saved, and deletes what earlier transfers of it left.</summary>
+    /// <param name="file">The file</param>
+    /// <param name="partial">The partial file it was written into, if it was noted</param>
+    /// <param name="cancellationToken">Leaves the rest for when the job is removed</param>
+    public async Task KeepAsync(SavedFile file, string? partial, CancellationToken cancellationToken)
+    {
+        // It's there now, whatever comes, so it's kept as saved
+        await _files.AddAsync(new JobFileEntry(file), partial, CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            await DeleteLeftoversAsync(file.Path, isSaved: true, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The file is saved all the same
+        }
+    }
+
+    /// <summary>The partial file a transfer wrote into, where its target says that.</summary>
+    public static string? PartialOf(TransferResult result) => result.TargetMetadata.GetValueOrDefault(StorageMetadata.PartialPath);
+
+    // Deletes the partial files noted for a file. A server may finish an upload only after its file was deleted, so they're
+    // noted until the file is saved
+    private async Task DeleteLeftoversAsync(string path, bool isSaved, CancellationToken cancellationToken)
+    {
+        if (_storage is not IStorageDelete deleter)
+        {
+            return;
+        }
+        foreach (var left in (await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.IsPartial && kept.File.Path == path))
+        {
+            var partial = PathOf(left.File);
+            try
+            {
+                await SavedFiles.DeleteUnfinishedAsync(deleter, partial, cancellationToken).ConfigureAwait(false);
+                if (isSaved)
+                {
+                    await _files.ReplaceUnfinishedAsync(partial, null, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+            catch (TransferException ex)
+            {
+                // Nothing a file fails for
+                Trace.TraceWarning($"The partial file {partial} of the job {_request.JobId} couldn't be deleted: {ex.Message}");
+            }
+        }
     }
 
     public Task AddAsync(SavedFile file, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return _files.AddAsync(new JobFileEntry(file), cancellationToken);
+        return _files.AddAsync(new JobFileEntry(file), insteadOf: null, cancellationToken);
     }
 
     public async Task<IReadOnlyList<SavedFile>> GetSavedAsync(CancellationToken cancellationToken) => await GetAsync(unfinished: false, cancellationToken).ConfigureAwait(false);
@@ -166,10 +227,9 @@ internal sealed class JobFiles : IJobFiles
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         _ = RandomAccessOf(storage);
         await using var session = await OpenSessionAsync(storage, path, unfinished: null, length: null, cancellationToken).ConfigureAwait(false);
-        var partial = session.ResumeToken ?? throw NotAnywhere(storage);
-        var storagePath = storage is ILocalStorage folder ? Path.GetRelativePath(folder.LocalPathOf(""), partial).Replace(Path.DirectorySeparatorChar, '/') : partial;
-        var file = new SavedFile(path, storagePath, null, null) { Tag = tag };
-        await _files.AddAsync(new JobFileEntry(file, IsUnfinished: true), CancellationToken.None).ConfigureAwait(false);
+        var partial = session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) ?? throw NotAnywhere(storage);
+        var file = new SavedFile(path, partial, null, null) { Tag = tag };
+        await _files.AddAsync(new JobFileEntry(file, IsUnfinished: true), insteadOf: null, CancellationToken.None).ConfigureAwait(false);
         return file;
     }
 
@@ -210,7 +270,7 @@ internal sealed class JobFiles : IJobFiles
         ArgumentNullException.ThrowIfNull(file);
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         var path = PathOf(file);
-        await SavedFiles.DeleteUnfinishedAsync(storage, path, cancellationToken).ConfigureAwait(false);
+        await SavedFiles.DeleteUnfinishedAsync(storage as IStorageDelete ?? throw CantDelete(storage), path, cancellationToken).ConfigureAwait(false);
         await _files.ReplaceUnfinishedAsync(path, null, CancellationToken.None).ConfigureAwait(false);
     }
 
@@ -222,7 +282,7 @@ internal sealed class JobFiles : IJobFiles
         }
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         var missing = new ConcurrentDictionary<JobFileEntry, bool>();
-        await Parallel.ForEachAsync((await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.File.StoragePath != null),
+        await Parallel.ForEachAsync((await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.File.StoragePath != null && !kept.IsPartial),
             new ParallelOptions { MaxDegreeOfParallelism = LookedForAtOnce, CancellationToken = cancellationToken }, async (kept, token) =>
             {
                 if (!await IsThereAsync(storage, kept, token).ConfigureAwait(false))
@@ -259,7 +319,7 @@ internal sealed class JobFiles : IJobFiles
     }
 
     private async Task<IReadOnlyList<SavedFile>> GetAsync(bool unfinished, CancellationToken cancellationToken) =>
-        [.. (await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.IsUnfinished == unfinished).Select(kept => kept.File)];
+        [.. (await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.IsUnfinished == unfinished && !kept.IsPartial).Select(kept => kept.File)];
 
     // What a transfer wrote, at the path in the storage it says, or was asked for; at none for one that was uploaded to a link
     private static SavedFile SavedAs(TransferResult result, string path, string? within, string? tag)
@@ -316,6 +376,27 @@ internal sealed class JobFiles : IJobFiles
 
     private static TransferException NotAnywhere(IStorage storage) =>
         new($"Files can't be written in any order to a {storage.GetType().Name}", TransferErrorKind.Unsupported, side: TransferSide.Target);
+
+    private static TransferException CantDelete(IStorage storage) =>
+        new($"Files can't be deleted from a {storage.GetType().Name}", TransferErrorKind.Unsupported, side: TransferSide.Target);
+
+    // Writes as another target does, and notes the partial file of each session before anything is written into it
+    private sealed class NotedTarget(JobFiles files, ITransferTarget target, string path, bool goesOn) : ITransferTarget
+    {
+        public TargetCapabilities Capabilities => target.Capabilities;
+
+        public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
+        {
+            await files.DeleteLeftoversAsync(path, isSaved: false, cancellationToken).ConfigureAwait(false);
+            var session = await target.OpenAsync(request, cancellationToken).ConfigureAwait(false);
+            if (!(goesOn && session.ResumeToken != null) && session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) is { } partial)
+            {
+                var file = new SavedFile(path, partial, null, null);
+                await files._files.AddAsync(new JobFileEntry(file, IsUnfinished: true, IsPartial: true), insteadOf: null, CancellationToken.None).ConfigureAwait(false);
+            }
+            return session;
+        }
+    }
 
     // A file of a storage that's only read by its ranges, each with a request of its own, as it was when it was opened
     private sealed class RangeFile(ITransferSource source, SourceInfo info) : IStorageFile

@@ -214,6 +214,29 @@ public sealed class StorageTests
 
     [Theory]
     [MemberData(nameof(Storages))]
+    public async Task A_write_says_where_its_partial_file_is_which_can_be_deleted_without_it(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        string partial;
+        await using (var session = await under.Storage.OpenWrite("films/a.txt", WriteMode.Overwrite, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = 1 }), Token))
+        {
+            partial = session.Metadata[StorageMetadata.PartialPath];
+            await session.WritePartAsync(ByteRange.All, new MemoryStream([1]), Token);
+        }
+        Assert.True(StorageFileNames.IsPartialOf(partial, "films/a.txt"));
+        Assert.Equal(new Dictionary<string, byte[]> { [partial] = [1] }, under.Files());
+
+        for (var time = 0; time < 2; time++)
+        {
+            // One that's gone already is deleted too
+            await ((IStorageDelete)under.Storage).DeleteAsync(new StorageItem(partial, partial, IsFolder: false), Token);
+        }
+
+        Assert.Empty(under.Files());
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
     public async Task A_file_never_replaces_a_folder(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);

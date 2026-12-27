@@ -509,7 +509,11 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
 
         public string? Location => storage.UriOf(file.Path).AbsoluteUri;
 
-        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string> { [StorageMetadata.Path] = file.Path };
+        public IReadOnlyDictionary<string, string> Metadata => new Dictionary<string, string>
+        {
+            [StorageMetadata.Path] = file.Path,
+            [StorageMetadata.PartialPath] = file.PartialPath
+        };
 
         public Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken) => put.WritePartAsync(range, content, cancellationToken);
 

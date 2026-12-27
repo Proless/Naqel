@@ -259,9 +259,14 @@ internal sealed class NaqelJob : IEngineJob
             // Where the user's rules say for these files, if they say; the same for the job from then on
             var content = new JobContent { Files = [.. known.Select(file => new ContentFile(file.Name, file.Length))] };
             var destination = await _engine.Host.PlaceAsync(_request, content, token).ConfigureAwait(false);
+            var moved = destination != _request.Destination;
             lock (_lock)
             {
                 _request = _request with { Destination = destination };
+            }
+            if (moved)
+            {
+                jobFiles = await _engine.Host.OpenFilesAsync(_request, token).ConfigureAwait(false);
             }
             Report(Summarize(files, JobState.Transferring, rate: 0));
 
@@ -314,7 +319,9 @@ internal sealed class NaqelJob : IEngineJob
                 }
                 (target, var claim) = await _engine.Files.ClaimAsync(Id, _request.Destination, target, about, token).ConfigureAwait(false);
                 using var claimed = claim;
-                var operation = _engine.Client.From(item.Source).To(target)
+                // Where the upload can't go on after it broke off, what's left of it is found all the same
+                var ownFiles = jobFiles as JobFiles;
+                var operation = _engine.Client.From(item.Source).To(ownFiles?.Noted(target, item.Path, goesOn: true) ?? target)
                     .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
                     .WithReadBack(_engine.ReadBack)
                     .Build();
@@ -345,8 +352,8 @@ internal sealed class NaqelJob : IEngineJob
                 }
 
                 files[index] = files[index] with { Transferred = result.Transferred, Length = result.Transferred, Done = true, Location = result.Location, Parts = [] };
-                // It's there now, whatever comes, so it's kept as saved
-                await jobFiles.AddAsync(new SavedFile(item.Path, StoragePathOf(target, result), result.Location, result.Transferred), CancellationToken.None).ConfigureAwait(false);
+                var saved = new SavedFile(item.Path, StoragePathOf(target, result), result.Location, result.Transferred);
+                await (ownFiles?.KeepAsync(saved, JobFiles.PartialOf(result), token) ?? jobFiles.AddAsync(saved, CancellationToken.None)).ConfigureAwait(false);
                 Report(Summarize(files, JobState.Transferring, rate: 0));
             }
         }

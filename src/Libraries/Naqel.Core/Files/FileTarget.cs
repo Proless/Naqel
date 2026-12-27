@@ -221,7 +221,7 @@ public sealed class FileTarget : ITransferTarget
 
         public IReadOnlyDictionary<string, string> Metadata => _storagePath == null
             ? new Dictionary<string, string>()
-            : new Dictionary<string, string> { [StorageMetadata.Path] = _storagePath(_path) };
+            : new Dictionary<string, string> { [StorageMetadata.Path] = _storagePath(_path), [StorageMetadata.PartialPath] = _storagePath(_partial) };
 
         public long DurableFrom(long position) => _durable.LengthFrom(position);
 

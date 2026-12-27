@@ -587,6 +587,80 @@ public sealed class JobFilesTests : IAsyncDisposable
         Assert.Equal(0, await file.ReadAsync(100_000, read, Token));
     }
 
+    // Content that ends before its end
+    private static MemorySource Broken(int length) => new(new byte[length]) { IsRepeatable = false, SupportsRanges = false, WrapContent = (_, _, _) => new MemoryStream(new byte[length / 2]) };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_an_upload_that_broke_off_left_is_deleted_once_its_file_is_saved(bool isWhole)
+    {
+        var writing = () => { };
+        _locations.Add("leaving", new CloudStorage(new FileStorage(Path.Combine(_temp, "leaving"))) { Wrap = target => new LeavingTarget(target, () => writing()) });
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://leaving/"));
+        await Assert.ThrowsAsync<TransferFailedException>(() => files.SaveAsync(Broken(5_000), "a.mp4", null, null, Token));
+        var left = Assert.Single(In("leaving"));
+        await Assert.ThrowsAsync<TransferFailedException>(() => files.SaveAsync(Broken(5_000), "another.mp4", null, null, Token));
+        // It's nothing an engine can go on with
+        Assert.Empty(await files.GetUnfinishedAsync(Token));
+        Assert.Empty(await files.GetSavedAsync(Token));
+        Assert.Empty(await files.ForgetMissingAsync(Token));
+        // Its server finishes it only now
+        string[] meanwhile = [];
+        writing = () =>
+        {
+            meanwhile = In("leaving");
+            File.WriteAllText(Path.Combine(_temp, "leaving", left), "late");
+        };
+
+        var saved = isWhole ? await SaveAsync(files, "a.mp4") : await files.SaveAsync(new MemorySource(new byte[5_000]), "a.mp4", null, null, Token);
+
+        Assert.Equal(2, meanwhile.Length);
+        Assert.DoesNotContain(left, meanwhile);
+        // What's left of another file isn't this one's
+        Assert.Equal(["a.mp4", "another.mp4"], In("leaving").Select(path => path.EndsWith(".naqel-part", StringComparison.Ordinal) ? path[..^".12345678.naqel-part".Length] : path));
+        Assert.Equal([saved], await files.GetSavedAsync(Token));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_an_upload_that_broke_off_left_is_deleted_with_its_job_also_after_a_restart(bool deleteData)
+    {
+        _locations.Add("leaving", new CloudStorage(new FileStorage(Path.Combine(_temp, "leaving"))) { Wrap = target => new LeavingTarget(target) });
+        var manager = await StartAsync(_engine);
+        var job = await AddAsync(manager, "location://leaving/");
+        await Assert.ThrowsAsync<TransferFailedException>(async () => await (await OpenAsync(job)).SaveAsync(Broken(5_000), "album/a.mp4", null, null, Token));
+        Assert.Equal(2, In("leaving").Length);
+        await manager.DisposeAsync();
+
+        await (await StartAsync(_engine)).RemoveAsync(job.Id, deleteData, Token);
+
+        Assert.Empty(In("leaving"));
+    }
+
+    [Fact]
+    public async Task A_file_is_saved_also_where_what_an_earlier_upload_left_cant_be_deleted()
+    {
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://server/"));
+        await Assert.ThrowsAsync<TransferFailedException>(() => files.SaveAsync(Broken(5_000), "a.mp4", null, null, Token));
+        var asked = 0;
+        _server.Asked = (what, _) =>
+        {
+            if (what == "delete")
+            {
+                asked++;
+                throw new TransferException("The server doesn't allow it", TransferErrorKind.AccessDenied, side: TransferSide.Target);
+            }
+        };
+
+        var saved = await files.SaveAsync(new MemorySource(new byte[5_000]), "a.mp4", null, null, Token);
+
+        Assert.Equal(2, asked);
+        Assert.Equal([saved], await files.GetSavedAsync(Token));
+        Assert.Equal(["a.mp4"], In("server"));
+    }
+
     [Theory]
     // The link is what the job's only file goes to, unless it's a folder
     [InlineData("https://example.test/upload", "a.mp4", "https://example.test/upload")]
