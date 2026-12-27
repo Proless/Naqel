@@ -48,6 +48,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly StorageRoutes _routes;
     private volatile bool _startFollowUps;
     private volatile bool _checkSavedFiles;
+    private volatile bool _prefersWorkFolder;
     private readonly IJobPlacement? _placement;
     // The jobs the rules place, read by their engines while the manager holds its lock
     private readonly ConcurrentDictionary<string, ManagedJob> _byRules = new(StringComparer.Ordinal);
@@ -85,6 +86,7 @@ public sealed class JobManager : IAsyncDisposable
         _initialObservers = [.. options.Observers];
         _startFollowUps = options.StartFollowUps;
         _checkSavedFiles = options.CheckSavedFiles;
+        _prefersWorkFolder = options.PrefersWorkFolder;
         _placement = options.Placement;
         if (options.Engines.Count == 0)
         {
@@ -100,7 +102,7 @@ public sealed class JobManager : IAsyncDisposable
         _saved = new SavedFiles(_store, _routes);
         _workFolders = new WorkFolders(options.WorkFolder, options.WorkFolderLimit, options.FormerWorkFolders, options.WorkFolderMissing, options.WorkFolderWithin, options.DiskOf, () => _reports.Writer.TryWrite(new QueueChanged()));
         _deliveries = new Deliveries(jobId => _jobs.Find(jobId)?.Limits ?? JobLimits.None, () => (_routes.Engine?.TransferOptions ?? TransferOptions.Default).MaxConnections);
-        _moves = new FileMoves(_jobs, _saved, OnFaulted);
+        _moves = new FileMoves(_jobs, _saved, () => _reports.Writer.TryWrite(new QueueChanged()), OnFaulted);
         _files = new WrittenFiles(() => _reports.Writer.TryWrite(new QueueChanged()));
         _folders = new JobFolders(_locations, options.LocalFiles);
         _engines = [.. options.Engines];
@@ -154,6 +156,16 @@ public sealed class JobManager : IAsyncDisposable
     {
         get => _checkSavedFiles;
         set => _checkSavedFiles = value;
+    }
+
+    /// <summary>
+    /// Whether jobs work in their folders also where they could do without (<see cref="JobManagerOptions.PrefersWorkFolder"/>).
+    /// Changes take effect for what starts after.
+    /// </summary>
+    public bool PrefersWorkFolder
+    {
+        get => _prefersWorkFolder;
+        set => _prefersWorkFolder = value;
     }
 
     /// <summary>
@@ -217,7 +229,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, _deliveries, () => _checkSavedFiles, PlaceAsync);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, _deliveries, () => _checkSavedFiles, () => _prefersWorkFolder, PlaceAsync, _moves);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {
@@ -488,6 +500,11 @@ public sealed class JobManager : IAsyncDisposable
             {
                 throw new InvalidOperationException($"A job that is {job.Info.State} can't go to another resolver");
             }
+            if (job.Info.Move)
+            {
+                // Only Naqel's own engine moves files, and starting over would delete what was moved
+                throw new InvalidOperationException("A job that moves files can't go to another resolver");
+            }
             var taker = Resolvers.Match(job.Info.Reference, job.Info.Destination, resolver);
             ThrowIfCannotSave(taker.Engine, job.Info.Destination, nameof(resolver));
             await TakeFromEngineAsync(job, deleteData: true).ConfigureAwait(false);
@@ -512,7 +529,8 @@ public sealed class JobManager : IAsyncDisposable
     /// <summary>
     /// Stops a job for good and forgets it, with what its engine can't use anymore of an unfinished one. With
     /// <paramref name="deleteData"/>, its engine also deletes what it transferred. The folders made for what's deleted go
-    /// with it, once they're empty.
+    /// with it, once they're empty. What a job moved (<see cref="JobInfo.Move"/>) stays, whatever <paramref name="deleteData"/>
+    /// says, as it may be the only copy.
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such job</exception>
     /// <exception cref="NotSupportedException">The job's engine can't delete what it transferred</exception>
@@ -528,14 +546,18 @@ public sealed class JobManager : IAsyncDisposable
 
     private async Task RemoveAsync(ManagedJob job, bool deleteData)
     {
+        deleteData &= !job.Info.Move;
         if (deleteData && job.Engine is { Capabilities.DeleteData: false } engine)
         {
             throw new NotSupportedException($"The engine {engine.Name} can't delete what its jobs transferred");
         }
         // Its files would stay, on the share that isn't there now, and nothing would know of them anymore
-        if (deleteData && job.EngineJobId != null && await _locations.MissingAsync(job.Info.Destination, fresh: true, _shutdown.Token).ConfigureAwait(false) is { } missing)
+        foreach (var place in deleteData && job.EngineJobId != null ? [job.Info.Destination, .. JobData.LocationsMovedTo(job.Info.Data).Select(name => StorageLocations.UriOf(name))] : Array.Empty<Uri>())
         {
-            throw StorageLocations.Gone(missing, TransferSide.Target);
+            if (await _locations.MissingAsync(place, fresh: true, _shutdown.Token).ConfigureAwait(false) is { } missing)
+            {
+                throw StorageLocations.Gone(missing, TransferSide.Target);
+            }
         }
         if (job.Finishing is { } finishing)
         {
@@ -1077,8 +1099,19 @@ public sealed class JobManager : IAsyncDisposable
     // its progress counts
     private async Task ApplyAsync(ManagedJob job, JobSnapshot snapshot)
     {
-        job.EngineState = snapshot.State;
         var info = job.Info with { Progress = snapshot };
+        if (job.Holds > 0)
+        {
+            // It only stopped for its files to be moved, and goes on after
+            job.Info = info;
+            return;
+        }
+        job.EngineState = snapshot.State;
+        if (snapshot is { ContentComplete: true, State: not JobState.Seeding })
+        {
+            // What's still shared may be read from there
+            await _workFolders.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
+        }
         switch (job.Info.State)
         {
             case JobState.Queued or JobState.Paused or JobState.Failed or JobState.Finishing:
@@ -1102,7 +1135,6 @@ public sealed class JobManager : IAsyncDisposable
         if (snapshot.ContentComplete)
         {
             job.Info = info;
-            await _workFolders.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
             await _completion.BeginAsync(job).ConfigureAwait(false);
         }
         else if (snapshot.State == JobState.Failed)

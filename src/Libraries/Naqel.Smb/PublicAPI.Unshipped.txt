@@ -31,3 +31,4 @@ Naqel.Smb.SmbStorage.OpenWrite(string! path, Naqel.Storage.WriteMode mode, Naqel
 Naqel.Smb.SmbStorage.Options.get -> Naqel.Smb.SmbOptions!
 Naqel.Smb.SmbStorage.SmbStorage(Naqel.Smb.SmbOptions! options) -> void
 Naqel.Smb.SmbStorage.OpenAsync(string! path, bool write, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.IStorageFile!>!
+Naqel.Smb.SmbStorage.TryMoveFromAsync(Naqel.Storage.IStorage! from, Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!

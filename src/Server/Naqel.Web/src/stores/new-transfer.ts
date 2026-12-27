@@ -5,8 +5,9 @@ import { useLinkResolvers } from '../composables/useLinkResolvers'
 import { t } from '../i18n'
 import { translatePlugin } from '../i18n/plugins'
 import { parseLinks } from '../lib/actions'
+import { isOfDevice, placeholderOf, type DeviceEntry } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
-import { uploadLink, type PickedItem } from '../lib/files'
+import { folderOfLink, uploadLink, type PickedItem } from '../lib/files'
 import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/jobs'
 import { nameOf, notAdded, totalSize, withItems, type NewItem } from '../lib/new-transfers'
 import { placeOf } from '../lib/destinations'
@@ -15,6 +16,7 @@ import { catalogQueryFor } from '../lib/plugins'
 import { mostInWorkFolder } from '../lib/server-settings'
 import { chosenSize, itemsBlocks } from '../lib/views'
 import { useDesktop } from './desktop'
+import { useDeviceFiles } from './device-files'
 import { useLocations } from './locations'
 import { useResolvers } from './resolvers'
 import { useServer } from './server'
@@ -25,6 +27,9 @@ import { useTransfers } from './transfers'
 export const RULES = '__rules__'
 /** A link to upload to, typed in a field of its own, as a choice of where transfers go. */
 export const UPLOAD_LINK = '__link__'
+
+// The biggest file the server keeps to open
+const MOST_STORED = 20_000_000
 
 /**
  * New: the links and files to transfer, where they go and how, from the first of them until they're added or it's closed. It's
@@ -38,6 +43,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   const locations = useLocations()
   const desktop = useDesktop()
   const resolvers = useResolvers()
+  const deviceFiles = useDeviceFiles()
 
   const open = ref(false)
   /** Counts each start, also of links that join those there, so what shows New can bring it into view. */
@@ -66,6 +72,8 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     set: (mode: WriteMode) => (chosenMode.value = mode),
   })
   const labels = ref<string[]>([])
+  // Whether files of a location are moved to another instead of copied
+  const wantsMove = ref(false)
 
   // Which resolver gets the links: for undefined, each the first that takes it, or one chosen for all; one that takes any link,
   // such as yt-dlp, takes pages of sites it doesn't list, and another refuses what it doesn't take, saying why
@@ -89,7 +97,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     const { links: found, invalid } = parseLinks(some ?? text.value)
     // One that's there already goes to the resolver it's handed over for now
     if (by) found.filter((link) => stateOf(link) && stateOf(link)!.asked !== by).forEach((link) => ask(link, by))
-    items.value = withItems(items.value, found.map((reference) => ({ reference, resolver: by })))
+    items.value = withItems(items.value, found.map((reference) => ({ reference, resolver: by, file: (!by && folderOfLink(reference)) || undefined })))
     text.value = [some === undefined ? '' : text.value.trim(), ...invalid].filter(Boolean).join(' ')
     if (invalid.length > 0) problem.value = t('transfers.adding.notALink', { text: invalid[0]! })
     return invalid.length === 0
@@ -106,22 +114,69 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     started.value++
   }
 
-  function addFiles(files: readonly PickedItem[]): void {
-    if (files.length === 0) return
-    start()
-    items.value = withItems(items.value, files.map((file) => ({ reference: file.uri, file })))
-  }
-
-  /** Files of this device, such as a torrent file, which a server can't read by itself, are kept with it, and go on as links. */
+  // Whether files are looked at, or kept with the server, before they're listed
   const storing = ref(false)
-  async function storeFiles(files: Iterable<File>): Promise<void> {
+
+  /**
+   * Takes files and folders of a location or of the computer: one that another resolver than Naqel's own opens, such as a torrent file, as a
+   * link, whose row says so and lets it be transferred itself instead.
+   */
+  async function addFiles(files: readonly PickedItem[]): Promise<void> {
+    if (files.length === 0) return
     start()
     storing.value = true
     try {
-      for (const file of files) {
-        const reference = await transfers.storeFile(file)
-        items.value = withItems(items.value, [{ reference }])
+      const openers = await openersAt(files.map(({ uri, isFolder }) => (isFolder ? null : uri)))
+      items.value = withItems(items.value, files.map((file, i) => ({ reference: file.uri, file: openers[i] ? undefined : file })))
+    } catch (failure) {
+      problem.value = messageOf(failure)
+    } finally {
+      storing.value = false
+    }
+  }
+  // Which resolver opens each file by itself, for the links given: undefined for none but Naqel's own, which transfers it
+  async function openersAt(links: readonly (string | null)[]): Promise<(string | undefined)[]> {
+    const asked = links.filter((link) => link !== null)
+    const found = asked.length > 0 ? await resolvers.find(asked) : []
+    const openers = new Map(asked.map((link, i) => [link, found[i]!.automatic]))
+    return links.map((link) => (link !== null && openers.get(link)) || undefined).map((name) => (name === 'naqel' ? undefined : name))
+  }
+
+  /**
+   * Takes files and folders of this device, which a server can't read by itself: a small file a resolver opens, such as a torrent
+   * file, is kept with the server and goes on as a link, and all else is sent once its transfer reads it.
+   */
+  async function addFromDevice(finding: Promise<DeviceEntry[]>): Promise<void> {
+    start()
+    storing.value = true
+    try {
+      const entries = await finding
+      // As it would the same file in a location
+      const openers = await openersAt(entries.map((entry) => (entry.isFolder || entry.size > MOST_STORED ? null : `location://from-your-device/${encodeURIComponent(entry.name)}`)))
+      for (const [i, device] of entries.entries()) {
+        const opener = openers[i]
+        items.value = withItems(items.value, [opener ? await opened(device, opener) : itself(device)])
       }
+    } catch (failure) {
+      problem.value = messageOf(failure)
+    } finally {
+      storing.value = false
+    }
+  }
+  const opened = async (device: DeviceEntry, opener: string): Promise<NewItem> => ({ reference: await transfers.storeFile(device.files[0]!.file), device, opener })
+  const itself = (device: DeviceEntry, opener?: string): NewItem => {
+    const reference = placeholderOf(device)
+    return { reference, device, opener, file: { name: device.name, uri: reference, isFolder: device.isFolder, size: device.size } }
+  }
+
+  /** Has a file of this device that a resolver opens be transferred itself, or opened again. */
+  async function switchOpening(item: NewItem): Promise<void> {
+    const { device, opener } = item
+    if (!device || !opener) return
+    storing.value = true
+    try {
+      const other = item.file ? await opened(device, opener) : itself(device, opener)
+      items.value = items.value.map((each) => (each.reference === item.reference ? other : each))
     } catch (failure) {
       problem.value = messageOf(failure)
     } finally {
@@ -133,29 +188,46 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     items.value = items.value.filter((item) => item.reference !== reference)
   }
 
+  // Not one another resolver opens, such as a torrent file, nor a whole location
+  const isMovable = (item: NewItem): boolean => Boolean(placeOf(item.reference)?.folder) && resolverOf(item) === 'naqel'
+  /** Whether there's a choice to move: files or folders of a location, going to a location. */
+  const canMove = computed(() => placeOf(to.value) !== null && items.value.some(isMovable))
+  const move = computed({ get: () => canMove.value && wantsMove.value, set: (on: boolean) => (wantsMove.value = on) })
+  const isMoved = (item: NewItem): boolean => move.value && isMovable(item)
+
   // A link is one transfer, or one for each of what it holds; a folder goes into one of its name, as copying one does anywhere
   const planned = computed(() =>
-    items.value.map((item) => ({
-      item,
-      transfers: item.file
-        ? [{ reference: item.reference, folder: item.file.isFolder ? item.file.name : undefined }]
-        : transfersOf(item.reference).map((transfer): NewTransfer => ({ ...transfer, resolver: transfer.resolver ?? resolver.value })),
-    })),
+    items.value.map((item) => {
+      const transfers: NewTransfer[] = item.file
+        ? [{ reference: item.reference, folder: item.file.isFolder ? item.file.name : undefined, resolver: 'naqel' }]
+        : transfersOf(item.reference).map((transfer) => ({ ...transfer, resolver: transfer.resolver ?? resolver.value }))
+      return { item, transfers: isMoved(item) ? transfers.map((transfer) => ({ ...transfer, resolver: 'naqel', move: true })) : transfers }
+    }),
   )
   const count = computed(() => planned.value.reduce((sum, each) => sum + each.transfers.length, 0))
 
-  /** Whether an item is downloaded, uploaded or copied, from where it's from and where they go. */
+  /** Whether something is sent by this page, which has to stay open for it. */
+  const fromDevice = computed(() => items.value.some((item) => item.device && isOfDevice(item.reference)))
+
+  /** Whether an item is downloaded, uploaded, copied or moved, from where it's from and where they go. */
   function typeFor(item: NewItem): TransferType {
     const destination = to.value === UPLOAD_LINK ? uploadTo.value : to.value === RULES || !to.value ? 'location:' : to.value
-    return typeOf({ reference: item.reference, destination, resolver: resolverOf(item) })
+    return typeOf({ reference: item.reference, destination, resolver: resolverOf(item), move: isMoved(item) })
   }
   const resolverOf = (item: NewItem): string => (item.file ? null : (stateOf(item.reference)?.asked ?? resolver.value ?? automaticOf(item.reference))) ?? 'naqel'
 
-  /** The resolver of one that would take what comes in any order, such as a torrent, and has to go in order where they go; null for none. */
-  const inOrder = computed(() => {
+  // What would take what comes in any order, such as a torrent, where they go in order
+  const goingInOrder = computed(() => {
     const place = placeOf(to.value)
     const goesInOrder = to.value === UPLOAD_LINK || locations.all.some((location) => location.name === place?.name && location.available && !location.abilities.randomAccess)
-    return goesInOrder ? (items.value.map(resolverOf).find((name) => resolvers.needsRandomAccess(name)) ?? null) : null
+    return goesInOrder ? items.value.filter((item) => resolvers.needsRandomAccess(resolverOf(item))) : []
+  })
+  /** The resolver of one that has to go in order, as it isn't put together in the work folder first; null for none. */
+  const inOrder = computed(() => {
+    const folder = settings.workFolder
+    const most = folder?.use === 'WhenThereIsRoom' ? (mostInWorkFolder(folder) ?? Infinity) : 0
+    const one = goingInOrder.value.find((item) => !most || (sizeOf(item) ?? 0) > most)
+    return one ? resolverOf(one) : null
   })
 
   // One that's worked on in the work folder first, as where it goes is no folder of the computer, takes twice its size there while
@@ -166,7 +238,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     return isElsewhere ? items.value.filter((item) => resolvers.needsLocalFolder(resolverOf(item))) : []
   })
   watch(
-    () => throughWorkFolder.value.length > 0,
+    () => throughWorkFolder.value.length + goingInOrder.value.length > 0,
     (needed) => needed && void settings.loadWorkFolder().catch(() => undefined),
   )
   /** One that may be too large for the work folder: what it's called, what it may need there, and the most there can be; null for none. */
@@ -233,6 +305,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     uploadTo.value = ''
     chosenMode.value = undefined
     labels.value = []
+    wantsMove.value = false
     resolver.value = undefined
   }
 
@@ -248,7 +321,12 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     const stopped = (sending = new AbortController()).signal
     adding.value = true
     try {
-      const results = await transfers.addAll(asked.transfers, { writeMode: writeMode.value, labels: labels.value }, stopped)
+      // Those of this device get their links now, which last a day without a transfer
+      const devices = sent.flatMap(({ item }) => (item.file && item.device ? [item.device] : []))
+      const links = await deviceFiles.announce(devices, stopped)
+      const linkOf = new Map(devices.map((device, i) => [placeholderOf(device), links[i]!]))
+      const results = await transfers.addAll(asked.transfers.map((transfer) => ({ ...transfer, reference: linkOf.get(transfer.reference) ?? transfer.reference })), { writeMode: writeMode.value, labels: labels.value }, stopped)
+      asked.transfers.forEach(({ reference }, i) => results[i]!.error && linkOf.has(reference) && deviceFiles.forget(linkOf.get(reference)!))
       const failed = notAdded(sent, results)
       if (failed.length === 0) close()
       else items.value = failed
@@ -265,9 +343,9 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   watch(() => server.access?.allowed, (allowed) => allowed === false && close())
 
   return {
-    open, started, text, items, problem, to, uploadTo, folders, hasRules, writeMode, labels,
+    open, started, text, items, problem, to, uploadTo, folders, hasRules, writeMode, labels, canMove, move,
     resolver, resolverNames, takersOf, automaticOf, stateOf, look, offerOf, ask,
-    storing, adding, count, size, missing, inOrder, tooLargeForWorkFolder,
-    start, take, addFiles, storeFiles, remove, typeFor, sizeOf, add, close,
+    storing, adding, count, size, missing, inOrder, tooLargeForWorkFolder, fromDevice,
+    start, take, addFiles, addFromDevice, switchOpening, remove, typeFor, sizeOf, add, close,
   }
 })

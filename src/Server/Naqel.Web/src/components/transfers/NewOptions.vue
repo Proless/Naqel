@@ -23,6 +23,8 @@ const toHelp = computed(() => {
   if (draft.to === RULES) return t('transfers.adding.useRulesHelp')
   return draft.inOrder ? t('transfers.adding.inOrder', { resolver: resolvers.titleOf(draft.inOrder) }) : undefined
 })
+// Files of a location are copied, or moved
+const ways = computed(() => [{ label: t('transfers.adding.copy'), value: 'copy' }, { label: t('transfers.adding.move'), value: 'move' }])
 const writeModeHelp = computed(() => writeModes.find((mode) => mode.value === draft.writeMode)?.description)
 // The labels rules can go by and those transfers have already are there to choose
 const knownLabels = computed(() =>
@@ -51,6 +53,9 @@ const resolverHelp = computed(() => {
     <DestinationFolder v-model="draft.to" />
     <UFormField v-if="draft.to === UPLOAD_LINK" :label="t('transfers.adding.link')" :help="t('transfers.adding.linkHelp')">
       <UInput v-model="draft.uploadTo" dir="ltr" autocomplete="off" :placeholder="exampleLink" class="w-full" />
+    </UFormField>
+    <UFormField v-if="draft.canMove" :label="t('transfers.adding.locationFiles')" :help="draft.move ? t('transfers.adding.moveHelp') : undefined" data-testid="copy-or-move">
+      <UTabs :model-value="draft.move ? 'move' : 'copy'" :items="ways" :content="false" size="sm" color="neutral" class="w-full" :aria-label="t('transfers.adding.locationFiles')" @update:model-value="(way) => (draft.move = way === 'move')" />
     </UFormField>
     <UFormField :label="t('transfers.adding.whenThere')" :help="writeModeHelp">
       <USelect v-model="draft.writeMode" :items="writeModes" class="w-full" data-testid="write-mode" />

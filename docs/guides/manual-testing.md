@@ -67,7 +67,7 @@ Links to try with:
 | Open *Settings* › *Plugins* | HTTP, BitTorrent, WebDAV, SFTP, SMB, ntfy, Gotify, Webhook, yt-dlp and Real-Debrid, all loaded and switched on |
 | Open *Locations* | `downloads`, marked *Default*: your Downloads folder on the desktop, `/downloads` on the server |
 | Look at the side bar | *Transfers*, with a count, *Search videos*, *Locations* with a plus for a new one and each location set in below it, and at the foot *Settings*, *About*, whether it's connected, and the switch between light and dark |
-| Open *Transfers* before adding anything | *No transfers yet*, the bar a new transfer starts from, and what a download, an upload and a copy go from and to; a phone has *New transfer* above the bar at the bottom instead |
+| Open *Transfers* before adding anything | *No transfers yet*, the bar a new transfer starts from, and what a download, an upload, a copy and a move go from and to; a phone has *New transfer* above the bar at the bottom instead |
 | Open *Settings* › *About* | The version, *The desktop app, on this computer* or *A Naqel Server*, the links, and the libraries with their licences |
 
 ### Downloading over HTTP (both)
@@ -103,6 +103,17 @@ Links to try with:
 | Add a torrent with an upload link under *To* | Each of its files is uploaded to the link, and it completes without seeding |
 | On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
 
+### Files from your device (both)
+
+| Do | Expect |
+|---|---|
+| Drop a folder and a large file on the bar at the top of *Transfers*, and add them to a location | *New transfer* shows both with their sizes, as an *Upload* from *Your device*, and says to keep the page open. They arrive with the same content, the folder in one of its name |
+| Do it with a file larger than the free space on the server's own disk, to an SMB or WebDAV location | It arrives, and the server's data folder doesn't grow |
+| Switch off the device's network for ten seconds, and for two minutes | It goes on by itself; after a minute it says *Waiting for your device*, and goes on once the network is back |
+| Reload the page while it's transferring | The browser asks first. The transfer waits, and offers *Choose the file again*: another file is refused, and with the same it goes on where it was |
+| Restart the server while it's transferring | It goes on by itself, the page still open |
+| Open the page through the reverse proxy you use, and send a large file | It arrives |
+
 ### File hosts through Real-Debrid (both)
 
 This needs a Real-Debrid account, best a premium one, and a link to a file at a host it supports, such as one you uploaded yourself.
@@ -118,7 +129,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Add a link whose file is gone | It fails, saying the file is no longer available on its host |
 | Set *Simultaneous transfers* to 1 and add two links | One runs, the other is queued, while a transfer from elsewhere starts beside them |
 | Paste a magnet link of a torrent under a free licence, such as a distribution's, into *New transfer*, and choose *Real-Debrid* in its row | Its files, to choose from; nothing stays in the list at real-debrid.com while you only look. Added, the transfer waits, saying *Downloading on Real-Debrid* and how far, unless Real-Debrid has it already, then downloads; its details say resolver *Real-Debrid*, engine *Direct*. Once completed, the torrent is gone from the list at real-debrid.com |
-| Under *Choose files* › *Torrent file…*, pick a `.torrent` file of the device the browser is on; do it again by dropping one on the bar | Its row in *New transfer* shows its name and files, for BitTorrent and for Real-Debrid |
+| Under *Choose files* › *Files from this device…*, pick a `.torrent` file of the device the browser is on; do it again by dropping one on the bar | Its row in *New transfer* shows its name and files, for BitTorrent and for Real-Debrid |
 | Restart Naqel while a torrent waits for Real-Debrid | It goes on waiting, and isn't added there twice |
 | Sign out of Real-Debrid, and choose it for a magnet link | Its row says to sign in, with *Sign in*, and shows the files after |
 | In a failed transfer's details, press *Retry with BitTorrent* | It starts over with BitTorrent |
@@ -152,6 +163,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | In *Settings* › *Transfers*, set the work folder's limit to a little more than twice a playlist's largest video, and download the playlist into a WebDAV location with a speed limit | It's saved whole; the work folder never has more than the limit, and the next video starts once one before it is saved. With a limit smaller than one of the videos needs, the others are saved, and the transfer fails naming the space it needed |
 | In *Settings* › *Transfers* › *Work folder*, type a folder that isn't there and choose *Test*, then one that is, and save it | The first says it doesn't exist and isn't saved; the second works, and shows its disk and free space. In the desktop app, *Choose a folder…* picks one |
 | In *New transfer*, choose a quality whose size is more than half of what the work folder can hold, and a WebDAV location | It says how much the video may need and how much the work folder holds; with a location on a disk of the computer it doesn't |
+| In *Settings* › *Transfers* › *Work folder*, choose *When space is available* under *Usage*, download a torrent and a large file into a WebDAV location, and restart that server while they're uploaded | *New transfer* doesn't say the torrent is downloaded sequentially. Both are in the work folder first, and are uploaded again from there, the file also with its source gone. Once they're saved, and the torrent isn't shared from there, the work folder is empty |
 | Download files into a location on a nearly full disk, more than fit | Those that fit are saved; the others wait, saying how much space they need, and start within 30 seconds of files being deleted |
 | On a server whose location is on another disk than its data folder, download a large video there | Meanwhile the location has a folder `.naqel-work`, which Naqel's own file browser doesn't show and which is gone afterwards; the video is there as soon as it's joined, without *Finishing* |
 | Turn the storage's server off while a video is saved there, and on again later | The transfer waits or fails, saying why; retried, it only saves the video, without downloading it |
@@ -175,6 +187,11 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Do | Expect |
 |---|---|
 | In *Locations*, add one of kind *WebDAV* with a Nextcloud folder's URL (*Settings* › *WebDAV* in Nextcloud's Files), your user name and an app password, then browse it under *Choose files* › *From a location…*, and copy a file there | The folder's files and folders show; the copy lands in Nextcloud. A wrong password says the server refused the user name or password |
+| Copy a large file, and a folder with an empty folder in it, from one folder of the WebDAV location to another, and the same within an SMB location | The copy takes about as long as the server's disk does, while hardly anything passes the computer Naqel runs on; the empty folder is there too |
+| Among a location's files, *Move to…* a folder with a large file, an empty folder and a few small files to a location on another server or disk, and restart Naqel in the middle | A transfer of type *Move*, which goes on after the restart, reads each copy back before its original goes, and at the end the folder is whole in the new place and gone from the old. *Remove* from the list has no option to delete files |
+| The same to another folder of the same share or disk | It takes a moment, however large the folder is |
+| Move a folder of which a transfer that isn't completed uses a file | The move fails, naming that transfer, and nothing has moved. After removing the other transfer, *Retry* moves it |
+| Move the folder of a torrent that seeds to an SMB or SFTP location | The torrent seeds on from there, and its details have the new place |
 | In *Locations*, *Edit* the WebDAV location from its row's menu, change its name and its folder and leave the password empty | It's called the new name everywhere, its link and kind stay; the new folder shows in its row, and browsing it still signs in with the password kept |
 | *Test* a location from its row's menu, then in *New location* type a folder that is a file, such as `/etc/hostname` on the server, and press *Test* | The first says it works, having written and deleted a file; the second that it can be read but not written, and nothing is added |
 | Open *Locations* | Each available folder location says how much room its disk has, such as *120 GB free of 500 GB*; a WebDAV location its quota, where the server says one, and an SFTP or SMB location its server's disk |
@@ -195,7 +212,8 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Download the same link into the same location twice, then again with *If the file exists* set to *Replace* in *New transfer*, and once more after choosing *Fail the transfer* in *Settings* › *Transfers* | The second is saved beside the first, as `name (1).ext`; the third replaces the first; the fourth fails, saying the file is there, and *New transfer* starts from the setting. Each transfer's details say what it does. Removing the second with its files deletes `name (1).ext` only |
 | Turn on *Check files after saving* in *Settings* › *Transfers*, and download a file of a few gigabytes into a location, once a folder and once a network share | After it's transferred it's *Checking*, with the progress starting anew, about as long as saving took, and then completes. Paused while it's checked and resumed, it checks again without downloading again |
 | Paste a link, then go to *Settings* and back before adding it; then press *Cancel* | *New transfer* is as it was, with the link and what was chosen; cancelled, it starts empty the next time |
-| On the desktop, choose files under *Choose files* › *From this computer…*, or save links to *Folder on this computer…* under *To* | The system's file and folder pickers open, and the transfer uses what was picked; removed with *Also delete*, what it saved is gone from the folder, and the files picked stay |
+| On the desktop, choose files under *Choose files* › *Files from this computer…* or a folder under *Folder from this computer…*, or save links to *Folder on this computer…* under *To* | The system's file and folder pickers open, and the transfer uses what was picked; removed with *Also delete*, what it saved is gone from the folder, and the files picked stay |
+| Drop a file and a folder from the file manager on the desktop app's window, once with this computer shown and once with a server | *New transfer* opens with both, the folder as a folder. On Linux, with this computer shown, they're a *Copy* from their path; otherwise an *Upload* from *Your device*. They arrive whole, the folder in one of its name; quit the app while one is sent to a server, and it waits there under *Needs attention* |
 | Remove BitTorrent in *Settings* › *Plugins*, then add a magnet link | It's refused, with *Find a plugin for magnet links*, which opens the catalog searched for it; install BitTorrent from there and add the link again |
 | Turn a plugin off and on in *Settings* › *Plugins* | It's off at once, and on again at once, without a restart |
 

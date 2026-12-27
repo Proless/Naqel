@@ -39,10 +39,46 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
         [.. (await ListOf(jobId).GetAsync(cancellationToken).ConfigureAwait(false)).Select(kept => kept.File)];
 
     /// <summary>Finds a job's files where the user moved them, from now on.</summary>
-    public Task FollowAsync(string jobId, ItemMove move, CancellationToken cancellationToken) =>
-        ListOf(jobId).ChangeAsync(kept => kept.File.StoragePath is { } path && move.Moves(path)
-            ? kept with { File = kept.File with { StoragePath = move.Of(path), Location = move.Shown(kept.File.Location, path) } }
-            : kept, cancellationToken);
+    /// <param name="job">The job, as it is before it follows</param>
+    /// <param name="move">What was moved</param>
+    /// <param name="cancellationToken">Stops looking what there is</param>
+    /// <returns>Where the files that moved are, to show, by where they were</returns>
+    public async Task<IReadOnlyDictionary<string, string>> FollowAsync(JobInfo job, ItemMove move, CancellationToken cancellationToken)
+    {
+        var shown = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Where the job itself goes to another location then, those that aren't in what moved stay in this one
+        var leaves = move.ToLocation != null && move.PathOf(job.Destination) is { } folder && move.Moves(folder);
+        await ListOf(job.Id).ChangeAsync(kept =>
+        {
+            if (kept.File.StoragePath is not { } path || LocationOf(kept.File, job) is not { } location || location != move.Location)
+            {
+                return kept;
+            }
+            if (!move.Moves(path))
+            {
+                return leaves ? kept with { File = kept.File with { LocationName = location } } : kept;
+            }
+            var now = move.Of(path);
+            var at = move.ToLocation == null ? move.Shown(kept.File.Location, path) : ShownAt(move.ToLocation, now);
+            if (kept.File.Location != null && at != null)
+            {
+                shown[kept.File.Location] = at;
+            }
+            return kept with { File = kept.File with { StoragePath = now, Location = at, LocationName = move.ToLocation ?? kept.File.LocationName } };
+        }, cancellationToken).ConfigureAwait(false);
+        return shown;
+    }
+
+    /// <summary>The name of the location a job's file is in, or <c>null</c> for one that's in none.</summary>
+    public static string? LocationOf(SavedFile file, JobInfo job) =>
+        file.LocationName ?? (job.Destination is { IsAbsoluteUri: true, Scheme: StorageLocations.Scheme } destination ? destination.Host : null);
+
+    /// <summary>A path in a location as it's shown to the user: on a disk of this computer by its full path.</summary>
+    public string ShownAt(string location, string path)
+    {
+        var reference = StorageLocations.UriOf(location, path, folder: false);
+        return routes.TryLocate(StorageLocations.UriOf(location), out var storage, out _) && storage is ILocalStorage folder ? folder.LocalPathOf(path) : reference.AbsoluteUri;
+    }
 
     /// <summary>
     /// Deletes a job's files, where their storage can, and the folders made for them that are empty then, but not the
@@ -97,6 +133,16 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
 
     private async Task DeleteAsync(JobInfo job, IReadOnlyList<JobFileEntry> kept, CancellationToken cancellationToken)
     {
+        // Those the user moved to other locations, without the folders they were put in, which aren't the job's
+        foreach (var file in kept.Where(file => file.File.LocationName != null))
+        {
+            if (file.File.StoragePath is { } path && routes.TryLocate(StorageLocations.UriOf(file.File.LocationName!), out var other, out _) && other is IStorageDelete deletes
+                && (file.IsUnfinished || await other.GetAsync(path, cancellationToken).ConfigureAwait(false) is { IsFolder: false }))
+            {
+                await DeleteUnfinishedAsync(deletes, path, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        kept = [.. kept.Where(file => file.File.LocationName == null)];
         if (kept.Count == 0 || !routes.TryLocate(job.Destination, out var storage, out var folder) || storage is not IStorageDelete deleter)
         {
             return;
@@ -183,6 +229,18 @@ internal sealed class SavedFileList(IJobStore store, string jobId)
         }
         files[place] = file;
         await KeepAsync(files, place, cancellationToken).ConfigureAwait(false);
+        return true;
+    }, cancellationToken);
+
+    /// <summary>Adds several files at once.</summary>
+    public Task AddManyAsync(IEnumerable<JobFileEntry> added, CancellationToken cancellationToken) => InTurnAsync(async files =>
+    {
+        var first = files.Count;
+        files.AddRange(added);
+        for (var place = first; place < files.Count; place = (place / InBlock + 1) * InBlock)
+        {
+            await KeepAsync(files, place, cancellationToken).ConfigureAwait(false);
+        }
         return true;
     }, cancellationToken);
 

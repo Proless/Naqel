@@ -54,8 +54,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Events.Publish(new LocationsChanged { Time = Now });
         });
         WorkFolder = new AppWorkFolder(options, data, AppSettings, new FolderMounts(database.Settings, "naqel.workFolderMounts", data, options.TimeProvider, _ => { }));
-        StorageLocations.Missing = async (location, fresh, cancellationToken) =>
-            (await MissingAsync(location, fresh, cancellationToken).ConfigureAwait(false))?.ErrorFor(LocationRegistry.Find(location.Name)?.Stored.Title ?? location.Name);
+        StorageLocations.Missing = async (location, fresh, cancellationToken) => location.Storage is DeviceStorage device
+            ? device.IsPresent ? null : DeviceErrors.Absent()
+            : (await MissingAsync(location, fresh, cancellationToken).ConfigureAwait(false))?.ErrorFor(LocationRegistry.Find(location.Name)?.Stored.Title ?? location.Name);
         Jobs = _jobs = new JobOperations(this);
         Locations = _locations = new LocationOperations(this);
         Prompts = _prompts = new PromptOperations(this);
@@ -64,6 +65,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Engines = new EngineOperations(this);
         Resolvers = new ResolverOperations(this);
         StoredFiles = new StoredFiles(Path.Combine(data, "stored-files"), () => Manager, options.TimeProvider);
+        Device = new DeviceFileOperations(Path.Combine(data, "device-files"), StorageLocations, () => Manager, options.TimeProvider, _stopping.Token);
         Settings = new SettingsOperations(this);
         Destinations = new Destinations(StorageLocations, () => PluginSet, options.LocalFiles);
         Rules = new DestinationRules(AppSettings, Destinations, (engine, destination) => Manager.CanSaveTo(engine, destination), options.TimeProvider);
@@ -91,6 +93,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     public IResolverOperations Resolvers { get; }
 
     /// <inheritdoc />
+    public IDeviceFileOperations DeviceFiles => Device;
+
+    /// <inheritdoc />
     public ISettingsOperations Settings { get; }
 
     internal NaqelAppOptions Options => _options;
@@ -114,6 +119,8 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     internal LocationRegistry LocationRegistry { get; }
 
     internal StoredFiles StoredFiles { get; }
+
+    internal DeviceFileOperations Device { get; }
 
     internal JobManager Manager => _manager ?? throw new InvalidOperationException("Naqel didn't start");
 
@@ -254,6 +261,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await Mounts.LoadAsync(cancellationToken).ConfigureAwait(false);
         await WorkFolder.LoadAsync(cancellationToken).ConfigureAwait(false);
         StoredFiles.Start(StorageLocations);
+        Device.Start();
 
         var engineOptions = new NaqelEngineOptions();
         set.ApplyTo(engineOptions);
@@ -271,6 +279,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Placement = Rules,
             WorkFolder = WorkFolder.Current.Root,
             WorkFolderLimit = WorkFolder.Current.Limit,
+            PrefersWorkFolder = WorkFolder.IsPreferred,
             FormerWorkFolders = WorkFolder.Formers,
             WorkFolderMissing = WorkFolder.MissingAsync,
             WorkFolderWithin = WorkFolder.WithinAsync,
@@ -280,6 +289,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         managerOptions.Engines.Add(engine);
         managerOptions.Observers.Add(new EventRelay(Events));
         managerOptions.Observers.Add(StoredFiles);
+        managerOptions.Observers.Add(Device);
         set.ApplyTo(managerOptions);
 
         _manager = new JobManager(managerOptions);
@@ -297,6 +307,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         // Not waited for, as a share may take long to answer
         _checking = Task.Run(() => WorkFolder.CheckAsync(_stopping.Token), CancellationToken.None);
         StoredFiles.Sweep();
+        Device.Sweep();
         _runtime = new PluginRuntime(_host, _manager, engine);
         if (await _runtime.RejectFailedAsync().ConfigureAwait(false))
         {

@@ -50,6 +50,21 @@ public sealed class FakeSmbServer
 
     private int _writes;
 
+    /// <summary>Whether it copies when asked to; one that doesn't refuses.</summary>
+    public bool Copies { get; set; } = true;
+
+    /// <summary>The most bytes it copies in one request.</summary>
+    public int MostCopied { get; set; } = 100_000;
+
+    /// <summary>Runs after each copy it made, with how many bytes it copied so far, such as to break something then.</summary>
+    public Action<long>? AfterCopy { get; set; }
+
+    /// <summary>How many bytes it copied.</summary>
+    public long Copied { get; private set; }
+
+    /// <summary>The shares a file to copy was opened in.</summary>
+    public List<string> SharesCopiedFrom { get; } = [];
+
     /// <summary>Whether it flushes a file when asked to; one that doesn't refuses.</summary>
     public bool Flushes { get; set; } = true;
 
@@ -201,6 +216,12 @@ public sealed class FakeSmbServer
             return (ISmbFile)new OpenFile(server, this, node);
         }, cancellationToken);
 
+        public Task<ISmbFile> OpenInShareAsync(string share, string path, CancellationToken cancellationToken)
+        {
+            server.SharesCopiedFrom.Add(share);
+            return OpenAsync(path, SmbOpenMode.Read, cancellationToken);
+        }
+
         public Task<(long Available, long Total)?> GetSpaceAsync(string path, CancellationToken cancellationToken) => Ask(() =>
         {
             Folder(path);
@@ -317,6 +338,28 @@ public sealed class FakeSmbServer
 
     private sealed class OpenFile(FakeSmbServer server, Connection connection, Node node) : ISmbFile
     {
+        private Node Node => node;
+
+        private Connection Connection => connection;
+
+        public Task<int> CopyAsync(ISmbFile from, long offset, int count, CancellationToken cancellationToken) => connection.Ask(() =>
+        {
+            var source = (OpenFile)from;
+            Assert.Same(connection, source.Connection);
+            if (!server.Copies)
+            {
+                return 0;
+            }
+            var bytes = source.Node.Content!.Skip((int)offset).Take(Math.Min(count, server.MostCopied)).ToArray();
+            var whole = node.Content!;
+            Array.Resize(ref whole, (int)Math.Max(whole.Length, offset + bytes.Length));
+            bytes.CopyTo(whole, (int)offset);
+            node.Content = whole;
+            server.Copied += bytes.Length;
+            server.AfterCopy?.Invoke(server.Copied);
+            return bytes.Length;
+        }, cancellationToken);
+
         public Task<byte[]> ReadAsync(long offset, int count, CancellationToken cancellationToken) =>
             connection.Ask(() => node.Content!.Skip((int)offset).Take(count).ToArray(), cancellationToken);
 

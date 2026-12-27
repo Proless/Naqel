@@ -4,9 +4,12 @@ import { useI18n } from 'vue-i18n'
 import type { JobInfo } from '../api/client'
 import { canContinue, canPause } from '../lib/actions'
 import { copyText } from '../lib/clipboard'
+import { deviceIdOf, entriesOfFiles, pickFiles } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
+import { jobName } from '../lib/format'
 import { needsSignIn } from '../lib/jobs'
 import { useAccounts } from '../stores/accounts'
+import { useDeviceFiles } from '../stores/device-files'
 import { usePrompts } from '../stores/prompts'
 import { useTransfers } from '../stores/transfers'
 import { useSignIn } from './useSignIn'
@@ -20,6 +23,7 @@ function makeTransferActions() {
   const transfers = useTransfers()
   const prompts = usePrompts()
   const accounts = useAccounts()
+  const deviceFiles = useDeviceFiles()
   const { signIn: signInTo, serviceFor } = useSignIn()
   const toast = useToast()
   const { t } = useI18n()
@@ -76,6 +80,19 @@ function makeTransferActions() {
     async signIn(jobs: readonly JobInfo[]): Promise<void> {
       const service = jobs[0] ? serviceFor(jobs[0]) : null
       if (service && (await signInTo(service, jobs[0]!.reference))) await resume(jobs)
+    },
+    /** Has the files of a transfer from this device chosen again, as the page that had them was closed, and goes on with it. */
+    async chooseAgain(job: JobInfo): Promise<void> {
+      const isFolder = job.reference.endsWith('/')
+      const files = await pickFiles(isFolder, false)
+      if (files.length === 0) return
+      try {
+        if (!(await deviceFiles.goOn(deviceIdOf(job.reference)!, entriesOfFiles(files)[0]))) {
+          failed(isFolder ? t('transfers.failed.otherFolder') : t('transfers.failed.otherFile'), t('transfers.failed.otherHelp', { name: jobName(job) }))
+        }
+      } catch (error) {
+        failed(t('transfers.failed.resume', { count: 1 }), messageOf(error))
+      }
     },
     async copy(job: JobInfo): Promise<void> {
       try {

@@ -1,12 +1,12 @@
 namespace Naqel;
 
 /// <summary>
-/// What a reference resolved to: a <see cref="ResolvedSource"/> to transfer, or a <see cref="ResolvedReference"/> to
-/// resolve further. Either way, it has a place in the structure the reference stands for.
+/// What a reference resolved to: a <see cref="ResolvedSource"/> to transfer, a <see cref="ResolvedReference"/> to
+/// resolve further, or a <see cref="ResolvedFolder"/>. Whichever it is, it has a place in the structure the reference stands for.
 /// </summary>
 public abstract class Resolved
 {
-    // Only the two kinds above exist, so callers can tell them apart with a type test
+    // Only the three kinds above exist, so callers can tell them apart with a type test
     private protected Resolved(string path)
     {
         RelativePath.Split(path);

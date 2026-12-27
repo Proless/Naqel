@@ -134,7 +134,7 @@ public sealed partial class StorageLocations : ISourceResolver, ITargetResolver,
         var whole = reference.AbsolutePath.Trim('/').Length == 0;
         await foreach (var resolved in entry.Sources.ResolveAsync(reference, context, cancellationToken).ConfigureAwait(false))
         {
-            if (whole && resolved is ResolvedSource source && IsNaqels(source.Path))
+            if (whole && IsNaqels(resolved.Path))
             {
                 continue;
             }

@@ -9,7 +9,7 @@ namespace Naqel.Storage;
 
 /// <summary>
 /// Resolves references under a root URI into sources from a storage: a file into one source, a folder into a source
-/// for each of its files, with its path inside the folder, so a whole folder copies to any target. Any storage gets its
+/// for each of its files, with its path inside the folder, and a <see cref="ResolvedFolder"/> for each of its folders, so a whole folder copies to any target. Any storage gets its
 /// resolving from this class.
 /// </summary>
 /// <remarks>
@@ -79,11 +79,15 @@ public sealed class StorageSourceResolver : ISourceResolver, IStorageLocator
         var taken = new HashSet<string>(comparer);
         await foreach (var child in Storage.ListAsync(item.Path, Recursive, cancellationToken).ConfigureAwait(false))
         {
+            var relative = item.Path.Length == 0 ? child.Path : child.Path.Substring(item.Path.Length).TrimStart('/');
             if (child.IsFolder)
             {
+                if (Recursive)
+                {
+                    yield return new ResolvedFolder(relative);
+                }
                 continue;
             }
-            var relative = item.Path.Length == 0 ? child.Path : child.Path.Substring(item.Path.Length).TrimStart('/');
             yield return new ResolvedSource(Storage.OpenRead(child), Unique(relative, taken), Describe(child));
         }
     }

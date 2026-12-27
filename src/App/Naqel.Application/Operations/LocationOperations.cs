@@ -59,7 +59,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
 
     private string TitleOf(string name) => Registry.Find(name)?.Stored.Title ?? name;
 
-    private bool IsTaken(string name) => name == StoredFiles.Location || Registry.Find(name) != null;
+    private bool IsTaken(string name) => name == StoredFiles.Location || Registry.Find(name) != null || app.StorageLocations.Find(name)?.Storage is DeviceStorage;
 
     // What the user calls a location, which tells it from the others wherever they're listed
     private string CheckedTitle(string? title, string? of)

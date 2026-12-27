@@ -71,6 +71,7 @@ declare module 'vue' {
     ResolverOrder: typeof import('./src/components/settings/ResolverOrder.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    RowMenu: typeof import('./src/components/common/RowMenu.vue')['default']
     RuleDialog: typeof import('./src/components/settings/RuleDialog.vue')['default']
     RunningTools: typeof import('./src/components/transfers/RunningTools.vue')['default']
     SetPasswordDialog: typeof import('./src/components/access/SetPasswordDialog.vue')['default']
@@ -121,5 +122,6 @@ declare module 'vue' {
     ViewActions: typeof import('./src/components/views/ViewActions.vue')['default']
     ViewItems: typeof import('./src/components/views/ViewItems.vue')['default']
     ViewTable: typeof import('./src/components/views/ViewTable.vue')['default']
+    WorkFolderSettings: typeof import('./src/components/settings/WorkFolderSettings.vue')['default']
   }
 }

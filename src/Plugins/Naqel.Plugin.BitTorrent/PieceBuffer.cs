@@ -12,6 +12,7 @@ namespace Naqel.Plugin.BitTorrent;
 /// storage, it needs no more room.
 /// </summary>
 /// <remarks>
+/// With room for all of them, they can come in any order, and stay until the torrent doesn't need them anymore.
 /// What's in the file is found by the pieces' hashes after a restart, so nothing else is kept of it. Writing to it never fails
 /// towards MonoTorrent, which would stop the torrent: whoever runs it looks at <see cref="Failure"/>.
 /// </remarks>
@@ -83,6 +84,33 @@ internal sealed class PieceBuffer : IDisposable
             {
                 return _changed.Task;
             }
+        }
+    }
+
+    /// <summary>How much room all of a torrent's pieces need that are downloaded.</summary>
+    public static long SizeOf(TorrentLayout layout) => (long)Math.Max(FewestPieces, layout.Needed.Count(needed => needed)) * layout.PieceLength;
+
+    /// <summary>
+    /// Takes all the room it may need on its disk at once, unless its file is there already: pieces that come in any order would
+    /// leave gaps, which take none until they're filled, and others would count on that.
+    /// </summary>
+    /// <returns>Whether there's that much, and its file could be made</returns>
+    public bool TryAllocate()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            if (!File.Exists(_path))
+            {
+                using var file = File.OpenHandle(_path, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.None, preallocationSize: Size);
+                RandomAccess.SetLength(file, Size);
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Delete();
+            return false;
         }
     }
 
@@ -251,11 +279,19 @@ internal sealed class PieceBuffer : IDisposable
         }
         for (var rank = _front; length > 0 && rank < Math.Min(_front + Slots, _pieces.Length); rank++)
         {
-            var piece = _pieces[rank];
-            if (_wanted[piece] && await _checker.IsRightAsync(piece, ReadAsync, cancellationToken).ConfigureAwait(false) == true)
+            if (_wanted[_pieces[rank]])
             {
-                Add(piece);
+                await FindAsync(_pieces[rank], cancellationToken).ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>Finds whether a piece is in its file from before.</summary>
+    public async Task FindAsync(int piece, CancellationToken cancellationToken)
+    {
+        if (await _checker.IsRightAsync(piece, ReadAsync, cancellationToken).ConfigureAwait(false) == true)
+        {
+            Add(piece);
         }
     }
 

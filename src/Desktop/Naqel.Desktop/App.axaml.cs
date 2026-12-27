@@ -31,6 +31,7 @@ internal sealed partial class App : Avalonia.Application
     private DesktopServer? _server;
     private DesktopBridge? _bridge;
     private FollowedNaqels? _followed;
+    private DroppedItems? _dropped;
     private NativeMenuItem? _show;
     private NativeMenuItem? _pauseAll;
     private NativeMenuItem? _resumeAll;
@@ -118,6 +119,8 @@ internal sealed partial class App : Avalonia.Application
             _followed = new FollowedNaqels(local, connection => switcher.ClientAsync(connection), notify);
             switcher.Changed += (_, _) => _ = FollowShownAsync(switcher);
             _window.Switcher = switcher;
+            _dropped = new DroppedItems(connection => switcher.ClientAsync(connection));
+            _window.Dropped += (_, items) => _ = TakeDroppedAsync(_dropped, items, switcher.Current);
             await switcher.StartAsync().ConfigureAwait(true);
             if (command.Links.Count > 0)
             {
@@ -163,6 +166,26 @@ internal sealed partial class App : Avalonia.Application
         if (_window?.Switcher?.HandOver(links) != true && _bridge != null)
         {
             await _bridge.HandOverAsync(links).ConfigureAwait(true);
+        }
+    }
+
+    // What was dropped opens in New transfer, where its server is still shown
+    private async Task TakeDroppedAsync(DroppedItems dropped, IReadOnlyList<string> items, ServerConnection? server)
+    {
+        try
+        {
+            var links = await dropped.LinksAsync(items, server).ConfigureAwait(true);
+            if (_window?.Switcher?.Current?.Id == server?.Id && links.Count > 0)
+            {
+                await HandOverAsync(links).ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NaqelException or ConnectionException or HttpRequestException)
+        {
+            if (server != null && _window?.Switcher?.Current?.Id == server.Id)
+            {
+                _window.ShowNotSent(server.Name, ex.Message);
+            }
         }
     }
 
@@ -253,6 +276,7 @@ internal sealed partial class App : Avalonia.Application
         _quitting = true;
         _window?.Hide();
         await Stopping.AllAsync(Stopping.Patience,
+            () => _dropped?.DisposeAsync() ?? default,
             () => _followed?.DisposeAsync() ?? default,
             () => _server?.DisposeAsync() ?? default,
             () =>

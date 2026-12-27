@@ -38,6 +38,7 @@ public sealed class StorageUnderTest : IDisposable
     private readonly Action? _breakConnections;
     private readonly Action? _loseRenameAnswer;
     private readonly List<IDisposable> _owned = [];
+    private HttpClient? _client;
 
     public StorageUnderTest(StorageKind kind)
     {
@@ -48,11 +49,13 @@ public sealed class StorageUnderTest : IDisposable
             if (server.Address == null)
             {
                 Storage = new FileStorage(folder.Path);
+                Elsewhere = new FileStorage(folder.File("elsewhere"));
             }
             else
             {
                 Shared(folder.Path);
                 Storage = Real(server.Address, Path.GetFileName(folder.Path));
+                Elsewhere = Real(server.Address, Path.GetFileName(folder.Path) + "/elsewhere", share: "sealed");
             }
             _paths = () => Directory.GetFiles(folder.Path, "*", SearchOption.AllDirectories).Select(file => file.Substring(folder.Path.Length + 1).Replace(Path.DirectorySeparatorChar, '/'));
             _content = path => File.Exists(folder.File(path)) ? ReadAll(folder.File(path)) : null;
@@ -77,7 +80,9 @@ public sealed class StorageUnderTest : IDisposable
         {
             case StorageKind.WebDav:
                 var dav = Own(new FakeWebDavServer());
-                Storage = new WebDavStorage(FakeWebDavServer.Root, new HttpTransport(Own(dav.CreateClient())));
+                var client = Own(dav.CreateClient());
+                Storage = new WebDavStorage(FakeWebDavServer.Root, new HttpTransport(client));
+                Elsewhere = new WebDavStorage(new Uri(FakeWebDavServer.Root, "elsewhere/"), new HttpTransport(client));
                 _paths = dav.Paths;
                 _content = dav.ContentOf;
                 _put = dav.AddFile;
@@ -86,6 +91,7 @@ public sealed class StorageUnderTest : IDisposable
             case StorageKind.Sftp:
                 var ssh = new FakeSftpServer();
                 Storage = Own(new SftpStorage(new SftpOptions("nas.local", "me") { Folder = "files", Password = "secret" }, ssh.ConnectAsync));
+                Elsewhere = Own(new SftpStorage(new SftpOptions("nas.local", "me") { Folder = "files/elsewhere", Password = "secret" }, ssh.ConnectAsync));
                 _paths = () => ssh.PathsUnder("files");
                 _content = path => ssh.FileAt("files/" + path);
                 _put = (path, content) => ssh.AddFile("files/" + path, content);
@@ -95,6 +101,7 @@ public sealed class StorageUnderTest : IDisposable
             default:
                 var share = new FakeSmbServer();
                 Storage = Own(new SmbStorage(new SmbOptions("nas.local", "media", "me", "secret"), share.ConnectAsync));
+                Elsewhere = Own(new SmbStorage(new SmbOptions("nas.local", "media", "me", "secret") { Folder = "elsewhere" }, share.ConnectAsync));
                 _paths = share.Paths;
                 _content = share.FileAt;
                 _put = share.AddFile;
@@ -105,6 +112,9 @@ public sealed class StorageUnderTest : IDisposable
     }
 
     public IStorage Storage { get; }
+
+    /// <summary>The folder <c>elsewhere</c> in it as a storage of its own, on the same server; Samba's in another share.</summary>
+    public IStorage Elsewhere { get; }
 
     /// <summary>
     /// Every file that's there with its content, also partial ones, but not those Apache itself has of an upload until that's whole.
@@ -136,7 +146,7 @@ public sealed class StorageUnderTest : IDisposable
     public void Dispose() => _owned.AsEnumerable().Reverse().ToList().ForEach(each => each.Dispose());
 
     // The folder in the one the server serves, which is as well its address' path
-    private IStorage Real(Uri address, string folder)
+    private IStorage Real(Uri address, string folder, string? share = null)
     {
         var path = address.AbsolutePath.Trim('/');
         var user = address.UserInfo.Split(':');
@@ -145,9 +155,9 @@ public sealed class StorageUnderTest : IDisposable
             case "sftp":
                 return Own(new SftpStorage(new SftpOptions(address.Host, user[0]) { Folder = $"{address.AbsolutePath}/{folder}", Password = user[1] }));
             case "smb":
-                return Own(new SmbStorage(new SmbOptions(address.Host, path, user[0], user[1]) { Folder = folder }));
+                return Own(new SmbStorage(new SmbOptions(address.Host, share ?? path, user[0], user[1]) { Folder = folder }));
             default:
-                return new WebDavStorage(new Uri(address, folder + "/"), new HttpTransport(Own(new HttpClient { Timeout = Timeout.InfiniteTimeSpan })));
+                return new WebDavStorage(new Uri(address, folder + "/"), new HttpTransport(_client ??= Own(new HttpClient { Timeout = Timeout.InfiniteTimeSpan })));
         }
     }
 

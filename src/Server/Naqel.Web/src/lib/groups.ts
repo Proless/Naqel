@@ -1,4 +1,5 @@
 import type { JobInfo, JobState } from '../api/client'
+import { lacksDevice } from './format'
 import { siteOf } from './jobs'
 
 /** What the transfers are grouped by: whether they need the user, are running, wait for their turn, or are over. */
@@ -30,13 +31,14 @@ export const groupLooks: Record<Group, { icon: string; tone?: 'danger' | 'accent
   completed: { icon: 'i-lucide-check' },
 }
 
-export const groupOf = (state: JobState): Group => byState[state]
+/** The group a transfer is in: by its state, but one that waits for the user's device needs the user, who has the files. */
+export const groupOf = (job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): Group => (lacksDevice(job) ? 'attention' : byState[job.state])
 
 /** Some transfers by their groups, each group in the order they came. */
 export function byGroup(jobs: Iterable<JobInfo>): Record<Group, JobInfo[]> {
   const result: Record<Group, JobInfo[]> = { attention: [], 'in-progress': [], queue: [], completed: [] }
   for (const job of jobs) {
-    result[groupOf(job.state)].push(job)
+    result[groupOf(job)].push(job)
   }
   return result
 }

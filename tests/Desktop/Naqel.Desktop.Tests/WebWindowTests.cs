@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Naqel.Contracts;
 
@@ -35,6 +37,49 @@ public sealed class WebWindowTests
         }
     });
 
+    [Fact]
+    public Task It_takes_files_and_folders_by_their_paths_and_links_dropped_anywhere_on_it() => TestApp.RunAsync(() =>
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "My trip");
+        var file = Path.Combine(folder, "a b.txt");
+        var window = new WebWindow();
+        var dropped = new List<IReadOnlyList<string>>();
+        window.Dropped += (_, items) => dropped.Add(items);
+        window.Show();
+        try
+        {
+            // Hit testing goes by what was drawn
+            window.CaptureRenderedFrame()?.Dispose();
+            var files = new DataTransfer();
+            files.Add(DataTransferItem.CreateFile(ItemAt.Of<IStorageFile>(file)));
+            files.Add(DataTransferItem.CreateFile(ItemAt.Of<IStorageFolder>(folder)));
+            Drop(files);
+            Assert.Equal([file, folder], dropped.Single());
+
+            var links = new DataTransfer();
+            links.Add(DataTransferItem.CreateText("https://example.test/a.iso\r\nsome words\nmagnet:?xt=urn:btih:abc"));
+            Drop(links);
+            Assert.Equal(["https://example.test/a.iso", "magnet:?xt=urn:btih:abc"], dropped[1]);
+
+            var words = new DataTransfer();
+            words.Add(DataTransferItem.CreateText("some words"));
+            Drop(words);
+            Assert.Equal(2, dropped.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        void Drop(IDataTransfer data)
+        {
+            foreach (var kind in new[] { RawDragEventType.DragEnter, RawDragEventType.DragOver, RawDragEventType.Drop })
+            {
+                window.DragDrop(new Point(300, 300), kind, data, DragDropEffects.Copy);
+            }
+        }
+    });
+
     /// <summary>
     /// The window around the page is light or dark as Naqel's settings say, whatever the system is, in the page's
     /// own colours.
@@ -60,4 +105,19 @@ public sealed class WebWindowTests
             Localization.Localizer.SetLanguage("en");
         }
     });
+
+    /// <summary>A file or folder the system hands over, of which only its path is asked; the headless platform has none.</summary>
+    public class ItemAt : System.Reflection.DispatchProxy
+    {
+        private Uri? _path;
+
+        public static T Of<T>(string path) where T : class
+        {
+            var item = Create<T, ItemAt>();
+            ((ItemAt)(object)item)._path = new Uri(path);
+            return item;
+        }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name == "get_Path" ? _path : null;
+    }
 }

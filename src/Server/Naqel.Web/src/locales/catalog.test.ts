@@ -59,7 +59,7 @@ const patterns = code.flatMap(({ text }) =>
 // Of those, the families that must be whole, from what the UI can show: every state, type and unit
 const made = new Set([
   ...['Queued', 'Waiting', 'Preparing', 'Checking', 'Transferring', 'Saving', 'AwaitingResponse', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'].map((state) => `states.${state}`),
-  ...['download', 'upload', 'copy'].map((type) => `types.${type}`),
+  ...['download', 'upload', 'copy', 'move'].map((type) => `types.${type}`),
   ...['B', 'KB', 'MB', 'GB', 'TB'].map((unit) => `units.${unit}`),
   ...groups.flatMap((group) => [`transfers.groups.${group}`, `transfers.empty.${group}.title`]),
   ...['pause', 'resume', 'remove', 'copy'].map((what) => `transfers.failed.${what}`),

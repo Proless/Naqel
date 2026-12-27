@@ -43,6 +43,8 @@ internal sealed class JobFiles : IJobFiles
 
     public string WorkFolder { get; }
 
+    public bool PrefersWorkFolder => _parts.PrefersWorkFolder();
+
     public string? FileName { get; }
 
     public bool RandomAccess => _storage is IStorageRandomAccess;
@@ -69,6 +71,9 @@ internal sealed class JobFiles : IJobFiles
     }
 
     public Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken) => _parts.WorkFolders.ReserveAsync(_request.JobId, length, cancellationToken);
+
+    /// <summary>Whether its work folder can be used now, or could be where it isn't made yet.</summary>
+    public async Task<bool> HasWorkFolderAsync(CancellationToken cancellationToken) => await _parts.WorkFolders.MissingAsync(_request.JobId, fresh: false, cancellationToken).ConfigureAwait(false) == null;
 
     public async Task<SavedFile> SaveAsync(string file, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken)
     {
@@ -101,7 +106,7 @@ internal sealed class JobFiles : IJobFiles
         ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrEmpty(path);
         var (target, within) = await TargetOfAsync(path, await content.GetInfoAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-        var result = await Transfer.From(content).To(Noted(target, path, goesOn: false)).WithReadBack(ReadsBack).RunAsync(progress, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = await Transfer.From(content).To(Noted(target, path)).WithReadBack(ReadsBack).RunAsync(progress, cancellationToken: cancellationToken).ConfigureAwait(false);
         var saved = SavedAs(result, path, within, tag);
         await KeepAsync(saved, PartialOf(result), cancellationToken).ConfigureAwait(false);
         return saved;
@@ -122,7 +127,7 @@ internal sealed class JobFiles : IJobFiles
     // Moves a file as Naqel's own engine does, within the job's limits, and goes on where it stopped before
     private async Task<TransferResult> DeliverAsync(ITransferSource source, ITransferTarget target, string path, IProgress<TransferProgress>? progress, CancellationToken cancellationToken)
     {
-        var operation = (_parts.Routes.Engine?.Client.From(source) ?? Transfer.From(source)).To(Noted(target, path, goesOn: false))
+        var operation = (_parts.Routes.Engine?.Client.From(source) ?? Transfer.From(source)).To(Noted(target, path))
             .WithCheckpointStore(new EngineStateCheckpointStore(_parts.State, _request.JobId, DeliveryKey + path))
             .WithReadBack(_parts.Routes.Engine?.ReadBack ?? _parts.CheckSaved())
             .Build();
@@ -138,8 +143,7 @@ internal sealed class JobFiles : IJobFiles
     /// </summary>
     /// <param name="target">What writes the file into the job's storage</param>
     /// <param name="path">The file's path in the job</param>
-    /// <param name="goesOn">Whether the transfer keeps what it needs to go on with a partial file, which then isn't noted</param>
-    public ITransferTarget Noted(ITransferTarget target, string path, bool goesOn) => _storage == null ? target : new NotedTarget(this, target, path, goesOn);
+    public ITransferTarget Noted(ITransferTarget target, string path) => _storage == null ? target : new NotedTarget(this, target, path);
 
     /// <summary>Keeps a file as saved, and deletes what earlier transfers of it left.</summary>
     /// <param name="file">The file</param>
@@ -158,6 +162,15 @@ internal sealed class JobFiles : IJobFiles
             // The file is saved all the same
         }
     }
+
+    /// <summary>Keeps files that were moved without being copied as saved.</summary>
+    public Task KeepMovedAsync(IEnumerable<SavedFile> files) => _files.AddManyAsync(files.Select(file => new JobFileEntry(file)), CancellationToken.None);
+
+    /// <summary>Forgets that a file was saved, so it's saved again.</summary>
+    public Task ForgetAsync(string path) => _files.ChangeAsync(kept => !kept.IsUnfinished && kept.File.Path == path ? null : kept, CancellationToken.None);
+
+    /// <summary>A file in the job's storage as it's shown to the user.</summary>
+    public string ShownAt(string storagePath) => _request.Destination.Scheme == StorageLocations.Scheme ? _parts.Saved.ShownAt(_request.Destination.Host, storagePath) : storagePath;
 
     /// <summary>The partial file a transfer wrote into, where its target says that.</summary>
     public static string? PartialOf(TransferResult result) => result.TargetMetadata.GetValueOrDefault(StorageMetadata.PartialPath);
@@ -247,7 +260,7 @@ internal sealed class JobFiles : IJobFiles
     public async Task<IStorageFile> OpenAsync(SavedFile file, bool write, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
+        var storage = await StorageOfAsync(file, cancellationToken).ConfigureAwait(false);
         return !write && storage is not IStorageRandomAccess
             ? await RangeFile.OpenAsync(storage, PathOf(file), cancellationToken).ConfigureAwait(false)
             : await RandomAccessOf(storage).OpenAsync(PathOf(file), write, cancellationToken).ConfigureAwait(false);
@@ -279,7 +292,7 @@ internal sealed class JobFiles : IJobFiles
     public async Task DeleteAsync(SavedFile file, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
+        var storage = await StorageOfAsync(file, cancellationToken).ConfigureAwait(false);
         var path = PathOf(file);
         await SavedFiles.DeleteUnfinishedAsync(storage as IStorageDelete ?? throw CantDelete(storage), path, cancellationToken).ConfigureAwait(false);
         await _files.ReplaceUnfinishedAsync(path, null, CancellationToken.None).ConfigureAwait(false);
@@ -291,12 +304,12 @@ internal sealed class JobFiles : IJobFiles
         {
             return [];
         }
-        var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
+        _ = await StorageAsync(cancellationToken).ConfigureAwait(false);
         var missing = new ConcurrentDictionary<JobFileEntry, bool>();
         await Parallel.ForEachAsync((await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.File.StoragePath != null && !kept.IsPartial),
             new ParallelOptions { MaxDegreeOfParallelism = LookedForAtOnce, CancellationToken = cancellationToken }, async (kept, token) =>
             {
-                if (!await IsThereAsync(storage, kept, token).ConfigureAwait(false))
+                if (!await IsThereAsync(await StorageOfAsync(kept.File, token).ConfigureAwait(false), kept, token).ConfigureAwait(false))
                 {
                     missing[kept] = true;
                 }
@@ -348,6 +361,22 @@ internal sealed class JobFiles : IJobFiles
         }
         await _checkStorage(cancellationToken).ConfigureAwait(false);
         return _storage;
+    }
+
+    // The storage one of its files is in, which may be another the user moved it to
+    private async Task<IStorage> StorageOfAsync(SavedFile file, CancellationToken cancellationToken)
+    {
+        if (file.LocationName is not { } name)
+        {
+            return await StorageAsync(cancellationToken).ConfigureAwait(false);
+        }
+        var location = StorageLocations.UriOf(name);
+        if (!_parts.Routes.TryLocate(location, out var storage, out _))
+        {
+            throw new TransferException($"There's no storage location '{name}'", TransferErrorKind.NotFound, side: TransferSide.Target);
+        }
+        await _parts.CheckStorage(location, cancellationToken).ConfigureAwait(false);
+        return storage;
     }
 
     // A file's own unfinished one, new or written before, which the storage names, and gives the file's name once it's whole
@@ -403,8 +432,10 @@ internal sealed class JobFiles : IJobFiles
         new($"Files can't be deleted from a {storage.GetType().Name}", TransferErrorKind.Unsupported, side: TransferSide.Target);
 
     // Writes as another target does, and notes the partial file of each session before anything is written into it
-    private sealed class NotedTarget(JobFiles files, ITransferTarget target, string path, bool goesOn) : ITransferTarget
+    private sealed class NotedTarget(JobFiles files, ITransferTarget target, string path) : ICopyingTarget
     {
+        public bool CanCopy(ITransferSource source) => target is ICopyingTarget copying && copying.CanCopy(source);
+
         public TargetCapabilities Capabilities => target.Capabilities;
 
         public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
@@ -414,7 +445,7 @@ internal sealed class JobFiles : IJobFiles
                 await files.DeleteLeftoversAsync(path, isSaved: false, cancellationToken).ConfigureAwait(false);
             }
             var session = await target.OpenAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!(goesOn && session.ResumeToken != null) && session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) is { } partial)
+            if (session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) is { } partial)
             {
                 var file = new SavedFile(path, partial, null, null);
                 await files._files.AddAsync(new JobFileEntry(file, IsUnfinished: true, IsPartial: true), insteadOf: partial, CancellationToken.None).ConfigureAwait(false);
@@ -509,4 +540,6 @@ internal sealed class JobFiles : IJobFiles
 /// <param name="Deliveries">Keep to the jobs' limits</param>
 /// <param name="State">Keeps how far a file is that's being copied</param>
 /// <param name="CheckSaved">Says whether what's copied is read back and compared</param>
-internal sealed record JobFileParts(WorkFolders WorkFolders, SavedFiles Saved, StorageRoutes Routes, WrittenFiles Written, Deliveries Deliveries, IEngineState State, Func<bool> CheckSaved);
+/// <param name="PrefersWorkFolder">Says whether jobs work in their folders also where they could do without</param>
+/// <param name="CheckStorage">Throws where what holds the location a link leads to isn't there now</param>
+internal sealed record JobFileParts(WorkFolders WorkFolders, SavedFiles Saved, StorageRoutes Routes, WrittenFiles Written, Deliveries Deliveries, IEngineState State, Func<bool> CheckSaved, Func<bool> PrefersWorkFolder, Func<Uri, CancellationToken, Task> CheckStorage);

@@ -46,11 +46,12 @@ public sealed class FileEndpointTests : IDisposable
     [Fact]
     public async Task Copies_a_file_in_parallel_parts()
     {
+        // The system would copy it whole, if it weren't to be compared
         var content = Content(50_000);
         var source = CreateFile("in.bin", content);
         var target = _temp.File("out.bin");
 
-        var result = await RunAsync(FileSource.At(source), FileTarget.At(target), Parallel);
+        var result = await RunAsync(FileSource.At(source), FileTarget.At(target), Parallel with { ReadBack = true });
 
         Assert.Equal(content, File.ReadAllBytes(target));
         // Four planned parts, and maybe more split off them when a connection frees up early

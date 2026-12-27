@@ -3,8 +3,8 @@ using Naqel.Plugins;
 namespace Naqel.Manager;
 
 /// <summary>
-/// A file or folder the user moved or renamed within a storage location, by its paths there; a folder with all that's
-/// in it.
+/// A file or folder that was moved or renamed within a storage location, or into another (<see cref="ToLocation"/>), by its
+/// paths there; a folder with all that's in it.
 /// </summary>
 /// <param name="Location">The location's name</param>
 /// <param name="From">Where it was, such as <c>films/new</c></param>
@@ -12,6 +12,11 @@ namespace Naqel.Manager;
 public sealed record ItemMove(string Location, string From, string To)
 {
     private const string Scheme = "location";
+
+    /// <summary>
+    /// The name of the location it's in now, or <c>null</c> where it's still in <see cref="Location"/>.
+    /// </summary>
+    public string? ToLocation { get; init; }
 
     /// <summary>
     /// Whether what's at <paramref name="path"/> in the location is what moved, or in it.
@@ -25,7 +30,7 @@ public sealed record ItemMove(string Location, string From, string To)
     /// <summary>
     /// Where what was at <paramref name="path"/> in the location is now: there still, if it isn't in what moved.
     /// </summary>
-    public string Of(string path) => Moves(path) ? To + path[From.Length..] : path;
+    public string Of(string path) => Moves(path) ? (To + path[From.Length..]).TrimStart('/') : path;
 
     /// <summary>
     /// What <paramref name="reference"/>, such as a job's destination, is after the move: the same, unless it's in the
@@ -38,7 +43,7 @@ public sealed record ItemMove(string Location, string From, string To)
             return reference;
         }
         var moved = string.Join('/', Of(path).Split('/').Select(Uri.EscapeDataString));
-        return new Uri($"{Scheme}://{Location}/{moved}{(reference.AbsolutePath.EndsWith('/') ? "/" : "")}");
+        return new Uri($"{Scheme}://{ToLocation ?? Location}/{moved}{(moved.Length > 0 && reference.AbsolutePath.EndsWith('/') ? "/" : "")}");
     }
 
     /// <summary>
@@ -54,7 +59,8 @@ public sealed record ItemMove(string Location, string From, string To)
 
     /// <summary>
     /// What <paramref name="shown"/> is after the move, where something at <paramref name="path"/> in the location was, as
-    /// it's shown to the user (<see cref="JobFile.Location"/>): a path on a disk, or an address, that ends with its path.
+    /// it's shown to the user (<see cref="JobFile.Location"/>): a path on a disk, or an address, that ends with its path. Only
+    /// for a move within the location.
     /// </summary>
     public string? Shown(string? shown, string path)
     {

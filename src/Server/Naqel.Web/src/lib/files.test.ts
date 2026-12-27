@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { folderOf, iconOf, pathIn, uploadLink } from './files'
+import type { JobInfo } from '../api/client'
+import { folderOfLink, folderOf, iconOf, pathIn, seedingAmong, transfersInto, uploadLink, whyNotInto } from './files'
 
 describe('paths in a location', () => {
   it('are put together and taken apart', () => {
@@ -16,7 +17,50 @@ describe('paths in a location', () => {
   })
 })
 
+describe('what is copied or moved out of a folder', () => {
+  const item = (path: string, isFolder = false) => ({ path, isFolder, name: path.split('/').pop()!, uri: `location://nas/${path}${isFolder ? '/' : ''}` })
+  const films = item('films', true)
+  const note = item('films/note.txt')
+
+  it('goes anywhere but into itself, and is moved to another folder only', () => {
+    const why = (them: ReturnType<typeof item>, folder: string, move: boolean, location = 'nas') => whyNotInto([them], 'nas', { location, folder }, move)
+    expect(why(films, 'films', false)).toBe("films can't be copied into itself")
+    expect(why(films, 'films/2026', true)).toBe("films can't be moved into itself")
+    expect(why(films, 'films 2', true)).toBeNull()
+    expect(why(films, 'films', true, 'backup')).toBeNull()
+    expect(why(note, 'films', true)).toBe('note.txt is already in this folder')
+    expect(why(note, 'films', false)).toBeNull()
+    expect(why(note, '', true)).toBeNull()
+  })
+
+  it('is a transfer each, a folder into one of its name, numbered where it is copied beside itself', () => {
+    expect(transfersInto([films, note], 'nas', { location: 'backup', folder: 'my files' }, true, [])).toEqual([
+      { reference: 'location://nas/films/', destination: 'location://backup/my%20files/', folder: 'films', resolver: 'naqel', move: true },
+      { reference: 'location://nas/films/note.txt', destination: 'location://backup/my%20files/', folder: undefined, resolver: 'naqel', move: true },
+    ])
+    const beside = (location: string) => transfersInto([films], 'nas', { location, folder: '' }, false, [{ name: 'films' }, { name: 'Films (1)' }])[0]!.folder
+    expect(beside('nas')).toBe('films (2)')
+    expect(beside('backup')).toBe('films')
+  })
+
+  it('may have a file of a transfer that seeds', () => {
+    const job = (id: string, state: string, destination: string, ...paths: string[]) => ({ id, state, destination, progress: { files: paths.map((path) => ({ path, name: 'one.iso' })) } }) as unknown as JobInfo
+    const jobs = [job('a', 'Completed', 'location://nas/films/', 'album/1.mkv'), job('b', 'Seeding', 'location://backup/films/', 'album/1.mkv'), job('c', 'Seeding', 'location://nas/films/', 'album/1.mkv'), job('d', 'Seeding', 'location://nas/', '')]
+    const among = (...them: ReturnType<typeof item>[]) => seedingAmong(jobs, 'nas', them)?.id
+    expect(among(films)).toBe('c')
+    expect(among(item('films/album/1.mkv'))).toBe('c')
+    expect(among(item('one.iso'))).toBe('d')
+    expect(among(note, item('films/alb', true))).toBeUndefined()
+  })
+})
+
 describe('files', () => {
+  it('are a folder where a link to a location or the computer ends with a slash, called as it is', () => {
+    expect(folderOfLink('file:///home/sam/My%20trip/')).toEqual({ name: 'My trip', uri: 'file:///home/sam/My%20trip/', isFolder: true, size: null })
+    expect(folderOfLink('location://device-0123456789ab/Trip/')?.name).toBe('Trip')
+    for (const other of ['file:///home/sam/a.txt', 'location://nas/', 'https://example.test/files/']) expect(folderOfLink(other)).toBeNull()
+  })
+
   it('upload to a link that names a server, as a folder', () => {
     expect(uploadLink(' https://dav.example.test/files ')).toEqual({ link: 'https://dav.example.test/files/' })
     expect(uploadLink('sftp://nas/backup/')).toEqual({ link: 'sftp://nas/backup/' })

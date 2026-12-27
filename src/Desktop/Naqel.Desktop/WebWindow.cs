@@ -1,7 +1,9 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Naqel.Desktop.Connections;
 using Naqel.Desktop.Host;
@@ -22,7 +24,8 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
     private readonly TextBlock _status = new() { Text = Localizer.Format("window.starting"), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 480, TextAlignment = TextAlignment.Center };
     private readonly StackPanel _actions = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _starting;
-    private readonly Panel _content = new();
+    // Drops are taken only where something is drawn
+    private readonly Panel _content = new() { Background = Brushes.Transparent };
     private NativeWebView? _page;
     private ServersPanel? _servers;
     private ConnectionSwitcher? _switcher;
@@ -47,7 +50,21 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         };
         _content.Children.Add(_starting);
         Content = _content;
+        // On Linux everything dropped comes here, wherever on the window, as WebKitGTK tells the page nothing of files. On Windows the
+        // web view takes what's dropped on the page itself
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = ItemsOf(e.DataTransfer).Count > 0 ? DragDropEffects.Copy : DragDropEffects.None);
+        AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (ItemsOf(e.DataTransfer) is { Count: > 0 } items)
+            {
+                Dropped?.Invoke(this, items);
+            }
+        });
     }
+
+    /// <summary>Files and folders were dropped on the window, by their full paths, or links.</summary>
+    public event EventHandler<IReadOnlyList<string>>? Dropped;
 
     /// <summary>The web view, once <see cref="Open"/> has made it.</summary>
     public NativeWebView? Page => _page;
@@ -84,6 +101,10 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
         actions.Add((Localizer.Format("switcher.thisComputer"), () => _ = _switcher?.ShowLocalAsync()));
         ShowMessage(Localizer.Format("window.cantShow", ("server", connection.Name), ("problem", problem.Message.TrimEnd('.'))), actions);
     }
+
+    /// <summary>Says why what was dropped couldn't be sent to the server shown.</summary>
+    public void ShowNotSent(string server, string problem) =>
+        ShowMessage(Localizer.Format("window.cantSend", ("server", server), ("problem", problem.TrimEnd('.'))), [(Localizer.Format("window.back"), () => _ = _switcher?.ReloadAsync())]);
 
     /// <summary>Opens the servers in place of the page: to add one, or with one to sign in to again.</summary>
     public void ShowServers(ServerConnection? signInAgain)
@@ -231,6 +252,12 @@ internal sealed class WebWindow : NaqelWindow, IConnectionView
             // No page yet; the bridge hands over again once the page says it's ready
         }
     }
+
+    /// <summary>What's dropped: files and folders by their full paths, or else the links among a text's lines.</summary>
+    internal static IReadOnlyList<string> ItemsOf(IDataTransfer dropped) =>
+        dropped.TryGetFiles() is { Length: > 0 } files
+            ? [.. files.Select(file => file.TryGetLocalPath()).OfType<string>()]
+            : [.. (dropped.TryGetText() ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(line => Uri.TryCreate(line, UriKind.Absolute, out var link) && !link.IsFile)];
 
     private bool IsLocalPage() => _localAddress is { } address && TalksToApp(address, _local, _page?.Source);
 

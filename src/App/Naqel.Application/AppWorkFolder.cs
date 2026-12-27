@@ -42,6 +42,9 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
     /// <summary>Where the jobs' folders are now, and the most bytes they may have there together, if there's a limit.</summary>
     public (string Root, long? Limit) Current => (RootOf(FolderOf(settings.Current)), LimitOf(settings.Current));
 
+    /// <summary>Whether jobs work there also where they could do without, if there's room.</summary>
+    public bool IsPreferred => UseOf(settings.Current) == WorkFolderUse.WhenThereIsRoom;
+
     /// <summary>Where the jobs' folders were before.</summary>
     public IReadOnlyList<string> Formers => [.. _roots.Prepend(Default).Where(root => root != Current.Root)];
 
@@ -132,7 +135,9 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
         {
             Limit = LimitOf(now),
             StartedWith = FolderOf(started),
-            LimitStartedWith = LimitOf(started)
+            LimitStartedWith = LimitOf(started),
+            Use = UseOf(now),
+            UseStartedWith = UseOf(started)
         };
         if (await MissingAsync(Current.Root, fresh: true, cancellationToken).ConfigureAwait(false) is { } problem)
         {
@@ -228,6 +233,8 @@ internal sealed class AppWorkFolder(NaqelAppOptions options, string data, AppSet
     // Another folder than the one Naqel was started with has a limit only if the user gives it one
     private long? LimitOf(NaqelSettings now) =>
         (now.WorkFolderLimit ?? (now.WorkFolder == null ? options.WorkFolderLimit : null) ?? (FolderOf(now) == Default ? DefaultLimit : 0)) is > 0 and var limit ? limit : null;
+
+    private WorkFolderUse UseOf(NaqelSettings now) => now.WorkFolderUse ?? options.WorkFolderUse;
 
     private string RootOf(string folder) => folder == Default ? folder : Path.Combine(folder, StorageLocations.WorkFolder, _instance);
 

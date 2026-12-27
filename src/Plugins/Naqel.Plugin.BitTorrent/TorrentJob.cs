@@ -370,6 +370,7 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
             State = complete && _runs ? JobState.Seeding : _phase,
             Transferred = files.Sum(file => file.Transferred),
             Total = size,
+            Saved = _phase == JobState.Saving && !complete ? Layout!.Wanted.Sum(place => _saved.ContainsKey(place) ? Layout.LengthOf(place) : InOrder?.TransferredOf(place) ?? 0) : null,
             Checked = _phase == JobState.Checking && !complete ? Interlocked.Read(ref _checked) : null,
             Rate = manager == null ? 0 : complete ? manager.Monitor.UploadRate : InOrder?.SendingRate ?? manager.Monitor.DownloadRate,
             ContentComplete = complete,
@@ -390,19 +391,20 @@ internal sealed class TorrentJob : IEngineJob, IDisposable
         {
             return _wholeFiles ??= [.. layout.Wanted.Select(place => FileOf(torrent, place, torrent.Files[place].Length, done: true))];
         }
-        if (InOrder is { } inOrder)
+        if (InOrder is { HasAll: false } inOrder)
         {
             return [.. layout.Wanted.Select(place => _saved.ContainsKey(place) ? FileOf(torrent, place, torrent.Files[place].Length, done: true) : FileOf(torrent, place, inOrder.TransferredOf(place), done: false))];
         }
-        // MonoTorrent's once it has the torrent, as it knows first
+        // MonoTorrent's once it has the torrent, as it knows first, but for what isn't its to offer
         ReadOnlyBitField pieces = Manager is { HasMetadata: true } manager ? manager.Bitfield : progress.All!;
+        Func<int, bool> has = InOrder is { } whole ? whole.Has : piece => pieces[piece];
         return
         [
             .. layout.Wanted.Select(place =>
             {
                 var file = torrent.Files[place];
                 var done = _saved.ContainsKey(place);
-                return FileOf(torrent, place, done ? file.Length : file.Length * layout.PiecesOf(place).Count(piece => pieces[piece]) / Math.Max(file.PieceCount, 1), done);
+                return FileOf(torrent, place, done ? file.Length : file.Length * layout.PiecesOf(place).Count(has) / Math.Max(file.PieceCount, 1), done);
             })
         ];
     }

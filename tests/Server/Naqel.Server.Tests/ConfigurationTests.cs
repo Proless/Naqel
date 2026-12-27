@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Naqel.Application;
+using Naqel.Contracts;
 
 namespace Naqel.Server.Tests;
 
@@ -27,6 +28,22 @@ public sealed class ConfigurationTests
         var error = Assert.Throws<InvalidOperationException>(() => Options(("WorkFolderLimit", "plenty")));
 
         Assert.Equal("WorkFolderLimit (NAQEL_WORKFOLDERLIMIT) is \"plenty\", which isn't a size, such as 500GB, or 0 for no limit", error.Message);
+    }
+
+    [Theory]
+    [InlineData(null, WorkFolderUse.WhenNeeded)]
+    [InlineData("", WorkFolderUse.WhenNeeded)]
+    [InlineData("when-needed", WorkFolderUse.WhenNeeded)]
+    [InlineData("When-There-Is-Room", WorkFolderUse.WhenThereIsRoom)]
+    public void The_work_folder_is_used_when_its_needed_unless_told_otherwise(string? text, WorkFolderUse use) =>
+        Assert.Equal(use, Options(("WorkFolderUse", text)).WorkFolderUse);
+
+    [Fact]
+    public void Another_use_of_the_work_folder_keeps_the_server_from_starting()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Options(("WorkFolderUse", "always")));
+
+        Assert.Equal("WorkFolderUse (NAQEL_WORKFOLDERUSE) is \"always\", which is neither when-needed nor when-there-is-room", error.Message);
     }
 
     [Theory]

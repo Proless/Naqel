@@ -19,7 +19,7 @@ public interface IJobFiles
     /// <summary>
     /// The full path of a folder of this computer that's the job's own, for what an engine writes itself before it's whole.
     /// It isn't there until the engine asks for room in it (<see cref="ReserveAsync"/>), stays across restarts, and is deleted
-    /// once the job is complete or removed.
+    /// once the job is complete and doesn't share what it saved anymore (<see cref="JobState.Seeding"/>), or removed.
     /// </summary>
     string WorkFolder { get; }
 
@@ -35,6 +35,14 @@ public interface IJobFiles
     /// the job fail with it, and Naqel has it wait and go on once that has changed. Or there's never that much
     /// (<see cref="TransferErrorKind.InsufficientStorage"/>), which isn't transient</exception>
     Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether the user wants the job's folder used also where the engine could do without, such as to have all of a file there
+    /// before it's sent to a server that takes it only in one go. Ask for room for all of it first
+    /// (<see cref="ReserveAsync"/>), and where there isn't (<see cref="TransferErrorKind.InsufficientStorage"/>), do without at
+    /// once, rather than have the job wait for it.
+    /// </summary>
+    bool PrefersWorkFolder { get; }
 
     /// <summary>
     /// The name the job's destination gives its only file, as <c>clip.mp4</c> for <c>location://films/clip.mp4</c>, or
@@ -165,12 +173,18 @@ public interface IJobFiles
 /// </summary>
 /// <param name="Path">Its path within the job, as its engine named it, such as <c>My playlist/clip.mp4</c>; empty for a job's
 /// only file where the engine has no path for it</param>
-/// <param name="StoragePath">Its path in the storage the job saves to, or <c>null</c> for one that's in none, such as one that
-/// was uploaded to a link</param>
+/// <param name="StoragePath">Its path in the storage the job saves to, or in the location it was moved to since
+/// (<see cref="LocationName"/>), or <c>null</c> for one that's in none, such as one that was uploaded to a link</param>
 /// <param name="Location">Where it is, to show (<see cref="JobFile.Location"/>), as far as that's known</param>
 /// <param name="Length">Its length in bytes, or <c>null</c> when that isn't known</param>
 public sealed record SavedFile(string Path, string? StoragePath, string? Location, long? Length)
 {
+    /// <summary>
+    /// The name of the storage location it's in, where the user moved it to another than the job saves to, or <c>null</c>
+    /// where it's still in that one. An engine keeps it with the file, so that <see cref="IJobFiles.OpenAsync"/> finds it.
+    /// </summary>
+    public string? LocationName { get; init; }
+
     /// <summary>
     /// What the engine wants to know of the file later, in its own words, such as the video it's of.
     /// </summary>

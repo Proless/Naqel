@@ -133,6 +133,31 @@ public sealed class FollowTests : IAsyncLifetime
         Assert.Equal("https://example.test/a.iso\nmagnet:?xt=urn:btih:abc&dn=b", Uri.UnescapeDataString(link.Query["?add=".Length..]));
     }
 
+    [Fact]
+    public async Task What_is_dropped_is_read_by_this_computer_itself_and_sent_to_a_server_shown()
+    {
+        var (_, nas, switcher) = await ServerWithFilesAsync();
+        var trip = Directory.CreateDirectory(Path.Combine(_servers.Temp, "My trip", "day 1")).Parent!.FullName;
+        var content = System.Security.Cryptography.RandomNumberGenerator.GetBytes(3_000_000);
+        await File.WriteAllBytesAsync(Path.Combine(trip, "day 1", "a.jpg"), content, Token);
+        var note = Path.Combine(_servers.Temp, "note.txt");
+        await File.WriteAllTextAsync(note, "hello", Token);
+        await using var dropped = new DroppedItems(connection => switcher.ClientAsync(connection, Token));
+
+        Assert.Equal([DesktopBridge.FolderUri(trip), DesktopBridge.FileUri(note)], await dropped.LinksAsync([trip, note], server: null));
+        Assert.Equal(["https://example.test/a.iso"], await dropped.LinksAsync(["https://example.test/a.iso"], nas));
+
+        var links = await dropped.LinksAsync([trip, note], nas);
+        Assert.Equal(2, links.Count);
+        Assert.All(links, link => Assert.StartsWith("location://device-", link, StringComparison.Ordinal));
+        await using var client = await switcher.ClientAsync(nas, Token);
+        var added = await client.Jobs.AddAsync(new AddJobRequest(new Uri(links[0])) { Destination = new Uri("location://out/"), Folder = "My trip" }, Token);
+        await UntilAsync(async () => (await client.Jobs.GetAsync(added.Id, Token)).State == JobState.Completed, "the folder to arrive");
+        Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(_servers.Temp, "files-out", "My trip", "day 1", "a.jpg"), Token));
+
+        await Assert.ThrowsAnyAsync<IOException>(() => dropped.LinksAsync([Path.Combine(_servers.Temp, "gone.txt")], nas));
+    }
+
     private sealed class NoView : IConnectionView
     {
         public void ShowPage(Uri link, Uri site, bool local)
@@ -175,6 +200,7 @@ public sealed class FollowTests : IAsyncLifetime
         public IEngineOperations Engines => throw new NotSupportedException();
 
         public IResolverOperations Resolvers => throw new NotSupportedException();
+        public IDeviceFileOperations DeviceFiles => throw new NotSupportedException();
 
         public ISettingsOperations Settings => throw new NotSupportedException();
 

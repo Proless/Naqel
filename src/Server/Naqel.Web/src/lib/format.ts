@@ -171,10 +171,16 @@ export function isHeld(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): bo
   return job.state === 'Queued' && job.error != null && !job.waitsUntil
 }
 
+/** Whether a job waits for files of the user's device while no page or app that has them is open: only the user can bring them back. */
+export function lacksDevice(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): boolean {
+  return isHeld(job) && job.error?.key?.endsWith('.absent') === true
+}
+
 /** What a job that waits for as long as it takes waits for, in a few words; its error says it in full. */
 export function waitsForText({ error }: Pick<JobInfo, 'error'>): string {
   const name = error?.arguments?.name
   if (name) return t('transfers.row.waitsFor', { name })
+  if (error?.key?.endsWith('.absent')) return t('transfers.row.waitsForDevice')
   return error?.key?.endsWith('.full') ? t('transfers.row.waitsForSpace') : t('transfers.row.waitsForWorkFolder')
 }
 

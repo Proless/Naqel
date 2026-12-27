@@ -98,7 +98,7 @@ function menu(location: LocationInfo): DropdownMenuItem[] {
       : [{ label: t('locations.makeDefault'), icon: 'i-lucide-star', onSelect: () => void makeDefault(location) }]),
     {
       label: t('locations.copyLink'),
-      icon: 'i-lucide-copy',
+      icon: 'i-lucide-link',
       onSelect: async () => {
         await copyText(location.uri)
         toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('transfers.linkCopied') })

@@ -15,9 +15,17 @@ namespace Naqel.Plugin.BitTorrent;
 /// can be read from anywhere in a file.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Where the user wants the work folder used whenever there's room (<see cref="IJobFiles.PrefersWorkFolder"/>), and there is,
+/// the buffer has all of the torrent: its pieces come in any order, each file goes on once all of it is there, and what's
+/// there is shared at once, and on from there where it can't be from where it's saved. Which of the two it is stays so, also
+/// after a restart, as the buffer's file says.
+/// </para>
+/// <para>
 /// A file that's saved is right, as each piece is compared before it goes on, and the storage reads back what it got. One
 /// whose saving broke off starts over: out of the buffer, where that has room for all of it, and otherwise it's downloaded
 /// again, for which a new pass goes back to its first piece.
+/// </para>
 /// </remarks>
 internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
 {
@@ -28,6 +36,10 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
     private static readonly TimeSpan Gathering = TimeSpan.FromMilliseconds(20);
 
     private readonly PieceBuffer _buffer;
+    // The pieces that only have files that are downloaded, as nothing else is saved of the others
+    private readonly bool[] _alone;
+    // Whether the buffer has all pieces that came, until they aren't needed anymore
+    private volatile bool _hasAll;
     private readonly Lock _lock = new();
     // The files that aren't saved yet, by their places, and of those that were there already and may be the torrent's the
     // pieces they have to be compared with once those are there
@@ -47,22 +59,62 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
     private bool? _reads;
     private bool _looked;
 
-    /// <inheritdoc cref="TorrentRun(BitTorrentEngine, TorrentJob, IJobFiles, IReadOnlyList{Uri})"/>
-    public InOrderRun(BitTorrentEngine engine, TorrentJob job, IJobFiles files, IReadOnlyList<Uri> peers) : base(engine, job, files, peers)
+    private InOrderRun(BitTorrentEngine engine, TorrentJob job, IJobFiles files, IReadOnlyList<Uri> peers, bool hasAll) : base(engine, job, files, peers)
     {
-        _buffer = new PieceBuffer(Layout, Checker, Path.Combine(files.WorkFolder, "pieces"), engine.Options.BufferSize);
+        _hasAll = hasAll;
+        _buffer = hasAll ? new PieceBuffer(Layout, Checker, WholePath(files), PieceBuffer.SizeOf(Layout)) : new PieceBuffer(Layout, Checker, WindowPath(files), engine.Options.BufferSize);
         _shared = new BitField(Torrent.PieceCount);
+        _alone = [.. Enumerable.Range(0, Torrent.PieceCount).Select(piece => !PlacesOf(piece).Contains(TorrentLayout.Parts))];
         job.InOrder = this;
     }
 
+    /// <summary>A run of a job whose torrent is known, with all of it in the work folder where that's to be, and there's room.</summary>
+    /// <param name="engine">The engine</param>
+    /// <param name="job">The job</param>
+    /// <param name="files">The job's files</param>
+    /// <param name="peers">The peers the torrent is known from</param>
+    /// <param name="cancellationToken">Stops asking for room</param>
+    public static async Task<InOrderRun> OpenAsync(BitTorrentEngine engine, TorrentJob job, IJobFiles files, IReadOnlyList<Uri> peers, CancellationToken cancellationToken)
+    {
+        if (File.Exists(WholePath(files)) || files.PrefersWorkFolder && !job.Progress!.Complete && !File.Exists(WindowPath(files)))
+        {
+            var run = new InOrderRun(engine, job, files, peers, hasAll: true);
+            try
+            {
+                run._room = await files.ReserveAsync(run._buffer.Size, cancellationToken).ConfigureAwait(false);
+                if (run._buffer.TryAllocate())
+                {
+                    return run;
+                }
+            }
+            catch (TransferException ex) when (ex.Kind == TransferErrorKind.InsufficientStorage)
+            {
+                // Then it goes through a small part of it
+            }
+            catch
+            {
+                run.Dispose();
+                throw;
+            }
+            run.Dispose();
+        }
+        return new InOrderRun(engine, job, files, peers, hasAll: false);
+    }
+
     /// <inheritdoc />
-    public double Downloaded => (double)_buffer.CountCome() / Torrent.PieceCount;
+    public double Downloaded => (double)(_hasAll ? Enumerable.Range(0, Torrent.PieceCount).Count(Has) : _buffer.CountCome()) / Torrent.PieceCount;
+
+    /// <inheritdoc />
+    public bool HasAll => _hasAll;
+
+    /// <inheritdoc />
+    public bool Has(int piece) => IsShared(piece) || _buffer.Has(piece);
 
     /// <inheritdoc />
     public long? SendingRate => _buffer.IsMissing ? null : _sending.Values.Sum(sending => sending is { State: not TransferState.Verifying } ? (long)sending.CurrentRate : 0);
 
     /// <inheritdoc />
-    protected override bool CanShare => _reads != false;
+    protected override bool CanShare => _reads != false || _hasAll;
 
     /// <inheritdoc />
     public long TransferredOf(int place) => _sending.GetValueOrDefault(place)?.Transferred ?? 0;
@@ -108,10 +160,21 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
         var saved = Layout.Wanted.Where(place => Layout.LengthOf(place) > 0).Select(store.FileAt).FirstOrDefault(file => file != null);
         if (saved is { } file && !await ReadsAsync(store, file.File, cancellationToken).ConfigureAwait(false))
         {
-            return null;
+            if (_hasAll)
+            {
+                await FindPiecesAsync(cancellationToken).ConfigureAwait(false);
+                _hasAll = Enumerable.Range(0, Torrent.PieceCount).Any(_buffer.Has);
+            }
+            if (!_hasAll)
+            {
+                return null;
+            }
+        }
+        else
+        {
+            Free();
         }
         Begin(store);
-        _buffer.MoveOn(null);
         return await StartAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -161,12 +224,24 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
     {
         cancellationToken.ThrowIfCancellationRequested();
         TakeShared();
+        var offered = Enumerable.Range(0, Torrent.PieceCount).Where(IsOffered).ToList();
+        var has = new BitField(Torrent.PieceCount);
+        offered.ForEach(piece => has[piece] = true);
+        var offersAll = _hasAll && Array.TrueForAll(_alone, alone => alone);
         return StartAsync(this, (_, piece) =>
         {
             _buffer.Add(piece);
-            _picker?.Came(piece);
+            if (!IsOffered(piece))
+            {
+                _picker?.Came(piece);
+            }
+            else if (!offersAll)
+            {
+                // Said once more, as taking back another may have kept MonoTorrent from saying it
+                _picker?.Share([piece]);
+            }
             Changed();
-        }, manager => _picker = new InOrderPicker(manager, _buffer, Enumerable.Range(0, Torrent.PieceCount).Where(IsShared)));
+        }, has!, manager => _picker = new InOrderPicker(manager, _buffer, offered, inAnyOrder: _hasAll));
     }
 
     // What's saved of an unfinished torrent and what isn't, and what's in the buffer of that
@@ -194,13 +269,37 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
         if (FirstWanted() is { } first)
         {
             _buffer.GoBack(first);
-            _buffer.MoveOn(first);
-            if (!_looked)
+            if (!_hasAll)
             {
-                await _buffer.FindAsync(cancellationToken).ConfigureAwait(false);
+                _buffer.MoveOn(first);
+                if (!_looked)
+                {
+                    await _buffer.FindAsync(cancellationToken).ConfigureAwait(false);
+                }
             }
         }
+        if (_hasAll && !_looked)
+        {
+            await FindPiecesAsync(cancellationToken).ConfigureAwait(false);
+        }
         _looked = true;
+    }
+
+    // Which of the pieces that were kept as there are in the buffer that has them all, as they were when they came
+    private async Task FindPiecesAsync(CancellationToken cancellationToken)
+    {
+        var there = Enumerable.Range(0, Torrent.PieceCount).Where(piece => Progress.Unsure[piece]).ToList();
+        if (there.Count == 0)
+        {
+            return;
+        }
+        Job.SetChecked(Layout.Total - there.Sum(BytesOf));
+        Job.Enter(JobState.Checking);
+        await Parallel.ForEachAsync(there, Together(cancellationToken), async (piece, token) =>
+        {
+            await _buffer.FindAsync(piece, token).ConfigureAwait(false);
+            Job.AddChecked(BytesOf(piece));
+        }).ConfigureAwait(false);
     }
 
     // Has what's shared come from the files of a pass
@@ -213,7 +312,7 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
         {
             for (var piece = 0; piece < Torrent.PieceCount; piece++)
             {
-                _shared[piece] = Progress.Complete ? Progress.Has(piece) : CanShare && Layout.Needed[piece] && PlacesOf(piece).All(place => store.FileAt(place) is { Whole: true });
+                _shared[piece] = Progress.Complete ? Progress.Sure[piece] : _reads != false && Layout.Needed[piece] && PlacesOf(piece).All(place => store.FileAt(place) is { Whole: true });
             }
         }
     }
@@ -327,7 +426,10 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
                     await CompleteAsync(cancellationToken).ConfigureAwait(false);
                     return;
                 }
-                _buffer.MoveOn(FirstWanted());
+                if (!_hasAll)
+                {
+                    _buffer.MoveOn(FirstWanted());
+                }
                 foreach (var place in Ready(saving).Take(FilesSentAtOnce - saving.Count).ToList())
                 {
                     saving[place] = Task.Run(() => SaveAsync(store, place, stopping.Token), CancellationToken.None);
@@ -353,8 +455,8 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
         }
     }
 
-    // The files that can be saved now: the first that isn't once there's enough of it to start with, and others once all is
-    // there that they need, or they'd take the first one's turn
+    // The files that can be saved now: the first that isn't once there's enough of it to start with, where its pieces come in
+    // their order, and others once all is there that they need, or they'd take the first one's turn
     private IEnumerable<int> Ready(Dictionary<int, Task<SavedFile?>> saving)
     {
         var isFirst = true;
@@ -367,8 +469,8 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
             }
             if (!saving.ContainsKey(place))
             {
-                var missing = _unsure.ContainsKey(place) || !isFirst
-                    ? _buffer.FirstMissing(isFirst ? needed.Take(1) : needed)
+                var missing = _unsure.ContainsKey(place) || !isFirst || _hasAll
+                    ? _buffer.FirstMissing(isFirst && !_hasAll ? needed.Take(1) : needed)
                     : _buffer.ReadyFrom(place, 0, BufferedFile.ReserveOf(Options, _buffer, Layout)).Missing;
                 if (missing == null)
                 {
@@ -390,6 +492,10 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
         {
             Job.SetChecked(Layout.Wanted.Where(place => !_left.Contains(place)).Sum(Layout.LengthOf) + sent.Sum(file => file!.Verified));
             Job.Enter(JobState.Checking);
+        }
+        else if (_hasAll && !_buffer.IsMissing)
+        {
+            Job.Enter(JobState.Saving);
         }
         else
         {
@@ -432,6 +538,11 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
                     {
                         throw new TransferException($"What was written to the torrent's buffer in Naqel's work folder isn't what's there, also after {MostAttempts} times", TransferErrorKind.Integrity, isTransient: false, side: TransferSide.Engine);
                     }
+                }
+                if (_hasAll)
+                {
+                    // MonoTorrent was told that it has the piece, and asks for it again only once it isn't
+                    return null;
                 }
             }
             catch (TransferException ex) when (ex.IsTransient || ex.Kind == TransferErrorKind.Integrity)
@@ -527,25 +638,38 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
             return;
         }
         var shared = pieces.Where(piece => PlacesOf(piece).All(other => store.FileAt(other) is { Whole: true })).ToList();
+        var unsaid = shared.Where(piece => !IsOffered(piece)).ToList();
         lock (_lock)
         {
             shared.ForEach(piece => _shared[piece] = true);
         }
-        _picker?.Share(shared);
+        _picker?.Share(unsaid);
         _buffer.Signal();
     }
 
     // All files are saved, and only shared from now on
     private async Task CompleteAsync(CancellationToken cancellationToken)
     {
+        // What can't be read from where it's saved is shared from here
+        _hasAll &= _reads == false;
         TakeShared();
         Progress.Complete = true;
         await KeepAsync(cancellationToken).ConfigureAwait(false);
+        if (!_hasAll)
+        {
+            Free();
+        }
+        Job.Report();
+    }
+
+    // Nothing of the torrent is needed here anymore
+    private void Free()
+    {
+        _hasAll = false;
         _buffer.MoveOn(null);
         _buffer.Delete();
         _room?.Dispose();
         _room = null;
-        Job.Report();
     }
 
     // Whether files can be read from anywhere where they're saved, which each says for all
@@ -563,7 +687,8 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
             }
         }, cancellationToken).ConfigureAwait(false);
 
-    // What's kept of the pieces are those that are shared: the others are found in the buffer
+    // What's kept of the pieces are those that can be read from where they're saved: the others are found in the buffer, and
+    // where that has them all, kept as unsure, so that not all of a large one has to be compared to find a few
     private void TakeShared()
     {
         if (!Progress.Complete)
@@ -571,6 +696,10 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
             lock (_lock)
             {
                 Progress.Take(_shared!, flushed: true);
+                foreach (var piece in _hasAll ? Enumerable.Range(0, Torrent.PieceCount).Where(piece => !_shared[piece] && _buffer.Has(piece)) : [])
+                {
+                    Progress.Set(piece, there: true, sure: false);
+                }
             }
         }
     }
@@ -582,6 +711,9 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
             return _shared[piece];
         }
     }
+
+    // Whether a piece can be read for others, from where it's saved, or from here for as long as it's shared
+    private bool IsOffered(int piece) => IsShared(piece) || _hasAll && _alone[piece] && _buffer.Has(piece);
 
     // The pieces a file that isn't saved has to have from the buffer
     private IReadOnlyList<int> NeededOf(int place)
@@ -616,6 +748,10 @@ internal sealed class InOrderRun : TorrentRun, ITorrentContent, IInOrderProgress
         }
     }
 
+    private static string WindowPath(IJobFiles files) => Path.Combine(files.WorkFolder, "pieces");
+
+    private static string WholePath(IJobFiles files) => Path.Combine(files.WorkFolder, "torrent");
+
     private sealed class Sending(InOrderRun run, int place) : IProgress<TransferProgress>
     {
         public void Report(TransferProgress value)
@@ -633,6 +769,12 @@ internal interface IInOrderProgress
 {
     /// <summary>The share of the torrent's pieces that came.</summary>
     double Downloaded { get; }
+
+    /// <summary>Whether all of the torrent is downloaded into the work folder, and each file saved from there once it's whole.</summary>
+    bool HasAll { get; }
+
+    /// <summary>Whether a piece is there, saved or in the buffer.</summary>
+    bool Has(int piece);
 
     /// <summary>How fast files are saved, in bytes per second, once no more is downloaded; <c>null</c> until then.</summary>
     long? SendingRate { get; }

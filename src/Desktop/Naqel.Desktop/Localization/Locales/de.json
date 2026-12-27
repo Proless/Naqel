@@ -18,6 +18,8 @@
     "tryAgain": "Erneut versuchen",
     "signInAgain": "Erneut anmelden",
     "cantShow": "{server} konnte nicht geöffnet werden. {problem}.",
+    "cantSend": "Die Dateien konnten nicht an {server} gesendet werden. {problem}.",
+    "back": "Zurück",
     "pageDidntLoad": "Die Seite von Naqel konnte nicht geladen werden.",
     "serverPageDidntLoad": "Die Seite von {server} konnte nicht geladen werden.",
     "noWebView": "Die Seite von Naqel kann nicht angezeigt werden: {reason}. {install} und starten Sie Naqel neu.",

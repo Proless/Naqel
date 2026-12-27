@@ -7,7 +7,6 @@ Naqel.WebDav.WebDavStorage.OpenRead(Naqel.Storage.StorageItem! file) -> Naqel.IT
 Naqel.WebDav.WebDavStorage.OpenWrite(string! path, Naqel.Storage.WriteMode mode, Naqel.SourceInfo? info) -> Naqel.ITransferTarget!
 Naqel.WebDav.WebDavStorage.DeleteAsync(Naqel.Storage.StorageItem! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.WebDav.WebDavStorage.MoveAsync(Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
-Naqel.WebDav.WebDavStorage.CopyAsync(Naqel.Storage.StorageItem! file, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
 Naqel.WebDav.WebDavStorage.WebDavStorage(System.Uri! root, Naqel.Http.HttpTransport? transport = null) -> void
 Naqel.WebDav.WebDavStorage.Root.get -> System.Uri!
 Naqel.WebDav.WebDavStorage.Transport.get -> Naqel.Http.HttpTransport!
@@ -15,3 +14,4 @@ Naqel.WebDav.WebDavStorage.Capabilities.get -> Naqel.Storage.StorageCapabilities
 Naqel.WebDav.WebDavStorage.CreateFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
 Naqel.WebDav.WebDavStorage.DeleteEmptyFolderAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 Naqel.WebDav.WebDavStorage.GetDetailsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageDetails!>!
+Naqel.WebDav.WebDavStorage.TryMoveFromAsync(Naqel.Storage.IStorage! from, Naqel.Storage.StorageItem! item, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!

@@ -17,8 +17,10 @@ namespace Naqel.Smb;
 /// A part has the server flush what it wrote over the connection it wrote it on, so a server that restarted since makes the
 /// flush fail instead of losing content without a word.
 /// </remarks>
-internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode) : ITransferTarget
+internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode) : ICopyingTarget
 {
+    public bool CanCopy(ITransferSource source) => source is SmbSource from && storage.SharesServerWith(from.Storage);
+
     public TargetCapabilities Capabilities { get; } = new()
     {
         ParallelParts = true,
@@ -89,7 +91,7 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
             ? string.Equals(SmbStorage.Parent(token), SmbStorage.Parent(path), StringComparison.OrdinalIgnoreCase)
             : StorageFileNames.IsPartialOf(token, path, ignoreCase: true));
 
-    private sealed class SmbSession(SmbStorage storage, PartialFile file, TargetOpenRequest request) : ITargetSession, IDurableSession, IVerifiableSession
+    private sealed class SmbSession(SmbStorage storage, PartialFile file, TargetOpenRequest request) : ITargetSession, IDurableSession, IVerifiableSession, ICopyingSession
     {
         private readonly DurableWrites _durable = new(storage.FlushInterval);
 
@@ -130,6 +132,41 @@ internal sealed class SmbTarget(SmbStorage storage, string path, WriteMode mode)
             {
                 ArrayPool<byte>.Shared.Return(buffer);
                 await open.CloseAsync().ConfigureAwait(false);
+            }
+        }
+
+        // In several requests on one connection, each of which the server answers soon
+        public async Task<bool> CopyAsync(ITransferSource source, ByteRange range, IProgress<long> copied, CancellationToken cancellationToken)
+        {
+            if (source is not SmbSource from)
+            {
+                return false;
+            }
+            using var lease = await storage.LeaseAsync(cancellationToken).ConfigureAwait(false);
+            var connection = lease.Connection;
+            ISmbFile? read = null, open = null;
+            try
+            {
+                read = await connection.OpenInShareAsync(from.Storage.Options.Share, from.Storage.FullPath(from.Path), cancellationToken).ConfigureAwait(false);
+                open = await connection.OpenAsync(storage.FullPath(file.PartialPath), SmbOpenMode.Write, cancellationToken).ConfigureAwait(false);
+                var length = range.Length!.Value;
+                long done = 0;
+                await _durable.WriteAsync(range.Start, async written =>
+                {
+                    int count;
+                    while (done < length && (count = await open.CopyAsync(read, range.Start + done, (int)Math.Min(int.MaxValue, length - done), cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        done += count;
+                        copied.Report(done);
+                        await written(count).ConfigureAwait(false);
+                    }
+                }, token => FlushAsync(open, token), cancellationToken).ConfigureAwait(false);
+                return done == length;
+            }
+            finally
+            {
+                await (open?.CloseAsync() ?? Task.CompletedTask).ConfigureAwait(false);
+                await (read?.CloseAsync() ?? Task.CompletedTask).ConfigureAwait(false);
             }
         }
 

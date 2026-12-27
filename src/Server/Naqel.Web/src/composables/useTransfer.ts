@@ -5,11 +5,13 @@ import type { JobInfo } from '../api/client'
 import { joinParts } from '../i18n'
 import { translatePluginMessage } from '../i18n/plugins'
 import { canPause, canResume } from '../lib/actions'
+import { deviceIdOf } from '../lib/device-files'
 import { factsLine } from '../lib/facts'
-import { bytes, isDone, isMoving, isRunning, jobName, percent, progressOf, rate, relativeTime, remaining, statusText, isHeld, waitsForText, waitsUntil } from '../lib/format'
+import { bytes, isDone, isMoving, isRunning, jobName, percent, progressOf, rate, relativeTime, remaining, statusText, isHeld, lacksDevice, waitsForText, waitsUntil } from '../lib/format'
 import { groupOf } from '../lib/groups'
 import { placeText, siteOf, typeLooks, typeOf } from '../lib/jobs'
 import { segmentsOf } from '../lib/parts'
+import { useDeviceFiles } from '../stores/device-files'
 import { useEngines } from '../stores/engines'
 import { usePrompts } from '../stores/prompts'
 import { useResolvers } from '../stores/resolvers'
@@ -32,13 +34,14 @@ export function useTransfer(source: () => JobInfo) {
   const engines = useEngines()
   const resolvers = useResolvers()
   const prompts = usePrompts()
+  const deviceFiles = useDeviceFiles()
   const clock = useClock()
   const { t } = useI18n()
   const { dir } = useLanguage()
 
   const job = computed(source)
   const name = computed(() => jobName(job.value))
-  const group = computed(() => groupOf(job.value.state))
+  const group = computed(() => groupOf(job.value))
   const type = computed(() => typeOf(job.value))
   // One whose link names no place, such as a magnet link, is from what gets at it, such as BitTorrent
   const from = computed(() => placeText(job.value.reference) || resolvers.titleOf(job.value.resolver))
@@ -91,7 +94,7 @@ export function useTransfer(source: () => JobInfo) {
   const prompt = computed(() => prompts.forJob(job.value.id))
   /** What it needs the user for: what's asked, or why it failed; and with its site. */
   const reason = computed(() => (prompt.value ? prompts.titleOf(prompt.value) : job.value.state === 'Failed' ? failure.value : statusText(job.value)))
-  const attention = computed(() => joinParts(siteOf(job.value) || resolvers.titleOf(job.value.resolver), reason.value))
+  const attention = computed(() => (lacksDevice(job.value) ? waitsForText(job.value) : joinParts(siteOf(job.value) || resolvers.titleOf(job.value.resolver), reason.value)))
 
   /** Where it stands, in a few words. */
   const status = computed(() => {
@@ -107,6 +110,11 @@ export function useTransfer(source: () => JobInfo) {
     return state === 'Seeding' ? joinParts(statusText(job.value), facts.value) : statusText(job.value)
   })
 
+  /** Whether it waits for files of the user's device this page doesn't have, as it was loaded again, or is on another device. */
+  const lost = computed(() => {
+    const id = deviceIdOf(job.value.reference)
+    return id !== null && lacksDevice(job.value) && !deviceFiles.has(id)
+  })
   const needsAccount = computed(() => actions.serviceFor(job.value) !== null)
   const main = computed<MainAction | null>(() => {
     const { state } = job.value
@@ -114,6 +122,10 @@ export function useTransfer(source: () => JobInfo) {
     if (prompt.value) return { label: t('transfers.row.respond'), icon: 'i-lucide-message-circle-question', needed: true, run: () => actions.respond(job.value) }
     if (needsAccount.value) return { label: t('transfers.row.signIn'), icon: 'i-lucide-log-in', needed: true, run: () => void actions.signIn(one) }
     if (state === 'Failed') return { label: t('transfers.row.retry'), icon: 'i-lucide-rotate-cw', needed: true, run: () => void actions.resume(one) }
+    if (lost.value) {
+      const isFolder = job.value.reference.endsWith('/')
+      return { label: isFolder ? t('transfers.row.chooseFolder') : t('transfers.row.chooseFile'), icon: 'i-lucide-file-up', needed: true, run: () => void actions.chooseAgain(job.value) }
+    }
     if (held.value) return { label: t('transfers.row.retryNow'), icon: 'i-lucide-rotate-cw', needed: false, run: () => void actions.resume(one) }
     if (canPause(state)) return { label: t('transfers.row.pause'), icon: 'i-lucide-pause', needed: false, run: () => void actions.pause(one) }
     if (canResume(state)) return { label: t('transfers.row.resume'), icon: 'i-lucide-play', needed: false, run: () => void actions.resume(one) }
@@ -124,14 +136,15 @@ export function useTransfer(source: () => JobInfo) {
     return [
       [
         { label: t('transfers.row.details'), icon: dir.value === 'rtl' ? 'i-lucide-panel-left-open' : 'i-lucide-panel-right-open', onSelect: () => actions.open(job.value.id) },
-        { label: t('transfers.row.copyLink'), icon: 'i-lucide-copy', onSelect: () => void actions.copy(job.value) },
+        { label: t('transfers.row.copyLink'), icon: 'i-lucide-link', onSelect: () => void actions.copy(job.value) },
         // What it can do besides the first thing, such as being tried again without an account, or paused while it waits
         ...(needsAccount.value ? [{ label: t('transfers.row.retry'), icon: 'i-lucide-rotate-cw', onSelect: () => void actions.resume(one) }] : []),
         ...((prompt.value || held.value) && canPause(job.value.state) ? [{ label: t('transfers.row.pause'), icon: 'i-lucide-pause', onSelect: () => void actions.pause(one) }] : []),
       ],
       [
         { label: t('transfers.row.remove'), icon: 'i-lucide-list-x', onSelect: () => actions.askRemove(one) },
-        { label: t('transfers.row.removeAndDelete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => actions.askRemove(one, true) },
+        // What it moved is nowhere else, so removing it never deletes that
+        ...(job.value.move ? [] : [{ label: t('transfers.row.removeAndDelete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => actions.askRemove(one, true) }]),
       ],
     ]
   })

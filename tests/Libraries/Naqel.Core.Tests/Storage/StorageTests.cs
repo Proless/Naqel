@@ -64,6 +64,7 @@ public sealed class StorageTests
         {
             StorageKind.Folder => expected with { Resumable = true, ParallelParts = true, RandomAccess = true, LocalFolder = true, Copy = true },
             StorageKind.WebDav => expected with { Copy = true },
+            StorageKind.Smb => expected with { Resumable = true, ParallelParts = true, RandomAccess = true, Copy = true },
             _ => expected with { Resumable = true, ParallelParts = true, RandomAccess = true }
         }, StorageAbilities.Of(under.Storage));
     }
@@ -264,6 +265,41 @@ public sealed class StorageTests
 
     [Theory]
     [MemberData(nameof(Storages))]
+    public async Task Files_and_folders_are_renamed_into_another_storage_of_the_server_or_not_at_all(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        under.Put("a.txt", [1, 2, 3]);
+        under.Put("folder/one.txt", [1]);
+        under.Put("folder/deep/two.txt", [2]);
+        under.Put("elsewhere/b.txt", [9]);
+        var elsewhere = Assert.IsAssignableFrom<IStorageMove>(under.Elsewhere);
+
+        var file = await elsewhere.TryMoveFromAsync(under.Storage, await ItemAsync(under.Storage, "a.txt"), "new/deep/a2.txt", Token);
+        var folder = await elsewhere.TryMoveFromAsync(under.Storage, await ItemAsync(under.Storage, "folder"), "new/renamed", Token);
+        var stranger = await elsewhere.TryMoveFromAsync(new FakeStorage(), new StorageItem("a.txt", "a.txt", IsFolder: false), "c.txt", Token);
+
+        Assert.Null(stranger);
+        if (file == null)
+        {
+            // Samba's other share, where a file can only be copied to
+            Assert.True(StorageUnderTest.OnServers && kind == StorageKind.Smb);
+            Assert.Null(folder);
+            Assert.Equal(["a.txt", "elsewhere/b.txt", "folder/deep/two.txt", "folder/one.txt"], under.Files().Keys.OrderBy(path => path, StringComparer.Ordinal));
+            return;
+        }
+        under.Put("c.txt", [4]);
+        Assert.Equal(TransferErrorKind.AlreadyExists, await KindOfAsync(() => elsewhere.TryMoveFromAsync(under.Storage, new StorageItem("c.txt", "c.txt", IsFolder: false), "b.txt", Token)));
+        Assert.Equal("new/deep/a2.txt", file.Path);
+        Assert.Equal("new/renamed", folder!.Path);
+        Assert.True(folder.IsFolder);
+        var files = under.Files();
+        Assert.Equal(["c.txt", "elsewhere/b.txt", "elsewhere/new/deep/a2.txt", "elsewhere/new/renamed/deep/two.txt", "elsewhere/new/renamed/one.txt"], files.Keys.OrderBy(path => path, StringComparer.Ordinal));
+        Assert.Equal([1, 2, 3], files["elsewhere/new/deep/a2.txt"]);
+        Assert.Equal([9], files["elsewhere/b.txt"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
     public async Task What_it_moves_takes_its_folders_with_it_but_never_the_place_of_something_else(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);
@@ -286,22 +322,30 @@ public sealed class StorageTests
 
     [Theory]
     [MemberData(nameof(Storages))]
-    public async Task What_it_copies_is_there_twice_but_never_in_the_place_of_something_else(StorageKind kind)
+    public async Task A_file_goes_to_another_place_on_its_server_by_a_copy_the_server_makes_where_it_can(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);
-        if (under.Storage is not IStorageCopy storage)
-        {
-            return;
-        }
+        var abilities = StorageAbilities.Of(under.Storage);
         under.Put("a.bin", Big);
+        under.Put("none.bin", []);
+        under.Put("elsewhere/there.txt", [3]);
         under.Put("b.txt", [2]);
+        async Task<TransferResult> CopyAsync(string from, IStorage to, string path, WriteMode mode) =>
+            await Transfer.From(under.Storage.OpenRead(await ItemAsync(under.Storage, from))).To(to.OpenWrite(path, mode, null)).RunAsync(cancellationToken: Token);
 
-        var copy = await storage.CopyAsync(await ItemAsync(under.Storage, "a.bin"), "copies/a.bin", Token);
-        var over = await KindOfAsync(() => storage.CopyAsync(copy, "b.txt", Token));
+        var within = await CopyAsync("a.bin", under.Storage, "copies/a.bin", WriteMode.Fail);
+        var between = await CopyAsync("a.bin", under.Elsewhere, "a.bin", WriteMode.Overwrite);
+        var kept = await CopyAsync("a.bin", under.Storage, "b.txt", WriteMode.KeepBoth);
+        var empty = await CopyAsync("none.bin", under.Elsewhere, "none.bin", WriteMode.Overwrite);
+        var over = await KindOfAsync(() => CopyAsync("a.bin", under.Storage, "b.txt", WriteMode.Fail));
 
-        Assert.Equal(("copies/a.bin", (long)Big.Length), (copy.Path, copy.Size!.Value));
+        Assert.All([within, between, kept], copy => Assert.Equal((abilities.Copy, Big.Length), (copy.SingleConnectionReason == SingleConnectionReason.CopiedByTarget, copy.Transferred)));
+        Assert.Equal(("b (1).txt", 0L), (kept.TargetMetadata[StorageMetadata.Path], empty.Transferred));
         Assert.Equal(TransferErrorKind.AlreadyExists, over);
-        Assert.Equal(new Dictionary<string, byte[]> { ["a.bin"] = Big, ["b.txt"] = [2], ["copies/a.bin"] = Big }, under.Files());
+        Assert.Equal(new Dictionary<string, byte[]>
+        {
+            ["a.bin"] = Big, ["none.bin"] = [], ["b.txt"] = [2], ["b (1).txt"] = Big, ["copies/a.bin"] = Big, ["elsewhere/a.bin"] = Big, ["elsewhere/none.bin"] = [], ["elsewhere/there.txt"] = [3]
+        }, under.Files());
     }
 
     [Theory]

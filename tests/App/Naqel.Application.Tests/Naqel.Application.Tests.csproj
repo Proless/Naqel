@@ -18,6 +18,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\App\Naqel.Application\Naqel.Application.csproj" />
+		<ProjectReference Include="..\..\..\src\App\Naqel.Client\Naqel.Client.csproj" />
 		<!-- Built first, but not referenced: the tests copy it into a plugins folder and load it from there -->
 		<ProjectReference Include="..\Naqel.TestPlugin\Naqel.TestPlugin.csproj" ReferenceOutputAssembly="false" Private="false" />
 	</ItemGroup>

@@ -1,4 +1,8 @@
+import type { JobInfo } from '../api/client'
 import { t } from '../i18n'
+import { destinationIn, placeOf } from './destinations'
+import { jobName } from './format'
+import type { NewTransfer } from './jobs'
 
 /** A name in a folder, as a path; in the location itself for none. */
 export const pathIn = (folder: string, name: string) => [folder, name].filter(Boolean).join('/')
@@ -30,6 +34,57 @@ export interface PickedItem {
   isFolder: boolean
   /** How big it is in bytes, or null for a folder, or where that isn't known. */
   size: number | null
+}
+
+/** Something in a location: its path there, and the link a transfer reads it by. */
+type Item = { name: string; path: string; uri: string; isFolder: boolean }
+
+/** Why things of a location can't be copied or moved to a folder, of it or another; null where they can. */
+export function whyNotInto(items: readonly Item[], from: string, to: { location: string; folder: string }, move: boolean): string | null {
+  if (from !== to.location) return null
+  const itself = items.find((item) => item.isFolder && (to.folder === item.path || to.folder.startsWith(`${item.path}/`)))
+  if (itself) return move ? t('files.moveIntoItself', { name: itself.name }) : t('files.copyIntoItself', { name: itself.name })
+  const there = move ? items.find((item) => folderOf(item.path) === to.folder) : undefined
+  return there ? t('files.alreadyHere', { name: there.name }) : null
+}
+
+/**
+ * The transfers that copy or move things of a location to a folder, one for each, a folder into one of its name, by Naqel's own engine, as another
+ * would open a file such as a torrent file. A folder copied to where it is gets a number, where a file does as it's written: `there` is what's in it.
+ */
+export function transfersInto(items: readonly Item[], from: string, to: { location: string; folder: string }, move: boolean, there: readonly { name: string }[]): NewTransfer[] {
+  const taken = new Set(there.map(({ name }) => name.toLowerCase()))
+  const free = (name: string): string => {
+    let numbered = name
+    for (let number = 1; taken.has(numbered.toLowerCase()); number++) numbered = `${name} (${number})`
+    return numbered
+  }
+  return items.map((item) => ({
+    reference: item.uri,
+    destination: destinationIn(to.location, to.folder),
+    folder: item.isFolder ? (from === to.location && folderOf(item.path) === to.folder ? free(item.name) : item.name) : undefined,
+    resolver: 'naqel',
+    move,
+  }))
+}
+
+/** The first transfer that seeds a file among things of a location, such as before they're moved; null for none. */
+export function seedingAmong(jobs: Iterable<JobInfo>, location: string, items: readonly Item[]): JobInfo | null {
+  for (const job of jobs) {
+    const place = job.state === 'Seeding' ? placeOf(job.destination) : null
+    if (place?.name !== location) continue
+    const paths = job.progress.files.map((file) => pathIn(place.folder, file.path || file.name))
+    if (paths.some((path) => items.some((item) => path === item.path || path.startsWith(`${item.path}/`)))) return job
+  }
+  return null
+}
+
+/** A link to a folder of a location or of the computer, which is transferred with all that's in it, into one of its name; null for any other. */
+export function folderOfLink(link: string): PickedItem | null {
+  if (!/^(file|location):/i.test(link) || !link.endsWith('/') || !URL.canParse(link)) return null
+  // Not just the location's name
+  if (new URL(link).pathname === '/') return null
+  return { name: jobName({ reference: link, progress: { files: [] } as never }), uri: link, isFolder: true, size: null }
 }
 
 /**

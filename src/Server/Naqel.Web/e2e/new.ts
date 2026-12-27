@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import type { FileChooser, Locator, Page } from '@playwright/test'
 
 /** New once it's open, on the page above the transfers. */
 export const newOf = (page: Page): Locator => page.getByTestId('new')
@@ -33,4 +33,12 @@ export async function chooseFiles(page: Page, location: string, ...names: string
   await page.getByRole('option', { name: location, exact: true }).click()
   for (const name of names) await dialog.getByRole('checkbox', { name: `Choose ${name}` }).check()
   await dialog.getByRole('button', { name: 'Choose', exact: true }).click()
+}
+
+/** Chooses files, or a folder by its path, of the device the browser is on, by a menu's item. */
+export async function pickOfDevice(page: Page, item: string, files: Parameters<FileChooser['setFiles']>[0]): Promise<void> {
+  await page.getByRole('button', { name: 'Choose files' }).click()
+  const choosing = page.waitForEvent('filechooser')
+  await page.getByRole('menuitem', { name: item }).click()
+  await (await choosing).setFiles(files)
 }

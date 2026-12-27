@@ -57,6 +57,10 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         {
             throw Errors.Invalid("settings.scheme");
         }
+        if (settings.WorkFolderUse is { } use && !Enum.IsDefined(use))
+        {
+            throw Errors.Invalid("settings.workFolderUse");
+        }
         if (settings.Language is not null && !IsLanguageTag(settings.Language))
         {
             throw Errors.Invalid("settings.language");
@@ -92,6 +96,7 @@ internal sealed partial class SettingsOperations(NaqelApp app) : ISettingsOperat
         }
         app.Manager.StartFollowUps = settings.StartFollowUps;
         app.Manager.CheckSavedFiles = settings.CheckSavedFiles;
+        app.Manager.PrefersWorkFolder = app.WorkFolder.IsPreferred;
         app.Manager.Resolvers.Order = kept.ResolverOrder;
         if (app.RefreshEngines())
         {

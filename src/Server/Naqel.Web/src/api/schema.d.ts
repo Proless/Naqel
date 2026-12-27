@@ -982,6 +982,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/device-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Announces files of the user's device, with a link to add a job for each file or folder. They're sent once a job reads them, and forgotten with it, or after a day without one. */
+        post: operations["AddDeviceFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/device-files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files that were announced, such as to compare those the user chose again. */
+        get: operations["GetDeviceFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/device-files/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Waits until a job wants part of these files, for 25 seconds at most, after which it's to be asked again. Jobs wait for files nobody has asked this for in a minute. */
+        post: operations["GetNextDeviceRange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/device-files/{id}/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sends the part of a file that was asked for, and ends once the job has read it. What's missing where it breaks off is asked for again. */
+        put: operations["SendDeviceRange"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/device-files/{id}/{file}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says that a file can't be sent, as it was changed or deleted on the device. */
+        post: operations["RefuseDeviceFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth": {
         parameters: {
             query?: never;
@@ -1131,6 +1216,11 @@ export interface components {
          * @enum {unknown}
          */
         ActionKind: "Secondary" | "Primary" | "Danger";
+        /** @description Files of the user's device to announce. */
+        AddDeviceFilesRequest: {
+            /** @description The files, 100,000 at most */
+            files: components["schemas"]["DeviceFile"][];
+        };
         /** @description A job to add. */
         AddJobRequest: {
             /**
@@ -1149,6 +1239,12 @@ export interface components {
              *     for each of what one link holds together (string ViewItem.Folder); empty for none.
              */
             folder?: string;
+            /**
+             * @description Whether to move what Uri AddJobRequest.Reference leads to, a file or folder in a location, to Uri? AddJobRequest.Destination, in
+             *     the same location or another, rather than copy it: each original is deleted once its copy is there and was compared with
+             *     it. Removing the job never deletes what it moved.
+             */
+            move?: boolean;
             /** @description What to call it until its files say, such as string ViewItem.Title, or `null`. */
             title?: null | string;
             /** @description Labels for the job. */
@@ -1255,6 +1351,58 @@ export interface components {
             labels?: string[];
             /** @description Whether it's used. */
             enabled?: boolean;
+        };
+        /** @description A file of the user's device. */
+        DeviceFile: {
+            /** @description Its path from the folder the user chose, that folder included, such as `Trip/day 1/a.jpg`, or only its name */
+            path: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes
+             */
+            size: number;
+            /**
+             * Format: date-time
+             * @description When it was last changed, which with its size tells whether a file chosen again is the same.
+             */
+            modified?: null | string;
+        };
+        /** @description A file, or a folder with its files, of the user's device. */
+        DeviceFiles: {
+            /** @description Its id */
+            id: string;
+            /** @description The file's or the folder's name */
+            name: string;
+            /**
+             * Format: uri
+             * @description The link to add a job for it by. A folder's has the files in the folder, as any folder's link has, so
+             *                 string AddJobRequest.Folder keeps its name
+             */
+            link: string;
+            /** @description Its files; a range names one by its place here (int DeviceRange.File) */
+            files: components["schemas"]["DeviceFile"][];
+            /** @description Whether it's a folder. */
+            isFolder?: boolean;
+        };
+        /** @description Part of a file to send. */
+        DeviceRange: {
+            /** @description Which files it's of (string DeviceFiles.Id) */
+            id: string;
+            /**
+             * Format: int32
+             * @description Which of them, by its place in IReadOnlyList&lt;DeviceFile&gt; DeviceFiles.Files, from 0
+             */
+            file: number;
+            /**
+             * Format: int64
+             * @description Where it starts
+             */
+            offset: number;
+            /**
+             * Format: int64
+             * @description How many bytes it has, 8 MB at most
+             */
+            length: number;
         };
         /** @description What an engine can do with its jobs, so the manager and the UI offer only that. */
         EngineCapabilities: {
@@ -1487,6 +1635,12 @@ export interface components {
              *     where that wasn't known; kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `title`.
              */
             title?: null | string;
+            /**
+             * @description Whether it moves files from one storage location to another, or within one, rather than copying them: each original is
+             *     deleted once its copy is there and was compared with it. What it moved may be the only copy, so removing the job never
+             *     deletes it. Kept in IReadOnlyDictionary&lt;string, string&gt; JobInfo.Data as `move`.
+             */
+            move?: boolean;
             /**
              * Format: date-time
              * @description When the job was added.
@@ -1803,6 +1957,7 @@ export interface components {
              *     Naqel was started with (long? WorkFolderInfo.LimitStartedWith).
              */
             workFolderLimit?: null | number;
+            workFolderUse?: null | components["schemas"]["WorkFolderUse"];
             /**
              * @description Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
              *     folders of packages, each with a name and turned on or off.
@@ -1830,6 +1985,29 @@ export interface components {
             created: string;
             /** @description The key, sent as `Authorization: Bearer` */
             key: string;
+        };
+        /** @description What's wanted of the files that can be sent. */
+        NextDeviceRange: {
+            range: null | components["schemas"]["DeviceRange"];
+            /** @description The ids nothing will ask for anymore, as their job was removed */
+            forgotten: string[];
+        };
+        /** @description Which files can be sent. */
+        NextDeviceRangeRequest: {
+            /** @description Their ids (string DeviceFiles.Id) */
+            ids: string[];
+            /** @description The ranges the caller is sending now, which nobody else is asked for meanwhile. */
+            sending?: components["schemas"]["DeviceRange"][];
+            /**
+             * @description Any id of the caller's own, the same each time it asks. A question it asked before gets nothing anymore, as it no longer waits
+             *     for the answer, and what it was asked for but doesn't say it's sending never reached it, so that's asked for again at once.
+             */
+            senderId?: null | string;
+            /**
+             * @description Whether the files can't be sent from now on, as when the page that has them is closed; their jobs then wait at once, rather
+             *     than after a minute, and nothing is answered.
+             */
+            isLeaving?: boolean;
         };
         /**
          * @description How much a NoticeBlock matters.
@@ -2345,7 +2523,7 @@ export interface components {
             randomAccess?: boolean;
             /** @description It's a folder of this computer, which other programs can use by its path (ILocalStorage). */
             localFolder?: boolean;
-            /** @description It copies files within itself, without their content passing through the app (IStorageCopy). */
+            /** @description It copies files by itself, without their content passing through the app (ICopyingTarget). */
             copy?: boolean;
             /** @description It moves and renames items within itself (IStorageMove). */
             move?: boolean;
@@ -2708,6 +2886,10 @@ export interface components {
              * @description The limit of string WorkFolderInfo.StartedWith, or `null` for none.
              */
             limitStartedWith?: null | number;
+            /** @description What it's used for now. */
+            use?: components["schemas"]["WorkFolderUse"];
+            /** @description What it's used for unless the settings say. */
+            useStartedWith?: components["schemas"]["WorkFolderUse"];
         };
         /** @description A folder to try as the work folder, or to go on with as it is. */
         WorkFolderRequest: {
@@ -2719,6 +2901,8 @@ export interface components {
          * @enum {unknown}
          */
         WorkFolderSource: "Default" | "Configuration" | "Settings";
+        /** @enum {unknown} */
+        WorkFolderUse: "WhenNeeded" | "WhenThereIsRoom" | null;
         /**
          * @description What a write does when a file is there already.
          * @enum {unknown}
@@ -4223,6 +4407,124 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LinkResolvers"][];
                 };
+            };
+        };
+    };
+    AddDeviceFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDeviceFilesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceFiles"][];
+                };
+            };
+        };
+    };
+    GetDeviceFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceFiles"];
+                };
+            };
+        };
+    };
+    GetNextDeviceRange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextDeviceRangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextDeviceRange"];
+                };
+            };
+        };
+    };
+    SendDeviceRange: {
+        parameters: {
+            query: {
+                offset: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                file: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": components["schemas"]["Stream"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RefuseDeviceFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                file: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -2,32 +2,42 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { entriesOfFiles, pickFiles } from '../../lib/device-files'
 import { useDesktop } from '../../stores/desktop'
 import { useNewTransfer } from '../../stores/new-transfer'
 import ChooseFilesDialog from './ChooseFilesDialog.vue'
 
-// Files for New: from a location, from the computer in the desktop app, or torrent files of this device, which the server keeps
+// Files for New: from a location, from the computer in the desktop app, which reads them itself, or from this device, which this
+// page sends
 const draft = useNewTransfer()
 const desktop = useDesktop()
 const { t } = useI18n()
 
 const choosing = ref(false)
-const torrents = ref<HTMLInputElement | null>(null)
 const items = computed<DropdownMenuItem[]>(() => [
   { label: t('transfers.adding.fromLocation'), icon: 'i-lucide-folder', onSelect: () => (choosing.value = true) },
-  ...(desktop.available ? [{ label: t('transfers.adding.fromComputer'), icon: 'i-lucide-monitor', onSelect: () => void pickFiles() }] : []),
-  { label: t('transfers.adding.torrentFile'), icon: 'i-lucide-file-up', onSelect: () => torrents.value?.click() },
+  ...(desktop.available
+    ? [
+        { label: t('transfers.adding.filesOfComputer'), icon: 'i-lucide-monitor', onSelect: () => void pickOfComputer() },
+        { label: t('transfers.adding.folderOfComputer'), icon: 'i-lucide-folder-search', onSelect: () => void pickFolderOfComputer() },
+      ]
+    : [
+        { label: t('transfers.adding.filesOfDevice'), icon: 'i-lucide-file-up', onSelect: () => void pickOfDevice(false) },
+        { label: t('transfers.adding.folderOfDevice'), icon: 'i-lucide-folder-up', onSelect: () => void pickOfDevice(true) },
+      ]),
 ])
 
-async function pickFiles(): Promise<void> {
+async function pickOfComputer(): Promise<void> {
   const files = await desktop.pickFiles(t('transfers.adding.chooseFiles')).catch(() => [])
-  draft.addFiles(files.map(({ name, uri }) => ({ name, uri, isFolder: false, size: null })))
+  void draft.addFiles(files.map(({ name, uri }) => ({ name, uri, isFolder: false, size: null })))
 }
-async function torrentsPicked(event: Event): Promise<void> {
-  const picker = event.target as HTMLInputElement
-  await draft.storeFiles([...(picker.files ?? [])])
-  // The same file can be picked again
-  picker.value = ''
+async function pickFolderOfComputer(): Promise<void> {
+  const folder = await desktop.pickFolder(t('transfers.adding.chooseFolder')).catch(() => null)
+  if (folder) draft.start(folder.uri)
+}
+async function pickOfDevice(folder: boolean): Promise<void> {
+  const files = await pickFiles(folder)
+  if (files.length > 0) await draft.addFromDevice(Promise.resolve(entriesOfFiles(files)))
 }
 </script>
 
@@ -38,7 +48,6 @@ async function torrentsPicked(event: Event): Promise<void> {
         <span class="new-files__label">{{ t('transfers.adding.chooseFiles') }}</span>
       </AppButton>
     </UDropdownMenu>
-    <input ref="torrents" type="file" accept=".torrent" multiple class="hidden" tabindex="-1" aria-hidden="true" data-testid="torrent-files" @change="torrentsPicked" />
     <ChooseFilesDialog v-model:open="choosing" @choose="draft.addFiles" />
   </div>
 </template>

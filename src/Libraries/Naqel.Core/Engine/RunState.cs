@@ -629,6 +629,11 @@ internal sealed class PartRun
         }
     }
 
+    /// <summary>
+    /// Whether the target is to copy the part by itself, which is no longer so once it can't.
+    /// </summary>
+    public bool Copies { get; set; }
+
     /// <summary>The bytes of the part the checkpoint it goes on from had already.</summary>
     public long Resumed { get; init; }
 

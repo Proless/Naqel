@@ -363,6 +363,45 @@ public sealed class BitTorrentPluginTests : TorrentTests
     }
 
     [Theory]
+    [InlineData("location://downloads/new/", true)]
+    [InlineData("location://downloads/new/album/cover.jpg", false)]
+    public async Task A_torrent_whose_files_go_to_another_location_seeds_on_from_there_also_after_a_restart(string moved, bool all)
+    {
+        Swarm = await Swarm.StartAsync(Temp, Album);
+        var locations = new StorageLocations();
+        locations.Add("downloads", new FileStorage(Downloads));
+        locations.Add("archive", new FileStorage(Path.Combine(Temp, "archive")));
+        var transfers = new NaqelEngineOptions();
+        transfers.SourceResolvers.Add(locations);
+        transfers.TargetResolvers.Add(locations);
+        string id;
+        await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 100 }, locations, configure: options => options.Engines.Add(new NaqelEngine(transfers))))
+        {
+            await manager.StartAsync(Token);
+            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://downloads/new/"), cancellationToken: Token)).Id;
+            await UntilAsync(manager, id, JobState.Seeding);
+
+            var move = await manager.AddAsync(new Uri(moved), new Uri("location://archive/music/"), data: new Dictionary<string, string> { [JobData.Move] = "true" }, cancellationToken: Token);
+            await UntilAsync(manager, move.Id, JobState.Completed);
+            Assert.Equal(all, !Directory.Exists(Path.Combine(Downloads, "new")));
+            await EventuallyAsync(() => manager.Find(id)!.Destination == new Uri(all ? "location://archive/music/" : "location://downloads/new/"), "it says where it saves");
+            await UntilAsync(manager, id, JobState.Seeding);
+        }
+
+        await using (var manager = Manager(new BitTorrentOptions { SeedRatio = 100 }, locations))
+        {
+            await manager.StartAsync(Token);
+            await UntilAsync(manager, id, JobState.Seeding);
+            // It has all of it still, without downloading any again: the seed it came from is gone
+            await Swarm.StopSeedAsync();
+            Assert.Equal(Swarm.Files.Select(file => file.Content), await Swarm.FetchFilesAsync(Token));
+            await manager.RemoveAsync(id, deleteData: true, Token);
+        }
+        Assert.Empty(Directory.GetFiles(Downloads, "*", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(Path.Combine(Temp, "archive"), "*", SearchOption.AllDirectories));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task A_torrent_removed_with_its_files_leaves_no_folder_of_its_own_but_one_with_something_else_in_it(bool restarted)

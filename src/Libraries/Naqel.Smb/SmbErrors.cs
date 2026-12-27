@@ -9,6 +9,7 @@ internal static class SmbErrors
 {
     // Not among SMBLibrary's: the user's quota is used up
     private const NTStatus QuotaExceeded = (NTStatus)0xC0000044;
+    private const NTStatus NotSameDevice = (NTStatus)0xC00000D4;
 
     /// <summary>Whether <paramref name="status"/> says there's nothing at a path.</summary>
     public static bool IsNotThere(NTStatus status) => status is
@@ -32,6 +33,7 @@ internal static class SmbErrors
             new($"'{what}' not found", TransferErrorKind.NotFound),
         NTStatus.STATUS_OBJECT_NAME_INVALID or NTStatus.STATUS_OBJECT_PATH_INVALID or NTStatus.STATUS_OBJECT_PATH_SYNTAX_BAD =>
             new($"The server doesn't accept the name '{what}'", TransferErrorKind.Unsupported),
+        NotSameDevice => new($"'{what}' is on another disk of the server", TransferErrorKind.Unsupported),
         NTStatus.STATUS_OBJECT_NAME_COLLISION => new($"There's something at '{what}' already", TransferErrorKind.AlreadyExists),
         NTStatus.STATUS_ACCESS_DENIED or NTStatus.STATUS_CANNOT_DELETE or NTStatus.STATUS_PRIVILEGE_NOT_HELD or NTStatus.STATUS_MEDIA_WRITE_PROTECTED =>
             new($"The server doesn't allow this on '{what}'", TransferErrorKind.AccessDenied),

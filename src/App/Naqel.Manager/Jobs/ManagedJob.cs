@@ -37,10 +37,16 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     /// <summary>How much the job had moved when it was, which more than starts the time anew.</summary>
     public long TransferredWhenWaiting { get; set; }
 
+    /// <summary>
+    /// How many moves of its files it's stopped for: until they're done it doesn't start, and what its engine says of having
+    /// stopped changes nothing about it.
+    /// </summary>
+    public int Holds { get; set; }
+
     /// <summary>Stops the completion steps, when they run.</summary>
     public CancellationTokenSource? Finishing { get; set; }
 
-    public JobRequest Request => new(Info.Id, Info.Reference, Info.Destination) { Resolver = Info.Resolver, Limits = Info.Limits, WriteMode = Info.WriteMode, Settings = Info.Settings };
+    public JobRequest Request => new(Info.Id, Info.Reference, Info.Destination) { Resolver = Info.Resolver, Limits = Info.Limits, WriteMode = Info.WriteMode, Move = Info.Move, Settings = Info.Settings };
 
     public StoredJob Stored => new(Info, EngineJobId);
 }

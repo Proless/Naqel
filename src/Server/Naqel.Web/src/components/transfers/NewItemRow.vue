@@ -6,7 +6,7 @@ import { placeText, typeLooks } from '../../lib/jobs'
 import { iconFor, nameOf, type NewItem } from '../../lib/new-transfers'
 import { useNewTransfer } from '../../stores/new-transfer'
 
-// Something in New to transfer, a file or a link: what it is, whether that makes a download, an upload or a copy, where it's
+// Something in New to transfer, a file or a link: what it is, whether that makes a download, an upload, a copy or a move, where it's
 // from, how big it is where that's known, and why it couldn't be added; more of a link is in its slots, on the line with what
 // it is (about) and below it
 const props = defineProps<{ item: NewItem; title?: string; image?: string | null; facts?: string; busy?: boolean }>()
@@ -26,7 +26,7 @@ const problem = computed(() => (props.item.problem?.error === draft.stateOf(prop
     <img v-if="image" :src="image" alt="" class="item__image" />
     <span v-else class="item__tile" aria-hidden="true"><UIcon :name="iconFor(item)" /></span>
     <div class="item__what">
-      <p class="item__name" :title="item.reference"><bdi>{{ name }}</bdi></p>
+      <p class="item__name" :title="item.file && item.device ? name : item.reference"><bdi>{{ name }}</bdi></p>
       <div class="item__about">
         <span class="item__type"><UIcon :name="type.icon" aria-hidden="true" />{{ type.label }}</span>
         <span v-if="from" class="item__from"><bdi>{{ from }}</bdi></span>

@@ -31,7 +31,7 @@ public sealed record StorageAbilities
     public bool LocalFolder { get; init; }
 
     /// <summary>
-    /// It copies files within itself, without their content passing through the app (<see cref="IStorageCopy"/>).
+    /// It copies files by itself, without their content passing through the app (<see cref="ICopyingTarget"/>).
     /// </summary>
     public bool Copy { get; init; }
 
@@ -57,14 +57,15 @@ public sealed record StorageAbilities
     {
         ArgumentNullException.ThrowIfNull(storage);
         // A target says what it supports before it's opened, the same for every file of the storage
-        var target = storage.OpenWrite("file", WriteMode.KeepBoth, null).Capabilities;
+        var writer = storage.OpenWrite("file", WriteMode.KeepBoth, null);
+        var target = writer.Capabilities;
         return new StorageAbilities
         {
             Resumable = target.Resumable,
             ParallelParts = target.ParallelParts,
             RandomAccess = storage is IStorageRandomAccess,
             LocalFolder = storage is ILocalStorage,
-            Copy = storage is IStorageCopy,
+            Copy = writer is ICopyingTarget,
             Move = storage is IStorageMove,
             Delete = storage is IStorageDelete,
             Folders = storage is IStorageFolders

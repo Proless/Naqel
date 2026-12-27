@@ -97,7 +97,7 @@ test("what's chosen in New stays as files of the computer and links handed over 
   await adding.getByLabel('Link', { exact: true }).fill('https://dav.example.test/files/')
 
   await adding.getByRole('button', { name: 'Choose files' }).click()
-  await page.getByRole('menuitem', { name: 'From this computer…' }).click()
+  await page.getByRole('menuitem', { name: 'Files from this computer…' }).click()
   await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso', 'file:///home/sam/report.pdf'])
   await handOver(page, ['https://example.test/b.iso'])
   await expect.poll(itemsIn(page)).toEqual(['https://example.test/a.iso', 'file:///home/sam/report.pdf', 'https://example.test/b.iso'])
@@ -111,6 +111,27 @@ test("what's chosen in New stays as files of the computer and links handed over 
   await expect.poll(itemsIn(page)).toEqual([])
   await expect(adding.getByTestId('write-mode')).toContainText('Keep both')
   await expect(adding.getByRole('combobox', { name: 'To', exact: true })).toContainText('downloads')
+})
+
+test('a folder picked on the computer, or dropped on the window, goes with all in it into one of its name', async ({ page }) => {
+  await desktop(page, true)
+  await fakeApp(page)
+  const added = await takeAdded<{ reference: string; folder?: string }>(page)
+  await page.goto('/transfers')
+  await expect.poll(async () => (await sent(page)).map((message) => message.call)).toContain('ready')
+  await page.getByRole('button', { name: 'Choose files' }).click()
+  await page.getByRole('menuitem', { name: 'Folder from this computer…' }).click()
+  await expect.poll(itemsIn(page)).toEqual(['file:///home/sam/Downloads/'])
+  // The app hands over what's dropped, as the page can't tell where it is
+  await handOver(page, ['file:///home/sam/My%20trip/', 'file:///home/sam/report.pdf'])
+  await sendTo(page, /downloads/)
+  await newOf(page).getByRole('button', { name: 'Add 3 transfers' }).click()
+  await expect(newOf(page)).toHaveCount(0)
+  expect(added.map(({ reference, folder }) => [reference, folder ?? ''])).toEqual([
+    ['file:///home/sam/Downloads/', 'Downloads'],
+    ['file:///home/sam/My%20trip/', 'My trip'],
+    ['file:///home/sam/report.pdf', ''],
+  ])
 })
 
 test('New saves links to a folder picked on the computer', async ({ page }) => {

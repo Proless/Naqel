@@ -45,10 +45,10 @@ test('a transfer waits for room on a full disk, saying how much it lacks, and go
   await settled(page)
   await page.screenshot({ path: `${screenshots}/waits-for-space.png` })
   await page.keyboard.press('Escape')
+  await expect(page.getByTestId('details')).toHaveCount(0)
 
-  // It's looked at again by itself every 30 s, or when asked to
+  // Removing one has those that wait looked at again
   await request.delete(`/api/v1/jobs/${first}?deleteData=true`)
-  await row(page, second).getByRole('button', { name: 'Retry now' }).click()
   await expect(row(page, second)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
   await request.delete(`/api/v1/jobs/${second}?deleteData=true`)
 })
@@ -388,8 +388,14 @@ test('New sends files picked in a location to another, and the page shows them b
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(adding.getByText('“dav.example.test” isn\'t a valid link.')).toBeVisible()
   await sendTo(page, /e2e-out/)
+  // What's in a location can be moved instead, to another only
+  const ways = adding.getByTestId('copy-or-move')
+  await ways.getByRole('tab', { name: 'Move' }).click()
+  await expect(ways).toContainText('Each original is deleted after its copy is verified.')
+  await expect(itemIn(page)).toContainText('Move')
   await settled(page)
   await page.screenshot({ path: `${screenshots}/new-transfer-files.png` })
+  await ways.getByRole('tab', { name: 'Copy' }).click()
   await adding.getByRole('button', { name: 'Add transfer' }).click()
   await expect(page.getByText('Added a transfer', { exact: true })).toBeVisible()
   await expect(adding).toHaveCount(0)
@@ -402,7 +408,7 @@ test('New sends files picked in a location to another, and the page shows them b
   const type = page.getByTestId('type')
   await expect(type).toContainText('All types')
   await type.click()
-  await expect(page.getByRole('option')).toHaveText(['All types', 'Download', 'Upload', 'Copy'])
+  await expect(page.getByRole('option')).toHaveText(['All types', 'Download', 'Upload', 'Copy', 'Move'])
   await page.getByRole('option', { name: 'Download' }).click()
   await expect(page.getByText('No matching transfers')).toBeVisible()
   await type.click()
@@ -447,7 +453,7 @@ test('New adds links and files in one go, and says of each whether it is a downl
   await expect(page.getByText('Added 2 transfers', { exact: true })).toBeVisible()
   expect(added).toEqual([
     { reference: 'https://example.test/file.iso', destination: 'location://e2e-out/', writeMode: 'KeepBoth' },
-    { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', writeMode: 'KeepBoth' },
+    { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-out/', writeMode: 'KeepBoth', resolver: 'naqel' },
   ])
 })
 
@@ -484,7 +490,7 @@ test("what's in New stays while another page is open, until it's closed", async 
 
   await newOf(page).getByRole('button', { name: 'Cancel' }).click()
   await page.getByTestId('new-transfer').click()
-  await expect(newOf(page)).toContainText('Paste or drop links here')
+  await expect(newOf(page)).toContainText('Paste links, drop files and folders here')
   await expect(newOf(page).getByRole('combobox', { name: 'To', exact: true })).toContainText('downloads')
 })
 

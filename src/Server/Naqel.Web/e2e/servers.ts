@@ -22,6 +22,8 @@ export const servers = {
   sftpHostKey: process.env.NAQEL_SFTP_HOST_KEY ?? '',
   // A Samba server, its user me signing in with the password secret, with the share media, and sealed, the same encrypted
   smb: process.env.NAQEL_SMB ?? 'localhost',
+  // Apache as a WebDAV server, without a password
+  webdav: process.env.NAQEL_WEBDAV ?? 'http://localhost:8085',
   // Folders in the open server's container: one with a file in it, and one to save to
   input: '/e2e/in',
   output: '/e2e/out',

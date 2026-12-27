@@ -35,7 +35,7 @@ public sealed record JobError(TransferErrorKind Kind, string Message, bool IsTra
     public override int GetHashCode() => HashCode.Combine(Kind, Message, IsTransient, Key, RetryDelay);
 
     /// <summary>
-    /// The error for <paramref name="exception"/>: a <see cref="JobErrorException"/>'s own, a <see cref="TransferException"/>
+    /// The error for <paramref name="exception"/>: a <see cref="JobErrorException"/>'s own, also where a transfer failed with it, a <see cref="TransferException"/>
     /// keeps its kind, whether it's transient and how long it asks to wait; anything else is a non-transient
     /// <see cref="TransferErrorKind.Unknown"/>.
     /// </summary>
@@ -45,6 +45,8 @@ public sealed record JobError(TransferErrorKind Kind, string Message, bool IsTra
         return exception switch
         {
             JobErrorException named => named.Error,
+            // As a source or a target threw it
+            TransferFailedException { Error: JobErrorException named } => named.Error,
             TransferException transfer => new JobError(transfer.Kind, transfer.Message, transfer.IsTransient) { RetryDelay = transfer.RetryDelay },
             _ => new JobError(TransferErrorKind.Unknown, exception.Message, IsTransient: false)
         };

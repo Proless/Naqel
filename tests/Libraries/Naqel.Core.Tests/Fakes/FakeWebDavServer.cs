@@ -44,6 +44,12 @@ public sealed class FakeWebDavServer : HttpMessageHandler
     /// <summary>Loses the answer to the next <c>MOVE</c>, which it does all the same.</summary>
     public bool LosesRenameAnswer { get; set; }
 
+    /// <summary>What it answers a <c>COPY</c> with, where it doesn't make it; <c>null</c> for one that does.</summary>
+    public HttpStatusCode? RefusesCopies { get; set; }
+
+    /// <summary>Has each <c>COPY</c> wait, once it's made, before it's answered.</summary>
+    public Func<CancellationToken, Task>? BeforeCopied { get; set; }
+
     /// <summary>Each request as its method and path, such as <c>PROPFIND /remote.php/dav/files/me/a/</c>.</summary>
     public IReadOnlyList<string> Requests
     {
@@ -131,6 +137,20 @@ public sealed class FakeWebDavServer : HttpMessageHandler
             }
             await Task.Yield();
         }
+        if (request.Method.Method == "COPY" && RefusesCopies is { } refused)
+        {
+            return Answer(request, refused);
+        }
+        var answer = Handle(request, uri, body, free);
+        if (request.Method.Method == "COPY" && BeforeCopied is { } wait)
+        {
+            await wait(cancellationToken).ConfigureAwait(false);
+        }
+        return answer;
+    }
+
+    private HttpResponseMessage Handle(HttpRequestMessage request, Uri uri, byte[] body, bool free)
+    {
         lock (_lock)
         {
             if (Credentials != null && request.Headers.Authorization is not { Scheme: "Basic" } authorization
@@ -246,7 +266,7 @@ public sealed class FakeWebDavServer : HttpMessageHandler
         }
         var content = entry.Content!;
         var (from, to, status) = (0L, (long)content.Length - 1, HttpStatusCode.OK);
-        if (request.Headers.Range?.Ranges.SingleOrDefault() is { } range)
+        if (content.Length > 0 && request.Headers.Range?.Ranges.SingleOrDefault() is { } range)
         {
             from = range.From ?? content.Length - range.To!.Value;
             to = range.From.HasValue && range.To.HasValue ? Math.Min(range.To.Value, content.Length - 1) : content.Length - 1;

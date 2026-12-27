@@ -11,6 +11,7 @@ import { locationTitle } from '../../lib/locations'
 import { bytes } from '../../lib/format'
 import { useLocations } from '../../stores/locations'
 import { useNewTransfer } from '../../stores/new-transfer'
+import { useResolvers } from '../../stores/resolvers'
 import PageSheet from '../common/PageSheet.vue'
 import NewFilesMenu from './NewFilesMenu.vue'
 import NewItemRow from './NewItemRow.vue'
@@ -20,9 +21,10 @@ import NewPluginOffer from './NewPluginOffer.vue'
 
 // New, open: what's to be transferred, links and files together, beside where it all goes and how, and at its foot how much
 // it is and the button that adds it, which stays in sight. Whether each is a download, an upload or a copy follows from where
-// it's from and where it goes
+// it's from and where it goes, and files of a location can be moved instead of copied
 const draft = useNewTransfer()
 const locations = useLocations()
+const resolvers = useResolvers()
 const toast = useToast()
 const { t } = useI18n()
 const { over, onPaste, dropTarget } = useNewDrop()
@@ -100,7 +102,9 @@ async function add(): Promise<void> {
           </UFormField>
           <ul v-if="draft.items.length > 0" :aria-label="t('transfers.adding.items')">
             <template v-for="item in shown" :key="item.reference">
-              <NewItemRow v-if="item.file" :item="item" />
+              <NewItemRow v-if="item.file" :item="item">
+                <AppButton v-if="item.opener" kind="accent-link" class="self-start p-0" @click="draft.switchOpening(item)">{{ t('transfers.adding.openWith', { resolver: resolvers.titleOf(item.opener) }) }}</AppButton>
+              </NewItemRow>
               <NewLinkRow v-else :item="item" :signing-in="signingIn" @sign-in="signInFor(item.reference, $event)" />
             </template>
           </ul>
@@ -118,6 +122,7 @@ async function add(): Promise<void> {
           <strong>{{ total }}</strong>
           <span v-if="room" :class="{ 'new__too-large': !room.fits }">{{ room.text }}</span>
         </p>
+        <p v-if="draft.fromDevice" class="new__note">{{ t('transfers.adding.keepOpen') }}</p>
         <div class="new__actions">
           <AppButton kind="secondary" @click="draft.close">{{ t('common.cancel') }}</AppButton>
           <AppButton type="submit" :loading="draft.adding">{{ t('transfers.adding.addTransfers', { count: Math.max(1, draft.count) }) }}</AppButton>
@@ -210,6 +215,10 @@ async function add(): Promise<void> {
   flex-wrap: wrap;
   gap: 0 var(--space-3);
   color: var(--color-text-muted);
+}
+.new__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 .new__total > strong {
   color: var(--color-text);
