@@ -546,7 +546,8 @@ public sealed class TorrentInOrderTests : TorrentTests
     {
         try
         {
-            return new DirectoryInfo(folder) is { Exists: true } there ? there.EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length) : 0;
+            // Each asked itself, as on Windows its folder says how large one is only once it's closed
+            return Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Sum(file => new FileInfo(file).Length) : 0;
         }
         catch (IOException)
         {

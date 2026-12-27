@@ -79,8 +79,9 @@ test.describe('the settings pages', () => {
     // Its settings in its groups' sheets, saved together at the end of the last
     await expect(settings.getByRole('region', { name: 'Seeding' }).getByLabel('Seeding ratio')).toBeVisible()
     await expect(settings.getByRole('region', { name: 'Network' }).getByLabel('Port', { exact: true })).toBeVisible()
-    await expect(settings.getByRole('region', { name: 'Network' }).getByRole('button', { name: 'Save settings' })).toBeVisible()
-    await expect(settings.getByRole('region', { name: 'BitTorrent' }).getByRole('button', { name: 'Save settings' })).toHaveCount(0)
+    await expect(settings.getByRole('region', { name: 'Storage' }).getByLabel('Buffer size (MB)')).toBeVisible()
+    await expect(settings.getByRole('region', { name: 'Storage' }).getByRole('button', { name: 'Save settings' })).toBeVisible()
+    await expect(settings.getByRole('region', { name: 'Network' }).getByRole('button', { name: 'Save settings' })).toHaveCount(0)
     await settled(page)
     await page.screenshot({ path: `${screenshots}/settings-plugin.png`, fullPage: true })
     await page.getByRole('link', { name: 'Back to Plugins' }).click()
