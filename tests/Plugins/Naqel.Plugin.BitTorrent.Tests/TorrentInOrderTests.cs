@@ -550,14 +550,16 @@ public sealed class TorrentInOrderTests : TorrentTests
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         _server.BytesPerSecond = 100_000;
         string id;
+        long there;
         await using (var manager = await StartAsync(configure: Preferring))
         {
-            id = await AddAsync(manager, limit: 300_000);
+            id = await AddAsync(manager, limit: 200_000);
             await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > Total / 4, "some of it is there");
+            there = manager.Find(id)!.Progress.Transferred;
         }
         var sent = Swarm.Sent;
-        // Far from all, as it's slow, or there'd be nothing to go on with
-        Assert.InRange(sent, Total / 4, Total * 3 / 4);
+        // Not all, or there'd be nothing to go on with. More than the limit says may be on its way, as it's granted in lumps
+        Assert.InRange(sent, Total / 4, Total - 4 * PieceLength);
         _server.BytesPerSecond = 0;
         await using (var manager = await StartAsync())
         {
@@ -565,8 +567,8 @@ public sealed class TorrentInOrderTests : TorrentTests
         }
 
         AssertSaved();
-        // But for the pieces on their way as it stopped
-        Assert.InRange(Swarm.Sent, Total, Total + 4 * PieceLength);
+        // What was there isn't sent again, unlike what was on its way as it stopped
+        Assert.InRange(Swarm.Sent - sent, Total - sent, Total - there + 4 * PieceLength);
         AssertNothingHere();
     }
 
