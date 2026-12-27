@@ -16,6 +16,9 @@ public sealed class TorrentServerTests : TorrentTests
     // More on a real server, where it's the size that shows what's wrong
     private static readonly int Scale = StorageUnderTest.OnServers ? 20 : 1;
 
+    // Real servers are killed and come back meanwhile, which is waited for less long than a test waits
+    private static readonly TorrentRunOptions Quick = new() { FirstWait = TimeSpan.FromSeconds(1), RetryDelay = TimeSpan.FromSeconds(1) };
+
     [Theory]
     [InlineData(StorageKind.Folder)]
     [InlineData(StorageKind.Sftp)]
@@ -29,7 +32,7 @@ public sealed class TorrentServerTests : TorrentTests
         var options = new BitTorrentOptions { SeedRatio = 1 };
         var total = Swarm.Files.Sum(file => (long)file.Content.Length);
         string id;
-        await using (var manager = Manager(options, locations))
+        await using (var manager = Manager(options, locations, run: Quick))
         {
             await manager.StartAsync(Token);
             id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 1_500_000 }, cancellationToken: Token)).Id;
@@ -41,7 +44,7 @@ public sealed class TorrentServerTests : TorrentTests
         var unfinished = storage.Files();
         Assert.Contains(unfinished.Keys, StorageFileNames.IsPartial);
         Assert.All(unfinished.Where(file => !StorageFileNames.IsPartial(file.Key)), file => Assert.Equal(ContentOf(file.Key), file.Value));
-        await using (var manager = Manager(options, locations))
+        await using (var manager = Manager(options, locations, run: Quick))
         {
             await manager.StartAsync(Token);
             await manager.SetJobLimitsAsync(id, JobLimits.None, Token);
