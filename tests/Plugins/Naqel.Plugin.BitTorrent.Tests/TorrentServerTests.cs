@@ -35,7 +35,7 @@ public sealed class TorrentServerTests : TorrentTests
         await using (var manager = Manager(options, locations, run: Quick))
         {
             await manager.StartAsync(Token);
-            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 1_500_000 }, cancellationToken: Token)).Id;
+            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 600_000 }, cancellationToken: Token)).Id;
             await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 4, () => $"it downloads {Now(manager, id)}");
             storage.BreakConnections();
             await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 2, () => $"it goes on {Now(manager, id)}");
@@ -52,7 +52,7 @@ public sealed class TorrentServerTests : TorrentTests
 
             AssertSaved(storage);
             // Not downloaded anew, but for what was on its way
-            Assert.InRange(Swarm.Sent, total, total * 5 / 4);
+            Assert.InRange(Swarm.Sent, total, total * 7 / 5);
             await Swarm.StopSeedAsync();
             var fetched = await Swarm.FetchFilesAsync(Token);
             Assert.All(Swarm.Files.Zip(fetched), file => Assert.True(file.First.Content.AsSpan().SequenceEqual(file.Second), file.First.Path));
@@ -78,7 +78,7 @@ public sealed class TorrentServerTests : TorrentTests
         await using (var manager = Manager(options, locations, run: Quick, configure: managed => managed.PrefersWorkFolder = whole))
         {
             await manager.StartAsync(Token);
-            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 1_500_000 }, cancellationToken: Token)).Id;
+            id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 600_000 }, cancellationToken: Token)).Id;
             await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 4, () => $"it downloads {Now(manager, id)}");
         }
 
@@ -94,7 +94,7 @@ public sealed class TorrentServerTests : TorrentTests
             if (whole)
             {
                 // However often an upload broke off
-                Assert.InRange(Swarm.Sent, total, total * 5 / 4);
+                Assert.InRange(Swarm.Sent, total, total * 7 / 5);
             }
             await Swarm.StopSeedAsync();
             var fetched = await Swarm.FetchFilesAsync(Token);

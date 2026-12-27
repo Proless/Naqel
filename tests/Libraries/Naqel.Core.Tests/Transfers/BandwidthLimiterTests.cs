@@ -98,14 +98,16 @@ public sealed class BandwidthLimiterTests
     public async Task A_lower_rate_lengthens_what_a_read_waiting_has_left()
     {
         var limiter = new BandwidthLimiter(100_000);
-        // 50 KB at 100 KB/s, past the 10 KB let through: 0.4 s, and 0.8 s at half the rate
-        var waiting = limiter.WaitAsync(50_000, Token);
-
+        // 100 KB at 100 KB/s, past the 10 KB let through: 0.9 s, and twice what's left of it at half the rate
         var watch = Stopwatch.StartNew();
+        var waiting = limiter.WaitAsync(100_000, Token);
         limiter.BytesPerSecond = 50_000;
+        // A busy machine may take a while to get here, and that much was waited at the first rate
+        var before = watch.ElapsedMilliseconds;
         await waiting;
 
-        Assert.True(watch.ElapsedMilliseconds >= 650, $"Waited only {watch.ElapsedMilliseconds} ms");
+        var least = before + (2 * (900 - before)) - 150;
+        Assert.True(watch.ElapsedMilliseconds >= least, $"Waited only {watch.ElapsedMilliseconds} ms of {least}");
     }
 
     [Fact]

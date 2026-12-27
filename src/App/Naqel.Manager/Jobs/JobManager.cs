@@ -551,6 +551,7 @@ public sealed class JobManager : IAsyncDisposable
         {
             throw new NotSupportedException($"The engine {engine.Name} can't delete what its jobs transferred");
         }
+        await TakeInPlaceAsync(job).ConfigureAwait(false);
         // Its files would stay, on the share that isn't there now, and nothing would know of them anymore
         foreach (var place in deleteData && job.EngineJobId != null ? [job.Info.Destination, .. JobData.LocationsMovedTo(job.Info.Data).Select(name => StorageLocations.UriOf(name))] : Array.Empty<Uri>())
         {
@@ -597,6 +598,8 @@ public sealed class JobManager : IAsyncDisposable
             await engineJob.RemoveAsync(deleteData && job.Engine!.Capabilities.DeleteData, _shutdown.Token).ConfigureAwait(false);
             job.EngineJob = null;
         }
+        // It may have been placed until it stopped
+        await TakeInPlaceAsync(job).ConfigureAwait(false);
         if (deleteData)
         {
             await _saved.DeleteAsync(job.Info, _shutdown.Token).ConfigureAwait(false);
@@ -1037,6 +1040,17 @@ public sealed class JobManager : IAsyncDisposable
         }
         _reports.Writer.TryWrite(new JobPlaced(request.JobId, destination));
         return destination;
+    }
+
+    // Where an unfinished job was placed, which its message may not have said yet, or never did as Naqel ended before it: what
+    // the job wrote is there
+    private async Task TakeInPlaceAsync(ManagedJob job)
+    {
+        if (!job.Info.IsCompleted() && _byRules.ContainsKey(job.Info.Id)
+            && await _store.GetEngineStateAsync(job.Info.Id, PlacedKey, _shutdown.Token).ConfigureAwait(false) is { } placed)
+        {
+            job.Info = job.Info with { Destination = new Uri(placed) };
+        }
     }
 
     private async Task ProcessReportsAsync()

@@ -45,7 +45,7 @@ public sealed class JobFilesTests : IAsyncDisposable
     // A manager of the same jobs, as after a restart once the one before is disposed
     private async Task<JobManager> StartAsync(params ITransferEngine[] engines)
     {
-        var options = new JobManagerOptions { Store = _store, Locations = _locations, WorkFolder = Work, MaxActiveJobs = 10 };
+        var options = new JobManagerOptions { Store = _store, Locations = _locations, WorkFolder = Work, MaxActiveJobs = 10, Placement = new Films() };
         foreach (var engine in engines)
         {
             options.Engines.Add(engine);
@@ -518,6 +518,36 @@ public sealed class JobFilesTests : IAsyncDisposable
         Assert.Equal("content", await ReadAsync(await files.OpenAsync(saved, write: false, Token)));
         Assert.Equal([saved], await files.GetSavedAsync(Token));
         Assert.Empty(await files.GetUnfinishedAsync(Token));
+    }
+
+    // The user's rules, which only jobs that say so go by
+    private sealed class Films : IJobPlacement
+    {
+        public Uri? Place(JobInfo job, ITransferEngine engine, JobContent content) => StorageLocations.UriOf("server", "films");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_a_job_wrote_where_the_rules_only_just_placed_it_is_deleted_with_it(bool deleteData)
+    {
+        var manager = await StartAsync(_engine);
+        var job = await manager.AddAsync(new Uri("fake://host/1"), new Uri("location://folder/"),
+            data: new Dictionary<string, string> { [JobData.ByRules] = "true" }, cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Preparing);
+        var engineJob = _engine.Job(job.Id);
+        // The manager hears of it only once the job is removed
+        engineJob.Removing = async () =>
+        {
+            var placed = await _engine.Host!.PlaceAsync(engineJob.Request, new JobContent { Files = [new ContentFile("a.mp4", 7)] }, Token);
+            await (await _engine.Host.OpenFilesAsync(engineJob.Request with { Destination = placed }, Token)).CreateAsync("list/a.mp4", null, Token);
+            Assert.Equal(3, In("server").Length);
+        };
+
+        await manager.RemoveAsync(job.Id, deleteData, Token);
+
+        Assert.DoesNotContain(In("server"), path => path.Contains("a.mp4", StringComparison.Ordinal));
+        Assert.DoesNotContain("films/list", In("server"));
     }
 
     [Fact]

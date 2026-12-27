@@ -105,6 +105,50 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     private static Task<JobInfo> StateAsync(JobManager manager, string jobId, JobState state) =>
         EventuallyAsync(manager, jobId, job => job.State == state, $"the job is {state}");
 
+    [Fact]
+    public async Task A_job_resumed_as_it_says_that_it_failed_runs_again()
+    {
+        await using var engine = new NaqelEngine(new NaqelEngineOptions());
+        var host = new RefusingHost();
+        await engine.StartAsync(host, Token);
+
+        host.Job.SetResult(await engine.AddAsync(new JobRequest("1", new Uri("https://example.test/a"), new Uri("location://out/")), Token));
+
+        await host.RanTwice.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+    }
+
+    // Has no job do anything, and has the first that failed asked to go on before its run has ended
+    private sealed class RefusingHost : IEngineHost
+    {
+        private int _runs;
+        private int _resumed;
+
+        public TaskCompletionSource<IEngineJob> Job { get; } = new();
+
+        public TaskCompletionSource RanTwice { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IEngineState State => throw new NotSupportedException();
+
+        public IUserPrompt PromptFor(string jobId) => throw new NotSupportedException();
+
+        public Task<IJobFiles> OpenFilesAsync(JobRequest request, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _runs) == 2)
+            {
+                RanTwice.SetResult();
+            }
+            throw new TransferException("Not now", TransferErrorKind.NotFound);
+        }
+
+        public void Report(string jobId, JobSnapshot snapshot)
+        {
+            if (snapshot.State == JobState.Failed && Interlocked.Exchange(ref _resumed, 1) == 0)
+            {
+                Job.Task.WaitAsync(Token).GetAwaiter().GetResult().ResumeAsync(Token);
+            }
+        }
+    }
+
     private static byte[] Content(int length, int seed)
     {
         var content = new byte[length];
