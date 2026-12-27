@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using Microsoft.Win32.SafeHandles;
 using MonoTorrent;
 
@@ -28,8 +29,8 @@ internal sealed class PieceBuffer : IDisposable
     private readonly int[] _ranks;
     private readonly bool[] _wanted;
     private readonly bool[] _here;
-    // Those of them that were compared since they came, as many files can be in one
-    private readonly bool[] _compared;
+    // Of those that were compared since they came, the checksums of what each file has of them, as many can be in one
+    private readonly Dictionary<int, byte[]>?[] _checksums;
     // Those that are to come yet
     private readonly BitField _missing;
     private SafeFileHandle? _file;
@@ -59,7 +60,7 @@ internal sealed class PieceBuffer : IDisposable
         }
         _wanted = new bool[layout.Needed.Length];
         _here = new bool[layout.Needed.Length];
-        _compared = new bool[layout.Needed.Length];
+        _checksums = new Dictionary<int, byte[]>?[layout.Needed.Length];
         _missing = new BitField(layout.Needed.Length);
         Slots = (int)Math.Clamp(size / layout.PieceLength, FewestPieces, Math.Max(FewestPieces, _pieces.Length));
     }
@@ -255,22 +256,57 @@ internal sealed class PieceBuffer : IDisposable
         }
     }
 
-    /// <summary>Whether a piece in it is still as the torrent says, as far as the torrent has its hash.</summary>
-    public async Task<bool> IsRightAsync(int piece, CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether a piece in it is still as the torrent says, as far as the torrent has its hash, with the SHA-256 of what a file
+    /// has of it: whoever reads that later compares what it got, as the disk may spoil it in between.
+    /// </summary>
+    /// <param name="piece">The piece</param>
+    /// <param name="place">The file's place</param>
+    /// <param name="cancellationToken">Stops comparing</param>
+    /// <returns>Whether it's right, and the checksum, which there's none of where the torrent has no hash</returns>
+    public async Task<(bool IsRight, byte[]? Checksum)> CompareAsync(int piece, int place, CancellationToken cancellationToken)
     {
         lock (_lock)
         {
-            if (_here[piece] && _compared[piece])
+            if (_here[piece] && _checksums[piece] is { } known)
             {
-                return true;
+                return (true, known.GetValueOrDefault(place));
             }
         }
-        var right = await _checker.IsRightAsync(piece, ReadAsync, cancellationToken).ConfigureAwait(false) != false;
-        lock (_lock)
+        var hashes = new Dictionary<int, IncrementalHash>();
+        try
         {
-            _compared[piece] = right;
+            var isRight = await _checker.IsRightAsync(piece, async (other, offset, content, token) =>
+            {
+                if (!await ReadAsync(other, offset, content, token).ConfigureAwait(false))
+                {
+                    return false;
+                }
+                if (!hashes.TryGetValue(other, out var hash))
+                {
+                    hashes[other] = hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                }
+                hash.AppendData(content.Span);
+                return true;
+            }, cancellationToken).ConfigureAwait(false) != false;
+            if (!isRight)
+            {
+                return (false, null);
+            }
+            var checksums = hashes.ToDictionary(hash => hash.Key, hash => hash.Value.GetHashAndReset());
+            lock (_lock)
+            {
+                _checksums[piece] = checksums;
+            }
+            return (true, checksums.GetValueOrDefault(place));
         }
-        return right;
+        finally
+        {
+            foreach (var hash in hashes.Values)
+            {
+                hash.Dispose();
+            }
+        }
     }
 
     /// <summary>Writes a part of a piece, where there's room for that piece.</summary>
@@ -454,7 +490,10 @@ internal sealed class PieceBuffer : IDisposable
 
     private void Update(int piece)
     {
-        _compared[piece] &= _here[piece];
+        if (!_here[piece])
+        {
+            _checksums[piece] = null;
+        }
         var missing = _wanted[piece] && !_here[piece] && _ranks[piece] >= _front;
         _missing[piece] = missing;
         _version++;

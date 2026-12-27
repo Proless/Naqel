@@ -1,10 +1,12 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 
 namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// A torrent's file as it comes, from its start to its end, out of the buffer (<see cref="PieceBuffer"/>), each piece compared
-/// with the torrent's hash before it goes on.
+/// with the torrent's hash before it goes on, and what went on of it with that again, before the last of it does: a slow storage
+/// takes a piece for long enough that the disk may spoil it meanwhile, and nothing would notice that later.
 /// </summary>
 /// <remarks>
 /// While the next piece is on its way, a little of what's there already is kept back and goes on bit by bit, as a server takes
@@ -55,7 +57,11 @@ internal sealed class BufferedFile(PieceBuffer buffer, TorrentLayout layout, int
         private readonly long _reserve = ReserveOf(file.Options, file.Buffer, file.Layout);
         private long _position;
         private long _movedOn = Stopwatch.GetTimestamp();
+        // The piece it's at, what of it is the file's, and what went on of that
+        private readonly IncrementalHash _sent = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         private int _piece = -1;
+        private long _end;
+        private byte[]? _checksum;
 
         public override bool CanRead => true;
 
@@ -85,16 +91,25 @@ internal sealed class BufferedFile(PieceBuffer buffer, TorrentLayout layout, int
                 {
                     file.Buffer.MoveOn(piece);
                 }
-                if (!await file.Buffer.IsRightAsync(piece, cancellationToken).ConfigureAwait(false))
+                (var isRight, _checksum) = await file.Buffer.CompareAsync(piece, file.Place, cancellationToken).ConfigureAwait(false);
+                if (!isRight)
                 {
                     throw file.SpoiledAt(piece);
                 }
-                _piece = piece;
+                (_piece, _end) = (piece, Math.Min(_length, _position + file.Layout.PieceLength - within));
             }
-            var count = (int)Math.Min(Math.Min(most, _length - _position), file.Layout.PieceLength - within);
+            var count = (int)Math.Min(most, _end - _position);
             if (!await file.Buffer.TryReadAsync(piece, within, buffer[..count], cancellationToken).ConfigureAwait(false))
             {
                 throw file.SpoiledAt(piece);
+            }
+            if (_checksum != null)
+            {
+                _sent.AppendData(buffer.Span[..count]);
+                if (_position + count == _end && !_sent.GetHashAndReset().AsSpan().SequenceEqual(_checksum))
+                {
+                    throw file.SpoiledAt(piece);
+                }
             }
             _position += count;
             _movedOn = Stopwatch.GetTimestamp();
@@ -125,6 +140,15 @@ internal sealed class BufferedFile(PieceBuffer buffer, TorrentLayout layout, int
                 await changed.WaitAsync(left > TimeSpan.Zero ? left : Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 cancellationToken.ThrowIfCancellationRequested();
             }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _sent.Dispose();
+            }
+            base.Dispose(disposing);
         }
 
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
