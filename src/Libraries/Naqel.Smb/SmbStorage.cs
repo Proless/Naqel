@@ -14,7 +14,7 @@ namespace Naqel.Smb;
 /// <summary>
 /// A folder in a share on an SMB server, such as a NAS or a Windows computer, as a storage, without mounting it: listed,
 /// read in resumable byte ranges, written in parallel parts into a partial file renamed when it's whole, and deleted and
-/// moved on the server. It speaks SMB 2 and 3, never the insecure SMB 1.
+/// moved on the server, which also copies a file from any of its shares. It speaks SMB 2 and 3, never the insecure SMB 1.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
@@ -468,6 +468,14 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
         RelativePath.Split(path);
         return RelativePath.Combine(_folder, new string([.. path.Select(c => Refused.Contains(c) ? '_' : c)]));
     }
+
+    /// <summary>
+    /// Whether the server of another storage is this one's and signed in to as the same user, so it may copy between them.
+    /// </summary>
+    internal bool SharesServerWith(SmbStorage other) =>
+        string.Equals(Options.Host, other.Options.Host, StringComparison.OrdinalIgnoreCase) && Options.Port == other.Options.Port &&
+        string.Equals(Options.User, other.Options.User, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(Options.Domain.Trim(), other.Options.Domain.Trim(), StringComparison.OrdinalIgnoreCase);
 
     internal string Describe() => $"smb:{Server()}/{_folder}";
 

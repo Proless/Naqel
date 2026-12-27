@@ -13,8 +13,9 @@ namespace Naqel.Manager;
 /// </summary>
 internal sealed class NaqelJob : IEngineJob
 {
-    // Engine state keys: the job's files, and each unfinished file's checkpoint
+    // Engine state keys: the job's files, the folders it made with nothing in them, and each unfinished file's checkpoint
     private const string FilesKey = "files";
+    private const string FoldersKey = "folders";
     private const string CheckpointKey = "checkpoint:";
 
     // How long removing a job may take to delete what's left of its unfinished files, such as in a location that's offline
@@ -73,7 +74,7 @@ internal sealed class NaqelJob : IEngineJob
         await StopAsync().ConfigureAwait(false);
         if (deleteData)
         {
-            await DiscardUnfinishedAsync(cancellationToken).ConfigureAwait(false);
+            await DiscardUnfinishedAsync(deleteData, cancellationToken).ConfigureAwait(false);
         }
         else
         {
@@ -83,7 +84,7 @@ internal sealed class NaqelJob : IEngineJob
             limited.CancelAfter(s_longestDiscard);
             try
             {
-                await DiscardUnfinishedAsync(limited.Token).ConfigureAwait(false);
+                await DiscardUnfinishedAsync(deleteData, limited.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -95,10 +96,10 @@ internal sealed class NaqelJob : IEngineJob
 
     // What was written of the files that aren't saved yet: each one's target, the one it went to before, discards it through
     // its own abort. The folders made for them, empty then, go too, but not the one the job saves to.
-    private async Task DiscardUnfinishedAsync(CancellationToken token)
+    private async Task DiscardUnfinishedAsync(bool deleteData, CancellationToken token)
     {
         var located = _engine.Host.TryLocate(_request.Destination, out var storage, out var within);
-        var emptied = new HashSet<string>(StringComparer.Ordinal);
+        var emptied = new HashSet<string>(deleteData && located ? (await LoadAsync<string>(FoldersKey, token).ConfigureAwait(false)).Select(folder => RelativePath.Combine(within!, folder)) : [], StringComparer.Ordinal);
         foreach (var file in await LoadUnfinishedAsync(token).ConfigureAwait(false))
         {
             if (located)
@@ -162,12 +163,14 @@ internal sealed class NaqelJob : IEngineJob
             : folder;
     }
 
-    private async Task<List<KnownFile>> LoadFilesAsync(CancellationToken token)
+    private Task<List<KnownFile>> LoadFilesAsync(CancellationToken token) => LoadAsync<KnownFile>(FilesKey, token);
+
+    private async Task<List<T>> LoadAsync<T>(string key, CancellationToken token)
     {
-        var text = await State.GetAsync(Id, FilesKey, token).ConfigureAwait(false);
+        var text = await State.GetAsync(Id, key, token).ConfigureAwait(false);
         try
         {
-            return text == null ? [] : JsonSerializer.Deserialize<List<KnownFile>>(text) ?? [];
+            return text == null ? [] : JsonSerializer.Deserialize<List<T>>(text) ?? [];
         }
         catch (JsonException)
         {
@@ -229,13 +232,19 @@ internal sealed class NaqelJob : IEngineJob
 
             // The whole reference first, so the job knows all its files and their size before moving any
             var items = new List<ResolvedSource>();
+            var folders = new List<string>();
             var sources = Tracked(_engine.SourcesFor(_request.Resolver));
             var targets = Tracked(_engine.TargetsFor(_request.Resolver));
             // Only those chosen, which the resolver can see too, for a service that has to be told which files to get
             var chosen = LinkFiles.ChosenOf(_request.Settings);
             var context = chosen == null ? Context : Context.WithFilter(item => chosen.Contains(LinkFiles.IdOf(item)));
-            await foreach (var item in Resolve.SourcesAsync(_request.Reference, sources, context, cancellationToken: token).ConfigureAwait(false))
+            await foreach (var resolved in Resolve.ItemsAsync(_request.Reference, sources, context, cancellationToken: token).ConfigureAwait(false))
             {
+                if (resolved is not ResolvedSource item)
+                {
+                    folders.Add(resolved.Path);
+                    continue;
+                }
                 Use(item.Source);
                 // A single file needs its name before its target is known, such as to go into a folder of a storage; a
                 // resolver that didn't describe it, to save a request, leaves that to this one request
@@ -286,6 +295,10 @@ internal sealed class NaqelJob : IEngineJob
                     missing.Add((files[i].Name, ex));
                     files[i] = files[i] with { Parts = [] };
                 }
+            }
+            if (chosen == null)
+            {
+                await MakeEmptyFoldersAsync(folders, items, token).ConfigureAwait(false);
             }
             if (missing is [var (name, error), ..])
             {
@@ -363,6 +376,46 @@ internal sealed class NaqelJob : IEngineJob
         catch (Exception ex)
         {
             Report(Stopped(_snapshot) with { State = JobState.Failed, Error = JobError.From(ex) });
+        }
+    }
+
+    // The folders with nothing in them, as the others come with their files, where the job goes to a storage that has any
+    private async Task MakeEmptyFoldersAsync(List<string> folders, List<ResolvedSource> files, CancellationToken token)
+    {
+        if (folders.Count == 0 || !_engine.Host.TryLocate(_request.Destination, out var storage, out var within) || storage is not IStorageFolders maker)
+        {
+            return;
+        }
+        var filled = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var path in folders.Concat(files.Select(file => file.Path)))
+        {
+            for (var folder = SavedFiles.ParentOf(path); folder.Length > 0 && filled.Add(folder); folder = SavedFiles.ParentOf(folder))
+            {
+            }
+        }
+        var made = await LoadAsync<string>(FoldersKey, token).ConfigureAwait(false);
+        foreach (var folder in folders.Where(folder => !filled.Contains(folder)))
+        {
+            var path = RelativePath.Combine(within, folder);
+            if (await storage.GetAsync(path, token).ConfigureAwait(false) is { IsFolder: true })
+            {
+                continue;
+            }
+            // Noted first, so it's deleted with the job's files whatever happens
+            var again = made.Contains(folder);
+            if (!again)
+            {
+                made.Add(folder);
+                await State.SetAsync(Id, FoldersKey, JsonSerializer.Serialize(made), token).ConfigureAwait(false);
+            }
+            try
+            {
+                await maker.CreateFolderAsync(path, token).ConfigureAwait(false);
+            }
+            catch (TransferException ex) when (again && ex.Kind == TransferErrorKind.AlreadyExists)
+            {
+                // From an earlier run, under a name every system takes
+            }
         }
     }
 

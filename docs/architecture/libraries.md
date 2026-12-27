@@ -231,7 +231,7 @@ public interface ISourceResolver
     IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, CancellationToken cancellationToken);
 }
 
-public abstract class Resolved                                        // what a reference resolved to: one of the two below
+public abstract class Resolved                                        // what a reference resolved to: one of the three below
 {
     public string Path { get; }                                       // where it belongs: "", "a.jpg", "album/02.mp3"
 }
@@ -249,6 +249,11 @@ public sealed class ResolvedReference : Resolved                      // a refer
     public Uri Next { get; }
 }
 
+public sealed class ResolvedFolder : Resolved                         // a folder with nothing in it
+{
+    public ResolvedFolder(string path);
+}
+
 public interface ITargetResolver
 {
     bool CanResolve(Uri destination);
@@ -258,7 +263,7 @@ public interface ITargetResolver
 ```
 
 - **Both ends.** With a resolver for each side, any copy is a pairing: every source a reference resolves to goes to the target its relative path resolves to inside the destination. A download, an upload and a copy between two services are the same code.
-- **References lead to references.** A short link leads to a download page, which leads to the file, each handled by a different package. A `ResolvedReference` hands the next step on, and what it resolves to is placed under its path. `Resolved` has only these two kinds, so a resolver's output is either a source with a source in it or a reference with a next one, never neither; `Resolve.SourcesAsync` follows every reference and gives only `ResolvedSource`s.
+- **References lead to references.** A short link leads to a download page, which leads to the file, each handled by a different package. A `ResolvedReference` hands the next step on, and what it resolves to is placed under its path. `Resolved` has only these three kinds, so a resolver's output always says what it is; `Resolve.SourcesAsync` follows every reference and gives only `ResolvedSource`s, and `Resolve.ItemsAsync` the empty folders too, so a copy of a folder can have them.
 - **Relative paths can't escape.** `RelativePath` defines them: empty for a single item, otherwise segments separated by `/`, never empty, `.` or `..`. A target resolver still makes each segment acceptable to its storage.
 - **Streaming.** A resolver yields sources as it finds them, so a large folder starts transferring before it's fully listed.
 - **No registry.** `Resolve.SourcesAsync(reference, resolvers)` resolves with the first resolver in the caller's list that handles each reference, follows references through the same list up to `Resolve.DefaultMaxDepth` steps, and fails on a loop. `Resolve.TargetAsync` picks a target resolver the same way. Which resolvers exist, and in what order, is always the caller's choice; registering them is left to an application or a dependency-injection package. Errors name a reference without its user name, password or query, which can hold credentials.
@@ -299,7 +304,7 @@ public sealed record StorageItem(string Path, string Name, bool IsFolder)
 ```
 
 - **Paths** are relative to the storage's root, in the form `RelativePath` describes, so they can't leave it.
-- **Optional operations** are interfaces of their own, so a storage implements only what it can: `IStorageDelete`, `IStorageMove`, `IStorageCopy` (a copy that doesn't move bytes through the app), `IStorageLookup` (finding an item by id), `IStorageFolders` (making an empty folder, and deleting one only when nothing is in it, not even a partial file a listing leaves out) `IStorageDetails` (how much room there is: a disk's free space, a server's quota), `IStorageRandomAccess` (a file opened to be read and written anywhere in it, in any order, as an `IStorageFile`) and `ILocalStorage` (a folder of this computer, whose paths other programs can use).
+- **Optional operations** are interfaces of their own, so a storage implements only what it can: `IStorageDelete`, `IStorageMove`, `IStorageLookup` (finding an item by id), `IStorageFolders` (making an empty folder, and deleting one only when nothing is in it, not even a partial file a listing leaves out) `IStorageDetails` (how much room there is: a disk's free space, a server's quota), `IStorageRandomAccess` (a file opened to be read and written anywhere in it, in any order, as an `IStorageFile`) and `ILocalStorage` (a folder of this computer, whose paths other programs can use).
 - **What a storage can do is asked in one place:** `StorageAbilities.Of(storage)` reads it from these interfaces and from what its targets support (`TargetCapabilities`), without asking its server anything. One set of tests runs on every storage (`StorageTests`, on folders and on servers in memory, and with `build/test-storage-servers.sh` on OpenSSH, Samba, Apache and rclone): what each must do, and whatever it says it can.
 - **Files open anywhere** (`IStorageRandomAccess`: a folder, SFTP and SMB): an `IStorageFile` takes reads and writes in any order and several at once, which each wait for the storage, and a read gives what was written last. Opening never makes a file, so one that's gone is never taken for an empty one: a target's session makes it, under the name of its own that its `ResumeToken` says, and gives it the file's in the end. `FlushAsync` says whether everything written since the last one is kept: when a connection broke meanwhile, or a server that can't flush doesn't answer anymore, it fails once as transient, as a server that restarted may have lost it, and the file goes on over a new connection. SMB's files share six connections, each doing one thing at a time, as a Windows computer lets in only 20; SFTP's requests share its one connection, over up to six handles for each file.
 - **One resolver pair for every storage.** `StorageSourceResolver` and `StorageTargetResolver` map the references under a root URI, such as `dropbox:/` or `location://media/`, to paths in a storage, so a storage package implements only listing, describing, reading and writing. A folder resolves to its files with their paths inside it, and a single file goes into a destination folder under its own name. Their targets are `StorageTarget`s, which say which storage and path they write, and a storage's write says in its session's metadata the path it wrote (`StorageMetadata.Path`), another when it kept both files or changed a name, so what a job wrote can be found again, such as to delete it. While it's written, a file has a name of its own (see [whole files](#461-whole-files)), and only its last step gives it the one asked for, so a file made while the transfer ran is never replaced by keeping both or failing, on any storage.
@@ -361,7 +366,7 @@ Planned parts of equal size rarely finish together: one connection is slower, or
 - **When not:** the length is unknown, the source can't read ranges or has no version to check the new part's read against (content without a `Version` is never combined from separate reads), the session acknowledges what it keeps (an upload session's chunks were declared already), a single part is hashed as it passes for a checksum, or the source's `MaxConnections` is reached.
 - The new part follows the one it came from, so checkpoints still list the parts in order, and a checkpoint or progress report never sees a part half split. `TransferResult.Parts` counts the parts that were split off.
 
-Callers don't check range support or the size themselves before choosing how to transfer; the planner decides. `TransferResult.SingleConnectionReason` says what it decided when it used one part: `NotRequested`, `UnknownLength`, `NoRangeSupport`, `NoVersion`, `ChecksumHashedWhileStreaming`, `TargetTakesOnePart`, `TooSmall`, `ContinuedCheckpoint` or `SourceLimit`; the transfer's trace carries it as `naqel.single_connection_reason`. A required checksum turning off parallel parts is therefore visible instead of silent.
+Callers don't check range support or the size themselves before choosing how to transfer; the planner decides. `TransferResult.SingleConnectionReason` says what it decided when it used one part: `NotRequested`, `UnknownLength`, `NoRangeSupport`, `NoVersion`, `ChecksumHashedWhileStreaming`, `TargetTakesOnePart`, `TooSmall`, `ContinuedCheckpoint`, `SourceLimit` or `CopiedByTarget` (see [5.5](#55-copies-the-target-makes)); the transfer's trace carries it as `naqel.single_connection_reason`. A required checksum turning off parallel parts is therefore visible instead of silent.
 
 ### 5.3 The metered stream
 
@@ -409,6 +414,22 @@ public sealed class TransferProgress
 ```
 
 Progress is reported from a timer every `ProgressInterval` (default 100 ms), and once more when the transfer ends, however it ends: `Completed`, `Failed` (with the error in `LastError`) or `Canceled`; never on every buffer read. Every retry shows as `Retrying`, with its error, in at least one report: a timed report that comes after a retry ended, because the timer was late, still shows it, and a retry no report showed before the transfer ended gets one of its own just before the final report. A handler that throws on the final report of a failed transfer can't replace the transfer's error. The engine calls `IProgress<T>.Report` directly. It doesn't marshal to a UI thread; `Progress<T>` already does that when the caller wants it. Because reports come from the timer, the caller's handler never runs inside a read: when it throws, the transfer stops and `RunAsync` throws that exception unchanged, without retrying.
+
+### 5.5 Copies the target makes
+
+A file copied from one folder of a server to another needn't pass through the app: the server, or the system for a folder of this computer, can copy it. A target that can is an `ICopyingTarget`, which says for a source, without asking its server, whether it may try (`CanCopy`), and its session then an `ICopyingSession`:
+
+- **Every transfer is one where it can be.** The engine asks before it reads the source, so a pairing of any source and target is made by the server where possible, and nobody has to choose. The copy goes into the transfer's partial file, takes its name as any other, and reports progress where the server says how far it is.
+- **"No" is an ordinary answer.** What only the server knows, such as that it has no such request or that the folders are on different disks, the session says with `false`, and the engine transfers the content, from the end of what was copied.
+- **Failures:** a session that says what's on the disk (`IDurableSession`: a folder and SMB) goes on from there, as long as each attempt gets further. Any other, such as WebDAV's, is discarded and one new one tried, as its server may still be copying into the file.
+- **The content is the source's.** Nothing passes the engine, so it asks the source for its version, length and date again afterwards, and transfers the content itself if they changed.
+- **When not:** when what's written is to be read back, which needs the hashes of what passed, or a checksum is to be checked that the target can't be asked for. Speed limits don't hold for such a copy, as there's nothing to slow down.
+
+| Target | Copies | How |
+|---|---|---|
+| `FileTarget` | a `FileSource` | Linux: `copy_file_range`, 16 MB at a time, which shares the content where the file system can and stays on the server of a mounted share. Windows: `CopyFileEx`, on ReFS and network shares only, as elsewhere it reads and writes like the engine does, with one connection |
+| `SmbStorage` | another `SmbStorage` of the same server and user, also of another share | `FSCTL_SRV_COPYCHUNK_WRITE`, 16 MB at a time |
+| `WebDavStorage` | another `WebDavStorage` of the same server, signed in as the same user | `COPY`, asking for the size of the copy meanwhile |
 
 ## 6. The public API
 
@@ -795,6 +816,7 @@ Besides the contracts above, these behaviors each have a test:
 17. A file whose rename's answer was lost is there once, and a file shorter than what was written never gets its name.
 18. What a target changed or lost after it was written is found by reading back, also when that was before an interruption, and transferred again, or the transfer fails and nothing gets a name; on every storage, in a generated mix of failures.
 19. Checkpoints and retries count only what was flushed, where a target can flush; what a failed flush was for is written again.
+20. A copy the target makes ends as a transfer would, whatever the target refuses or fails at on the way, and never with content that changed meanwhile.
 
 Property-based tests (with CsCheck) check the engine's guarantees on generated cases rather than examples: transfers with random content, connections, capabilities, retry budgets and faults on any attempt either commit exactly the content or fail only because of an injected fault and commit nothing; a target that isn't `RepeatableWrites` never gets a part twice; checkpoints count only kept bytes and continue to exactly the content; transfers canceled at random moments end promptly and dispose every stream and session; and many transfers into the same few files, on each storage, started, stopped and continued at random, and with the power cut in between on one that forgets what wasn't flushed, leave only whole files. Bugs planted in the engine make these properties fail, which shows they test something. Damaged checkpoint text, file names from servers and the part planner are fuzzed the same way. `tests/Libraries/Naqel.Soak` runs the library against real servers on .NET 10 and .NET Framework 4.8, which catches what no fake server shows, such as .NET Framework limiting a client to two connections per server (see [7.2](#72-target-frameworks)).
 

@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Naqel.Core.Tests.Fakes;
+using Naqel.Files;
 using Naqel.Storage;
 
 namespace Naqel.Core.Tests.Storage;
@@ -61,6 +63,42 @@ public sealed class StorageResolverTests
 
         Assert.Equal(["2026/c.jpg", "2026/trip/b.jpg", "a.jpg"], recursive.Select(item => item.Path).OrderBy(path => path, StringComparer.Ordinal));
         Assert.Equal(["a.jpg"], flat.Select(item => item.Path));
+    }
+
+    [Fact]
+    public async Task Whoever_asks_for_them_gets_a_folders_folders_too_also_empty_ones()
+    {
+        using var temp = new TempDirectory();
+        var folder = new FileStorage(temp.Path);
+        await folder.CreateFolderAsync("trip/none", Token);
+        File.WriteAllBytes(temp.File("trip/a.jpg"), [1]);
+        var album = new Uri("album:1");
+        ISourceResolver[] ways = [new StorageSourceResolver(Root, folder), new FileSourceResolver()];
+
+        foreach (var reference in new[] { Root, new Uri(temp.Path + "/") })
+        {
+            var items = new List<Resolved>();
+            // Also below what another reference leads to
+            await foreach (var item in Resolve.ItemsAsync(album, [new Elsewhere(album, reference), .. ways], cancellationToken: Token))
+            {
+                items.Add(item);
+            }
+
+            Assert.Equal(["photos/trip", "photos/trip/none"], items.OfType<ResolvedFolder>().Select(item => item.Path).OrderBy(path => path, StringComparer.Ordinal));
+            Assert.Equal("photos/trip/a.jpg", Assert.Single(items.OfType<ResolvedSource>()).Path);
+        }
+        Assert.Equal("trip/a.jpg", Assert.Single(await ResolveAsync(Root, ways[0])).Path);
+    }
+
+    private sealed class Elsewhere(Uri from, Uri to) : ISourceResolver
+    {
+        public bool CanResolve(Uri reference) => reference == from;
+
+        public async IAsyncEnumerable<Resolved> ResolveAsync(Uri reference, ResolveContext context, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            yield return new ResolvedReference(to, "photos");
+        }
     }
 
     [Fact]

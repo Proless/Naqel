@@ -22,7 +22,7 @@ namespace Naqel.Files;
 /// <item>Written names are made safe for every OS, as <see cref="FileTarget.InDirectory"/> does.</item>
 /// </list>
 /// </remarks>
-public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageRandomAccess, IStorageDetails, ILocalStorage
+public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageRandomAccess, IStorageDetails, ILocalStorage
 {
     private static readonly bool IgnoresCase = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
@@ -306,26 +306,6 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
             throw error;
         }
         return Task.FromResult(true);
-    }
-
-    /// <inheritdoc />
-    public async Task<StorageItem> CopyAsync(StorageItem file, string path, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        if (file.IsFolder)
-        {
-            throw new TransferException("Only files can be copied within a folder storage", TransferErrorKind.Unsupported, side: TransferSide.Target);
-        }
-        var (from, to, copied) = Prepare(file, path);
-        try
-        {
-            await CopyFileAsync(from, to, path, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
-        {
-            throw error;
-        }
-        return Find(RelativePath.Split(copied))!;
     }
 
     // Whole before it has its name, as a file written is

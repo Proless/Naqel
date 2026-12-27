@@ -707,6 +707,62 @@ public sealed class NaqelEngineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_storage_is_asked_to_copy_a_file_of_a_job_by_itself()
+    {
+        var root = Path.Combine(_temp, "cloud");
+        Directory.CreateDirectory(root);
+        File.WriteAllBytes(Path.Combine(root, "a.bin"), Content(5_000, 1));
+        var asked = new List<string>();
+        _locations.Add("cloud", new CloudStorage(new FileStorage(root)) { Wrap = target => new AskedTarget(target, asked) });
+        await using var manager = await StartAsync();
+
+        var job = await manager.AddAsync(new Uri("location://cloud/a.bin"), new Uri("location://cloud/copy.bin"), cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Completed);
+
+        Assert.Equal([Path.Combine(root, "a.bin")], asked);
+        Assert.Equal(Content(5_000, 1), File.ReadAllBytes(Path.Combine(root, "copy.bin")));
+    }
+
+    private sealed class AskedTarget(ITransferTarget target, List<string> asked) : ICopyingTarget
+    {
+        public TargetCapabilities Capabilities => target.Capabilities;
+
+        public bool CanCopy(ITransferSource source)
+        {
+            asked.Add(((FileSource)source).Path);
+            return ((ICopyingTarget)target).CanCopy(source);
+        }
+
+        public Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken) => target.OpenAsync(request, cancellationToken);
+    }
+
+    [Fact]
+    public async Task A_folder_goes_from_one_location_to_another_with_its_empty_folders_and_they_go_with_its_files()
+    {
+        var from = new FileStorage(Path.Combine(_temp, "from"));
+        _locations.Add("from", from);
+        _locations.Add("to", new FileStorage(Path.Combine(_temp, "to")));
+        foreach (var folder in new[] { "trip/days/one", "trip/none/deep", "trip/there", "other" })
+        {
+            await from.CreateFolderAsync(folder, Token);
+        }
+        File.WriteAllBytes(Path.Combine(from.Root, "trip", "days", "one", "a.jpg"), Content(5_000, 1));
+        Directory.CreateDirectory(Path.Combine(_temp, "to", "trip", "there"));
+        await using var manager = await StartAsync();
+        string[] Folders() => [.. Directory.GetDirectories(Path.Combine(_temp, "to"), "*", SearchOption.AllDirectories).Select(folder => Path.GetRelativePath(Path.Combine(_temp, "to"), folder).Replace('\\', '/')).Order(StringComparer.Ordinal)];
+
+        var job = await manager.AddAsync(new Uri("location://from/trip/"), new Uri("location://to/trip/"), cancellationToken: Token);
+        await StateAsync(manager, job.Id, JobState.Completed);
+
+        Assert.Equal(["trip", "trip/days", "trip/days/one", "trip/none", "trip/none/deep", "trip/there"], Folders());
+        Assert.Equal(Content(5_000, 1), File.ReadAllBytes(Path.Combine(_temp, "to", "trip", "days", "one", "a.jpg")));
+
+        // Not the one that was there before
+        await manager.RemoveAsync(job.Id, deleteData: true, Token);
+        Assert.Equal(["trip", "trip/there"], Folders());
+    }
+
+    [Fact]
     public async Task A_job_into_a_location_that_was_removed_fails_as_not_found()
     {
         Location("gone");

@@ -36,7 +36,7 @@ public enum FileConflict
 /// once don't mix. Parts are written in parallel at their offsets. A partial file is kept when the transfer fails or is
 /// canceled, and its path is the session's <see cref="ITargetSession.ResumeToken"/>.
 /// </remarks>
-public sealed class FileTarget : ITransferTarget
+public sealed class FileTarget : ICopyingTarget
 {
     private const string DefaultName = "download";
 
@@ -94,6 +94,13 @@ public sealed class FileTarget : ITransferTarget
         Resumable = true,
         Verifiable = true
     };
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Another file of this computer, which the system copies where it can: at once on a file system whose files can share
+    /// their content, such as Btrfs, and on its server for a share.
+    /// </remarks>
+    public bool CanCopy(ITransferSource source) => source is FileSource && SystemCopy.IsSupported;
 
     /// <inheritdoc />
     public Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
@@ -194,7 +201,7 @@ public sealed class FileTarget : ITransferTarget
         return new TransferException($"The file '{path}' already exists", TransferErrorKind.AlreadyExists, side: TransferSide.Target);
     }
 
-    private sealed class FileSession : ITargetSession, IDurableSession, IVerifiableSession
+    private sealed class FileSession : ITargetSession, IDurableSession, IVerifiableSession, ICopyingSession
     {
         private readonly string _partial;
         private readonly long? _length;
@@ -268,6 +275,18 @@ public sealed class FileTarget : ITransferTarget
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
+        public async Task<bool> CopyAsync(ITransferSource source, ByteRange range, IProgress<long> copied, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return source is FileSource file && await SystemCopy.CopyAsync(file.Path, _partial, range, _durable, copied, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
+            {
+                throw error;
             }
         }
 

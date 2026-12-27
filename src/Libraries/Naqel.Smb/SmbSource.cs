@@ -10,6 +10,10 @@ namespace Naqel.Smb;
 /// </summary>
 internal sealed class SmbSource(SmbStorage storage, string path, string name) : ITransferSource
 {
+    public SmbStorage Storage => storage;
+
+    public string Path => path;
+
     public async Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken)
     {
         using var lease = await storage.LeaseAsync(cancellationToken).ConfigureAwait(false);

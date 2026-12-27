@@ -2510,7 +2510,7 @@ export interface components {
             randomAccess?: boolean;
             /** @description It's a folder of this computer, which other programs can use by its path (ILocalStorage). */
             localFolder?: boolean;
-            /** @description It copies files within itself, without their content passing through the app (IStorageCopy). */
+            /** @description It copies files by itself, without their content passing through the app (ICopyingTarget). */
             copy?: boolean;
             /** @description It moves and renames items within itself (IStorageMove). */
             move?: boolean;

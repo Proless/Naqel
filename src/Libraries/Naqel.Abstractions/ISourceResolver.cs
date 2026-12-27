@@ -13,7 +13,8 @@ namespace Naqel;
 /// <item>A reference is any URI: <c>https:</c>, <c>file:</c>, <c>sftp:</c>, or a scheme of a package's own, such as
 /// <c>gdrive:</c> or <c>dropbox:</c>.</item>
 /// <item>Yield a <see cref="ResolvedSource"/> for content to transfer and a <see cref="ResolvedReference"/> for a
-/// reference to resolve further, as they are found, so a large folder starts transferring before it's fully listed.</item>
+/// reference to resolve further, as they are found, so a large folder starts transferring before it's fully listed; also a <see cref="ResolvedFolder"/> for
+/// each folder in it, where one with nothing in it means something.</item>
 /// <item>A reference can be resolved only to show what it holds, such as in the Naqel app before a transfer is added,
 /// and again to transfer it: say what's known of each source, its name and length, and leave what costs something, such
 /// as using up a download, to the source.</item>

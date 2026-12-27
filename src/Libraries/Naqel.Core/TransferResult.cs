@@ -126,5 +126,8 @@ public enum SingleConnectionReason
     ContinuedCheckpoint,
 
     /// <summary>The source allows one connection at a time, see <see cref="SourceInfo.MaxConnections"/>.</summary>
-    SourceLimit
+    SourceLimit,
+
+    /// <summary>The target copied the content by itself, without it passing through the app (<see cref="ICopyingTarget"/>).</summary>
+    CopiedByTarget
 }

@@ -513,8 +513,6 @@ Naqel.Storage.IStorage.GetAsync(string! path, System.Threading.CancellationToken
 Naqel.Storage.IStorage.ListAsync(string! folder, bool recursive, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Storage.StorageItem!>!
 Naqel.Storage.IStorage.OpenRead(Naqel.Storage.StorageItem! file) -> Naqel.ITransferSource!
 Naqel.Storage.IStorage.OpenWrite(string! path, Naqel.Storage.WriteMode mode, Naqel.SourceInfo? info) -> Naqel.ITransferTarget!
-Naqel.Storage.IStorageCopy
-Naqel.Storage.IStorageCopy.CopyAsync(Naqel.Storage.StorageItem! file, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
 Naqel.Storage.IStorageDelete
 Naqel.Storage.IStorageDelete.DeleteAsync(Naqel.Storage.StorageItem! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Storage.IStorageLocator

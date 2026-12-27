@@ -403,8 +403,10 @@ internal sealed class JobFiles : IJobFiles
         new($"Files can't be deleted from a {storage.GetType().Name}", TransferErrorKind.Unsupported, side: TransferSide.Target);
 
     // Writes as another target does, and notes the partial file of each session before anything is written into it
-    private sealed class NotedTarget(JobFiles files, ITransferTarget target, string path, bool goesOn) : ITransferTarget
+    private sealed class NotedTarget(JobFiles files, ITransferTarget target, string path, bool goesOn) : ICopyingTarget
     {
+        public bool CanCopy(ITransferSource source) => target is ICopyingTarget copying && copying.CanCopy(source);
+
         public TargetCapabilities Capabilities => target.Capabilities;
 
         public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)

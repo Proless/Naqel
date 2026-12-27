@@ -16,7 +16,7 @@ Afterwards, a new storage works with every engine and a new engine with every st
 |---|---|---|
 | Link → location | Works | Same |
 | Location → link | Works | Same |
-| Location → location, copy | Works, always through Naqel; empty folders are left out | On the server where the storage can; empty folders too (23a) |
+| Location → location, copy | Works, always through Naqel; empty folders are left out | On the server where the storage can; empty folders too (23a, done) |
 | Location → location, move | Only within one location | Between any two (23b) |
 | Video → location | Works, but its last copy into a storage that isn't a folder shows no progress and starts over when interrupted | Shows progress, and continues where the storage can (21e, done) |
 | Torrent → location | Any that can be written to, without its space on Naqel's computer: *Folder*, SMB and SFTP directly (21c), WebDAV in order (21d) | Same |
@@ -29,7 +29,7 @@ Four things in the code cause the gaps:
 1. **Engines asked whether a destination is a folder on this computer** (`IEngineHost.LocalPath`), not what its storage can do. They say what they need instead now (21b).
 2. **An engine could only refuse a storage** (`ITransferEngine.CannotSaveTo`). The manager picks the way to it now (21b), of which there are more with each part.
 3. **Saving, naming, deleting and following moved files were written again in each engine:** in `NaqelJob`, `YtDlpJob` and `TorrentJob` with `TorrentPlaces`. The manager does it now, for the first two since 21b and for torrents since 21c.
-4. **Storages can copy on their server** (`IStorageCopy`), but nothing uses it.
+4. **Storages could copy on their server,** but nothing used it. A target says now which sources it can copy by itself, and every transfer asks (23a).
 
 What stays as it is: sources and targets with their parts, retries and checkpoints; resolvers and how one is chosen; the queue, the rules and the trash.
 
@@ -46,7 +46,7 @@ What stays as it is: sources and targets with their parts, retries and checkpoin
 | Read from anywhere in a file | Yes | Yes | Yes | If its server can | Yes |
 | Write anywhere in a file | Yes | Yes | Yes | No | No |
 | A real path for other programs | Yes | No | No | No | No |
-| Copy on the server | By the system | To build (23a), if the server can | No: SSH.NET doesn't offer it | Yes | Yes |
+| Copy on the server | By the system | Yes, if the server can, also into another share | No: SSH.NET doesn't offer it | Yes | Yes |
 | Move on the server | Same disk | Same share | Same server | Yes | No |
 
 `StorageAbilities.Of` reads them in one place: the first two from the target a storage opens (`TargetCapabilities`), the others from small interfaces a storage has or doesn't. `LocationInfo.Abilities` tells the UIs. Whether a WebDAV server lets a file be read from its middle, only its answers say, so that isn't among them.
@@ -132,12 +132,19 @@ public interface IStorageFile : IAsyncDisposable
     Task FlushAsync(CancellationToken cancellationToken);
 }
 
-public interface IStorageCopy                         // phase 23: now also into another storage
+public interface ICopyingTarget : ITransferTarget     // Folder, SMB, WebDAV
 {
-    bool CanCopyTo(IStorage other);
-    Task<StorageItem> CopyAsync(StorageItem file, IStorage to, string path, IProgress<long>? progress, CancellationToken cancellationToken);
-}                                                     // IStorageMove likewise
+    bool CanCopy(ITransferSource source);             // a quick look: the same server, disk or account
+}
+
+public interface ICopyingSession                      // what its sessions are too
+{
+    // False where the server can't after all: the content goes through Naqel then
+    Task<bool> CopyAsync(ITransferSource source, ByteRange range, IProgress<long> copied, CancellationToken cancellationToken);
+}
 ```
+
+**A copy on the server is a transfer like any other** (23a): the engine asks the target before it reads anything, so what holds for transfers holds for it too, such as its partial file, its retries, its progress and *If the file exists*. An operation of the storage's own would have needed all that again. How it works is in [the libraries' architecture](libraries.md#55-copies-the-target-makes).
 
 **`SaveAsync` does all that engines did for themselves:** it takes the job's write mode and the next free name, moves the file where that's on the same disk or else copies it, and keeps where it went. So the manager, not the engine, knows a job's saved files, deletes them with the job, and follows them when the user moves them.
 
@@ -402,7 +409,7 @@ After 21, every engine saves into every location, whatever room there is on Naqe
 
 | Part | What | Done when |
 |---|---|---|
-| 23a | Copies on the server, also between locations; empty folders | A copy within WebDAV moves no content through Naqel, and a server that can't is copied through it |
+| 23a (done) | Copies on the server, also between locations; empty folders | A copy within WebDAV moves no content through Naqel, and a server that can't is copied through it |
 | 23b | Moves, with the checks and the order of section 7 | Stopped at every step in tests, no file is ever missing from both places |
 | 23c | *Copy to…* and *Move to…* in the UI | Browser tests, for files, folders and several at once |
 

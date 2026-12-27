@@ -299,7 +299,13 @@ internal sealed class PartRunner
         for (var attempts = 1; ; attempts++)
         {
             part.State = PartState.Running;
-            var failure = await TryPartAsync(part, token).ConfigureAwait(false);
+            var before = part.Consumed;
+            var copying = part.Copies;
+            var failure = copying ? await TryCopyAsync(part, token).ConfigureAwait(false) : await TryPartAsync(part, token).ConfigureAwait(false);
+            if (copying && !part.Copies && failure == null)
+            {
+                failure = await TryPartAsync(part, token).ConfigureAwait(false);
+            }
             if (failure == null)
             {
                 part.Confirmed = part.Consumed;
@@ -314,6 +320,15 @@ internal sealed class PartRunner
                 // The session already acknowledged bytes the part has to send again, which only a new session takes
                 return new PartFailure(range, retry ? new StartOverException(failure.Error) : failure.Error, failure.Side, attempts);
             }
+            if (copying && part.Copies && failure.Retryable)
+            {
+                // Asked again only where that got somewhere, so whatever keeps the target from copying, the part gets there
+                part.Copies = retry && part.Consumed > before;
+                if (!retry)
+                {
+                    continue;
+                }
+            }
             if (!retry)
             {
                 return new PartFailure(range, failure.Error, failure.Side, attempts);
@@ -322,6 +337,64 @@ internal sealed class PartRunner
             part.State = PartState.Retrying;
             await WaitBeforeRetryAsync(failure.Error, failure.Side, attempts, token).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Has the target copy a part by itself, or what's left of it.
+    /// </summary>
+    /// <returns><c>null</c> when the part is done, or when the target can't, and the part no longer
+    /// <see cref="PartRun.Copies"/>; otherwise what went wrong</returns>
+    private async Task<AttemptFailure?> TryCopyAsync(PartRun part, CancellationToken token)
+    {
+        var length = _state.Info!.Length!.Value;
+        var range = (part.Range.IsAll ? new ByteRange(0, length) : part.Range).Skip(part.Consumed);
+        var before = part.Consumed;
+        void Count(long copied)
+        {
+            _state.AddTransferred(before + copied - part.Consumed);
+            part.Consumed = before + copied;
+        }
+        try
+        {
+            if (await _session(token).ConfigureAwait(false) is not ICopyingSession session ||
+                !await session.CopyAsync(_source, range, new Copied(copied => Count(Math.Min(copied, range.Length!.Value))), token).ConfigureAwait(false))
+            {
+                part.Copies = false;
+                GoBackToKept(part, resume: false);
+                return null;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (token.IsCancellationRequested)
+            {
+                throw new OperationCanceledException("The transfer was canceled", ex, token);
+            }
+            var (error, side) = Classify(ex, TransferSide.Target);
+            // The target may still go on with the copy, which only a session that knows what's on its disk doesn't mind
+            return _state.Durable != null ? new AttemptFailure(error, side, resume: true)
+                : new AttemptFailure(new StartOverException(error), side, resume: false, retryable: false);
+        }
+        Count(range.Length!.Value);
+
+        // Nothing was read that would have been checked against its version
+        SourceInfo now;
+        try
+        {
+            now = await RetryAsync(TransferSide.Source, t => WithResponseTimeoutAsync(TransferSide.Source, _source.GetInfoAsync, t), token).ConfigureAwait(false);
+        }
+        catch (TransferFailedException ex)
+        {
+            return new AttemptFailure(ex.Error, ex.Side, resume: true, retryable: false);
+        }
+        return now.Version == _state.Info.Version && now.Length == _state.Info.Length && now.LastModified == _state.Info.LastModified ? null
+            : new AttemptFailure(new TransferException("The content changed while it was copied", TransferErrorKind.SourceChanged, side: TransferSide.Source), TransferSide.Source, resume: false, retryable: false);
+    }
+
+    // Tells at once, on the thread that copies, unlike Progress<T>
+    private sealed class Copied(Action<long> count) : IProgress<long>
+    {
+        public void Report(long value) => count(value);
     }
 
     /// <summary>

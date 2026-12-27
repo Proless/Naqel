@@ -186,6 +186,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Do | Expect |
 |---|---|
 | In *Locations*, add one of kind *WebDAV* with a Nextcloud folder's URL (*Settings* › *WebDAV* in Nextcloud's Files), your user name and an app password, then browse it under *Choose files* › *From a location…*, and copy a file there | The folder's files and folders show; the copy lands in Nextcloud. A wrong password says the server refused the user name or password |
+| Copy a large file, and a folder with an empty folder in it, from one folder of the WebDAV location to another, and the same within an SMB location | The copy takes about as long as the server's disk does, while hardly anything passes the computer Naqel runs on; the empty folder is there too |
 | In *Locations*, *Edit* the WebDAV location from its row's menu, change its name and its folder and leave the password empty | It's called the new name everywhere, its link and kind stay; the new folder shows in its row, and browsing it still signs in with the password kept |
 | *Test* a location from its row's menu, then in *New location* type a folder that is a file, such as `/etc/hostname` on the server, and press *Test* | The first says it works, having written and deleted a file; the second that it can be read but not written, and nothing is added |
 | Open *Locations* | Each available folder location says how much room its disk has, such as *120 GB free of 500 GB*; a WebDAV location its quota, where the server says one, and an SFTP or SMB location its server's disk |
