@@ -503,7 +503,8 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         await using (var manager = await ManagerAsync())
         {
             id = (await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), new Uri("location://cloud/"), cancellationToken: Token)).Id;
-            var running = await UntilAsync(manager, id, JobState.Transferring, info => info.Progress.Files is [{ Done: true }, { Done: false }]);
+            // The second is known a moment before it says how much of it is there
+            var running = await UntilAsync(manager, id, JobState.Transferring, info => info.Progress is { Files: [{ Done: true }, { Done: false }] } progress && progress.Transferred > _ytDlp.Content.Length);
             Assert.Equal(["One [v0].mp4"], NamesIn(folder));
             Assert.Equal(("One [v0].mp4", "Two"), (running.Progress.Files[0].Name, running.Progress.Files[1].Name));
             Assert.Equal(_ytDlp.Content.Length + 1024, running.Progress.Transferred);
