@@ -598,3 +598,102 @@ Naqel.Contracts.WorkFolderRequest.Equals(Naqel.Contracts.WorkFolderRequest? othe
 Naqel.Contracts.WorkFolderRequest.<Clone>$() -> Naqel.Contracts.WorkFolderRequest!
 Naqel.Contracts.WorkFolderRequest.Deconstruct(out string! Path) -> void
 Naqel.Contracts.WorkFolderRequest.WorkFolderRequest(string! Path) -> void
+Naqel.Contracts.DeviceFiles.Id.get -> string!
+Naqel.Contracts.DeviceFiles.Files.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DeviceFile!>!
+Naqel.Contracts.DeviceFiles.Name.get -> string!
+Naqel.Contracts.DeviceFiles.Id.init -> void
+Naqel.Contracts.DeviceFiles.Name.init -> void
+Naqel.Contracts.DeviceFiles.Link.get -> System.Uri!
+Naqel.Contracts.DeviceFiles.Files.init -> void
+Naqel.Contracts.DeviceFiles.Link.init -> void
+Naqel.Contracts.NextDeviceRangeRequest.Ids.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+Naqel.Contracts.NextDeviceRangeRequest.Ids.init -> void
+Naqel.Contracts.IDeviceFileOperations
+Naqel.Contracts.AddDeviceFilesRequest.Files.get -> System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DeviceFile!>!
+Naqel.Contracts.DeviceFiles
+Naqel.Contracts.AddDeviceFilesRequest.Files.init -> void
+override Naqel.Contracts.DeviceFiles.ToString() -> string!
+static Naqel.Contracts.DeviceFiles.operator !=(Naqel.Contracts.DeviceFiles? left, Naqel.Contracts.DeviceFiles? right) -> bool
+static Naqel.Contracts.DeviceFiles.operator ==(Naqel.Contracts.DeviceFiles? left, Naqel.Contracts.DeviceFiles? right) -> bool
+Naqel.Contracts.AddDeviceFilesRequest
+Naqel.Contracts.NextDeviceRangeRequest
+override Naqel.Contracts.DeviceFiles.GetHashCode() -> int
+override Naqel.Contracts.AddDeviceFilesRequest.ToString() -> string!
+override Naqel.Contracts.DeviceFiles.Equals(object? obj) -> bool
+static Naqel.Contracts.AddDeviceFilesRequest.operator !=(Naqel.Contracts.AddDeviceFilesRequest? left, Naqel.Contracts.AddDeviceFilesRequest? right) -> bool
+Naqel.Contracts.DeviceFiles.Equals(Naqel.Contracts.DeviceFiles? other) -> bool
+override Naqel.Contracts.NextDeviceRangeRequest.ToString() -> string!
+static Naqel.Contracts.AddDeviceFilesRequest.operator ==(Naqel.Contracts.AddDeviceFilesRequest? left, Naqel.Contracts.AddDeviceFilesRequest? right) -> bool
+Naqel.Contracts.DeviceFiles.<Clone>$() -> Naqel.Contracts.DeviceFiles!
+override Naqel.Contracts.AddDeviceFilesRequest.GetHashCode() -> int
+static Naqel.Contracts.NextDeviceRangeRequest.operator !=(Naqel.Contracts.NextDeviceRangeRequest? left, Naqel.Contracts.NextDeviceRangeRequest? right) -> bool
+Naqel.Contracts.DeviceFile.Path.get -> string!
+override Naqel.Contracts.AddDeviceFilesRequest.Equals(object? obj) -> bool
+Naqel.Contracts.DeviceFiles.Deconstruct(out string! Id, out string! Name, out System.Uri! Link, out System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DeviceFile!>! Files) -> void
+static Naqel.Contracts.NextDeviceRangeRequest.operator ==(Naqel.Contracts.NextDeviceRangeRequest? left, Naqel.Contracts.NextDeviceRangeRequest? right) -> bool
+Naqel.Contracts.DeviceFile.Path.init -> void
+Naqel.Contracts.AddDeviceFilesRequest.Equals(Naqel.Contracts.AddDeviceFilesRequest? other) -> bool
+Naqel.Contracts.AddDeviceFilesRequest.<Clone>$() -> Naqel.Contracts.AddDeviceFilesRequest!
+override Naqel.Contracts.NextDeviceRangeRequest.GetHashCode() -> int
+Naqel.Contracts.AddDeviceFilesRequest.Deconstruct(out System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DeviceFile!>! Files) -> void
+override Naqel.Contracts.NextDeviceRangeRequest.Equals(object? obj) -> bool
+Naqel.Contracts.DeviceFile.Size.get -> long
+Naqel.Contracts.NextDeviceRangeRequest.Equals(Naqel.Contracts.NextDeviceRangeRequest? other) -> bool
+Naqel.Contracts.DeviceFile.Size.init -> void
+Naqel.Contracts.NextDeviceRangeRequest.<Clone>$() -> Naqel.Contracts.NextDeviceRangeRequest!
+Naqel.Contracts.NextDeviceRangeRequest.Deconstruct(out System.Collections.Generic.IReadOnlyCollection<string!>! Ids) -> void
+Naqel.Contracts.NextDeviceRange.Range.get -> Naqel.Contracts.DeviceRange?
+Naqel.Contracts.NextDeviceRange.Range.init -> void
+Naqel.Contracts.NextDeviceRange.Forgotten.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Naqel.Contracts.NextDeviceRange.Forgotten.init -> void
+Naqel.Contracts.DeviceRange.Id.get -> string!
+Naqel.Contracts.DeviceRange.Id.init -> void
+Naqel.Contracts.DeviceRange.File.get -> int
+Naqel.Contracts.DeviceRange.File.init -> void
+Naqel.Contracts.DeviceRange.Offset.get -> long
+Naqel.Contracts.DeviceRange.Offset.init -> void
+Naqel.Contracts.DeviceRange.Length.get -> long
+Naqel.Contracts.DeviceRange.Length.init -> void
+Naqel.Contracts.NextDeviceRange
+override Naqel.Contracts.NextDeviceRange.ToString() -> string!
+static Naqel.Contracts.NextDeviceRange.operator !=(Naqel.Contracts.NextDeviceRange? left, Naqel.Contracts.NextDeviceRange? right) -> bool
+static Naqel.Contracts.NextDeviceRange.operator ==(Naqel.Contracts.NextDeviceRange? left, Naqel.Contracts.NextDeviceRange? right) -> bool
+override Naqel.Contracts.NextDeviceRange.GetHashCode() -> int
+override Naqel.Contracts.NextDeviceRange.Equals(object? obj) -> bool
+Naqel.Contracts.NextDeviceRange.Equals(Naqel.Contracts.NextDeviceRange? other) -> bool
+Naqel.Contracts.NextDeviceRange.<Clone>$() -> Naqel.Contracts.NextDeviceRange!
+Naqel.Contracts.NextDeviceRange.Deconstruct(out Naqel.Contracts.DeviceRange? Range, out System.Collections.Generic.IReadOnlyList<string!>! Forgotten) -> void
+Naqel.Contracts.DeviceFile
+override Naqel.Contracts.DeviceFile.ToString() -> string!
+static Naqel.Contracts.DeviceFile.operator !=(Naqel.Contracts.DeviceFile? left, Naqel.Contracts.DeviceFile? right) -> bool
+static Naqel.Contracts.DeviceFile.operator ==(Naqel.Contracts.DeviceFile? left, Naqel.Contracts.DeviceFile? right) -> bool
+override Naqel.Contracts.DeviceFile.GetHashCode() -> int
+override Naqel.Contracts.DeviceFile.Equals(object? obj) -> bool
+Naqel.Contracts.DeviceFile.Equals(Naqel.Contracts.DeviceFile? other) -> bool
+Naqel.Contracts.DeviceFile.<Clone>$() -> Naqel.Contracts.DeviceFile!
+Naqel.Contracts.DeviceFile.Deconstruct(out string! Path, out long Size) -> void
+Naqel.Contracts.DeviceRange
+override Naqel.Contracts.DeviceRange.ToString() -> string!
+static Naqel.Contracts.DeviceRange.operator !=(Naqel.Contracts.DeviceRange? left, Naqel.Contracts.DeviceRange? right) -> bool
+static Naqel.Contracts.DeviceRange.operator ==(Naqel.Contracts.DeviceRange? left, Naqel.Contracts.DeviceRange? right) -> bool
+override Naqel.Contracts.DeviceRange.GetHashCode() -> int
+override Naqel.Contracts.DeviceRange.Equals(object? obj) -> bool
+Naqel.Contracts.DeviceRange.Equals(Naqel.Contracts.DeviceRange? other) -> bool
+Naqel.Contracts.DeviceRange.<Clone>$() -> Naqel.Contracts.DeviceRange!
+Naqel.Contracts.DeviceRange.Deconstruct(out string! Id, out int File, out long Offset, out long Length) -> void
+Naqel.Contracts.IDeviceFileOperations.AddAsync(Naqel.Contracts.AddDeviceFilesRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DeviceFiles!>!>!
+Naqel.Contracts.IDeviceFileOperations.SendAsync(string! id, int file, long offset, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IDeviceFileOperations.NextAsync(Naqel.Contracts.NextDeviceRangeRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.NextDeviceRange!>!
+Naqel.Contracts.IDeviceFileOperations.RefuseAsync(string! id, int file, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Naqel.Contracts.IDeviceFileOperations.GetAsync(string! id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.DeviceFiles!>!
+Naqel.Contracts.AddDeviceFilesRequest.AddDeviceFilesRequest(System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DeviceFile!>! Files) -> void
+Naqel.Contracts.DeviceFile.DeviceFile(string! Path, long Size) -> void
+Naqel.Contracts.DeviceFile.Modified.get -> System.DateTimeOffset?
+Naqel.Contracts.DeviceFile.Modified.init -> void
+Naqel.Contracts.NextDeviceRange.NextDeviceRange(Naqel.Contracts.DeviceRange? Range, System.Collections.Generic.IReadOnlyList<string!>! Forgotten) -> void
+Naqel.Contracts.DeviceFiles.DeviceFiles(string! Id, string! Name, System.Uri! Link, System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DeviceFile!>! Files) -> void
+Naqel.Contracts.DeviceFiles.IsFolder.get -> bool
+Naqel.Contracts.DeviceFiles.IsFolder.init -> void
+Naqel.Contracts.DeviceRange.DeviceRange(string! Id, int File, long Offset, long Length) -> void
+Naqel.Contracts.NextDeviceRangeRequest.NextDeviceRangeRequest(System.Collections.Generic.IReadOnlyCollection<string!>! Ids) -> void
+Naqel.Contracts.INaqel.DeviceFiles.get -> Naqel.Contracts.IDeviceFileOperations!

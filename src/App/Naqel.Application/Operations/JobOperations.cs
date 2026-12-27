@@ -217,6 +217,11 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
 
     private JobResolver ResolverFor(Uri reference, Uri? destination, string? name)
     {
+        // What the user wants of a file of their own is that it goes to the destination, whatever else could be made of it
+        if (name == null && app.StorageLocations.TryLocate(reference, out var storage, out _) && storage is DeviceStorage)
+        {
+            name = NaqelEngine.EngineName;
+        }
         var chosen = name == null ? null : app.Manager.Resolvers.Find(name) ?? throw Errors.Invalid("jobs.noSuchResolver", ("resolver", name));
         try
         {

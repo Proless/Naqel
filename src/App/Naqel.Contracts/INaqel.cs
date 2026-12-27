@@ -35,6 +35,11 @@ public interface INaqel
     /// </summary>
     IResolverOperations Resolvers { get; }
 
+    /// <summary>
+    /// The files of the user's own device, which jobs read as whoever has them sends them.
+    /// </summary>
+    IDeviceFileOperations DeviceFiles { get; }
+
     /// <summary>Naqel's own settings.</summary>
     ISettingsOperations Settings { get; }
 

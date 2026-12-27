@@ -8,7 +8,7 @@ The core of the Naqel app, shared by the desktop app and the server, below their
 | `Naqel.Contracts` | `INaqel`: every operation and event the UIs use, with the data they carry, and `NaqelJson` |
 | `Naqel.Application` | `NaqelApp`: the contracts in-process, on the manager, the plugins and the database, in one data folder |
 | `Naqel.Data` | The database: SQLite through EF Core, its schema one migration, secrets encrypted with data protection |
-| `Naqel.Client` | `NaqelClient`: the contracts over a Naqel Server's REST API and events |
+| `Naqel.Client` | `NaqelClient`: the contracts over a Naqel Server's REST API and events; `DeviceFileSender`: this computer's files as sources of a server's transfers |
 
 ```
 Naqel.Contracts ◄── Naqel.Application ──► Naqel.Data ──► Naqel.Manager ──► Naqel.Core ──► Naqel.Abstractions

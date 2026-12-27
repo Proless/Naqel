@@ -226,3 +226,24 @@ internal sealed class SettingsOperations(ServerApi api) : ISettingsOperations
     public Task<LocationDetails> UseWorkFolderWithoutMountAsync(string path, CancellationToken cancellationToken = default) =>
         api.SendAsync<LocationDetails>(HttpMethod.Post, "settings/work-folder/use-without-mount", new WorkFolderRequest(path), cancellationToken);
 }
+
+internal sealed class DeviceFileOperations(ServerApi api) : IDeviceFileOperations
+{
+    public Task<IReadOnlyList<DeviceFiles>> AddAsync(AddDeviceFilesRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<IReadOnlyList<DeviceFiles>>(HttpMethod.Post, "device-files", request, cancellationToken);
+
+    public Task<DeviceFiles> GetAsync(string id, CancellationToken cancellationToken = default) =>
+        api.GetAsync<DeviceFiles>($"device-files/{Segment(id)}", cancellationToken);
+
+    public Task<NextDeviceRange> NextAsync(NextDeviceRangeRequest request, CancellationToken cancellationToken = default) =>
+        api.SendAsync<NextDeviceRange>(HttpMethod.Post, "device-files/next", request, cancellationToken);
+
+    public Task SendAsync(string id, int file, long offset, Stream content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return api.SendAsync(HttpMethod.Put, FormattableString.Invariant($"device-files/{Segment(id)}/{file}?offset={offset}"), cancellationToken, content);
+    }
+
+    public Task RefuseAsync(string id, int file, CancellationToken cancellationToken = default) =>
+        api.SendAsync(HttpMethod.Post, FormattableString.Invariant($"device-files/{Segment(id)}/{file}/refuse"), cancellationToken);
+}

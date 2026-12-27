@@ -183,6 +183,7 @@
       "waitsFor": "في انتظار {name}",
       "waitsForSpace": "في انتظار توفّر مساحة على القرص",
       "waitsForWorkFolder": "في انتظار مجلد العمل",
+      "waitsForDevice": "في انتظار جهازك",
       "sizeOf": "{transferred} من {total}",
       "pausedAt": "متوقف مؤقتًا عند {size}",
       "pausedAtShare": "متوقف مؤقتًا عند {share, number, ::percent}",
@@ -935,6 +936,16 @@
       "ruleType": "نوع ملف غير معروف",
       "resolverOrder": "لا يمكن أن يظهر كل مُحلِّل في الترتيب إلا مرة واحدة"
     },
+    "deviceFiles": {
+      "none": "لم يتم تحديد أي ملفات",
+      "tooMany": "الحد الأقصى {most} ملف في المرة الواحدة",
+      "path": "«{path}» ليس مسار ملف صالحًا",
+      "samePath": "{path} مضمّن أكثر من مرة",
+      "size": "حجم {path} غير صالح",
+      "notFound": "لم تعد هناك حاجة إلى الملفات {id}",
+      "notWanted": "لا حاجة إلى هذا الجزء من الملف",
+      "incomplete": "انقطع الرفع"
+    },
     "workFolder": {
       "notAPath": "«{path}» ليس مسارًا كاملًا إلى مجلد",
       "notFound": "مجلد العمل {path} غير موجود",
@@ -1023,6 +1034,10 @@
       "locations": {
         "missing": "الموقع {name} غير متاح: {backend} غير موصول",
         "silent": "الموقع {name} غير متاح: {backend} لا يستجيب"
+      },
+      "deviceFiles": {
+        "absent": "في انتظار جهازك",
+        "changed": "تم تغيير {name} أو نقله أو حذفه على جهازك"
       },
       "disk": {
         "full": "في انتظار توفّر مساحة على القرص: المطلوب {needed}، والمتاح {available}",

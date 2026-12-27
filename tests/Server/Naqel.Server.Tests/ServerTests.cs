@@ -369,7 +369,7 @@ public sealed class ServerTests : IAsyncLifetime
             "ListAccounts", "ListServices", "SignIn", "SignOut", "ListPlugins", "ListPluginSources", "SearchPlugins", "GetPluginUpdates", "InstallPlugin", "RemovePlugin", "EnablePlugin", "DisablePlugin",
             "GetPluginSettings", "SetPluginSettings", "RunPluginAction", "ShowPluginPage", "ListPluginEntries", "AddPluginEntry", "UpdatePluginEntry", "RemovePluginEntry", "GetPluginTranslations", "GetSettings", "SetSettings", "GetWorkFolder", "TestWorkFolder", "UseWorkFolderWithoutMount", "ListEngines",
             "GetAccess", "SignInToServer", "SignOutOfServer", "SetServerPassword", "ListApiKeys", "CreateApiKey", "RemoveApiKey",
-            "CreateSignInLink"
+            "CreateSignInLink", "AddDeviceFiles", "GetDeviceFiles", "GetNextDeviceRange", "SendDeviceRange", "RefuseDeviceFile"
         ];
         Assert.Equal(expected.Order(), operations.Order());
     }

@@ -1,3 +1,9 @@
 #nullable enable
 Naqel.Client.NaqelClient.Resolvers.get -> Naqel.Contracts.IResolverOperations!
 Naqel.Client.NaqelClient.Prompts.get -> Naqel.Contracts.IPromptOperations!
+Naqel.Client.DeviceFileSender
+Naqel.Client.DeviceFileSender.DeviceFileSender(Naqel.Contracts.IDeviceFileOperations! operations) -> void
+Naqel.Client.DeviceFileSender.AddAsync(System.Collections.Generic.IEnumerable<string!>! paths, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Naqel.Contracts.DeviceFiles!>!>!
+Naqel.Client.DeviceFileSender.ContinueAsync(string! id, string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Naqel.Client.DeviceFileSender.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Naqel.Client.NaqelClient.DeviceFiles.get -> Naqel.Contracts.IDeviceFileOperations!

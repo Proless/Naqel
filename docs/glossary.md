@@ -72,6 +72,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | preparing | Finding out what the link holds. | starting, resolving | `Preparing` | قيد التحضير | Wird vorbereitet | |
 | checking | Checking what's saved against what was expected. | verifying, validating | `Checking` | قيد التحقق | Wird geprüft | |
 | transferring | Moving bytes. | downloading, running | `Transferring` | قيد النقل | Wird übertragen | *Downloading* is wrong for uploads and copies. |
+| waiting for your device | In the queue until the device its files are on is there to send them; it then goes on by itself. | offline, disconnected, client | `naqel.deviceFiles.absent` | في انتظار جهازك | Warten auf Ihr Gerät | The device in the user's hands, not a disk. |
 | waiting for disk space | In the queue until a disk, or the work folder, has room for it; it then starts by itself. | out of space, disk full | `naqel.disk.full`, `naqel.workFolder.full` | في انتظار توفّر مساحة على القرص | Warten auf Speicherplatz | |
 | response required | Waiting for the user's response to a prompt. | blocked, waiting, needs attention | `AwaitingResponse` | الرد مطلوب | Antwort erforderlich | *Needs attention* is the group it's in, with the failed transfers. |
 | paused | Stopped by the user, to go on where it stopped. | stopped, suspended | `Paused` | متوقف مؤقتًا | Pausiert | |

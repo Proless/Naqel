@@ -183,6 +183,7 @@
       "waitsFor": "Wartet auf {name}",
       "waitsForSpace": "Warten auf Speicherplatz",
       "waitsForWorkFolder": "Warten auf den Arbeitsordner",
+      "waitsForDevice": "Warten auf Ihr Gerät",
       "sizeOf": "{transferred} von {total}",
       "pausedAt": "Pausiert bei {size}",
       "pausedAtShare": "Pausiert bei {share, number, ::percent}",
@@ -935,6 +936,16 @@
       "ruleType": "Unbekannter Dateityp",
       "resolverOrder": "Jeder Resolver darf in der Reihenfolge nur einmal vorkommen"
     },
+    "deviceFiles": {
+      "none": "Keine Dateien ausgewählt",
+      "tooMany": "Höchstens {most} Dateien auf einmal",
+      "path": "„{path}“ ist kein gültiger Dateipfad",
+      "samePath": "{path} ist mehrfach enthalten",
+      "size": "Ungültige Größe von {path}",
+      "notFound": "Die Dateien {id} werden nicht mehr benötigt",
+      "notWanted": "Dieser Teil der Datei wird nicht benötigt",
+      "incomplete": "Der Upload wurde unterbrochen"
+    },
     "workFolder": {
       "notAPath": "„{path}“ ist kein vollständiger Pfad zu einem Ordner",
       "notFound": "Arbeitsordner {path} ist nicht vorhanden",
@@ -1023,6 +1034,10 @@
       "locations": {
         "missing": "Speicherort {name} ist nicht verfügbar: {backend} ist nicht eingehängt",
         "silent": "Speicherort {name} ist nicht verfügbar: {backend} reagiert nicht"
+      },
+      "deviceFiles": {
+        "absent": "Warten auf Ihr Gerät",
+        "changed": "{name} wurde auf Ihrem Gerät geändert, verschoben oder gelöscht"
       },
       "disk": {
         "full": "Warten auf Speicherplatz: {needed} erforderlich, {available} verfügbar",
