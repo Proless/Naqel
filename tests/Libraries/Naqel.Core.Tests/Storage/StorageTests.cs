@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Naqel.Core.Tests.Fakes;
 using Naqel.Files;
 using Naqel.Storage;
@@ -339,7 +340,12 @@ public sealed class StorageTests
         var empty = await CopyAsync("none.bin", under.Elsewhere, "none.bin", WriteMode.Overwrite);
         var over = await KindOfAsync(() => CopyAsync("a.bin", under.Storage, "b.txt", WriteMode.Fail));
 
-        Assert.All([within, between, kept], copy => Assert.Equal((abilities.Copy, Big.Length), (copy.SingleConnectionReason == SingleConnectionReason.CopiedByTarget, copy.Transferred)));
+        Assert.All([within, between, kept], copy => Assert.Equal(Big.Length, copy.Transferred));
+        // Windows copies a file within a disk only where that saves reading and writing it, as on ReFS but not on NTFS
+        if (kind != StorageKind.Folder || !RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            Assert.All([within, between, kept], copy => Assert.Equal(abilities.Copy, copy.SingleConnectionReason == SingleConnectionReason.CopiedByTarget));
+        }
         Assert.Equal(("b (1).txt", 0L), (kept.TargetMetadata[StorageMetadata.Path], empty.Transferred));
         Assert.Equal(TransferErrorKind.AlreadyExists, over);
         Assert.Equal(new Dictionary<string, byte[]>
