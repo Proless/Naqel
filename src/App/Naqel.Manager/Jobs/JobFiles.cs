@@ -21,9 +21,6 @@ internal sealed class JobFiles : IJobFiles
     private readonly JobRequest _request;
     private readonly JobFileParts _parts;
     private readonly SavedFileList _files;
-    // What failed to make a file, by the file's path: its server may have made it all the same, which only this knows by its name
-    // and deletes as it's asked again
-    private readonly ConcurrentDictionary<string, ITransferTarget> _failedToCreate = new(StringComparer.Ordinal);
     private readonly Func<CancellationToken, Task> _checkStorage;
     private readonly IStorage? _storage;
     // Where the destination is a link that's uploaded to
@@ -253,23 +250,24 @@ internal sealed class JobFiles : IJobFiles
         ArgumentException.ThrowIfNullOrEmpty(path);
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         _ = RandomAccessOf(storage);
-        var target = _failedToCreate.TryRemove(path, out var failed) ? failed : storage.OpenWrite(RelativePath.Combine(_folder, path), _request.WriteMode, null);
-        await using var session = await CreateWithAsync(target, path, cancellationToken).ConfigureAwait(false);
+        await using var session = await CreateAsync(storage, RelativePath.Combine(_folder, path), cancellationToken).ConfigureAwait(false);
         var partial = session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) ?? throw NotAnywhere(storage);
         var file = new SavedFile(path, partial, null, null) { Tag = tag };
         await _files.AddAsync(new JobFileEntry(file, IsUnfinished: true), insteadOf: null, CancellationToken.None).ConfigureAwait(false);
         return file;
     }
 
-    private async Task<ITargetSession> CreateWithAsync(ITransferTarget target, string path, CancellationToken cancellationToken)
+    private async Task<ITargetSession> CreateAsync(IStorage storage, string within, CancellationToken cancellationToken)
     {
+        var made = (storage, within, _request.WriteMode);
+        var target = _files.FailedToCreate.TryRemove(made, out var failed) ? failed : storage.OpenWrite(within, _request.WriteMode, null);
         try
         {
             return await target.OpenAsync(new TargetOpenRequest(new SourceInfo()), cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            _failedToCreate[path] = target;
+            _files.FailedToCreate[made] = target;
             throw;
         }
     }
