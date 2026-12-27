@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using MonoTorrent;
+using MonoTorrent.Client;
 using Naqel.Files;
 using Naqel.Manager;
 using Naqel.Manager.Tests.Fakes;
@@ -429,6 +431,26 @@ public sealed class TorrentStorageTests : TorrentTests
     }
 
     [Fact]
+    public async Task One_that_fails_only_once_it_stopped_as_a_late_read_does_is_forgotten_all_the_same()
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
+        await using var manager = await StartAsync();
+        var engine = (BitTorrentEngine)manager.Engines.Single();
+        var torrent = Torrent.Load(Swarm.TorrentFile);
+        using var job = new TorrentJob(engine, new JobRequest("late", new Uri(Swarm.TorrentFile), new Uri("location://server/")), "late", magnet: null, torrent, progress: null, uploaded: 0);
+        var managed = await engine.AddAsync(job, Token);
+        await engine.StopAsync(managed);
+        Assert.True(TrySetError(managed, Reason.ReadFailure, new IOException("The server doesn't answer")));
+        Assert.Equal(TorrentState.Error, managed.State);
+
+        await engine.RemoveAsync(job, managed);
+
+        Assert.Null(job.Manager);
+        // MonoTorrent refuses one it still has
+        await engine.RemoveAsync(job, await engine.AddAsync(job, Token));
+    }
+
+    [Fact]
     public async Task Shared_from_a_server_thats_gone_it_says_so_and_shares_on_once_its_back()
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
@@ -649,6 +671,10 @@ public sealed class TorrentStorageTests : TorrentTests
         return layout.Wanted.Sum(place => layout.LengthOf(place) * layout.PiecesOf(place).Count(progress.Has) / Math.Max(torrent.Files[place].PieceCount, 1));
     }
 
+    // MonoTorrent does it as a block a peer asked for can't be read, whatever the torrent does by then
+    [UnsafeAccessor(UnsafeAccessorKind.Method)]
+    private static extern bool TrySetError(TorrentManager manager, Reason reason, Exception error);
+
     // Its page says that its storage isn't there, or doesn't
     private static async Task UntilUnavailableAsync(JobManager manager, string id, bool unavailable)
     {
@@ -656,7 +682,8 @@ public sealed class TorrentStorageTests : TorrentTests
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
         while ((await manager.GetViewAsync(id, Token))?.Blocks.OfType<NoticeBlock>().Any(notice => notice.Key == "notices.storageUnavailable") != unavailable)
         {
-            await Task.Delay(20, timeout.Token);
+            await Task.Delay(20, timeout.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            Assert.False(timeout.IsCancellationRequested, $"Timed out waiting for its page, the job is {manager.Find(id)!.State} ({manager.Find(id)!.Error?.Message})");
         }
     }
 

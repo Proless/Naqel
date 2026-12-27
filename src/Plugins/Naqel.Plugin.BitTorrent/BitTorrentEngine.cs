@@ -376,7 +376,20 @@ public sealed class BitTorrentEngine : ITransferEngine
         }
         Writer.Use(manager, content: null);
         job.Use(null);
-        await Engine.RemoveAsync(manager, RemoveMode.CacheDataOnly).ConfigureAwait(false);
+        for (var tries = 1; ; tries++)
+        {
+            try
+            {
+                await Engine.RemoveAsync(manager, RemoveMode.CacheDataOnly).ConfigureAwait(false);
+                break;
+            }
+            // What a peer asked for and couldn't be read, as the storage is gone, MonoTorrent may say only once the torrent
+            // stopped, which has failed then, and has to be stopped again
+            catch (TorrentException) when (manager.State != TorrentState.Stopped && tries < 10)
+            {
+                await StopAsync(manager).ConfigureAwait(false);
+            }
+        }
         var directory = FilesDirectoryOf(job.Id);
         try
         {

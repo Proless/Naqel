@@ -64,7 +64,7 @@ public sealed class PieceBufferTests : IDisposable
         Assert.Equal((0b11_1100_0000, 0), Missing(buffer));
         for (var piece = 2; piece < 6; piece++)
         {
-            Assert.True(await buffer.IsRightAsync(piece, Token));
+            Assert.True(await IsRightAsync(buffer, piece));
         }
         Assert.True(buffer.WentOn(1));
         Assert.False(await buffer.TryReadAsync(1, 0, new byte[10], Token));
@@ -99,7 +99,7 @@ public sealed class PieceBufferTests : IDisposable
         await buffer.FindAsync(Token);
 
         Assert.Equal((0b11_1011_0000, 0b11_0000), Missing(buffer));
-        Assert.True(await buffer.IsRightAsync(6, Token));
+        Assert.True(await IsRightAsync(buffer, 6));
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class PieceBufferTests : IDisposable
         buffer.GoBack(2);
 
         Assert.Equal((0b11_1100_1100, 0b1100), Missing(buffer));
-        Assert.True(await buffer.IsRightAsync(4, Token) && await buffer.IsRightAsync(5, Token));
+        Assert.True(await IsRightAsync(buffer, 4) && await IsRightAsync(buffer, 5));
     }
 
     [Fact]
@@ -211,10 +211,7 @@ public sealed class PieceBufferTests : IDisposable
         {
             await ComeAsync(buffer, piece);
         }
-        using (var file = File.OpenHandle(FilePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
-        {
-            RandomAccess.Write(file, [1, 2, 3], PieceLength + 100);
-        }
+        Spoil(1, 100);
         var spoiled = new BufferedFile(buffer, _layout, 0, new TorrentRunOptions());
 
         using var read = await spoiled.OpenReadAsync(new ReadRequest(ByteRange.All), Token);
@@ -224,6 +221,45 @@ public sealed class PieceBufferTests : IDisposable
         var error = await Assert.ThrowsAsync<TransferException>(async () => await read.Content.ReadExactlyAsync(content, Token));
 
         Assert.Equal((TransferErrorKind.Integrity, 1), (error.Kind, spoiled.Spoiled));
+    }
+
+    [Fact]
+    public async Task A_piece_thats_spoiled_while_it_goes_on_never_goes_on_whole()
+    {
+        using var buffer = Buffer();
+        foreach (var piece in new[] { 0, 1, 2 })
+        {
+            await ComeAsync(buffer, piece);
+        }
+        var spoiled = new BufferedFile(buffer, _layout, 0, new TorrentRunOptions());
+        using var read = await spoiled.OpenReadAsync(new ReadRequest(ByteRange.All), Token);
+        var content = new byte[PieceLength];
+        await read.Content.ReadExactlyAsync(content.AsMemory(0, 1000), Token);
+
+        // It was compared, and most of it is read later
+        Spoil(0, 20_000);
+        var error = await Assert.ThrowsAsync<TransferException>(async () => await read.Content.ReadExactlyAsync(content.AsMemory(1000), Token));
+
+        Assert.Equal((TransferErrorKind.Integrity, 0), (error.Kind, spoiled.Spoiled));
+    }
+
+    [Fact]
+    public async Task A_piece_thats_spoiled_between_two_files_that_share_it_is_noticed_as_the_second_goes_on()
+    {
+        using var buffer = Buffer();
+        foreach (var piece in new[] { 0, 1, 2, 3 })
+        {
+            await ComeAsync(buffer, piece);
+        }
+        var second = new BufferedFile(buffer, _layout, 1, new TorrentRunOptions());
+        using var read = await second.OpenReadAsync(new ReadRequest(ByteRange.All), Token);
+        Assert.Equal(_files[0].Content, await ReadAsync(new BufferedFile(buffer, _layout, 0, new TorrentRunOptions())));
+
+        // In what the second file has of the third piece
+        Spoil(2, 80_000 % PieceLength + 100);
+        var error = await Assert.ThrowsAsync<TransferException>(async () => await read.Content.ReadExactlyAsync(new byte[3 * PieceLength - 80_000], Token));
+
+        Assert.Equal((TransferErrorKind.Integrity, 2), (error.Kind, second.Spoiled));
     }
 
     [Fact]
@@ -257,6 +293,15 @@ public sealed class PieceBufferTests : IDisposable
         await buffer.WriteAsync(piece, 0, _all.AsMemory(piece * PieceLength, PieceLength));
         buffer.Add(piece);
     }
+
+    // As a disk may, without anyone writing to it
+    private void Spoil(int piece, int offset)
+    {
+        using var file = File.OpenHandle(FilePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        RandomAccess.Write(file, [1, 2, 3], piece % Slots * PieceLength + offset);
+    }
+
+    private static async Task<bool> IsRightAsync(PieceBuffer buffer, int piece) => (await buffer.CompareAsync(piece, piece < 2 ? 0 : 1, Token)).IsRight;
 
     // The pieces to come, and those there's room for, each a bit
     private static (int Missing, int Open) Missing(PieceBuffer buffer)

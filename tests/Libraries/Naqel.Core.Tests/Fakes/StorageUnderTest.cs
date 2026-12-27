@@ -106,9 +106,11 @@ public sealed class StorageUnderTest : IDisposable
 
     public IStorage Storage { get; }
 
-    /// <summary>Every file that's there with its content, also partial ones.</summary>
+    /// <summary>
+    /// Every file that's there with its content, also partial ones, but not those Apache itself has of an upload until that's whole.
+    /// </summary>
     public Dictionary<string, byte[]> Files() =>
-        _paths().Select(path => (Path: path, Content: _content(path))).Where(file => file.Content != null).ToDictionary(file => file.Path, file => file.Content!);
+        _paths().Where(path => !path[(path.LastIndexOf('/') + 1)..].StartsWith(".davfs.tmp", StringComparison.Ordinal)).Select(path => (Path: path, Content: _content(path))).Where(file => file.Content != null).ToDictionary(file => file.Path, file => file.Content!);
 
     /// <summary>Writes a file as someone else does, whatever is there, with its folders.</summary>
     public void Put(string path, byte[] content) => _put(path, content);
