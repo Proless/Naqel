@@ -2588,6 +2588,13 @@ export interface components {
             image?: components["schemas"]["ReadOnlyMemoryOfbyte"];
             /** @description The picture's media type, such as `image/jpeg`, or `null` for none. */
             imageType?: null | string;
+            /**
+             * @description What the table's buttons that copy (bool ViewAction.Copies) copy of this row, such as its link, by their
+             *     keys; a UI leaves out a button the row has no text for.
+             */
+            copyTexts?: {
+                [key: string]: string;
+            };
         };
         /** @description A location's settings to try before they're kept. */
         TestLocationRequest: {
@@ -2679,6 +2686,11 @@ export interface components {
              *     video's own: it neither asks the page again nor responds to the prompt.
              */
             url?: null | string;
+            /**
+             * @description Whether a button of a page's table's rows copies their texts for it (IReadOnlyDictionary&lt;string, string&gt; TableRow.CopyTexts) to the clipboard
+             *     instead, those of several rows a line each: a UI does so by itself, without asking the page.
+             */
+            copies?: boolean;
             /**
              * @description What to know before a page's button does it, such as what's deleted, in English, or `null`: a UI then asks first,
              *     naming the rows it's for. Worded as its title is, `pages.&lt;page&gt;.actions.&lt;key&gt;.confirm`.

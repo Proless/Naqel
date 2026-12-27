@@ -999,6 +999,7 @@
     }
   },
   "views": {
+    "copied": "تم النسخ إلى الحافظة",
     "items": {
       "chosen": "اختير {chosen, number} من {count, number}",
       "all": "الكل",

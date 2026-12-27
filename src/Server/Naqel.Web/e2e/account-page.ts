@@ -20,12 +20,16 @@ const field = (key: string, title: string, kind: string, value: string, more = {
 const cell = (value: string | number | null) => (typeof value === 'string' ? { number: null, text: value } : { number: value, text: null })
 const time = (minute: number) => Date.UTC(2026, 11, 24, 10, minute) / 1000
 
+/** What's copied of an entry: a torrent's magnet link, or where Real-Debrid has a download. */
+export const copiedOf = (entry: Entry) => (entry.id.startsWith('torrent:') ? `magnet:?xt=urn:btih:${entry.id.slice(-2)}&dn=${encodeURIComponent(entry.name)}` : `https://download.example/${entry.id.slice(-2)}`)
+
 function listOf(key: 'torrents' | 'downloads', title: string, there: readonly Entry[], matches: (entry: Entry) => boolean): object {
   const all = there.filter((entry) => entry.id.startsWith(key === 'torrents' ? 'torrent:' : 'download:'))
   const found = all.filter(matches)
   const none = all.length === 0 ? { text: `No ${key}`, key: `texts.${key}.none` } : { text: `No matching ${key}`, key: `texts.${key}.noMatch` }
   const progress = found.some((entry) => entry.progress != null)
   const columns = [['name', 'Name', 'Text'], ['size', 'Size', 'Bytes'], ['added', 'Date', 'Time'], ['state', 'Status', 'Text'], ['naqel', 'Naqel', 'Text'], ...(progress ? [['progress', 'Progress', 'Percent']] : [])]
+  const copy = key === 'torrents' ? { key: 'copyMagnetLink', title: 'Copy magnet link' } : { key: 'copyDownloadLink', title: 'Copy download link' }
   const table = {
     type: 'table',
     key,
@@ -33,9 +37,10 @@ function listOf(key: 'torrents' | 'downloads', title: string, there: readonly En
     empty: null,
     selectable: true,
     columns: columns.map(([key, title, kind]) => ({ key, title, kind })),
-    rows: found.map((entry) => ({ id: entry.id, image: '', imageType: null, cells: [entry.name, entry.size, time(entry.minute), entry.state, entry.added ? 'Added' : 'Not added', ...(progress ? [entry.progress ?? null] : [])].map(cell) })),
+    rows: found.map((entry) => ({ id: entry.id, image: '', imageType: null, copyTexts: { [copy.key]: copiedOf(entry) }, cells: [entry.name, entry.size, time(entry.minute), entry.state, entry.added ? 'Added' : 'Not added', ...(progress ? [entry.progress ?? null] : [])].map(cell) })),
     actions: [
       { key: 'add', title: 'Add to Naqel', kind: 'Secondary', url: null, confirm: null },
+      { ...copy, kind: 'Secondary', url: null, confirm: null, copies: true },
       { key: 'delete', title: 'Delete from Real-Debrid', kind: 'Danger', url: null, confirm: 'The selected items will be permanently deleted from your Real-Debrid account. Downloaded files are kept. Transfers still waiting for Real-Debrid may fail.' },
     ],
   }

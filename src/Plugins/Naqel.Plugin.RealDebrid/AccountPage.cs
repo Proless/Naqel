@@ -33,6 +33,12 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
     /// <summary>An entry's button that hands it to New transfer.</summary>
     public const string AddAction = "add";
 
+    /// <summary>A torrent's button that copies its magnet link.</summary>
+    public const string CopyMagnetAction = "copyMagnetLink";
+
+    /// <summary>A download's button that copies where Real-Debrid has it to download.</summary>
+    public const string CopyDownloadAction = "copyDownloadLink";
+
     /// <summary>An entry's button that deletes it at Real-Debrid.</summary>
     public const string DeleteAction = "delete";
 
@@ -67,6 +73,8 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         [$"pages.{Key}.fields.{FilterField}.choices.{Added}"] = "Added",
         [$"pages.{Key}.fields.{NameField}.title"] = "Filter by name",
         [$"pages.{Key}.actions.{AddAction}.title"] = "Add to Naqel",
+        [$"pages.{Key}.actions.{CopyMagnetAction}.title"] = "Copy magnet link",
+        [$"pages.{Key}.actions.{CopyDownloadAction}.title"] = "Copy download link",
         [$"pages.{Key}.actions.{DeleteAction}.title"] = "Delete from Real-Debrid",
         [$"pages.{Key}.actions.{DeleteAction}.confirm"] = "The selected items will be permanently deleted from your Real-Debrid account. Downloaded files are kept. Transfers still waiting for Real-Debrid may fail.",
         ["facts.account.title"] = "Account",
@@ -274,11 +282,17 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         {
             columns.Add((ColumnOf("account", FactKind.Text), entry => TableCell.TextOf(names[entry.Account])));
         }
-        return new TableBlock(list, Words[$"tables.{list}.title"], [.. columns.Select(column => column.Column)], [.. entries.Select(entry => new TableRow(entry.Id, [.. columns.Select(column => column.CellOf(entry))]))])
+        var copy = list == TorrentsList ? CopyMagnetAction : CopyDownloadAction;
+        TableRow RowOf(Entry entry) => new(entry.Id, [.. columns.Select(column => column.CellOf(entry))])
+        {
+            CopyTexts = entry.CopyLink is { } link ? new Dictionary<string, string> { [copy] = link } : []
+        };
+        return new TableBlock(list, Words[$"tables.{list}.title"], [.. columns.Select(column => column.Column)], [.. entries.Select(RowOf)])
         {
             Actions =
             [
                 new ViewAction(AddAction, Words[$"pages.{Key}.actions.{AddAction}.title"]),
+                new ViewAction(copy, Words[$"pages.{Key}.actions.{copy}.title"]) { Copies = true },
                 new ViewAction(DeleteAction, Words[$"pages.{Key}.actions.{DeleteAction}.title"]) { Kind = ActionKind.Danger, Confirm = Words[$"pages.{Key}.actions.{DeleteAction}.confirm"] }
             ],
             Selectable = true
@@ -292,11 +306,11 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         var there = jobs.All.Where(job => job.Resolver == RealDebridApi.Service).ToList();
         var jobIds = there.Select(job => job.Id).ToHashSet(StringComparer.Ordinal);
         var references = there.Select(job => job.Reference).ToList();
-        var links = references.Select(FileOf).ToHashSet(StringComparer.Ordinal);
+        var links = references.Select(link => link.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
         var ids = references.Select(Torrents.IdOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var hashes = references.Select(HashOf).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var files = handedOut.Files;
-        var downloads = account.Downloads.ToLookup(download => FileOf(download.Link), StringComparer.Ordinal);
+        var downloads = account.Downloads.ToLookup(download => download.Link.AbsoluteUri, StringComparer.Ordinal);
         bool IsAdded(string file) => links.Contains(file) || downloads[file].Any(download => files.Contains(download.Id));
 
         var entries = new List<Entry>();
@@ -308,7 +322,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
             {
                 continue;
             }
-            var its = torrent.Links.Select(FileOf).Distinct(StringComparer.Ordinal).ToList();
+            var its = torrent.Links.Select(link => link.AbsoluteUri).Distinct(StringComparer.Ordinal).ToList();
             ofTorrents.UnionWith(its);
             var state = StateOf(torrent.State);
             entries.Add(new Entry($"torrent:{account.Account.Id}:{torrent.Torrent.Id}", account.Account.Id, torrent.Name, torrent.Length, torrent.Added, state,
@@ -316,6 +330,7 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
                 forAJob || ids.Contains(torrent.Torrent.Id) || hashes.Contains(torrent.Hash) || its.Count > 0 && its.All(IsAdded))
             {
                 Torrent = torrent.Torrent,
+                CopyLink = torrent.Hash.Length > 0 ? $"magnet:?xt=urn:btih:{torrent.Hash}&dn={Uri.EscapeDataString(torrent.Name)}" : null,
                 Downloads = [.. its.SelectMany(file => downloads[file])]
             });
         }
@@ -324,17 +339,9 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
             // Known by the first of its entries, which stays the same as it's handed out again, and shown as in the last
             List<ListedDownload> handed = [.. file.OrderBy(download => download.Added ?? DateTimeOffset.MinValue)];
             var last = handed[^1];
-            entries.Add(new Entry($"download:{account.Account.Id}:{handed[0].Id}", account.Account.Id, last.Name, last.Length, last.Added, "Ready", null, last.Link, IsAdded(file.Key)) { Downloads = handed });
+            entries.Add(new Entry($"download:{account.Account.Id}:{handed[0].Id}", account.Account.Id, last.Name, last.Length, last.Added, "Ready", null, last.Link, IsAdded(file.Key)) { Downloads = handed, CopyLink = last.Download?.AbsoluteUri });
         }
         return entries;
-    }
-
-    // Which file a link leads to. In Real-Debrid's own the first 13 characters say so; its site adds more to those it hands out,
-    // which the links of a torrent don't have
-    private static string FileOf(Uri link)
-    {
-        const int IdLength = 13;
-        return link.Host == "real-debrid.com" && link.Segments is [_, "d/", { Length: > IdLength } id] ? $"{link.GetLeftPart(UriPartial.Authority)}/d/{id[..IdLength]}" : link.AbsoluteUri;
     }
 
     // A torrent's status there, as the page words it
@@ -415,5 +422,8 @@ internal sealed class AccountPage(RealDebridApi api, Torrents torrents, HandedOu
         public TorrentId? Torrent { get; init; }
 
         public IReadOnlyList<ListedDownload> Downloads { get; init; } = [];
+
+        // A torrent's magnet link, or where a download can be had
+        public string? CopyLink { get; init; }
     }
 }

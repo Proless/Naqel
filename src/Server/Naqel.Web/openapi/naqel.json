@@ -5156,6 +5156,13 @@
               "string"
             ],
             "description": "The picture's media type, such as `image/jpeg`, or `null` for none."
+          },
+          "copyTexts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the table's buttons that copy (bool ViewAction.Copies) copy of this row, such as its link, by their\nkeys; a UI leaves out a button the row has no text for."
           }
         },
         "description": "A row of a TableBlock."
@@ -5349,6 +5356,10 @@
             ],
             "description": "A web page (http or https) the button opens in the browser instead, such as a service's sign-in page or a found\nvideo's own: it neither asks the page again nor responds to the prompt.",
             "format": "uri"
+          },
+          "copies": {
+            "type": "boolean",
+            "description": "Whether a button of a page's table's rows copies their texts for it (IReadOnlyDictionary&lt;string, string&gt; TableRow.CopyTexts) to the clipboard\ninstead, those of several rows a line each: a UI does so by itself, without asking the page."
           },
           "confirm": {
             "type": [

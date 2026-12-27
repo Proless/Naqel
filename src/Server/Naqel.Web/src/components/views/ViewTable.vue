@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useSelection } from '../../composables/useSelection'
 import { translatePlugin } from '../../i18n/plugins'
 import { valueOf } from '../../lib/facts'
-import { actionLooks, actionTitle, isPressed, rowName, type Pressed, type TableBlock, type TableCell, type TableColumn, type TableRow, type ViewAction } from '../../lib/views'
+import { actionLooks, actionTitle, actionsFor, isPressed, rowName, type Pressed, type TableBlock, type TableCell, type TableColumn, type TableRow, type ViewAction } from '../../lib/views'
 import RowMenu from '../common/RowMenu.vue'
 
 // A plugin's table, such as a torrent's peers: a table where its sheet has room, and below that a row below another,
@@ -14,7 +14,8 @@ import RowMenu from '../common/RowMenu.vue'
 // whose title says it. A row's picture, such as a found video's, is at the start of its head; in a page's view
 // (`prefix`, the key its words are under), its buttons are at its end, the first as one and the others in a menu, each
 // named for screen readers with the row's head, as there's one on every row. Where the plugin takes several rows at once,
-// each has a box, and above them are all of them to select and, for those selected, the same buttons.
+// each has a box, and above them are all of them to select and, for those selected, the same buttons. One that copies is
+// left out where there's nothing to copy.
 const props = withDefaults(
   defineProps<{ block: TableBlock; pluginId: string | null; titled?: boolean; prefix?: string | null; pressing?: Pressed | null }>(),
   { titled: false, prefix: null, pressing: null },
@@ -35,7 +36,7 @@ const pictured = computed(() => props.block.rows.some((row) => imageOf(row) !== 
 const titleOf = (action: ViewAction) => actionTitle(props.pluginId, props.prefix!, action)
 const actionLabel = (action: ViewAction, row: TableRow) => t('views.table.rowAction', { action: titleOf(action), row: rowName(row) })
 const menuOf = (row: TableRow): DropdownMenuItem[] =>
-  actions.value.slice(1).map((action) => ({
+  actionsFor(actions.value, [row]).slice(1).map((action) => ({
     label: titleOf(action),
     color: action.kind === 'Danger' ? 'error' : undefined,
     disabled: props.pressing != null,
@@ -46,6 +47,7 @@ const selectable = computed(() => props.block.selectable && actions.value.length
 const { selected, all, toggle, selectAll, clear } = useSelection(() => (selectable.value ? props.block.rows.map((row) => row.id) : []))
 // A click on a box says only that it changed, so whether Shift was held, for all up to it, is kept from the click itself
 let range = false
+const selectedRows = computed(() => props.block.rows.filter((row) => selected.value.has(row.id)))
 const onBox = (event: MouseEvent): void => void (range = event.shiftKey)
 
 const known = (cell: TableCell | undefined) => cell != null && (cell.number != null || (cell.text != null && cell.text !== ''))
@@ -64,7 +66,7 @@ const cellText = (column: TableColumn, cell: TableCell) => valueOf(column.kind, 
       <span class="view-table__selected" aria-live="polite">{{ selected.size > 0 ? t('views.table.selected', { count: selected.size }) : '' }}</span>
       <span v-if="selected.size > 0" class="view-table__buttons">
         <AppButton
-          v-for="action in actions"
+          v-for="action in actionsFor(actions, selectedRows)"
           :key="action.key"
           type="button"
           size="sm"
@@ -72,7 +74,7 @@ const cellText = (column: TableColumn, cell: TableCell) => valueOf(column.kind, 
           :loading="isPressed(pressing, action.key, selected)"
           :disabled="pressing != null"
           :data-action="action.key"
-          @click="emit('press', action, block.rows.filter((row) => selected.has(row.id)).map((row) => row.id))"
+          @click="emit('press', action, selectedRows.map((row) => row.id))"
         >
           {{ titleOf(action) }}
         </AppButton>
@@ -116,18 +118,20 @@ const cellText = (column: TableColumn, cell: TableCell) => valueOf(column.kind, 
             <td v-if="actions.length > 0" class="view-table__actions">
               <span class="view-table__buttons">
                 <AppButton
+                  v-for="action in actionsFor(actions, [row]).slice(0, 1)"
+                  :key="action.key"
                   type="button"
                   size="sm"
-                  :kind="actionLooks[actions[0]!.kind]"
+                  :kind="actionLooks[action.kind]"
                   :loading="pressing != null && pressing.rows.length === 1 && pressing.rows[0] === row.id"
                   :disabled="pressing != null"
-                  :aria-label="actionLabel(actions[0]!, row)"
-                  :data-action="actions[0]!.key"
-                  @click="emit('press', actions[0]!, [row.id])"
+                  :aria-label="actionLabel(action, row)"
+                  :data-action="action.key"
+                  @click="emit('press', action, [row.id])"
                 >
-                  {{ titleOf(actions[0]!) }}
+                  {{ titleOf(action) }}
                 </AppButton>
-                <RowMenu v-if="actions.length > 1" size="sm" :label="t('views.table.more', { row: rowName(row) })" :items="menuOf(row)" />
+                <RowMenu v-if="actionsFor(actions, [row]).length > 1" size="sm" :label="t('views.table.more', { row: rowName(row) })" :items="menuOf(row)" />
               </span>
             </td>
           </tr>
@@ -163,6 +167,7 @@ const cellText = (column: TableColumn, cell: TableCell) => valueOf(column.kind, 
   font-size: var(--text-sm);
 }
 .view-table__selection .view-table__buttons {
+  flex-wrap: wrap;
   margin-inline-start: auto;
 }
 .view-table__title {

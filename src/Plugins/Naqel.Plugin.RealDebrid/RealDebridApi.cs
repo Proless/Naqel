@@ -58,8 +58,9 @@ internal sealed record ListedTorrent(TorrentId Torrent, string Name, string Hash
 /// <param name="Length">Its size</param>
 /// <param name="Host">Where it's from</param>
 /// <param name="Link">Its link there, or Real-Debrid's own for a torrent's</param>
+/// <param name="Download">Where to download it from, or <c>null</c> where that isn't said</param>
 /// <param name="Added">When it was handed out</param>
-internal sealed record ListedDownload(string Account, string Id, string Name, long? Length, string Host, Uri Link, DateTimeOffset? Added);
+internal sealed record ListedDownload(string Account, string Id, string Name, long? Length, string Host, Uri Link, Uri? Download, DateTimeOffset? Added);
 
 /// <summary>
 /// Something Real-Debrid refused, by its error's number, in the terms of a failed transfer.
@@ -151,7 +152,7 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
     /// <summary>Every torrent in an account.</summary>
     public async Task<IReadOnlyList<ListedTorrent>> TorrentsAsync(AccountInfo account, CancellationToken cancellationToken) =>
     [
-        .. (await ListAsync(account, "torrents", cancellationToken).ConfigureAwait(false))
+        .. (await ListAsync(account, "torrents", TorrentsAtOnce, cancellationToken).ConfigureAwait(false))
             .Where(torrent => TextOf(torrent, "id") != null)
             .Select(torrent => new ListedTorrent(new TorrentId(account.Id, TextOf(torrent, "id")!), TextOf(torrent, "filename") ?? "", TextOf(torrent, "hash") ?? "", TextOf(torrent, "status") ?? "",
                 NumberOf(torrent, "progress") ?? 0, NumberOf(torrent, "bytes") is > 0 and var length ? length : null, TimeOf(torrent, "added"), LinksOf(torrent)))
@@ -160,10 +161,10 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
     /// <summary>Every file in the list of an account's downloads.</summary>
     public async Task<IReadOnlyList<ListedDownload>> DownloadsAsync(AccountInfo account, CancellationToken cancellationToken) =>
     [
-        .. (await ListAsync(account, "downloads", cancellationToken).ConfigureAwait(false))
+        .. (await ListAsync(account, "downloads", DownloadsAtOnce, cancellationToken).ConfigureAwait(false))
             .Where(file => TextOf(file, "id") != null && Uri.TryCreate(TextOf(file, "link"), UriKind.Absolute, out _))
             .Select(file => new ListedDownload(account.Id, TextOf(file, "id")!, TextOf(file, "filename") ?? "", LengthOf(file), TextOf(file, "host") ?? "",
-                new Uri(TextOf(file, "link")!), TimeOf(file, "generated")))
+                new Uri(TextOf(file, "link")!), Uri.TryCreate(TextOf(file, "download"), UriKind.Absolute, out var download) ? download : null, TimeOf(file, "generated")))
     ];
 
     /// <summary>Takes a file out of the list of an account's downloads; one that isn't there any more is as good. Its links go on working.</summary>
@@ -179,18 +180,21 @@ internal sealed class RealDebridApi(HttpClient client, IAccounts accounts, Texts
         }
     }
 
-    // A list of everything, by as many as it answers at once; a page after the last has nothing in it. What's added between two
-    // pages moves the last of one to the next
-    private async Task<IReadOnlyList<JsonElement>> ListAsync(AccountInfo account, string path, CancellationToken cancellationToken)
+    // The most it answers at once is 5,000, but then every torrent's links are empty, which they aren't at its default of 100
+    private const int TorrentsAtOnce = 100;
+    private const int DownloadsAtOnce = 5_000;
+
+    // A list of everything, by so many at once; a page after the last has nothing in it. What's added between two pages moves
+    // the last of one to the next
+    private async Task<IReadOnlyList<JsonElement>> ListAsync(AccountInfo account, string path, int atOnce, CancellationToken cancellationToken)
     {
-        const int AtOnce = 5_000;
         var all = new List<JsonElement>();
         for (var page = 1; ; page++)
         {
-            var answer = await AskAsync(account, HttpMethod.Get, $"{path}?limit={AtOnce}&page={page}", null, Address.Host, remote: false, cancellationToken).ConfigureAwait(false);
+            var answer = await AskAsync(account, HttpMethod.Get, $"{path}?limit={atOnce}&page={page}", null, Address.Host, remote: false, cancellationToken).ConfigureAwait(false);
             JsonElement[] listed = answer.ValueKind == JsonValueKind.Array ? [.. answer.EnumerateArray()] : [];
             all.AddRange(listed);
-            if (listed.Length < AtOnce)
+            if (listed.Length < atOnce)
             {
                 return [.. all.DistinctBy(item => TextOf(item, "id"))];
             }

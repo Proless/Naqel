@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { pluginMessages } from '../i18n/plugins'
 import type { SettingDefinition } from './settings'
 import {
-  actionConfirm, actionLink, actionTitle, blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, defaultAction, fieldsOf, hasSingleContent, isPressed, itemsBlocks, itemsValue, leavesOf, rowNames, separableItems, tabsOf, viewDrafts, viewValues,
+  actionConfirm, actionLink, actionTitle, actionsFor, blocksOf, choose, chosenAgain, chosenAtFirst, chosenSize, chosenState, copiedText, defaultAction, fieldsOf, hasSingleContent, isPressed, itemsBlocks, itemsValue, leavesOf, rowNames, separableItems, tabsOf, viewDrafts, viewValues,
   type ItemsBlock, type PluginView, type ViewAction, type ViewItem,
 } from './views'
 
@@ -11,7 +11,7 @@ const item = (id: string, bytes: number, children: ViewItem[] = [], chosen = tru
 // An album: a folder of two files, one not chosen at first, and a file beside it
 const album: ItemsBlock = { type: 'items', key: 'files', title: 'Files', items: [item('disc', 96, [item('0', 64), item('1', 32, [], false)]), item('2', 16)], listSettings: [], hasMore: false }
 const view = (blocks: unknown[]): PluginView => ({ title: null, image: '', imageType: null, facts: [], blocks: blocks as PluginView['blocks'], refreshOn: [] })
-const button = (key: string, kind: ViewAction['kind'], url: string | null = null): ViewAction => ({ key, title: key, kind, url, confirm: null })
+const button = (key: string, kind: ViewAction['kind'], url: string | null = null): ViewAction => ({ key, title: key, kind, url, confirm: null, copies: false })
 const setting = (key: string, more: Partial<SettingDefinition> = {}): SettingDefinition => ({
   key, title: key, kind: 'Text', description: null, default: null, choices: [], choiceTitles: {}, choiceFacts: {}, multiple: false, visibleWhen: null, required: false, multiline: false, group: null, advanced: false, ...more,
 })
@@ -144,6 +144,18 @@ describe("a view's buttons, a page's or a prompt's", () => {
     const row = (id: string, text: string | null) => ({ id, cells: [{ number: null, text }], image: '', imageType: null })
     const table = { type: 'table', key: 'entries', title: 'Entries', columns: [], rows: [row('a', 'Album'), row('b', 'Film'), row('c', null)], empty: null, actions: [], selectable: true }
     expect(rowNames(view([{ type: 'group', key: 'all', title: 'All', blocks: [table] }]), ['c', 'a', 'gone'])).toEqual(['Album', 'c'])
+  })
+
+  it('copy the texts of their rows, a line each, and are left out where there are none', () => {
+    const row = (id: string, copyTexts: Record<string, string>) => ({ id, cells: [], image: '', imageType: null, copyTexts })
+    const rows = [row('a', { copy: 'https://a.example/' }), row('b', {}), row('c', { copy: 'https://c.example/' })]
+    const copy = { ...button('copy', 'Secondary'), copies: true }
+    const add = button('add', 'Secondary')
+    const table = { type: 'table', key: 'entries', title: 'Entries', columns: [], rows, empty: null, actions: [add, copy], selectable: true }
+    expect(actionsFor([add, copy], [rows[0]!])).toEqual([add, copy])
+    expect(actionsFor([add, copy], [rows[1]!])).toEqual([add])
+    expect(actionsFor([add, copy], rows)).toEqual([add, copy])
+    expect(copiedText(view([{ type: 'group', key: 'all', title: 'All', blocks: [table] }]), copy, ['c', 'b', 'a'])).toBe('https://a.example/\nhttps://c.example/')
   })
 
   it('press the first primary one for Enter, in a group too, but one that opens a page', () => {

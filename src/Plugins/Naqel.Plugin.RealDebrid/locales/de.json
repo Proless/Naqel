@@ -44,6 +44,8 @@
       },
       "actions": {
         "add": { "title": "Zu Naqel hinzufügen" },
+        "copyMagnetLink": { "title": "Magnet-Link kopieren" },
+        "copyDownloadLink": { "title": "Download-Link kopieren" },
         "delete": {
           "title": "Aus Real-Debrid löschen",
           "confirm": "Die ausgewählten Elemente werden endgültig aus Ihrem Real-Debrid-Konto gelöscht. Heruntergeladene Dateien bleiben erhalten. Übertragungen, die noch auf Real-Debrid warten, können fehlschlagen."

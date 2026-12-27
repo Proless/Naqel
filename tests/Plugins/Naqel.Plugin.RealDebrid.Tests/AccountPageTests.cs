@@ -143,6 +143,21 @@ public sealed class AccountPageTests
     }
 
     [Fact]
+    public async Task A_torrents_magnet_link_and_where_a_download_can_be_had_are_there_to_copy()
+    {
+        await using var run = await StartAsync("alice");
+        run.Service.Files[Link] = ("film.mkv", Content(4_000));
+        run.Service.HandOut("alice", Link);
+        run.Service.AddOnSite("alice", Album() with { Name = "Album & more" }, 1);
+
+        var tables = TablesOf(await run.ShowPageAsync()).ToList();
+        Assert.Equal([["add", "copyMagnetLink", "delete"], ["add", "copyDownloadLink", "delete"]], tables.Select(table => table.Actions.Select(action => action.Key)));
+        Assert.All(tables, table => Assert.Equal([false, true, false], table.Actions.Select(action => action.Copies)));
+        Assert.Equal([$"magnet:?xt=urn:btih:{Album().Hash}&dn=Album%20%26%20more", $"https://s0.download.test/d?of={Uri.EscapeDataString(Link)}"],
+            tables.Select(table => Assert.Single(Assert.Single(table.Rows).CopyTexts).Value));
+    }
+
+    [Fact]
     public async Task What_another_resolver_transfers_isnt_added()
     {
         await using var run = await StartAsync("alice");
@@ -324,17 +339,18 @@ public sealed class AccountPageTests
         await using var run = await StartAsync("alice");
         for (var i = 0; i < 201; i++)
         {
-            run.Service.Files[$"{Link}/{i}"] = ($"Episode {i}.mkv", Content(10));
-            run.Service.HandOut("alice", $"{Link}/{i}");
+            run.Service.AddOnSite("alice", new FakeTorrent($"Episode {i}.mkv", ($"/Episode {i}.mkv", Content(10))) { Cached = true }, 1);
         }
+        // What was handed out of the first is its own, on whichever page of the service's list it is
+        run.Service.HandOutOnSite("alice", run.Service.Torrents["T1"].Links[0]);
 
         var page = await run.ShowPageAsync();
         Assert.Equal((200, "Episode 200.mkv"), (RowsOf(page).Count, RowsOf(page)[0]["name"]));
-        Assert.Equal(["No torrents", "Showing the newest 200 of 201. Filter by name to find older items."], TextsOf(page));
+        Assert.Equal(["Showing the newest 200 of 201. Filter by name to find older items.", "No downloads"], TextsOf(page));
 
         Assert.Equal(["Episode 0.mkv"], RowsOf(await run.ShowPageAsync(name: " episode 0.")).Select(row => row["name"]));
         page = await run.ShowPageAsync(name: "season");
-        Assert.Equal(["No torrents", "No matching downloads"], TextsOf(page));
+        Assert.Equal(["No matching torrents", "No downloads"], TextsOf(page));
         Assert.Equal(["all", "season"], Assert.Single(page.View!.Blocks.OfType<FieldsBlock>()).Fields.Select(field => field.Default));
     }
 

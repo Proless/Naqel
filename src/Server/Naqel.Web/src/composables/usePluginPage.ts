@@ -2,11 +2,13 @@ import { useToast } from '@nuxt/ui/composables'
 import { useDocumentVisibility } from '@vueuse/core'
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { api, dataOf } from '../api/client'
+import { t } from '../i18n'
 import { pluginMessages } from '../i18n/plugins'
+import { copyText } from '../lib/clipboard'
 import { itemsChoices } from '../lib/inspections'
 import { pagePrefix, type PageResponse } from '../lib/pages'
 import type { SettingDraft } from '../lib/settings'
-import { actionTitle, fieldsOf, viewDrafts, viewValues, type PluginView, type Pressed, type ViewAction } from '../lib/views'
+import { actionTitle, copiedText, fieldsOf, viewDrafts, viewValues, type PluginView, type Pressed, type ViewAction } from '../lib/views'
 import { messageOf } from '../lib/errors'
 
 /** How often a live page is asked for again while it's shown. */
@@ -15,7 +17,8 @@ export const PAGE_VIEW_MS = 2000
 /**
  * A plugin's page: its view, asked for as it opens with nothing typed, what's typed in its fields and chosen of its
  * items, and its buttons, each pressed with them, one at a time; the plugin answers the view as it is then, or keeps
- * what's shown, and may hand links over (`handed`, for New) and say what happened (a toast). A live page is asked for
+ * what's shown, and may hand links over (`handed`, for New) and say what happened (a toast); one that copies is done here,
+ * without asking. A live page is asked for
  * again every {@link PAGE_VIEW_MS} while it's in sight and nothing's pressed, keeping what's shown when that fails;
  * why the first look failed is `failed`, and a button's failure a toast under its title.
  */
@@ -94,8 +97,28 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
     }
   }
 
+  function sayFailed(action: ViewAction, failure: unknown): void {
+    toast.add({
+      color: 'error',
+      icon: 'i-lucide-circle-x',
+      title: actionTitle(pluginId.value, pagePrefix(page.value), action),
+      description: messageOf(failure),
+    })
+  }
+
+  // At once, as a browser only lets a page copy right after a click
+  async function copy(action: ViewAction, rows: string[]): Promise<void> {
+    try {
+      await copyText(copiedText(view.value, action, rows))
+      toast.add({ color: 'success', icon: 'i-lucide-copy', title: t('views.copied') })
+    } catch (failure) {
+      sayFailed(action, failure)
+    }
+  }
+
   /** Presses a button, of the view or for a table's rows, with what's typed and chosen. */
   async function press(action: ViewAction, rows: string[] = []): Promise<void> {
+    if (action.copies) return copy(action, rows)
     if (pressing.value) return
     halt()
     pressing.value = { action: action.key, rows }
@@ -104,13 +127,7 @@ export function usePluginPage(pluginId: Ref<string>, page: Ref<string>, live: Re
       const response = await send(action.key, rows)
       if (on === opened) take(response)
     } catch (failure) {
-      if (on !== opened) return
-      toast.add({
-        color: 'error',
-        icon: 'i-lucide-circle-x',
-        title: actionTitle(pluginId.value, pagePrefix(page.value), action),
-        description: messageOf(failure),
-      })
+      if (on === opened) sayFailed(action, failure)
     } finally {
       if (on === opened) {
         pressing.value = null

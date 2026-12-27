@@ -999,6 +999,7 @@
     }
   },
   "views": {
+    "copied": "Copied to clipboard",
     "items": {
       "chosen": "{chosen, number} of {count, number} selected",
       "all": "All",

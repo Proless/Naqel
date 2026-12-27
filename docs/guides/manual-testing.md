@@ -138,6 +138,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Open a link to a file on Real-Debrid's site, and look at the page again | It's listed under *Downloads* |
 | Select several of a list, and press *Delete from Real-Debrid* | It asks, naming them, and they're gone from the page and from real-debrid.com, a torrent with its files from *Downloads* too. A transfer of one that was ready goes on |
 | Remove the transfer of something in the account | It's *Not added* again |
+| Copy a download's link and a torrent's magnet link from their rows' menus | The browser downloads the file from the first; the second is the torrent's, by its hash |
 | Open a file of a listed torrent on Real-Debrid's site, twice | It isn't under *Downloads*, as it's the torrent's; once the torrent is deleted there, it is, once |
 | Add a torrent that's in the account by its magnet link, and choose *BitTorrent* for it | It stays *Not added*, as that transfer doesn't go through Real-Debrid |
 | Add the host's domain to *Excluded domains* | Its links go through Real-Debrid only where it's chosen |
