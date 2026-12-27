@@ -792,6 +792,13 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var job = await manager.AddAsync(Clip, new Uri("location://cloud/"), limits: new JobLimits { MaxBytesPerSecond = 200_000 }, cancellationToken: Token);
         await UntilAsync(manager, job.Id, JobState.Completed);
 
+        // Observers hear of a state only after the job has it
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        patience.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!states.Seen.Contains(JobState.Completed))
+        {
+            await Task.Delay(10, patience.Token);
+        }
         Assert.Equal([JobState.Transferring, JobState.Saving, JobState.Checking, JobState.Finishing, JobState.Completed], states.Seen);
     }
 
