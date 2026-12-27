@@ -468,8 +468,11 @@ public sealed class TorrentStorageTests : TorrentTests
         }
         var saved = (await Store.LoadAsync(Token)).Single().Job.Progress.Files.First(file => file is { Done: true, Length: > 100_000 });
         var path = Path.Combine(FolderOf(location), "album", saved.Path);
+        // In a piece that has nothing of another file, which may not be whole
+        var layout = new TorrentLayout(Torrent.Load(Swarm.TorrentFile), chosen: null, fileName: null);
+        var own = layout.PiecesOf(layout.Paths.ToList().IndexOf($"album/{saved.Path}")).Select(piece => layout.SegmentsOf(piece).ToList()).First(segments => segments.Count == 1)[0];
         var content = File.ReadAllBytes(path);
-        content[100_000] ^= 1;
+        content[own.Start] ^= 1;
         File.WriteAllBytes(path, content);
         // As if Naqel had crashed before it kept which pieces it has
         await Store.SetEngineStateAsync(id, TorrentProgress.Key, null, Token);
@@ -521,6 +524,20 @@ public sealed class TorrentStorageTests : TorrentTests
             await fetching;
             await UntilAsync(manager, id, JobState.Completed);
         }
+    }
+
+    [Fact]
+    public async Task One_that_has_shared_enough_goes_only_once_its_last_peer_has_all_of_it()
+    {
+        Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed.Append(("large.bin", 3_000_000)).ToArray());
+        // It looks at once whether that's enough, when the last of it is still on its way
+        await using var manager = await StartAsync(Quick with { Interval = TimeSpan.FromMilliseconds(1), LastWait = TimeSpan.FromMinutes(10) }, ratio: 1);
+        var id = await AddAsync(manager, "folder");
+        await UntilAsync(manager, id, JobState.Seeding);
+        await Swarm.StopSeedAsync();
+
+        await AssertSharedAsync();
+        await UntilAsync(manager, id, JobState.Completed);
     }
 
     [Fact]
