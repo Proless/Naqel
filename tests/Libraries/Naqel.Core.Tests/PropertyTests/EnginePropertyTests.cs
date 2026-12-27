@@ -172,13 +172,15 @@ public sealed class EnginePropertyTests
     }
 
     /// <summary>
-    /// A checkpoint only counts bytes the target has, and continuing it without faults gives exactly the content.
+    /// A checkpoint only counts bytes the target has, and continuing it without faults gives exactly the content, or, where
+    /// some of it was spoiled before and the target takes nothing twice, nothing.
     /// </summary>
     private static async Task CheckCheckpointAsync(TransferCheckpoint checkpoint, byte[] content, MemoryTarget target, Scenario scenario)
     {
         var kept = target.Sessions.Single(session => session.ResumeToken == checkpoint.ResumeToken).Data;
         // What was spoiled is only found once it's read back
-        foreach (var part in scenario.Faults.Any(fault => fault.Kind == FaultKind.TargetSpoils) ? [] : checkpoint.Parts)
+        var spoiled = scenario.Faults.Any(fault => fault.Kind == FaultKind.TargetSpoils);
+        foreach (var part in spoiled ? [] : checkpoint.Parts)
         {
             for (var i = part.Range.Start; i < part.Range.Start + part.Completed; i++)
             {
@@ -187,8 +189,18 @@ public sealed class EnginePropertyTests
         }
 
         var calm = scenario with { Faults = [] };
-        var result = await new TransferClient(Options(calm, content)).From(Source(content, calm)).To(target)
-            .ResumeFrom(checkpoint).RunAsync(cancellationToken: Token);
+        TransferResult result;
+        try
+        {
+            result = await new TransferClient(Options(calm, content)).From(Source(content, calm)).To(target)
+                .ResumeFrom(checkpoint).RunAsync(cancellationToken: Token);
+        }
+        catch (TransferFailedException ex) when (spoiled && !scenario.RepeatableWrites)
+        {
+            Assert.StartsWith(Spoiled, ex.Error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(target.Sessions, session => session.Completed);
+            return;
+        }
 
         Assert.Equal(content.Length, result.Transferred);
         Assert.Equal(scenario.ReadBack, result.ReadBack);

@@ -126,7 +126,8 @@ test('New starts from a preset, and sends it with what was changed after', async
   await card.getByLabel('Extra options').blur()
   await expect(card.locator('[data-notice="notices.leftOut"]')).toContainText('--exec: can run other programs.')
   await settled(page)
-  await page.screenshot({ path: `${screenshots}/new-more-options.png`, fullPage: true })
+  // Not of the full page: the browser resizes the page for that, which can put New elsewhere on it, with the options closed
+  await page.screenshot({ path: `${screenshots}/new-more-options.png` })
   await card.getByRole('button', { name: 'Fewer options' }).click()
   await newOf(page).getByRole('button', { name: 'Add transfer' }).click()
 
