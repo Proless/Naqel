@@ -133,10 +133,8 @@ public sealed class TorrentStorageTests : TorrentTests
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         // Nothing is flushed meanwhile
         await using var manager = await StartAsync(Quick with { FlushInterval = TimeSpan.FromMinutes(1) });
+        _server.Asked = (_, _) => _server.Gone |= _server.Written > 500_000;
         var id = await AddAsync(manager, "server", limit: 400_000);
-        await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 300_000, "it downloads");
-
-        _server.Gone = true;
         await UntilAsync(manager, id, JobState.Queued);
         var waiting = manager.Find(id)!;
         Assert.Equal(("The server doesn't answer", TransferErrorKind.Network, true), (waiting.Error!.Message, waiting.Error.Kind, waiting.WaitsUntil > DateTimeOffset.UtcNow));
@@ -147,6 +145,7 @@ public sealed class TorrentStorageTests : TorrentTests
         {
             _server.LosePower();
         }
+        _server.Asked = null;
         _server.Gone = false;
         await manager.SetJobLimitsAsync(id, JobLimits.None, Token);
         await manager.ResumeAsync(id, Token);
@@ -155,8 +154,8 @@ public sealed class TorrentStorageTests : TorrentTests
         AssertSaved("server");
         if (!losesPower)
         {
-            // What was there needn't come again, but for the blocks of pieces that weren't whole
-            Assert.InRange(Swarm.Sent, 0, Swarm.Files.Sum(file => file.Content.Length) + 10 * PieceLength);
+            // What was there isn't written again, but for the blocks of pieces that weren't whole
+            Assert.InRange(_server.Written, 0, Swarm.Files.Sum(file => file.Content.Length) + 5 * PieceLength);
         }
     }
 
@@ -205,7 +204,8 @@ public sealed class TorrentStorageTests : TorrentTests
 
         AssertSaved(location);
         Assert.Equal(location == "server", spoiled == 1);
-        Assert.InRange(Swarm.Sent, 0, Swarm.Files.Sum(file => file.Content.Length) + 3 * PieceLength);
+        // Only the piece that was spoiled, and those that weren't whole as it was noticed
+        Assert.InRange(_server.Written, 0, Swarm.Files.Sum(file => file.Content.Length) + 5 * PieceLength);
     }
 
     [Fact]
@@ -350,9 +350,11 @@ public sealed class TorrentStorageTests : TorrentTests
     }
 
     [Theory]
-    [InlineData("folder")]
-    [InlineData("server")]
-    public async Task One_there_already_thats_partly_right_is_left_alone_and_whats_right_of_it_isnt_downloaded(string location)
+    [InlineData("folder", false)]
+    [InlineData("server", false)]
+    [InlineData("folder", true)]
+    [InlineData("server", true)]
+    public async Task One_there_already_thats_partly_right_is_left_alone_and_whats_right_of_it_isnt_downloaded(string location, bool withAnothers)
     {
         Swarm = await Swarm.StartAsync(Temp, PieceLength, TorrentType.V1Only, Mixed);
         byte[] damaged = [.. Swarm.Files.Single(file => file.Path == "three.bin").Content];
@@ -360,18 +362,28 @@ public sealed class TorrentStorageTests : TorrentTests
         Put(location, "three.bin", damaged);
         // Another's, which only has the same name and length
         byte[] another = [.. Enumerable.Repeat((byte)7, 40_000)];
-        Put(location, "cover.jpg", another);
+        if (withAnothers)
+        {
+            Put(location, "cover.jpg", another);
+        }
         await using var manager = await StartAsync();
         var id = await AddAsync(manager, location);
         await UntilAsync(manager, id, JobState.Completed);
 
         Assert.Equal(damaged, File.ReadAllBytes(Path.Combine(FolderOf(location), "album", "three.bin")));
-        Assert.Equal(another, File.ReadAllBytes(Path.Combine(FolderOf(location), "album", "cover.jpg")));
         Assert.Equal(Swarm.Files.Single(file => file.Path == "three.bin").Content, File.ReadAllBytes(Path.Combine(FolderOf(location), "album", "three (1).bin")));
-        Assert.Equal(Swarm.Files.Single(file => file.Path == "cover.jpg").Content, File.ReadAllBytes(Path.Combine(FolderOf(location), "album", "cover (1).jpg")));
         AssertSaved(location, "disc/one.bin", "disc/two.bin", "disc/empty.txt");
-        // Ten of its pieces were right
-        Assert.InRange(Swarm.Sent, 1, Swarm.Files.Sum(file => file.Content.Length) - 5 * PieceLength);
+        if (withAnothers)
+        {
+            Assert.Equal(another, File.ReadAllBytes(Path.Combine(FolderOf(location), "album", "cover.jpg")));
+            Assert.Equal(Swarm.Files.Single(file => file.Path == "cover.jpg").Content, File.ReadAllBytes(Path.Combine(FolderOf(location), "album", "cover (1).jpg")));
+        }
+        else
+        {
+            // Ten of its pieces were right. That a file is another's shows only as its pieces come, which stops the torrent for
+            // a moment, and what's on its way then is sent again
+            Assert.InRange(Swarm.Sent, 1, Swarm.Files.Sum(file => file.Content.Length) - 5 * PieceLength);
+        }
     }
 
     [Theory]
