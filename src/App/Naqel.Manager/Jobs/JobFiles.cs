@@ -101,7 +101,7 @@ internal sealed class JobFiles : IJobFiles
         ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrEmpty(path);
         var (target, within) = await TargetOfAsync(path, await content.GetInfoAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-        var result = await Transfer.From(content).To(Noted(target, path, goesOn: false)).WithReadBack(ReadsBack).RunAsync(progress, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = await Transfer.From(content).To(Noted(target, path)).WithReadBack(ReadsBack).RunAsync(progress, cancellationToken: cancellationToken).ConfigureAwait(false);
         var saved = SavedAs(result, path, within, tag);
         await KeepAsync(saved, PartialOf(result), cancellationToken).ConfigureAwait(false);
         return saved;
@@ -122,7 +122,7 @@ internal sealed class JobFiles : IJobFiles
     // Moves a file as Naqel's own engine does, within the job's limits, and goes on where it stopped before
     private async Task<TransferResult> DeliverAsync(ITransferSource source, ITransferTarget target, string path, IProgress<TransferProgress>? progress, CancellationToken cancellationToken)
     {
-        var operation = (_parts.Routes.Engine?.Client.From(source) ?? Transfer.From(source)).To(Noted(target, path, goesOn: false))
+        var operation = (_parts.Routes.Engine?.Client.From(source) ?? Transfer.From(source)).To(Noted(target, path))
             .WithCheckpointStore(new EngineStateCheckpointStore(_parts.State, _request.JobId, DeliveryKey + path))
             .WithReadBack(_parts.Routes.Engine?.ReadBack ?? _parts.CheckSaved())
             .Build();
@@ -138,8 +138,7 @@ internal sealed class JobFiles : IJobFiles
     /// </summary>
     /// <param name="target">What writes the file into the job's storage</param>
     /// <param name="path">The file's path in the job</param>
-    /// <param name="goesOn">Whether the transfer keeps what it needs to go on with a partial file, which then isn't noted</param>
-    public ITransferTarget Noted(ITransferTarget target, string path, bool goesOn) => _storage == null ? target : new NotedTarget(this, target, path, goesOn);
+    public ITransferTarget Noted(ITransferTarget target, string path) => _storage == null ? target : new NotedTarget(this, target, path);
 
     /// <summary>Keeps a file as saved, and deletes what earlier transfers of it left.</summary>
     /// <param name="file">The file</param>
@@ -428,7 +427,7 @@ internal sealed class JobFiles : IJobFiles
         new($"Files can't be deleted from a {storage.GetType().Name}", TransferErrorKind.Unsupported, side: TransferSide.Target);
 
     // Writes as another target does, and notes the partial file of each session before anything is written into it
-    private sealed class NotedTarget(JobFiles files, ITransferTarget target, string path, bool goesOn) : ICopyingTarget
+    private sealed class NotedTarget(JobFiles files, ITransferTarget target, string path) : ICopyingTarget
     {
         public bool CanCopy(ITransferSource source) => target is ICopyingTarget copying && copying.CanCopy(source);
 
@@ -441,7 +440,7 @@ internal sealed class JobFiles : IJobFiles
                 await files.DeleteLeftoversAsync(path, isSaved: false, cancellationToken).ConfigureAwait(false);
             }
             var session = await target.OpenAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!(goesOn && session.ResumeToken != null) && session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) is { } partial)
+            if (session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) is { } partial)
             {
                 var file = new SavedFile(path, partial, null, null);
                 await files._files.AddAsync(new JobFileEntry(file, IsUnfinished: true, IsPartial: true), insteadOf: partial, CancellationToken.None).ConfigureAwait(false);

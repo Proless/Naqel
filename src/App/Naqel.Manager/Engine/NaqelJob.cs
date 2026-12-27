@@ -444,9 +444,9 @@ internal sealed class NaqelJob : IEngineJob
                 }
                 (target, var claim) = await _engine.Files.ClaimAsync(Id, _request.Destination, target, about, token).ConfigureAwait(false);
                 using var claimed = claim;
-                // Where the upload can't go on after it broke off, what's left of it is found all the same
+                // What's left of it is found, also where Naqel was stopped before the first checkpoint
                 var ownFiles = jobFiles as JobFiles;
-                var operation = _engine.Client.From(item.Source).To(ownFiles?.Noted(target, item.Path, goesOn: true) ?? target)
+                var operation = _engine.Client.From(item.Source).To(ownFiles?.Noted(target, item.Path) ?? target)
                     .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
                     .WithReadBack(moving != null || _engine.ReadBack)
                     .Build();

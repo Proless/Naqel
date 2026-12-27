@@ -80,7 +80,9 @@ public sealed class JobMoveTests : IAsyncDisposable
             Assert.True(done.State == JobState.Completed, $"After stopping at step {step}: {done.Error?.Message}");
             Assert.False(Directory.Exists(Path.Combine(From, "trip")), $"The folder is left after stopping at step {step}");
             Assert.True(Directory.Exists(Path.Combine(To, "trip", "empty")));
-            var moved = Files(To).Where(file => file.Value != "another").Select(file => file.Value).Order().ToList();
+            // Of what was being written nothing is left, but for a partial file that was only just made, and couldn't be noted
+            Assert.All(Files(To).Where(file => StorageFileNames.IsPartial(file.Key)), file => Assert.Empty(file.Value.Trim('\0')));
+            var moved = Files(To).Where(file => file.Value != "another" && !StorageFileNames.IsPartial(file.Key)).Select(file => file.Value).Order().ToList();
             Assert.Equal(Trip.Values.Order(), moved.Distinct());
             // What was renamed is there once; a copy that got its name right before it could be noted is made again beside it
             Assert.True(moved.Count == Trip.Count || !renames && moved.Count == Trip.Count + 1);
@@ -348,6 +350,45 @@ public sealed class JobMoveTests : IAsyncDisposable
         }
     }
 
+    // Whose partial file stays where it was when the computer went off
+    private sealed class CrashingTarget(ITransferTarget target, Crash crash) : ITransferTarget
+    {
+        public TargetCapabilities Capabilities => target.Capabilities;
+
+        public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
+        {
+            crash.Step();
+            return new Session(await target.OpenAsync(request, cancellationToken), crash);
+        }
+
+        private sealed class Session(ITargetSession session, Crash crash) : ITargetSession, IVerifiableSession
+        {
+            public string? ResumeToken => session.ResumeToken;
+
+            public string? Location => session.Location;
+
+            public IReadOnlyDictionary<string, string> Metadata => session.Metadata;
+
+            public Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken)
+            {
+                crash.Step();
+                return session.WritePartAsync(range, content, cancellationToken);
+            }
+
+            public Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken) => ((IVerifiableSession)session).OpenReadAsync(range, cancellationToken);
+
+            public Task CompleteAsync(CancellationToken cancellationToken)
+            {
+                crash.Step();
+                return session.CompleteAsync(cancellationToken);
+            }
+
+            public Task AbortAsync(CancellationToken cancellationToken) => crash.IsOver ? Task.CompletedTask : session.AbortAsync(cancellationToken);
+
+            public ValueTask DisposeAsync() => session.DisposeAsync();
+        }
+    }
+
     // A folder as a storage on a server, which renames from another there where it's to
     private sealed class StepStorage(string root, Crash? crash, bool renames) : IStorage, IStorageDelete, IStorageMove, IStorageFolders
     {
@@ -375,7 +416,8 @@ public sealed class JobMoveTests : IAsyncDisposable
         public ITransferTarget OpenWrite(string path, WriteMode mode, SourceInfo? info)
         {
             crash?.Step();
-            return _files.OpenWrite(path, mode, info);
+            var target = _files.OpenWrite(path, mode, info);
+            return crash == null ? target : new CrashingTarget(target, crash);
         }
 
         public Task DeleteAsync(StorageItem item, CancellationToken cancellationToken)
