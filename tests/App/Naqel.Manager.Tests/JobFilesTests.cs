@@ -520,6 +520,28 @@ public sealed class JobFilesTests : IAsyncDisposable
         Assert.Empty(await files.GetUnfinishedAsync(Token));
     }
 
+    [Fact]
+    public async Task One_the_server_made_as_the_connection_broke_off_doesnt_stay_beside_the_one_made_after()
+    {
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine), "location://server/"));
+        var breaks = 2;
+        _server.Asked = (what, _) =>
+        {
+            if (what == "created" && breaks-- > 0)
+            {
+                throw new TransferException("The connection broke off", TransferErrorKind.Network, isTransient: true);
+            }
+        };
+        await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("a", null, Token));
+        await Assert.ThrowsAnyAsync<TransferException>(() => files.CreateAsync("a", null, Token));
+
+        var made = await files.CreateAsync("a", null, Token);
+
+        Assert.Equal([made.StoragePath], In("server"));
+        await files.CompleteAsync(made, 0, Token);
+        Assert.Equal(["a"], In("server"));
+    }
+
     [Theory]
     [InlineData("folder")]
     [InlineData("server")]
