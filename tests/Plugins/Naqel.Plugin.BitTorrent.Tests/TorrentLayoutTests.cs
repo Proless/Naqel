@@ -154,6 +154,6 @@ public sealed class TorrentLayoutTests : IDisposable
     {
         public string TorrentName => Path.GetFileName(folder);
 
-        public IEnumerable<FileMapping> Files => files.Select(file => new FileMapping(Path.Combine(folder, file.Path), file.Path, file.Length));
+        public IEnumerable<FileMapping> Files => files.Select(file => new FileMapping(Path.Combine(folder, file.Path), file.Path.Replace('/', Path.DirectorySeparatorChar), file.Length));
     }
 }

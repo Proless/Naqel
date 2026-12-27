@@ -33,9 +33,9 @@ public sealed class TorrentServerTests : TorrentTests
         {
             await manager.StartAsync(Token);
             id = (await manager.AddAsync(new Uri(Swarm.TorrentFile), new Uri("location://nas/"), limits: new JobLimits { MaxBytesPerSecond = Scale * 1_500_000 }, cancellationToken: Token)).Id;
-            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 4, "it downloads");
+            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 4, () => $"it downloads {Now(manager, id)}");
             storage.BreakConnections();
-            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 2, "it goes on");
+            await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > total / 2, () => $"it goes on {Now(manager, id)}");
         }
 
         var unfinished = storage.Files();
@@ -57,6 +57,9 @@ public sealed class TorrentServerTests : TorrentTests
         }
         AssertSaved(storage);
     }
+
+    // What to know of one that doesn't go on
+    private static string Now(JobManager manager, string id) => $"({manager.Find(id)!.State} with {manager.Find(id)!.Progress.Transferred} bytes, {manager.Find(id)!.Error?.Message})";
 
     private byte[] ContentOf(string path) => Swarm.Files.Single(file => path == $"{Swarm.FolderName}/{file.Path}").Content;
 
