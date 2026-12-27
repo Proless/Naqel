@@ -627,6 +627,21 @@ public sealed class TransferEngineTests
     }
 
     [Fact]
+    public async Task Waiting_for_content_that_is_still_being_made_is_not_idle_but_a_stalled_target_is()
+    {
+        var content = Content(3_000);
+        var options = Options with { IdleTimeout = TimeSpan.FromMilliseconds(100), Retry = RetryPolicy.None };
+        MemorySource Source() => new(content) { MayPause = true, WrapContent = (_, _, stream) => new SlowStream(stream, TimeSpan.FromMilliseconds(300)) };
+        var target = new MemoryTarget();
+
+        await RunAsync(Source(), target, options);
+
+        Assert.Equal(content, target.Session.Data);
+        var ex = await Assert.ThrowsAsync<TransferFailedException>(() => RunAsync(Source(), new MemoryTarget { OnWrite = (_, _, ct) => Task.Delay(Timeout.Infinite, ct) }, options));
+        Assert.Equal((TransferErrorKind.Timeout, TransferSide.Target), (ex.Kind, ex.Side));
+    }
+
+    [Fact]
     public async Task Waiting_for_the_speed_limit_is_not_idle()
     {
         var content = Content(20_000);

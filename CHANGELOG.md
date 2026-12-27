@@ -35,6 +35,7 @@ All notable changes to the Naqel packages. `Naqel.Core`, `Naqel.Http`, `Naqel.We
 - `TransferCheckpoint.Hashes`, the `CheckpointHash`es of what was transferred, for a transfer that goes on to compare what it wrote before too. Checkpoints saved by earlier versions start over.
 - `JobSnapshot.Checked`: how much an engine has checked while a job is *Checking*, which its progress then shows.
 - `IDurableSession`: a target's session that says how much of what it wrote is on the disk for good (`DurableFrom`), so checkpoints and retries count nothing a power cut would take.
+- `SourceInfo.MayPause`: a source whose content is still being made while it's read, such as by a download it's passed on from, so waiting for more of it doesn't count as the source having stalled (`TransferOptions.IdleTimeout`).
 - `StorageMetadata.Path`: the key under which a storage's write says the path it wrote, in its session's metadata, which differs from the one asked for when it kept both files or had to change a name; `IStorage.OpenWrite` asks for it.
 - `IPluginRegistry.AddStorageKind` with `prepare`: a kind of storage makes a location's settings ready before it's added or changed, such as with an SFTP server's host key learned on first use, or refuses them, saying why.
 - `EngineCapabilities.AcceptsAnyLink`: an engine that takes any link it's chosen for, such as a video engine for a page of a site it doesn't list, which the UIs offer as a choice when adding a link.

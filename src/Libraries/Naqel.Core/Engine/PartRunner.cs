@@ -431,7 +431,7 @@ internal sealed class PartRunner
             // Disposing the source unblocks a read that ignores cancellation
             var opened = source;
             using var stopReads = attempt.Token.Register(() => opened.Dispose());
-            watchdog = IdleWatchdog.Start(metered, _options.IdleTimeout, _options.ResponseTimeout, attempt, _state.Clock);
+            watchdog = IdleWatchdog.Start(metered, _options.IdleTimeout, _options.ResponseTimeout, source.Info.MayPause, attempt, _state.Clock);
 
             // From now on a split can end the stream sooner, and the range the target got then ends later than the part
             part.Attempt = new PartAttempt(metered, keptBefore);

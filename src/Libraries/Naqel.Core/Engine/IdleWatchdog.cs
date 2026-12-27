@@ -17,16 +17,18 @@ internal sealed class IdleWatchdog : IDisposable
     private readonly MeteredStream _stream;
     private readonly TimeSpan _idleTimeout;
     private readonly TimeSpan _responseTimeout;
+    private readonly bool _sourceMayPause;
     private readonly CancellationTokenSource _attempt;
     private readonly Stopwatch _clock;
     private readonly Timer _timer;
     private int _timedOut;
 
-    private IdleWatchdog(MeteredStream stream, TimeSpan idleTimeout, TimeSpan responseTimeout, CancellationTokenSource attempt, Stopwatch clock)
+    private IdleWatchdog(MeteredStream stream, TimeSpan idleTimeout, TimeSpan responseTimeout, bool sourceMayPause, CancellationTokenSource attempt, Stopwatch clock)
     {
         _stream = stream;
         _idleTimeout = idleTimeout;
         _responseTimeout = responseTimeout;
+        _sourceMayPause = sourceMayPause;
         _attempt = attempt;
         _clock = clock;
 
@@ -55,11 +57,17 @@ internal sealed class IdleWatchdog : IDisposable
     /// <summary>
     /// Starts watching, or returns <c>null</c> when both timeouts are infinite.
     /// </summary>
-    public static IdleWatchdog? Start(MeteredStream stream, TimeSpan idleTimeout, TimeSpan responseTimeout, CancellationTokenSource attempt, Stopwatch clock)
+    /// <param name="stream">The stream the target reads</param>
+    /// <param name="idleTimeout">How long no bytes may move</param>
+    /// <param name="responseTimeout">How long the target may take to finish what it has read</param>
+    /// <param name="sourceMayPause">Whether waiting for the source counts as nothing (<see cref="SourceInfo.MayPause"/>)</param>
+    /// <param name="attempt">What to cancel</param>
+    /// <param name="clock">The clock activity is measured with</param>
+    public static IdleWatchdog? Start(MeteredStream stream, TimeSpan idleTimeout, TimeSpan responseTimeout, bool sourceMayPause, CancellationTokenSource attempt, Stopwatch clock)
     {
         return idleTimeout == Timeout.InfiniteTimeSpan && responseTimeout == Timeout.InfiniteTimeSpan
             ? null
-            : new IdleWatchdog(stream, idleTimeout, responseTimeout, attempt, clock);
+            : new IdleWatchdog(stream, idleTimeout, responseTimeout, sourceMayPause, attempt, clock);
     }
 
     public void Dispose() => _timer.Dispose();
@@ -82,11 +90,13 @@ internal sealed class IdleWatchdog : IDisposable
         }
         else
         {
-            if (_idleTimeout == Timeout.InfiniteTimeSpan || _stream.Throttling || _clock.Elapsed - _stream.LastActivity < _idleTimeout)
+            // Asked before the last activity, which a read that ends sets first
+            var readPending = _stream.ReadPending;
+            if (_idleTimeout == Timeout.InfiniteTimeSpan || (readPending && _sourceMayPause) || _stream.Throttling || _clock.Elapsed - _stream.LastActivity < _idleTimeout)
             {
                 return;
             }
-            StalledSide = _stream.ReadPending ? TransferSide.Source : TransferSide.Target;
+            StalledSide = readPending ? TransferSide.Source : TransferSide.Target;
         }
 
         Volatile.Write(ref _timedOut, 1);
