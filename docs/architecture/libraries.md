@@ -423,7 +423,7 @@ A file copied from one folder of a server to another needn't pass through the ap
 - **"No" is an ordinary answer.** What only the server knows, such as that it has no such request or that the folders are on different disks, the session says with `false`, and the engine transfers the content, from the end of what was copied.
 - **Failures:** a session that says what's on the disk (`IDurableSession`: a folder and SMB) goes on from there, as long as each attempt gets further. Any other, such as WebDAV's, is discarded and one new one tried, as its server may still be copying into the file.
 - **The content is the source's.** Nothing passes the engine, so it asks the source for its version, length and date again afterwards, and transfers the content itself if they changed.
-- **When not:** when what's written is to be read back, which needs the hashes of what passed, or a checksum is to be checked that the target can't be asked for. Speed limits don't hold for such a copy, as there's nothing to slow down.
+- **When not:** when what's written is to be read back, which needs the hashes of what passed, or a checksum is to be checked that the target can't be asked for. And when the transfer has a speed limit of its own as it starts, which can only hold for what passes. One set later, or shared with others, doesn't hold for such a copy.
 
 | Target | Copies | How |
 |---|---|---|

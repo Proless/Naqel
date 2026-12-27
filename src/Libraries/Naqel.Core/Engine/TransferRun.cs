@@ -51,8 +51,8 @@ internal sealed class TransferRun
             { Telemetry.TargetType, target.GetType().Name }
         });
         _requestedConnections = options.MaxConnections;
-        // What's to be compared with what passed has to pass
-        _copies = !(options.ReadBack && _capabilities.Verifiable) && (options.ExpectedChecksum == null || _capabilities.Verifiable) &&
+        // What's to be compared with what passed has to pass, and so has what a limit of the transfer's own, its first, is to slow down
+        _copies = !(options.ReadBack && _capabilities.Verifiable) && (options.ExpectedChecksum == null || _capabilities.Verifiable) && limiters is not [{ BytesPerSecond: > 0 }, ..] &&
             target is ICopyingTarget copying && copying.CanCopy(source);
         _runner = new PartRunner(source, options, _capabilities, limiters, _state, EnsureSessionAsync);
     }

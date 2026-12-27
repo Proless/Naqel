@@ -216,6 +216,23 @@ public sealed class ServerCopyTests
         Assert.Equal(["a.bin", "copy.bin"], server.Paths());
     }
 
+    [Theory]
+    [InlineData(0, 1, true)]
+    [InlineData(1_000_000_000, 0, false)]
+    public async Task A_limit_of_its_own_holds_as_the_content_passes_through_naqel(long own, long shared, bool copies)
+    {
+        using var server = new FakeWebDavServer();
+        server.AddFile("a.bin", Big);
+        using var client = server.CreateClient();
+        var storage = Dav(client);
+
+        await new TransferClient(sharedLimiter: new BandwidthLimiter(shared)).From(storage.OpenRead((await storage.GetAsync("a.bin", Token))!))
+            .To(storage.OpenWrite("copy.bin", WriteMode.Overwrite, null)).WithMaxBytesPerSecond(own).RunAsync(cancellationToken: Token);
+
+        Assert.Equal((copies ? 1 : 0, copies ? 0 : 1), (Count(server, "COPY"), Count(server, "PUT")));
+        Assert.Equal(Big, server.ContentOf("copy.bin"));
+    }
+
     [Fact]
     public async Task What_is_to_be_compared_passes_through_naqel()
     {
