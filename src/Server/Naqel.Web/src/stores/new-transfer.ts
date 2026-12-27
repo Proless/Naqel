@@ -5,6 +5,7 @@ import { useLinkResolvers } from '../composables/useLinkResolvers'
 import { t } from '../i18n'
 import { translatePlugin } from '../i18n/plugins'
 import { parseLinks } from '../lib/actions'
+import { isOfDevice, placeholderOf, type DeviceEntry } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
 import { uploadLink, type PickedItem } from '../lib/files'
 import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/jobs'
@@ -15,6 +16,7 @@ import { catalogQueryFor } from '../lib/plugins'
 import { mostInWorkFolder } from '../lib/server-settings'
 import { chosenSize, itemsBlocks } from '../lib/views'
 import { useDesktop } from './desktop'
+import { useDeviceFiles } from './device-files'
 import { useLocations } from './locations'
 import { useResolvers } from './resolvers'
 import { useServer } from './server'
@@ -25,6 +27,9 @@ import { useTransfers } from './transfers'
 export const RULES = '__rules__'
 /** A link to upload to, typed in a field of its own, as a choice of where transfers go. */
 export const UPLOAD_LINK = '__link__'
+
+// The biggest file the server keeps to open
+const MOST_STORED = 20_000_000
 
 /**
  * New: the links and files to transfer, where they go and how, from the first of them until they're added or it's closed. It's
@@ -38,6 +43,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   const locations = useLocations()
   const desktop = useDesktop()
   const resolvers = useResolvers()
+  const deviceFiles = useDeviceFiles()
 
   const open = ref(false)
   /** Counts each start, also of links that join those there, so what shows New can bring it into view. */
@@ -112,16 +118,48 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     items.value = withItems(items.value, files.map((file) => ({ reference: file.uri, file })))
   }
 
-  /** Files of this device, such as a torrent file, which a server can't read by itself, are kept with it, and go on as links. */
+  /**
+   * Takes files and folders of this device, which a server can't read by itself: a small file a resolver opens, such as a torrent
+   * file, is kept with the server and goes on as a link, and all else is sent once its transfer reads it.
+   */
   const storing = ref(false)
-  async function storeFiles(files: Iterable<File>): Promise<void> {
+  async function addFromDevice(finding: Promise<DeviceEntry[]>): Promise<void> {
     start()
     storing.value = true
     try {
-      for (const file of files) {
-        const reference = await transfers.storeFile(file)
-        items.value = withItems(items.value, [{ reference }])
+      const entries = await finding
+      const openers = await openersOf(entries)
+      for (const [i, device] of entries.entries()) {
+        const opener = openers[i]
+        items.value = withItems(items.value, [opener ? await opened(device, opener) : itself(device)])
       }
+    } catch (failure) {
+      problem.value = messageOf(failure)
+    } finally {
+      storing.value = false
+    }
+  }
+  // Which of the entries a resolver opens, as it would the same file in a location
+  async function openersOf(entries: readonly DeviceEntry[]): Promise<(string | undefined)[]> {
+    const small = entries.filter((entry) => !entry.isFolder && entry.size <= MOST_STORED)
+    const found = small.length > 0 ? await resolvers.find(small.map(({ name }) => `location://from-your-device/${encodeURIComponent(name)}`)) : []
+    const openers = new Map(small.map((entry, i) => [entry, found[i]!.automatic]))
+    return entries.map((entry) => openers.get(entry) ?? undefined).map((name) => (name === 'naqel' ? undefined : name))
+  }
+  const opened = async (device: DeviceEntry, opener: string): Promise<NewItem> => ({ reference: await transfers.storeFile(device.files[0]!.file), device, opener })
+  const itself = (device: DeviceEntry, opener?: string): NewItem => {
+    const reference = placeholderOf(device)
+    return { reference, device, opener, file: { name: device.name, uri: reference, isFolder: device.isFolder, size: device.size } }
+  }
+
+  /** Has a file of this device that a resolver opens be transferred itself, or opened again. */
+  async function switchOpening(item: NewItem): Promise<void> {
+    const { device, opener } = item
+    if (!device || !opener) return
+    storing.value = true
+    try {
+      const other = item.file ? await opened(device, opener) : itself(device, opener)
+      items.value = items.value.map((each) => (each.reference === item.reference ? other : each))
     } catch (failure) {
       problem.value = messageOf(failure)
     } finally {
@@ -143,6 +181,9 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     })),
   )
   const count = computed(() => planned.value.reduce((sum, each) => sum + each.transfers.length, 0))
+
+  /** Whether something is sent by this page, which has to stay open for it. */
+  const fromDevice = computed(() => items.value.some((item) => isOfDevice(item.reference)))
 
   /** Whether an item is downloaded, uploaded or copied, from where it's from and where they go. */
   function typeFor(item: NewItem): TransferType {
@@ -248,7 +289,12 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     const stopped = (sending = new AbortController()).signal
     adding.value = true
     try {
-      const results = await transfers.addAll(asked.transfers, { writeMode: writeMode.value, labels: labels.value }, stopped)
+      // Those of this device get their links now, which last a day without a transfer
+      const devices = sent.flatMap(({ item }) => (item.file && item.device ? [item.device] : []))
+      const links = await deviceFiles.announce(devices, stopped)
+      const linkOf = new Map(devices.map((device, i) => [placeholderOf(device), links[i]!]))
+      const results = await transfers.addAll(asked.transfers.map((transfer) => ({ ...transfer, reference: linkOf.get(transfer.reference) ?? transfer.reference })), { writeMode: writeMode.value, labels: labels.value }, stopped)
+      asked.transfers.forEach(({ reference }, i) => results[i]!.error && linkOf.has(reference) && deviceFiles.forget(linkOf.get(reference)!))
       const failed = notAdded(sent, results)
       if (failed.length === 0) close()
       else items.value = failed
@@ -267,7 +313,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   return {
     open, started, text, items, problem, to, uploadTo, folders, hasRules, writeMode, labels,
     resolver, resolverNames, takersOf, automaticOf, stateOf, look, offerOf, ask,
-    storing, adding, count, size, missing, inOrder, tooLargeForWorkFolder,
-    start, take, addFiles, storeFiles, remove, typeFor, sizeOf, add, close,
+    storing, adding, count, size, missing, inOrder, tooLargeForWorkFolder, fromDevice,
+    start, take, addFiles, addFromDevice, switchOpening, remove, typeFor, sizeOf, add, close,
   }
 })

@@ -104,56 +104,59 @@ function chooseItems(key: string, chosen: string[]): void {
       <span v-else-if="other">{{ other }}</span>
       <span v-if="state?.slow" role="status"><UIcon name="i-lucide-loader-circle" class="link__looking animate-spin" aria-hidden="true" />{{ t('transfers.adding.analyzing') }}</span>
     </template>
-    <template v-if="state && (state.error || offer || (tried && view) || separable || looks)" #default>
-      <div v-if="state.error" class="link__error">
-        <p role="alert">{{ state.error }}</p>
-        <AppButton v-if="state.signInTo" kind="secondary" size="sm" icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn.has(state.signInTo)" @click="emit('signIn', state.signInTo)">{{ t('accounts.signIn') }}</AppButton>
-        <AppButton kind="link" class="p-0" @click="look">{{ t('common.tryAgain') }}</AppButton>
-      </div>
-      <div v-if="offer" class="link__offer" data-testid="offer">
-        <p>{{ state.nothing ? t('transfers.adding.noResults', { resolver: resolvers.titleOf(state.nothing.resolver), reason: state.nothing.reason }) : t('transfers.adding.mayBePage') }}</p>
-        <AppButton v-if="!state.nothing" kind="accent-link" icon="i-lucide-search" class="p-0" @click="draft.ask(link, offer)">{{ t('transfers.adding.lookWith', { resolver: resolvers.titleOf(offer) }) }}</AppButton>
-      </div>
-      <div v-else-if="tried && view" class="link__offer">
-        <AppButton kind="accent-link" class="p-0" @click="draft.ask(link, null)">{{ t('transfers.adding.pageItself') }}</AppButton>
-      </div>
-      <div v-if="separable" class="link__ways" role="group" :aria-label="t('transfers.adding.addAs')" data-testid="add-as">
-        <span class="link__ways-label">{{ t('transfers.adding.addAs') }}</span>
-        <UTabs :model-value="each ? 'each' : 'one'" :items="ways" :content="false" size="xs" color="neutral" :aria-label="t('transfers.adding.addAs')" @update:model-value="(way) => (state!.each = way === 'each')" />
-        <p v-if="each" class="link__help" role="status">{{ eachHelp }}</p>
-      </div>
-      <PluginBlocks v-if="looks" :blocks="blocksOf(view)" :plugin-id="pluginId" :chosen="state.chosen" @choose="chooseItems">
-        <template #fields>
-          <div v-if="main.length > 0" class="link__fields">
-            <SettingField
-              v-for="field in main"
-              :key="field.definition.key"
-              :model-value="field.value"
-              :draft="field"
-              :data-setting="field.definition.key"
-              @update:model-value="choose(field, $event)"
-              @blur="left(field)"
-            />
-          </div>
-          <div v-if="advanced.length > 0" class="link__more">
-            <AppButton kind="accent-link" class="self-start p-0" :icon="more ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" :aria-expanded="more" @click="more = !more">
-              {{ more ? t('transfers.adding.fewerOptions') : t('transfers.adding.moreOptions') }}
-            </AppButton>
-            <FieldGroup v-if="more" layout="grid" data-testid="more-options">
+    <template v-if="item.device || (state && (state.error || offer || (tried && view) || separable || looks))" #default>
+      <AppButton v-if="item.device" kind="accent-link" class="self-start p-0" @click="draft.switchOpening(item)">{{ t('transfers.adding.transferItself') }}</AppButton>
+      <template v-if="state">
+        <div v-if="state.error" class="link__error">
+          <p role="alert">{{ state.error }}</p>
+          <AppButton v-if="state.signInTo" kind="secondary" size="sm" icon="i-lucide-log-in" :ui="{ leadingIcon: 'rtl:-scale-x-100' }" :loading="signingIn.has(state.signInTo)" @click="emit('signIn', state.signInTo)">{{ t('accounts.signIn') }}</AppButton>
+          <AppButton kind="link" class="p-0" @click="look">{{ t('common.tryAgain') }}</AppButton>
+        </div>
+        <div v-if="offer" class="link__offer" data-testid="offer">
+          <p>{{ state.nothing ? t('transfers.adding.noResults', { resolver: resolvers.titleOf(state.nothing.resolver), reason: state.nothing.reason }) : t('transfers.adding.mayBePage') }}</p>
+          <AppButton v-if="!state.nothing" kind="accent-link" icon="i-lucide-search" class="p-0" @click="draft.ask(link, offer)">{{ t('transfers.adding.lookWith', { resolver: resolvers.titleOf(offer) }) }}</AppButton>
+        </div>
+        <div v-else-if="tried && view" class="link__offer">
+          <AppButton kind="accent-link" class="p-0" @click="draft.ask(link, null)">{{ t('transfers.adding.pageItself') }}</AppButton>
+        </div>
+        <div v-if="separable" class="link__ways" role="group" :aria-label="t('transfers.adding.addAs')" data-testid="add-as">
+          <span class="link__ways-label">{{ t('transfers.adding.addAs') }}</span>
+          <UTabs :model-value="each ? 'each' : 'one'" :items="ways" :content="false" size="xs" color="neutral" :aria-label="t('transfers.adding.addAs')" @update:model-value="(way) => (state!.each = way === 'each')" />
+          <p v-if="each" class="link__help" role="status">{{ eachHelp }}</p>
+        </div>
+        <PluginBlocks v-if="looks" :blocks="blocksOf(view)" :plugin-id="pluginId" :chosen="state.chosen" @choose="chooseItems">
+          <template #fields>
+            <div v-if="main.length > 0" class="link__fields">
               <SettingField
-                v-for="(field, index) in advanced"
+                v-for="field in main"
                 :key="field.definition.key"
                 :model-value="field.value"
                 :draft="field"
                 :data-setting="field.definition.key"
-                :class="{ 'field--half': !wide[index] }"
                 @update:model-value="choose(field, $event)"
                 @blur="left(field)"
               />
-            </FieldGroup>
-          </div>
-        </template>
-      </PluginBlocks>
+            </div>
+            <div v-if="advanced.length > 0" class="link__more">
+              <AppButton kind="accent-link" class="self-start p-0" :icon="more ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" :aria-expanded="more" @click="more = !more">
+                {{ more ? t('transfers.adding.fewerOptions') : t('transfers.adding.moreOptions') }}
+              </AppButton>
+              <FieldGroup v-if="more" layout="grid" data-testid="more-options">
+                <SettingField
+                  v-for="(field, index) in advanced"
+                  :key="field.definition.key"
+                  :model-value="field.value"
+                  :draft="field"
+                  :data-setting="field.definition.key"
+                  :class="{ 'field--half': !wide[index] }"
+                  @update:model-value="choose(field, $event)"
+                  @blur="left(field)"
+                />
+              </FieldGroup>
+            </div>
+          </template>
+        </PluginBlocks>
+      </template>
     </template>
   </NewItemRow>
 </template>

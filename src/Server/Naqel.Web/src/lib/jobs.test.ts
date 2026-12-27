@@ -78,12 +78,16 @@ describe('what type a transfer is, and where from and to', () => {
     // Another engine gets the content from its network, even from a torrent file in a location
     expect(typeOf(going('location://downloads/film.torrent', 'location://downloads/', 'bittorrent'))).toBe('download')
     // From one server to another, it leaves this side: an upload
+    expect(typeOf(going('location://device-0123456789ab/a.mkv', 'location://backup/'))).toBe('upload')
+    expect(typeOf(going('location://device-0123456789ab/a.torrent', 'location://backup/', 'bittorrent'))).toBe('download')
     expect(typeOf(going('https://a.example.test/x', 'https://b.example.test/y/'))).toBe('upload')
   })
 
   it('touches the locations it reads from or saves to', () => {
     expect(locationsOf(going('location://media/a.mkv', 'location://backup/films/'))).toEqual(['media', 'backup'])
     expect(locationsOf(going('https://example.test/a', 'location://downloads/'))).toEqual(['downloads'])
+    expect(locationsOf(going('location://device-0123456789ab/a.mkv', 'location://backup/'))).toEqual(['backup'])
+    expect(placeText('location://device-0123456789ab/Trip/')).toBe('Your device')
     expect(locationsOf(going('https://example.test/a', 'file:///tmp/'))).toEqual([])
     expect(locationsOf(going('not a link', 'location://downloads/'))).toEqual(['downloads'])
   })

@@ -10,7 +10,10 @@ internal sealed class DeviceRanges(TimeProvider time)
     /// <summary>The most bytes asked for at once, below the limits most reverse proxies have.</summary>
     public const int MostBytes = 8_000_000;
 
-    // How long one asked for may take to begin before someone else is asked
+    /// <summary>The most ranges one device sends at once, as a browser has about six connections for all it does.</summary>
+    public const int MostAtOnce = 3;
+
+    // How long one asked for may take to begin, unless whoever sends it says so, before it's asked for again
     private static readonly TimeSpan ToBegin = TimeSpan.FromSeconds(15);
 
     // How often a job that waits looks whether the device is still there
@@ -51,13 +54,28 @@ internal sealed class DeviceRanges(TimeProvider time)
         lock (_lock)
         {
             var now = time.GetUtcNow();
-            var range = _wanted.Find(range => ids.Contains(range.Files.Id) && !(now - range.TakenAt < ToBegin));
+            var range = _wanted.Find(range => ids.Contains(range.Files.Id) && !(now - range.TakenAt < ToBegin) && range.SentBy is not { IsAsking: true });
             if (range == null)
             {
                 return null;
             }
-            range.TakenAt = now;
+            (range.TakenAt, range.SentBy) = (now, null);
             return new DeviceRange(range.Files.Id, range.File, range.Offset, range.Length);
+        }
+    }
+
+    /// <summary>Notes that a device is sending these, though nothing of them is here yet.</summary>
+    public void Keep(IEnumerable<DeviceRange> sending, Device device)
+    {
+        lock (_lock)
+        {
+            foreach (var sent in sending)
+            {
+                if (Find(sent.Id, sent.File, sent.Offset) is { } range)
+                {
+                    (range.TakenAt, range.SentBy) = (time.GetUtcNow(), device);
+                }
+            }
         }
     }
 
@@ -66,7 +84,7 @@ internal sealed class DeviceRanges(TimeProvider time)
     {
         lock (_lock)
         {
-            var range = _wanted.Find(range => range.TakenAt != null && range.Files.Id == id && range.File == file && range.Offset == offset);
+            var range = Find(id, file, offset);
             if (range != null)
             {
                 _wanted.Remove(range);
@@ -121,22 +139,18 @@ internal sealed class DeviceRanges(TimeProvider time)
             }
             catch (TimeoutException)
             {
-                bool someoneElse;
-                lock (_lock)
-                {
-                    someoneElse = time.GetUtcNow() - range.TakenAt >= ToBegin;
-                    if (someoneElse)
-                    {
-                        range.TakenAt = null;
-                    }
-                }
-                if (someoneElse)
+                // Whoever was asked may have gone, so those who wait look again
+                if (time.GetUtcNow() - range.TakenAt >= ToBegin)
                 {
                     Signal();
                 }
             }
         }
     }
+
+    // Of those someone was asked for
+    private WantedRange? Find(string id, int file, long offset) =>
+        _wanted.Find(range => range.TakenAt != null && range.Files.Id == id && range.File == file && range.Offset == offset);
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
@@ -172,8 +186,11 @@ internal sealed class WantedRange(DeviceRanges ranges, DeviceStorage files, int 
 
     public long Length => length;
 
-    /// <summary>When someone was asked for it last, until it's asked for again.</summary>
+    /// <summary>When someone was asked for it last.</summary>
     public DateTimeOffset? TakenAt { get; set; }
+
+    /// <summary>The device that said it's sending it, though nothing of it is here yet.</summary>
+    public Device? SentBy { get; set; }
 
     /// <summary>How much of it the job has.</summary>
     public long Received { get; private set; }

@@ -697,3 +697,7 @@ Naqel.Contracts.DeviceFiles.IsFolder.init -> void
 Naqel.Contracts.DeviceRange.DeviceRange(string! Id, int File, long Offset, long Length) -> void
 Naqel.Contracts.NextDeviceRangeRequest.NextDeviceRangeRequest(System.Collections.Generic.IReadOnlyCollection<string!>! Ids) -> void
 Naqel.Contracts.INaqel.DeviceFiles.get -> Naqel.Contracts.IDeviceFileOperations!
+Naqel.Contracts.NextDeviceRangeRequest.Sending.get -> System.Collections.Generic.IReadOnlyCollection<Naqel.Contracts.DeviceRange!>!
+Naqel.Contracts.NextDeviceRangeRequest.Sending.init -> void
+Naqel.Contracts.NextDeviceRangeRequest.IsLeaving.get -> bool
+Naqel.Contracts.NextDeviceRangeRequest.IsLeaving.init -> void

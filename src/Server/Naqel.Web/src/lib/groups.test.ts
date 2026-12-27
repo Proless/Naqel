@@ -23,7 +23,13 @@ describe('the groups of the transfers', () => {
       Completed: 'completed',
       Seeding: 'completed',
     }
-    expect(Object.keys(states).map((state) => [state, groupOf(state as JobState)])).toEqual(Object.entries(states))
+    expect(Object.keys(states).map((state) => [state, groupOf(job('one', state as JobState))])).toEqual(Object.entries(states))
+  })
+
+  it('have one that waits for the user\'s device with those that need the user, and one that waits for a location in the queue', () => {
+    const waits = (key: string) => groupOf(job('one', 'Queued', { error: { kind: 'Network', message: '', key, arguments: {}, isTransient: true } }))
+    expect(waits('naqel.deviceFiles.absent')).toBe('attention')
+    expect(waits('naqel.location.missing')).toBe('queue')
   })
 
   it('have the transfers of every type, in the order they came', () => {

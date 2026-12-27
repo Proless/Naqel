@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { itemIn, itemsIn, newOf, sendTo } from './new'
+import { itemIn, itemsIn, newOf, sendTo, pickOfDevice } from './new'
 import { ensureLocations, screenshots, servers, settled } from './servers'
 
 // FR-RES: which resolver gets a link, and torrent files of the user's own device
@@ -42,17 +42,25 @@ test('the order of the resolvers is changed in the settings, and says who gets a
   }
 })
 
-test("a torrent file of this device is kept with the server, and any other isn't", async ({ page, request }) => {
+test('a torrent file of this device is opened, or transferred itself, and any other always is', async ({ page, request }) => {
   const torrent = Buffer.concat([Buffer.from('d4:infod6:lengthi5e4:name9:notes.txt12:piece lengthi16384e6:pieces20:'), Buffer.alloc(20, 7), Buffer.from('ee')])
   await page.goto('/transfers')
   await page.getByTestId('new-transfer').click()
   const adding = newOf(page)
   await sendTo(page, /e2e-out/)
-  await adding.getByTestId('torrent-files').setInputFiles({ name: 'photos.zip', mimeType: 'application/zip', buffer: Buffer.from('PK') })
-  await expect(adding.getByRole('alert')).toHaveText('Unsupported file type: photos.zip. Install a plugin that supports it, then try again')
-
-  await adding.getByTestId('torrent-files').setInputFiles({ name: 'my notes.torrent', mimeType: 'application/x-bittorrent', buffer: torrent })
-  await expect.poll(itemsIn(page)).toEqual([expect.stringMatching(/^location:\/\/from-your-device\/[0-9a-f]+\/my%20notes\.torrent$/)])
+  await pickOfDevice(page, 'Files from this device…', [
+    { name: 'photos.zip', mimeType: 'application/zip', buffer: Buffer.from('PK') },
+    { name: 'my notes.torrent', mimeType: 'application/x-bittorrent', buffer: torrent },
+  ])
+  const stored = expect.stringMatching(/^location:\/\/from-your-device\/[0-9a-f]+\/my%20notes\.torrent$/)
+  await expect.poll(itemsIn(page)).toEqual([expect.stringMatching(/^device:\/photos\.zip/), stored])
+  await expect(adding).toContainText('Keep this page open')
+  // The one it needn't open can be sent as it is, and back
+  await adding.getByRole('button', { name: 'Transfer the file itself' }).click()
+  await expect.poll(itemsIn(page)).toEqual([expect.anything(), expect.stringMatching(/^device:\/my%20notes\.torrent/)])
+  await adding.getByRole('button', { name: 'Open with BitTorrent' }).click()
+  await expect.poll(itemsIn(page)).toEqual([expect.anything(), stored])
+  await adding.getByRole('button', { name: 'Remove photos.zip' }).click()
   await expect(adding.getByRole('alert')).toHaveCount(0)
   const card = itemIn(page)
   await expect(card).toContainText('notes.txt')

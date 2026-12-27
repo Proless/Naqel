@@ -103,6 +103,17 @@ Links to try with:
 | Add a torrent with an upload link under *To* | Each of its files is uploaded to the link, and it completes without seeding |
 | On the server, with port 6881 published | Peers connect to it as well as from it; a torrent finds peers faster |
 
+### Files from your device (both)
+
+| Do | Expect |
+|---|---|
+| Drop a folder and a large file on the bar at the top of *Transfers*, and add them to a location | *New transfer* shows both with their sizes, as an *Upload* from *Your device*, and says to keep the page open. They arrive with the same content, the folder in one of its name |
+| Do it with a file larger than the free space on the server's own disk, to an SMB or WebDAV location | It arrives, and the server's data folder doesn't grow |
+| Switch off the device's network for ten seconds, and for two minutes | It goes on by itself; after a minute it says *Waiting for your device*, and goes on once the network is back |
+| Reload the page while it's transferring | The browser asks first. The transfer waits, and offers *Choose the file again*: another file is refused, and with the same it goes on where it was |
+| Restart the server while it's transferring | It goes on by itself, the page still open |
+| Open the page through the reverse proxy you use, and send a large file | It arrives |
+
 ### File hosts through Real-Debrid (both)
 
 This needs a Real-Debrid account, best a premium one, and a link to a file at a host it supports, such as one you uploaded yourself.
@@ -118,7 +129,7 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | Add a link whose file is gone | It fails, saying the file is no longer available on its host |
 | Set *Simultaneous transfers* to 1 and add two links | One runs, the other is queued, while a transfer from elsewhere starts beside them |
 | Paste a magnet link of a torrent under a free licence, such as a distribution's, into *New transfer*, and choose *Real-Debrid* in its row | Its files, to choose from; nothing stays in the list at real-debrid.com while you only look. Added, the transfer waits, saying *Downloading on Real-Debrid* and how far, unless Real-Debrid has it already, then downloads; its details say resolver *Real-Debrid*, engine *Direct*. Once completed, the torrent is gone from the list at real-debrid.com |
-| Under *Choose files* › *Torrent file…*, pick a `.torrent` file of the device the browser is on; do it again by dropping one on the bar | Its row in *New transfer* shows its name and files, for BitTorrent and for Real-Debrid |
+| Under *Choose files* › *Files from this device…*, pick a `.torrent` file of the device the browser is on; do it again by dropping one on the bar | Its row in *New transfer* shows its name and files, for BitTorrent and for Real-Debrid |
 | Restart Naqel while a torrent waits for Real-Debrid | It goes on waiting, and isn't added there twice |
 | Sign out of Real-Debrid, and choose it for a magnet link | Its row says to sign in, with *Sign in*, and shows the files after |
 | In a failed transfer's details, press *Retry with BitTorrent* | It starts over with BitTorrent |

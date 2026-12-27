@@ -18,17 +18,15 @@ namespace Naqel.Client;
 /// </example>
 public sealed class DeviceFileSender : IAsyncDisposable
 {
-    // How many parts are sent at once
-    private const int MostAtOnce = 3;
-
     private static readonly TimeSpan ShortestWait = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan LongestLeaving = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LongestAnswer = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
 
     private readonly IDeviceFileOperations _operations;
     private readonly ConcurrentDictionary<string, Sent> _all = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stopping = new();
-    private readonly SemaphoreSlim _places = new(MostAtOnce, MostAtOnce);
+    private readonly ConcurrentDictionary<DeviceRange, Task> _sending = new();
     private readonly Lock _lock = new();
     private CancellationTokenSource _changed = new();
     private Task? _running;
@@ -106,10 +104,24 @@ public sealed class DeviceFileSender : IAsyncDisposable
         if (running != null)
         {
             await running.ConfigureAwait(false);
+            await LeaveAsync().ConfigureAwait(false);
         }
         _stopping.Dispose();
         _changed.Dispose();
-        _places.Dispose();
+    }
+
+    // So the jobs don't wait a minute to see it
+    private async Task LeaveAsync()
+    {
+        using var limited = new CancellationTokenSource(LongestLeaving);
+        try
+        {
+            await _operations.NextAsync(new NextDeviceRangeRequest([.. _all.Keys]) { IsLeaving = true }, limited.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or NaqelException or HttpRequestException or IOException or ObjectDisposedException)
+        {
+            // It sees it all the same, only later
+        }
     }
 
     private static List<DeviceFile> FilesAt(string path, string root) =>
@@ -129,31 +141,26 @@ public sealed class DeviceFileSender : IAsyncDisposable
         {
             _running ??= Task.Run(RunAsync, CancellationToken.None);
         }
-        // Asks anew, for these too
-        Interlocked.Exchange(ref _changed, new CancellationTokenSource()).Cancel();
+        AskAnew();
     }
+
+    private void AskAnew() => Interlocked.Exchange(ref _changed, new CancellationTokenSource()).Cancel();
 
     private async Task RunAsync()
     {
-        var sending = new HashSet<Task>();
         var wait = ShortestWait;
         while (!_stopping.IsCancellationRequested)
         {
-            var hasPlace = false;
             try
             {
-                await _places.WaitAsync(_stopping.Token).ConfigureAwait(false);
-                hasPlace = true;
-                sending.RemoveWhere(task => task.IsCompleted);
-                var changed = _changed.Token;
-                using var either = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, changed);
+                using var either = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, _changed.Token);
                 if (_all.IsEmpty)
                 {
                     await Task.Delay(Timeout.Infinite, either.Token).ConfigureAwait(false);
                 }
                 // It answers sooner, unless the connection is gone without a word
                 either.CancelAfter(LongestAnswer);
-                var next = await _operations.NextAsync(new NextDeviceRangeRequest([.. _all.Keys]), either.Token).ConfigureAwait(false);
+                var next = await _operations.NextAsync(new NextDeviceRangeRequest([.. _all.Keys]) { Sending = [.. _sending.Keys] }, either.Token).ConfigureAwait(false);
                 wait = ShortestWait;
                 foreach (var id in next.Forgotten)
                 {
@@ -161,13 +168,15 @@ public sealed class DeviceFileSender : IAsyncDisposable
                 }
                 if (next.Range is { } range && _all.TryGetValue(range.Id, out var files))
                 {
-                    hasPlace = false;
-                    sending.Add(Task.Run(() => SendAsync(files, range), CancellationToken.None));
+                    var begin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    // Beside those it's sent with, so none ends before it's known
+                    _sending[range] = SendAsync(files, range, begin.Task);
+                    begin.SetResult();
                 }
             }
             catch (OperationCanceledException)
             {
-                // Stopping, or there's more to send
+                // Stopping, or there's something else to ask
             }
             catch (ObjectDisposedException)
             {
@@ -180,19 +189,13 @@ public sealed class DeviceFileSender : IAsyncDisposable
                 await Task.Delay(wait, _stopping.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 wait = wait * 2 < LongestWait ? wait * 2 : LongestWait;
             }
-            finally
-            {
-                if (hasPlace)
-                {
-                    _places.Release();
-                }
-            }
         }
-        await Task.WhenAll(sending).ConfigureAwait(false);
+        await Task.WhenAll(_sending.Values).ConfigureAwait(false);
     }
 
-    private async Task SendAsync(Sent sent, DeviceRange range)
+    private async Task SendAsync(Sent sent, DeviceRange range, Task begin)
     {
+        await begin.ConfigureAwait(false);
         try
         {
             var file = sent.Files.Files[range.File];
@@ -223,7 +226,9 @@ public sealed class DeviceFileSender : IAsyncDisposable
         }
         finally
         {
-            _places.Release();
+            _sending.TryRemove(range, out _);
+            // It may have been refused another while it sent as many as it may
+            AskAnew();
         }
     }
 

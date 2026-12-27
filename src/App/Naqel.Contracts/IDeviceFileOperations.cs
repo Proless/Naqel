@@ -29,18 +29,20 @@ public interface IDeviceFileOperations
 
     /// <summary>
     /// Waits until a job wants part of a file, for 25 seconds at most, after which it's to be called again. Asking also
-    /// says that the files can be sent, so jobs that waited for them go on.
+    /// says that the files can be sent, so jobs that waited for them go on. Whoever is sending three ranges already isn't given
+    /// another, but goes on asking, and asks anew once one of them is done.
     /// </summary>
     Task<NextDeviceRange> NextAsync(NextDeviceRangeRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Sends the range <see cref="NextAsync"/> asked for, within 15 seconds, after which someone else is asked. It ends once the job has read all of
+    /// Sends the range <see cref="NextAsync"/> asked for. Until it has begun, which can take a while behind a proxy, the caller says
+    /// so as it asks for the next (<see cref="NextDeviceRangeRequest.Sending"/>), or the range is asked for again after 15 seconds. It ends once the job has read all of
     /// it, so nothing is sent faster than the destination takes it. What's missing of a range that breaks off is asked for again.
     /// </summary>
     /// <param name="id">Which files (<see cref="DeviceFiles.Id"/>)</param>
     /// <param name="file">Which of them (<see cref="DeviceRange.File"/>)</param>
     /// <param name="offset">Where in the file the content starts (<see cref="DeviceRange.Offset"/>)</param>
-    /// <param name="content">The range's bytes; anything after them isn't read</param>
+    /// <param name="content">The range's bytes, or the first of them, where a proxy takes only so many at once; anything after them isn't read</param>
     /// <param name="cancellationToken">Stops sending</param>
     /// <exception cref="NaqelException">Nothing asked for this range, or no longer (<see cref="NaqelErrorCode.InvalidState"/>), or
     /// there were fewer bytes than that (<see cref="NaqelErrorCode.InvalidArgument"/>)</exception>
@@ -87,7 +89,17 @@ public sealed record DeviceFiles(string Id, string Name, Uri Link, IReadOnlyList
 /// Which files can be sent.
 /// </summary>
 /// <param name="Ids">Their ids (<see cref="DeviceFiles.Id"/>)</param>
-public sealed record NextDeviceRangeRequest(IReadOnlyCollection<string> Ids);
+public sealed record NextDeviceRangeRequest(IReadOnlyCollection<string> Ids)
+{
+    /// <summary>The ranges the caller is sending now, which nobody else is asked for meanwhile.</summary>
+    public IReadOnlyCollection<DeviceRange> Sending { get; init; } = [];
+
+    /// <summary>
+    /// Whether the files can't be sent from now on, as when the page that has them is closed; their jobs then wait at once, rather
+    /// than after a minute, and nothing is answered.
+    /// </summary>
+    public bool IsLeaving { get; init; }
+}
 
 /// <summary>
 /// What's wanted of the files that can be sent.

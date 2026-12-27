@@ -1,10 +1,11 @@
 import { ref } from 'vue'
 import { parseLinks } from '../lib/actions'
+import { entriesDropped } from '../lib/device-files'
 import { useNewTransfer } from '../stores/new-transfer'
 
 /**
  * Has New take what's pasted into a field of it or dropped on it: links go straight into its list, and so do this device's files
- * where the server can keep them, such as torrent files. Whether something is held over it now shows in `over`.
+ * and folders. Whether something is held over it now shows in `over`.
  */
 export function useNewDrop() {
   const draft = useNewTransfer()
@@ -33,7 +34,7 @@ export function useNewDrop() {
         event.preventDefault()
         over.value = false
         const dropped = event.dataTransfer
-        if (dropped?.files.length) void draft.storeFiles([...dropped.files])
+        if (dropped?.files.length) void draft.addFromDevice(entriesDropped(dropped))
         else draft.start(dropped?.getData('text/uri-list') || dropped?.getData('text/plain') || '')
       },
     },
