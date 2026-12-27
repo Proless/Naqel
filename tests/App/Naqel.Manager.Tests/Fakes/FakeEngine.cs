@@ -189,10 +189,16 @@ public sealed class FakeJob(FakeEngine engine, JobRequest request, string id) : 
         return Task.CompletedTask;
     }
 
-    public Task RemoveAsync(bool deleteData, CancellationToken cancellationToken)
+    /// <summary>What it still does as it's removed, like an engine whose run is only stopping.</summary>
+    public Func<Task>? Removing { get; set; }
+
+    public async Task RemoveAsync(bool deleteData, CancellationToken cancellationToken)
     {
+        if (Removing is { } removing)
+        {
+            await removing();
+        }
         RemovedWithData = deleteData;
-        return Task.CompletedTask;
     }
 
     public Task SetLimitsAsync(JobLimits limits, CancellationToken cancellationToken)
