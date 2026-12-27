@@ -468,8 +468,11 @@ public sealed class TorrentStorageTests : TorrentTests
         }
         var saved = (await Store.LoadAsync(Token)).Single().Job.Progress.Files.First(file => file is { Done: true, Length: > 100_000 });
         var path = Path.Combine(FolderOf(location), "album", saved.Path);
+        // In a piece that has nothing of another file, which may not be whole
+        var layout = new TorrentLayout(Torrent.Load(Swarm.TorrentFile), chosen: null, fileName: null);
+        var own = layout.PiecesOf(layout.Paths.ToList().IndexOf($"album/{saved.Path}")).Select(piece => layout.SegmentsOf(piece).ToList()).First(segments => segments.Count == 1)[0];
         var content = File.ReadAllBytes(path);
-        content[100_000] ^= 1;
+        content[own.Start] ^= 1;
         File.WriteAllBytes(path, content);
         // As if Naqel had crashed before it kept which pieces it has
         await Store.SetEngineStateAsync(id, TorrentProgress.Key, null, Token);

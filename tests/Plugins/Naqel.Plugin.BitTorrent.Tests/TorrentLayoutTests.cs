@@ -126,7 +126,7 @@ public sealed class TorrentLayoutTests : IDisposable
         return Task.FromResult(true);
     };
 
-    // A torrent of files with random content, and that, in the torrent's order
+    // A torrent of files with random content, in the order they're given, and that content
     private (Torrent Torrent, byte[][] Contents) Make(TorrentType type, (string Path, int Length)[] files)
     {
         var folder = Path.Combine(_temp, Guid.NewGuid().ToString("N"), "album");
@@ -138,7 +138,7 @@ public sealed class TorrentLayoutTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, path))!);
             File.WriteAllBytes(Path.Combine(folder, path), content);
         }
-        var torrent = Torrent.Load(new TorrentCreator(type) { PieceLength = PieceLength }.Create(new TorrentFileSource(folder)).Encode());
+        var torrent = Torrent.Load(new TorrentCreator(type) { PieceLength = PieceLength }.Create(new Source(folder, files)).Encode());
         return (torrent, [.. torrent.Files.Select(file => File.ReadAllBytes(Path.Combine(folder, file.Path)))]);
     }
 
@@ -148,4 +148,12 @@ public sealed class TorrentLayoutTests : IDisposable
 
     private static Torrent Single(string name) => Torrent.Load(System.Text.Encoding.ASCII.GetBytes(
         $"d4:infod6:lengthi1e4:name{name.Length}:{name}12:piece lengthi16384e6:pieces20:{new string('x', 20)}ee"));
+
+    // As MonoTorrent's own has the files in whatever order the file system lists them
+    private sealed class Source(string folder, (string Path, int Length)[] files) : ITorrentFileSource
+    {
+        public string TorrentName => Path.GetFileName(folder);
+
+        public IEnumerable<FileMapping> Files => files.Select(file => new FileMapping(Path.Combine(folder, file.Path), file.Path, file.Length));
+    }
 }
