@@ -97,6 +97,43 @@ public sealed class WorkFolderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task One_that_failed_of_something_else_doesnt_wait_for_the_room_it_didnt_find()
+    {
+        var manager = await StartAsync(limit: 1000);
+        var (first, second) = (await AddAsync(manager), await AddAsync(manager));
+        foreach (var job in new[] { first, second })
+        {
+            var files = await OpenAsync(job);
+            (await files.ReserveAsync(400, Token)).Dispose();
+            Write(files, 400);
+        }
+        // Each lacks what the other has, which it still has to save
+        foreach (var job in new[] { first, second })
+        {
+            await FailToReserveAsync(job, 700, fail: false);
+            _engine.Job(job).Report(new JobSnapshot { State = JobState.Failed, Error = new JobError(TransferErrorKind.Network, "The server is gone", IsTransient: true) });
+            await UntilAsync(manager, job, JobState.Failed);
+        }
+
+        await manager.ResumeAsync(first, Token);
+
+        await UntilAsync(manager, first, JobState.Transferring);
+    }
+
+    [Fact]
+    public async Task What_a_job_wrote_already_is_there_however_large()
+    {
+        var manager = await StartAsync(limit: 1000);
+        var job = await AddAsync(manager);
+        var files = await OpenAsync(job);
+        (await files.ReserveAsync(0, Token)).Dispose();
+        Write(files, 1500);
+
+        (await files.ReserveAsync(1500, Token)).Dispose();
+        Assert.Equal(WorkFolderErrors.TooLargeKey, (await FailToReserveAsync(job, 1501, fail: false)).Key);
+    }
+
+    [Fact]
     public async Task Jobs_that_ask_at_once_never_get_more_than_there_is()
     {
         var manager = await StartAsync(limit: 1000);

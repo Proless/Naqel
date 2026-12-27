@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fieldsForEach, inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen, transfersForEach } from './inspections'
+import { choiceSize, fieldsForEach, inspectionDrafts, inspectionValues, itemsChoices, mayBePage, nothingChosen, transfersForEach } from './inspections'
 import type { PluginView } from './views'
 import type { SettingDefinition } from './settings'
 
@@ -98,5 +98,15 @@ describe("what's chosen of a link's items", () => {
   it('must be something', () => {
     expect(nothingChosen(view, { videos: ['2'] })).toBeUndefined()
     expect(nothingChosen(view, { videos: [] })).toBe(videos)
+  })
+})
+
+describe('how big what is chosen of a link is', () => {
+  const size = (number: number) => [{ key: 'size', title: 'Size', kind: 'Bytes' as const, number, text: null }]
+  const video = setting('quality', 'Choice', { default: '1080p', choices: ['1080p', 'best'], choiceFacts: { '1080p': size(52e6) } })
+
+  it('is what its choices say, the largest of them, and nothing where none does', () => {
+    expect(choiceSize(inspectionDrafts([video, setting('audio', 'Choice', { default: 'a', choices: ['a'], choiceFacts: { a: size(3e6) } })], null))).toBe(52e6)
+    expect(choiceSize(inspectionDrafts([{ ...video, default: 'best' }], null))).toBeNull()
   })
 })

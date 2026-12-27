@@ -53,6 +53,7 @@
     "Preparing": "قيد التحضير",
     "Checking": "قيد التحقق",
     "Transferring": "قيد النقل",
+    "Saving": "قيد الإنهاء",
     "AwaitingResponse": "الرد مطلوب",
     "Paused": "متوقف مؤقتًا",
     "Finishing": "قيد الإنهاء",
@@ -180,6 +181,8 @@
     "row": {
       "retries": "تُعاد المحاولة {when}",
       "waitsFor": "في انتظار {name}",
+      "waitsForSpace": "في انتظار توفّر مساحة على القرص",
+      "waitsForWorkFolder": "في انتظار مجلد العمل",
       "sizeOf": "{transferred} من {total}",
       "pausedAt": "متوقف مؤقتًا عند {size}",
       "pausedAtShare": "متوقف مؤقتًا عند {share, number, ::percent}",
@@ -298,6 +301,8 @@
       "totalSize": "{count, plural, zero {لا عمليات نقل} one {عملية نقل واحدة} two {عمليتا نقل} few {# عمليات نقل} many {# عملية نقل} other {# عملية نقل}}، {size}",
       "remains": "ستبقى {free} متاحة في {location}",
       "tooLarge": "لا مساحة كافية في {location}: يلزم {size} إضافية",
+      "inOrder": "ينزّل {resolver} الملفات بالتسلسل إلى هذه الوجهة، وقد يكون ذلك أبطأ.",
+      "workFolderTooSmall": "قد يحتاج {name} إلى ما يصل إلى {needed} في مجلد العمل، وسعته القصوى {most}",
       "notALink": "«{text}» ليس رابطًا صالحًا.",
       "chooseWhere": "اختر وجهة.",
       "chooseWhereServer": "اختر موقعًا.",
@@ -694,6 +699,25 @@
       "atLeastOne": "أدخل 1 على الأقل.",
       "wholeNumber": "أدخل عددًا صحيحًا، أو اتركه فارغًا لعدم التحديد."
     },
+    "workFolder": {
+      "title": "مجلد العمل",
+      "description": "تخزين مؤقت لمقاطع الفيديو والملفات الأخرى التي تُعالَج قبل حفظها في موقعها.",
+      "loading": "جارٍ تحميل مجلد العمل",
+      "path": "المسار",
+      "pathHelp": "المسار الكامل لمجلد موجود على الخادم. اتركه فارغًا لاستخدام {path}.",
+      "pathHelpDesktop": "المسار الكامل لمجلد موجود على هذا الكمبيوتر. اتركه فارغًا لاستخدام {path}.",
+      "limit": "حد الحجم (GB)",
+      "limitHelp": "أقصى مساحة لجميع عمليات النقل معًا. أدخل 0 لإزالة الحد. تبقى 2 GB من مساحة القرص متاحة دائمًا.",
+      "unlimited": "بلا حد",
+      "used": "{used} مستخدمة",
+      "usedOf": "{used} من {limit} مستخدمة",
+      "works": "مجلد العمل يعمل",
+      "failed": "لا يمكن استخدام مجلد العمل",
+      "wrongLimit": "أدخل 0 أو أكثر.",
+      "saved": "تم حفظ مجلد العمل",
+      "runningStay": "تكتمل عمليات النقل الجارية في المجلد السابق.",
+      "useDescription": "ستُعالَج عمليات النقل على القرص المحلي بدلًا من ذلك."
+    },
     "pluginSources": {
       "title": "مصادر الإضافات",
       "description": "موجزات NuGet ومجلدات لتثبيت الإضافات منها."
@@ -999,6 +1023,10 @@
       "locations": {
         "missing": "الموقع {name} غير متاح: {backend} غير موصول",
         "silent": "الموقع {name} غير متاح: {backend} لا يستجيب"
+      },
+      "disk": {
+        "full": "في انتظار توفّر مساحة على القرص: المطلوب {needed}، والمتاح {available}",
+        "tooLarge": "لا توجد مساحة كافية على القرص: المطلوب {needed}، والحد الأقصى {most}"
       },
       "workFolder": {
         "full": "في انتظار توفّر مساحة في مجلد العمل: المطلوب {needed}، والمتاح {available}",

@@ -93,8 +93,8 @@ const engines = [
 ]
 // Every engine is a resolver for its own links, and Real-Debrid one that Naqel's own engine works for
 const resolvers = [
-  { name: 'bittorrent', title: 'BitTorrent', engine: 'bittorrent', pluginId: 'Naqel.Plugin.BitTorrent', acceptsAnyLink: false, jobSettings: [pace] },
-  { name: 'ytdlp', title: 'yt-dlp', engine: 'ytdlp', pluginId: 'Naqel.Plugin.YtDlp', acceptsAnyLink: true, jobSettings: [quality, videoFormat, container, audioFile, subtitles, playlist] },
+  { name: 'bittorrent', title: 'BitTorrent', engine: 'bittorrent', pluginId: 'Naqel.Plugin.BitTorrent', acceptsAnyLink: false, needs: 'RandomAccess', jobSettings: [pace] },
+  { name: 'ytdlp', title: 'yt-dlp', engine: 'ytdlp', pluginId: 'Naqel.Plugin.YtDlp', acceptsAnyLink: true, needs: 'LocalFolder', jobSettings: [quality, videoFormat, container, audioFile, subtitles, playlist] },
   { name: 'real-debrid', title: 'Real-Debrid', engine: 'naqel', pluginId: 'Naqel.Plugin.RealDebrid', acceptsAnyLink: false, jobSettings: [] },
   { name: 'naqel', title: 'Direct', engine: 'naqel', pluginId: null, acceptsAnyLink: false, jobSettings: [] },
 ]
@@ -309,6 +309,15 @@ test("New has each link's resolver look at it, and sends it with what's chosen o
   await card(first).getByRole('combobox', { name: 'Quality' }).click()
   await expect(page.getByRole('option')).toHaveText(['Best', '1080p · 60 fps · 52 MB', '720p · 12 MB', 'Audio only', 'Choose formats'])
   await page.screenshot({ path: `${screenshots}/new-link-qualities.png` })
+  // One that may be too large for the work folder says so, where it's worked on there before it's saved
+  await page.getByRole('option', { name: /1080p/ }).click()
+  await page.route('**/api/v1/settings/work-folder', (route) => route.fulfill({ json: { path: '/data/work', source: 'Configuration', limit: 100e6, used: 0, total: 500e9, startedWith: '/data/work' } }))
+  const tooSmall = 'Me at the zoo may need up to 104 MB in the work folder, which holds 100 MB at most'
+  await sendTo(page, 'Upload link…')
+  await expect(adding.getByTestId('new-total')).toContainText(tooSmall)
+  await sendTo(page, /downloads/)
+  await expect(adding.getByTestId('new-total')).toHaveText('6 transfers')
+  await card(first).getByRole('combobox', { name: 'Quality' }).click()
   // Picking the formats asks which, and only sound has no picture's file or subtitles
   await page.getByRole('option', { name: 'Audio only' }).click()
   await expect(card(first).locator('[data-setting]')).toHaveCount(3)
@@ -531,7 +540,12 @@ test('a link alone can go to another resolver than the others, and a torrent to 
   await page.goto('/transfers')
   const adding = newOf(page)
   await pasteLinks(page, album, other, file)
+  // What's uploaded goes in order, which a torrent is slower with
+  const inOrder = 'BitTorrent downloads files sequentially to this destination, which may be slower.'
+  await sendTo(page, 'Upload link…')
+  await expect(adding.getByTestId('new-to-field')).toContainText(inOrder)
   await sendTo(page, /downloads/)
+  await expect(adding.getByTestId('new-to-field')).not.toContainText(inOrder)
   await adding.getByTestId('new-more').click()
   await adding.getByTestId('resolver').click()
   await expect(page.getByRole('option')).toHaveText(['Automatic', 'BitTorrent', 'yt-dlp', 'Real-Debrid', 'Direct'])

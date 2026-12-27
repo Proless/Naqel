@@ -51,7 +51,7 @@ internal sealed class ProgressReporter(JobManager manager, EventHub events, Spee
         var speed = 0.0;
         foreach (var job in jobs)
         {
-            speed += job.State == JobState.Transferring ? job.Progress.Rate : 0;
+            speed += job.State is JobState.Transferring or JobState.Saving ? job.Progress.Rate : 0;
             if (_progress.TryGetValue(job.Id, out var before) && ReferenceEquals(before, job.Progress))
             {
                 continue;

@@ -270,6 +270,7 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         ArgumentNullException.ThrowIfNull(name);
         var location = Available(name);
         await app.Mounts.ForgetAsync(name, cancellationToken).ConfigureAwait(false);
+        await app.WorkFolder.ForgetMountAsync(location.Storage, cancellationToken).ConfigureAwait(false);
         app.Details.Forget(location.Storage);
         // What's there now is what it's on from here on
         var details = await GetDetailsAsync(name, cancellationToken).ConfigureAwait(false);
@@ -284,8 +285,13 @@ internal sealed class LocationOperations(NaqelApp app) : ILocationOperations
         {
             throw Errors.NotFound("locations.notFound", ("name", name));
         }
+        var removed = app.StorageLocations.Find(name);
         await Registry.RemoveAsync(name, cancellationToken).ConfigureAwait(false);
         await app.Mounts.ForgetAsync(name, cancellationToken).ConfigureAwait(false);
+        if (removed != null)
+        {
+            await app.WorkFolder.ForgetMountAsync(removed.Storage, cancellationToken).ConfigureAwait(false);
+        }
         app.Events.Publish(new LocationsChanged { Time = app.Now });
     }, cancellationToken);
 

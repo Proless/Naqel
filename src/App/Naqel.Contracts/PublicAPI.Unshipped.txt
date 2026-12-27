@@ -354,6 +354,8 @@ Naqel.Contracts.SetResolverRequest.Deconstruct(out string! Resolver) -> void
 Naqel.Contracts.IResolverOperations
 Naqel.Contracts.ResolverInfo.Engine.get -> string!
 Naqel.Contracts.ResolverInfo.Engine.init -> void
+Naqel.Contracts.ResolverInfo.Needs.get -> Naqel.Plugins.StorageNeeds
+Naqel.Contracts.ResolverInfo.Needs.init -> void
 Naqel.Contracts.ResolverInfo.Title.get -> string!
 Naqel.Contracts.ResolverInfo.Title.init -> void
 Naqel.Contracts.ResolverInfo

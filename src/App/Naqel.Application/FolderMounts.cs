@@ -89,6 +89,13 @@ internal sealed class FolderMounts(ISettingsStore store, string scope, string da
         return missing;
     }
 
+    /// <summary>Whether a folder is there, and on a disk of this computer rather than on a network share.</summary>
+    /// <param name="name">What it's known by (<see cref="MissingAsync"/>)</param>
+    /// <param name="folder">The folder</param>
+    /// <param name="cancellationToken">Stops waiting</param>
+    public async Task<bool> IsOnDiskAsync(string name, FileStorage folder, CancellationToken cancellationToken) =>
+        await MissingAsync(name, folder, fresh: false, cancellationToken).ConfigureAwait(false) == null && _was.TryGetValue(name, out var held) && held.Path == folder.Root && IsDisk(held);
+
     /// <summary>Forgets what a folder was on: it isn't used anymore, or the user goes on with what it's on now.</summary>
     public async Task ForgetAsync(string name, CancellationToken cancellationToken)
     {
@@ -133,6 +140,23 @@ internal sealed class FolderMounts(ISettingsStore store, string scope, string da
 
     private static bool IsNetwork(string type) =>
         type is "nfs" or "nfs4" or "cifs" or "smb3" or "smbfs" or "9p" or "ceph" or "glusterfs" or "afs" or "davfs" || type.StartsWith("fuse.", StringComparison.Ordinal);
+
+    /// <summary>Whether what a folder is on is a disk of this computer rather than a network share.</summary>
+    internal static bool IsDisk(HeldBy held) => !IsNetwork(held.Type) && !(OperatingSystem.IsWindows() && IsNetworkDrive(held.Backend));
+
+    // Windows says of a share what its server's file system is
+    private static bool IsNetworkDrive(string volume)
+    {
+        try
+        {
+            return volume.StartsWith(@"\\", StringComparison.Ordinal) || new DriveInfo(volume).DriveType == DriveType.Network;
+        }
+        catch (ArgumentException)
+        {
+            // A volume without a letter is a disk's
+            return false;
+        }
+    }
 
     /// <summary>What a folder was on.</summary>
     /// <param name="Path">The folder</param>

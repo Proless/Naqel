@@ -29,8 +29,8 @@ internal enum StorageRoute
 /// </summary>
 /// <param name="locations">The storage locations</param>
 /// <param name="localFiles">Whether jobs save to and read from paths of this computer</param>
-/// <param name="uploader">Naqel's own engine, whose resolvers upload to links, as it is now</param>
-internal sealed class StorageRoutes(StorageLocations locations, bool localFiles, Func<NaqelEngine?> uploader)
+/// <param name="engine">Naqel's own engine, whose resolvers upload to links, as it is now</param>
+internal sealed class StorageRoutes(StorageLocations locations, bool localFiles, Func<NaqelEngine?> engine)
 {
     /// <summary>
     /// The storage and the path in it that <paramref name="reference"/> stands for: a link into a location, or, where jobs
@@ -53,12 +53,18 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles,
         return storage != null;
     }
 
+    /// <summary>The folder of this computer that's the location a destination is in, or <c>null</c> where it's in none.</summary>
+    public string? FolderOf(Uri destination) => destination.Scheme == StorageLocations.Scheme && TryLocate(destination, out var storage, out _) && storage is FileStorage folder ? folder.Root : null;
+
     /// <summary>
     /// What uploads to <paramref name="destination"/>, or <c>null</c> where it isn't a link that something uploads to, such as
     /// one to a storage, which <see cref="TryLocate"/> finds.
     /// </summary>
     public NaqelEngine? UploaderTo(Uri destination) =>
-        destination is { IsAbsoluteUri: true, IsFile: false } && destination.Scheme != StorageLocations.Scheme && uploader() is { } engine && engine.UploadsTo(destination) ? engine : null;
+        destination is { IsAbsoluteUri: true, IsFile: false } && destination.Scheme != StorageLocations.Scheme && Engine is { } uploader && uploader.UploadsTo(destination) ? uploader : null;
+
+    /// <summary>Naqel's own engine, which moves what other engines have made to where their jobs go, where there is one.</summary>
+    public NaqelEngine? Engine => engine();
 
     /// <summary>
     /// How an engine with <paramref name="needs"/> saves to <paramref name="destination"/>, or <c>null</c> where it can't.
@@ -69,7 +75,7 @@ internal sealed class StorageRoutes(StorageLocations locations, bool localFiles,
         return needs switch
         {
             StorageNeeds.Transfers => StorageRoute.Direct,
-            StorageNeeds.LocalFolder when storage != null => StorageRoute.WorkFolder,
+            StorageNeeds.LocalFolder when storage != null || UploaderTo(destination) != null => StorageRoute.WorkFolder,
             StorageNeeds.RandomAccess when storage != null => StorageAbilities.Of(storage).RandomAccess ? StorageRoute.Direct : StorageRoute.InOrder,
             StorageNeeds.RandomAccess when UploaderTo(destination) != null => StorageRoute.InOrder,
             _ => null

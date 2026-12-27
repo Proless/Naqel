@@ -64,7 +64,7 @@ Naqel remembers what each location is on. Once it has seen the share, transfers 
 
 ### The work folder
 
-A video is downloaded into a work folder before it's saved to its location. So does a torrent to WebDAV or an upload link keep its buffer there, 512 MB. Unless you say otherwise, that's `work` in the data folder, with a limit of 10 GB for all transfers together; a torrent whose buffer doesn't fit waits in the queue, while a video isn't held back by the limit yet. If `/data` is on a small disk, give Naqel another, or a share the host mounts:
+A video is downloaded into a work folder before it's saved to its location, unless that's a folder on a disk of the server: then it's downloaded in there, in a hidden folder `.naqel-work` that goes when it's done, without the limit below. So does a torrent to WebDAV or an upload link keep its buffer there, 512 MB. Unless you say otherwise, that's `work` in the data folder, with a limit of 10 GB for all transfers together; one that doesn't fit now waits in the queue, and a playlist's next video for those before it to be saved. A video needs up to twice its size there, as its picture and sound are downloaded apart and then joined; one that needs more than the limit isn't downloaded. If `/data` is on a small disk, give Naqel another, or a share the host mounts:
 
 ```bash
 -v /mnt/nas/naqel-work:/work:rslave -e NAQEL_WORKFOLDER=/work -e NAQEL_WORKFOLDERLIMIT=500GB
@@ -74,7 +74,11 @@ A video is downloaded into a work folder before it's saved to its location. So d
 - **The limit** is a size such as `500GB` or `1.5TB`, a unit being a thousand of the one before it, or `0` for none, which is also what a folder you name has unless you set one. 2 GB of the disk always stay free.
 - **Several servers can share one folder:** each has a folder of its own in it, below `.naqel-work`.
 - **A share that isn't mounted** keeps transfers waiting, as with locations.
-- **It can be changed at any time** through the API (`PUT /api/v1/settings`, `workFolder` and `workFolderLimit`), which tries the folder first. Transfers under way finish where they began. `GET /api/v1/settings/work-folder` says which one is used, how much room it has and what's wrong with it; `POST /api/v1/settings/work-folder/use-without-mount` goes on with the folder as it is when its share is gone for good.
+- **It can be changed at any time** in *Settings* › *Transfers* or through the API (`PUT /api/v1/settings`, `workFolder` and `workFolderLimit`), which tries the folder first. Transfers under way finish where they began. `GET /api/v1/settings/work-folder` says which one is used, how much room it has and what's wrong with it; `POST /api/v1/settings/work-folder/use-without-mount` goes on with the folder as it is when its share is gone for good.
+
+### Disk space
+
+2 GB always stay free on each disk of the server that transfers save to, or a tenth of a disk smaller than 20 GB. A transfer that doesn't fit now waits in the queue, saying how much space it needs, and starts by itself once there is some; one larger than the disk fails.
 
 ### HTTPS and a reverse proxy
 

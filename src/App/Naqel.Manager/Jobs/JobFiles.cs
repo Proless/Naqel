@@ -15,29 +15,29 @@ internal sealed class JobFiles : IJobFiles
     // A few files in a folder are looked for one by one, more by listing it
     private const int FewInFolder = 3;
     private const int LookedForAtOnce = 6;
+    // Where among the engine's state a file's delivery keeps how far it is, under a key no engine's starts with
+    private const string DeliveryKey = "naqel.delivery:";
 
     private readonly JobRequest _request;
+    private readonly JobFileParts _parts;
     private readonly SavedFileList _files;
-    private readonly WorkFolders _workFolders;
     private readonly Func<CancellationToken, Task> _checkStorage;
-    private readonly Func<bool> _checkSaved;
     private readonly IStorage? _storage;
     // Where the destination is a link that's uploaded to
     private readonly NaqelEngine? _uploader;
     // The folder in the storage that what's saved goes into
     private readonly string _folder;
 
-    private JobFiles(JobRequest request, WorkFolders workFolders, SavedFileList files, Func<CancellationToken, Task> checkStorage, Func<bool> checkSaved, IStorage? storage, string folder, string? fileName, NaqelEngine? uploader = null)
+    private JobFiles(JobRequest request, JobFileParts parts, Func<CancellationToken, Task> checkStorage, IStorage? storage, string folder, string? fileName, NaqelEngine? uploader = null)
     {
         _request = request;
-        _files = files;
+        _parts = parts;
+        _files = parts.Saved.ListOf(request.JobId);
         _checkStorage = checkStorage;
-        _checkSaved = checkSaved;
         _storage = storage;
         _uploader = uploader;
         _folder = folder;
-        _workFolders = workFolders;
-        WorkFolder = workFolders.Of(request.JobId);
+        WorkFolder = parts.WorkFolders.Of(request.JobId);
         FileName = fileName;
     }
 
@@ -47,51 +47,48 @@ internal sealed class JobFiles : IJobFiles
 
     public bool RandomAccess => _storage is IStorageRandomAccess;
 
-    public bool ReadsBack => _storage is not ILocalStorage || _checkSaved();
+    public bool ReadsBack => _storage is not ILocalStorage || _parts.CheckSaved();
 
     /// <summary>A job's files.</summary>
     /// <param name="request">The job</param>
-    /// <param name="workFolders">The jobs' work folders</param>
-    /// <param name="saved">What jobs saved</param>
-    /// <param name="routes">Say which storage it saves to</param>
+    /// <param name="parts">What the manager has for it</param>
     /// <param name="checkStorage">Throws where what holds the job's location isn't there now</param>
-    /// <param name="checkSaved">Says whether what's copied into the storage is read back and compared</param>
     /// <param name="cancellationToken">Stops looking what its destination is</param>
-    public static async Task<JobFiles> OpenAsync(JobRequest request, WorkFolders workFolders, SavedFiles saved, StorageRoutes routes, Func<CancellationToken, Task> checkStorage, Func<bool> checkSaved, CancellationToken cancellationToken)
+    public static async Task<JobFiles> OpenAsync(JobRequest request, JobFileParts parts, Func<CancellationToken, Task> checkStorage, CancellationToken cancellationToken)
     {
-        var files = saved.ListOf(request.JobId);
-        if (!routes.TryLocate(request.Destination, out var storage, out var path))
+        if (!parts.Routes.TryLocate(request.Destination, out var storage, out var path))
         {
-            return new JobFiles(request, workFolders, files, checkStorage, checkSaved, storage: null, folder: "", fileName: null, routes.UploaderTo(request.Destination));
+            return new JobFiles(request, parts, checkStorage, storage: null, folder: "", NameOf(request.Destination), parts.Routes.UploaderTo(request.Destination));
         }
         // As for a transfer: a name that doesn't end as a folder's does is the file's, unless there's a folder of that name
         var isFolder = path.Length == 0 || request.Destination.AbsolutePath.EndsWith('/')
             || await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { IsFolder: true };
         return isFolder
-            ? new JobFiles(request, workFolders, files, checkStorage, checkSaved, storage, path, fileName: null)
-            : new JobFiles(request, workFolders, files, checkStorage, checkSaved, storage, SavedFiles.ParentOf(path), path[(path.LastIndexOf('/') + 1)..]);
+            ? new JobFiles(request, parts, checkStorage, storage, path, fileName: null)
+            : new JobFiles(request, parts, checkStorage, storage, SavedFiles.ParentOf(path), path[(path.LastIndexOf('/') + 1)..]);
     }
 
-    public Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken) => _workFolders.ReserveAsync(_request.JobId, length, cancellationToken);
+    public Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken) => _parts.WorkFolders.ReserveAsync(_request.JobId, length, cancellationToken);
 
-    public async Task<SavedFile> SaveAsync(string file, string path, string? tag, CancellationToken cancellationToken)
+    public async Task<SavedFile> SaveAsync(string file, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(file);
         ArgumentException.ThrowIfNullOrEmpty(path);
-        var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
-        var target = RelativePath.Combine(_folder, path);
-        var length = new FileInfo(file).Length;
+        var source = FileSource.At(file);
+        var info = await source.GetInfoAsync(cancellationToken).ConfigureAwait(false);
+        var (target, within) = await TargetOfAsync(path, info, cancellationToken).ConfigureAwait(false);
+        (target, var claim) = await _parts.Written.ClaimAsync(_request.JobId, _request.Destination, target, info, cancellationToken).ConfigureAwait(false);
+        using var claimed = claim;
         SavedFile saved;
         string? partial = null;
-        if (storage is FileStorage folder && await folder.TryMoveInAsync(file, target, _request.WriteMode, cancellationToken).ConfigureAwait(false) is { } item)
+        if (target is StorageTarget { Storage: FileStorage folder } inFolder && await folder.TryMoveInAsync(file, inFolder.Path, inFolder.Mode, cancellationToken).ConfigureAwait(false) is { } item)
         {
-            saved = new SavedFile(path, item.Path, folder.LocalPathOf(item.Path), length) { Tag = tag };
+            saved = new SavedFile(path, item.Path, folder.LocalPathOf(item.Path), info.Length) { Tag = tag };
         }
         else
         {
-            var result = await Transfer.From(FileSource.At(file)).To(Noted(storage.OpenWrite(target, _request.WriteMode, null), path, goesOn: false)).WithReadBack(_checkSaved())
-                .RunAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
-            saved = SavedAs(result, path, target, tag);
+            var result = await DeliverAsync(source, target, path, progress, cancellationToken).ConfigureAwait(false);
+            saved = SavedAs(result, path, target is StorageTarget stored ? stored.Path : within, tag);
             partial = PartialOf(result);
         }
         await KeepAsync(saved, partial, cancellationToken).ConfigureAwait(false);
@@ -103,30 +100,40 @@ internal sealed class JobFiles : IJobFiles
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrEmpty(path);
-        var info = await content.GetInfoAsync(cancellationToken).ConfigureAwait(false);
-        string? within = null;
-        ITransferTarget target;
-        if (_uploader != null)
-        {
-            // A job's only file is what the link stands for, unless that's a folder
-            var isLink = !path.Contains('/', StringComparison.Ordinal) && !_request.Destination.AbsolutePath.EndsWith('/');
-            target = await _uploader.UploadAsync(_request, isLink ? "" : path, info, cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            within = RelativePath.Combine(_folder, path);
-            target = Noted((await StorageAsync(cancellationToken).ConfigureAwait(false)).OpenWrite(within, _request.WriteMode, info), path, goesOn: false);
-        }
-        var result = await Transfer.From(content).To(target).WithReadBack(ReadsBack).RunAsync(progress, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var (target, within) = await TargetOfAsync(path, await content.GetInfoAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        var result = await Transfer.From(content).To(Noted(target, path, goesOn: false)).WithReadBack(ReadsBack).RunAsync(progress, cancellationToken: cancellationToken).ConfigureAwait(false);
         var saved = SavedAs(result, path, within, tag);
         await KeepAsync(saved, PartialOf(result), cancellationToken).ConfigureAwait(false);
         return saved;
     }
 
+    // What writes a file where the job goes, and its path in the storage there, if it's one
+    private async Task<(ITransferTarget Target, string? Within)> TargetOfAsync(string path, SourceInfo info, CancellationToken cancellationToken)
+    {
+        if (_uploader != null)
+        {
+            return (await _uploader.UploadAsync(_request, path == FileName ? "" : path, info, cancellationToken).ConfigureAwait(false), null);
+        }
+        var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
+        var within = RelativePath.Combine(_folder, path);
+        return (new StorageTarget(storage, within, _request.WriteMode, storage.OpenWrite(within, _request.WriteMode, info)), within);
+    }
+
+    // Moves a file as Naqel's own engine does, within the job's limits, and goes on where it stopped before
+    private async Task<TransferResult> DeliverAsync(ITransferSource source, ITransferTarget target, string path, IProgress<TransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        var operation = (_parts.Routes.Engine?.Client.From(source) ?? Transfer.From(source)).To(Noted(target, path, goesOn: false))
+            .WithCheckpointStore(new EngineStateCheckpointStore(_parts.State, _request.JobId, DeliveryKey + path))
+            .WithReadBack(_parts.Routes.Engine?.ReadBack ?? _parts.CheckSaved())
+            .Build();
+        using var limited = _parts.Deliveries.Add(_request.JobId, operation);
+        return await operation.RunAsync(progress, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Has a transfer's target note the partial file each of its sessions writes, so it's found where the transfer couldn't
     /// delete it, as when Naqel stopped at once, or the server went on with an upload for a while. Those of earlier transfers
-    /// of the file are deleted when it's written anew, and once more when it's saved (<see cref="KeepAsync"/>), or with the
+    /// of the file are deleted when it's written from its start, and once more when it's saved (<see cref="KeepAsync"/>), or with the
     /// job.
     /// </summary>
     /// <param name="target">What writes the file into the job's storage</param>
@@ -372,6 +379,17 @@ internal sealed class JobFiles : IJobFiles
 
     private static string NameOf(string path) => path[(path.LastIndexOf('/') + 1)..];
 
+    // The file a link stands for, unless that's a folder
+    private static string? NameOf(Uri link)
+    {
+        if (!link.IsAbsoluteUri || NameOf(link.AbsolutePath) is not { Length: > 0 } name)
+        {
+            return null;
+        }
+        var plain = Uri.UnescapeDataString(name);
+        return RelativePath.IsValid(plain) && !plain.Contains('/', StringComparison.Ordinal) ? plain : name;
+    }
+
     private static string PathOf(SavedFile file) => file.StoragePath ?? throw new ArgumentException($"The file '{file.Path}' isn't in a storage", nameof(file));
 
     private static string ShownAt(IStorage storage, string path) => storage is ILocalStorage folder ? folder.LocalPathOf(path) : path;
@@ -391,12 +409,15 @@ internal sealed class JobFiles : IJobFiles
 
         public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
         {
-            await files.DeleteLeftoversAsync(path, isSaved: false, cancellationToken).ConfigureAwait(false);
+            if (request.ResumeToken == null)
+            {
+                await files.DeleteLeftoversAsync(path, isSaved: false, cancellationToken).ConfigureAwait(false);
+            }
             var session = await target.OpenAsync(request, cancellationToken).ConfigureAwait(false);
             if (!(goesOn && session.ResumeToken != null) && session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) is { } partial)
             {
                 var file = new SavedFile(path, partial, null, null);
-                await files._files.AddAsync(new JobFileEntry(file, IsUnfinished: true, IsPartial: true), insteadOf: null, CancellationToken.None).ConfigureAwait(false);
+                await files._files.AddAsync(new JobFileEntry(file, IsUnfinished: true, IsPartial: true), insteadOf: partial, CancellationToken.None).ConfigureAwait(false);
             }
             return session;
         }
@@ -479,3 +500,13 @@ internal sealed class JobFiles : IJobFiles
         public ValueTask DisposeAsync() => session is IAsyncDisposable disposable ? disposable.DisposeAsync() : default;
     }
 }
+
+/// <summary>What the manager has for the files of its jobs.</summary>
+/// <param name="WorkFolders">The jobs' work folders</param>
+/// <param name="Saved">What jobs saved</param>
+/// <param name="Routes">Say which storage a job saves to</param>
+/// <param name="Written">The files jobs write now</param>
+/// <param name="Deliveries">Keep to the jobs' limits</param>
+/// <param name="State">Keeps how far a file is that's being copied</param>
+/// <param name="CheckSaved">Says whether what's copied is read back and compared</param>
+internal sealed record JobFileParts(WorkFolders WorkFolders, SavedFiles Saved, StorageRoutes Routes, WrittenFiles Written, Deliveries Deliveries, IEngineState State, Func<bool> CheckSaved);

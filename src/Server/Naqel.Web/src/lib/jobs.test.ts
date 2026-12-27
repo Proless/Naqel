@@ -4,7 +4,7 @@ import type { NaqelEvent } from '../api/events'
 import { activity, apply, locationsOf, matches, needsSignIn, placeText, remainingSize, siteOf, typeOf, writeModes } from './jobs'
 
 const snapshot = (transferred: number, total: number | null = 10, rate = 0): JobSnapshot =>
-  ({ state: 'Transferring', transferred, total, rate, checked: null, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
+  ({ state: 'Transferring', transferred, total, rate, saved: null, checked: null, contentComplete: false, files: [], error: null, facts: [] }) as JobSnapshot
 
 const job = (id: string, state: JobState = 'Queued', progress = snapshot(0)): JobInfo =>
   ({ id, reference: `https://example.test/${id}`, destination: 'location://downloads/', engine: 'naqel', resolver: 'naqel', state, progress }) as JobInfo
@@ -41,6 +41,11 @@ describe('the jobs the UI shows', () => {
     expect(activity([job('a', 'Checking', { ...snapshot(100, 100), checked: 25 })]).percent).toBe(25)
     expect(activity([job('a', 'Checking', { ...snapshot(100, 100), checked: null })]).percent).toBe(100)
     expect(activity([job('a', 'Transferring', { ...snapshot(50, 100), checked: null })]).percent).toBe(50)
+  })
+
+  it('counts how much was saved once an engine has made all of it, and how fast', () => {
+    const saving = activity([job('a', 'Saving', { ...snapshot(100, 100, 5), saved: 40 })])
+    expect([saving.percent, saving.transferring, saving.bytesPerSecond]).toEqual([40, true, 5])
   })
 
   it('follows the events: added, changed and removed jobs, and progress', () => {

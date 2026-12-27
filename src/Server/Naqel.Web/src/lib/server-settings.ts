@@ -59,6 +59,36 @@ export function withTransfers(settings: NaqelSettings, fields: TransferFields): 
   }
 }
 
+export type WorkFolderInfo = Complete<components['schemas']['WorkFolderInfo']>
+
+/** The work folder as the form edits it: its path, empty for the one Naqel was started with, and its limit in GB, `null` for none given. */
+export interface WorkFolderFields {
+  path: string
+  limit: number | null
+}
+
+const GB = 1_000_000_000
+
+export function workFolderFields(settings: NaqelSettings): WorkFolderFields {
+  return { path: settings.workFolder ?? '', limit: settings.workFolderLimit === null ? null : settings.workFolderLimit / GB }
+}
+
+/** The most the folder typed may hold while no limit is given, in GB, or null for no limit: that of the one Naqel was started with, or none in another. */
+export function defaultLimit(fields: WorkFolderFields, info: WorkFolderInfo): number | null {
+  return fields.path.trim() || !info.limitStartedWith ? null : info.limitStartedWith / GB
+}
+
+/** The most a transfer can ever have in the work folder: its limit, or all of its disk but what always stays free; null where neither is known. */
+export function mostInWorkFolder({ limit, total }: Pick<WorkFolderInfo, 'limit' | 'total'>): number | null {
+  const ofDisk = total ? total - Math.min(2 * GB, total / 10) : null
+  return limit && ofDisk ? Math.min(limit, ofDisk) : limit || ofDisk
+}
+
+/** The settings with the work folder in them, ready to send. */
+export function withWorkFolder(settings: NaqelSettings, fields: WorkFolderFields): NaqelSettings {
+  return { ...settings, workFolder: fields.path.trim() || null, workFolderLimit: fields.limit === null ? null : Math.round(fields.limit * GB) }
+}
+
 /** A plugin source as the form edits it. */
 export interface SourceRow {
   name: string

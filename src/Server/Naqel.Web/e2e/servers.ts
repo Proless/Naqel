@@ -25,6 +25,8 @@ export const servers = {
   // Folders in the open server's container: one with a file in it, and one to save to
   input: '/e2e/in',
   output: '/e2e/out',
+  // And one on a disk of 3 MB in the actions server's
+  small: '/small',
 }
 
 /** Every server, for all workers. */

@@ -72,9 +72,10 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | preparing | Finding out what the link holds. | starting, resolving | `Preparing` | قيد التحضير | Wird vorbereitet | |
 | checking | Checking what's saved against what was expected. | verifying, validating | `Checking` | قيد التحقق | Wird geprüft | |
 | transferring | Moving bytes. | downloading, running | `Transferring` | قيد النقل | Wird übertragen | *Downloading* is wrong for uploads and copies. |
+| waiting for disk space | In the queue until a disk, or the work folder, has room for it; it then starts by itself. | out of space, disk full | `naqel.disk.full`, `naqel.workFolder.full` | في انتظار توفّر مساحة على القرص | Warten auf Speicherplatz | |
 | response required | Waiting for the user's response to a prompt. | blocked, waiting, needs attention | `AwaitingResponse` | الرد مطلوب | Antwort erforderlich | *Needs attention* is the group it's in, with the failed transfers. |
 | paused | Stopped by the user, to go on where it stopped. | stopped, suspended | `Paused` | متوقف مؤقتًا | Pausiert | |
-| finishing | Putting the saved file in its place. | saving, moving | `Finishing` | قيد الإنهاء | Wird abgeschlossen | |
+| finishing | Putting a file that's downloaded whole in its place, also from the work folder to where the transfer goes. | saving, moving | `Finishing`, `Saving` | قيد الإنهاء | Wird abgeschlossen | |
 | seeding | Done, and sharing what it got with others over BitTorrent. | sharing, uploading | `Seeding` | قيد المشاركة | Wird geteilt | |
 | completed | All of it is saved. A transfer *completes*. | finished, done, succeeded | `Completed` | مكتمل | Abgeschlossen | *Done* only closes a dialog. |
 | failed | Ended without all of it, with the reason why. | error, broken | `Failed` | فشل | Fehlgeschlagen | |

@@ -43,6 +43,7 @@ describe("the plugins' translations", () => {
 
     expect(translatePluginMessage('torrents', 'naqel.workFolder.full', 'English', sizes)).toBe('Waiting for space in the work folder: 12.4 GB needed, 950 MB available')
     i18n.global.locale.value = 'de'
+    expect(translatePluginMessage(null, 'naqel.disk.full', 'English', sizes)).toBe('Warten auf Speicherplatz: 12,4 GB erforderlich, 950 MB verfügbar')
     expect(translatePluginMessage(null, 'naqel.workFolder.tooLarge', 'English', { needed: '12400000000', most: '10000000000' })).toBe(
       'Nicht genügend Speicherplatz im Arbeitsordner: 12,4 GB erforderlich, höchstens 10 GB möglich',
     )

@@ -12,6 +12,7 @@ internal sealed class ResolverOperations(NaqelApp app) : IResolverOperations
         {
             PluginId = app.PluginIdOf(resolver.Name),
             AcceptsAnyLink = resolver.AcceptsAnyLink,
+            Needs = resolver.Engine.Needs,
             JobSettings = resolver.JobSettings
         })]);
 

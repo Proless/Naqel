@@ -53,6 +53,7 @@
     "Preparing": "Preparing",
     "Checking": "Checking",
     "Transferring": "Transferring",
+    "Saving": "Finishing",
     "AwaitingResponse": "Response required",
     "Paused": "Paused",
     "Finishing": "Finishing",
@@ -180,6 +181,8 @@
     "row": {
       "retries": "Retries {when}",
       "waitsFor": "Waiting for {name}",
+      "waitsForSpace": "Waiting for disk space",
+      "waitsForWorkFolder": "Waiting for the work folder",
       "sizeOf": "{transferred} of {total}",
       "pausedAt": "Paused at {size}",
       "pausedAtShare": "Paused at {share, number, ::percent}",
@@ -298,6 +301,8 @@
       "totalSize": "{count, plural, one {# transfer} other {# transfers}}, {size}",
       "remains": "{free} will remain free in {location}",
       "tooLarge": "Not enough space in {location}: {size} more needed",
+      "inOrder": "{resolver} downloads files sequentially to this destination, which may be slower.",
+      "workFolderTooSmall": "{name} may need up to {needed} in the work folder, which holds {most} at most",
       "notALink": "“{text}” isn't a valid link.",
       "chooseWhere": "Choose a destination.",
       "chooseWhereServer": "Choose a location.",
@@ -694,6 +699,25 @@
       "atLeastOne": "Enter at least 1.",
       "wholeNumber": "Enter a whole number, or leave empty for unlimited."
     },
+    "workFolder": {
+      "title": "Work folder",
+      "description": "Temporary storage for videos and other files that are processed before they are saved to their location.",
+      "loading": "Loading the work folder",
+      "path": "Path",
+      "pathHelp": "Full path of an existing folder on the server. Leave empty to use {path}.",
+      "pathHelpDesktop": "Full path of an existing folder on this computer. Leave empty to use {path}.",
+      "limit": "Size limit (GB)",
+      "limitHelp": "Maximum space for all transfers together. Enter 0 for unlimited. 2 GB of disk space are always kept free.",
+      "unlimited": "Unlimited",
+      "used": "{used} used",
+      "usedOf": "{used} of {limit} used",
+      "works": "Work folder works",
+      "failed": "Work folder can't be used",
+      "wrongLimit": "Enter 0 or more.",
+      "saved": "Work folder saved",
+      "runningStay": "Running transfers finish in the previous folder.",
+      "useDescription": "Transfers will be processed on the local disk instead."
+    },
     "pluginSources": {
       "title": "Plugin sources",
       "description": "NuGet feeds and folders to install plugins from."
@@ -999,6 +1023,10 @@
       "locations": {
         "missing": "Location {name} is unavailable: {backend} isn't mounted",
         "silent": "Location {name} is unavailable: {backend} isn't responding"
+      },
+      "disk": {
+        "full": "Waiting for disk space: {needed} needed, {available} available",
+        "tooLarge": "Not enough disk space: {needed} needed, {most} at most"
       },
       "workFolder": {
         "full": "Waiting for space in the work folder: {needed} needed, {available} available",

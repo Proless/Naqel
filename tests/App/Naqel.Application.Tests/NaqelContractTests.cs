@@ -1022,7 +1022,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
     // Takes upload: links, which is all the check before a job starts looks at
     private sealed class UploadResolver : ITargetResolver
     {
-        public bool CanResolve(Uri destination) => destination.Scheme == "upload";
+        public bool IsGone { get; set; }
+
+        public bool CanResolve(Uri destination) => destination.Scheme == "upload" && !IsGone;
 
         public ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken) =>
             throw new TransferException("Uploads aren't real here", TransferErrorKind.Unsupported);
@@ -1702,10 +1704,47 @@ public abstract class NaqelContractTests : IAsyncLifetime
         await naqel.Jobs.RemoveAsync(second, cancellationToken: Token);
         await Eventually.Async(() => !Directory.Exists(Path.GetDirectoryName(there)), "what's this Naqel's there is gone");
         Assert.True(others.Exists);
+        await naqel.Locations.RemoveAsync("downloads", Token);
         await StopAsync(naqel);
         await StartAsync(builtIns: Videos);
         Assert.Equal(["[]"], await DatabaseColumnAsync("SELECT Value FROM Settings WHERE Key = 'workFolders'"));
         Assert.Empty(await DatabaseColumnAsync("SELECT Value FROM Settings WHERE Scope = 'naqel.workFolderMounts'"));
+    }
+
+    [Fact]
+    public async Task What_goes_to_a_folder_of_this_computer_is_worked_on_there_whatever_the_limit_and_leaves_nothing()
+    {
+        var naqel = await StartAsync(workFolder: null, workFolderLimit: 5, builtIns: Videos);
+        await FolderAsync(naqel, "downloads", Downloads);
+        // Before there's anything there
+        var first = await VideoAsync(naqel);
+        Assert.Equal(Path.Combine(Work, first), await DownloadAsync(first));
+        Directory.CreateDirectory(Downloads);
+
+        var second = await VideoAsync(naqel);
+        var there = await DownloadAsync(second);
+
+        Assert.Equal((Path.Combine(Downloads, NaqelsOwn), second), (Path.GetDirectoryName(Path.GetDirectoryName(there)), Path.GetFileName(there)));
+        Assert.Empty(await naqel.Locations.BrowseAsync("downloads", cancellationToken: Token));
+        var files = await _videos.Host!.OpenFilesAsync(_videos.Job(second).Request, Token);
+        (await files.ReserveAsync(1000, Token)).Dispose();
+        Assert.Equal(4, (await naqel.Settings.GetWorkFolderAsync(Token)).Used);
+
+        // After a restart each goes on where it is, also once the user does without the share it was on
+        await StopAsync(naqel);
+        var was = JsonSerializer.Serialize(new FolderMounts.HeldBy(new FileStorage(Downloads).Root, "/mnt/nas", "nas:/films", "nfs4", Apart: true));
+        Assert.Equal(2, (await DatabaseColumnAsync($"UPDATE Settings SET Value = '{was}' WHERE Scope IN ('naqel.mounts', 'naqel.workFolderMounts') RETURNING Key")).Count);
+        naqel = await StartAsync(builtIns: Videos);
+        Assert.Equal("naqel.locations.missing", (await WaitingAsync(naqel, second)).Error!.Key);
+        await naqel.Locations.UseWithoutMountAsync("downloads", Token);
+        Assert.Equal(Path.Combine(Work, first), await DownloadAsync(first));
+        Assert.Equal(there, await DownloadAsync(second));
+        await naqel.Jobs.RemoveAsync(first, cancellationToken: Token);
+        await naqel.Jobs.RemoveAsync(second, cancellationToken: Token);
+        await Eventually.Async(() => !Directory.Exists(Path.Combine(Downloads, NaqelsOwn)), "nothing is left there");
+        await StopAsync(naqel);
+        await StartAsync(builtIns: Videos);
+        Assert.Equal(["[]"], await DatabaseColumnAsync("SELECT Value FROM Settings WHERE Key = 'workFolders'"));
     }
 
     [Fact]
@@ -1922,21 +1961,24 @@ public abstract class NaqelContractTests : IAsyncLifetime
     [Fact]
     public async Task A_destination_an_engine_cant_save_to_is_refused_for_its_jobs_and_a_rule_for_it_passed_over()
     {
+        var uploads = new UploadResolver();
         var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.pieces", registry =>
         {
             registry.AddEngine(new MembersEngine("pieces") { Needs = StorageNeeds.LocalFolder });
-            registry.AddTargetResolver(new UploadResolver(), ResolverRole.Protocol);
+            registry.AddTargetResolver(uploads, ResolverRole.Protocol);
         }));
         await FolderAsync(naqel, "downloads", Downloads);
-        // An upload link, which a program's files aren't saved to
         Uri pieces = new("pieces:x"), link = new("upload://files.test/in/");
-
-        Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(pieces) { Destination = link }, Token)));
+        await RulesAsync(naqel, new DestinationRule(link), new DestinationRule(ToDownloads) { Folder = "torrents" });
         var gone = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(Path.Combine(_temp, "gone.txt"))) { Destination = link }, Token);
         await Eventually.Async(() => naqel.Jobs.GetAsync(gone.Id, Token).Result.State == JobState.Failed, "there's no such file");
-        Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.SetResolverAsync(gone.Id, "pieces", Token)));
+        // Any engine's files are uploaded there
+        Assert.Equal(link, (await naqel.Jobs.AddAsync(new AddJobRequest(pieces), Token)).Destination);
 
-        await RulesAsync(naqel, new DestinationRule(link), new DestinationRule(ToDownloads) { Folder = "torrents" });
+        // As once the plugin that does is removed
+        uploads.IsGone = true;
+        Assert.Equal("jobs.nothingUploads", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(pieces) { Destination = link }, Token)));
+        Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.SetResolverAsync(gone.Id, "pieces", Token)));
         Assert.Equal(new Uri(ToDownloads, "torrents/"), (await naqel.Jobs.AddAsync(new AddJobRequest(pieces), Token)).Destination);
     }
 

@@ -1,4 +1,6 @@
+using Naqel.Files;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Manager;
 
@@ -68,6 +70,14 @@ public sealed class JobManagerOptions
     public Func<string, bool, CancellationToken, Task<JobError?>>? WorkFolderMissing { get; set; }
 
     /// <summary>
+    /// Says which folder jobs work in that save to a location that's a folder of this computer, given that folder: one in it, on
+    /// the same disk, so what they made there is only renamed; or <c>null</c> for <see cref="WorkFolder"/>. It's of this manager
+    /// alone too, has no limit but the 2 GB, and is among <see cref="FormerWorkFolders"/> of managers after this one. Only asked
+    /// for engines that need a folder of this computer. <c>null</c> to never ask.
+    /// </summary>
+    public Func<string, CancellationToken, Task<string?>>? WorkFolderWithin { get; set; }
+
+    /// <summary>
     /// How many bytes the disk a folder is on has available, and in all; tests say what they need.
     /// </summary>
     internal Func<string, (long Available, long Total)> DiskOf { get; set; } = folder =>
@@ -83,6 +93,11 @@ public sealed class JobManagerOptions
             return (long.MaxValue, long.MaxValue);
         }
     };
+
+    /// <summary>
+    /// What a folder jobs save to is on, and how much room that has; tests say what they need.
+    /// </summary>
+    internal Func<string, Task<StorageDetails>> DiskDetailsOf { get; set; } = folder => new FileStorage(folder).GetDetailsAsync(CancellationToken.None);
 
     /// <summary>
     /// Whether a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, continue

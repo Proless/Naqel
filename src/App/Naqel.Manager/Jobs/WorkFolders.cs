@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Naqel.Plugins;
 
 namespace Naqel.Manager;
@@ -13,10 +14,12 @@ namespace Naqel.Manager;
 /// <param name="formers">The folders they were in before, where jobs may have content still</param>
 /// <param name="missing">Says why a folder they're in can't be used now, such as a share that isn't mounted, or
 /// <c>null</c> where it can; anew where asked for, or as it was a moment ago</param>
+/// <param name="within">Says which folder jobs work in that save to a folder of this computer, given that, or <c>null</c> for
+/// <paramref name="root"/></param>
 /// <param name="diskOf">Says how many bytes the disk a folder is on has available, and in all</param>
 /// <param name="freed">Called when there may be room for a job that waits for it</param>
 internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> formers, Func<string, bool, CancellationToken, Task<JobError?>>? missing,
-    Func<string, (long Available, long Total)> diskOf, Action freed)
+    Func<string, CancellationToken, Task<string?>>? within, Func<string, (long Available, long Total)> diskOf, Action freed)
 {
     /// <summary>
     /// What stays available on the disk whatever jobs write, as the system and Naqel's own data need it; a tenth of a disk
@@ -28,10 +31,10 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
 
     private readonly Lock _lock = new();
     private readonly List<string> _formers = [.. formers.Where(former => former != root)];
-    // The jobs that have content in a folder they were in before, and which
+    // The jobs that work in another folder: one they were in before, as they have content there, or one where they save to
     private readonly Dictionary<string, string> _elsewhere = new(StringComparer.Ordinal);
     private readonly List<Reservation> _reserved = [];
-    // How much each job that found no room waits for, until it has it
+    // How much each job that waits in the queue for room needs, until it has it
     private readonly Dictionary<string, long> _waiting = new(StringComparer.Ordinal);
     private string _root = root;
     private long? _limit = limit;
@@ -120,6 +123,35 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         freed();
     }
 
+    /// <summary>
+    /// Has a job that saves to a folder of this computer work there, where it's on a disk of its own, unless it has begun
+    /// somewhere else.
+    /// </summary>
+    public async Task WorkWithinAsync(string jobId, string folder, CancellationToken cancellationToken)
+    {
+        // Where the folder it would be in isn't there it can't be told, and what's on a share isn't asked for then
+        if (within == null || IsElsewhere() || await MissingAsync(jobId, fresh: false, cancellationToken).ConfigureAwait(false) == null && Directory.Exists(Of(jobId))
+            || await within(folder, cancellationToken).ConfigureAwait(false) is not { } root)
+        {
+            return;
+        }
+        lock (_lock)
+        {
+            if (root != _root && _elsewhere.TryAdd(jobId, root) && !_formers.Contains(root))
+            {
+                _formers.Add(root);
+            }
+        }
+
+        bool IsElsewhere()
+        {
+            lock (_lock)
+            {
+                return _elsewhere.ContainsKey(jobId);
+            }
+        }
+    }
+
     /// <summary>Why a job's folder can't be used now, or <c>null</c> where it can.</summary>
     public Task<JobError?> MissingAsync(string jobId, bool fresh, CancellationToken cancellationToken) => MissingInAsync(RootOf(jobId), fresh, cancellationToken);
 
@@ -143,7 +175,8 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         while (true)
         {
             var room = RoomFor(jobId, length);
-            if (length > room.Most)
+            // What's written already is there, however large
+            if (length > room.Most && room.Lacking > 0)
             {
                 throw new JobErrorException(WorkFolderErrors.TooLargeFor(length, room.Most), TransferSide.Engine);
             }
@@ -156,7 +189,6 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
                 }
                 if (room.Lacking > 0)
                 {
-                    _waiting[jobId] = length;
                     throw new JobErrorException(room.ErrorFor(length), TransferSide.Engine);
                 }
                 _waiting.Remove(jobId);
@@ -168,7 +200,22 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         }
     }
 
-    /// <summary>What a job that found no room waits with, until there's enough; <c>null</c> for one that doesn't wait.</summary>
+    /// <summary>
+    /// Has a job that failed as it found no room wait for it. Not every one that finds none: it may go on with what it has,
+    /// and what that takes is what it lacked.
+    /// </summary>
+    public void Wait(string jobId, JobError full)
+    {
+        if (long.TryParse(full.Arguments.GetValueOrDefault(WorkFolderErrors.NeededArgument), NumberStyles.None, CultureInfo.InvariantCulture, out var length))
+        {
+            lock (_lock)
+            {
+                _waiting[jobId] = length;
+            }
+        }
+    }
+
+    /// <summary>What a job that waits for room waits with, until there's enough; <c>null</c> for one that doesn't wait.</summary>
     public JobError? WaitOf(string jobId)
     {
         long length;
@@ -181,6 +228,17 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         }
         var room = RoomFor(jobId, length);
         return room.Lacking > 0 ? room.ErrorFor(length) : null;
+    }
+
+    /// <summary>How many bytes jobs have room for and haven't written yet, in each folder they're in.</summary>
+    public IReadOnlyList<(string Root, long Bytes)> Coming()
+    {
+        List<(string JobId, string Root, long Length)> reserved;
+        lock (_lock)
+        {
+            reserved = [.. _reserved.GroupBy(each => each.JobId, StringComparer.Ordinal).Select(job => (job.Key, RootOf(job.Key), job.Sum(each => each.Length)))];
+        }
+        return [.. reserved.GroupBy(job => job.Root, StringComparer.Ordinal).Select(root => (root.Key, root.Sum(job => Math.Max(0, job.Length - SizeOf(Path.Combine(job.Root, job.JobId))))))];
     }
 
     /// <summary>How many bytes jobs have in the folder they're in now.</summary>
@@ -233,7 +291,7 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         int taken;
         lock (_lock)
         {
-            // The limit is for the folder jobs are in now; in one before they only finish
+            // The limit is for that folder; in one before jobs only finish, and one they save to is the user's for that
             limit = root == _root ? _limit : null;
             taken = _taken;
             reserved = _reserved.Where(each => RootOf(each.JobId) == root).GroupBy(each => each.JobId, StringComparer.Ordinal).ToDictionary(job => job.Key, job => job.Sum(each => each.Length), StringComparer.Ordinal);

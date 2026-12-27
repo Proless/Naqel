@@ -152,6 +152,35 @@ test.describe("Naqel's settings", () => {
     await expect(page.locator('[data-location="e2e-out"]').getByText('Default', { exact: true })).toBeVisible()
   })
 
+  test('the work folder says where it is and how much room it has, and another is tried before it is kept', async ({ page, request }) => {
+    await page.goto('/settings/transfers')
+    const section = page.getByTestId('work-folder')
+    const now = section.getByTestId('work-folder-now')
+    await expect(now).toContainText('/data/work')
+    await expect(now).toContainText('0 B of 10 GB used')
+    await expect(now).toContainText(/ free of /)
+    await settled(page)
+    await section.screenshot({ path: `${screenshots}/settings-work-folder.png` })
+
+    await section.getByLabel('Path').fill('/nowhere')
+    await section.getByRole('button', { name: 'Test' }).click()
+    await expect(page.getByText("Work folder /nowhere doesn't exist", { exact: true })).toBeVisible()
+    await section.getByRole('button', { name: 'Save' }).click()
+    await expect(section.getByRole('alert')).toHaveText("Work folder /nowhere doesn't exist")
+
+    // Another has no limit unless it's given one
+    await section.getByLabel('Path').fill(servers.output)
+    await expect(section.getByLabel('Size limit (GB)')).toHaveAttribute('placeholder', 'Unlimited')
+    await section.getByLabel('Size limit (GB)').fill('2.5')
+    await section.getByRole('button', { name: 'Test' }).click()
+    await expect(toast(page, 'Work folder works')).toBeVisible()
+    await section.getByRole('button', { name: 'Save' }).click()
+    await expect(toast(page, 'Work folder saved')).toBeVisible()
+    await expect(now).toContainText(servers.output)
+    await expect(now).toContainText('0 B of 2.5 GB used')
+    expect(await settingsOf(request)).toMatchObject({ workFolder: servers.output, workFolderLimit: 2_500_000_000 })
+  })
+
   test('the plugin sources are listed after the one that comes with Naqel, and added, named, turned off and checked', async ({ page, request }) => {
     await page.goto('/settings/plugin-sources')
     const section = page.getByRole('region', { name: 'Plugin sources' })

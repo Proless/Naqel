@@ -19,6 +19,10 @@ const { t } = useI18n()
 // Not written in the template, whose type check stumbles over its slashes
 const exampleLink = 'https://dav.example.com/files/'
 
+const toHelp = computed(() => {
+  if (draft.to === RULES) return t('transfers.adding.useRulesHelp')
+  return draft.inOrder ? t('transfers.adding.inOrder', { resolver: resolvers.titleOf(draft.inOrder) }) : undefined
+})
 const writeModeHelp = computed(() => writeModes.find((mode) => mode.value === draft.writeMode)?.description)
 // The labels rules can go by and those transfers have already are there to choose
 const knownLabels = computed(() =>
@@ -41,7 +45,7 @@ const resolverHelp = computed(() => {
 
 <template>
   <div class="options">
-    <UFormField :label="t('transfers.adding.to')" :help="draft.to === RULES ? t('transfers.adding.useRulesHelp') : undefined">
+    <UFormField :label="t('transfers.adding.to')" :help="toHelp" data-testid="new-to-field">
       <NewDestination />
     </UFormField>
     <DestinationFolder v-model="draft.to" />

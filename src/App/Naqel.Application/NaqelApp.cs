@@ -192,6 +192,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         await Database.DisposeAsync().ConfigureAwait(false);
         _stopping.Dispose();
         _changes.Dispose();
+        WorkFolder.Dispose();
     }
 
     // What a location lacks, or null where it's there, or isn't a folder of this computer
@@ -272,6 +273,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             WorkFolderLimit = WorkFolder.Current.Limit,
             FormerWorkFolders = WorkFolder.Formers,
             WorkFolderMissing = WorkFolder.MissingAsync,
+            WorkFolderWithin = WorkFolder.WithinAsync,
             TimeProvider = _options.TimeProvider
         };
         var engine = new NaqelEngine(engineOptions);

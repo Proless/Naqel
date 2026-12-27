@@ -12,10 +12,11 @@ namespace Naqel.Manager;
 /// <param name="locations">Say whether what a job reads from and saves to is there</param>
 /// <param name="files">Say whether another job writes the file one is to replace</param>
 /// <param name="workFolders">Say whether the folder jobs work in is there, and has room</param>
+/// <param name="disks">Say whether the disk a job saves to has room for it</param>
 /// <param name="routes">Say whether a job needs that</param>
 /// <param name="time">The clock</param>
 /// <param name="waited">Called when the first of the jobs that wait may be tried again</param>
-internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, StorageLocations locations, WrittenFiles files, WorkFolders workFolders, StorageRoutes routes, TimeProvider time, Action waited) : IAsyncDisposable
+internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, StorageLocations locations, WrittenFiles files, WorkFolders workFolders, DiskRoom disks, StorageRoutes routes, TimeProvider time, Action waited) : IAsyncDisposable
 {
     /// <summary>How often a location whose storage is missing is looked at again, while jobs wait for it.</summary>
     internal static readonly TimeSpan LooksAgain = TimeSpan.FromSeconds(30);
@@ -43,9 +44,10 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
     {
         var now = jobs.Now;
         var active = jobs.All.Count(job => job.Info.State.IsActive());
+        var looks = new DiskRoom.Looks();
         if (active < MaxActive || jobs.All.Exists(IsHeld))
         {
-            await HoldAsync(now).ConfigureAwait(false);
+            await HoldAsync(now, looks).ConfigureAwait(false);
         }
         Dictionary<string, int>? activeByHost = null;
         // Once for all, as thousands can wait for the same host
@@ -62,6 +64,12 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
             var host = HostOf(job, known);
             if (host != null && (host.MaxActiveJobs ?? MaxActivePerHost) is > 0 and var most && activeByHost.GetValueOrDefault(host.Name) >= most)
             {
+                continue;
+            }
+            // Beside those just started
+            if (await disks.LackingAsync(job, looks: looks).ConfigureAwait(false) is { } lacking)
+            {
+                await FailAsync(job, lacking).ConfigureAwait(false);
                 continue;
             }
             await StartAsync(job).ConfigureAwait(false);
@@ -89,12 +97,12 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
     private static bool IsDue(ManagedJob job, DateTimeOffset now) => job.Info.State == JobState.Queued && !(job.Info.WaitsUntil > now);
 
     // A queued job has an error only while it waits: for a time, or, without one, for a location's storage, for a file or for
-    // room in the work folder
+    // room in the work folder or on the disk
     private static bool IsHeld(ManagedJob job) => job.Info is { State: JobState.Queued, Error: not null, WaitsUntil: null };
 
     // Has the queued jobs whose storage is missing, or whose file another job writes, wait for it, and those that have it
     // again wait for their turn
-    private async Task HoldAsync(DateTimeOffset now)
+    private async Task HoldAsync(DateTimeOffset now, DiskRoom.Looks looks)
     {
         var asked = new Dictionary<string, JobError?>(StringComparer.Ordinal);
         // The first of those that wait for a file has it next, and may be on its way to it already
@@ -108,6 +116,11 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
                 missing = FileInUse.ErrorFor(wait.Name);
             }
             missing ??= workFolders.WaitOf(job.Info.Id);
+            // One that can never have the room fails once it's its turn
+            if (missing == null && await disks.LackingAsync(job, looks: looks).ConfigureAwait(false) is { IsTransient: true } lacking)
+            {
+                missing = lacking;
+            }
             // By its words, as an error is equal only to itself
             if (missing == null ? IsHeld(job) : missing.Message != job.Info.Error?.Message || !IsHeld(job))
             {
@@ -144,21 +157,32 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
                 return missing;
             }
         }
-        return job.Engine is { } engine && routes.Find(engine.Needs, job.Info.Destination) is StorageRoute.WorkFolder or StorageRoute.InOrder
-            ? await workFolders.MissingAsync(job.Info.Id, fresh, jobs.Shutdown).ConfigureAwait(false)
-            : null;
+        if (job.Engine is not { } engine || routes.Find(engine.Needs, job.Info.Destination) is not (StorageRoute.WorkFolder or StorageRoute.InOrder))
+        {
+            return null;
+        }
+        if (engine.Needs == StorageNeeds.LocalFolder && routes.FolderOf(job.Info.Destination) is { } folder)
+        {
+            await workFolders.WorkWithinAsync(job.Info.Id, folder, jobs.Shutdown).ConfigureAwait(false);
+        }
+        return await workFolders.MissingAsync(job.Info.Id, fresh, jobs.Shutdown).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Takes in that a job failed: one whose location's storage, or the folder it works in, is missing waits in the queue until
-    /// it's back, one that's to replace a file another job writes until that's done, and one that has no room to work until it
-    /// has; one asked to come back later waits there, unless it has only been waiting for too long; any other failed.
+    /// it's back, one that's to replace a file another job writes until that's done, and one that has no room to work, or on the disk, until
+    /// it has; one asked to come back later waits there, unless it has only been waiting for too long; any other failed.
     /// </summary>
     public async Task FailAsync(ManagedJob job, JobError error)
     {
         if (await MissingAsync(job, new Dictionary<string, JobError?>(StringComparer.Ordinal), fresh: true).ConfigureAwait(false) is { } missing
-            || FileInUse.Is(missing = error) || missing.Key == WorkFolderErrors.FullKey)
+            || FileInUse.Is(missing = error) || missing.Key is WorkFolderErrors.FullKey or DiskErrors.FullKey
+            || error is { Kind: TransferErrorKind.InsufficientStorage, Key: null } && await disks.LackingAsync(job, full: true).ConfigureAwait(false) is { IsTransient: true } full && (missing = full) != null)
         {
+            if (missing.Key == WorkFolderErrors.FullKey)
+            {
+                workFolders.Wait(job.Info.Id, missing);
+            }
             job.WaitingSince = null;
             await jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = missing, WaitsUntil = null }, JobEventKind.StateChanged).ConfigureAwait(false);
             return;
@@ -188,6 +212,9 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
         try
         {
             job.StartedAfter = ManagerMessage.Last;
+            // One that said before how much it is was looked at just now, by what it had when it stopped, which an engine may not
+            // say again at once as it goes on
+            job.HasRoom = job.Info.Progress.Total != null;
             if (job.Engine == null)
             {
                 throw new InvalidOperationException($"The engine {job.Info.Engine} isn't available");

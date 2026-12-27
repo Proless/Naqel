@@ -111,7 +111,7 @@ internal sealed class MemoryJobFiles : IJobFiles
 
     public Task<IReadOnlyList<SavedFile>> GetUnfinishedAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SavedFile>>([.. Unfinished]);
 
-    public Task<SavedFile> SaveAsync(string file, string path, string? tag, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<SavedFile> SaveAsync(string file, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<SavedFile> SaveAsync(ITransferSource content, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken) =>
         throw new NotSupportedException();

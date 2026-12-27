@@ -58,6 +58,8 @@ public sealed class JobManager : IAsyncDisposable
     private readonly WrittenFiles _files;
     private readonly SavedFiles _saved;
     private readonly WorkFolders _workFolders;
+    private readonly DiskRoom _disks;
+    private readonly Deliveries _deliveries;
     private readonly JobFolders _folders;
     private readonly JobSchedule _schedule;
     private readonly CompletionRunner _completion;
@@ -96,13 +98,15 @@ public sealed class JobManager : IAsyncDisposable
         _jobs = new JobTable(_store, options.TimeProvider, _shutdown.Token);
         _jobs.Emitted += Dispatch;
         _saved = new SavedFiles(_store, _routes);
-        _workFolders = new WorkFolders(options.WorkFolder, options.WorkFolderLimit, options.FormerWorkFolders, options.WorkFolderMissing, options.DiskOf, () => _reports.Writer.TryWrite(new QueueChanged()));
+        _workFolders = new WorkFolders(options.WorkFolder, options.WorkFolderLimit, options.FormerWorkFolders, options.WorkFolderMissing, options.WorkFolderWithin, options.DiskOf, () => _reports.Writer.TryWrite(new QueueChanged()));
+        _deliveries = new Deliveries(jobId => _jobs.Find(jobId)?.Limits ?? JobLimits.None, () => (_routes.Engine?.TransferOptions ?? TransferOptions.Default).MaxConnections);
         _moves = new FileMoves(_jobs, _saved, OnFaulted);
         _files = new WrittenFiles(() => _reports.Writer.TryWrite(new QueueChanged()));
         _folders = new JobFolders(_locations, options.LocalFiles);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
-        _schedule = new JobSchedule(_jobs, Resolvers, _locations, _files, _workFolders, _routes, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
+        _disks = new DiskRoom(_jobs, _routes, _workFolders, options.DiskDetailsOf);
+        _schedule = new JobSchedule(_jobs, Resolvers, _locations, _files, _workFolders, _disks, _routes, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
         {
             MaxActive = options.MaxActiveJobs,
             MaxActivePerHost = options.MaxActiveJobsPerHost
@@ -213,7 +217,7 @@ public sealed class JobManager : IAsyncDisposable
         _reportLoop = Task.Run(ProcessReportsAsync, CancellationToken.None);
 
         await _accounts.LoadAsync(cancellationToken).ConfigureAwait(false);
-        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, () => _checkSavedFiles, PlaceAsync);
+        _engineHost = new EngineHost(_reports.Writer, _store, _prompts, _locations, _routes, _files, _saved, _workFolders, _deliveries, () => _checkSavedFiles, PlaceAsync);
         var failed = new List<EngineFailure>();
         foreach (var engine in _engines)
         {
@@ -580,6 +584,7 @@ public sealed class JobManager : IAsyncDisposable
             await _saved.DeleteUnfinishedAsync(job.Info, _shutdown.Token).ConfigureAwait(false);
         }
         _saved.Forget(job.Info.Id);
+        _files.Forget(job.Info.Id);
         await _workFolders.DeleteAsync(job.Info.Id, _shutdown.Token).ConfigureAwait(false);
     }
 
@@ -605,20 +610,25 @@ public sealed class JobManager : IAsyncDisposable
     /// </summary>
     /// <exception cref="KeyNotFoundException">There's no such job</exception>
     /// <exception cref="NotSupportedException">The job's engine can't limit single jobs</exception>
-    public Task SetJobLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default) => WithJobAsync(jobId, async job =>
+    public async Task SetJobLimitsAsync(string jobId, JobLimits limits, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(limits);
-        if (job.Engine is { Capabilities.JobLimits: false } engine)
+        await WithJobAsync(jobId, async job =>
         {
-            throw new NotSupportedException($"The engine {engine.Name} can't limit single jobs");
-        }
-        if (job.EngineJob != null)
-        {
-            await job.EngineJob.SetLimitsAsync(limits, _shutdown.Token).ConfigureAwait(false);
-        }
-        job.Info = job.Info with { Limits = limits };
-        await _jobs.SaveAsync(job).ConfigureAwait(false);
-    }, cancellationToken);
+            if (job.Engine is { Capabilities.JobLimits: false } engine)
+            {
+                throw new NotSupportedException($"The engine {engine.Name} can't limit single jobs");
+            }
+            if (job.EngineJob != null)
+            {
+                await job.EngineJob.SetLimitsAsync(limits, _shutdown.Token).ConfigureAwait(false);
+            }
+            job.Info = job.Info with { Limits = limits };
+            await _jobs.SaveAsync(job).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+        // Only now does whoever looks at the job find its new limits, so none that begins meanwhile keeps the old ones
+        _deliveries.Update(jobId);
+    }
 
     /// <summary>
     /// Changes the limits of every engine that can limit its jobs together. Each engine gets the whole limit.
@@ -1100,6 +1110,10 @@ public sealed class JobManager : IAsyncDisposable
             job.Info = info;
             await _schedule.FailAsync(job, snapshot.Error ?? new JobError(TransferErrorKind.Unknown, "The engine reported a failure without an error", IsTransient: false)).ConfigureAwait(false);
         }
+        else if (snapshot.State == JobState.Transferring && snapshot.Total != null && !job.HasRoom && await LacksRoomAsync(job, info).ConfigureAwait(false))
+        {
+            // It waits, or failed, before it has written much
+        }
         else if (job.OpenPrompts > 0)
         {
             // The job awaits the user's response, whatever the engine is doing meanwhile
@@ -1118,6 +1132,28 @@ public sealed class JobManager : IAsyncDisposable
         {
             job.Info = info;
         }
+    }
+
+    // Looks once whether the disk has room for a job, as soon as that says how much it is, and stops it where it hasn't
+    private async Task<bool> LacksRoomAsync(ManagedJob job, JobInfo info)
+    {
+        (job.Info, job.HasRoom) = (info, true);
+        var looks = new DiskRoom.Looks();
+        if (!job.Engine!.Capabilities.Pause || await _disks.LackingAsync(job, begun: true, looks: looks).ConfigureAwait(false) == null)
+        {
+            return false;
+        }
+        // Meanwhile it went on writing, and what it has written since its report is both gone from the disk and not to come any
+        // more: by what it has now, a small file may be there already
+        job.Info = info with { Progress = info.Progress with { Transferred = Math.Max(info.Progress.Transferred, job.EngineJob!.Snapshot.Transferred) } };
+        if (await _disks.LackingAsync(job, begun: true, looks: looks).ConfigureAwait(false) is not { } lacking)
+        {
+            job.Info = info;
+            return false;
+        }
+        await job.EngineJob!.PauseAsync(_shutdown.Token).ConfigureAwait(false);
+        await _schedule.FailAsync(job, lacking).ConfigureAwait(false);
+        return true;
     }
 
     // A running job with an open prompt awaits the response, and goes back to what its engine does once none is open
