@@ -537,7 +537,8 @@ public sealed class YtDlpEngineTests : IAsyncLifetime
         var job = await manager.AddAsync(new Uri("https://www.youtube.com/playlist?list=PL1"), Downloads, writeMode: WriteMode.Fail, cancellationToken: Token);
         var failed = await UntilAsync(manager, job.Id, JobState.Failed);
 
-        Assert.Equal((TransferErrorKind.AlreadyExists, 1), (failed.Error!.Kind, _ytDlp.Stopped));
+        Assert.Equal(TransferErrorKind.AlreadyExists, failed.Error!.Kind);
+        await Wait.UntilAsync(() => _ytDlp.Stopped == 1, () => "yt-dlp is stopped");
         Assert.Equal("earlier", await File.ReadAllTextAsync(Path.Combine(folder, "One [v0].mp4"), Token));
     }
 
