@@ -95,11 +95,17 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
         ArgumentNullException.ThrowIfNull(request?.Ids, nameof(request));
         var ids = request.Ids.ToHashSet(StringComparer.Ordinal);
         var files = ids.Select(id => _all.GetValueOrDefault(id)).OfType<DeviceStorage>().ToList();
+        if (request.IsLeaving)
+        {
+            files.ForEach(files => files.Device = null);
+            return new NextDeviceRange(null, []);
+        }
         var isBack = files.Exists(files => !files.IsPresent);
         // Those asked about together are there together, so sending one of them says so for the others
         var device = new Device(LongestAbsence, time);
         device.BeginAsking();
         files.ForEach(files => files.Device = device);
+        _ranges.Keep(request.Sending, device);
         // The jobs that waited for them
         var starting = isBack ? manager().CheckQueueAsync(stopping) : Task.CompletedTask;
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stopping);
@@ -109,7 +115,7 @@ internal sealed class DeviceFileOperations(string directory, StorageLocations lo
             {
                 var changed = _ranges.Changed;
                 var forgotten = ids.Where(id => !_all.ContainsKey(id)).ToList();
-                var range = _ranges.Take(ids);
+                var range = request.Sending.Count < DeviceRanges.MostAtOnce ? _ranges.Take(ids) : null;
                 var left = LongestAsking - time.GetElapsedTime(started);
                 if (range != null || forgotten.Count > 0 || left <= TimeSpan.Zero)
                 {

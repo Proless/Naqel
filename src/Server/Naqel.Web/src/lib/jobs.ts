@@ -3,6 +3,7 @@ import type { JobInfo, NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
+import { isOfDevice } from './device-files'
 import { isMoving, isRunning, percent, progressOf } from './format'
 
 /** What a transfer does when a file is there already. */
@@ -34,7 +35,7 @@ export type NewTransfer = { reference: string; destination?: string; folder?: st
 export type Added = { error?: string; code?: NaqelErrorCode }
 
 /**
- * What a transfer does: a download brings what a link names to this side, an upload sends to a link, and a copy
+ * What a transfer does: a download brings what a link names to this side, an upload sends to a link, or files of the user's device anywhere, and a copy
  * moves between this side's own places, its storage locations and, on the desktop, the computer's files.
  */
 export type TransferType = 'download' | 'upload' | 'copy'
@@ -61,6 +62,7 @@ export const typeLooks: Record<TransferType, { readonly label: string; icon: str
 
 export function typeOf(job: Pick<JobInfo, 'reference' | 'destination' | 'resolver'>): TransferType {
   if (!own.has(schemeOf(job.destination))) return 'upload'
+  if (isOfDevice(job.reference) && job.resolver === 'naqel') return 'upload'
   // Another resolver than Naqel's own, such as BitTorrent, gets the content elsewhere, even for a torrent file in a location
   if (!own.has(schemeOf(job.reference)) || job.resolver !== 'naqel') return 'download'
   return 'copy'
@@ -85,6 +87,7 @@ function placeParts(link: string): string[] {
   } catch {
     return []
   }
+  if (isOfDevice(link)) return [t('transfers.yourDevice')]
   if (url.hostname === fromDevice) return []
   if (!own.has(url.protocol)) return url.host ? [url.host] : []
   const folder = decoded(url.pathname.slice(0, url.pathname.lastIndexOf('/')))
@@ -109,7 +112,7 @@ export function siteOf(job: Pick<JobInfo, 'reference' | 'destination' | 'resolve
 /** The storage locations a transfer reads from or saves to, by name. */
 export function locationsOf(job: Pick<JobInfo, 'reference' | 'destination'>): string[] {
   const names = new Set<string>()
-  for (const link of [job.reference, job.destination]) {
+  for (const link of [job.reference, job.destination].filter((each) => !isOfDevice(each))) {
     try {
       const url = new URL(link)
       if (url.protocol === 'location:' && url.hostname) names.add(url.hostname)

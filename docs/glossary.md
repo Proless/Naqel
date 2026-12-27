@@ -50,8 +50,9 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | transfer | Moving content from where it is to where it goes: a download, an upload or a copy. Naqel's list of them is *Transfers*. | job, task, item, entry | `JobInfo`, `/api/v1/jobs` | نقل (pl. عمليات النقل) | Übertragung | The general word; never translate it as *download*. |
 | New transfer | What starts transfers: the bar *From* something *To* somewhere, and the panel it opens into, with the links and files to transfer, where they go and how. | add download, new download, add links | `stores/new-transfer.ts` | عملية نقل جديدة | Neue Übertragung | |
 | download | A transfer from a link to a location, or to a folder on the desktop. | fetch, grab | `'download'` (`TransferType`) | تنزيل | Download | |
-| upload | A transfer from a location or a file to a link. | publish, send | `'upload'` | رفع | Upload | |
+| upload | A transfer from a location or a file to a link, or of files of the user's device to anywhere. | publish, send | `'upload'` | رفع | Upload | |
 | copy | A transfer from one location to another. | move, duplicate | `'copy'` | نسخ | Kopie | |
+| this device, your device | What the user has in front of them, whose files a page or an app sends: *this device* where they're chosen there, *your device* in a transfer, which may be looked at from another. | client, local, browser | `IDeviceFileOperations`, `device-files.ts` | هذا الجهاز، جهازك | dieses Gerät, Ihr Gerät | *This computer* is the one the desktop app runs on. |
 | type | Whether a transfer is a download, an upload or a copy; the transfers are filtered by it, *All types* unless one is chosen. | direction, way | `typeOf()` | النوع | Typ | |
 | link | What a transfer starts from, or goes to in an upload: a web address, a magnet link, a torrent file, a location's path. | URL, reference, address | `reference` | رابط | Link | *URL* only where only a web address will do. |
 | destination | Where a transfer saves: a location, and a folder in it. | target, output | `destination` | الوجهة | Ziel | |
@@ -74,7 +75,7 @@ The *Avoid* column of each term is the same for that thing alone: *delete* is av
 | transferring | Moving bytes. | downloading, running | `Transferring` | قيد النقل | Wird übertragen | *Downloading* is wrong for uploads and copies. |
 | waiting for your device | In the queue until the device its files are on is there to send them; it then goes on by itself. | offline, disconnected, client | `naqel.deviceFiles.absent` | في انتظار جهازك | Warten auf Ihr Gerät | The device in the user's hands, not a disk. |
 | waiting for disk space | In the queue until a disk, or the work folder, has room for it; it then starts by itself. | out of space, disk full | `naqel.disk.full`, `naqel.workFolder.full` | في انتظار توفّر مساحة على القرص | Warten auf Speicherplatz | |
-| response required | Waiting for the user's response to a prompt. | blocked, waiting, needs attention | `AwaitingResponse` | الرد مطلوب | Antwort erforderlich | *Needs attention* is the group it's in, with the failed transfers. |
+| response required | Waiting for the user's response to a prompt. | blocked, waiting, needs attention | `AwaitingResponse` | الرد مطلوب | Antwort erforderlich | *Needs attention* is the group it's in, with the failed transfers and those that wait for the user's device. |
 | paused | Stopped by the user, to go on where it stopped. | stopped, suspended | `Paused` | متوقف مؤقتًا | Pausiert | |
 | finishing | Putting a file that's downloaded whole in its place, also from the work folder to where the transfer goes. | saving, moving | `Finishing`, `Saving` | قيد الإنهاء | Wird abgeschlossen | |
 | seeding | Done, and sharing what it got with others over BitTorrent. | sharing, uploading | `Seeding` | قيد المشاركة | Wird geteilt | |

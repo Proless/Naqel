@@ -1983,6 +1983,13 @@ export interface components {
         NextDeviceRangeRequest: {
             /** @description Their ids (string DeviceFiles.Id) */
             ids: string[];
+            /** @description The ranges the caller is sending now, which nobody else is asked for meanwhile. */
+            sending?: components["schemas"]["DeviceRange"][];
+            /**
+             * @description Whether the files can't be sent from now on, as when the page that has them is closed; their jobs then wait at once, rather
+             *     than after a minute, and nothing is answered.
+             */
+            isLeaving?: boolean;
         };
         /**
          * @description How much a NoticeBlock matters.

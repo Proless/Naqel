@@ -2,8 +2,8 @@
 # Runs the web UI's browser tests (src/Server/Naqel.Web/e2e) against the server's Docker image, several at once, with
 # Playwright's own image to drive Chromium. Each worker has two servers of its own without a password: one, and one for
 # the tests that change downloads, with folders to copy between and a small disk to fill. The others are one spec's each: a server with a password,
-# one a test gives a password, one whose plugins the tests change, an OpenSSH server for SFTP locations and a Samba server
-# for SMB locations. Screenshots and failures go to src/Server/Naqel.Web/test-results. Needs only docker.
+# one a test gives a password, one whose plugins the tests change, an OpenSSH server for SFTP locations, a Samba server
+# for SMB locations and Apache for WebDAV. Screenshots and failures go to src/Server/Naqel.Web/test-results. Needs only docker.
 #
 #   docker build -f deploy/docker/Dockerfile -t naqel:dev . && deploy/docker/e2e-web.sh naqel:dev
 #
@@ -64,6 +64,10 @@ sftp_host_key="$(docker exec "$run-sftp" ssh-keygen -l -E sha256 -f /etc/ssh/ssh
 docker build --quiet --tag naqel-e2e-smb - < "$servers/smb.Dockerfile" >/dev/null
 docker run -d --name "$run-smb" --network "$run" naqel-e2e-smb >/dev/null
 
+# A WebDAV server
+docker build --quiet --tag naqel-e2e-webdav - < "$servers/webdav.Dockerfile" >/dev/null
+docker run -d --name "$run-webdav" --network "$run" naqel-e2e-webdav >/dev/null
+
 # The tests run on a copy of what they need of the web project, with only the packages they use, in the versions it has
 packages="$(docker run --rm -v "$web/package-lock.json:/lock.json:ro" "$playwright" node -p \
     "['@playwright/test', 'axe-core'].map((name) => name + '@' + require('/lock.json').packages['node_modules/' + name].version).join(' ')")"
@@ -71,7 +75,7 @@ status=0
 docker run --rm --network "$run" --ipc=host \
     -e NAQEL_WORKERS="$workers" -e NAQEL_OPEN="http://$run-open-{worker}:8080" -e NAQEL_ACTIONS="http://$run-actions-{worker}:8080" \
     -e NAQEL_PROTECTED="http://$run-protected:8080" -e NAQEL_FRESH="http://$run-fresh:8080" -e NAQEL_PLUGINS="http://$run-plugins:8080" -e NAQEL_PASSWORD=e2e-password \
-    -e NAQEL_SFTP="$run-sftp" -e NAQEL_SFTP_KEY="$sftp_key" -e NAQEL_SFTP_HOST_KEY="$sftp_host_key" -e NAQEL_SMB="$run-smb" \
+    -e NAQEL_SFTP="$run-sftp" -e NAQEL_SFTP_KEY="$sftp_key" -e NAQEL_SFTP_HOST_KEY="$sftp_host_key" -e NAQEL_SMB="$run-smb" -e NAQEL_WEBDAV="http://$run-webdav" \
     -e NAQEL_RESULTS=/results -v "$web:/web:ro" -v "$results:/results" "$playwright" \
     bash -c 'mkdir -p /e2e/src/lib && cd /e2e && cp -r /web/e2e /web/playwright.config.ts . && cp /web/src/lib/about.ts src/lib/ \
         && npm install --no-audit --no-fund --no-update-notifier --loglevel=error '"$packages"' && npx playwright test "$@"' bash "$@" || status=$?

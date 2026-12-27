@@ -2301,7 +2301,6 @@ public abstract class NaqelContractTests : IAsyncLifetime
     public async Task A_transfer_waits_for_the_users_device_and_goes_on_where_it_was_after_a_restart()
     {
         var naqel = await StartAsync(localFiles: false);
-        AppOf(naqel).Device.LongestAbsence = TimeSpan.FromSeconds(1);
         await FolderAsync(naqel, "downloads", Downloads);
         var content = WriteRandom("device/a.bin", 20_000_000);
         var path = Path.Combine(_temp, "device", "a.bin");
@@ -2316,6 +2315,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         var next = new NextDeviceRangeRequest([files.Id]);
         Assert.Equal(0, (await naqel.DeviceFiles.NextAsync(next, Token)).Range!.Offset);
         await naqel.DeviceFiles.SendAsync(files.Id, 0, 0, new MemoryStream(content, 0, 8_000_000), Token);
+        await naqel.DeviceFiles.NextAsync(new NextDeviceRangeRequest([files.Id]) { IsLeaving = true }, Token);
         var waiting = await WaitingAsync(naqel, job.Id);
         Assert.Equal(("naqel.deviceFiles.absent", "Waiting for your device"), (waiting.Error!.Key, waiting.Error.Message));
 
@@ -2333,6 +2333,31 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.True(await sender.ContinueAsync(files.Id, path, Token));
         await CompletedAsync(naqel, job.Id);
         Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(Downloads, "a.bin"), Token));
+    }
+
+    [Fact]
+    public async Task A_transfer_waits_for_a_device_that_went_without_a_word_and_nobody_else_is_asked_for_what_one_is_sending()
+    {
+        var naqel = await StartAsync(localFiles: false);
+        AppOf(naqel).Device.LongestAbsence = TimeSpan.FromSeconds(1);
+        await FolderAsync(naqel, "downloads", Downloads);
+        var files = Assert.Single(await naqel.DeviceFiles.AddAsync(new AddDeviceFilesRequest([new DeviceFile("a.txt", 5)]), Token));
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = ToDownloads }, Token);
+        var next = new NextDeviceRangeRequest([files.Id]);
+        var range = (await naqel.DeviceFiles.NextAsync(next, Token)).Range!;
+
+        // Longer than one asked for may take to begin, as behind a proxy that takes it all in first
+        using (var asking = CancellationTokenSource.CreateLinkedTokenSource(Token))
+        {
+            var sender = naqel.DeviceFiles.NextAsync(next with { Sending = [range] }, asking.Token);
+            await Task.Delay(TimeSpan.FromSeconds(17), Token);
+            Assert.False(sender.IsCompleted);
+            await asking.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sender);
+        }
+        Assert.Equal(range, (await naqel.DeviceFiles.NextAsync(next, Token)).Range);
+
+        Assert.Equal("naqel.deviceFiles.absent", (await WaitingAsync(naqel, job.Id)).Error!.Key);
     }
 
     [Fact]

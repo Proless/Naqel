@@ -1,4 +1,5 @@
 import type { NaqelErrorCode } from '../api/client'
+import type { DeviceEntry } from './device-files'
 import { iconOf, type PickedItem } from './files'
 import { jobName } from './format'
 import { mayBePage } from './inspections'
@@ -12,6 +13,10 @@ export interface NewItem {
   resolver?: string
   /** The file or folder, for one that was picked. */
   file?: PickedItem
+  /** What it is on this device, for one from there; it has no `file` where a resolver opens it instead of it being transferred itself, such as a torrent file. */
+  device?: DeviceEntry
+  /** The resolver that can open one from this device. */
+  opener?: string
   /** Why it couldn't be added, once that was tried. */
   problem?: { error: string; code?: NaqelErrorCode }
 }

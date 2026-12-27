@@ -107,9 +107,6 @@ internal sealed class DeviceStorage : IStorage
 
     private sealed class Source(DeviceStorage files, int index) : ITransferSource
     {
-        // So that a few parts at once don't take every connection a browser has
-        private const int MostConnections = 3;
-
         private readonly DeviceFile _file = files.About.Files[index];
 
         public Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken) => Task.FromResult(Describe());
@@ -135,7 +132,7 @@ internal sealed class DeviceStorage : IStorage
             SupportsRanges = true,
             // The device may be slow, or gone for a moment, which the stream watches itself
             MayPause = true,
-            MaxConnections = MostConnections,
+            MaxConnections = DeviceRanges.MostAtOnce,
             Identity = $"device:{files.Id}/{_file.Path}",
             Version = VersionOf(_file),
             Name = NameOf(_file.Path),
@@ -232,7 +229,9 @@ internal sealed class Device(TimeSpan longestAbsence, TimeProvider time)
     private long _seen = time.GetTimestamp();
     private int _asking;
 
-    public bool IsPresent => Volatile.Read(ref _asking) > 0 || time.GetElapsedTime(Volatile.Read(ref _seen)) < longestAbsence;
+    public bool IsAsking => Volatile.Read(ref _asking) > 0;
+
+    public bool IsPresent => IsAsking || time.GetElapsedTime(Volatile.Read(ref _seen)) < longestAbsence;
 
     public void Seen() => Volatile.Write(ref _seen, time.GetTimestamp());
 

@@ -3,6 +3,7 @@ import { t } from '../i18n'
 import { computed, ref } from 'vue'
 import { api, dataOf, onUnauthorized, type AccessInfo, type NaqelInfo } from '../api/client'
 import { followEvents, type EventsStatus } from '../api/events'
+import { useDeviceFiles } from './device-files'
 import { useTransfers } from './transfers'
 import { useEnded } from './ended'
 import { useSpeeds } from './speeds'
@@ -99,6 +100,7 @@ export const useServer = defineStore('server', () => {
       follow()
     },
     async signOut() {
+      await useDeviceFiles().stop()
       await api.POST('/api/v1/auth/sign-out')
       await signedOut()
     },

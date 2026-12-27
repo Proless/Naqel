@@ -45,10 +45,10 @@ test('a transfer waits for room on a full disk, saying how much it lacks, and go
   await settled(page)
   await page.screenshot({ path: `${screenshots}/waits-for-space.png` })
   await page.keyboard.press('Escape')
+  await expect(page.getByTestId('details')).toHaveCount(0)
 
-  // It's looked at again by itself every 30 s, or when asked to
+  // Removing one has those that wait looked at again
   await request.delete(`/api/v1/jobs/${first}?deleteData=true`)
-  await row(page, second).getByRole('button', { name: 'Retry now' }).click()
   await expect(row(page, second)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
   await request.delete(`/api/v1/jobs/${second}?deleteData=true`)
 })
@@ -484,7 +484,7 @@ test("what's in New stays while another page is open, until it's closed", async 
 
   await newOf(page).getByRole('button', { name: 'Cancel' }).click()
   await page.getByTestId('new-transfer').click()
-  await expect(newOf(page)).toContainText('Paste or drop links here')
+  await expect(newOf(page)).toContainText('Paste links, drop files and folders here')
   await expect(newOf(page).getByRole('combobox', { name: 'To', exact: true })).toContainText('downloads')
 })
 

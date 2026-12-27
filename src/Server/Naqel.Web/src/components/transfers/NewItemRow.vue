@@ -26,7 +26,7 @@ const problem = computed(() => (props.item.problem?.error === draft.stateOf(prop
     <img v-if="image" :src="image" alt="" class="item__image" />
     <span v-else class="item__tile" aria-hidden="true"><UIcon :name="iconFor(item)" /></span>
     <div class="item__what">
-      <p class="item__name" :title="item.reference"><bdi>{{ name }}</bdi></p>
+      <p class="item__name" :title="item.file && item.device ? name : item.reference"><bdi>{{ name }}</bdi></p>
       <div class="item__about">
         <span class="item__type"><UIcon :name="type.icon" aria-hidden="true" />{{ type.label }}</span>
         <span v-if="from" class="item__from"><bdi>{{ from }}</bdi></span>

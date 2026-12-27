@@ -214,12 +214,12 @@ Done for yt-dlp, whose files also go to upload links this way:
 
 Naqel can't fetch these: the browser has to send them, and may be gone halfway. So the device becomes a source like any other, which Naqel's own engine reads from, and everything else follows from that: the queue, progress, limits, rules, labels and any destination, an upload link included.
 
-Built with 22a: the source, the API and `Naqel.Client`.
+Built with 22a, the source, the API and `Naqel.Client`, and 22b, the web UI (`stores/device-files.ts`).
 
 ```text
 POST /api/v1/device-files                          the paths, sizes and dates of files; answers an id and a link for each file or folder
 GET  /api/v1/device-files/{id}                     the same again, to compare files chosen again
-POST /api/v1/device-files/next                     which ids can be sent; waits until Naqel wants part of one, and answers the file, the offset and the length
+POST /api/v1/device-files/next                     which ids can be sent, and which ranges are being sent; waits until Naqel wants part of one, and answers the file, the offset and the length
 PUT  /api/v1/device-files/{id}/{file}?offset=...   those bytes
 POST /api/v1/device-files/{id}/{file}/refuse       the file was changed or deleted on the device
 ```
@@ -227,12 +227,13 @@ POST /api/v1/device-files/{id}/{file}/refuse       the file was changed or delet
 1. The user drops files or folders, or chooses them, says where they go, and gets normal transfers: a folder is one, each file otherwise one.
 2. Each has a hidden storage location of its own (`location://device-<id>/`, `DeviceStorage`), as files a plugin opens have. So folders, continuing, and waiting for a location that's gone are the same code as for any other.
 3. When a transfer's turn comes, its source asks for a range. The page sends exactly that, 8 MB at a time, below the limits most reverse proxies have, and up to three at once. The transfer reads it straight from the request, which ends once that's done, so the page never sends faster than the destination takes it.
-4. A range that breaks off is asked for again from where it broke off, and one nobody starts sending within 15 seconds is given to whoever asks next. One request asks for all of a page's files, as a browser allows only about six connections.
+4. A range that breaks off is asked for again from where it broke off, and one nobody starts sending within 15 seconds is given to whoever asks next, unless the page says it's sending it, as a proxy may take in all of a range before it passes any on. A proxy that refuses 8 MB gets less at once. One request asks for all of a page's files, as a browser allows only about six connections.
 5. **Nothing is kept on Naqel's computer** but the names, sizes and dates, unless the work folder is to be used when there's room. Where the destination can continue a file (*Folder*, SMB, SFTP), so does the transfer. Where it can't (WebDAV and most upload links), a file is sent again from its start, by itself, once the device was gone for a minute or Naqel restarted; a shorter break doesn't interrupt it.
-6. **When the device is gone** for a minute, neither asking nor sending, the transfer waits in the queue without holding a place, saying *Waiting for your device*, and continues when it's back.
-7. **After closing or reloading the page**, a browser has lost the files. The transfer offers *Choose the file again*, and continues if its name, size and date are the same.
+6. **When the device is gone** for a minute, neither asking nor sending, or at once where the page says it's being closed, the transfer waits in the queue without holding a place, saying *Waiting for your device*, and continues when it's back. The UI has it under *Needs attention*, as only the user can bring the files back.
+7. **After closing or reloading the page**, a browser has lost the files. The transfer offers *Choose the file again*, and continues if its name, size and date are the same. The browser asks before it closes a page that's still sending.
 
-- **A file a plugin opens**, such as a torrent file, is opened as today. Its row can switch to sending the file itself.
+- **A file a plugin opens**, such as a torrent file, is opened. Its row can switch to sending the file itself, and back.
+- **The type** of these transfers is *Upload*, wherever they go.
 - **The desktop app** reads the computer's files itself, so nothing needs to stay open. For dropped files it needs their paths, which the web view may not give; 22c finds out, and otherwise sends them as a browser does.
 - **`Naqel.Client`** has the same (`DeviceFileSender`), for the desktop app's servers, the later Android app and scripts.
 - **Security:** the same sign-in as the rest of the API; only ranges Naqel asked for are taken, never more than the file's stated size; names are checked as paths within the destination; and what belongs to no transfer is forgotten after a day.
@@ -394,7 +395,7 @@ After 21, every engine saves into every location, whatever room there is on Naqe
 | Part | What | Done when |
 |---|---|---|
 | 22a (done) | The device as a source, the API, and `Naqel.Client` | A file larger than the free space arrives identical, also after the connection was lost and the server restarted |
-| 22b | Dropping and choosing files and folders in the web UI, waiting for the device, choosing a file again | Browser tests: a folder into SMB, a file into WebDAV, a reload in the middle |
+| 22b (done) | Dropping and choosing files and folders in the web UI, waiting for the device, choosing a file again | Browser tests: a folder into SMB, a file into WebDAV, a reload in the middle |
 | 22c | Files dropped on the desktop app | A dropped file is copied; by its path if the web view gives it |
 
 ### 23. Copying and moving between locations
