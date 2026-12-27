@@ -111,19 +111,18 @@ internal sealed class SavedFiles(IJobStore store, StorageRoutes routes)
     public void Forget(string jobId) => _lists.TryRemove(jobId, out _);
 
     /// <summary>
-    /// Opens what the storage writes a file with, which makes an unfinished one with a name of its own, or goes on with the
-    /// one there is.
+    /// Opens what the storage writes a file with, to go on with its unfinished one.
     /// </summary>
     /// <param name="storage">Where the file goes</param>
     /// <param name="path">The path it gets once it's whole</param>
     /// <param name="mode">What to do with one that's there</param>
-    /// <param name="unfinished">The path of the unfinished one, or <c>null</c> to make one</param>
+    /// <param name="unfinished">The path of the unfinished one</param>
     /// <param name="length">How long it's to be, when known</param>
     /// <param name="cancellationToken">Stops opening</param>
-    public static Task<ITargetSession> OpenSessionAsync(IStorage storage, string path, WriteMode mode, string? unfinished, long? length, CancellationToken cancellationToken)
+    public static Task<ITargetSession> OpenSessionAsync(IStorage storage, string path, WriteMode mode, string unfinished, long? length, CancellationToken cancellationToken)
     {
         // A folder of this computer knows it by its full path
-        var token = unfinished != null && storage is ILocalStorage folder ? folder.LocalPathOf(unfinished) : unfinished;
+        var token = storage is ILocalStorage folder ? folder.LocalPathOf(unfinished) : unfinished;
         return storage.OpenWrite(path, mode, null).OpenAsync(new TargetOpenRequest(new SourceInfo { Length = length }, token), cancellationToken);
     }
 

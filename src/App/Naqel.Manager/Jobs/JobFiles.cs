@@ -21,6 +21,9 @@ internal sealed class JobFiles : IJobFiles
     private readonly JobRequest _request;
     private readonly JobFileParts _parts;
     private readonly SavedFileList _files;
+    // What failed to make a file, by the file's path: its server may have made it all the same, which only this knows by its name
+    // and deletes as it's asked again
+    private readonly ConcurrentDictionary<string, ITransferTarget> _failedToCreate = new(StringComparer.Ordinal);
     private readonly Func<CancellationToken, Task> _checkStorage;
     private readonly IStorage? _storage;
     // Where the destination is a link that's uploaded to
@@ -250,11 +253,25 @@ internal sealed class JobFiles : IJobFiles
         ArgumentException.ThrowIfNullOrEmpty(path);
         var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
         _ = RandomAccessOf(storage);
-        await using var session = await OpenSessionAsync(storage, path, unfinished: null, length: null, cancellationToken).ConfigureAwait(false);
+        var target = _failedToCreate.TryRemove(path, out var failed) ? failed : storage.OpenWrite(RelativePath.Combine(_folder, path), _request.WriteMode, null);
+        await using var session = await CreateWithAsync(target, path, cancellationToken).ConfigureAwait(false);
         var partial = session.Metadata.GetValueOrDefault(StorageMetadata.PartialPath) ?? throw NotAnywhere(storage);
         var file = new SavedFile(path, partial, null, null) { Tag = tag };
         await _files.AddAsync(new JobFileEntry(file, IsUnfinished: true), insteadOf: null, CancellationToken.None).ConfigureAwait(false);
         return file;
+    }
+
+    private async Task<ITargetSession> CreateWithAsync(ITransferTarget target, string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await target.OpenAsync(new TargetOpenRequest(new SourceInfo()), cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            _failedToCreate[path] = target;
+            throw;
+        }
     }
 
     public async Task<IStorageFile> OpenAsync(SavedFile file, bool write, CancellationToken cancellationToken)
@@ -379,8 +396,8 @@ internal sealed class JobFiles : IJobFiles
         return storage;
     }
 
-    // A file's own unfinished one, new or written before, which the storage names, and gives the file's name once it's whole
-    private Task<ITargetSession> OpenSessionAsync(IStorage storage, string path, string? unfinished, long? length, CancellationToken cancellationToken) =>
+    // A file's own unfinished one, which gets the file's name once it's whole
+    private Task<ITargetSession> OpenSessionAsync(IStorage storage, string path, string unfinished, long? length, CancellationToken cancellationToken) =>
         SavedFiles.OpenSessionAsync(storage, RelativePath.Combine(_folder, path), _request.WriteMode, unfinished, length, cancellationToken);
 
     private static async Task<Dictionary<string, StorageItem>> ListAsync(IStorage storage, string folder, CancellationToken cancellationToken)
