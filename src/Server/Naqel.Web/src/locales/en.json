@@ -150,7 +150,9 @@
       "location": "A location",
       "files": "Files in a location",
       "filesOfComputer": "Files on this computer or in a location",
+      "filesOfDevice": "Files on your device or in a location",
       "toLink": "A link",
+      "toLocationOrLink": "A location or a link",
       "otherLocation": "Another location"
     },
     "empty": {

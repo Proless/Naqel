@@ -14,7 +14,7 @@ const completed = (request: APIRequestContext) => expect.poll(async () => (await
 /** What a file on the WebDAV server has in it, where the tests can look themselves; what's elsewhere is copied there first. */
 const onWebDav = async (request: APIRequestContext, path: string) => (await request.get(`${servers.webdav}/${path}`)).body()
 async function copyToWebDav(request: APIRequestContext, reference: string, folder: string): Promise<void> {
-  expect((await request.post('/api/v1/jobs', { data: { reference, destination: `location://e2e-dav/${folder}/` } })).status()).toBe(201)
+  expect((await request.post('/api/v1/jobs', { data: { reference, destination: `location://e2e-dav/${encodeURIComponent(folder)}/` } })).status()).toBe(201)
   await completed(request)
 }
 
@@ -30,8 +30,11 @@ test.beforeEach(async ({ request }) => {
   }
 })
 
+/** A name of its own for each run, as what one saved stays where the tests can't delete it. */
+const unique = (name: string) => `${name} ${randomBytes(4).toString('hex')}`
+
 test('a folder chosen goes to a share, and a file dropped to a WebDAV server, as they are', async ({ page, request }, info) => {
-  const trip = `Trip ${info.parallelIndex}`
+  const trip = unique('Trip')
   const folder = info.outputPath(trip)
   await mkdir(`${folder}/day 1`, { recursive: true })
   const [first, second, dropped] = [randomBytes(9_000_000), randomBytes(50_000), randomBytes(300_000)]
@@ -39,6 +42,7 @@ test('a folder chosen goes to a share, and a file dropped to a WebDAV server, as
   await writeFile(`${folder}/b.bin`, second)
   await writeFile(`${folder}/empty.txt`, '')
   await page.goto('/transfers')
+  await expect(page.getByText('No transfers yet')).toBeVisible()
 
   await pickOfDevice(page, 'Folder from this device…', folder)
   const adding = newOf(page)
@@ -50,7 +54,7 @@ test('a folder chosen goes to a share, and a file dropped to a WebDAV server, as
   await expect(adding).toHaveCount(0)
 
   // Dropped where a new transfer starts, as a browser hands it over
-  const name = `dropped ${info.parallelIndex}.bin`
+  const name = `${unique('dropped')}.bin`
   const handed = await page.evaluateHandle(
     ({ name, content }) => {
       const files = new DataTransfer()
@@ -68,22 +72,23 @@ test('a folder chosen goes to a share, and a file dropped to a WebDAV server, as
   await expect.poll(async () => (await jobsOf(request)).length).toBe(2)
   await completed(request)
   expect(dropped.equals(await onWebDav(request, encodeURIComponent(name)))).toBe(true)
-  await copyToWebDav(request, `location://e2e-share/${encodeURIComponent(trip)}/`, `copy-${info.parallelIndex}`)
-  expect(first.equals(await onWebDav(request, `copy-${info.parallelIndex}/day%201/a%20%231.bin`))).toBe(true)
-  expect(second.equals(await onWebDav(request, `copy-${info.parallelIndex}/b.bin`))).toBe(true)
-  expect(await onWebDav(request, `copy-${info.parallelIndex}/empty.txt`)).toHaveLength(0)
+  await copyToWebDav(request, `location://e2e-share/${encodeURIComponent(trip)}/`, `copy ${trip}`)
+  expect(first.equals(await onWebDav(request, `${encodeURIComponent(`copy ${trip}`)}/day%201/a%20%231.bin`))).toBe(true)
+  expect(second.equals(await onWebDav(request, `${encodeURIComponent(`copy ${trip}`)}/b.bin`))).toBe(true)
+  expect(await onWebDav(request, `${encodeURIComponent(`copy ${trip}`)}/empty.txt`)).toHaveLength(0)
 })
 
 test('a transfer whose page was loaded again waits, and goes on where it was once its file is chosen again', async ({ page, request }, info) => {
   const settings = (await (await request.get('/api/v1/settings')).json()) as object
   const limit = async (maxBytesPerSecond: number) => expect((await request.put('/api/v1/settings', { data: { ...settings, maxBytesPerSecond } })).ok()).toBe(true)
   const content = randomBytes(20_000_000)
-  const name = `film ${info.parallelIndex}.mkv`
+  const name = `${unique('film')}.mkv`
   const path = info.outputPath(name)
   await writeFile(path, content)
   try {
     await limit(3_000_000)
     await page.goto('/transfers')
+    await expect(page.getByText('No transfers yet')).toBeVisible()
     await pickOfDevice(page, 'Files from this device…', path)
     await sendTo(page, /e2e-out/)
     await newOf(page).getByRole('button', { name: 'Add transfer' }).click()
@@ -119,8 +124,8 @@ test('a transfer whose page was loaded again waits, and goes on where it was onc
     await again(path)
     await expect(row).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
     expect(sent).toBe(1)
-    await copyToWebDav(request, `location://e2e-out/${encodeURIComponent(name)}`, `again-${info.parallelIndex}`)
-    expect(content.equals(await onWebDav(request, `again-${info.parallelIndex}/${encodeURIComponent(name)}`))).toBe(true)
+    await copyToWebDav(request, `location://e2e-out/${encodeURIComponent(name)}`, `again ${name}`)
+    expect(content.equals(await onWebDav(request, `${encodeURIComponent(`again ${name}`)}/${encodeURIComponent(name)}`))).toBe(true)
   } finally {
     await limit(0)
   }

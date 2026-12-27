@@ -2361,6 +2361,32 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task What_a_device_was_asked_for_but_never_got_is_asked_for_again_at_once()
+    {
+        var naqel = await StartAsync(localFiles: false);
+        await FolderAsync(naqel, "downloads", Downloads);
+        var files = Assert.Single(await naqel.DeviceFiles.AddAsync(new AddDeviceFilesRequest([new DeviceFile("a.txt", 5)]), Token));
+        var next = new NextDeviceRangeRequest([files.Id]) { SenderId = "page" };
+
+        // One that no longer waits for the answer to its first question, as the server may see late, gets it with the second
+        var first = naqel.DeviceFiles.NextAsync(next, Token);
+        await Task.Delay(200, Token);
+        var second = naqel.DeviceFiles.NextAsync(next, Token);
+        Assert.Null((await first.WaitAsync(TimeSpan.FromSeconds(10), Token)).Range);
+        var job = await naqel.Jobs.AddAsync(new AddJobRequest(files.Link) { Destination = ToDownloads }, Token);
+        var range = (await second.WaitAsync(TimeSpan.FromSeconds(10), Token)).Range!;
+
+        Assert.Equal(range, (await naqel.DeviceFiles.NextAsync(next, Token).WaitAsync(TimeSpan.FromSeconds(10), Token)).Range);
+        // Not while it says it's sending it, nor somebody else
+        var sending = naqel.DeviceFiles.NextAsync(next with { Sending = [range] }, Token);
+        var other = naqel.DeviceFiles.NextAsync(next with { SenderId = "other" }, Token);
+        await Task.Delay(1000, Token);
+        Assert.False(sending.IsCompleted || other.IsCompleted);
+        await naqel.DeviceFiles.SendAsync(files.Id, 0, 0, new MemoryStream("hello"u8.ToArray()), Token);
+        await CompletedAsync(naqel, job.Id);
+    }
+
+    [Fact]
     public async Task A_file_that_changed_on_the_users_device_fails_its_transfer()
     {
         var naqel = await StartAsync(localFiles: false);

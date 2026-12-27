@@ -27,8 +27,11 @@ export const useDeviceFiles = defineStore('device-files', () => {
   let following = false
   let most = Infinity
 
+  // What this page is to the server, which then knows what it was asked for but never got
+  const senderId = Math.random().toString(36).slice(2)
+
   const keyOf = ({ id, file, offset }: DeviceRange) => `${id}/${file}/${offset}`
-  const bodyOf = (isLeaving = false) => ({ ids: [...all.keys()], sending: [...sending.values()], isLeaving })
+  const bodyOf = (isLeaving = false) => ({ ids: [...all.keys()], sending: [...sending.values()], senderId, isLeaving })
 
   /** Asks for as long as there's something to send, and goes on by itself after the connection was lost. */
   async function follow(): Promise<void> {
@@ -81,8 +84,10 @@ export const useDeviceFiles = defineStore('device-files', () => {
       })
     } catch (failure) {
       // What it lacks is asked for again; a proxy that takes only so much gets less at once from now on
-      if (failure instanceof NaqelError && failure.status === 413) most = Math.max(LEAST, part.size / 4)
+      if (failure instanceof NaqelError && failure.status === 413 && part.size > LEAST) most = Math.max(LEAST, part.size / 4)
       else if (!(failure instanceof NaqelError) && !(await canRead(part))) await refuse(range)
+      // Not at once, as that may fail the same way
+      else await new Promise((resolve) => setTimeout(resolve, 1000))
     } finally {
       sending.delete(keyOf(range))
       asking?.abort()

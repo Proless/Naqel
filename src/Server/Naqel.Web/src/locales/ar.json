@@ -150,7 +150,9 @@
       "location": "موقع",
       "files": "ملفات في موقع",
       "filesOfComputer": "ملفات على هذا الحاسوب أو في موقع",
+      "filesOfDevice": "ملفات على جهازك أو في موقع",
       "toLink": "رابط",
+      "toLocationOrLink": "موقع أو رابط",
       "otherLocation": "موقع آخر"
     },
     "empty": {

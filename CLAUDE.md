@@ -12,7 +12,7 @@ Work continues on a Linux server with Docker and no display:
 
 - **No .NET SDK on the machine, on purpose:** run every `dotnet` command as `build/dotnet.sh <args>`, which runs it in a container on the repository. Don't install the SDK.
 - **Node.js is on the machine** (nvm) for the web UI; browsers for its tests come from Playwright's image, not the machine.
-- **The desktop app can't run here;** its window tests render headless.
+- **The desktop app runs here only in a container on a virtual display** ([how](src/Desktop/CLAUDE.md)), on Linux; its window tests render headless.
 - Long builds and test runs go in the background, with their output in a file.
 
 ```bash

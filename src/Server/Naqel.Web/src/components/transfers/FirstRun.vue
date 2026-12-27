@@ -17,7 +17,8 @@ defineExpose({ focus: () => start.value?.focus() })
 const files = computed(() => t(desktop.available ? 'transfers.first.filesOfComputer' : 'transfers.first.files'))
 const ways = computed(() => ({
   download: { from: t('transfers.first.link'), to: t('transfers.first.location') },
-  upload: { from: files.value, to: t('transfers.first.toLink') },
+  // The computer's files going to a location are a copy, as the app reads them itself
+  upload: desktop.available ? { from: files.value, to: t('transfers.first.toLink') } : { from: t('transfers.first.filesOfDevice'), to: t('transfers.first.toLocationOrLink') },
   copy: { from: files.value, to: t('transfers.first.otherLocation') },
 }))
 </script>

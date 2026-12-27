@@ -701,3 +701,5 @@ Naqel.Contracts.NextDeviceRangeRequest.Sending.get -> System.Collections.Generic
 Naqel.Contracts.NextDeviceRangeRequest.Sending.init -> void
 Naqel.Contracts.NextDeviceRangeRequest.IsLeaving.get -> bool
 Naqel.Contracts.NextDeviceRangeRequest.IsLeaving.init -> void
+Naqel.Contracts.NextDeviceRangeRequest.SenderId.init -> void
+Naqel.Contracts.NextDeviceRangeRequest.SenderId.get -> string?
