@@ -89,7 +89,7 @@ internal sealed class SshNetConnection : ISftpConnection
                     $"The server's host key ({refused}) doesn't match the saved fingerprint ({options.HostKeyFingerprint}). If the server was reinstalled, update the fingerprint. Otherwise, the connection may be intercepted",
                     TransferErrorKind.AccessDenied, side: TransferSide.Unknown, innerException: ex);
             }
-            throw Map(ex, $"{options.Host}:{options.Port}");
+            throw Map(ex, $"{options.Host}:{options.Port}", gone: false);
         }
     }
 
@@ -152,14 +152,14 @@ internal sealed class SshNetConnection : ISftpConnection
     {
         var stream = await _client.OpenAsync(path, FileMode.Open, FileAccess.Read, cancellationToken).ConfigureAwait(false);
         stream.Seek(offset, SeekOrigin.Begin);
-        return (Stream)new MappedStream(stream, path);
+        return (Stream)new MappedStream(this, stream, path);
     });
 
     public Task<Stream> OpenWriteAsync(string path, bool create, long offset, CancellationToken cancellationToken) => RunAsync(path, async () =>
     {
         var stream = await _client.OpenAsync(path, create ? FileMode.CreateNew : FileMode.Open, FileAccess.Write, cancellationToken).ConfigureAwait(false);
         stream.Seek(offset, SeekOrigin.Begin);
-        return (Stream)new MappedStream(stream, path);
+        return (Stream)new MappedStream(this, stream, path);
     });
 
     public Task CreateFolderAsync(string path, CancellationToken cancellationToken) =>
@@ -216,7 +216,7 @@ internal sealed class SshNetConnection : ISftpConnection
 
     private static string NameOf(string path) => path.Substring(path.LastIndexOf('/') + 1);
 
-    private static async Task<T> RunAsync<T>(string path, Func<Task<T>> operation)
+    private async Task<T> RunAsync<T>(string path, Func<Task<T>> operation)
     {
         try
         {
@@ -224,29 +224,42 @@ internal sealed class SshNetConnection : ISftpConnection
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
         {
-            throw Map(ex, path);
+            throw Failure(ex, path);
         }
     }
 
+    private Exception Failure(Exception error, string what) => Map(error, what, !IsConnected);
+
     /// <summary>
-    /// What went wrong, as the engine understands it: what can be tried again, and what can't.
+    /// What went wrong, as the engine understands it: what can be tried again, and what can't. Where the connection is
+    /// <paramref name="gone"/>, that's why, whatever SSH.NET made of it: it even throws an
+    /// <see cref="ArgumentNullException"/> where it's closed at the wrong moment.
     /// </summary>
-    internal static Exception Map(Exception error, string what) => error switch
+    internal static Exception Map(Exception error, string what, bool gone) => error switch
     {
         SftpPathNotFoundException => new TransferException($"'{what}' not found", TransferErrorKind.NotFound, innerException: error),
         SftpPermissionDeniedException => new TransferException($"The server doesn't allow this on '{what}'", TransferErrorKind.AccessDenied, innerException: error),
         SshAuthenticationException => new TransferException("The server refused the user name, password or key", TransferErrorKind.Unauthorized, innerException: error),
         SshOperationTimeoutException or TimeoutException => new TransferException($"The server didn't respond in time ({what})", TransferErrorKind.Timeout, isTransient: true, innerException: error),
-        SshConnectionException or SocketException or IOException or ObjectDisposedException =>
-            new TransferException($"The connection to the server failed: {error.Message}", TransferErrorKind.Network, isTransient: true, innerException: error),
-        SftpException or SshException => new TransferException($"The server refused it ({what}): {error.Message}", TransferErrorKind.Protocol, innerException: error),
+        SshConnectionException or SocketException or IOException or InvalidOperationException or
+            // Without a type of their own, and also while it connects
+            SshException { Message: "Connection was closed by the server." or "Channel was closed." } => Lost(error),
+        SftpException => Refused(error, what),
+        _ when gone => Lost(error),
+        SshException => Refused(error, what),
         _ => error
     };
+
+    private static TransferException Lost(Exception error) =>
+        new($"The connection to the server failed: {error.Message}", TransferErrorKind.Network, isTransient: true, innerException: error);
+
+    private static TransferException Refused(Exception error, string what) =>
+        new($"The server refused it ({what}): {error.Message}", TransferErrorKind.Protocol, innerException: error);
 
     /// <summary>
     /// A file open on the server, its errors told as <see cref="TransferException"/>s.
     /// </summary>
-    private sealed class MappedStream(SftpFileStream inner, string path) : Stream
+    private sealed class MappedStream(SshNetConnection connection, SftpFileStream inner, string path) : Stream
     {
         public override bool CanRead => inner.CanRead;
 
@@ -283,7 +296,7 @@ internal sealed class SshNetConnection : ISftpConnection
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
             {
-                throw Map(ex, path);
+                throw connection.Failure(ex, path);
             }
         }
 
@@ -311,7 +324,7 @@ internal sealed class SshNetConnection : ISftpConnection
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
             {
-                throw Map(ex, path);
+                throw connection.Failure(ex, path);
             }
         }
 
@@ -329,7 +342,7 @@ internal sealed class SshNetConnection : ISftpConnection
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
             {
-                throw Map(ex, path);
+                throw connection.Failure(ex, path);
             }
         }
 
@@ -356,7 +369,7 @@ internal sealed class SshNetConnection : ISftpConnection
                 // SSH.NET tells the server, which may be gone. What was read stands all the same; what was written may not
                 if (writes)
                 {
-                    throw Map(ex, path);
+                    throw connection.Failure(ex, path);
                 }
             }
             finally
@@ -373,7 +386,7 @@ internal sealed class SshNetConnection : ISftpConnection
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not TransferException)
             {
-                throw Map(ex, path);
+                throw connection.Failure(ex, path);
             }
         }
     }
