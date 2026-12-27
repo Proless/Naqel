@@ -203,9 +203,11 @@ A real folder Naqel can use where a protocol, an engine or a storage can't do wh
 
 ### Delivery
 
-- Naqel's own engine takes a file from the work folder to its storage, with parts, retries, limits and a checkpoint, so it continues where the storage can.
+Done for yt-dlp, whose files also go to upload links this way:
+
+- Naqel takes a file from the work folder to its storage as its own engine makes transfers, with parts, retries, the job's limits and a checkpoint, so it continues where the storage can.
 - **What the user sees:** the transfer is *Finishing*, with the progress of the delivery. While a playlist's next video still downloads, it stays *Transferring*.
-- **A failed delivery fails only the delivery:** retrying it downloads nothing again.
+- **A failed delivery fails only the delivery:** retrying it downloads nothing again, and asks the video's site for nothing. What's already made goes first, before a playlist's next video.
 - A missing or silent location has the job wait, as today; the file stays in the work folder meanwhile, and counts towards the limit.
 
 ## 5. Files from the user's device
@@ -346,7 +348,7 @@ Parts, retries and checkpoints already keep content whole for one transfer (`Pro
 ### Rules for transfers at once
 
 1. **An unfinished file belongs to one transfer:** its name has the transfer's own id in it, and it's made only if there's none of that name. So no two transfers can write into the same one, not even from two Naqels, or through two locations that lead to one folder.
-2. **One transfer at a time for a file:** the manager knows which files are being written, ignoring case where the storage does. A second one for the same file takes the next name with *Keep both*, waits for the first with *Replace*, and fails at once with *Fail*. Naqel's own engine goes by this list. A torrent downloads into its own unfinished files whatever others write, and only takes the name in the last step below, so there's nothing it could wait for; yt-dlp comes with 21e.
+2. **One transfer at a time for a file:** the manager knows which files are being written, ignoring case where the storage does. A second one for the same file takes the next name with *Keep both*, waits for the first with *Replace*, and fails at once with *Fail*. Naqel's own engine goes by this list. A torrent downloads into its own unfinished files whatever others write, and only takes the name in the last step below, so there's nothing it could wait for. What yt-dlp made goes by the list as it's saved, from the work folder.
 3. **The last step is one the storage can't do halfway:** a rename that refuses when something is there, unless it's to be replaced.
 4. **What's being written isn't read, moved or deleted.** Transfers, moves and a location's page go by the same list.
 5. **Late writes do no harm:** when a request is given up, its connection is closed, and anything of it that still arrives reaches only that transfer's own unfinished file, with the same bytes for the same place.

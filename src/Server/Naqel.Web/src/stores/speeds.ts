@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
+import { isMoving } from '../lib/format'
 import { withSpeed, type Speed } from '../lib/speeds'
 import { useTransfers } from './transfers'
 
@@ -32,7 +33,7 @@ export const useSpeeds = defineStore('speeds', () => {
       if (!loaded) return
       if (event === null) {
         void load().catch(() => undefined)
-      } else if (event.type === 'progress' || (event.type === 'job' && [event.job.state, event.previousState].includes('Transferring'))) {
+      } else if (event.type === 'progress' || (event.type === 'job' && [event.job.state, event.previousState].some((state) => state && isMoving(state)))) {
         const time = Date.parse(event.time)
         ahead = time - Date.now()
         all.value = withSpeed(all.value, time, transfers.activity.bytesPerSecond)

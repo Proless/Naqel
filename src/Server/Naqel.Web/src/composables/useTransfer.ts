@@ -6,7 +6,7 @@ import { joinParts } from '../i18n'
 import { translatePluginMessage } from '../i18n/plugins'
 import { canPause, canResume } from '../lib/actions'
 import { factsLine } from '../lib/facts'
-import { bytes, isDone, isRunning, jobName, percent, progressOf, rate, relativeTime, remaining, statusText, isHeld, waitsUntil } from '../lib/format'
+import { bytes, isDone, isMoving, isRunning, jobName, percent, progressOf, rate, relativeTime, remaining, statusText, isHeld, waitsUntil } from '../lib/format'
 import { groupOf } from '../lib/groups'
 import { placeText, siteOf, typeLooks, typeOf } from '../lib/jobs'
 import { segmentsOf } from '../lib/parts'
@@ -55,11 +55,11 @@ export function useTransfer(source: () => JobInfo) {
     if (total === null) return bytes(transferred)
     return done.value || transferred === 0 ? bytes(total) : t('transfers.row.sizeOf', { transferred: bytes(transferred), total: bytes(total) })
   })
-  const moving = computed(() => job.value.state === 'Transferring')
+  const moving = computed(() => isMoving(job.value.state))
   const speed = computed(() => (moving.value ? rate(job.value.progress.rate) : ''))
   const left = computed(() => {
-    const { transferred, total, rate: speedNow } = job.value.progress
-    const duration = moving.value ? remaining(transferred, total, speedNow) : ''
+    const { total, rate: speedNow } = job.value.progress
+    const duration = moving.value ? remaining(progressOf(job.value), total, speedNow) : ''
     return duration && t('duration.left', { duration })
   })
 

@@ -1022,7 +1022,9 @@ public abstract class NaqelContractTests : IAsyncLifetime
     // Takes upload: links, which is all the check before a job starts looks at
     private sealed class UploadResolver : ITargetResolver
     {
-        public bool CanResolve(Uri destination) => destination.Scheme == "upload";
+        public bool IsGone { get; set; }
+
+        public bool CanResolve(Uri destination) => destination.Scheme == "upload" && !IsGone;
 
         public ValueTask<ITransferTarget> ResolveAsync(Uri destination, string relativePath, SourceInfo? info, ResolveContext context, CancellationToken cancellationToken) =>
             throw new TransferException("Uploads aren't real here", TransferErrorKind.Unsupported);
@@ -1922,21 +1924,24 @@ public abstract class NaqelContractTests : IAsyncLifetime
     [Fact]
     public async Task A_destination_an_engine_cant_save_to_is_refused_for_its_jobs_and_a_rule_for_it_passed_over()
     {
+        var uploads = new UploadResolver();
         var naqel = await StartAsync(builtIns: new BuiltInPlugin("test.pieces", registry =>
         {
             registry.AddEngine(new MembersEngine("pieces") { Needs = StorageNeeds.LocalFolder });
-            registry.AddTargetResolver(new UploadResolver(), ResolverRole.Protocol);
+            registry.AddTargetResolver(uploads, ResolverRole.Protocol);
         }));
         await FolderAsync(naqel, "downloads", Downloads);
-        // An upload link, which a program's files aren't saved to
         Uri pieces = new("pieces:x"), link = new("upload://files.test/in/");
-
-        Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(pieces) { Destination = link }, Token)));
+        await RulesAsync(naqel, new DestinationRule(link), new DestinationRule(ToDownloads) { Folder = "torrents" });
         var gone = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri(Path.Combine(_temp, "gone.txt"))) { Destination = link }, Token);
         await Eventually.Async(() => naqel.Jobs.GetAsync(gone.Id, Token).Result.State == JobState.Failed, "there's no such file");
-        Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.SetResolverAsync(gone.Id, "pieces", Token)));
+        // Any engine's files are uploaded there
+        Assert.Equal(link, (await naqel.Jobs.AddAsync(new AddJobRequest(pieces), Token)).Destination);
 
-        await RulesAsync(naqel, new DestinationRule(link), new DestinationRule(ToDownloads) { Folder = "torrents" });
+        // As once the plugin that does is removed
+        uploads.IsGone = true;
+        Assert.Equal("jobs.nothingUploads", await KeyOfAsync(() => naqel.Jobs.AddAsync(new AddJobRequest(pieces) { Destination = link }, Token)));
+        Assert.Equal("jobs.cannotSaveThere", await KeyOfAsync(() => naqel.Jobs.SetResolverAsync(gone.Id, "pieces", Token)));
         Assert.Equal(new Uri(ToDownloads, "torrents/"), (await naqel.Jobs.AddAsync(new AddJobRequest(pieces), Token)).Destination);
     }
 

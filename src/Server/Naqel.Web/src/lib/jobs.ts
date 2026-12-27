@@ -3,7 +3,7 @@ import type { JobInfo, NaqelErrorCode } from '../api/client'
 import type { components } from '../api/schema'
 import { t } from '../i18n'
 import type { NaqelEvent } from '../api/events'
-import { isRunning, percent, progressOf } from './format'
+import { isMoving, isRunning, percent, progressOf } from './format'
 
 /** What a transfer does when a file is there already. */
 export type WriteMode = components['schemas']['WriteMode']
@@ -149,7 +149,7 @@ export function activity(jobs: Iterable<JobInfo>): Activity {
       continue
     }
     running++
-    if (job.state === 'Transferring') {
+    if (isMoving(job.state)) {
       transferring = true
       bytesPerSecond += job.progress.rate
     }

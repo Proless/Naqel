@@ -81,7 +81,7 @@ public sealed class JobFilesTests : IAsyncDisposable
     }
 
     private static async Task<SavedFile> SaveAsync(IJobFiles files, string path, string? tag = null) =>
-        await files.SaveAsync(Make(files, Path.GetFileName(path)), path, tag, Token);
+        await files.SaveAsync(Make(files, Path.GetFileName(path)), path, tag, null, Token);
 
     // Hears of progress at once, unlike Progress<T>
     private sealed class Heard(ConcurrentQueue<TransferProgress> progress) : IProgress<TransferProgress>
@@ -121,6 +121,138 @@ public sealed class JobFilesTests : IAsyncDisposable
         Assert.Equal(["films/list/a (1).mp4", "films/list/b.mp4"], (await files.GetSavedAsync(Token)).Select(file => file.StoragePath));
         // Asked for again, as after a restart, they're the same
         Assert.Equal(await files.GetSavedAsync(Token), await (await OpenAsync(job)).GetSavedAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_whole_file_is_uploaded_to_a_link_too()
+    {
+        var links = new UploadLinks();
+        _engine.Needs = StorageNeeds.LocalFolder;
+        var files = await OpenAsync(await AddAsync(await StartAsync(_engine, new NaqelEngine(new NaqelEngineOptions { TargetResolvers = { links } })), "https://example.test/clip.mp4"));
+        var file = Make(files, "made.mp4", "uploaded");
+
+        var saved = await files.SaveAsync(file, "clip.mp4", "the first", null, Token);
+
+        Assert.Equal("uploaded"u8.ToArray(), Assert.Single(links.Uploads).Value.Session.Data);
+        Assert.Equal(("clip.mp4", null, 8, "the first"), (saved.Path, saved.StoragePath, saved.Length, saved.Tag));
+        Assert.Equal([saved], await files.GetSavedAsync(Token));
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task A_file_that_was_on_its_way_goes_on_after_a_restart_within_the_jobs_limits_as_they_change()
+    {
+        const int Slow = 1024 * 1024;
+        var content = RandomNumberGenerator.GetBytes(20 * Slow);
+        var asked = new ConcurrentQueue<string>();
+        _server.Asked = (what, path) =>
+        {
+            if (what == "create")
+            {
+                asked.Enqueue(path);
+            }
+        };
+        string id, file;
+        long before;
+        await using (var manager = await StartAsync(_engine))
+        {
+            id = (await AddAsync(manager, "location://server/films/")).Id;
+            await manager.SetJobLimitsAsync(id, new JobLimits { MaxBytesPerSecond = Slow }, Token);
+            var files = await OpenAsync(manager.Find(id)!);
+            file = Make(files, "a.mp4");
+            await File.WriteAllBytesAsync(file, content, Token);
+            using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            var heard = new ConcurrentQueue<TransferProgress>();
+            var saving = files.SaveAsync(file, "a.mp4", null, new Heard(heard), stopping.Token);
+            await Eventually(() => heard.Any(progress => progress.Transferred > Slow));
+            await stopping.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => saving);
+            before = heard.Max(progress => progress.Transferred);
+            Assert.InRange(before, Slow, content.Length - 1);
+            Assert.Empty(await files.GetSavedAsync(Token));
+        }
+
+        await using (var manager = await StartAsync(_engine))
+        {
+            var files = await OpenAsync(manager.Find(id)!);
+            var heard = new ConcurrentQueue<TransferProgress>();
+            var saving = files.SaveAsync(file, "a.mp4", null, new Heard(heard), Token);
+            await Eventually(() => heard.Any(progress => progress.Transferred > before));
+            // It would take many seconds more
+            Assert.False(saving.IsCompleted);
+            await manager.SetJobLimitsAsync(id, JobLimits.None, Token);
+            var saved = await saving.WaitAsync(TimeSpan.FromSeconds(8), Token);
+
+            Assert.True(heard.Where(progress => progress.Transferred > 0).Min(progress => progress.Transferred) >= Slow, "it began again");
+            Assert.Equal(["films/a.mp4", Assert.Single(asked.Distinct(), path => path != "films/a.mp4")], asked);
+            Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(_temp, "server", saved.StoragePath!), Token));
+            Assert.False(File.Exists(file));
+            Assert.Equal(["films", "films/a.mp4"], In("server"));
+        }
+    }
+
+    [Fact]
+    public async Task A_file_on_its_way_when_its_job_is_removed_leaves_nothing_where_it_goes()
+    {
+        var manager = await StartAsync(_engine);
+        var job = await AddAsync(manager, "location://server/films/");
+        var files = await OpenAsync(job);
+        _server.Asked = (what, _) =>
+        {
+            if (what == "complete")
+            {
+                throw new TransferException("The server is busy", TransferErrorKind.Unauthorized);
+            }
+        };
+        await Assert.ThrowsAnyAsync<TransferException>(() => SaveAsync(files, "a.mp4"));
+        Assert.Equal(2, In("server").Length);
+
+        await manager.RemoveAsync(job.Id, deleteData: false, Token);
+
+        Assert.DoesNotContain(In("server"), path => path != "films");
+    }
+
+    [Fact]
+    public async Task A_file_another_job_writes_is_waited_for_by_one_that_replaces_it()
+    {
+        var manager = await StartAsync(_engine);
+        var first = await AddAsync(manager, "location://server/", WriteMode.Overwrite);
+        var second = await AddAsync(manager, "location://server/", WriteMode.Overwrite);
+        var (writes, waits) = (await OpenAsync(first), await OpenAsync(second));
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.Asked = (what, _) =>
+        {
+            if (what == "complete" && writing.TrySetResult())
+            {
+                held.Task.Wait(Token);
+            }
+        };
+        var saving = Task.Run(() => writes.SaveAsync(Make(writes, "a.mp4", "the first"), "a.mp4", null, null, Token), Token);
+        await writing.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        var refused = await Assert.ThrowsAnyAsync<TransferException>(() => waits.SaveAsync(Make(waits, "a.mp4", "the second"), "a.mp4", null, null, Token));
+        var starts = _engine.Job(second.Id).Resumes;
+        _engine.Job(second.Id).Report(new JobSnapshot { State = JobState.Failed, Error = JobError.From(refused) });
+        await StateAsync(manager, second.Id, JobState.Queued);
+        Assert.Equal((FileInUse.Key, null), (manager.Find(second.Id)!.Error!.Key, manager.Find(second.Id)!.WaitsUntil));
+
+        held.SetResult();
+        await saving;
+        await Eventually(() => _engine.Job(second.Id).Resumes > starts);
+        await waits.SaveAsync(Path.Combine(waits.WorkFolder, "a.mp4"), "a.mp4", null, null, Token);
+        Assert.Equal("the second", File.ReadAllText(Path.Combine(_temp, "server", "a.mp4")));
+        Assert.Equal(["a.mp4"], In("server"));
+    }
+
+    private static async Task Eventually(Func<bool> condition)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        while (!condition())
+        {
+            await Task.Delay(5, timeout.Token);
+        }
     }
 
     [Fact]
@@ -662,17 +794,20 @@ public sealed class JobFilesTests : IAsyncDisposable
     }
 
     [Theory]
-    // The link is what the job's only file goes to, unless it's a folder
-    [InlineData("https://example.test/upload", "a.mp4", "https://example.test/upload")]
-    [InlineData("https://example.test/in/", "a.mp4", "https://example.test/in/a.mp4")]
-    [InlineData("https://example.test/in/", "album/a.mp4", "https://example.test/in/album/a.mp4")]
-    public async Task Content_is_uploaded_to_a_link_of_which_nothing_can_be_asked(string destination, string path, string uploadedTo)
+    // The link names the job's only file, unless it's a folder; anything else isn't that one, and goes beside it at best
+    [InlineData("https://example.test/upload", "upload", "upload", "https://example.test/upload")]
+    [InlineData("https://example.test/a%20b.mp4?key=1", "a b.mp4", "a b.mp4", "https://example.test/a%20b.mp4?key=1")]
+    [InlineData("https://example.test/upload", "upload", "upload.info.json", "https://example.test/upload.info.json")]
+    [InlineData("https://example.test/in/", null, "a.mp4", "https://example.test/in/a.mp4")]
+    [InlineData("https://example.test/in/", null, "album/a.mp4", "https://example.test/in/album/a.mp4")]
+    public async Task Content_is_uploaded_to_a_link_of_which_nothing_can_be_asked(string destination, string? name, string path, string uploadedTo)
     {
         var links = new UploadLinks();
         var uploads = new NaqelEngineOptions { TargetResolvers = { links } };
         _engine.Needs = StorageNeeds.RandomAccess;
         var files = await OpenAsync(await AddAsync(await StartAsync(_engine, new NaqelEngine(uploads)), destination));
         var content = RandomNumberGenerator.GetBytes(10_000);
+        Assert.Equal(name, files.FileName);
 
         var saved = await files.SaveAsync(new MemorySource(content) { IsRepeatable = false, SupportsRanges = false }, path, "the first", null, Token);
 

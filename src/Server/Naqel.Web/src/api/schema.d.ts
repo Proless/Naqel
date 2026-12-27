@@ -1560,6 +1560,12 @@ export interface components {
              */
             checked?: null | number;
             /**
+             * Format: int64
+             * @description While the job is JobState.Saving, the bytes that are where it goes so far, across all files, for an engine
+             *     that says; otherwise `null`.
+             */
+            saved?: null | number;
+            /**
              * Format: double
              * @description The current rate in bytes per second.
              */
@@ -1580,7 +1586,7 @@ export interface components {
          *     JobState.Queued and JobState.Finishing, which no engine reports.
          * @enum {unknown}
          */
-        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed";
+        JobState: "Queued" | "Preparing" | "Checking" | "Transferring" | "AwaitingResponse" | "Paused" | "Finishing" | "Seeding" | "Completed" | "Failed" | "Saving";
         /** @description What a job is doing now, as its engine shows it. */
         JobView: {
             view: null | components["schemas"]["PluginView"];

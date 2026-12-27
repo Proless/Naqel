@@ -8,7 +8,7 @@ namespace Naqel.Plugins;
 /// user moves them, also after a restart, and without the engine.
 /// </summary>
 /// <remarks>
-/// An engine saves a file whole, from its folder (<see cref="SaveAsync(string, string, string, CancellationToken)"/>), or,
+/// An engine saves a file whole, from its folder (<see cref="SaveAsync(string, string, string, IProgress{TransferProgress}, CancellationToken)"/>), or,
 /// where its content comes in any order (<see cref="StorageNeeds.RandomAccess"/>), straight where the job goes: where files
 /// are written anywhere (<see cref="RandomAccess"/>), into an unfinished one with a name of its own
 /// (<see cref="CreateAsync"/>), which gets the one asked for once it's whole (<see cref="CompleteAsync"/>), and otherwise
@@ -38,22 +38,28 @@ public interface IJobFiles
 
     /// <summary>
     /// The name the job's destination gives its only file, as <c>clip.mp4</c> for <c>location://films/clip.mp4</c>, or
-    /// <c>null</c> where the destination is a folder.
+    /// <c>null</c> where the destination is a folder. A link that's uploaded to names one too, unless it ends with <c>/</c>:
+    /// what's saved by that name is what the link stands for, and it takes nothing else.
     /// </summary>
     string? FileName { get; }
 
     /// <summary>
     /// Puts a whole file from the job's folder where the job goes, doing with one that's there as the job says
     /// (<see cref="JobRequest.WriteMode"/>), and keeps it as saved. The file isn't in the job's folder after that. A folder
-    /// location takes it at once where it's on the same disk; to any other storage it's copied.
+    /// location takes it at once where it's on the same disk. Anywhere else, a link that's uploaded to included, it's copied as
+    /// Naqel transfers files, over several connections and within the job's limits, trying again where that helps; one that
+    /// was interrupted, also by a restart, goes on where it stopped when it's saved again, where its storage can.
     /// </summary>
     /// <param name="file">The file's full path</param>
     /// <param name="path">Its path in the folder the job saves to, such as <c>My playlist/clip.mp4</c>, or, where the
     /// destination is a file's name, in the folder that's in</param>
     /// <param name="tag">What the engine wants to know of the file later (<see cref="SavedFile.Tag"/>), if anything</param>
+    /// <param name="progress">Hears how far it is, where it's copied</param>
     /// <param name="cancellationToken">Stops saving; the file stays in the job's folder</param>
-    /// <exception cref="TransferException">It couldn't be saved</exception>
-    Task<SavedFile> SaveAsync(string file, string path, string? tag, CancellationToken cancellationToken);
+    /// <returns>The file as it's saved, with no path in a storage where it was uploaded to a link</returns>
+    /// <exception cref="TransferException">It couldn't be saved; it's still in the job's folder, to be saved again. Where
+    /// another job writes the file it's to replace, let the job fail with it, and Naqel has it wait for that</exception>
+    Task<SavedFile> SaveAsync(string file, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken);
 
     /// <summary>
     /// Whether files can be read and written anywhere where the job goes (<see cref="CreateAsync"/>), rather than only from
@@ -68,7 +74,7 @@ public interface IJobFiles
     /// </summary>
     /// <param name="content">The content; one that can't be read again (<see cref="SourceInfo.IsRepeatable"/>) isn't sent again
     /// after an error, and one that's still being made says so (<see cref="SourceInfo.MayPause"/>)</param>
-    /// <param name="path">The file's path, as with <see cref="SaveAsync(string, string, string, CancellationToken)"/></param>
+    /// <param name="path">The file's path, as with <see cref="SaveAsync(string, string, string, IProgress{TransferProgress}, CancellationToken)"/></param>
     /// <param name="tag">What the engine wants to know of the file later (<see cref="SavedFile.Tag"/>), if anything</param>
     /// <param name="progress">Hears how far it is</param>
     /// <param name="cancellationToken">Stops saving</param>
@@ -96,7 +102,7 @@ public interface IJobFiles
     /// Makes an empty file where the job goes to read and write anywhere in (<see cref="OpenAsync"/>), under a name of its own
     /// that no listing shows, and keeps it as unfinished: Naqel deletes it with the job, whatever becomes of what's whole.
     /// </summary>
-    /// <param name="path">The path the file gets in the end, as with <see cref="SaveAsync(string, string, string, CancellationToken)"/></param>
+    /// <param name="path">The path the file gets in the end, as with <see cref="SaveAsync(string, string, string, IProgress{TransferProgress}, CancellationToken)"/></param>
     /// <param name="tag">What the engine wants to know of the file later (<see cref="SavedFile.Tag"/>), if anything</param>
     /// <param name="cancellationToken">Stops making it</param>
     /// <exception cref="TransferException">It couldn't be made, or there's a file of that name and the job is to fail then, or

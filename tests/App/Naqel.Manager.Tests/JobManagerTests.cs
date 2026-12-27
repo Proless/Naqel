@@ -340,10 +340,10 @@ public sealed class JobManagerTests : IAsyncDisposable
     }
 
     [Theory]
-    // Whole files go anywhere, an upload link too; a program's go through a folder of its own where the storage isn't one;
-    // those whose content comes in any order are written in order where that's all there is
+    // Whole files go anywhere, an upload link too; a program's go through a folder of its own; those whose content comes in
+    // any order are written in order where that's all there is
     [InlineData(StorageNeeds.Transfers, true, true, true, true)]
-    [InlineData(StorageNeeds.LocalFolder, true, true, true, false)]
+    [InlineData(StorageNeeds.LocalFolder, true, true, true, true)]
     [InlineData(StorageNeeds.RandomAccess, true, true, true, true)]
     public async Task An_engine_is_given_only_destinations_whose_storage_has_what_it_needs(StorageNeeds needs, bool folder, bool localFolder, bool cloud, bool link)
     {

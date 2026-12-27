@@ -148,6 +148,8 @@ This needs a Real-Debrid account, best a premium one, and a link to a file at a 
 | In the playlist's row, leave some of its *Videos* out | Only those chosen download, into the playlist's folder |
 | In the playlist's row, choose *Add as* › *Separate transfers* | The button says how many it adds. Each video chosen is a transfer of its own, called by its title at once, saved into the playlist's folder too; with rules and *To* › *Use rules*, into that folder where they say |
 | Download a video into a WebDAV, SFTP or SMB location | It's saved there; downloading it again keeps both, as `name (1).ext` |
+| Download a video of some 100 MB into an SMB or SFTP location with a speed limit that has saving it take a minute, and restart Naqel once it's *Finishing* | *Finishing* counts from the start again, at that speed; after the restart it goes on where it was, and yt-dlp doesn't run again |
+| Turn the storage's server off while a video is saved there, and on again later | The transfer waits or fails, saying why; retried, it only saves the video, without downloading it |
 | Pause a video halfway and resume it; remove a completed one with *Also delete* | It continues where it was; the file goes, after a restart too |
 | Download a playlist that has a private or deleted video | The others are saved as each finishes; then the transfer fails, saying how many of how many are missing and why. *Retry* asks only for those |
 | Set the overall speed limit while two videos download | Each goes on, after a moment, at half of it, and the one left at all of it |

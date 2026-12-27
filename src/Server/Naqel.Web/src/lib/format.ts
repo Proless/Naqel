@@ -87,9 +87,12 @@ export function percent(transferred: number, total: number | null): number | nul
   return total !== null && total > 0 ? clampPercent((transferred / total) * 100) : null
 }
 
-/** How many bytes of a transfer are done: those moved, or, while what's saved is read back and compared, those compared. */
+/**
+ * How many bytes of a transfer are done: those moved, or, while what an engine made is put where the transfer goes, or what's
+ * saved is read back and compared, those saved or compared.
+ */
 export function progressOf({ state, progress }: Pick<JobInfo, 'state' | 'progress'>): number {
-  return (state === 'Checking' ? progress.checked : null) ?? progress.transferred
+  return (state === 'Checking' ? progress.checked : state === 'Saving' ? progress.saved : null) ?? progress.transferred
 }
 
 /** A time as "3 minutes ago", for the tooltip of which absoluteTime gives the exact time. */
@@ -178,6 +181,7 @@ export function stateTone(state: JobState): Tone {
     case 'Transferring':
     case 'Preparing':
     case 'Checking':
+    case 'Saving':
     case 'Finishing':
       return 'accent'
     case 'Completed':
@@ -194,7 +198,12 @@ export function stateTone(state: JobState): Tone {
 
 /** Whether a job is under way: finding out what to move, moving it, or putting it in its place. */
 export function isRunning(state: JobState): boolean {
-  return state === 'Preparing' || state === 'Checking' || state === 'Transferring' || state === 'Finishing'
+  return state === 'Preparing' || state === 'Checking' || state === 'Finishing' || isMoving(state)
+}
+
+/** Whether a job's content is on its way, from where it is or from where its engine made it, at a speed. */
+export function isMoving(state: JobState): boolean {
+  return state === 'Transferring' || state === 'Saving'
 }
 
 /** Whether a job's content is all there. */

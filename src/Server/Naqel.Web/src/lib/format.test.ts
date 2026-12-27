@@ -88,10 +88,11 @@ describe('formats', () => {
   })
 
   it('counts a job as running while it is at work, not while it waits', () => {
-    expect((['Queued', 'Preparing', 'Checking', 'Transferring', 'AwaitingResponse', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'] as const).filter(isRunning)).toEqual([
+    expect((['Queued', 'Preparing', 'Checking', 'Transferring', 'Saving', 'AwaitingResponse', 'Paused', 'Finishing', 'Seeding', 'Completed', 'Failed'] as const).filter(isRunning)).toEqual([
       'Preparing',
       'Checking',
       'Transferring',
+      'Saving',
       'Finishing',
     ])
   })
