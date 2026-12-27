@@ -55,7 +55,7 @@ public sealed class StorageUnderTest : IDisposable
                 Storage = Real(server.Address, Path.GetFileName(folder.Path));
             }
             _paths = () => Directory.GetFiles(folder.Path, "*", SearchOption.AllDirectories).Select(file => file.Substring(folder.Path.Length + 1).Replace(Path.DirectorySeparatorChar, '/'));
-            _content = path => File.Exists(folder.File(path)) ? File.ReadAllBytes(folder.File(path)) : null;
+            _content = path => File.Exists(folder.File(path)) ? ReadAll(folder.File(path)) : null;
             _put = (path, content) =>
             {
                 for (var (within, slash) = ("", path.IndexOf('/')); slash >= 0; slash = path.IndexOf('/', slash + 1))
@@ -147,6 +147,15 @@ public sealed class StorageUnderTest : IDisposable
             default:
                 return new WebDavStorage(new Uri(address, folder + "/"), new HttpTransport(Own(new HttpClient { Timeout = Timeout.InfiniteTimeSpan })));
         }
+    }
+
+    // Also one that's open to be written, which Windows refuses to who doesn't share it
+    private static byte[] ReadAll(string file)
+    {
+        using var open = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var content = new MemoryStream();
+        open.CopyTo(content);
+        return content.ToArray();
     }
 
     // A server's own user has to write into it too
