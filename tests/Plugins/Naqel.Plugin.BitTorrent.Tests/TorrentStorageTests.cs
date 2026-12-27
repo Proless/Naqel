@@ -461,7 +461,7 @@ public sealed class TorrentStorageTests : TorrentTests
         string id;
         await using (var manager = await StartAsync())
         {
-            id = await AddAsync(manager, location, limit: 500_000);
+            id = await AddAsync(manager, location, limit: 200_000);
             await EventuallyAsync(() => manager.Find(id)!.Progress.Files.Any(file => file is { Done: true, Length: > 100_000 }), "a large file is whole");
             await manager.PauseAsync(id, Token);
         }
