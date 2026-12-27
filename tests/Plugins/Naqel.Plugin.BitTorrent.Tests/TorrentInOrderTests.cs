@@ -458,7 +458,8 @@ public sealed class TorrentInOrderTests : TorrentTests
         await EventuallyAsync(() => manager.Find(id)!.Progress.Transferred > 400_000, "it's on its way");
         var (progress, view) = (manager.Find(id)!.Progress, await ViewAsync(manager, id));
 
-        Assert.InRange(progress.Transferred, 400_000, _server.Written);
+        // With what each of up to four uploads has just read, before it counts as written
+        Assert.InRange(progress.Transferred, 400_000, _server.Written + 4 * SequentialStorage.ReadsAtOnce);
         Assert.Equal(progress.Transferred, progress.Files.Sum(file => file.Transferred));
         Assert.InRange(progress.Rate, 1, long.MaxValue);
         // What's in the buffer came too

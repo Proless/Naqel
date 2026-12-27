@@ -71,7 +71,7 @@ public sealed class DiskRoomTests : IAsyncDisposable
         Disk("films", available: 42);
         Disk("music", available: 42);
         await Manager.CheckQueueAsync(Token);
-        await UntilAsync(second, JobState.Preparing);
+        await UntilRunsAsync(second);
         Assert.Equal((null, 1), (Manager.Find(second)!.Error, _engine.Job(second).Resumes));
         await ReportAsync(second, size: 30);
         await UntilAsync(second, JobState.Transferring);
@@ -89,7 +89,7 @@ public sealed class DiskRoomTests : IAsyncDisposable
         Disk("films", available: 52);
         await Manager.CheckQueueAsync(Token);
 
-        await UntilAsync(jobs[0], JobState.Preparing);
+        await UntilRunsAsync(jobs[0]);
         Assert.Equal((JobState.Queued, "20000000000"), (Manager.Find(jobs[1])!.State, Manager.Find(jobs[1])!.Error!.Arguments["available"]));
     }
 
@@ -128,7 +128,7 @@ public sealed class DiskRoomTests : IAsyncDisposable
         {
             Disk("films", available: 32);
             await Manager.CheckQueueAsync(Token);
-            await UntilAsync(job, JobState.Preparing);
+            await UntilRunsAsync(job);
         }
     }
 
@@ -146,7 +146,7 @@ public sealed class DiskRoomTests : IAsyncDisposable
         await ReportAsync(first, size: 30, transferred: 1);
         await Manager.ResumeAsync(first, Token);
 
-        await UntilAsync(first, JobState.Preparing);
+        await UntilRunsAsync(first);
         await UntilAsync(await AddAsync("films", size: 20), JobState.Transferring);
     }
 
@@ -223,6 +223,9 @@ public sealed class DiskRoomTests : IAsyncDisposable
         _engine.Job(job).Report(new JobSnapshot { State = JobState.Transferring, Transferred = transferred * Gigabyte, Total = size * Gigabyte });
         await EventuallyAsync(() => Manager.Find(job)!.Progress is { Total: { } total } progress && (total, progress.Transferred) == (size * Gigabyte, transferred * Gigabyte));
     }
+
+    // It's only a moment until the engine says that it goes on, so which of the active states it's in may be either
+    private Task UntilRunsAsync(string job) => EventuallyAsync(() => Manager.Find(job)!.State.IsActive());
 
     private Task UntilAsync(string job, JobState state) => EventuallyAsync(() => Manager.Find(job)!.State == state);
 
