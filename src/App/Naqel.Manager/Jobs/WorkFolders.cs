@@ -230,6 +230,17 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         return room.Lacking > 0 ? room.ErrorFor(length) : null;
     }
 
+    /// <summary>How many bytes jobs have room for and haven't written yet, in each folder they're in.</summary>
+    public IReadOnlyList<(string Root, long Bytes)> Coming()
+    {
+        List<(string JobId, string Root, long Length)> reserved;
+        lock (_lock)
+        {
+            reserved = [.. _reserved.GroupBy(each => each.JobId, StringComparer.Ordinal).Select(job => (job.Key, RootOf(job.Key), job.Sum(each => each.Length)))];
+        }
+        return [.. reserved.GroupBy(job => job.Root, StringComparer.Ordinal).Select(root => (root.Key, root.Sum(job => Math.Max(0, job.Length - SizeOf(Path.Combine(job.Root, job.JobId))))))];
+    }
+
     /// <summary>How many bytes jobs have in the folder they're in now.</summary>
     public long Measure()
     {

@@ -163,12 +163,22 @@ export function waitsUntil(job: Pick<JobInfo, 'waitsUntil'>): Date | null {
   return job.waitsUntil ? new Date(job.waitsUntil) : null
 }
 
-/** Whether a job waits in the queue for as long as it takes: for what its location is on, such as a share that isn't mounted, or for a file another writes. */
+/**
+ * Whether a job waits in the queue for as long as it takes: for what its location or the work folder is on, such as a share
+ * that isn't mounted, for a file another writes, or for room.
+ */
 export function isHeld(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): boolean {
   return job.state === 'Queued' && job.error != null && !job.waitsUntil
 }
 
-/** Where a job stands, as the UI says it: its state, or that it waits, to be tried again, for its location or for a file. */
+/** What a job that waits for as long as it takes waits for, in a few words; its error says it in full. */
+export function waitsForText({ error }: Pick<JobInfo, 'error'>): string {
+  const name = error?.arguments?.name
+  if (name) return t('transfers.row.waitsFor', { name })
+  return error?.key?.endsWith('.full') ? t('transfers.row.waitsForSpace') : t('transfers.row.waitsForWorkFolder')
+}
+
+/** Where a job stands, as the UI says it: its state, or that it waits, to be tried again, or for something it needs. */
 export function statusText(job: Pick<JobInfo, 'state' | 'waitsUntil' | 'error'>): string {
   return waitsUntil(job) || isHeld(job) ? t('states.Waiting') : stateText(job.state)
 }

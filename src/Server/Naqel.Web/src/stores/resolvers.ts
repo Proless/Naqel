@@ -34,6 +34,10 @@ export const useResolvers = defineStore('resolvers', () => {
     pluginOf: (name: string): string | null => named(name)?.pluginId ?? null,
     /** The plugin whose words a resolver's views and settings are in: its engine's */
     wordsOf: (name: string): string | null => named(named(name)?.engine ?? name)?.pluginId ?? null,
+    /** Whether it writes anywhere in a file, in any order, where its transfers' location lets it */
+    needsRandomAccess: (name: string): boolean => named(name)?.needs === 'RandomAccess',
+    /** Whether it can only work in a real folder, and so works in the work folder where its transfers go elsewhere */
+    needsLocalFolder: (name: string): boolean => named(name)?.needs === 'LocalFolder',
     jobSettingsOf: (name: string) => named(name)?.jobSettings ?? [],
     /** Which resolvers take each link, in the links' order, and the one it goes to while none is chosen */
     find: async (links: string[], signal?: AbortSignal): Promise<LinkResolvers[]> => dataOf(await api.POST('/api/v1/resolvers/find', { body: { links }, signal })),

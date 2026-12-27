@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { transferErrors, transferFields, same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withTransfers, type NaqelSettings } from './server-settings'
+import { defaultLimit, mostInWorkFolder, transferErrors, transferFields, same, sourceErrors, sourceNameFor, sourceRows, sourcesFrom, withTransfers, withWorkFolder, workFolderFields, type NaqelSettings, type WorkFolderInfo } from './server-settings'
 
 const settings: NaqelSettings = {
   maxActiveJobs: 3,
@@ -85,5 +85,32 @@ describe("Naqel's settings", () => {
     expect(errors[0]).toEqual({})
     expect(Object.keys(errors[1]!)).toEqual(['name', 'address'])
     expect(Object.keys(errors[2]!)).toEqual(['address'])
+  })
+})
+
+describe('the work folder', () => {
+  const info = { startedWith: '/data/work', limitStartedWith: 10_000_000_000 } as WorkFolderInfo
+
+  it('is empty for the one Naqel was started with, whose limit is the one without another', () => {
+    const fields = workFolderFields(settings)
+    expect(fields).toEqual({ path: '', limit: null })
+    expect(defaultLimit(fields, info)).toBe(10)
+    expect(defaultLimit(fields, { ...info, limitStartedWith: null })).toBeNull()
+    expect(defaultLimit({ ...fields, path: '/work' }, info)).toBeNull()
+    expect(withWorkFolder(settings, { path: ' ', limit: null })).toEqual(settings)
+  })
+
+  it('has its limit in GB, where 0 is none, as something else than not given', () => {
+    const changed = withWorkFolder(settings, { path: ' /mnt/work ', limit: 2.5 })
+    expect([changed.workFolder, changed.workFolderLimit]).toEqual(['/mnt/work', 2_500_000_000])
+    expect(workFolderFields(changed)).toEqual({ path: '/mnt/work', limit: 2.5 })
+    expect(withWorkFolder(settings, { path: '', limit: 0 }).workFolderLimit).toBe(0)
+  })
+
+  it('can hold its limit at most, or its disk but for what stays free', () => {
+    expect(mostInWorkFolder({ limit: 10e9, total: 500e9 })).toBe(10e9)
+    expect(mostInWorkFolder({ limit: 10e9, total: 5e9 })).toBe(4.5e9)
+    expect(mostInWorkFolder({ limit: null, total: 500e9 })).toBe(498e9)
+    expect(mostInWorkFolder({ limit: null, total: null })).toBeNull()
   })
 })

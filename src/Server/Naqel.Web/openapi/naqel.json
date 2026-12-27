@@ -4298,6 +4298,10 @@
             "type": "boolean",
             "description": "Whether it can be chosen for a link it doesn't know, such as the video engine's for a page; it tries the link, and the\njob fails when it can't."
           },
+          "needs": {
+            "description": "What its engine needs of the storage its jobs save to. One that needs StorageNeeds.RandomAccess\ntransfers files in order, which can be slower, where a location hasn't it (StorageAbilities LocationInfo.Abilities) and\nfor a link that's uploaded to.",
+            "$ref": "#/components/schemas/StorageNeeds"
+          },
           "jobSettings": {
             "type": "array",
             "items": {
@@ -4681,6 +4685,14 @@
           }
         },
         "description": "A kind of storage a location can be."
+      },
+      "StorageNeeds": {
+        "enum": [
+          "Transfers",
+          "RandomAccess",
+          "LocalFolder"
+        ],
+        "description": "What an engine needs of the storage its jobs save to (StorageNeeds ITransferEngine.Needs). The manager finds the way from\nit to each storage, and refuses a job for one there's no way to."
       },
       "StoredFile": {
         "required": [

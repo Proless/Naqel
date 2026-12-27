@@ -8,11 +8,15 @@ import { parseLinks } from '../lib/actions'
 import { messageOf } from '../lib/errors'
 import { uploadLink, type PickedItem } from '../lib/files'
 import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/jobs'
-import { notAdded, totalSize, withItems, type NewItem } from '../lib/new-transfers'
+import { nameOf, notAdded, totalSize, withItems, type NewItem } from '../lib/new-transfers'
+import { placeOf } from '../lib/destinations'
+import { choiceSize } from '../lib/inspections'
 import { catalogQueryFor } from '../lib/plugins'
+import { mostInWorkFolder } from '../lib/server-settings'
 import { chosenSize, itemsBlocks } from '../lib/views'
 import { useDesktop } from './desktop'
 import { useLocations } from './locations'
+import { useResolvers } from './resolvers'
 import { useServer } from './server'
 import { useSettings } from './settings'
 import { useTransfers } from './transfers'
@@ -33,6 +37,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   const server = useServer()
   const locations = useLocations()
   const desktop = useDesktop()
+  const resolvers = useResolvers()
 
   const open = ref(false)
   /** Counts each start, also of links that join those there, so what shows New can bring it into view. */
@@ -142,9 +147,39 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   /** Whether an item is downloaded, uploaded or copied, from where it's from and where they go. */
   function typeFor(item: NewItem): TransferType {
     const destination = to.value === UPLOAD_LINK ? uploadTo.value : to.value === RULES || !to.value ? 'location:' : to.value
-    const by = stateOf(item.reference)?.asked ?? resolver.value ?? automaticOf(item.reference)
-    return typeOf({ reference: item.reference, destination, resolver: item.file ? 'naqel' : (by ?? 'naqel') })
+    return typeOf({ reference: item.reference, destination, resolver: resolverOf(item) })
   }
+  const resolverOf = (item: NewItem): string => (item.file ? null : (stateOf(item.reference)?.asked ?? resolver.value ?? automaticOf(item.reference))) ?? 'naqel'
+
+  /** The resolver of one that would take what comes in any order, such as a torrent, and has to go in order where they go; null for none. */
+  const inOrder = computed(() => {
+    const place = placeOf(to.value)
+    const goesInOrder = to.value === UPLOAD_LINK || locations.all.some((location) => location.name === place?.name && location.available && !location.abilities.randomAccess)
+    return goesInOrder ? (items.value.map(resolverOf).find((name) => resolvers.needsRandomAccess(name)) ?? null) : null
+  })
+
+  // One that's worked on in the work folder first, as where it goes is no folder of the computer, takes twice its size there while
+  // its parts are joined
+  const throughWorkFolder = computed(() => {
+    const place = placeOf(to.value)
+    const isElsewhere = to.value === UPLOAD_LINK || locations.all.some((location) => location.name === place?.name && location.available && !location.abilities.localFolder)
+    return isElsewhere ? items.value.filter((item) => resolvers.needsLocalFolder(resolverOf(item))) : []
+  })
+  watch(
+    () => throughWorkFolder.value.length > 0,
+    (needed) => needed && void settings.loadWorkFolder().catch(() => undefined),
+  )
+  /** One that may be too large for the work folder: what it's called, what it may need there, and the most there can be; null for none. */
+  const tooLargeForWorkFolder = computed(() => {
+    const most = settings.workFolder && mostInWorkFolder(settings.workFolder)
+    if (!most) return null
+    for (const item of throughWorkFolder.value) {
+      const state = stateOf(item.reference)
+      const needed = 2 * (choiceSize(state?.drafts ?? []) ?? 0)
+      if (needed > most) return { name: state?.view?.title || nameOf(item), needed, most }
+    }
+    return null
+  })
 
   /** How big an item is, as its location says, or what's chosen of what its link holds; null where that isn't known. */
   function sizeOf(item: NewItem): number | null {
@@ -232,7 +267,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   return {
     open, started, text, items, problem, to, uploadTo, folders, hasRules, writeMode, labels,
     resolver, resolverNames, takersOf, automaticOf, stateOf, look, offerOf, ask,
-    storing, adding, count, size, missing,
+    storing, adding, count, size, missing, inOrder, tooLargeForWorkFolder,
     start, take, addFiles, storeFiles, remove, typeFor, sizeOf, add, close,
   }
 })

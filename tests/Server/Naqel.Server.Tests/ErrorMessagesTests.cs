@@ -60,6 +60,8 @@ public sealed class ErrorMessagesTests
         var english = new Dictionary<string, string>
         {
             [FileInUse.Key] = FileInUse.Template,
+            [DiskErrors.FullKey] = DiskErrors.Full,
+            [DiskErrors.TooLargeKey] = DiskErrors.TooLarge,
             ["naqel.locations.missing"] = ErrorMessages.Templates["locations.missing"],
             ["naqel.locations.silent"] = ErrorMessages.Templates["locations.silent"],
             [WorkFolderErrors.FullKey] = WorkFolderErrors.Full,

@@ -58,6 +58,7 @@ public sealed class JobManager : IAsyncDisposable
     private readonly WrittenFiles _files;
     private readonly SavedFiles _saved;
     private readonly WorkFolders _workFolders;
+    private readonly DiskRoom _disks;
     private readonly Deliveries _deliveries;
     private readonly JobFolders _folders;
     private readonly JobSchedule _schedule;
@@ -104,7 +105,8 @@ public sealed class JobManager : IAsyncDisposable
         _folders = new JobFolders(_locations, options.LocalFiles);
         _engines = [.. options.Engines];
         Resolvers = new ResolverCatalog(() => _engines, options.ResolverOrder);
-        _schedule = new JobSchedule(_jobs, Resolvers, _locations, _files, _workFolders, _routes, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
+        _disks = new DiskRoom(_jobs, _routes, _workFolders, options.DiskDetailsOf);
+        _schedule = new JobSchedule(_jobs, Resolvers, _locations, _files, _workFolders, _disks, _routes, options.TimeProvider, () => _reports.Writer.TryWrite(new QueueChanged()))
         {
             MaxActive = options.MaxActiveJobs,
             MaxActivePerHost = options.MaxActiveJobsPerHost
@@ -1108,6 +1110,10 @@ public sealed class JobManager : IAsyncDisposable
             job.Info = info;
             await _schedule.FailAsync(job, snapshot.Error ?? new JobError(TransferErrorKind.Unknown, "The engine reported a failure without an error", IsTransient: false)).ConfigureAwait(false);
         }
+        else if (snapshot.State == JobState.Transferring && snapshot.Total != null && !job.HasRoom && await LacksRoomAsync(job, info).ConfigureAwait(false))
+        {
+            // It waits, or failed, before it has written much
+        }
         else if (job.OpenPrompts > 0)
         {
             // The job awaits the user's response, whatever the engine is doing meanwhile
@@ -1126,6 +1132,28 @@ public sealed class JobManager : IAsyncDisposable
         {
             job.Info = info;
         }
+    }
+
+    // Looks once whether the disk has room for a job, as soon as that says how much it is, and stops it where it hasn't
+    private async Task<bool> LacksRoomAsync(ManagedJob job, JobInfo info)
+    {
+        (job.Info, job.HasRoom) = (info, true);
+        var looks = new DiskRoom.Looks();
+        if (!job.Engine!.Capabilities.Pause || await _disks.LackingAsync(job, begun: true, looks: looks).ConfigureAwait(false) == null)
+        {
+            return false;
+        }
+        // Meanwhile it went on writing, and what it has written since its report is both gone from the disk and not to come any
+        // more: by what it has now, a small file may be there already
+        job.Info = info with { Progress = info.Progress with { Transferred = Math.Max(info.Progress.Transferred, job.EngineJob!.Snapshot.Transferred) } };
+        if (await _disks.LackingAsync(job, begun: true, looks: looks).ConfigureAwait(false) is not { } lacking)
+        {
+            job.Info = info;
+            return false;
+        }
+        await job.EngineJob!.PauseAsync(_shutdown.Token).ConfigureAwait(false);
+        await _schedule.FailAsync(job, lacking).ConfigureAwait(false);
+        return true;
     }
 
     // A running job with an open prompt awaits the response, and goes back to what its engine does once none is open
