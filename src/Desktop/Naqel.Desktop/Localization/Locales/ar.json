@@ -18,6 +18,8 @@
     "tryAgain": "حاول مجددًا",
     "signInAgain": "سجّل الدخول مجددًا",
     "cantShow": "تعذّر فتح {server}. {problem}.",
+    "cantSend": "تعذّر إرسال الملفات إلى {server}. {problem}.",
+    "back": "رجوع",
     "pageDidntLoad": "تعذّر تحميل صفحة Naqel.",
     "serverPageDidntLoad": "تعذّر تحميل صفحة {server}.",
     "noWebView": "لا يمكن عرض صفحة Naqel: {reason}. {install}، ثم أعد تشغيل Naqel.",

@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { jobName } from './format'
 
 /** A name in a folder, as a path; in the location itself for none. */
 export const pathIn = (folder: string, name: string) => [folder, name].filter(Boolean).join('/')
@@ -30,6 +31,14 @@ export interface PickedItem {
   isFolder: boolean
   /** How big it is in bytes, or null for a folder, or where that isn't known. */
   size: number | null
+}
+
+/** A link to a folder of a location or of the computer, which is transferred with all that's in it, into one of its name; null for any other. */
+export function folderOfLink(link: string): PickedItem | null {
+  if (!/^(file|location):/i.test(link) || !link.endsWith('/') || !URL.canParse(link)) return null
+  // Not just the location's name
+  if (new URL(link).pathname === '/') return null
+  return { name: jobName({ reference: link, progress: { files: [] } as never }), uri: link, isFolder: true, size: null }
 }
 
 /**

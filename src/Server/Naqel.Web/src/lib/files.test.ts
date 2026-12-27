@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { folderOf, iconOf, pathIn, uploadLink } from './files'
+import { folderOfLink, folderOf, iconOf, pathIn, uploadLink } from './files'
 
 describe('paths in a location', () => {
   it('are put together and taken apart', () => {
@@ -17,6 +17,12 @@ describe('paths in a location', () => {
 })
 
 describe('files', () => {
+  it('are a folder where a link to a location or the computer ends with a slash, called as it is', () => {
+    expect(folderOfLink('file:///home/sam/My%20trip/')).toEqual({ name: 'My trip', uri: 'file:///home/sam/My%20trip/', isFolder: true, size: null })
+    expect(folderOfLink('location://device-0123456789ab/Trip/')?.name).toBe('Trip')
+    for (const other of ['file:///home/sam/a.txt', 'location://nas/', 'https://example.test/files/']) expect(folderOfLink(other)).toBeNull()
+  })
+
   it('upload to a link that names a server, as a folder', () => {
     expect(uploadLink(' https://dav.example.test/files ')).toEqual({ link: 'https://dav.example.test/files/' })
     expect(uploadLink('sftp://nas/backup/')).toEqual({ link: 'sftp://nas/backup/' })

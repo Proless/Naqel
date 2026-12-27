@@ -7,7 +7,7 @@ import { translatePlugin } from '../i18n/plugins'
 import { parseLinks } from '../lib/actions'
 import { isOfDevice, placeholderOf, type DeviceEntry } from '../lib/device-files'
 import { messageOf } from '../lib/errors'
-import { uploadLink, type PickedItem } from '../lib/files'
+import { folderOfLink, uploadLink, type PickedItem } from '../lib/files'
 import { typeOf, type NewTransfer, type TransferType, type WriteMode } from '../lib/jobs'
 import { nameOf, notAdded, totalSize, withItems, type NewItem } from '../lib/new-transfers'
 import { placeOf } from '../lib/destinations'
@@ -95,7 +95,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     const { links: found, invalid } = parseLinks(some ?? text.value)
     // One that's there already goes to the resolver it's handed over for now
     if (by) found.filter((link) => stateOf(link) && stateOf(link)!.asked !== by).forEach((link) => ask(link, by))
-    items.value = withItems(items.value, found.map((reference) => ({ reference, resolver: by })))
+    items.value = withItems(items.value, found.map((reference) => ({ reference, resolver: by, file: (!by && folderOfLink(reference)) || undefined })))
     text.value = [some === undefined ? '' : text.value.trim(), ...invalid].filter(Boolean).join(' ')
     if (invalid.length > 0) problem.value = t('transfers.adding.notALink', { text: invalid[0]! })
     return invalid.length === 0
@@ -183,7 +183,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   const count = computed(() => planned.value.reduce((sum, each) => sum + each.transfers.length, 0))
 
   /** Whether something is sent by this page, which has to stay open for it. */
-  const fromDevice = computed(() => items.value.some((item) => isOfDevice(item.reference)))
+  const fromDevice = computed(() => items.value.some((item) => item.device && isOfDevice(item.reference)))
 
   /** Whether an item is downloaded, uploaded or copied, from where it's from and where they go. */
   function typeFor(item: NewItem): TransferType {

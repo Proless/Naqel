@@ -18,6 +18,8 @@
     "tryAgain": "Try again",
     "signInAgain": "Sign in again",
     "cantShow": "Couldn't open {server}. {problem}.",
+    "cantSend": "The files couldn't be sent to {server}. {problem}.",
+    "back": "Back",
     "pageDidntLoad": "The Naqel page couldn't be loaded.",
     "serverPageDidntLoad": "The page of {server} couldn't be loaded.",
     "noWebView": "The Naqel page can't be displayed: {reason}. {install}, then restart Naqel.",
