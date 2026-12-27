@@ -98,6 +98,7 @@ public interface IEngineHost
 public interface IJobFiles
 {
     string WorkFolder { get; }                        // a real folder of the job's own, for an engine that needs one
+    Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken);   // room in it, before anything is written there
     string? FileName { get; }                         // the name the destination gives its only file, if any
     Task<SavedFile> SaveAsync(string file, string path, string? tag, CancellationToken cancellationToken);   // a file in it is whole
     Task AddAsync(SavedFile file, CancellationToken cancellationToken);   // one the engine saved itself, or found
@@ -172,7 +173,7 @@ A real folder Naqel can use where a protocol, an engine or a storage can't do wh
   ```
 
 - **Changed at any time** in *Settings* › *Transfers*, in both apps. What's set there counts from then on, as with the plugin sources; *Use the server's setting* goes back to the configured one.
-- **Tested before it's kept:** Naqel writes a file there, reads it back, renames and deletes it, and shows the free space and what holds the folder. A configured one that fails the test is said in the UI and the log; transfers that need it wait, and Naqel doesn't quietly use another disk.
+- **Tested before it's kept:** Naqel writes a file there, reads it back, renames and deletes it, and shows the free space and what holds the folder. A configured one that fails the test is said in the UI and the log; transfers that need it wait, and Naqel doesn't quietly use another disk. Naqel never makes the folder itself, so a mount that was forgotten is found at once.
 - **After a change**, transfers that have content in the old folder finish there, and new ones use the new one. The old one is left empty.
 
 **What it's used for**
@@ -193,8 +194,8 @@ A real folder Naqel can use where a protocol, an engine or a storage can't do wh
 
 **When it's a share or another disk**
 
-- **It's watched as locations are:** when it isn't mounted, transfers that need it wait, and nothing is written to the disk below it.
-- **Each Naqel has a folder of its own in it**, so two can use one share without deleting each other's content.
+- **It's watched as locations are:** when it isn't mounted, transfers that need it wait, and nothing is written to the disk below it, until it's back or the user goes on with the folder as it is.
+- **Each Naqel has a folder of its own in it**, `.naqel-work/<its id>`, so two can use one share without deleting each other's content.
 - The rules of section 8 hold there too: a file is delivered only after it was read whole from the work folder, against the hashes kept as it was written.
 - Naqel's database never goes there.
 

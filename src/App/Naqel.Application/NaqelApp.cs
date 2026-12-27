@@ -30,6 +30,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
     private PluginRuntime? _runtime;
     private AppEnvironment? _environment;
     private Task? _progress;
+    private Task _checking = Task.CompletedTask;
     private bool _disposed;
     // As the contracts have them, and as Naqel itself uses them
     private readonly JobOperations _jobs;
@@ -47,13 +48,14 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         Speeds = new SpeedHistory(options.TimeProvider);
         Details = new LocationDetailsCache(options.TimeProvider);
         LocationRegistry = new LocationRegistry(database, StorageLocations, () => PluginSet.StorageKinds);
-        Mounts = new LocationMounts(database.Settings, data, LocationRegistry, options.TimeProvider, location =>
+        Mounts = new FolderMounts(database.Settings, "naqel.mounts", data, options.TimeProvider, folder =>
         {
-            Details.Forget(location.Storage);
+            Details.Forget(folder);
             Events.Publish(new LocationsChanged { Time = Now });
         });
+        WorkFolder = new AppWorkFolder(options, data, AppSettings, new FolderMounts(database.Settings, "naqel.workFolderMounts", data, options.TimeProvider, _ => { }));
         StorageLocations.Missing = async (location, fresh, cancellationToken) =>
-            (await Mounts.MissingAsync(location, fresh, cancellationToken).ConfigureAwait(false))?.ErrorFor(LocationRegistry.Find(location.Name)?.Stored.Title ?? location.Name);
+            (await MissingAsync(location, fresh, cancellationToken).ConfigureAwait(false))?.ErrorFor(LocationRegistry.Find(location.Name)?.Stored.Title ?? location.Name);
         Jobs = _jobs = new JobOperations(this);
         Locations = _locations = new LocationOperations(this);
         Prompts = _prompts = new PromptOperations(this);
@@ -101,7 +103,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
 
     internal LocationDetailsCache Details { get; }
 
-    internal LocationMounts Mounts { get; }
+    internal FolderMounts Mounts { get; }
+
+    internal AppWorkFolder WorkFolder { get; }
 
     internal AppSettingsStore AppSettings { get; }
 
@@ -179,6 +183,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         {
             await _progress.ConfigureAwait(false);
         }
+        await _checking.ConfigureAwait(false);
         if (_manager != null)
         {
             await _manager.DisposeAsync().ConfigureAwait(false);
@@ -188,6 +193,12 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _stopping.Dispose();
         _changes.Dispose();
     }
+
+    // What a location lacks, or null where it's there, or isn't a folder of this computer
+    internal async Task<MissingStorage?> MissingAsync(StorageLocation location, bool fresh, CancellationToken cancellationToken) =>
+        location.Storage is FileStorage folder && LocationRegistry.Find(location.Name) != null
+            ? await Mounts.MissingAsync(location.Name, folder, fresh, cancellationToken).ConfigureAwait(false)
+            : null;
 
     // Changes to settings, locations and plugins take turns, so what's kept matches what's in use
     internal async Task<T> ChangeAsync<T>(Func<Task<T>> change, CancellationToken cancellationToken)
@@ -240,6 +251,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         var set = await _host.LoadAsync(await AppSettings.LoadDisabledPluginsAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         await LocationRegistry.LoadAsync(cancellationToken).ConfigureAwait(false);
         await Mounts.LoadAsync(cancellationToken).ConfigureAwait(false);
+        await WorkFolder.LoadAsync(cancellationToken).ConfigureAwait(false);
         StoredFiles.Start(StorageLocations);
 
         var engineOptions = new NaqelEngineOptions();
@@ -256,7 +268,10 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             CheckSavedFiles = settings.CheckSavedFiles,
             ResolverOrder = settings.ResolverOrder,
             Placement = Rules,
-            WorkFolder = Path.Combine(_data, "work"),
+            WorkFolder = WorkFolder.Current.Root,
+            WorkFolderLimit = WorkFolder.Current.Limit,
+            FormerWorkFolders = WorkFolder.Formers,
+            WorkFolderMissing = WorkFolder.MissingAsync,
             TimeProvider = _options.TimeProvider
         };
         var engine = new NaqelEngine(engineOptions);
@@ -276,6 +291,9 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
         _host.Bind(_manager.Accounts);
         _host.Bind(() => _manager.Jobs, _jobs.AddForPluginAsync);
         await _manager.StartAsync(cancellationToken).ConfigureAwait(false);
+        await WorkFolder.ForgetFormersAsync(cancellationToken).ConfigureAwait(false);
+        // Not waited for, as a share may take long to answer
+        _checking = Task.Run(() => WorkFolder.CheckAsync(_stopping.Token), CancellationToken.None);
         StoredFiles.Sweep();
         _runtime = new PluginRuntime(_host, _manager, engine);
         if (await _runtime.RejectFailedAsync().ConfigureAwait(false))

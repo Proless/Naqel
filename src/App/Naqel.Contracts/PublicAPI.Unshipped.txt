@@ -541,3 +541,58 @@ Naqel.Contracts.LocationInfo.Abilities.get -> Naqel.Storage.StorageAbilities!
 Naqel.Contracts.LocationInfo.Abilities.init -> void
 Naqel.Contracts.NaqelSettings.CheckSavedFiles.init -> void
 Naqel.Contracts.NaqelSettings.CheckSavedFiles.get -> bool
+Naqel.Contracts.WorkFolderSource.Configuration = 1 -> Naqel.Contracts.WorkFolderSource
+Naqel.Contracts.WorkFolderSource.Default = 0 -> Naqel.Contracts.WorkFolderSource
+Naqel.Contracts.WorkFolderInfo.Source.get -> Naqel.Contracts.WorkFolderSource
+Naqel.Contracts.WorkFolderInfo.Source.init -> void
+Naqel.Contracts.WorkFolderSource.Settings = 2 -> Naqel.Contracts.WorkFolderSource
+Naqel.Contracts.WorkFolderInfo.Path.get -> string!
+Naqel.Contracts.WorkFolderInfo.Path.init -> void
+Naqel.Contracts.WorkFolderSource
+Naqel.Contracts.WorkFolderInfo
+override Naqel.Contracts.WorkFolderInfo.ToString() -> string!
+static Naqel.Contracts.WorkFolderInfo.operator !=(Naqel.Contracts.WorkFolderInfo? left, Naqel.Contracts.WorkFolderInfo? right) -> bool
+static Naqel.Contracts.WorkFolderInfo.operator ==(Naqel.Contracts.WorkFolderInfo? left, Naqel.Contracts.WorkFolderInfo? right) -> bool
+override Naqel.Contracts.WorkFolderInfo.GetHashCode() -> int
+override Naqel.Contracts.WorkFolderInfo.Equals(object? obj) -> bool
+Naqel.Contracts.WorkFolderInfo.Equals(Naqel.Contracts.WorkFolderInfo? other) -> bool
+Naqel.Contracts.WorkFolderInfo.<Clone>$() -> Naqel.Contracts.WorkFolderInfo!
+Naqel.Contracts.WorkFolderInfo.Deconstruct(out string! Path, out Naqel.Contracts.WorkFolderSource Source) -> void
+Naqel.Contracts.ISettingsOperations.GetWorkFolderAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.WorkFolderInfo!>!
+Naqel.Contracts.ISettingsOperations.TestWorkFolderAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationDetails!>!
+Naqel.Contracts.WorkFolderInfo.WorkFolderInfo(string! Path, Naqel.Contracts.WorkFolderSource Source) -> void
+Naqel.Contracts.WorkFolderInfo.Limit.get -> long?
+Naqel.Contracts.WorkFolderInfo.Limit.init -> void
+Naqel.Contracts.WorkFolderInfo.Used.get -> long
+Naqel.Contracts.WorkFolderInfo.Used.init -> void
+Naqel.Contracts.WorkFolderInfo.Backend.get -> string?
+Naqel.Contracts.WorkFolderInfo.Backend.init -> void
+Naqel.Contracts.WorkFolderInfo.BackendType.get -> string?
+Naqel.Contracts.WorkFolderInfo.BackendType.init -> void
+Naqel.Contracts.WorkFolderInfo.Available.get -> long?
+Naqel.Contracts.WorkFolderInfo.Total.init -> void
+Naqel.Contracts.WorkFolderInfo.Total.get -> long?
+Naqel.Contracts.WorkFolderInfo.StartedWith.get -> string!
+Naqel.Contracts.WorkFolderInfo.Problem.init -> void
+Naqel.Contracts.WorkFolderInfo.StartedWith.init -> void
+Naqel.Contracts.WorkFolderInfo.Problem.get -> Naqel.Plugins.JobError?
+Naqel.Contracts.WorkFolderInfo.LimitStartedWith.get -> long?
+Naqel.Contracts.WorkFolderInfo.LimitStartedWith.init -> void
+Naqel.Contracts.WorkFolderInfo.Available.init -> void
+Naqel.Contracts.NaqelSettings.WorkFolder.init -> void
+Naqel.Contracts.NaqelSettings.WorkFolderLimit.get -> long?
+Naqel.Contracts.NaqelSettings.WorkFolderLimit.init -> void
+Naqel.Contracts.NaqelSettings.WorkFolder.get -> string?
+Naqel.Contracts.ISettingsOperations.UseWorkFolderWithoutMountAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Naqel.Contracts.LocationDetails!>!
+Naqel.Contracts.WorkFolderRequest.Path.get -> string!
+Naqel.Contracts.WorkFolderRequest.Path.init -> void
+Naqel.Contracts.WorkFolderRequest
+override Naqel.Contracts.WorkFolderRequest.ToString() -> string!
+static Naqel.Contracts.WorkFolderRequest.operator !=(Naqel.Contracts.WorkFolderRequest? left, Naqel.Contracts.WorkFolderRequest? right) -> bool
+static Naqel.Contracts.WorkFolderRequest.operator ==(Naqel.Contracts.WorkFolderRequest? left, Naqel.Contracts.WorkFolderRequest? right) -> bool
+override Naqel.Contracts.WorkFolderRequest.GetHashCode() -> int
+override Naqel.Contracts.WorkFolderRequest.Equals(object? obj) -> bool
+Naqel.Contracts.WorkFolderRequest.Equals(Naqel.Contracts.WorkFolderRequest? other) -> bool
+Naqel.Contracts.WorkFolderRequest.<Clone>$() -> Naqel.Contracts.WorkFolderRequest!
+Naqel.Contracts.WorkFolderRequest.Deconstruct(out string! Path) -> void
+Naqel.Contracts.WorkFolderRequest.WorkFolderRequest(string! Path) -> void

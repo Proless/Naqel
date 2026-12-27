@@ -12,6 +12,8 @@ const settings: NaqelSettings = {
   resolverOrder: [],
   startFollowUps: true,
   checkSavedFiles: false,
+  workFolder: null,
+  workFolderLimit: null,
   pluginSources: [
     { name: 'feed', address: '/app/feed', enabled: true, builtIn: false },
     { name: 'nuget.org', address: 'https://api.nuget.org/v3/index.json', enabled: false, builtIn: false },

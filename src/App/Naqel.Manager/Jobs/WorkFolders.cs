@@ -61,7 +61,13 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
         }
         foreach (var former in formers)
         {
-            foreach (var jobId in await JobsInAsync(former, cancellationToken).ConfigureAwait(false))
+            var there = await JobsInAsync(former, cancellationToken).ConfigureAwait(false);
+            if (there.Any(here.Contains) && IsSame(former, _root))
+            {
+                // Only by another path, such as a link's
+                continue;
+            }
+            foreach (var jobId in there)
             {
                 // One that couldn't be reached for a while may have what its job began anew since
                 if (!jobIds.Contains(jobId) || here.Contains(jobId))
@@ -251,6 +257,30 @@ internal sealed class WorkFolders(string root, long? limit, IEnumerable<string> 
     // The jobs that have a folder in one, where that can be reached
     private async Task<IReadOnlyCollection<string>> JobsInAsync(string root, CancellationToken cancellationToken) =>
         await MissingInAsync(root, fresh: true, cancellationToken).ConfigureAwait(false) == null ? Names(root).ToHashSet(StringComparer.Ordinal) : [];
+
+    // Whether two paths are of the same folder, as what's written by one is there by the other
+    private static bool IsSame(string one, string other)
+    {
+        var name = $"same-{Guid.NewGuid():N}";
+        var file = Path.Combine(one, name);
+        try
+        {
+            File.WriteAllBytes(file, []);
+            try
+            {
+                return File.Exists(Path.Combine(other, name));
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // It can't be told, so nothing in it is deleted
+            return true;
+        }
+    }
 
     // Only what has the name of a job, should anything else have come in
     private static IReadOnlyList<string> Names(string root)

@@ -202,6 +202,35 @@ public sealed class WorkFolderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task What_jobs_have_in_the_same_folder_by_another_path_isnt_taken_for_what_they_left_before()
+    {
+        var before = await StartAsync();
+        var job = await AddAsync(before);
+        var files = await OpenAsync(job);
+        using (await files.ReserveAsync(0, Token))
+        {
+            Write(files, 10);
+        }
+        await before.DisposeAsync();
+        var link = Path.Combine(_temp, "link");
+        try
+        {
+            Directory.CreateSymbolicLink(link, Work);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("Links need a right on Windows that this user doesn't have");
+        }
+
+        var after = await StartAsync(work: link, formers: [Work]);
+
+        Assert.Equal(Path.Combine(link, job), (await OpenAsync(job)).WorkFolder);
+        Assert.Equal(["video.part"], Directory.EnumerateFiles(Path.Combine(Work, job)).Select(Path.GetFileName));
+        Assert.Equal([job], Directory.EnumerateFileSystemEntries(Work).Select(Path.GetFileName));
+        Assert.Equal(10, after.MeasureWorkFolder());
+    }
+
+    [Fact]
     public async Task With_what_its_on_gone_nothing_is_written_below_it_and_jobs_wait_until_its_back()
     {
         _gone = Work;

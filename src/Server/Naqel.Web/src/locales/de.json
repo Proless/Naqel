@@ -911,6 +911,14 @@
       "ruleType": "Unbekannter Dateityp",
       "resolverOrder": "Jeder Resolver darf in der Reihenfolge nur einmal vorkommen"
     },
+    "workFolder": {
+      "notAPath": "„{path}“ ist kein vollständiger Pfad zu einem Ordner",
+      "notFound": "Arbeitsordner {path} ist nicht vorhanden",
+      "missing": "Arbeitsordner {path} ist nicht verfügbar: {backend} ist nicht eingehängt",
+      "silent": "Arbeitsordner {path} ist nicht verfügbar: {backend} reagiert nicht",
+      "failed": "Arbeitsordner {path} kann nicht verwendet werden: {reason}",
+      "testTimedOut": "Arbeitsordner {path} hat nicht innerhalb von {seconds} Sekunden reagiert"
+    },
     "access": {
       "noPassword": "Dieser Server hat kein Passwort",
       "wrongPassword": "Falsches Passwort",
@@ -994,7 +1002,10 @@
       },
       "workFolder": {
         "full": "Warten auf Speicherplatz im Arbeitsordner: {needed} erforderlich, {available} verfügbar",
-        "tooLarge": "Nicht genügend Speicherplatz im Arbeitsordner: {needed} erforderlich, höchstens {most} möglich"
+        "tooLarge": "Nicht genügend Speicherplatz im Arbeitsordner: {needed} erforderlich, höchstens {most} möglich",
+        "missing": "Arbeitsordner {path} ist nicht verfügbar: {backend} ist nicht eingehängt",
+        "silent": "Arbeitsordner {path} ist nicht verfügbar: {backend} reagiert nicht",
+        "notFound": "Arbeitsordner {path} ist nicht vorhanden"
       }
     }
   },

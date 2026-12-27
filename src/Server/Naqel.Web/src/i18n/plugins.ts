@@ -76,12 +76,13 @@ export function translateSetting<
   }
 }
 
-// The server sends sizes in bytes, which are written here as everywhere else
+// The messages whose values are sizes. The server sends those in bytes, which are written here as everywhere else
+const ofSizes = /^naqel\.workFolder\.(full|tooLarge)$/
 const sizesOf = (values: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(values ?? {}).map(([name, value]) => [name, bytes(Number(value))]))
 
 /** Translates a message a plugin may name by key, such as a prompt or a job's error; without a key, `fallback`. */
 export function translatePluginMessage(pluginId: string | null | undefined, key: string | null | undefined, fallback: string, values?: Record<string, unknown>): string {
   // Naqel's own words, such as why a transfer waits for its location, whatever engine runs it
-  if (key?.startsWith('naqel.')) return translatePlugin(null, key, fallback, key.startsWith('naqel.workFolder.') ? sizesOf(values) : values)
+  if (key?.startsWith('naqel.')) return translatePlugin(null, key, fallback, ofSizes.test(key) ? sizesOf(values) : values)
   return key ? translatePlugin(pluginId, key, fallback, values) : fallback
 }

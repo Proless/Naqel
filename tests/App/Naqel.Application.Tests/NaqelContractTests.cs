@@ -53,7 +53,10 @@ public abstract class NaqelContractTests : IAsyncLifetime
         }
     }
 
-    private async Task<INaqel> StartAsync(bool localFiles = true, string? bundled = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns)
+    private Task<INaqel> StartAsync(bool localFiles = true, string? bundled = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns) =>
+        StartAsync(workFolder: null, workFolderLimit: null, localFiles, bundled, defaultLocation, builtIns);
+
+    private async Task<INaqel> StartAsync(string? workFolder, long? workFolderLimit, bool localFiles = true, string? bundled = null, string? defaultLocation = null, params BuiltInPlugin[] builtIns)
     {
         var options = new NaqelAppOptions
         {
@@ -61,6 +64,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
             LocalFiles = localFiles,
             BundledPlugins = bundled,
             DefaultLocation = defaultLocation,
+            WorkFolder = workFolder,
+            WorkFolderLimit = workFolderLimit,
             DefaultPluginSources = [],
             ProgressInterval = TimeSpan.FromMilliseconds(20),
             Version = "1.2.3-test"
@@ -1595,7 +1600,7 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Null((await naqel.Locations.GetDetailsAsync("nas", Token)).Missing);
         await StopAsync(naqel);
         // It was on a share when Naqel last saw it, which this folder isn't on
-        var was = JsonSerializer.Serialize(new LocationMounts.HeldBy(new FileStorage(Downloads).Root, "/mnt/nas", "nas:/films", "nfs4", Apart: true));
+        var was = JsonSerializer.Serialize(new FolderMounts.HeldBy(new FileStorage(Downloads).Root, "/mnt/nas", "nas:/films", "nfs4", Apart: true));
         Assert.Single(await DatabaseColumnAsync($"UPDATE Settings SET Value = '{was}' WHERE Scope = 'naqel.mounts' AND Key = 'nas' RETURNING Key"));
 
         naqel = await StartAsync();
@@ -1619,6 +1624,196 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.NotNull(details.Available);
         await CompletedAsync(naqel, job.Id);
         Assert.Equal("content", await File.ReadAllTextAsync(Path.Combine(Downloads, "a.txt"), Token));
+    }
+
+    #endregion
+
+    #region The work folder
+
+    // An engine that works in a folder, as yt-dlp does, whose jobs go on after a restart
+    private readonly FakeEngine _videos = new("videos", "video") { Needs = StorageNeeds.LocalFolder };
+
+    private BuiltInPlugin Videos => new("test.videos", registry => registry.AddEngine(_videos));
+
+    private string Work => Path.Combine(Data, "work");
+
+    // What each Naqel has a folder of its own in, in a work folder the user names
+    private const string NaqelsOwn = ".naqel-work";
+
+    private static async Task<string> VideoAsync(INaqel naqel) =>
+        (await naqel.Jobs.AddAsync(new AddJobRequest(new Uri($"video:{Guid.NewGuid():N}")) { Destination = ToDownloads }, Token)).Id;
+
+    // Where a video's job works, with what it has written there
+    private async Task<string> DownloadAsync(string job)
+    {
+        await Eventually.Async(() => _videos.Jobs.Any(each => each.Request.JobId == job), "the engine has the job");
+        var files = await _videos.Host!.OpenFilesAsync(_videos.Job(job).Request, Token);
+        using (await files.ReserveAsync(4, Token))
+        {
+            await File.WriteAllTextAsync(Path.Combine(files.WorkFolder, "part"), "part", Token);
+        }
+        return files.WorkFolder;
+    }
+
+    [Fact]
+    public async Task Another_work_folder_is_tried_and_kept_for_new_transfers_while_those_before_finish_where_they_are()
+    {
+        var disk = Path.Combine(_temp, "disk");
+        var others = Directory.CreateDirectory(Path.Combine(disk, NaqelsOwn, "another"));
+        var naqel = await StartAsync(builtIns: Videos);
+        await FolderAsync(naqel, "downloads", Downloads);
+        var info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((Work, WorkFolderSource.Default, 10_000_000_000, 0, null), (info.Path, info.Source, info.Limit, info.Used, info.Problem));
+        Assert.Equal((Work, 10_000_000_000), (info.StartedWith, info.LimitStartedWith));
+        Assert.True(info.Available > 0 && info.Total >= info.Available);
+        var first = await VideoAsync(naqel);
+        Assert.Equal(Path.Combine(Work, first), await DownloadAsync(first));
+
+        var tried = await naqel.Settings.TestWorkFolderAsync(disk + Path.DirectorySeparatorChar, Token);
+
+        Assert.Equal((disk, null), (tried.Path, tried.Missing));
+        Assert.True(tried.Available > 0 && tried.Total >= tried.Available);
+        Assert.Equal([others.FullName], Directory.GetFileSystemEntries(disk, "*", SearchOption.AllDirectories).Where(path => Path.GetFileName(path) != NaqelsOwn));
+
+        var kept = await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { WorkFolder = disk + Path.DirectorySeparatorChar, WorkFolderLimit = 1000 }, Token);
+
+        Assert.Equal((disk, 1000), (kept.WorkFolder, kept.WorkFolderLimit));
+        info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((disk, WorkFolderSource.Settings, 1000, 0), (info.Path, info.Source, info.Limit, info.Used));
+        Assert.Equal((Work, 10_000_000_000), (info.StartedWith, info.LimitStartedWith));
+        var second = await VideoAsync(naqel);
+        var there = await DownloadAsync(second);
+        // In a folder of this Naqel's own, beside the other's
+        Assert.Equal((Path.Combine(disk, NaqelsOwn), second), (Path.GetDirectoryName(Path.GetDirectoryName(there)), Path.GetFileName(there)));
+        Assert.Equal(4, (await naqel.Settings.GetWorkFolderAsync(Token)).Used);
+
+        // After a restart each goes on where it is
+        await StopAsync(naqel);
+        naqel = await StartAsync(builtIns: Videos);
+        Assert.Equal(Path.Combine(Work, first), await DownloadAsync(first));
+        Assert.Equal(there, await DownloadAsync(second));
+        await naqel.Jobs.RemoveAsync(first, cancellationToken: Token);
+        await Eventually.Async(() => !Directory.Exists(Work), "the one before is deleted with the last that used it");
+
+        // Back to the one it had
+        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { WorkFolder = null, WorkFolderLimit = null }, Token);
+        info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((Work, WorkFolderSource.Default, 10_000_000_000), (info.Path, info.Source, info.Limit));
+        await naqel.Jobs.RemoveAsync(second, cancellationToken: Token);
+        await Eventually.Async(() => !Directory.Exists(Path.GetDirectoryName(there)), "what's this Naqel's there is gone");
+        Assert.True(others.Exists);
+        await StopAsync(naqel);
+        await StartAsync(builtIns: Videos);
+        Assert.Equal(["[]"], await DatabaseColumnAsync("SELECT Value FROM Settings WHERE Key = 'workFolders'"));
+        Assert.Empty(await DatabaseColumnAsync("SELECT Value FROM Settings WHERE Scope = 'naqel.workFolderMounts'"));
+    }
+
+    [Fact]
+    public async Task A_work_folder_that_cant_be_used_isnt_kept()
+    {
+        var naqel = await StartAsync();
+        var (gone, file, taken) = (Path.Combine(_temp, "gone"), WriteFile("file", ""), Path.Combine(_temp, "taken"));
+        // Naqel can't make its own folder there
+        WriteFile(Path.Combine("taken", NaqelsOwn), "");
+        var before = await naqel.Settings.GetAsync(Token);
+
+        foreach (var (path, key) in new[] { ("work", "workFolder.notAPath"), ("", "workFolder.notAPath"), (gone, "workFolder.notFound"), (file, "workFolder.notFound"), (taken, "workFolder.failed") })
+        {
+            Assert.Equal(key, await KeyOfAsync(() => naqel.Settings.TestWorkFolderAsync(path, Token)));
+            Assert.Equal(key, await KeyOfAsync(() => naqel.Settings.SetAsync(before with { WorkFolder = path }, Token)));
+        }
+        Assert.Equal("settings.negativeLimit", await KeyOfAsync(() => naqel.Settings.SetAsync(before with { WorkFolderLimit = -1 }, Token)));
+
+        Assert.False(Directory.Exists(gone));
+        Assert.Null((await naqel.Settings.GetAsync(Token)).WorkFolder);
+        Assert.Equal(WorkFolderSource.Default, (await naqel.Settings.GetWorkFolderAsync(Token)).Source);
+    }
+
+    [Fact]
+    public async Task The_work_folder_its_started_with_is_used_at_once_until_the_user_sets_another()
+    {
+        var (disk, another) = (Directory.CreateDirectory(Path.Combine(_temp, "disk")).FullName, Directory.CreateDirectory(Path.Combine(_temp, "another")).FullName);
+        var naqel = await StartAsync(disk, 500, builtIns: Videos);
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        var info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((disk, WorkFolderSource.Configuration, 500, disk, 500), (info.Path, info.Source, info.Limit, info.StartedWith, info.LimitStartedWith));
+        Assert.Null((await naqel.Settings.GetAsync(Token)).WorkFolder);
+        Assert.StartsWith(disk, await DownloadAsync(await VideoAsync(naqel)), StringComparison.Ordinal);
+
+        // Another limit for the same, and another folder, which has none of its own
+        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { WorkFolderLimit = 0 }, Token);
+        info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((disk, WorkFolderSource.Configuration, null, 500), (info.Path, info.Source, info.Limit, info.LimitStartedWith));
+        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { WorkFolder = another, WorkFolderLimit = null }, Token);
+        info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((another, WorkFolderSource.Settings, null, disk), (info.Path, info.Source, info.Limit, info.StartedWith));
+        await StopAsync(naqel);
+
+        // It's the user's, whatever Naqel is started with
+        naqel = await StartAsync(workFolder: null, workFolderLimit: null, builtIns: Videos);
+        Assert.Equal((another, Work), ((await naqel.Settings.GetWorkFolderAsync(Token)).Path, (await naqel.Settings.GetWorkFolderAsync(Token)).StartedWith));
+    }
+
+    [Fact]
+    public async Task Transfers_wait_for_a_work_folder_that_isnt_there_which_naqel_doesnt_make()
+    {
+        var disk = Path.Combine(_temp, "disk");
+        var naqel = await StartAsync(disk, null, builtIns: Videos);
+        await FolderAsync(naqel, "downloads", Downloads);
+
+        var waiting = await WaitingAsync(naqel, await VideoAsync(naqel));
+
+        Assert.Equal(("naqel.workFolder.notFound", $"Work folder {disk} doesn't exist"), (waiting.Error!.Key, waiting.Error.Message));
+        Assert.Equal(waiting.Error, (await naqel.Settings.GetWorkFolderAsync(Token)).Problem);
+        Assert.False(Directory.Exists(disk));
+        // Other settings can still be changed
+        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { MaxActiveJobs = 7 }, Token);
+        Directory.CreateDirectory(disk);
+        await AppOf(naqel).Manager.CheckQueueAsync(Token);
+        Assert.StartsWith(disk, await DownloadAsync(waiting.Id), StringComparison.Ordinal);
+        Assert.Null((await naqel.Settings.GetWorkFolderAsync(Token)).Problem);
+    }
+
+    [Fact]
+    public async Task A_work_folder_whose_share_isnt_mounted_keeps_transfers_waiting_and_has_nothing_written_below_until_its_used_without()
+    {
+        var disk = Directory.CreateDirectory(Path.Combine(_temp, "disk")).FullName;
+        var naqel = await StartAsync(disk, null, builtIns: Videos);
+        await FolderAsync(naqel, "downloads", Downloads);
+        Assert.Null((await naqel.Settings.GetWorkFolderAsync(Token)).Problem);
+        await StopAsync(naqel);
+        // It was on a share when Naqel last saw it, which this folder isn't on
+        var was = JsonSerializer.Serialize(new FolderMounts.HeldBy(new FileStorage(disk).Root, "/mnt/nas", "nas:/work", "nfs4", Apart: true));
+        Assert.Single(await DatabaseColumnAsync($"UPDATE Settings SET Value = '{was}' WHERE Scope = 'naqel.workFolderMounts' RETURNING Key"));
+        foreach (var made in Directory.GetDirectories(disk))
+        {
+            Directory.Delete(made, recursive: true);
+        }
+
+        naqel = await StartAsync(disk, null, builtIns: Videos);
+        var waiting = await WaitingAsync(naqel, await VideoAsync(naqel));
+
+        Assert.Equal(("naqel.workFolder.missing", $"Work folder {disk} is unavailable: nas:/work isn't mounted"), (waiting.Error!.Key, waiting.Error.Message));
+        var info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((waiting.Error, null), (info.Problem, info.Available));
+        Assert.Equal("workFolder.missing", await KeyOfAsync(() => naqel.Settings.TestWorkFolderAsync(disk, Token)));
+        Assert.Empty(Directory.GetFileSystemEntries(disk));
+
+        // The user goes on with the folder as it is
+        var details = await naqel.Settings.UseWorkFolderWithoutMountAsync(disk, Token);
+
+        Assert.Equal((disk, null), (details.Path, details.Missing));
+        Assert.StartsWith(disk, await DownloadAsync(waiting.Id), StringComparison.Ordinal);
+        Assert.Null((await naqel.Settings.GetWorkFolderAsync(Token)).Problem);
+    }
+
+    private static async Task<JobInfo> WaitingAsync(INaqel naqel, string job)
+    {
+        await Eventually.Async(() => naqel.Jobs.GetAsync(job, Token).Result.Error != null, "the job says what it waits for");
+        var waiting = await naqel.Jobs.GetAsync(job, Token);
+        Assert.Equal((JobState.Queued, null), (waiting.State, waiting.WaitsUntil));
+        return waiting;
     }
 
     #endregion

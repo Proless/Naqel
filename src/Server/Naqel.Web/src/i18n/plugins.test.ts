@@ -46,6 +46,8 @@ describe("the plugins' translations", () => {
     expect(translatePluginMessage(null, 'naqel.workFolder.tooLarge', 'English', { needed: '12400000000', most: '10000000000' })).toBe(
       'Nicht genügend Speicherplatz im Arbeitsordner: 12,4 GB erforderlich, höchstens 10 GB möglich',
     )
+    // The folder's other messages have none
+    expect(translatePluginMessage(null, 'naqel.workFolder.notFound', 'English', { path: '/work' })).toBe('Arbeitsordner /work ist nicht vorhanden')
   })
 
   it('are ICU, counting a number the plugin sent as text, and keeping its text whole right to left', () => {

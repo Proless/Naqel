@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the server's Docker image as a user would, and checks it works: it answers, its password keeps others out, an
 # API key lets an app in, the plugins that come with it are loaded and /downloads is the default location from the
-# first start, the web UI's files are sent compressed, a magnet link goes to BitTorrent, yt-dlp takes any link chosen for it, and a job downloads over HTTP into
+# first start, a folder mounted as the work folder is used from then on too, the web UI's files are sent compressed, a magnet link goes to BitTorrent, yt-dlp takes any link chosen for it, and a job downloads over HTTP into
 # the folder mounted there. The download is the server's own OpenAPI description, so nothing outside is needed. Needs
 # docker, curl and python3.
 #
@@ -12,13 +12,14 @@ image="${1:-naqel:dev}"
 name="naqel-smoke-$$"
 password="smoke-password"
 downloads="$(mktemp -d)"
+work="$(mktemp -d)"
 cookies="$(mktemp)"
-chmod 777 "$downloads"
+chmod 777 "$downloads" "$work"
 
 cleanup() {
     docker rm -f "$name" >/dev/null 2>&1 || true
     docker volume rm "$name" >/dev/null 2>&1 || true
-    rm -rf "$downloads" "$cookies"
+    rm -rf "$downloads" "$work" "$cookies"
 }
 trap cleanup EXIT
 
@@ -30,7 +31,8 @@ fail() {
 
 json() { python3 -c "import json,sys; v=json.load(sys.stdin); print($1)"; }
 
-docker run -d --name "$name" -p 127.0.0.1::8080 -v "$name:/data" -v "$downloads:/downloads" -e NAQEL_PASSWORD="$password" "$image" >/dev/null
+docker run -d --name "$name" -p 127.0.0.1::8080 -v "$name:/data" -v "$downloads:/downloads" -v "$work:/work" \
+    -e NAQEL_PASSWORD="$password" -e NAQEL_WORKFOLDER=/work -e NAQEL_WORKFOLDERLIMIT=500GB "$image" >/dev/null
 wait_until_up() {
     # The port on this side is picked anew at every start
     base="http://$(docker port "$name" 8080/tcp | head -1)"
@@ -70,6 +72,10 @@ location="$(curl "${api[@]}" "$base/api/v1/locations" | json '[(l["name"], l["se
 [ "$location" = "[('downloads', '/downloads')]" ] || fail "the first start didn't make /downloads the downloads location: $location"
 default="$(curl "${api[@]}" "$base/api/v1/settings" | json 'v["defaultDestination"]')"
 [ "$default" = "location://downloads/" ] || fail "downloads isn't the default location: $default"
+worked="$(curl "${api[@]}" "$base/api/v1/settings/work-folder" | json '(v["path"], v["source"], v["limit"], v["problem"], v["available"] > 0)')"
+[ "$worked" = "('/work', 'Configuration', 500000000000, None, True)" ] || fail "the folder mounted at /work isn't the work folder from the first start: $worked"
+curl "${api[@]}" -X POST "$base/api/v1/settings/work-folder/test" -d '{"path":"/work"}' >/dev/null || fail "the work folder can't be used"
+echo "works in the folder mounted at /work"
 docker restart "$name" >/dev/null
 wait_until_up
 status="$(plugins)"

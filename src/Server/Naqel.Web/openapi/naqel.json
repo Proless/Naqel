@@ -1932,6 +1932,89 @@
         }
       }
     },
+    "/api/v1/settings/work-folder": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "The folder transfers work in where they need one, what holds it, how much room it has, and why it can't be used where it can't.",
+        "operationId": "GetWorkFolder",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkFolderInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/work-folder/test": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Tries whether transfers can work in a folder, as is done before the settings keep it: writes a file there, reads it back, renames and deletes it.",
+        "operationId": "TestWorkFolder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/work-folder/use-without-mount": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Goes on with a work folder as it is, though the share or the disk it was on isn't there; the jobs that waited for that go on.",
+        "operationId": "UseWorkFolderWithoutMount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/engines": {
       "get": {
         "tags": [
@@ -3498,6 +3581,21 @@
           "checkSavedFiles": {
             "type": "boolean",
             "description": "Whether each file is read back once it's saved and compared with what was transferred, before it gets its name; what\ndiffers is transferred again. A transfer takes longer for it, by about the time writing took. Files a job put in its\ndestination without copying them, and those of a torrent, whose pieces are checked anyway, aren't read back. It\ntakes effect for files whose transfer starts after."
+          },
+          "workFolder": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The full path of the folder transfers work in where what they do needs one, such as a video's while it's downloaded:\none that's there on the computer Naqel runs on, which may be on another disk or a mounted share. Naqel has a folder\nof its own in it. `null` for the one Naqel was started with (string WorkFolderInfo.StartedWith).\nTransfers that have content in the one before finish there."
+          },
+          "workFolderLimit": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The most bytes transfers may have in the work folder together, or 0 for no limit but its disk's, of which 2 GB always\nstay available. `null` for no limit in string? NaqelSettings.WorkFolder, or, where that's `null` too, for the one\nNaqel was started with (long? WorkFolderInfo.LimitStartedWith).",
+            "format": "int64"
           },
           "pluginSources": {
             "type": "array",
@@ -5239,6 +5337,111 @@
           }
         },
         "description": "One of an ItemsBlock's items: a name, such as a file's, facts, such as its size, which the UIs add up\nfor what's chosen where they're sizes, and the items it holds."
+      },
+      "WorkFolderInfo": {
+        "required": [
+          "path",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Its full path, on the computer Naqel runs on"
+          },
+          "source": {
+            "description": "Where it's set",
+            "$ref": "#/components/schemas/WorkFolderSource"
+          },
+          "limit": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The most bytes transfers may have there together, or `null` for no limit but its disk's.",
+            "format": "int64"
+          },
+          "used": {
+            "type": "integer",
+            "description": "The bytes transfers have there now, those of transfers that finish in one before not included.",
+            "format": "int64"
+          },
+          "backend": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What holds it, such as `/dev/sda1` or `10.0.0.2:/work`, or `null` where that isn't known."
+          },
+          "backendType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The backend's file system, such as `ext4` or `nfs4`, or `null` where that isn't known."
+          },
+          "available": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The bytes its disk or share has available, or `null` where that isn't known.",
+            "format": "int64"
+          },
+          "total": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "All the bytes its disk or share has, or `null` where that isn't known.",
+            "format": "int64"
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why transfers can't work there now, such as as its share isn't mounted, with which those that need it wait, or\n`null`.",
+                "$ref": "#/components/schemas/JobError"
+              }
+            ]
+          },
+          "startedWith": {
+            "type": "string",
+            "description": "The one Naqel was started with, which the settings go back to with none of their own: a server's as it's configured, or\n`work` in Naqel's data folder."
+          },
+          "limitStartedWith": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The limit of string WorkFolderInfo.StartedWith, or `null` for none.",
+            "format": "int64"
+          }
+        },
+        "description": "The folder transfers work in where what they do needs one."
+      },
+      "WorkFolderRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Its full path, on the computer Naqel runs on"
+          }
+        },
+        "description": "A folder to try as the work folder, or to go on with as it is."
+      },
+      "WorkFolderSource": {
+        "enum": [
+          "Default",
+          "Configuration",
+          "Settings"
+        ],
+        "description": "Where a work folder is set."
       },
       "WriteMode": {
         "enum": [

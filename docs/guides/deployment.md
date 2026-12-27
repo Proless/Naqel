@@ -62,6 +62,20 @@ Without `rslave`, a container that starts before the share is mounted, such as a
 
 Naqel remembers what each location is on. Once it has seen the share, transfers wait while it's missing, saying so, and go on within half a minute of its return; nothing is saved to the disk below. So check once, after adding the location, that *Locations* names the share. If you drop a share for good, choose *Use local folder…* in the location's menu.
 
+### The work folder
+
+A video is downloaded into a work folder before it's saved to its location. So does a torrent to WebDAV or an upload link keep its buffer there, 512 MB. Unless you say otherwise, that's `work` in the data folder, with a limit of 10 GB for all transfers together; a torrent whose buffer doesn't fit waits in the queue, while a video isn't held back by the limit yet. If `/data` is on a small disk, give Naqel another, or a share the host mounts:
+
+```bash
+-v /mnt/nas/naqel-work:/work:rslave -e NAQEL_WORKFOLDER=/work -e NAQEL_WORKFOLDERLIMIT=500GB
+```
+
+- **The folder must be there** and writable by the server's user, id 1654. Naqel tries it as it starts, and says in its log what's wrong; transfers that need it wait, and nothing is written to another disk instead.
+- **The limit** is a size such as `500GB` or `1.5TB`, a unit being a thousand of the one before it, or `0` for none, which is also what a folder you name has unless you set one. 2 GB of the disk always stay free.
+- **Several servers can share one folder:** each has a folder of its own in it, below `.naqel-work`.
+- **A share that isn't mounted** keeps transfers waiting, as with locations.
+- **It can be changed at any time** through the API (`PUT /api/v1/settings`, `workFolder` and `workFolderLimit`), which tries the folder first. Transfers under way finish where they began. `GET /api/v1/settings/work-folder` says which one is used, how much room it has and what's wrong with it; `POST /api/v1/settings/work-folder/use-without-mount` goes on with the folder as it is when its share is gone for good.
+
 ### HTTPS and a reverse proxy
 
 The server speaks plain HTTP; HTTPS comes from a reverse proxy in front. Tell the server to trust the proxy's forwarded headers, so it sees the clients' addresses, which signing in is limited by, and that they came over HTTPS: set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`. Set it only behind a proxy, as clients could otherwise send those headers themselves.
@@ -92,7 +106,7 @@ location / {
 
 - **Upgrading:** pull or build the new image and recreate the container with the same volumes. The database migrates by itself on start.
 - **Backing up:** stop the container and copy the `/data` volume. Everything is in it: the database, plugins and their data, keys, access.
-- **Videos:** the yt-dlp plugin fetches yt-dlp, Deno and ffmpeg from GitHub into its data folder (`/data/plugin-data/Naqel.Plugin.YtDlp/tools`), about 500 MB, on the first look at a video in *New transfer* or the first video transfer, so the server needs to reach `github.com` then, and once a day to keep yt-dlp up to date. A backup can leave that folder out; it's fetched again. Videos download into `/data/work` before they're saved, so `/data` needs room for the largest video too; a backup can leave that folder out as well.
+- **Videos:** the yt-dlp plugin fetches yt-dlp, Deno and ffmpeg from GitHub into its data folder (`/data/plugin-data/Naqel.Plugin.YtDlp/tools`), about 500 MB, on the first look at a video in *New transfer* or the first video transfer, so the server needs to reach `github.com` then, and once a day to keep yt-dlp up to date. A backup can leave that folder out; it's fetched again. Videos download into the work folder before they're saved, `/data/work` unless you name another, as below; a backup can leave that out as well.
 - **Real-Debrid on a server:** it refuses the addresses of most servers and VPNs. Turn on *Remote traffic* in *Settings* › *Plugins* › *Real-Debrid*, which counts against the account's remote traffic; *New transfer* then shows no name or size for a link, as Real-Debrid checks none for such an address. The server needs to reach `api.real-debrid.com` and the servers it hands files out from.
 - **A forgotten password:** start the container with a new `NAQEL_PASSWORD`, which replaces it and keeps the API keys; or stop it and delete `server-access.json` from `/data`, which also forgets the API keys.
 
@@ -138,8 +152,10 @@ Every setting can be a command-line option or an environment variable.
 | The catalog's sources, until changed in *Plugins*: addresses, each named after its host or folder | `--PluginSources:0=…` | `NAQEL_PLUGINSOURCES__0`, `__1`, … | nuget.org |
 | The plugins that come with it, installed on the first start and always the catalog's first source | `--BundledPlugins` | `NAQEL_BUNDLEDPLUGINS` | `plugins` next to the server; `/app/plugins` in the image |
 | A folder made the `downloads` location, and the default, on the first start | `--DefaultLocation` | `NAQEL_DEFAULTLOCATION` | none; `/downloads` in the image |
+| The [work folder](#the-work-folder), which must be there, until another is set in Naqel's settings | `--WorkFolder` | `NAQEL_WORKFOLDER` | `work` in the data folder |
+| The most transfers may have in the work folder together, such as `500GB`; `0` for no limit | `--WorkFolderLimit` | `NAQEL_WORKFOLDERLIMIT` | 10 GB in the data folder, none in another |
 | Addresses to listen on | `--urls` | `ASPNETCORE_URLS`, `ASPNETCORE_HTTP_PORTS` | port 5000; 8080 in the image |
 | Trusting a proxy | — | `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` | off |
 | Logging | `--Logging:LogLevel:Default=…` | `Logging__LogLevel__Default` | Naqel's messages and ASP.NET Core's warnings |
 
-The data folder holds `naqel.db`, `plugins`, `plugin-data`, `keys`, `server-access.json` and `server-keys`, and `work` with what running transfers of videos have downloaded so far.
+The data folder holds `naqel.db`, `plugins`, `plugin-data`, `keys`, `server-access.json` and `server-keys`, and `work` with what running transfers of videos have downloaded so far, unless the work folder is elsewhere.

@@ -911,6 +911,14 @@
       "ruleType": "Unknown file type",
       "resolverOrder": "Each resolver can only appear once in the order"
     },
+    "workFolder": {
+      "notAPath": "“{path}” isn't a full path to a folder",
+      "notFound": "Work folder {path} doesn't exist",
+      "missing": "Work folder {path} is unavailable: {backend} isn't mounted",
+      "silent": "Work folder {path} is unavailable: {backend} isn't responding",
+      "failed": "Work folder {path} can't be used: {reason}",
+      "testTimedOut": "Work folder {path} didn't respond within {seconds} seconds"
+    },
     "access": {
       "noPassword": "This server has no password",
       "wrongPassword": "Incorrect password",
@@ -994,7 +1002,10 @@
       },
       "workFolder": {
         "full": "Waiting for space in the work folder: {needed} needed, {available} available",
-        "tooLarge": "Not enough space in the work folder: {needed} needed, {most} at most"
+        "tooLarge": "Not enough space in the work folder: {needed} needed, {most} at most",
+        "missing": "Work folder {path} is unavailable: {backend} isn't mounted",
+        "silent": "Work folder {path} is unavailable: {backend} isn't responding",
+        "notFound": "Work folder {path} doesn't exist"
       }
     }
   },
