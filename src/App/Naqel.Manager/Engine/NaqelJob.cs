@@ -223,6 +223,7 @@ internal sealed class NaqelJob : IEngineJob
 
     private async Task RunAsync(CancellationToken token)
     {
+        JobMove? moving = null;
         try
         {
             _used.Clear();
@@ -231,14 +232,19 @@ internal sealed class NaqelJob : IEngineJob
             var done = (await jobFiles.GetSavedAsync(token).ConfigureAwait(false)).DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
 
             // The whole reference first, so the job knows all its files and their size before moving any
-            var items = new List<ResolvedSource>();
+            var items = new List<ResolvedSource?>();
             var folders = new List<string>();
+            var earlier = await LoadFilesAsync(token).ConfigureAwait(false);
+            if (_request.Move)
+            {
+                moving = await JobMove.BeginAsync(_engine.Host as EngineHost ?? throw new NotSupportedException("Only the manager's jobs move files"), _request, token).ConfigureAwait(false);
+            }
             var sources = Tracked(_engine.SourcesFor(_request.Resolver));
             var targets = Tracked(_engine.TargetsFor(_request.Resolver));
             // Only those chosen, which the resolver can see too, for a service that has to be told which files to get
             var chosen = LinkFiles.ChosenOf(_request.Settings);
             var context = chosen == null ? Context : Context.WithFilter(item => chosen.Contains(LinkFiles.IdOf(item)));
-            await foreach (var resolved in Resolve.ItemsAsync(_request.Reference, sources, context, cancellationToken: token).ConfigureAwait(false))
+            await foreach (var resolved in ResolveAsync(sources, context, earlier.Count > 0, token).ConfigureAwait(false))
             {
                 if (resolved is not ResolvedSource item)
                 {
@@ -257,9 +263,16 @@ internal sealed class NaqelJob : IEngineJob
                 throw new TransferException("None of the files chosen is there any more", TransferErrorKind.NotFound, side: TransferSide.Source);
             }
             // Those that took their names from their sources in an earlier run have them still
-            var named = (await LoadFilesAsync(token).ConfigureAwait(false)).Where(file => file.SavedAs != null).DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
+            var named = earlier.Where(file => file.SavedAs != null).DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
             // Kept so the job's data can be found again without resolving its reference, such as to delete it
-            var known = items.Select(item => named.GetValueOrDefault(item.Path) ?? new KnownFile(item.Path, NameOf(item), item.Info?.Length)).ToList();
+            var known = items.OfType<ResolvedSource>().Select(item => named.GetValueOrDefault(item.Path) ?? new KnownFile(item.Path, NameOf(item), item.Info?.Length)).ToList();
+            if (moving != null)
+            {
+                // Those an earlier run moved aren't where they were anymore, but are the job's all the same
+                var listed = known.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+                known.AddRange(earlier.Where(file => !listed.Contains(file.Path)));
+                items.AddRange(Enumerable.Repeat<ResolvedSource?>(null, known.Count - items.Count));
+            }
             var files = known.Select(file => done.TryGetValue(file.Path, out var finished)
                 ? new JobFile(file.SavedAs ?? file.Path, file.Name, finished.Length, finished.Length ?? 0, Done: true, finished.Location)
                 : new JobFile(file.SavedAs ?? file.Path, file.Name, file.Length, 0, Done: false)).ToList();
@@ -277,38 +290,138 @@ internal sealed class NaqelJob : IEngineJob
                 jobFiles = await _engine.Host.OpenFilesAsync(_request, token).ConfigureAwait(false);
             }
             Report(Summarize(files, JobState.Transferring, rate: 0));
+            if (moving != null && await moving.TryRenameAllAsync(begun: done.Count > 0 || chosen != null, token).ConfigureAwait(false) is { } renamed)
+            {
+                await KeepRenamedAsync(moving, (JobFiles)jobFiles, renamed).ConfigureAwait(false);
+                return;
+            }
 
             var missing = new List<(string Name, TransferException Error)>();
             for (var i = 0; i < items.Count; i++)
             {
-                if (files[i].Done)
+                if (files[i].Done && moving == null)
                 {
                     continue;
                 }
                 try
                 {
-                    await MoveAsync(items[i], i).ConfigureAwait(false);
+                    await (moving == null ? TransferAsync(items[i]!, i) : MoveAsync(moving, items[i], i)).ConfigureAwait(false);
                 }
                 catch (TransferException ex) when (items.Count > 1 && ex is { Side: TransferSide.Source, IsTransient: false, RetryDelay: null, Kind: TransferErrorKind.NotFound or TransferErrorKind.Unsupported })
                 {
-                    // One that's gone at its source doesn't keep the others from moving
+                    // One that's gone at its source doesn't keep the others from transferring
                     missing.Add((files[i].Name, ex));
                     files[i] = files[i] with { Parts = [] };
                 }
+                catch (TransferException ex) when (moving != null && items.Count > 1 && KeepsOnlyItself(ex))
+                {
+                    missing.Add((files[i].Name, ex));
+                    files[i] = files[i] with { Parts = [], Done = false };
+                }
+            }
+            if (items.Count == 0 && folders.Count == 0 && _request.Reference.AbsolutePath.EndsWith('/'))
+            {
+                // The folder itself, with nothing in it
+                folders.Add("");
             }
             if (chosen == null)
             {
-                await MakeEmptyFoldersAsync(folders, items, token).ConfigureAwait(false);
+                await MakeEmptyFoldersAsync(folders, known, token).ConfigureAwait(false);
+            }
+            if (moving?.IsFolder == true)
+            {
+                await moving.DeleteFoldersAsync(folders.Concat(known.Select(file => SavedFiles.ParentOf(file.Path))), token).ConfigureAwait(false);
             }
             if (missing is [var (name, error), ..])
             {
                 throw new TransferException(missing.Count == 1 ? $"{name}: {error.Message}" : $"{missing.Count} files couldn't be transferred, such as {name}: {error.Message}",
-                    error.Kind, side: TransferSide.Source, innerException: error);
+                    error.Kind, side: error.Side, innerException: error);
             }
 
             Report(Summarize(files, JobState.Completed, rate: 0) with { ContentComplete = true });
 
-            async Task MoveAsync(ResolvedSource item, int index)
+            // All of the folder went at once, so all of its files are where it is now
+            async Task KeepRenamedAsync(JobMove move, JobFiles saved, string folder)
+            {
+                await saved.KeepMovedAsync(known.Where(file => !done.ContainsKey(file.Path)).Select(file => MovedTo(saved, file.Path, RelativePath.Combine(folder, file.Path), file.Length))).ConfigureAwait(false);
+                await move.FollowAllAsync(folder).ConfigureAwait(false);
+                for (var i = 0; i < files.Count; i++)
+                {
+                    files[i] = files[i] with { Transferred = files[i].Length ?? 0, Done = true, Location = saved.ShownAt(RelativePath.Combine(folder, known[i].Path)) };
+                }
+                Report(Summarize(files, JobState.Completed, rate: 0) with { ContentComplete = true });
+            }
+
+            async Task MoveAsync(JobMove move, ResolvedSource? item, int index)
+            {
+                var path = known[index].Path;
+                var saved = (JobFiles)jobFiles;
+                if (done.TryGetValue(path, out var copy))
+                {
+                    if (await move.DeleteOriginalAsync(path, copy, token).ConfigureAwait(false))
+                    {
+                        return;
+                    }
+                    // Another version of it, or its copy was deleted meanwhile
+                    await CopyAgainAsync().ConfigureAwait(false);
+                }
+                if (await move.OriginalAsync(path, token).ConfigureAwait(false) is not { } original)
+                {
+                    var there = await move.RenamedAsync(path, token).ConfigureAwait(false)
+                        ?? throw new TransferException("The file isn't there anymore", TransferErrorKind.NotFound, side: TransferSide.Source);
+                    await KeepMovedAsync(there).ConfigureAwait(false);
+                    return;
+                }
+                if (item == null)
+                {
+                    throw new TransferException("The file can't be read anymore", TransferErrorKind.NotFound, side: TransferSide.Source);
+                }
+
+                var about = item.Info ?? new SourceInfo { Name = known[index].Name, Length = known[index].Length };
+                var target = await Resolve.TargetAsync(_request.Destination, path, about, targets, context, token).ConfigureAwait(false);
+                if (target is StorageTarget)
+                {
+                    var (claimed, claim) = await _engine.Files.ClaimAsync(Id, _request.Destination, target, about, token).ConfigureAwait(false);
+                    using (claim)
+                    {
+                        if (claimed is StorageTarget stored && await move.TryRenameAsync(path, original, stored, token).ConfigureAwait(false) is { } renamed)
+                        {
+                            await KeepMovedAsync(renamed).ConfigureAwait(false);
+                            return;
+                        }
+                    }
+                }
+                for (var tried = 1; ; tried++)
+                {
+                    await move.NoteAsync(path, await item.Source.GetInfoAsync(token).ConfigureAwait(false), token).ConfigureAwait(false);
+                    copy = await TransferAsync(item, index).ConfigureAwait(false);
+                    if (await move.DeleteOriginalAsync(path, copy, token).ConfigureAwait(false))
+                    {
+                        return;
+                    }
+                    await CopyAgainAsync().ConfigureAwait(false);
+                    if (tried == 2)
+                    {
+                        throw new JobErrorException(MoveErrors.ChangedFor(files[index].Name), TransferSide.Source);
+                    }
+                }
+
+                async Task CopyAgainAsync()
+                {
+                    await saved.ForgetAsync(path).ConfigureAwait(false);
+                    files[index] = files[index] with { Transferred = 0, Done = false, Location = null };
+                }
+
+                async Task KeepMovedAsync(StorageItem there)
+                {
+                    var file = MovedTo(saved, path, there.Path, there.Size ?? known[index].Length);
+                    await saved.KeepAsync(file, partial: null, token).ConfigureAwait(false);
+                    files[index] = files[index] with { Transferred = file.Length ?? 0, Length = file.Length, Done = true, Location = file.Location, Parts = [] };
+                    Report(Summarize(files, JobState.Transferring, rate: 0));
+                }
+            }
+
+            async Task<SavedFile> TransferAsync(ResolvedSource item, int index)
             {
                 if (item.NameIsPlaceholder && item.Path.Length > 0 && known[index].SavedAs == null)
                 {
@@ -335,7 +448,7 @@ internal sealed class NaqelJob : IEngineJob
                 var ownFiles = jobFiles as JobFiles;
                 var operation = _engine.Client.From(item.Source).To(ownFiles?.Noted(target, item.Path, goesOn: true) ?? target)
                     .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
-                    .WithReadBack(_engine.ReadBack)
+                    .WithReadBack(moving != null || _engine.ReadBack)
                     .Build();
                 lock (_lock)
                 {
@@ -363,10 +476,15 @@ internal sealed class NaqelJob : IEngineJob
                     }
                 }
 
+                if (moving != null && !result.ReadBack)
+                {
+                    throw new TransferException("The copy couldn't be compared with the original, which wasn't deleted", TransferErrorKind.Integrity, side: TransferSide.Target);
+                }
                 files[index] = files[index] with { Transferred = result.Transferred, Length = result.Transferred, Done = true, Location = result.Location, Parts = [] };
                 var saved = new SavedFile(item.Path, StoragePathOf(target, result), result.Location, result.Transferred);
                 await (ownFiles?.KeepAsync(saved, JobFiles.PartialOf(result), token) ?? jobFiles.AddAsync(saved, CancellationToken.None)).ConfigureAwait(false);
                 Report(Summarize(files, JobState.Transferring, rate: 0));
+                return saved;
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -377,10 +495,47 @@ internal sealed class NaqelJob : IEngineJob
         {
             Report(Stopped(_snapshot) with { State = JobState.Failed, Error = JobError.From(ex) });
         }
+        finally
+        {
+            if (moving != null)
+            {
+                await moving.DisposeAsync().ConfigureAwait(false);
+            }
+        }
     }
 
+    // What the job's link leads to. For one that moves files, nothing may be there anymore after an earlier run
+    private async IAsyncEnumerable<Resolved> ResolveAsync(IReadOnlyList<ISourceResolver> sources, ResolveContext context, bool begun, [EnumeratorCancellation] CancellationToken token)
+    {
+        var items = Resolve.ItemsAsync(_request.Reference, sources, context, cancellationToken: token).GetAsyncEnumerator(token);
+        await using (items.ConfigureAwait(false))
+        {
+            while (true)
+            {
+                try
+                {
+                    if (!await items.MoveNextAsync().ConfigureAwait(false))
+                    {
+                        yield break;
+                    }
+                }
+                catch (TransferException ex) when (_request.Move && begun && ex.Kind == TransferErrorKind.NotFound)
+                {
+                    yield break;
+                }
+                yield return items.Current;
+            }
+        }
+    }
+
+    // Whether a file that couldn't be moved says nothing about the others: it stays with its folders, and they go on
+    private static bool KeepsOnlyItself(TransferException error) => error is { IsTransient: false, RetryDelay: null, Kind: TransferErrorKind.NotFound or TransferErrorKind.Unsupported or
+        TransferErrorKind.AccessDenied or TransferErrorKind.AlreadyExists or TransferErrorKind.Integrity or TransferErrorKind.SourceChanged };
+
+    private static SavedFile MovedTo(JobFiles files, string path, string storagePath, long? length) => new(path, storagePath, files.ShownAt(storagePath), length);
+
     // The folders with nothing in them, as the others come with their files, where the job goes to a storage that has any
-    private async Task MakeEmptyFoldersAsync(List<string> folders, List<ResolvedSource> files, CancellationToken token)
+    private async Task MakeEmptyFoldersAsync(List<string> folders, List<KnownFile> files, CancellationToken token)
     {
         if (folders.Count == 0 || !_engine.Host.TryLocate(_request.Destination, out var storage, out var within) || storage is not IStorageFolders maker)
         {
@@ -396,8 +551,8 @@ internal sealed class NaqelJob : IEngineJob
         var made = await LoadAsync<string>(FoldersKey, token).ConfigureAwait(false);
         foreach (var folder in folders.Where(folder => !filled.Contains(folder)))
         {
-            var path = RelativePath.Combine(within, folder);
-            if (await storage.GetAsync(path, token).ConfigureAwait(false) is { IsFolder: true })
+            var path = folder.Length == 0 ? within : RelativePath.Combine(within, folder);
+            if (path.Length == 0 || await storage.GetAsync(path, token).ConfigureAwait(false) is { IsFolder: true })
             {
                 continue;
             }

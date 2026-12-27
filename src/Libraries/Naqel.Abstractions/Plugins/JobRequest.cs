@@ -20,6 +20,11 @@ public sealed record JobRequest(string JobId, Uri Reference, Uri Destination)
     public WriteMode WriteMode { get; init; } = WriteMode.KeepBoth;
 
     /// <summary>
+    /// Whether the files are moved rather than copied (<see cref="JobInfo.Move"/>), which only Naqel's own engine does.
+    /// </summary>
+    public bool Move { get; init; }
+
+    /// <summary>
     /// The job's own settings, by key, among the engine's <see cref="ITransferEngine.JobSettings"/>; one that isn't here is
     /// the engine's to decide.
     /// </summary>

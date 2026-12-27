@@ -1,6 +1,7 @@
 using Naqel.Contracts;
 using Naqel.Manager;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Application;
 
@@ -85,7 +86,7 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         }
         // The resolver chosen, or else the first that takes the link, which gets only its own settings, checked as a
         // plugin's are
-        var resolver = ResolverFor(request.Reference, request.Destination, request.Resolver);
+        var resolver = ResolverFor(request.Reference, request.Destination, request.Move ? NaqelEngine.EngineName : request.Resolver);
         // Where the rules say, by what's known now, and again once the engine knows what the job holds
         var byRules = request.Destination == null && app.AppSettings.Current.Rules.Count > 0;
         var destination = request.Destination
@@ -95,6 +96,10 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         destination = Destinations.FolderIn(destination, request.Folder);
         app.Destinations.Check(destination, resolver);
         CheckSaves(resolver, destination);
+        if (request.Move)
+        {
+            CheckMove(request.Reference, request.Destination == null ? null : destination);
+        }
         // A job that doesn't say what to do with a file that's there gets the setting's, kept with it
         var writeMode = request.WriteMode ?? app.AppSettings.Current.WriteMode;
         if (!Enum.IsDefined(writeMode))
@@ -122,11 +127,45 @@ internal sealed class JobOperations(NaqelApp app) : IJobOperations
         {
             data[JobData.Folder] = request.Folder;
         }
+        if (request.Move)
+        {
+            data[JobData.Move] = "true";
+        }
         if (request.Title?.Trim() is { Length: > 0 } title)
         {
             data[JobData.Title] = title.Length <= LongestTitle ? title : title[..LongestTitle];
         }
         return app.Manager.Prepare(resolver, request.Reference, destination, request.Labels, limits, writeMode, settings, data);
+    }
+
+    // What can be moved where: something in a location that can delete, to another place in one, as nothing else can take it back
+    private void CheckMove(Uri reference, Uri? destination)
+    {
+        if (reference.Scheme != StorageLocations.Scheme || reference.Host == StoredFiles.Location || !app.StorageLocations.TryLocate(reference, out var storage, out var from) ||
+            storage is DeviceStorage || from.Length == 0 || StorageLocations.IsNaqels(from))
+        {
+            throw Errors.Invalid("jobs.moveFrom");
+        }
+        if (storage is not IStorageDelete)
+        {
+            throw ErrorMessages.Create(NaqelErrorCode.NotSupported, "locations.cantDelete", ("name", app.LocationRegistry.Find(reference.Host)?.Stored.Title ?? reference.Host));
+        }
+        if (destination?.Scheme != StorageLocations.Scheme || !app.StorageLocations.TryLocate(destination, out _, out var to))
+        {
+            throw Errors.Invalid("jobs.moveTo");
+        }
+        if (destination.Host != reference.Host)
+        {
+            return;
+        }
+        if (to.StartsWith(from + "/", StringComparison.Ordinal))
+        {
+            throw Errors.Invalid("locations.intoItself", ("path", from));
+        }
+        if (to == from || !reference.AbsolutePath.EndsWith('/') && to == (from.LastIndexOf('/') is >= 0 and var slash ? from[..slash] : ""))
+        {
+            throw Errors.Invalid("jobs.moveNowhere", ("path", from));
+        }
     }
 
     public Task<InspectedLink> InspectAsync(InspectLinkRequest request, CancellationToken cancellationToken = default) => Errors.Guard(async () =>

@@ -181,7 +181,11 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         {
             if (item.IsFolder)
             {
-                Directory.Move(from, to);
+                if (await AtomicFile.MoveFolderAsync(from, to, cancellationToken).ConfigureAwait(false) is var outcome and not AtomicFile.Outcome.Moved)
+                {
+                    throw outcome == AtomicFile.Outcome.NameTaken ? Taken(path)
+                        : new TransferException($"The folder '{item.Path}' can't be moved to another disk at once", TransferErrorKind.Unsupported, side: TransferSide.Target);
+                }
             }
             else
             {
@@ -195,6 +199,34 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
                         File.Delete(from);
                         break;
                 }
+            }
+        }
+        catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
+        {
+            throw error;
+        }
+        return Find(RelativePath.Split(moved))!;
+    }
+
+    /// <inheritdoc />
+    public async Task<StorageItem?> TryMoveFromAsync(IStorage from, StorageItem item, string path, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (from is not FileStorage folder)
+        {
+            return null;
+        }
+        var (source, to, moved) = folder.Prepare(item, path, into: this);
+        try
+        {
+            switch (item.IsFolder
+                ? await AtomicFile.MoveFolderAsync(source, to, cancellationToken).ConfigureAwait(false)
+                : await AtomicFile.TakeNameAsync(source, to, replace: false, cancellationToken).ConfigureAwait(false))
+            {
+                case AtomicFile.Outcome.NameTaken:
+                    throw Taken(path);
+                case AtomicFile.Outcome.OtherFileSystem:
+                    return null;
             }
         }
         catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Target) is { } error)
@@ -397,16 +429,21 @@ public sealed class FileStorage : IStorage, IStorageDelete, IStorageMove, IStora
         return directory.EnumerateFileSystemInfos().FirstOrDefault(entry => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase));
     }
 
-    private (string From, string To, string Path) Prepare(StorageItem item, string path)
+    private (string From, string To, string Path) Prepare(StorageItem item, string path, FileStorage? into = null)
     {
+        into ??= this;
         var from = FullPath(item.Path);
-        var to = WritePath(path);
+        if (from == Root)
+        {
+            throw new TransferException("The storage's own folder can't be moved", TransferErrorKind.Unsupported, side: TransferSide.Target);
+        }
+        var to = into.WritePath(path);
         if (File.Exists(to) || Directory.Exists(to))
         {
             throw Taken(path);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        return (from, to, PathOf(to));
+        return (from, to, into.PathOf(to));
     }
 
     // The storage's path of a full path in its folder

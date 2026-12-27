@@ -165,12 +165,18 @@ public interface IJobFiles
 /// </summary>
 /// <param name="Path">Its path within the job, as its engine named it, such as <c>My playlist/clip.mp4</c>; empty for a job's
 /// only file where the engine has no path for it</param>
-/// <param name="StoragePath">Its path in the storage the job saves to, or <c>null</c> for one that's in none, such as one that
-/// was uploaded to a link</param>
+/// <param name="StoragePath">Its path in the storage the job saves to, or in the location it was moved to since
+/// (<see cref="LocationName"/>), or <c>null</c> for one that's in none, such as one that was uploaded to a link</param>
 /// <param name="Location">Where it is, to show (<see cref="JobFile.Location"/>), as far as that's known</param>
 /// <param name="Length">Its length in bytes, or <c>null</c> when that isn't known</param>
 public sealed record SavedFile(string Path, string? StoragePath, string? Location, long? Length)
 {
+    /// <summary>
+    /// The name of the storage location it's in, where the user moved it to another than the job saves to, or <c>null</c>
+    /// where it's still in that one. An engine keeps it with the file, so that <see cref="IJobFiles.OpenAsync"/> finds it.
+    /// </summary>
+    public string? LocationName { get; init; }
+
     /// <summary>
     /// What the engine wants to know of the file later, in its own words, such as the video it's of.
     /// </summary>

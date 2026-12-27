@@ -247,7 +247,28 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
     }
 
     /// <inheritdoc />
-    public async Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken)
+    public Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken) => MoveAsync(this, item, path, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>A server renames only within a share.</remarks>
+    public async Task<StorageItem?> TryMoveFromAsync(IStorage from, StorageItem item, string path, CancellationToken cancellationToken)
+    {
+        if (from is not SmbStorage other || !SharesServerWith(other) || !string.Equals(Options.Share, other.Options.Share, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        try
+        {
+            return await MoveAsync(other, item, path, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TransferException ex) when (ex.Kind == TransferErrorKind.Unsupported && item.Path.Length > 0 && path.Length > 0)
+        {
+            // Such as a disk mounted in a folder of the share
+            return null;
+        }
+    }
+
+    private async Task<StorageItem> MoveAsync(SmbStorage from, StorageItem item, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         var to = SafePath(path);
@@ -265,7 +286,7 @@ public sealed class SmbStorage : IStorage, IStorageDelete, IStorageMove, IStorag
             }
             await MakeFoldersAsync(lease.Connection, Parent(to), cancellationToken).ConfigureAwait(false);
             // Never over what's there, also when it came just now
-            await lease.Connection.RenameAsync(FullPath(item.Path), FullPath(to), replace: false, cancellationToken).ConfigureAwait(false);
+            await lease.Connection.RenameAsync(from.FullPath(item.Path), FullPath(to), replace: false, cancellationToken).ConfigureAwait(false);
         }
         return await GetAsync(to, cancellationToken).ConfigureAwait(false)
             ?? throw new TransferException($"The server reported moving '{item.Path}' to '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);

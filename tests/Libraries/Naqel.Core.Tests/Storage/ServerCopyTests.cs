@@ -200,7 +200,7 @@ public sealed class ServerCopyTests
     {
         var server = new FakeSmbServer();
         server.AddFile("a.bin", Big);
-        byte[] changed = [.. Big.Reverse()];
+        byte[] changed = [.. Enumerable.Reverse(Big)];
         server.AfterCopy = copied =>
         {
             if (copied == 500_000)

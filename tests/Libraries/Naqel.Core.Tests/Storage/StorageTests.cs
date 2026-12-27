@@ -265,6 +265,41 @@ public sealed class StorageTests
 
     [Theory]
     [MemberData(nameof(Storages))]
+    public async Task Files_and_folders_are_renamed_into_another_storage_of_the_server_or_not_at_all(StorageKind kind)
+    {
+        using var under = new StorageUnderTest(kind);
+        under.Put("a.txt", [1, 2, 3]);
+        under.Put("folder/one.txt", [1]);
+        under.Put("folder/deep/two.txt", [2]);
+        under.Put("elsewhere/b.txt", [9]);
+        var elsewhere = Assert.IsAssignableFrom<IStorageMove>(under.Elsewhere);
+
+        var file = await elsewhere.TryMoveFromAsync(under.Storage, await ItemAsync(under.Storage, "a.txt"), "new/deep/a2.txt", Token);
+        var folder = await elsewhere.TryMoveFromAsync(under.Storage, await ItemAsync(under.Storage, "folder"), "new/renamed", Token);
+        var stranger = await elsewhere.TryMoveFromAsync(new FakeStorage(), new StorageItem("a.txt", "a.txt", IsFolder: false), "c.txt", Token);
+
+        Assert.Null(stranger);
+        if (file == null)
+        {
+            // Samba's other share, where a file can only be copied to
+            Assert.True(StorageUnderTest.OnServers && kind == StorageKind.Smb);
+            Assert.Null(folder);
+            Assert.Equal(["a.txt", "elsewhere/b.txt", "folder/deep/two.txt", "folder/one.txt"], under.Files().Keys.OrderBy(path => path, StringComparer.Ordinal));
+            return;
+        }
+        under.Put("c.txt", [4]);
+        Assert.Equal(TransferErrorKind.AlreadyExists, await KindOfAsync(() => elsewhere.TryMoveFromAsync(under.Storage, new StorageItem("c.txt", "c.txt", IsFolder: false), "b.txt", Token)));
+        Assert.Equal("new/deep/a2.txt", file.Path);
+        Assert.Equal("new/renamed", folder!.Path);
+        Assert.True(folder.IsFolder);
+        var files = under.Files();
+        Assert.Equal(["c.txt", "elsewhere/b.txt", "elsewhere/new/deep/a2.txt", "elsewhere/new/renamed/deep/two.txt", "elsewhere/new/renamed/one.txt"], files.Keys.OrderBy(path => path, StringComparer.Ordinal));
+        Assert.Equal([1, 2, 3], files["elsewhere/new/deep/a2.txt"]);
+        Assert.Equal([9], files["elsewhere/b.txt"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Storages))]
     public async Task What_it_moves_takes_its_folders_with_it_but_never_the_place_of_something_else(StorageKind kind)
     {
         using var under = new StorageUnderTest(kind);

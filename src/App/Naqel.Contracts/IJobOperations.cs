@@ -103,13 +103,14 @@ public interface IJobOperations
     Task SetResolverAsync(string jobId, string resolver, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stops a job for good and forgets it. With <paramref name="deleteData"/>, what it transferred is deleted too.
+    /// Stops a job for good and forgets it. With <paramref name="deleteData"/>, what it transferred is deleted too, but never
+    /// what it moved (<see cref="JobInfo.Move"/>).
     /// </summary>
     Task RemoveAsync(string jobId, bool deleteData = false, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stops several jobs for good and forgets them, each by itself, as <see cref="PauseManyAsync"/> pauses them. With
-    /// <paramref name="deleteData"/>, what they transferred is deleted too.
+    /// <paramref name="deleteData"/>, what they transferred is deleted too, but never what they moved.
     /// </summary>
     /// <returns>Those that couldn't be removed, and why; none when all are</returns>
     Task<IReadOnlyList<JobFailure>> RemoveManyAsync(IReadOnlyCollection<string> jobIds, bool deleteData = false, CancellationToken cancellationToken = default);
@@ -206,6 +207,13 @@ public sealed record AddJobRequest(Uri Reference)
     /// for each of what one link holds together (<see cref="ViewItem.Folder"/>); empty for none.
     /// </summary>
     public string Folder { get; init; } = "";
+
+    /// <summary>
+    /// Whether to move what <see cref="Reference"/> leads to, a file or folder in a location, to <see cref="Destination"/>, in
+    /// the same location or another, rather than copy it: each original is deleted once its copy is there and was compared with
+    /// it. Removing the job never deletes what it moved.
+    /// </summary>
+    public bool Move { get; init; }
 
     /// <summary>What to call it until its files say, such as <see cref="ViewItem.Title"/>, or <c>null</c>.</summary>
     public string? Title { get; init; }

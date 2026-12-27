@@ -8,14 +8,14 @@ namespace Naqel.Manager;
 /// resolvers but the job's own and Naqel's, which would only copy it, and the first that can handle it gets a new job into
 /// the same destination, unless the rules have another for it. Both jobs keep the other's id in their data. The manager
 /// gives it the jobs that complete while follow-ups are on, in order, apart from the jobs' own work, so a follow-up never
-/// fails or delays the job it follows; a file that couldn't be continued says why in the job's data.
+/// fails or delays the job it follows; one that only moved files has none; a file that couldn't be continued says why in the job's data.
 /// </summary>
 internal sealed class FollowUpStarter(JobManager manager) : IJobObserver
 {
     public async Task OnEventAsync(JobEvent jobEvent, CancellationToken cancellationToken)
     {
         var job = jobEvent.Job;
-        if (jobEvent.Kind != JobEventKind.Completed || !job.Destination.AbsoluteUri.EndsWith('/'))
+        if (jobEvent.Kind != JobEventKind.Completed || job.Move || !job.Destination.AbsoluteUri.EndsWith('/'))
         {
             return;
         }

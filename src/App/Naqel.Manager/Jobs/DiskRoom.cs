@@ -50,6 +50,10 @@ internal sealed class DiskRoom(JobTable jobs, StorageRoutes routes, WorkFolders 
             return null;
         }
         looks ??= [];
+        if (await StaysOnDiskAsync(job, folder, looks).ConfigureAwait(false))
+        {
+            return null;
+        }
         if (await LookAsync(folder, looks).ConfigureAwait(false) is not { Available: { } available, Total: > 0 and { } total } disk)
         {
             return null;
@@ -65,7 +69,7 @@ internal sealed class DiskRoom(JobTable jobs, StorageRoutes routes, WorkFolders 
         var room = available - stays;
         foreach (var other in jobs.All.Where(other => other != job && other.Info.State.IsActive()))
         {
-            if (FolderOf(other) is { } its && (its == folder || await LookAsync(its, looks).ConfigureAwait(false) is { Backend: { } on } && on == disk.Backend))
+            if (FolderOf(other) is { } its && !await StaysOnDiskAsync(other, its, looks).ConfigureAwait(false) && (its == folder || await LookAsync(its, looks).ConfigureAwait(false) is { Backend: { } on } && on == disk.Backend))
             {
                 room -= LeftOf(other, disk, begun: true);
             }
@@ -80,6 +84,11 @@ internal sealed class DiskRoom(JobTable jobs, StorageRoutes routes, WorkFolders 
     // The folder of this computer a job's engine writes in itself
     private string? FolderOf(ManagedJob job) =>
         job.Engine is { } engine && routes.Find(engine.Needs, job.Info.Destination) == StorageRoute.Direct && routes.TryLocate(job.Info.Destination, out var storage, out _) && storage is FileStorage folder ? folder.Root : null;
+
+    // Whether a job moves files within one disk, where they're only renamed
+    private async Task<bool> StaysOnDiskAsync(ManagedJob job, string folder, Looks looks) =>
+        job.Info.Move && routes.TryLocate(job.Info.Reference, out var storage, out _) && storage is FileStorage from &&
+        (from.Root == folder || await LookAsync(from.Root, looks).ConfigureAwait(false) is { Backend: { } on } && on == (await LookAsync(folder, looks).ConfigureAwait(false))?.Backend);
 
     private static long LeftOf(ManagedJob job, StorageDetails disk, bool begun)
     {

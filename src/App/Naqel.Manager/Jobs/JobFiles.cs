@@ -159,6 +159,15 @@ internal sealed class JobFiles : IJobFiles
         }
     }
 
+    /// <summary>Keeps files that were moved without being copied as saved.</summary>
+    public Task KeepMovedAsync(IEnumerable<SavedFile> files) => _files.AddManyAsync(files.Select(file => new JobFileEntry(file)), CancellationToken.None);
+
+    /// <summary>Forgets that a file was saved, so it's saved again.</summary>
+    public Task ForgetAsync(string path) => _files.ChangeAsync(kept => !kept.IsUnfinished && kept.File.Path == path ? null : kept, CancellationToken.None);
+
+    /// <summary>A file in the job's storage as it's shown to the user.</summary>
+    public string ShownAt(string storagePath) => _request.Destination.Scheme == StorageLocations.Scheme ? _parts.Saved.ShownAt(_request.Destination.Host, storagePath) : storagePath;
+
     /// <summary>The partial file a transfer wrote into, where its target says that.</summary>
     public static string? PartialOf(TransferResult result) => result.TargetMetadata.GetValueOrDefault(StorageMetadata.PartialPath);
 
@@ -247,7 +256,7 @@ internal sealed class JobFiles : IJobFiles
     public async Task<IStorageFile> OpenAsync(SavedFile file, bool write, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
+        var storage = await StorageOfAsync(file, cancellationToken).ConfigureAwait(false);
         return !write && storage is not IStorageRandomAccess
             ? await RangeFile.OpenAsync(storage, PathOf(file), cancellationToken).ConfigureAwait(false)
             : await RandomAccessOf(storage).OpenAsync(PathOf(file), write, cancellationToken).ConfigureAwait(false);
@@ -279,7 +288,7 @@ internal sealed class JobFiles : IJobFiles
     public async Task DeleteAsync(SavedFile file, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
+        var storage = await StorageOfAsync(file, cancellationToken).ConfigureAwait(false);
         var path = PathOf(file);
         await SavedFiles.DeleteUnfinishedAsync(storage as IStorageDelete ?? throw CantDelete(storage), path, cancellationToken).ConfigureAwait(false);
         await _files.ReplaceUnfinishedAsync(path, null, CancellationToken.None).ConfigureAwait(false);
@@ -291,12 +300,12 @@ internal sealed class JobFiles : IJobFiles
         {
             return [];
         }
-        var storage = await StorageAsync(cancellationToken).ConfigureAwait(false);
+        _ = await StorageAsync(cancellationToken).ConfigureAwait(false);
         var missing = new ConcurrentDictionary<JobFileEntry, bool>();
         await Parallel.ForEachAsync((await _files.GetAsync(cancellationToken).ConfigureAwait(false)).Where(kept => kept.File.StoragePath != null && !kept.IsPartial),
             new ParallelOptions { MaxDegreeOfParallelism = LookedForAtOnce, CancellationToken = cancellationToken }, async (kept, token) =>
             {
-                if (!await IsThereAsync(storage, kept, token).ConfigureAwait(false))
+                if (!await IsThereAsync(await StorageOfAsync(kept.File, token).ConfigureAwait(false), kept, token).ConfigureAwait(false))
                 {
                     missing[kept] = true;
                 }
@@ -348,6 +357,22 @@ internal sealed class JobFiles : IJobFiles
         }
         await _checkStorage(cancellationToken).ConfigureAwait(false);
         return _storage;
+    }
+
+    // The storage one of its files is in, which may be another the user moved it to
+    private async Task<IStorage> StorageOfAsync(SavedFile file, CancellationToken cancellationToken)
+    {
+        if (file.LocationName is not { } name)
+        {
+            return await StorageAsync(cancellationToken).ConfigureAwait(false);
+        }
+        var location = StorageLocations.UriOf(name);
+        if (!_parts.Routes.TryLocate(location, out var storage, out _))
+        {
+            throw new TransferException($"There's no storage location '{name}'", TransferErrorKind.NotFound, side: TransferSide.Target);
+        }
+        await _parts.CheckStorage(location, cancellationToken).ConfigureAwait(false);
+        return storage;
     }
 
     // A file's own unfinished one, new or written before, which the storage names, and gives the file's name once it's whole
@@ -511,4 +536,5 @@ internal sealed class JobFiles : IJobFiles
 /// <param name="Deliveries">Keep to the jobs' limits</param>
 /// <param name="State">Keeps how far a file is that's being copied</param>
 /// <param name="CheckSaved">Says whether what's copied is read back and compared</param>
-internal sealed record JobFileParts(WorkFolders WorkFolders, SavedFiles Saved, StorageRoutes Routes, WrittenFiles Written, Deliveries Deliveries, IEngineState State, Func<bool> CheckSaved);
+/// <param name="CheckStorage">Throws where what holds the location a link leads to isn't there now</param>
+internal sealed record JobFileParts(WorkFolders WorkFolders, SavedFiles Saved, StorageRoutes Routes, WrittenFiles Written, Deliveries Deliveries, IEngineState State, Func<bool> CheckSaved, Func<Uri, CancellationToken, Task> CheckStorage);
