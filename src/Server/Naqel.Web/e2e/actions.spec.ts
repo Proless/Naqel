@@ -27,6 +27,32 @@ test.beforeEach(async ({ request }) => {
   await removeAll(request)
 })
 
+test('a transfer waits for room on a full disk, saying how much it lacks, and goes on once there is some', async ({ page, request }) => {
+  // A disk of 3 MB, with room for one of the files
+  await request.post('/api/v1/locations', { data: { name: 'e2e-small', kind: 'folder', settings: { path: servers.small } } })
+  const add = async () => {
+    const added = await request.post('/api/v1/jobs', { data: { reference: 'location://e2e-in/hello.bin', destination: 'location://e2e-small/' } })
+    expect(added.status()).toBe(201)
+    return ((await added.json()) as { id: string }).id
+  }
+  await page.goto('/transfers')
+  const first = await add()
+  await expect(row(page, first)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
+  const second = await add()
+  await expect(row(page, second)).toContainText('Waiting for disk space')
+  await row(page, second).getByRole('button', { name: 'hello.bin', exact: true }).click()
+  await expect(page.getByTestId('details')).toContainText(/Waiting for disk space: \d.* needed, \d.* available/)
+  await settled(page)
+  await page.screenshot({ path: `${screenshots}/waits-for-space.png` })
+  await page.keyboard.press('Escape')
+
+  // It's looked at again by itself every 30 s, or when asked to
+  await request.delete(`/api/v1/jobs/${first}?deleteData=true`)
+  await row(page, second).getByRole('button', { name: 'Retry now' }).click()
+  await expect(row(page, second)).toHaveAttribute('data-state', 'Completed', { timeout: 15_000 })
+  await request.delete(`/api/v1/jobs/${second}?deleteData=true`)
+})
+
 test('New adds links to a location, and keeps those it could not add with why', async ({ page, request }) => {
   await page.goto('/transfers')
   await expect(page.getByText('No transfers yet')).toBeVisible()

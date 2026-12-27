@@ -181,6 +181,8 @@
     "row": {
       "retries": "Erneuter Versuch {when}",
       "waitsFor": "Wartet auf {name}",
+      "waitsForSpace": "Warten auf Speicherplatz",
+      "waitsForWorkFolder": "Warten auf den Arbeitsordner",
       "sizeOf": "{transferred} von {total}",
       "pausedAt": "Pausiert bei {size}",
       "pausedAtShare": "Pausiert bei {share, number, ::percent}",
@@ -299,6 +301,8 @@
       "totalSize": "{count, plural, one {# Übertragung} other {# Übertragungen}}, {size}",
       "remains": "{free} bleiben in {location} frei",
       "tooLarge": "Nicht genug Speicherplatz in {location}: {size} fehlen",
+      "inOrder": "{resolver} lädt Dateien bei diesem Ziel nacheinander herunter. Das kann langsamer sein.",
+      "workFolderTooSmall": "{name} benötigt möglicherweise bis zu {needed} im Arbeitsordner, der höchstens {most} fasst",
       "notALink": "„{text}“ ist kein gültiger Link.",
       "chooseWhere": "Wählen Sie ein Ziel.",
       "chooseWhereServer": "Wählen Sie einen Speicherort.",
@@ -695,6 +699,25 @@
       "atLeastOne": "Geben Sie mindestens 1 ein.",
       "wholeNumber": "Geben Sie eine ganze Zahl ein, oder lassen Sie das Feld für unbegrenzt leer."
     },
+    "workFolder": {
+      "title": "Arbeitsordner",
+      "description": "Temporärer Speicherplatz für Videos und andere Dateien, die vor dem Speichern am Speicherort verarbeitet werden.",
+      "loading": "Arbeitsordner wird geladen",
+      "path": "Pfad",
+      "pathHelp": "Vollständiger Pfad eines vorhandenen Ordners auf dem Server. Leer lassen, um {path} zu verwenden.",
+      "pathHelpDesktop": "Vollständiger Pfad eines vorhandenen Ordners auf diesem Computer. Leer lassen, um {path} zu verwenden.",
+      "limit": "Größenlimit (GB)",
+      "limitHelp": "Maximaler Speicherplatz für alle Übertragungen zusammen. 0 für unbegrenzt. 2 GB des Datenträgers bleiben immer frei.",
+      "unlimited": "Unbegrenzt",
+      "used": "{used} belegt",
+      "usedOf": "{used} von {limit} belegt",
+      "works": "Arbeitsordner funktioniert",
+      "failed": "Arbeitsordner kann nicht verwendet werden",
+      "wrongLimit": "Geben Sie 0 oder mehr ein.",
+      "saved": "Arbeitsordner gespeichert",
+      "runningStay": "Laufende Übertragungen werden im bisherigen Ordner abgeschlossen.",
+      "useDescription": "Übertragungen werden stattdessen auf dem lokalen Datenträger verarbeitet."
+    },
     "pluginSources": {
       "title": "Plugin-Quellen",
       "description": "NuGet-Feeds und Ordner, aus denen Plugins installiert werden."
@@ -1000,6 +1023,10 @@
       "locations": {
         "missing": "Speicherort {name} ist nicht verfügbar: {backend} ist nicht eingehängt",
         "silent": "Speicherort {name} ist nicht verfügbar: {backend} reagiert nicht"
+      },
+      "disk": {
+        "full": "Warten auf Speicherplatz: {needed} erforderlich, {available} verfügbar",
+        "tooLarge": "Nicht genügend Speicherplatz: {needed} erforderlich, höchstens {most} möglich"
       },
       "workFolder": {
         "full": "Warten auf Speicherplatz im Arbeitsordner: {needed} erforderlich, {available} verfügbar",

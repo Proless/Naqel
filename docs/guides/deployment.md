@@ -74,7 +74,11 @@ A video is downloaded into a work folder before it's saved to its location, unle
 - **The limit** is a size such as `500GB` or `1.5TB`, a unit being a thousand of the one before it, or `0` for none, which is also what a folder you name has unless you set one. 2 GB of the disk always stay free.
 - **Several servers can share one folder:** each has a folder of its own in it, below `.naqel-work`.
 - **A share that isn't mounted** keeps transfers waiting, as with locations.
-- **It can be changed at any time** through the API (`PUT /api/v1/settings`, `workFolder` and `workFolderLimit`), which tries the folder first. Transfers under way finish where they began. `GET /api/v1/settings/work-folder` says which one is used, how much room it has and what's wrong with it; `POST /api/v1/settings/work-folder/use-without-mount` goes on with the folder as it is when its share is gone for good.
+- **It can be changed at any time** in *Settings* › *Transfers* or through the API (`PUT /api/v1/settings`, `workFolder` and `workFolderLimit`), which tries the folder first. Transfers under way finish where they began. `GET /api/v1/settings/work-folder` says which one is used, how much room it has and what's wrong with it; `POST /api/v1/settings/work-folder/use-without-mount` goes on with the folder as it is when its share is gone for good.
+
+### Disk space
+
+2 GB always stay free on each disk of the server that transfers save to, or a tenth of a disk smaller than 20 GB. A transfer that doesn't fit now waits in the queue, saying how much space it needs, and starts by itself once there is some; one larger than the disk fails.
 
 ### HTTPS and a reverse proxy
 

@@ -1,4 +1,6 @@
+using Naqel.Files;
 using Naqel.Plugins;
+using Naqel.Storage;
 
 namespace Naqel.Manager;
 
@@ -91,6 +93,11 @@ public sealed class JobManagerOptions
             return (long.MaxValue, long.MaxValue);
         }
     };
+
+    /// <summary>
+    /// What a folder jobs save to is on, and how much room that has; tests say what they need.
+    /// </summary>
+    internal Func<string, Task<StorageDetails>> DiskDetailsOf { get; set; } = folder => new FileStorage(folder).GetDetailsAsync(CancellationToken.None);
 
     /// <summary>
     /// Whether a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, continue

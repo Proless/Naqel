@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, dataOf } from '../api/client'
 import type { NaqelEvent } from '../api/events'
-import type { NaqelSettings } from '../lib/server-settings'
+import type { NaqelSettings, WorkFolderInfo } from '../lib/server-settings'
 import type { UiSettings } from '../api/client'
 
 /**
@@ -13,6 +13,11 @@ import type { UiSettings } from '../api/client'
 export const useSettings = defineStore('settings', () => {
   const current = ref<NaqelSettings | null>(null)
   const before = ref<UiSettings | null>(null)
+  const workFolder = ref<WorkFolderInfo | null>(null)
+
+  async function loadWorkFolder(): Promise<void> {
+    workFolder.value = dataOf(await api.GET('/api/v1/settings/work-folder'))
+  }
 
   async function load(): Promise<void> {
     current.value = dataOf(await api.GET('/api/v1/settings'))
@@ -35,6 +40,18 @@ export const useSettings = defineStore('settings', () => {
     /** Replaces the settings; they show as they're kept when their event comes. */
     async save(settings: NaqelSettings): Promise<void> {
       await api.PUT('/api/v1/settings', { body: settings })
+    },
+    /** The folder transfers work in, and what's in it, as it was when it was last asked for */
+    workFolder,
+    loadWorkFolder,
+    /** Tries whether transfers can work in a folder, which fails with why they can't. */
+    async testWorkFolder(path: string): Promise<void> {
+      await api.POST('/api/v1/settings/work-folder/test', { body: { path } })
+    },
+    /** Has transfers work in a folder whose share or disk isn't there, as it is now. */
+    async useWorkFolderWithoutMount(path: string): Promise<void> {
+      await api.POST('/api/v1/settings/work-folder/use-without-mount', { body: { path } })
+      await loadWorkFolder()
     },
   }
 })

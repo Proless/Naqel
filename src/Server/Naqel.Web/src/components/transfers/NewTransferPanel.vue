@@ -66,6 +66,10 @@ async function signInFor(link: string, service: string): Promise<void> {
 // How much it is, where that's known of all of it, and what that leaves where it goes
 const total = computed(() => (draft.size === null ? t('transfers.adding.total', { count: draft.count }) : t('transfers.adding.totalSize', { count: draft.count, size: bytes(draft.size) })))
 const room = computed(() => {
+  if (draft.tooLargeForWorkFolder) {
+    const { name, needed, most } = draft.tooLargeForWorkFolder
+    return { fits: false, text: t('transfers.adding.workFolderTooSmall', { name, needed: bytes(needed), most: bytes(most) }) }
+  }
   const location = placeOf(draft.to)?.name
   const available = location ? locations.details[location]?.available : null
   if (!location || draft.size === null || available == null) return null

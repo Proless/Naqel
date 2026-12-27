@@ -54,6 +54,12 @@ export function inspectionValues(drafts: readonly SettingDraft[], view?: PluginV
   return Object.fromEntries([...fields, ...items])
 }
 
+/** How big what's chosen of a link is by what its choices say, such as a video's quality; the largest, as they may be parts of each other, or null where none says. */
+export function choiceSize(drafts: readonly SettingDraft[]): number | null {
+  const sizes = shownDrafts(drafts).flatMap(({ definition, value }) => (definition.choiceFacts?.[value] ?? []).flatMap((fact) => (fact.kind === 'Bytes' && fact.number ? [fact.number] : [])))
+  return sizes.length > 0 ? Math.max(...sizes) : null
+}
+
 /** The fields that still say something with a transfer for each item: not those about the list, but for what changes what's listed. */
 export function fieldsForEach(drafts: readonly SettingDraft[], view: PluginView | null, block: ItemsBlock): SettingDraft[] {
   return drafts.filter(({ definition: { key } }) => !block.listSettings.includes(key) || view?.refreshOn.includes(key))

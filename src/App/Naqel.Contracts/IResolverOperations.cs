@@ -39,6 +39,13 @@ public sealed record ResolverInfo(string Name, string Title, string Engine)
     public bool AcceptsAnyLink { get; init; }
 
     /// <summary>
+    /// What its engine needs of the storage its jobs save to. One that needs <see cref="StorageNeeds.RandomAccess"/>
+    /// transfers files in order, which can be slower, where a location hasn't it (<see cref="LocationInfo.Abilities"/>) and
+    /// for a link that's uploaded to.
+    /// </summary>
+    public StorageNeeds Needs { get; init; }
+
+    /// <summary>
     /// The settings a job of it can have of its own, such as a video's quality, chosen when it's added
     /// (<see cref="AddJobRequest.Settings"/>); translated as <c>jobSettings.&lt;key&gt;.…</c> in its engine's plugin's
     /// catalogs.

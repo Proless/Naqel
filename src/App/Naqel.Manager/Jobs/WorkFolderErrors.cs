@@ -30,7 +30,7 @@ public static class WorkFolderErrors
 
     internal static JobError TooLargeFor(long needed, long most) => ErrorFor(TooLargeKey, TooLarge, isTransient: false, (NeededArgument, needed), ("most", most));
 
-    private static JobError ErrorFor(string key, string template, bool isTransient, params (string Name, long Bytes)[] sizes) =>
+    internal static JobError ErrorFor(string key, string template, bool isTransient, params (string Name, long Bytes)[] sizes) =>
         new(TransferErrorKind.InsufficientStorage, sizes.Aggregate(template, (text, size) => text.Replace($"{{{size.Name}}}", TextOf(size.Bytes), StringComparison.Ordinal)), isTransient)
         {
             Key = key,

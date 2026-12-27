@@ -77,7 +77,7 @@ export function translateSetting<
 }
 
 // The messages whose values are sizes. The server sends those in bytes, which are written here as everywhere else
-const ofSizes = /^naqel\.workFolder\.(full|tooLarge)$/
+const ofSizes = /^naqel\.(disk|workFolder)\.(full|tooLarge)$/
 const sizesOf = (values: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(values ?? {}).map(([name, value]) => [name, bytes(Number(value))]))
 
 /** Translates a message a plugin may name by key, such as a prompt or a job's error; without a key, `fallback`. */

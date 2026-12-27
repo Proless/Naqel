@@ -17,6 +17,7 @@ import {
   stateTone,
   statusText,
   isHeld,
+  waitsForText,
   waitsUntil,
 } from './format'
 
@@ -133,6 +134,14 @@ describe('formats', () => {
     expect([statusText(held), isHeld(held)]).toEqual(['Waiting', true])
     expect(isHeld({ ...held, state: 'Failed' })).toBe(false)
     expect(isHeld({ ...held, waitsUntil: '2026-01-02T03:04:05+00:00' })).toBe(false)
+  })
+
+  it('names what a queued job waits for: its location or a file by its name, room, or the work folder', () => {
+    const waitsFor = (key: string, args: Record<string, string>) => waitsForText({ error: { key, arguments: args } as unknown as JobInfo['error'] })
+    expect(waitsFor('naqel.locations.missing', { name: 'Films', backend: 'nas:/films' })).toBe('Waiting for Films')
+    expect(waitsFor('naqel.disk.full', { needed: '5', available: '1' })).toBe('Waiting for disk space')
+    expect(waitsFor('naqel.workFolder.full', { needed: '5', available: '1' })).toBe('Waiting for disk space')
+    expect(waitsFor('naqel.workFolder.missing', { path: '/work', backend: 'nas:/work' })).toBe('Waiting for the work folder')
   })
 
   it('splits a share into its number and its percent sign, in the language\'s order', () => {

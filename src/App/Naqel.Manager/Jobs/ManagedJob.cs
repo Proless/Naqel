@@ -28,6 +28,9 @@ internal sealed class ManagedJob(JobInfo info, ITransferEngine? engine, string? 
     /// <summary>How many prompts about the job are open; while any is, the job awaits the user's response.</summary>
     public int OpenPrompts { get; set; }
 
+    /// <summary>Whether it was looked whether the disk has room for the job since the engine last started it.</summary>
+    public bool HasRoom { get; set; }
+
     /// <summary>When the job was first asked to come back later without having moved anything since, if it was.</summary>
     public DateTimeOffset? WaitingSince { get; set; }
 

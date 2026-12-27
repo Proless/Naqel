@@ -2156,6 +2156,12 @@ export interface components {
              */
             acceptsAnyLink?: boolean;
             /**
+             * @description What its engine needs of the storage its jobs save to. One that needs StorageNeeds.RandomAccess
+             *     transfers files in order, which can be slower, where a location hasn't it (StorageAbilities LocationInfo.Abilities) and
+             *     for a link that's uploaded to.
+             */
+            needs?: components["schemas"]["StorageNeeds"];
+            /**
              * @description The settings a job of it can have of its own, such as a video's quality, chosen when it's added
              *     (IReadOnlyDictionary&lt;string, IReadOnlyDictionary&lt;string, string&gt;&gt; AddJobRequest.Settings); translated as `jobSettings.&lt;key&gt;.…` in its engine's plugin's
              *     catalogs.
@@ -2359,6 +2365,12 @@ export interface components {
             /** @description The id of the plugin it comes from, whose catalogs word it, or `null` for Naqel's own. */
             pluginId?: null | string;
         };
+        /**
+         * @description What an engine needs of the storage its jobs save to (StorageNeeds ITransferEngine.Needs). The manager finds the way from
+         *     it to each storage, and refuses a job for one there's no way to.
+         * @enum {unknown}
+         */
+        StorageNeeds: "Transfers" | "RandomAccess" | "LocalFolder";
         /** @description A file stored from the user's own device. */
         StoredFile: {
             /**
