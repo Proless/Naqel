@@ -18,6 +18,7 @@ internal sealed class JobFiles : IJobFiles
 
     private readonly JobRequest _request;
     private readonly SavedFileList _files;
+    private readonly WorkFolders _workFolders;
     private readonly Func<CancellationToken, Task> _checkStorage;
     private readonly Func<bool> _checkSaved;
     private readonly IStorage? _storage;
@@ -26,7 +27,7 @@ internal sealed class JobFiles : IJobFiles
     // The folder in the storage that what's saved goes into
     private readonly string _folder;
 
-    private JobFiles(JobRequest request, string workFolder, SavedFileList files, Func<CancellationToken, Task> checkStorage, Func<bool> checkSaved, IStorage? storage, string folder, string? fileName, NaqelEngine? uploader = null)
+    private JobFiles(JobRequest request, WorkFolders workFolders, SavedFileList files, Func<CancellationToken, Task> checkStorage, Func<bool> checkSaved, IStorage? storage, string folder, string? fileName, NaqelEngine? uploader = null)
     {
         _request = request;
         _files = files;
@@ -35,7 +36,8 @@ internal sealed class JobFiles : IJobFiles
         _storage = storage;
         _uploader = uploader;
         _folder = folder;
-        WorkFolder = workFolder;
+        _workFolders = workFolders;
+        WorkFolder = workFolders.Of(request.JobId);
         FileName = fileName;
     }
 
@@ -49,26 +51,28 @@ internal sealed class JobFiles : IJobFiles
 
     /// <summary>A job's files.</summary>
     /// <param name="request">The job</param>
-    /// <param name="workFolder">Its work folder</param>
+    /// <param name="workFolders">The jobs' work folders</param>
     /// <param name="saved">What jobs saved</param>
     /// <param name="routes">Say which storage it saves to</param>
     /// <param name="checkStorage">Throws where what holds the job's location isn't there now</param>
     /// <param name="checkSaved">Says whether what's copied into the storage is read back and compared</param>
     /// <param name="cancellationToken">Stops looking what its destination is</param>
-    public static async Task<JobFiles> OpenAsync(JobRequest request, string workFolder, SavedFiles saved, StorageRoutes routes, Func<CancellationToken, Task> checkStorage, Func<bool> checkSaved, CancellationToken cancellationToken)
+    public static async Task<JobFiles> OpenAsync(JobRequest request, WorkFolders workFolders, SavedFiles saved, StorageRoutes routes, Func<CancellationToken, Task> checkStorage, Func<bool> checkSaved, CancellationToken cancellationToken)
     {
         var files = saved.ListOf(request.JobId);
         if (!routes.TryLocate(request.Destination, out var storage, out var path))
         {
-            return new JobFiles(request, workFolder, files, checkStorage, checkSaved, storage: null, folder: "", fileName: null, routes.UploaderTo(request.Destination));
+            return new JobFiles(request, workFolders, files, checkStorage, checkSaved, storage: null, folder: "", fileName: null, routes.UploaderTo(request.Destination));
         }
         // As for a transfer: a name that doesn't end as a folder's does is the file's, unless there's a folder of that name
         var isFolder = path.Length == 0 || request.Destination.AbsolutePath.EndsWith('/')
             || await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) is { IsFolder: true };
         return isFolder
-            ? new JobFiles(request, workFolder, files, checkStorage, checkSaved, storage, path, fileName: null)
-            : new JobFiles(request, workFolder, files, checkStorage, checkSaved, storage, SavedFiles.ParentOf(path), path[(path.LastIndexOf('/') + 1)..]);
+            ? new JobFiles(request, workFolders, files, checkStorage, checkSaved, storage, path, fileName: null)
+            : new JobFiles(request, workFolders, files, checkStorage, checkSaved, storage, SavedFiles.ParentOf(path), path[(path.LastIndexOf('/') + 1)..]);
     }
+
+    public Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken) => _workFolders.ReserveAsync(_request.JobId, length, cancellationToken);
 
     public async Task<SavedFile> SaveAsync(string file, string path, string? tag, CancellationToken cancellationToken)
     {

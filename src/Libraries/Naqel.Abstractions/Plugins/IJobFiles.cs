@@ -18,9 +18,23 @@ public interface IJobFiles
 {
     /// <summary>
     /// The full path of a folder of this computer that's the job's own, for what an engine writes itself before it's whole.
-    /// It isn't there until the engine makes it, stays across restarts, and is deleted once the job is complete or removed.
+    /// It isn't there until the engine asks for room in it (<see cref="ReserveAsync"/>), stays across restarts, and is deleted
+    /// once the job is complete or removed.
     /// </summary>
     string WorkFolder { get; }
+
+    /// <summary>
+    /// Makes the job's folder, if it isn't there yet, and keeps room for what the engine will write into it: ask for it before
+    /// writing there, as other jobs share the room, of which there may be little.
+    /// </summary>
+    /// <param name="length">How many bytes the engine will have there at most, what's there already included, besides those
+    /// it asked for before and still has; 0 where it can't say</param>
+    /// <param name="cancellationToken">Stops asking</param>
+    /// <returns>Gives the room back when it's disposed of; what the job has in its folder counts all the same</returns>
+    /// <exception cref="TransferException">There isn't room for it now, or the disk or share the folder is on isn't there: let
+    /// the job fail with it, and Naqel has it wait and go on once that has changed. Or there's never that much
+    /// (<see cref="TransferErrorKind.InsufficientStorage"/>), which isn't transient</exception>
+    Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken);
 
     /// <summary>
     /// The name the job's destination gives its only file, as <c>clip.mp4</c> for <c>location://films/clip.mp4</c>, or

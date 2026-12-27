@@ -991,6 +991,10 @@
       "locations": {
         "missing": "الموقع {name} غير متاح: {backend} غير موصول",
         "silent": "الموقع {name} غير متاح: {backend} لا يستجيب"
+      },
+      "workFolder": {
+        "full": "في انتظار توفّر مساحة في مجلد العمل: المطلوب {needed}، والمتاح {available}",
+        "tooLarge": "لا توجد مساحة كافية في مجلد العمل: المطلوب {needed}، والحد الأقصى {most}"
       }
     }
   },

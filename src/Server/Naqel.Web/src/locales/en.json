@@ -991,6 +991,10 @@
       "locations": {
         "missing": "Location {name} is unavailable: {backend} isn't mounted",
         "silent": "Location {name} is unavailable: {backend} isn't responding"
+      },
+      "workFolder": {
+        "full": "Waiting for space in the work folder: {needed} needed, {available} available",
+        "tooLarge": "Not enough space in the work folder: {needed} needed, {most} at most"
       }
     }
   },

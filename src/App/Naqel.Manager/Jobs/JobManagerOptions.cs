@@ -49,6 +49,42 @@ public sealed class JobManagerOptions
     public string WorkFolder { get; set; } = Path.Combine(Path.GetTempPath(), "naqel-work-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>
+    /// The most bytes jobs may have in <see cref="WorkFolder"/> together, or <c>null</c> for all its disk has available but
+    /// 2 GB, which always stays available there.
+    /// </summary>
+    public long? WorkFolderLimit { get; set; }
+
+    /// <summary>
+    /// The folders jobs' work folders were in before (<see cref="JobManager.SetWorkFolderAsync"/>), where jobs may have
+    /// content still, which they go on with.
+    /// </summary>
+    public IReadOnlyList<string> FormerWorkFolders { get; set; } = [];
+
+    /// <summary>
+    /// Says why a folder that jobs' work folders are in can't be used now, such as one on a share that isn't mounted, or
+    /// <c>null</c> where it can; asked before a job writes there, anew where <c>fresh</c>, or as it was a moment ago. The jobs
+    /// that need it wait then. <c>null</c> to never ask. It answers soon, whatever the disk or share does.
+    /// </summary>
+    public Func<string, bool, CancellationToken, Task<JobError?>>? WorkFolderMissing { get; set; }
+
+    /// <summary>
+    /// How many bytes the disk a folder is on has available, and in all; tests say what they need.
+    /// </summary>
+    internal Func<string, (long Available, long Total)> DiskOf { get; set; } = folder =>
+    {
+        try
+        {
+            var disk = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(folder)! : folder);
+            return (disk.AvailableFreeSpace, disk.TotalSize);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // Nobody can say, such as of a network share by its name on Windows, so writing there will
+            return (long.MaxValue, long.MaxValue);
+        }
+    };
+
+    /// <summary>
     /// Whether a job's finished files that another engine takes, such as a torrent file downloaded over HTTP, continue
     /// as that engine's jobs, into the same destination.
     /// </summary>

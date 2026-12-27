@@ -17,9 +17,6 @@ internal static partial class Trash
     public static string PathFor(string path, DateTimeOffset now) => string.Create(CultureInfo.InvariantCulture,
         $"{StorageLocations.TrashFolder}/{now.UtcDateTime:yyyyMMddHHmmss}-{RelativePath.Split(path).Count}-{Guid.NewGuid().ToString("N")[..8]}/{path}");
 
-    /// <summary>Whether <paramref name="path"/> is the trash, or in it, whatever case a storage takes it in.</summary>
-    public static bool Holds(string path) => path.Split('/')[0].Equals(StorageLocations.TrashFolder, StringComparison.OrdinalIgnoreCase);
-
     /// <summary>What's in the trash, the latest first.</summary>
     public static async Task<IReadOnlyList<TrashedItem>> ListAsync(IStorage storage, CancellationToken cancellationToken)
     {

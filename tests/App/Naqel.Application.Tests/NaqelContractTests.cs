@@ -1122,6 +1122,8 @@ public abstract class NaqelContractTests : IAsyncLifetime
         WriteFile("downloads/films/new/notes.txt", "notes");
         WriteFile("downloads/top.txt", "top");
         WriteFile("downloads/kept.txt", "kept");
+        // What Naqel works on, where the location's folder is the one it was given for that
+        WriteFile("downloads/.naqel-work/1/film.part", "part");
         Assert.Empty(await NamesAsync(naqel, "backup"));
 
         var film = await naqel.Locations.TrashAsync("downloads", "films/new/film.mkv", Token);
@@ -1136,9 +1138,11 @@ public abstract class NaqelContractTests : IAsyncLifetime
         Assert.Equal(["films", "kept.txt"], await NamesAsync(naqel, "downloads"));
         Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.BrowseAsync("downloads", ".naqel-trash", Token)));
         Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.MoveAsync("downloads", new MoveItemRequest("films", ".Naqel-Trash/x"), Token)));
+        Assert.Equal("locations.notAPath", await KeyOfAsync(() => naqel.Locations.TrashAsync("downloads", ".Naqel-Work", Token)));
         var copy = await naqel.Jobs.AddAsync(new AddJobRequest(new Uri("location://downloads/")) { Destination = new Uri("location://backup/") }, Token);
         await CompletedAsync(naqel, copy.Id);
         Assert.Equal(["backup/kept.txt"], Directory.GetFileSystemEntries(Path.Combine(_temp, "backup"), "*", SearchOption.AllDirectories).Select(entry => Path.GetRelativePath(_temp, entry).Replace('\\', '/')));
+        Directory.Delete(Path.Combine(Downloads, ".naqel-work"), recursive: true);
 
         // Back where it was, also after a restart, but never over what's there now
         await StopAsync(naqel);

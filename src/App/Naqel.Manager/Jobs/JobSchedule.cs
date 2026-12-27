@@ -11,9 +11,11 @@ namespace Naqel.Manager;
 /// <param name="resolvers">Say where a job's content comes from</param>
 /// <param name="locations">Say whether what a job reads from and saves to is there</param>
 /// <param name="files">Say whether another job writes the file one is to replace</param>
+/// <param name="workFolders">Say whether the folder jobs work in is there, and has room</param>
+/// <param name="routes">Say whether a job needs that</param>
 /// <param name="time">The clock</param>
 /// <param name="waited">Called when the first of the jobs that wait may be tried again</param>
-internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, StorageLocations locations, WrittenFiles files, TimeProvider time, Action waited) : IAsyncDisposable
+internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, StorageLocations locations, WrittenFiles files, WorkFolders workFolders, StorageRoutes routes, TimeProvider time, Action waited) : IAsyncDisposable
 {
     /// <summary>How often a location whose storage is missing is looked at again, while jobs wait for it.</summary>
     internal static readonly TimeSpan LooksAgain = TimeSpan.FromSeconds(30);
@@ -86,7 +88,8 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
 
     private static bool IsDue(ManagedJob job, DateTimeOffset now) => job.Info.State == JobState.Queued && !(job.Info.WaitsUntil > now);
 
-    // A queued job has an error only while it waits: for a time, or, without one, for a location's storage or for a file
+    // A queued job has an error only while it waits: for a time, or, without one, for a location's storage, for a file or for
+    // room in the work folder
     private static bool IsHeld(ManagedJob job) => job.Info is { State: JobState.Queued, Error: not null, WaitsUntil: null };
 
     // Has the queued jobs whose storage is missing, or whose file another job writes, wait for it, and those that have it
@@ -99,11 +102,12 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
         var changed = new List<(ManagedJob Job, JobError? Missing)>();
         foreach (var job in jobs.All.Where(job => IsDue(job, now)))
         {
-            var missing = await MissingAsync(job.Info, asked, fresh: false).ConfigureAwait(false);
+            var missing = await MissingAsync(job, asked, fresh: false).ConfigureAwait(false);
             if (missing == null && files.WaitOf(job.Info.Id) is { } wait && (files.IsWritten(wait.Key) || !given.Add(wait.Key)))
             {
                 missing = FileInUse.ErrorFor(wait.Name);
             }
+            missing ??= workFolders.WaitOf(job.Info.Id);
             // By its words, as an error is equal only to itself
             if (missing == null ? IsHeld(job) : missing.Message != job.Info.Error?.Message || !IsHeld(job))
             {
@@ -123,9 +127,9 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
     }
 
     // Each location asked once for all of the jobs, as thousands can use the same
-    private async Task<JobError?> MissingAsync(JobInfo job, Dictionary<string, JobError?> asked, bool fresh)
+    private async Task<JobError?> MissingAsync(ManagedJob job, Dictionary<string, JobError?> asked, bool fresh)
     {
-        foreach (var reference in new[] { job.Destination, job.Reference })
+        foreach (var reference in new[] { job.Info.Destination, job.Info.Reference })
         {
             if (!locations.CanResolve(reference))
             {
@@ -140,17 +144,20 @@ internal sealed class JobSchedule(JobTable jobs, ResolverCatalog resolvers, Stor
                 return missing;
             }
         }
-        return null;
+        return job.Engine is { } engine && routes.Find(engine.Needs, job.Info.Destination) is StorageRoute.WorkFolder or StorageRoute.InOrder
+            ? await workFolders.MissingAsync(job.Info.Id, fresh, jobs.Shutdown).ConfigureAwait(false)
+            : null;
     }
 
     /// <summary>
-    /// Takes in that a job failed: one whose location's storage is missing waits in the queue until
-    /// it's back, and one that's to replace a file another job writes until that's done; one asked to come back later waits there, unless it has only been waiting for too long; any other failed.
+    /// Takes in that a job failed: one whose location's storage, or the folder it works in, is missing waits in the queue until
+    /// it's back, one that's to replace a file another job writes until that's done, and one that has no room to work until it
+    /// has; one asked to come back later waits there, unless it has only been waiting for too long; any other failed.
     /// </summary>
     public async Task FailAsync(ManagedJob job, JobError error)
     {
-        if (await MissingAsync(job.Info, new Dictionary<string, JobError?>(StringComparer.Ordinal), fresh: true).ConfigureAwait(false) is { } missing
-            || FileInUse.Is(missing = error))
+        if (await MissingAsync(job, new Dictionary<string, JobError?>(StringComparer.Ordinal), fresh: true).ConfigureAwait(false) is { } missing
+            || FileInUse.Is(missing = error) || missing.Key == WorkFolderErrors.FullKey)
         {
             job.WaitingSince = null;
             await jobs.ChangeAsync(job, job.Info with { State = JobState.Queued, Error = missing, WaitsUntil = null }, JobEventKind.StateChanged).ConfigureAwait(false);

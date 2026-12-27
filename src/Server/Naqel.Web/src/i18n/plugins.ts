@@ -1,6 +1,7 @@
 import { IntlMessageFormat } from 'intl-messageformat'
 import { shallowRef } from 'vue'
 import { bidiIsolate, currentLocale, hasMessage, t } from '.'
+import { bytes } from '../lib/format'
 
 /**
  * The plugins' translations into the UI's language: each loaded plugin's catalog, by plugin id, its messages
@@ -75,9 +76,12 @@ export function translateSetting<
   }
 }
 
+// The server sends sizes in bytes, which are written here as everywhere else
+const sizesOf = (values: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(values ?? {}).map(([name, value]) => [name, bytes(Number(value))]))
+
 /** Translates a message a plugin may name by key, such as a prompt or a job's error; without a key, `fallback`. */
 export function translatePluginMessage(pluginId: string | null | undefined, key: string | null | undefined, fallback: string, values?: Record<string, unknown>): string {
   // Naqel's own words, such as why a transfer waits for its location, whatever engine runs it
-  if (key?.startsWith('naqel.')) return translatePlugin(null, key, fallback, values)
+  if (key?.startsWith('naqel.')) return translatePlugin(null, key, fallback, key.startsWith('naqel.workFolder.') ? sizesOf(values) : values)
   return key ? translatePlugin(pluginId, key, fallback, values) : fallback
 }

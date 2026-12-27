@@ -419,7 +419,7 @@ public sealed class TorrentInOrderTests : TorrentTests
         var id = await AddAsync(manager);
         await UntilAsync(manager, id, JobState.Failed);
 
-        Assert.StartsWith("The torrent's buffer in Naqel's work folder can't be used", manager.Find(id)!.Error!.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The work folder ", manager.Find(id)!.Error!.Message, StringComparison.Ordinal);
         File.Delete(WorkDirectory);
         await manager.ResumeAsync(id, Token);
         await UntilAsync(manager, id, JobState.Completed);

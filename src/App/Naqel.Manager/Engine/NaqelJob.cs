@@ -363,7 +363,7 @@ internal sealed class NaqelJob : IEngineJob
         }
         catch (Exception ex)
         {
-            Report(Stopped(_snapshot) with { State = JobState.Failed, Error = ex is FileInUseException inUse ? inUse.Error : JobError.From(ex) });
+            Report(Stopped(_snapshot) with { State = JobState.Failed, Error = JobError.From(ex) });
         }
     }
 

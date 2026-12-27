@@ -991,6 +991,10 @@
       "locations": {
         "missing": "Speicherort {name} ist nicht verfügbar: {backend} ist nicht eingehängt",
         "silent": "Speicherort {name} ist nicht verfügbar: {backend} reagiert nicht"
+      },
+      "workFolder": {
+        "full": "Warten auf Speicherplatz im Arbeitsordner: {needed} erforderlich, {available} verfügbar",
+        "tooLarge": "Nicht genügend Speicherplatz im Arbeitsordner: {needed} erforderlich, höchstens {most} möglich"
       }
     }
   },

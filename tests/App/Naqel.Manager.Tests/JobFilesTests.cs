@@ -74,7 +74,7 @@ public sealed class JobFilesTests : IAsyncDisposable
     // A file as an engine makes one, in the job's folder
     private static string Make(IJobFiles files, string name, string content = "content")
     {
-        Directory.CreateDirectory(files.WorkFolder);
+        files.ReserveAsync(content.Length, Token).GetAwaiter().GetResult().Dispose();
         var path = Path.Combine(files.WorkFolder, name);
         File.WriteAllText(path, content);
         return path;

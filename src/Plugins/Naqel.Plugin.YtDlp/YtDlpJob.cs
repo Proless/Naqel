@@ -324,7 +324,8 @@ internal sealed class YtDlpJob : IEngineJob, IDisposable
         }
         var files = await Host.OpenFilesAsync(_request, cancellationToken).ConfigureAwait(false);
         await LoadSavedAsync(files, cancellationToken).ConfigureAwait(false);
-        Directory.CreateDirectory(files.WorkFolder);
+        // Nobody can say yet how much it will be
+        using var room = await files.ReserveAsync(0, cancellationToken).ConfigureAwait(false);
         using var _ = _engine.Downloading(this);
         while (true)
         {

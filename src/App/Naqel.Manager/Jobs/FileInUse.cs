@@ -28,9 +28,5 @@ public static class FileInUse
 /// Another job writes the file <paramref name="name"/>, which this one is to replace.
 /// </summary>
 #pragma warning disable CA1032 // Only thrown here, with the file's name
-internal sealed class FileInUseException(string name) : TransferException(FileInUse.ErrorFor(name).Message, TransferErrorKind.AlreadyExists, isTransient: true, side: TransferSide.Target)
+internal sealed class FileInUseException(string name) : JobErrorException(FileInUse.ErrorFor(name), TransferSide.Target);
 #pragma warning restore CA1032
-{
-    /// <summary>What the job waits with.</summary>
-    public JobError Error { get; } = FileInUse.ErrorFor(name);
-}
