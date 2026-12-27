@@ -25,6 +25,9 @@ internal interface ISmbConnection : IDisposable
     /// <summary>The file at <paramref name="path"/>, open as <paramref name="mode"/> says, while others may have it open too.</summary>
     Task<ISmbFile> OpenAsync(string path, SmbOpenMode mode, CancellationToken cancellationToken);
 
+    /// <summary>The file at <paramref name="path"/> in <paramref name="share"/>, this one or another of the server's, open to be read.</summary>
+    Task<ISmbFile> OpenInShareAsync(string share, string path, CancellationToken cancellationToken);
+
     /// <summary>The room for this user on the disk the folder <paramref name="path"/> is on, in bytes, or <c>null</c> where the server can't say.</summary>
     Task<(long Available, long Total)?> GetSpaceAsync(string path, CancellationToken cancellationToken);
 
@@ -51,6 +54,13 @@ internal interface ISmbFile
 
     /// <summary>Writes all of <paramref name="content"/> at <paramref name="offset"/>; the server has it once this returns.</summary>
     Task WriteAsync(long offset, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Has the server copy at most <paramref name="count"/> bytes at <paramref name="offset"/> of <paramref name="from"/>, open
+    /// on the same connection, to the same place in this one.
+    /// </summary>
+    /// <returns>How many it copied; none when it can't</returns>
+    Task<int> CopyAsync(ISmbFile from, long offset, int count, CancellationToken cancellationToken);
 
     /// <summary>
     /// Has the server put what was written to the file on its disk, also what other connections wrote.

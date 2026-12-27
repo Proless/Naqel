@@ -334,7 +334,7 @@ public sealed class WholeFileTests
             var item = (await storage.GetAsync($"{number}.bin", Token))!;
             try
             {
-                await (number % 2 == 0 ? storage.MoveAsync(item, "one.bin", Token) : storage.CopyAsync(item, "one.bin", Token));
+                await (number % 2 == 0 ? (Task)storage.MoveAsync(item, "one.bin", Token) : Transfer.From(storage.OpenRead(item)).To(storage.OpenWrite("one.bin", WriteMode.Fail, null)).RunAsync(cancellationToken: Token));
                 return true;
             }
             catch (TransferException ex) when (ex.Kind == TransferErrorKind.AlreadyExists)
@@ -346,7 +346,7 @@ public sealed class WholeFileTests
         var winner = Assert.Single(Enumerable.Range(0, 40), number => done[number]);
         Assert.Equal(Content(winner, 1_000), File.ReadAllBytes(temp.File("one.bin")));
         Assert.All(Enumerable.Range(0, 40).Where(number => number != winner), number => Assert.Equal(Content(number, 1_000), File.ReadAllBytes(temp.File($"{number}.bin"))));
-        Assert.Equal(winner % 2 == 0 ? 40 : 41, Directory.GetFiles(temp.Path).Length);
+        Assert.Equal(winner % 2 == 0 ? 40 : 41, Directory.GetFiles(temp.Path, "*.bin").Length);
     }
 
     #region Power

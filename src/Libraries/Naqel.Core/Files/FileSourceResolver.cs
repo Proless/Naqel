@@ -10,7 +10,7 @@ namespace Naqel.Files;
 
 /// <summary>
 /// Resolves <c>file:</c> references: a file into its <see cref="FileSource"/>, a folder into the sources of all its
-/// files, with their paths inside the folder.
+/// files, with their paths inside the folder, and a <see cref="ResolvedFolder"/> for each of its folders.
 /// </summary>
 /// <remarks>
 /// Files a transfer is still writing (<see cref="StorageFileNames.IsPartial"/>) and checkpoints
@@ -55,30 +55,38 @@ public sealed class FileSourceResolver : ISourceResolver
 
         var root = new DirectoryInfo(path);
         var rootLength = root.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Length + 1;
-        using var files = root.EnumerateFiles("*", recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly).GetEnumerator();
+        using var entries = root.EnumerateFileSystemInfos("*", recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly).GetEnumerator();
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            FileInfo file;
+            FileSystemInfo entry;
             try
             {
-                if (!files.MoveNext())
+                if (!entries.MoveNext())
                 {
                     yield break;
                 }
-                file = files.Current;
+                entry = entries.Current;
             }
             catch (Exception ex) when (FileErrors.Map(ex, TransferSide.Source) is { } error)
             {
                 throw error;
             }
 
+            var relative = entry.FullName.Substring(rootLength).Replace(Path.DirectorySeparatorChar, '/').Replace(Path.AltDirectorySeparatorChar, '/');
+            if (entry is not FileInfo file)
+            {
+                if (recursive)
+                {
+                    yield return new ResolvedFolder(relative);
+                }
+                continue;
+            }
             if (StorageFileNames.IsPartial(file.Name) ||
                 file.Name.EndsWith(FileCheckpointStore.Extension, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
-            var relative = file.FullName.Substring(rootLength).Replace(Path.DirectorySeparatorChar, '/').Replace(Path.AltDirectorySeparatorChar, '/');
             yield return new ResolvedSource(FileSource.At(file.FullName), relative, Describe(file));
             // Listing is synchronous; let the caller work on what came out so far
             await Task.Yield();

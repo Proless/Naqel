@@ -8,7 +8,7 @@ namespace Naqel.Storage;
 /// A target that writes a file in a storage, and says which storage and path, so what it wrote can be found again,
 /// such as to delete it.
 /// </summary>
-public sealed class StorageTarget : ITransferTarget
+public sealed class StorageTarget : ICopyingTarget
 {
     /// <summary>
     /// The target <paramref name="target"/>, which writes <paramref name="path"/> in <paramref name="storage"/> with
@@ -45,6 +45,9 @@ public sealed class StorageTarget : ITransferTarget
 
     /// <inheritdoc />
     public TargetCapabilities Capabilities => Target.Capabilities;
+
+    /// <inheritdoc />
+    public bool CanCopy(ITransferSource source) => Target is ICopyingTarget copying && copying.CanCopy(source);
 
     /// <inheritdoc />
     public Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken) => Target.OpenAsync(request, cancellationToken);

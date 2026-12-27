@@ -38,3 +38,7 @@ Naqel.TransferResult.ReadBack.get -> bool
 Naqel.TransferOptions.ReadBack.get -> bool
 Naqel.TransferOptions.ReadBack.init -> void
 Naqel.TransferBuilder.WithReadBack(bool readBack = true) -> Naqel.TransferBuilder!
+Naqel.SingleConnectionReason.CopiedByTarget = 10 -> Naqel.SingleConnectionReason
+Naqel.Storage.StorageTarget.CanCopy(Naqel.ITransferSource! source) -> bool
+Naqel.Files.FileTarget.CanCopy(Naqel.ITransferSource! source) -> bool
+static Naqel.Resolve.ItemsAsync(System.Uri! reference, System.Collections.Generic.IReadOnlyList<Naqel.ISourceResolver!>! resolvers, Naqel.ResolveContext? context = null, int maxDepth = 8, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Resolved!>!

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -19,7 +20,7 @@ namespace Naqel.WebDav;
 /// <summary>
 /// A folder on a WebDAV server as a storage, such as Nextcloud, ownCloud, a NAS or a hosting provider: listed and
 /// described with <c>PROPFIND</c>, read with <c>GET</c> in resumable byte ranges, written with <c>PUT</c>, its folders made
-/// with <c>MKCOL</c>, and deleted, moved and copied on the server.
+/// with <c>MKCOL</c>, and deleted and moved on the server, which also copies a file from another folder of the same user's on it.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
@@ -32,7 +33,7 @@ namespace Naqel.WebDav;
 /// again.</item>
 /// </list>
 /// </remarks>
-public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageCopy, IStorageFolders, IStorageDetails
+public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, IStorageFolders, IStorageDetails
 {
     private static readonly XNamespace Dav = "DAV:";
     private static readonly HttpMethod PropFind = new("PROPFIND");
@@ -141,7 +142,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     public ITransferSource OpenRead(StorageItem file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Transport.Get(UriOf(file.Path), new HttpSourceOptions { Name = file.Name });
+        return new WebDavSource(this, file.Path, Transport.Get(UriOf(file.Path), new HttpSourceOptions { Name = file.Name }));
     }
 
     /// <inheritdoc />
@@ -223,14 +224,6 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     }
 
     /// <inheritdoc />
-    public Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken) =>
-        MoveOrCopyAsync(Move, item, path, cancellationToken);
-
-    /// <inheritdoc />
-    public Task<StorageItem> CopyAsync(StorageItem file, string path, CancellationToken cancellationToken) =>
-        MoveOrCopyAsync(Copy, file, path, cancellationToken);
-
-    /// <inheritdoc />
     public async Task<StorageItem> CreateFolderAsync(string path, CancellationToken cancellationToken)
     {
         var folder = SafePath(path);
@@ -270,35 +263,30 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         return true;
     }
 
-    private async Task<StorageItem> MoveOrCopyAsync(HttpMethod method, StorageItem item, string path, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<StorageItem> MoveAsync(StorageItem item, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         var to = SafePath(path);
         if (item.Path.Length == 0 || to.Length == 0)
         {
-            throw new TransferException("The storage's own folder can't be moved or copied", TransferErrorKind.Unsupported, side: TransferSide.Target);
+            throw new TransferException("The storage's own folder can't be moved", TransferErrorKind.Unsupported, side: TransferSide.Target);
         }
         await MakeFoldersAsync(Parent(to), cancellationToken).ConfigureAwait(false);
         // Never over what's there, as a folder storage doesn't either
         using var held = await PathLock.AcquireAsync(Root.AbsoluteUri, to, cancellationToken).ConfigureAwait(false);
-        if (!await SendToAsync(method, item, to, replace: false, cancellationToken).ConfigureAwait(false))
+        if (!await SendToAsync(item, to, replace: false, cancellationToken).ConfigureAwait(false))
         {
             throw AlreadyExists(to);
         }
         return await GetAsync(to, cancellationToken).ConfigureAwait(false)
-            ?? throw new TransferException($"The server reported writing '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
+            ?? throw new TransferException($"The server reported moving '{item.Path}' to '{to}', but it wasn't found", TransferErrorKind.Protocol, side: TransferSide.Target);
     }
 
-    // Moves or copies on the server; false when something is there that isn't to be replaced
-    private async Task<bool> SendToAsync(HttpMethod method, StorageItem item, string to, bool replace, CancellationToken cancellationToken)
+    // Moves on the server; false when something is there that isn't to be replaced
+    private async Task<bool> SendToAsync(StorageItem item, string to, bool replace, CancellationToken cancellationToken)
     {
-        using var response = await ChangeAsync(() =>
-        {
-            var request = new HttpRequestMessage(method, UriOf(item.Path, item.IsFolder));
-            request.Headers.Add("Destination", UriOf(to, item.IsFolder).AbsoluteUri);
-            request.Headers.Add("Overwrite", replace ? "T" : "F");
-            return request;
-        }, cancellationToken).ConfigureAwait(false);
+        using var response = await ChangeAsync(() => To(Move, UriOf(item.Path, item.IsFolder), UriOf(to, item.IsFolder), replace), cancellationToken).ConfigureAwait(false);
         if (response.IsSuccessStatusCode)
         {
             return true;
@@ -310,6 +298,118 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
             return false;
         }
         throw Failure(response, TransferSide.Target);
+    }
+
+    private static HttpRequestMessage To(HttpMethod method, Uri from, Uri to, bool replace)
+    {
+        var request = new HttpRequestMessage(method, from);
+        request.Headers.Add("Destination", to.AbsoluteUri);
+        request.Headers.Add("Overwrite", replace ? "T" : "F");
+        return request;
+    }
+
+    // Whether the server of another storage is this one's, so it may copy between them
+    private bool SharesServerWith(WebDavStorage other) =>
+        Uri.Compare(Root, other.Root, UriComponents.SchemeAndServer, UriFormat.SafeUnescaped, StringComparison.OrdinalIgnoreCase) == 0;
+
+    // Whether both sign in as the same user. For another, the same address can lead to other files, as it does on Nextcloud
+    private async Task<bool> SignsInAsAsync(WebDavStorage other, CancellationToken cancellationToken)
+    {
+        if (Transport == other.Transport)
+        {
+            return true;
+        }
+        if (Transport.Client != other.Transport.Client)
+        {
+            return false;
+        }
+        async Task<string> HeadersAsync(HttpTransport transport)
+        {
+            using var request = new HttpRequestMessage(Copy, Root);
+            await (transport.ConfigureRequest?.Invoke(request, cancellationToken) ?? Task.CompletedTask).ConfigureAwait(false);
+            return request.Headers.ToString();
+        }
+        return await HeadersAsync(Transport).ConfigureAwait(false) == await HeadersAsync(other.Transport).ConfigureAwait(false);
+    }
+
+    // How often the server is asked how far a copy is, less and less often, and how long it may say nothing
+    private static readonly TimeSpan s_firstLook = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan s_mostBetweenLooks = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_longestSilence = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Has the server copy a file of <paramref name="from"/>, on the same server, to <paramref name="to"/> here, where nothing is.
+    /// </summary>
+    /// <returns><c>false</c> when it doesn't</returns>
+    private async Task<bool> TryCopyAsync(WebDavStorage from, string path, string to, IProgress<long> copied, CancellationToken cancellationToken)
+    {
+        if (!await SignsInAsAsync(from, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var copying = ChangeAsync(() => To(Copy, from.UriOf(path), UriOf(to), replace: false), stop.Token);
+        try
+        {
+            await WatchAsync(copying, to, copied, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            stop.Cancel();
+            _ = DropAsync(copying);
+            throw;
+        }
+        using var response = await copying.ConfigureAwait(false);
+        return (int)response.StatusCode switch
+        {
+            201 or 204 => true,
+            // What's in between gave up on it, but the server may go on
+            408 or 502 or 503 or 504 => throw Failure(response, TransferSide.Target),
+            // Also 207, which says what couldn't be copied
+            _ => false
+        };
+    }
+
+    // An answer nobody waits for anymore
+    private static async Task DropAsync(Task<HttpResponseMessage> answer)
+    {
+        try
+        {
+            (await answer.ConfigureAwait(false)).Dispose();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or TransferException)
+        {
+            // It never came
+        }
+    }
+
+    // Waits for a copy, which the server only answers once it's done, and asks meanwhile how much of the file is there. That
+    // also says whether the server is
+    private async Task WatchAsync(Task copying, string to, IProgress<long> copied, CancellationToken cancellationToken)
+    {
+        var silent = Stopwatch.StartNew();
+        for (var wait = s_firstLook; await Task.WhenAny(copying, Task.Delay(wait, cancellationToken)).ConfigureAwait(false) != copying;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            wait = TimeSpan.FromTicks(Math.Min(wait.Ticks * 2, s_mostBetweenLooks.Ticks));
+            using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limited.CancelAfter(s_longestSilence - silent.Elapsed is { Ticks: > 0 } left ? left : TimeSpan.Zero);
+            try
+            {
+                if (await GetAsync(to, limited.Token).ConfigureAwait(false) is { Size: long there })
+                {
+                    copied.Report(there);
+                }
+                silent.Restart();
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested && ex is TransferException or OperationCanceledException)
+            {
+                if (silent.Elapsed >= s_longestSilence)
+                {
+                    throw new TransferException("The server stopped answering while it copied a file", TransferErrorKind.Timeout, isTransient: true, side: TransferSide.Target, innerException: ex);
+                }
+            }
+        }
     }
 
     // Sends a request that changes something. What another has locked while it changes the same, such as rclone a folder two
@@ -477,11 +577,27 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     }
 
     /// <summary>
+    /// Reads a file with <c>GET</c>, and says whose it is, so its server can copy it.
+    /// </summary>
+    private sealed class WebDavSource(WebDavStorage storage, string path, HttpSource get) : ITransferSource
+    {
+        public WebDavStorage Storage => storage;
+
+        public string Path => path;
+
+        public Task<SourceInfo> GetInfoAsync(CancellationToken cancellationToken) => get.GetInfoAsync(cancellationToken);
+
+        public Task<SourceRead> OpenReadAsync(ReadRequest request, CancellationToken cancellationToken) => get.OpenReadAsync(request, cancellationToken);
+    }
+
+    /// <summary>
     /// Writes a file with <c>PUT</c>, once the folders on its way are there, into a partial file, which a <c>MOVE</c> then
     /// gives the file's name.
     /// </summary>
-    private sealed class WebDavTarget(WebDavStorage storage, string path, WriteMode mode) : ITransferTarget
+    private sealed class WebDavTarget(WebDavStorage storage, string path, WriteMode mode) : ICopyingTarget
     {
+        public bool CanCopy(ITransferSource source) => source is WebDavSource from && storage.SharesServerWith(from.Storage);
+
         public TargetCapabilities Capabilities { get; } = storage.Transport.Put(storage.UriOf(path)).Capabilities with { Verifiable = true };
 
         public async Task<ITargetSession> OpenAsync(TargetOpenRequest request, CancellationToken cancellationToken)
@@ -503,7 +619,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
     /// <summary>
     /// A <c>PUT</c>'s session, whose file takes its name at the end.
     /// </summary>
-    private sealed class WebDavSession(WebDavStorage storage, PartialFile file, ITargetSession put, long? length) : ITargetSession, IVerifiableSession
+    private sealed class WebDavSession(WebDavStorage storage, PartialFile file, ITargetSession put, long? length) : ITargetSession, IVerifiableSession, ICopyingSession
     {
         public string? ResumeToken => put.ResumeToken;
 
@@ -516,6 +632,9 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
         };
 
         public Task WritePartAsync(ByteRange range, Stream content, CancellationToken cancellationToken) => put.WritePartAsync(range, content, cancellationToken);
+
+        public async Task<bool> CopyAsync(ITransferSource source, ByteRange range, IProgress<long> copied, CancellationToken cancellationToken) =>
+            source is WebDavSource from && range.Start == 0 && await storage.TryCopyAsync(from.Storage, from.Path, file.PartialPath, copied, cancellationToken).ConfigureAwait(false);
 
         public async Task<Stream> OpenReadAsync(ByteRange range, CancellationToken cancellationToken)
         {
@@ -542,7 +661,7 @@ public sealed class WebDavStorage : IStorage, IStorageDelete, IStorageMove, ISto
                 {
                     throw AlreadyExists(path);
                 }
-                return await storage.SendToAsync(Move, new StorageItem(file.PartialPath, file.PartialPath, IsFolder: false), path, replace, cancellationToken).ConfigureAwait(false);
+                return await storage.SendToAsync(new StorageItem(file.PartialPath, file.PartialPath, IsFolder: false), path, replace, cancellationToken).ConfigureAwait(false);
             }, async path => await storage.GetAsync(path, cancellationToken).ConfigureAwait(false) != null, cancellationToken).ConfigureAwait(false);
         }
 

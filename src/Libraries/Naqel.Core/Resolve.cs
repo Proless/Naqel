@@ -34,6 +34,15 @@ public static class Resolve
     /// (<see cref="TransferErrorKind.Unsupported"/>), references lead in a loop or too deep
     /// (<see cref="TransferErrorKind.Protocol"/>), or a resolver failed</exception>
     public static IAsyncEnumerable<ResolvedSource> SourcesAsync(Uri reference, IReadOnlyList<ISourceResolver> resolvers, ResolveContext? context = null,
+        int maxDepth = DefaultMaxDepth, CancellationToken cancellationToken = default) =>
+        OnlySourcesAsync(ItemsAsync(reference, resolvers, context, maxDepth, cancellationToken), cancellationToken);
+
+    /// <summary>
+    /// Resolves <paramref name="reference"/> as <see cref="SourcesAsync"/> does, and gives each <see cref="ResolvedFolder"/>
+    /// too, also those with nothing in them, which the filter isn't asked about.
+    /// </summary>
+    /// <inheritdoc cref="SourcesAsync"/>
+    public static IAsyncEnumerable<Resolved> ItemsAsync(Uri reference, IReadOnlyList<ISourceResolver> resolvers, ResolveContext? context = null,
         int maxDepth = DefaultMaxDepth, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reference);
@@ -66,7 +75,18 @@ public static class Resolve
         return resolver.ResolveAsync(destination, relativePath, info, context ?? ResolveContext.Default, cancellationToken);
     }
 
-    private static async IAsyncEnumerable<ResolvedSource> FollowAsync(Uri reference, IReadOnlyList<ISourceResolver> resolvers, ResolveContext context, string path, int depthLeft,
+    private static async IAsyncEnumerable<ResolvedSource> OnlySourcesAsync(IAsyncEnumerable<Resolved> items, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var item in items.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            if (item is ResolvedSource source)
+            {
+                yield return source;
+            }
+        }
+    }
+
+    private static async IAsyncEnumerable<Resolved> FollowAsync(Uri reference, IReadOnlyList<ISourceResolver> resolvers, ResolveContext context, string path, int depthLeft,
         IReadOnlyList<string> visited, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var key = reference.AbsoluteUri;
@@ -90,6 +110,10 @@ public static class Resolve
                     {
                         yield return final;
                     }
+                    break;
+
+                case ResolvedFolder folder:
+                    yield return folder.Path == placed ? folder : new ResolvedFolder(placed);
                     break;
 
                 case ResolvedReference further:

@@ -4989,7 +4989,7 @@
           },
           "copy": {
             "type": "boolean",
-            "description": "It copies files within itself, without their content passing through the app (IStorageCopy)."
+            "description": "It copies files by itself, without their content passing through the app (ICopyingTarget)."
           },
           "move": {
             "type": "boolean",

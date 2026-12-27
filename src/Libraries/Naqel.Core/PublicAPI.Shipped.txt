@@ -37,7 +37,6 @@ Naqel.Files.FileSourceResolver.Recursive.get -> bool
 Naqel.Files.FileSourceResolver.ResolveAsync(System.Uri! reference, Naqel.ResolveContext! context, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<Naqel.Resolved!>!
 Naqel.Files.FileStorage
 Naqel.Files.FileStorage.Capabilities.get -> Naqel.Storage.StorageCapabilities!
-Naqel.Files.FileStorage.CopyAsync(Naqel.Storage.StorageItem! file, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem!>!
 Naqel.Files.FileStorage.DeleteAsync(Naqel.Storage.StorageItem! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Naqel.Files.FileStorage.FileStorage(string! root) -> void
 Naqel.Files.FileStorage.GetAsync(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Storage.StorageItem?>!

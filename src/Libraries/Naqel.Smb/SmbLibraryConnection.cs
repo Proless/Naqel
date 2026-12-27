@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -38,6 +39,9 @@ internal sealed class SmbLibraryConnection : ISmbConnection
     private readonly Client _client;
     private readonly TimeSpan _timeout;
     private SMB2FileStore? _share;
+    private string _shareName = "";
+    // The server's other shares that something was copied from
+    private readonly Dictionary<string, SMB2FileStore> _others = new(StringComparer.OrdinalIgnoreCase);
     private volatile bool _connected;
     private volatile bool _broken;
 
@@ -134,13 +138,19 @@ internal sealed class SmbLibraryConnection : ISmbConnection
         }
         _connected = true;
         Check(_client.Login(options.Domain.Trim(), options.User, options.Password), options.Host);
-        var share = _client.TreeConnect(options.Share, out var status);
+        _share = ConnectShare(options.Share, options.Host);
+        _shareName = options.Share;
+    }
+
+    private SMB2FileStore ConnectShare(string name, string host)
+    {
+        var share = _client.TreeConnect(name, out var status);
         if (status == NTStatus.STATUS_BAD_NETWORK_NAME)
         {
-            throw new TransferException($"There's no share '{options.Share}' on {options.Host}", TransferErrorKind.NotFound);
+            throw new TransferException($"There's no share '{name}' on {host}", TransferErrorKind.NotFound);
         }
-        Check(status, $"//{options.Host}/{options.Share}");
-        _share = (SMB2FileStore)share;
+        Check(status, $"//{host}/{name}");
+        return (SMB2FileStore)share;
     }
 
     public Task<SmbEntry?> GetAsync(string path, CancellationToken cancellationToken) => RunAsync(path, () =>
@@ -201,7 +211,19 @@ internal sealed class SmbLibraryConnection : ISmbConnection
             // zeros on the disk, for minutes in a big one. Where the server can't, it's only slower
             Share.DeviceIOControl(handle, (uint)IoControlCode.FSCTL_SET_SPARSE, [], out _, 0);
         }
-        return (ISmbFile)new OpenFile(this, path, handle);
+        return (ISmbFile)new OpenFile(this, Share, path, handle);
+    }, cancellationToken, file => file.CloseAsync());
+
+    public Task<ISmbFile> OpenInShareAsync(string share, string path, CancellationToken cancellationToken) => RunAsync(path, () =>
+    {
+        var store = Share;
+        if (!string.Equals(share, _shareName, StringComparison.OrdinalIgnoreCase) && !_others.TryGetValue(share, out store!))
+        {
+            _others[share] = store = ConnectShare(share, "the server");
+        }
+        Check(store.CreateFile(out var handle, out _, ServerPath(path), ReadAttributes | (AccessMask)FileAccessMask.FILE_READ_DATA, FileAttributes.Normal, Shared,
+            CreateDisposition.FILE_OPEN, CreateOptions.FILE_NON_DIRECTORY_FILE, null), path);
+        return (ISmbFile)new OpenFile(this, store, path, handle);
     }, cancellationToken, file => file.CloseAsync());
 
     public Task<(long Available, long Total)?> GetSpaceAsync(string path, CancellationToken cancellationToken) => RunAsync(path, () =>
@@ -274,9 +296,9 @@ internal sealed class SmbLibraryConnection : ISmbConnection
     }
 
     // What a request did stands whether or not its handle could be closed; the server closes a broken connection's
-    private void Close(object handle)
+    private void Close(object handle, SMB2FileStore? store = null)
     {
-        if (IsConnected && SmbErrors.EndsConnection(Share.CloseFile(handle)))
+        if (IsConnected && SmbErrors.EndsConnection((store ?? Share).CloseFile(handle)))
         {
             _broken = true;
         }
@@ -416,11 +438,64 @@ internal sealed class SmbLibraryConnection : ISmbConnection
             : Connect(address, SMBTransportType.DirectTCPTransport, options.Port);
     }
 
-    private sealed class OpenFile(SmbLibraryConnection connection, string path, object handle) : ISmbFile
+    private sealed class OpenFile(SmbLibraryConnection connection, SMB2FileStore share, string path, object handle) : ISmbFile
     {
+        // Every server takes as much in one request, in as large pieces ([MS-SMB2] 3.3.3)
+        private const int MostPieces = 16;
+        private const int PieceSize = 1024 * 1024;
+        private const int KeySize = 24;
+
+        private byte[]? _key;
+
+        public Task<int> CopyAsync(ISmbFile from, long offset, int count, CancellationToken cancellationToken) => connection.RunAsync(path, () =>
+        {
+            if (((OpenFile)from).Key() is not { } key)
+            {
+                return 0;
+            }
+            count = Math.Min(count, MostPieces * PieceSize);
+            var pieces = (count + PieceSize - 1) / PieceSize;
+            // SRV_COPYCHUNK_COPY: the source's key, how many pieces, and where each is from, goes and how long it is
+            var request = new byte[KeySize + 8 + pieces * 24];
+            key.CopyTo(request, 0);
+            BinaryPrimitives.WriteInt32LittleEndian(request.AsSpan(KeySize), pieces);
+            for (var piece = 0; piece < pieces; piece++)
+            {
+                var at = request.AsSpan(KeySize + 8 + piece * 24);
+                var start = piece * PieceSize;
+                BinaryPrimitives.WriteInt64LittleEndian(at, offset + start);
+                BinaryPrimitives.WriteInt64LittleEndian(at.Slice(8), offset + start);
+                BinaryPrimitives.WriteInt32LittleEndian(at.Slice(16), Math.Min(PieceSize, count - start));
+            }
+            // Its answer says how many pieces it wrote, how much of one it couldn't, and how much altogether
+            return Ask(share, IoControlCode.FSCTL_SRV_COPYCHUNK_WRITE, handle, request, 12) is { } answer ? BinaryPrimitives.ReadInt32LittleEndian(answer.AsSpan(8)) : 0;
+        }, cancellationToken);
+
+        // What the server knows the file by when it's to copy from it
+        private byte[]? Key() => _key ??= Ask(share, IoControlCode.FSCTL_SRV_REQUEST_RESUME_KEY, handle, [], KeySize + 4 + 4)?.AsSpan(0, KeySize).ToArray();
+
+        // Null when the server refuses, over a connection that goes on
+        private byte[]? Ask(SMB2FileStore store, IoControlCode what, object about, byte[] request, int least)
+        {
+            var clock = Stopwatch.StartNew();
+            var status = store.DeviceIOControl(about, (uint)what, request, out var answer, Math.Max(least, 64));
+            if (status == NTStatus.STATUS_SUCCESS)
+            {
+                return answer != null && answer.Length >= least - 4 ? answer : null;
+            }
+            if (SmbErrors.EndsConnection(status) && !(status == NTStatus.STATUS_IO_TIMEOUT && WasRefused(clock)))
+            {
+                throw connection.Failure(status, path);
+            }
+            return null;
+        }
+
+        // SMBLibrary calls a refusal a timeout too, but one comes before the time is up, on a connection that goes on
+        private bool WasRefused(Stopwatch clock) => clock.Elapsed < TimeSpan.FromTicks(connection._timeout.Ticks / 2) && connection._client.IsConnected;
+
         public Task<byte[]> ReadAsync(long offset, int count, CancellationToken cancellationToken) => connection.RunAsync(path, () =>
         {
-            var status = connection.Share.ReadFile(out var data, handle, offset, (int)Math.Min(count, connection._client.MaxReadSize));
+            var status = share.ReadFile(out var data, handle, offset, (int)Math.Min(count, connection._client.MaxReadSize));
             if (status == NTStatus.STATUS_END_OF_FILE)
             {
                 return [];
@@ -440,7 +515,7 @@ internal sealed class SmbLibraryConnection : ISmbConnection
                 {
                     var most = (int)Math.Min(bytes.Length - done, connection._client.MaxWriteSize);
                     var next = most == bytes.Length ? bytes : bytes.AsSpan(done, most).ToArray();
-                    connection.Check(connection.Share.WriteFile(out var written, handle, offset + done, next), path);
+                    connection.Check(share.WriteFile(out var written, handle, offset + done, next), path);
                     if (written <= 0)
                     {
                         throw new TransferException($"The server wrote nothing into '{path}'", TransferErrorKind.Protocol);
@@ -454,9 +529,8 @@ internal sealed class SmbLibraryConnection : ISmbConnection
         public Task<bool> FlushAsync(CancellationToken cancellationToken) => connection.RunAsync(path, () =>
         {
             var clock = Stopwatch.StartNew();
-            var status = connection.Share.FlushFileBuffers(handle);
-            // SMBLibrary calls a refusal a timeout too, but one comes before the time is up, on a connection that goes on
-            if (status == NTStatus.STATUS_IO_TIMEOUT && clock.Elapsed < TimeSpan.FromTicks(connection._timeout.Ticks / 2) && connection._client.IsConnected)
+            var status = share.FlushFileBuffers(handle);
+            if (status == NTStatus.STATUS_IO_TIMEOUT && WasRefused(clock))
             {
                 return false;
             }
@@ -466,7 +540,7 @@ internal sealed class SmbLibraryConnection : ISmbConnection
 
         public Task<long> GetLengthAsync(CancellationToken cancellationToken) => connection.RunAsync(path, () =>
         {
-            connection.Check(connection.Share.GetFileInformation(out var information, handle, FileInformationClass.FileStandardInformation), path);
+            connection.Check(share.GetFileInformation(out var information, handle, FileInformationClass.FileStandardInformation), path);
             return information is FileStandardInformation standard
                 ? standard.EndOfFile
                 : throw new TransferException($"The server didn't say how long '{path}' is", TransferErrorKind.Protocol);
@@ -474,7 +548,7 @@ internal sealed class SmbLibraryConnection : ISmbConnection
 
         public Task SetLengthAsync(long length, CancellationToken cancellationToken) => connection.RunAsync(path, () =>
         {
-            connection.Check(connection.Share.SetFileInformation(handle, new FileEndOfFileInformation { EndOfFile = length }), path);
+            connection.Check(share.SetFileInformation(handle, new FileEndOfFileInformation { EndOfFile = length }), path);
             return true;
         }, cancellationToken);
 
@@ -484,7 +558,7 @@ internal sealed class SmbLibraryConnection : ISmbConnection
             {
                 await connection.RunAsync(path, () =>
                 {
-                    connection.Close(handle);
+                    connection.Close(handle, share);
                     return true;
                 }, CancellationToken.None).ConfigureAwait(false);
             }

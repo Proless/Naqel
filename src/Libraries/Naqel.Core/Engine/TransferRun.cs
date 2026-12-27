@@ -30,6 +30,8 @@ internal sealed class TransferRun
     private string? _location;
     private IReadOnlyDictionary<string, string> _metadata = ReadOnlyDictionary<string, string>.Empty;
     private Exception? _callerFailure;
+    // Whether the target may copy the content by itself, until that came to nothing
+    private bool _copies;
     private readonly ConnectionGate _gate = new(1);
     private int _requestedConnections;
 
@@ -49,6 +51,9 @@ internal sealed class TransferRun
             { Telemetry.TargetType, target.GetType().Name }
         });
         _requestedConnections = options.MaxConnections;
+        // What's to be compared with what passed has to pass
+        _copies = !(options.ReadBack && _capabilities.Verifiable) && (options.ExpectedChecksum == null || _capabilities.Verifiable) &&
+            target is ICopyingTarget copying && copying.CanCopy(source);
         _runner = new PartRunner(source, options, _capabilities, limiters, _state, EnsureSessionAsync);
     }
 
@@ -274,12 +279,12 @@ internal sealed class TransferRun
 
     private async Task RunWithRestartAsync(CancellationToken token)
     {
-        for (var restarted = false; ; restarted = true)
+        for (var restarted = false; ;)
         {
             try
             {
                 // A checkpoint only applies to the first run: after a restart the content is new
-                await RunOnceAsync(restarted ? null : _resumeFrom, token).ConfigureAwait(false);
+                await RunOnceAsync(_resumeFrom, token).ConfigureAwait(false);
                 return;
             }
             catch (TransferException ex) when (!restarted && !token.IsCancellationRequested &&
@@ -290,6 +295,10 @@ internal sealed class TransferRun
                 Activity.Current?.AddEvent(new ActivityEvent("naqel.restart", tags: new ActivityTagsCollection { ["exception.message"] = ex.Message }));
                 await DiscardSessionAsync().ConfigureAwait(false);
                 _state.Restart();
+                // What came of a copy the target made is no reason not to start over once more
+                restarted = !_copies;
+                _copies = false;
+                _resumeFrom = null;
             }
             catch (TransferFailedException ex) when (ex.Error is StartOverException)
             {
@@ -317,7 +326,7 @@ internal sealed class TransferRun
         List<PartRun>? parts = null;
         var reason = SingleConnectionReason.None;
         var connections = 1;
-        if (checkpoint != null || (!hashWhileStreaming && RequestedConnections > 1 && _capabilities.ParallelParts))
+        if (checkpoint != null || _copies || (!hashWhileStreaming && RequestedConnections > 1 && _capabilities.ParallelParts))
         {
             var info = await _runner.RetryAsync(TransferSide.Source, t => _runner.WithResponseTimeoutAsync(TransferSide.Source, _source.GetInfoAsync, t), token).ConfigureAwait(false);
             _state.SetInfo(info);
@@ -326,6 +335,10 @@ internal sealed class TransferRun
             if (checkpoint != null)
             {
                 parts = await TryContinueAsync(checkpoint, info, token).ConfigureAwait(false);
+                if (_copies && parts is [{ Done: false } rest] && info.Length > 0)
+                {
+                    rest.Copies = true;
+                }
                 reason = parts?.Count == 1 ? SingleConnectionReason.ContinuedCheckpoint : SingleConnectionReason.None;
             }
             if (parts == null)
@@ -342,6 +355,12 @@ internal sealed class TransferRun
                 else if (reason == SingleConnectionReason.NotRequested && RequestedConnections > 1)
                 {
                     reason = SingleConnectionReason.SourceLimit;
+                }
+                if (_copies && info.Length is > 0 and long whole && _capabilities.MaxPartSize == null)
+                {
+                    // Whatever the target doesn't copy is split among the connections as they come free
+                    parts = parts.Count == 1 ? parts : [new PartRun(new ByteRange(0, whole), whole)];
+                    parts[0].Copies = true;
                 }
                 await OpenSessionAsync(new TargetOpenRequest(info, bufferSize: _options.BufferSize), token).ConfigureAwait(false);
             }
@@ -362,6 +381,10 @@ internal sealed class TransferRun
         _state.State = TransferState.Transferring;
         UpdateGate();
         await _runner.RunAsync(parts, _gate, token).ConfigureAwait(false);
+        if (parts is [{ Copies: true }])
+        {
+            _state.SingleConnectionReason = SingleConnectionReason.CopiedByTarget;
+        }
 
         var transferred = _state.Transferred;
         if (_state.Info!.Length is long length && transferred != length)

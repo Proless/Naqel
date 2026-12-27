@@ -794,3 +794,9 @@ Naqel.Plugins.JobState.Saving = 10 -> Naqel.Plugins.JobState
 Naqel.Plugins.IJobFiles.SaveAsync(string! file, string! path, string? tag, System.IProgress<Naqel.TransferProgress!>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Naqel.Plugins.SavedFile!>!
 Naqel.Plugins.JobSnapshot.Saved.get -> long?
 Naqel.Plugins.JobSnapshot.Saved.init -> void
+Naqel.ICopyingSession
+Naqel.ICopyingTarget
+Naqel.ICopyingTarget.CanCopy(Naqel.ITransferSource! source) -> bool
+Naqel.ICopyingSession.CopyAsync(Naqel.ITransferSource! source, Naqel.ByteRange range, System.IProgress<long>! copied, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+Naqel.ResolvedFolder
+Naqel.ResolvedFolder.ResolvedFolder(string! path) -> void

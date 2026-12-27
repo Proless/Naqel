@@ -135,18 +135,6 @@ public sealed class WebDavStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task A_file_is_copied_on_the_server_not_through_naqel()
-    {
-        _server.AddFile("a.txt", [1, 2, 3]);
-        var storage = Storage();
-
-        await storage.CopyAsync((await storage.GetAsync("a.txt", Token))!, "copies/a.txt", Token);
-
-        Assert.Contains("COPY /remote.php/dav/files/me/a.txt", _server.Requests);
-        Assert.DoesNotContain(_server.Requests, request => request.StartsWith("GET", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public async Task A_folder_is_only_deleted_as_empty_when_the_server_answers_with_nothing_in_it()
     {
         _server.AddFile("shows/one/a.txt", [1]);
