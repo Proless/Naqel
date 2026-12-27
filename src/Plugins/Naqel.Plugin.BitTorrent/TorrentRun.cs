@@ -10,7 +10,7 @@ namespace Naqel.Plugin.BitTorrent;
 /// <summary>
 /// A torrent while it runs: it learns what it holds and where that goes, has MonoTorrent download what isn't there yet, and
 /// shares it until it has shared enough. How its files are written depends on where they go: anywhere in them, as the pieces
-/// come (<see cref="DirectRun"/>), or each from its start to its end (<see cref="InOrderRun"/>).
+/// come (<see cref="DirectRun"/>), or each from its start to its end (<see cref="InOrderRun"/>), out of the job's work folder.
 /// </summary>
 /// <remarks>
 /// It goes in passes, each with a <see cref="TorrentStore"/> and a MonoTorrent manager of its own: one ends where something
@@ -94,7 +94,7 @@ internal abstract class TorrentRun : IDisposable
             job.GoesTo(await engine.Host.PlaceAsync(job.Request, TorrentFiles.ContentOf(job.Torrent, chosen), cancellationToken).ConfigureAwait(false));
         }
         var files = await WhenThereAsync(engine, job, () => engine.Host.OpenFilesAsync(job.Request, cancellationToken), cancellationToken).ConfigureAwait(false);
-        using TorrentRun run = files.RandomAccess ? new DirectRun(engine, job, files, peers) : new InOrderRun(engine, job, files, peers);
+        using TorrentRun run = files.RandomAccess ? new DirectRun(engine, job, files, peers) : await InOrderRun.OpenAsync(engine, job, files, peers, cancellationToken).ConfigureAwait(false);
         await run.RunAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -165,8 +165,9 @@ internal abstract class TorrentRun : IDisposable
     /// <summary>Has MonoTorrent go on from the pieces that are there.</summary>
     /// <param name="content">Where it reads and writes them</param>
     /// <param name="came">Hears of each piece that came and is right</param>
+    /// <param name="has">The pieces MonoTorrent has to begin with; all that are there, unless said</param>
     /// <param name="picker">Makes what chooses the pieces to ask for; MonoTorrent's own, unless there's one</param>
-    protected async Task<TorrentManager> StartAsync(ITorrentContent content, Action<TorrentManager, int> came, Func<TorrentManager, IPieceRequester>? picker = null)
+    protected async Task<TorrentManager> StartAsync(ITorrentContent content, Action<TorrentManager, int> came, ReadOnlyBitField? has = null, Func<TorrentManager, IPieceRequester>? picker = null)
     {
         var manager = await Engine.AddAsync(Job, CancellationToken.None).ConfigureAwait(false);
         foreach (var place in Enumerable.Range(0, manager.Files.Count).Except(Layout.Wanted))
@@ -178,7 +179,7 @@ internal abstract class TorrentRun : IDisposable
         {
             await manager.ChangePickerAsync(picker(manager)).ConfigureAwait(false);
         }
-        await manager.LoadFastResumeAsync(new FastResume(manager.InfoHashes, Progress.All!, new BitField(Torrent.PieceCount)!)).ConfigureAwait(false);
+        await manager.LoadFastResumeAsync(new FastResume(manager.InfoHashes, has ?? Progress.All!, new BitField(Torrent.PieceCount)!)).ConfigureAwait(false);
         if (!Torrent.IsPrivate && _peers.Count > 0)
         {
             await manager.AddPeersAsync(_peers.Select(peer => new PeerInfo(peer))).ConfigureAwait(false);

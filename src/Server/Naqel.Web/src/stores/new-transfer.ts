@@ -216,11 +216,18 @@ export const useNewTransfer = defineStore('new-transfer', () => {
   }
   const resolverOf = (item: NewItem): string => (item.file ? null : (stateOf(item.reference)?.asked ?? resolver.value ?? automaticOf(item.reference))) ?? 'naqel'
 
-  /** The resolver of one that would take what comes in any order, such as a torrent, and has to go in order where they go; null for none. */
-  const inOrder = computed(() => {
+  // What would take what comes in any order, such as a torrent, where they go in order
+  const goingInOrder = computed(() => {
     const place = placeOf(to.value)
     const goesInOrder = to.value === UPLOAD_LINK || locations.all.some((location) => location.name === place?.name && location.available && !location.abilities.randomAccess)
-    return goesInOrder ? (items.value.map(resolverOf).find((name) => resolvers.needsRandomAccess(name)) ?? null) : null
+    return goesInOrder ? items.value.filter((item) => resolvers.needsRandomAccess(resolverOf(item))) : []
+  })
+  /** The resolver of one that has to go in order, as it isn't put together in the work folder first; null for none. */
+  const inOrder = computed(() => {
+    const folder = settings.workFolder
+    const most = folder?.use === 'WhenThereIsRoom' ? (mostInWorkFolder(folder) ?? Infinity) : 0
+    const one = goingInOrder.value.find((item) => !most || (sizeOf(item) ?? 0) > most)
+    return one ? resolverOf(one) : null
   })
 
   // One that's worked on in the work folder first, as where it goes is no folder of the computer, takes twice its size there while
@@ -231,7 +238,7 @@ export const useNewTransfer = defineStore('new-transfer', () => {
     return isElsewhere ? items.value.filter((item) => resolvers.needsLocalFolder(resolverOf(item))) : []
   })
   watch(
-    () => throughWorkFolder.value.length > 0,
+    () => throughWorkFolder.value.length + goingInOrder.value.length > 0,
     (needed) => needed && void settings.loadWorkFolder().catch(() => undefined),
   )
   /** One that may be too large for the work folder: what it's called, what it may need there, and the most there can be; null for none. */

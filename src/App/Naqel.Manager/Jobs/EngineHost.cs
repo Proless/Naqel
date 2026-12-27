@@ -10,7 +10,7 @@ namespace Naqel.Manager;
 /// become the storages they're in.
 /// </summary>
 internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStore store, Prompts prompts, StorageLocations locations, StorageRoutes routes, WrittenFiles files, SavedFiles saved, WorkFolders workFolders, Deliveries deliveries,
-    Func<bool> checkSavedFiles, Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place, FileMoves moves)
+    Func<bool> checkSavedFiles, Func<bool> prefersWorkFolder, Func<JobRequest, JobContent, CancellationToken, Task<Uri>> place, FileMoves moves)
     : IEngineHost, IEngineState
 {
     public IEngineState State => this;
@@ -44,7 +44,7 @@ internal sealed class EngineHost(ChannelWriter<ManagerMessage> reports, IJobStor
     public async Task<IJobFiles> OpenFilesAsync(JobRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return await JobFiles.OpenAsync(request, new JobFileParts(workFolders, saved, routes, files, deliveries, this, checkSavedFiles, CheckStorageAsync), token => CheckStorageAsync(request.Destination, token), cancellationToken).ConfigureAwait(false);
+        return await JobFiles.OpenAsync(request, new JobFileParts(workFolders, saved, routes, files, deliveries, this, checkSavedFiles, prefersWorkFolder, CheckStorageAsync), token => CheckStorageAsync(request.Destination, token), cancellationToken).ConfigureAwait(false);
     }
 
     public bool TryLocate(Uri reference, [NotNullWhen(true)] out IStorage? storage, [NotNullWhen(true)] out string? path)

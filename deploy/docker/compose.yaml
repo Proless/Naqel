@@ -25,6 +25,8 @@ services:
       # A work folder other than the 10 GB in the data volume, and the most transfers may have there:
       # NAQEL_WORKFOLDER: /work
       # NAQEL_WORKFOLDERLIMIT: 500GB
+      # Use it for torrents and files to WebDAV and upload links too, where they fit:
+      # NAQEL_WORKFOLDERUSE: when-there-is-room
     volumes:
       - naqel-data:/data
       # Folders to save to, writable by the server's user (id 1654), added as storage locations

@@ -1742,6 +1742,34 @@ public abstract class NaqelContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task When_the_work_folder_is_used_is_as_it_was_started_until_its_chosen_and_holds_at_once()
+    {
+        var naqel = await StartAsync(builtIns: Videos);
+        await FolderAsync(naqel, "downloads", Downloads);
+        var video = await VideoAsync(naqel);
+        await DownloadAsync(video);
+        var files = await _videos.Host!.OpenFilesAsync(_videos.Job(video).Request, Token);
+        var before = await naqel.Settings.GetAsync(Token);
+        var info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((null, WorkFolderUse.WhenNeeded, WorkFolderUse.WhenNeeded, false), (before.WorkFolderUse, info.Use, info.UseStartedWith, files.PrefersWorkFolder));
+
+        await naqel.Settings.SetAsync(before with { WorkFolderUse = WorkFolderUse.WhenThereIsRoom }, Token);
+
+        info = await naqel.Settings.GetWorkFolderAsync(Token);
+        Assert.Equal((WorkFolderUse.WhenThereIsRoom, WorkFolderUse.WhenNeeded, true), (info.Use, info.UseStartedWith, files.PrefersWorkFolder));
+        Assert.Equal("settings.workFolderUse", await KeyOfAsync(() => naqel.Settings.SetAsync(before with { WorkFolderUse = (WorkFolderUse)7 }, Token)));
+
+        // It's kept, also where Naqel is started with another
+        await StopAsync(naqel);
+        naqel = await StartAsync(builtIns: Videos);
+        Assert.Equal(WorkFolderUse.WhenThereIsRoom, (await naqel.Settings.GetWorkFolderAsync(Token)).Use);
+        await DownloadAsync(video);
+        Assert.True((await _videos.Host!.OpenFilesAsync(_videos.Job(video).Request, Token)).PrefersWorkFolder);
+        await naqel.Settings.SetAsync((await naqel.Settings.GetAsync(Token)) with { WorkFolderUse = null }, Token);
+        Assert.Equal(WorkFolderUse.WhenNeeded, (await naqel.Settings.GetWorkFolderAsync(Token)).Use);
+    }
+
+    [Fact]
     public async Task What_goes_to_a_folder_of_this_computer_is_worked_on_there_whatever_the_limit_and_leaves_nothing()
     {
         var naqel = await StartAsync(workFolder: null, workFolderLimit: 5, builtIns: Videos);

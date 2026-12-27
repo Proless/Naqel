@@ -168,6 +168,11 @@ test.describe("Naqel's settings", () => {
     await section.getByRole('button', { name: 'Save' }).click()
     await expect(section.getByRole('alert')).toHaveText("Work folder /nowhere doesn't exist")
 
+    // It's used only when required, as the server was started, until it's to be used for torrents and files too
+    await expect(section.getByLabel('Usage')).toHaveText('When required')
+    await section.getByLabel('Usage').click()
+    await page.getByRole('option', { name: 'When space is available' }).click()
+
     // Another has no limit unless it's given one
     await section.getByLabel('Path').fill(servers.output)
     await expect(section.getByLabel('Size limit (GB)')).toHaveAttribute('placeholder', 'Unlimited')
@@ -178,7 +183,7 @@ test.describe("Naqel's settings", () => {
     await expect(toast(page, 'Work folder saved')).toBeVisible()
     await expect(now).toContainText(servers.output)
     await expect(now).toContainText('0 B of 2.5 GB used')
-    expect(await settingsOf(request)).toMatchObject({ workFolder: servers.output, workFolderLimit: 2_500_000_000 })
+    expect(await settingsOf(request)).toMatchObject({ workFolder: servers.output, workFolderLimit: 2_500_000_000, workFolderUse: 'WhenThereIsRoom' })
   })
 
   test('the plugin sources are listed after the one that comes with Naqel, and added, named, turned off and checked', async ({ page, request }) => {

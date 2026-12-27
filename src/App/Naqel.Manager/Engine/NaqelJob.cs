@@ -13,10 +13,12 @@ namespace Naqel.Manager;
 /// </summary>
 internal sealed class NaqelJob : IEngineJob
 {
-    // Engine state keys: the job's files, the folders it made with nothing in them, and each unfinished file's checkpoint
+    // Engine state keys: the job's files, the folders it made with nothing in them, and each unfinished file's checkpoint, also
+    // that of one that's collected in the work folder first
     private const string FilesKey = "files";
     private const string FoldersKey = "folders";
     private const string CheckpointKey = "checkpoint:";
+    private const string CollectingKey = "collecting:";
 
     // How long removing a job may take to delete what's left of its unfinished files, such as in a location that's offline
     private static readonly TimeSpan s_longestDiscard = TimeSpan.FromSeconds(5);
@@ -244,19 +246,30 @@ internal sealed class NaqelJob : IEngineJob
             // Only those chosen, which the resolver can see too, for a service that has to be told which files to get
             var chosen = LinkFiles.ChosenOf(_request.Settings);
             var context = chosen == null ? Context : Context.WithFilter(item => chosen.Contains(LinkFiles.IdOf(item)));
-            await foreach (var resolved in ResolveAsync(sources, context, earlier.Count > 0, token).ConfigureAwait(false))
+            var collected = moving == null && jobFiles is JobFiles own && await own.HasWorkFolderAsync(token).ConfigureAwait(false)
+                ? new CollectedFiles(own, path => new EngineStateCheckpointStore(State, Id, CollectingKey + path)) : null;
+            try
             {
-                if (resolved is not ResolvedSource item)
+                await foreach (var resolved in ResolveAsync(sources, context, earlier.Count > 0, token).ConfigureAwait(false))
                 {
-                    folders.Add(resolved.Path);
-                    continue;
+                    if (resolved is not ResolvedSource item)
+                    {
+                        folders.Add(resolved.Path);
+                        continue;
+                    }
+                    Use(item.Source);
+                    // A single file needs its name before its target is known, such as to go into a folder of a storage; a
+                    // resolver that didn't describe it, to save a request, leaves that to this one request
+                    items.Add(item.Path.Length == 0 && item.Info?.Name is not { Length: > 0 }
+                        ? new ResolvedSource(item.Source, item.Path, await item.Source.GetInfoAsync(token).ConfigureAwait(false))
+                        : item);
                 }
-                Use(item.Source);
-                // A single file needs its name before its target is known, such as to go into a folder of a storage; a
-                // resolver that didn't describe it, to save a request, leaves that to this one request
-                items.Add(item.Path.Length == 0 && item.Info?.Name is not { Length: > 0 }
-                    ? new ResolvedSource(item.Source, item.Path, await item.Source.GetInfoAsync(token).ConfigureAwait(false))
-                    : item);
+            }
+            catch (TransferException) when (earlier is [{ Path.Length: 0 }] && collected?.Has("") == true)
+            {
+                // Its only file is here already, so nothing has to be where it's from anymore
+                var about = new SourceInfo { Name = earlier[0].Name, Length = earlier[0].Length };
+                items = [new ResolvedSource(collected.SourceOf("", about), "", about)];
             }
             if (items.Count == 0 && chosen != null)
             {
@@ -446,25 +459,67 @@ internal sealed class NaqelJob : IEngineJob
                 using var claimed = claim;
                 // What's left of it is found, also where Naqel was stopped before the first checkpoint
                 var ownFiles = jobFiles as JobFiles;
-                var operation = _engine.Client.From(item.Source).To(ownFiles?.Noted(target, item.Path) ?? target)
+                var source = item.Source;
+                var isHere = collected != null && await CollectAsync(collected, item, index, target).ConfigureAwait(false);
+                if (isHere)
+                {
+                    source = collected!.SourceOf(item.Path, about);
+                }
+                var result = await RunAsync(_engine.Client.From(source).To(ownFiles?.Noted(target, item.Path) ?? target)
                     .WithCheckpointStore(new EngineStateCheckpointStore(State, Id, CheckpointKey + item.Path))
-                    .WithReadBack(moving != null || _engine.ReadBack)
-                    .Build();
+                    .WithReadBack(moving != null || _engine.ReadBack), index, isHere).ConfigureAwait(false);
+
+                if (moving != null && !result.ReadBack)
+                {
+                    throw new TransferException("The copy couldn't be compared with the original, which wasn't deleted", TransferErrorKind.Integrity, side: TransferSide.Target);
+                }
+                files[index] = files[index] with { Transferred = result.Transferred, Length = result.Transferred, Done = true, Location = result.Location, Parts = [] };
+                var saved = new SavedFile(item.Path, StoragePathOf(target, result), result.Location, result.Transferred);
+                await (ownFiles?.KeepAsync(saved, JobFiles.PartialOf(result), token) ?? jobFiles.AddAsync(saved, CancellationToken.None)).ConfigureAwait(false);
+                if (isHere)
+                {
+                    collected!.Delete(item.Path);
+                }
+                Report(Summarize(files, JobState.Transferring, rate: 0));
+                return saved;
+            }
+
+            // Has all of a file in the work folder first, where that's to be, and answers whether it's there
+            async Task<bool> CollectAsync(CollectedFiles collection, ResolvedSource item, int index, ITransferTarget target)
+            {
+                if (!collection.Has(item.Path))
+                {
+                    var length = files[index].Length;
+                    if (!collection.Wants(item.Source, target) || length is not > 0
+                        || !await collection.TryCollectAsync(item.Path, length.Value, (file, checkpoints) => RunAsync(_engine.Client.From(item.Source).To(file)
+                            // It's compared with what came, as it may stay for long until it's sent
+                            .WithCheckpointStore(checkpoints).WithReadBack(true), index, isHere: false), token).ConfigureAwait(false))
+                    {
+                        return false;
+                    }
+                }
+                files[index] = files[index] with { Transferred = files[index].Length ?? 0, Parts = [] };
+                return true;
+            }
+
+            async Task<TransferResult> RunAsync(TransferBuilder transfer, int index, bool isHere)
+            {
+                var operation = transfer.Build();
                 lock (_lock)
                 {
                     _current = operation;
                     Apply(operation, _request.Limits);
                 }
-
-                TransferResult result;
                 try
                 {
-                    result = await operation.RunAsync(new InlineProgress(progress =>
+                    return await operation.RunAsync(new InlineProgress(progress =>
                     {
                         var checking = progress.State == TransferState.Verifying;
-                        files[index] = files[index] with { Transferred = progress.Transferred, Length = progress.Total ?? files[index].Length, Parts = checking ? [] : PartsOf(progress) };
-                        Report(checking
-                            ? Summarize(files, JobState.Checking, rate: 0) with { Checked = files.Where(file => file.Done).Sum(file => file.Transferred) + progress.Verified }
+                        files[index] = files[index] with { Transferred = isHere ? files[index].Transferred : progress.Transferred, Length = progress.Total ?? files[index].Length, Parts = checking || isHere ? [] : PartsOf(progress) };
+                        var saved = files.Where(file => file.Done).Sum(file => file.Transferred);
+                        Report(checking ? Summarize(files, JobState.Checking, rate: 0) with { Checked = saved + progress.Verified }
+                            // While others are to come yet, it's still transferring
+                            : isHere && files.Where((_, other) => other != index).All(file => file.Done) ? Summarize(files, JobState.Saving, progress.CurrentRate) with { Saved = saved + progress.Transferred }
                             : Summarize(files, JobState.Transferring, progress.CurrentRate));
                     }), token).ConfigureAwait(false);
                 }
@@ -475,16 +530,6 @@ internal sealed class NaqelJob : IEngineJob
                         _current = null;
                     }
                 }
-
-                if (moving != null && !result.ReadBack)
-                {
-                    throw new TransferException("The copy couldn't be compared with the original, which wasn't deleted", TransferErrorKind.Integrity, side: TransferSide.Target);
-                }
-                files[index] = files[index] with { Transferred = result.Transferred, Length = result.Transferred, Done = true, Location = result.Location, Parts = [] };
-                var saved = new SavedFile(item.Path, StoragePathOf(target, result), result.Location, result.Transferred);
-                await (ownFiles?.KeepAsync(saved, JobFiles.PartialOf(result), token) ?? jobFiles.AddAsync(saved, CancellationToken.None)).ConfigureAwait(false);
-                Report(Summarize(files, JobState.Transferring, rate: 0));
-                return saved;
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

@@ -127,6 +127,13 @@ public sealed record NaqelSettings
     public long? WorkFolderLimit { get; init; }
 
     /// <summary>
+    /// What the work folder is used for: only what needs one, or, where there's room, also what gets by without. <c>null</c> for
+    /// what Naqel was started with (<see cref="WorkFolderInfo.UseStartedWith"/>). It takes effect for transfers that start
+    /// after.
+    /// </summary>
+    public WorkFolderUse? WorkFolderUse { get; init; }
+
+    /// <summary>
     /// Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
     /// folders of packages, each with a name and turned on or off.
     /// </summary>
@@ -182,6 +189,12 @@ public sealed record WorkFolderInfo(string Path, WorkFolderSource Source)
 
     /// <summary>The limit of <see cref="StartedWith"/>, or <c>null</c> for none.</summary>
     public long? LimitStartedWith { get; init; }
+
+    /// <summary>What it's used for now.</summary>
+    public WorkFolderUse Use { get; init; }
+
+    /// <summary>What it's used for unless the settings say.</summary>
+    public WorkFolderUse UseStartedWith { get; init; }
 }
 
 /// <summary>
@@ -189,6 +202,25 @@ public sealed record WorkFolderInfo(string Path, WorkFolderSource Source)
 /// </summary>
 /// <param name="Path">Its full path, on the computer Naqel runs on</param>
 public sealed record WorkFolderRequest(string Path);
+
+/// <summary>
+/// What the work folder is used for.
+/// </summary>
+public enum WorkFolderUse
+{
+    /// <summary>
+    /// What can't do without, such as a video. A torrent to a storage that takes files only from their start to their end goes
+    /// through a small part of it.
+    /// </summary>
+    WhenNeeded,
+
+    /// <summary>
+    /// Also torrents to such a storage, and files to one that can't continue an interrupted one, each as a whole where there's
+    /// room for it: a torrent's pieces then come in any order, and a file whose upload breaks off is sent again from there.
+    /// What there's no room for goes the other way at once.
+    /// </summary>
+    WhenThereIsRoom
+}
 
 /// <summary>
 /// Where a work folder is set.

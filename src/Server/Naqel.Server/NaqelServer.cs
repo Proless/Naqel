@@ -26,10 +26,10 @@ internal static class NaqelServer
     /// user changes them (<c>PluginSources</c>, such as <c>NAQEL_PLUGINSOURCES__0</c>), the folder of plugins that come
     /// with the server (<c>BundledPlugins</c>, <c>plugins</c> next to it unless set), a folder made the
     /// <c>downloads</c> location on the first start (<c>DefaultLocation</c>, <c>/downloads</c> in the image), and the folder
-    /// transfers work in and the most they may have there, until the user changes them (<c>WorkFolder</c>,
-    /// <c>WorkFolderLimit</c>). A server reaches files only through its storage locations.
+    /// transfers work in, the most they may have there and what it's used for, until the user changes them (<c>WorkFolder</c>,
+    /// <c>WorkFolderLimit</c>, <c>WorkFolderUse</c>). A server reaches files only through its storage locations.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The configuration has a limit that isn't a size</exception>
+    /// <exception cref="InvalidOperationException">The configuration has a limit that isn't a size, or a use there isn't</exception>
     public static NaqelAppOptions Options(IConfiguration configuration)
     {
         var data = configuration["Data"] is { Length: > 0 } folder ? Path.GetFullPath(folder) : DefaultDataDirectory;
@@ -46,7 +46,10 @@ internal static class NaqelServer
             WorkFolder = configuration["WorkFolder"] is { Length: > 0 } work ? Path.GetFullPath(work) : null,
             WorkFolderLimit = configuration["WorkFolderLimit"] is { Length: > 0 } limit
                 ? ByteSize.TryParse(limit, out var bytes) ? bytes : throw new InvalidOperationException($"WorkFolderLimit (NAQEL_WORKFOLDERLIMIT) is \"{limit}\", which isn't a size, such as 500GB, or 0 for no limit")
-                : null
+                : null,
+            WorkFolderUse = configuration["WorkFolderUse"] is not { Length: > 0 } use || use.Equals("when-needed", StringComparison.OrdinalIgnoreCase) ? WorkFolderUse.WhenNeeded
+                : use.Equals("when-there-is-room", StringComparison.OrdinalIgnoreCase) ? WorkFolderUse.WhenThereIsRoom
+                : throw new InvalidOperationException($"WorkFolderUse (NAQEL_WORKFOLDERUSE) is \"{use}\", which is neither when-needed nor when-there-is-room")
         };
     }
 

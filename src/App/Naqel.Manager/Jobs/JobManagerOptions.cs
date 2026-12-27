@@ -57,6 +57,13 @@ public sealed class JobManagerOptions
     public long? WorkFolderLimit { get; set; }
 
     /// <summary>
+    /// Whether jobs work in their folders also where they could do without, if there's room for all of what they'd have there
+    /// (<see cref="IJobFiles.PrefersWorkFolder"/>): Naqel's own engine then collects a file first that goes to a target that
+    /// can't continue an interrupted one.
+    /// </summary>
+    public bool PrefersWorkFolder { get; set; }
+
+    /// <summary>
     /// The folders jobs' work folders were in before (<see cref="JobManager.SetWorkFolderAsync"/>), where jobs may have
     /// content still, which they go on with.
     /// </summary>

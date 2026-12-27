@@ -8,11 +8,12 @@ namespace Naqel.Plugin.BitTorrent;
 
 /// <summary>
 /// Asks the peers for a torrent's pieces in their order, only for those the buffer has room for (<see cref="PieceBuffer"/>),
-/// and has MonoTorrent offer them only those that can be read from where they're saved.
+/// and has MonoTorrent offer them only those that can be read for others. Where the buffer has room for all, the rarest come
+/// first, as MonoTorrent has it otherwise.
 /// </summary>
 /// <remarks>
-/// MonoTorrent takes every piece that came for one it has, and offers it at once. Those in the buffer and on their way to the
-/// storage can't be read for others, so they're taken back from what it has before it says so, on its own thread
+/// MonoTorrent takes every piece that came for one it has, and offers it at once. Those that only pass through the buffer on
+/// their way to the storage can't be read for others, so they're taken back from what it has before it says so, on its own thread
 /// (<see cref="TidyAsync"/>); one said too soon is read once it's saved.
 /// </remarks>
 internal sealed class InOrderPicker : IPieceRequester
@@ -22,6 +23,7 @@ internal sealed class InOrderPicker : IPieceRequester
 
     private readonly TorrentManager _manager;
     private readonly PieceBuffer _buffer;
+    private readonly bool _inAnyOrder;
     private readonly ConcurrentQueue<int> _came = new();
     private readonly ConcurrentQueue<int> _toShare = new();
     private readonly HashSet<int> _shared;
@@ -30,7 +32,7 @@ internal sealed class InOrderPicker : IPieceRequester
     private readonly BitField _open;
     private readonly BitField _available;
     private int _version;
-    private StandardPicker? _picker;
+    private IPiecePicker? _picker;
     private IMessageEnqueuer? _enqueuer;
     private ReadOnlyBitField[] _ignorable = [];
     private PieceSegment[] _segments = [];
@@ -38,9 +40,11 @@ internal sealed class InOrderPicker : IPieceRequester
     /// <summary>A picker for a torrent.</summary>
     /// <param name="manager">MonoTorrent's</param>
     /// <param name="buffer">What the pieces are for</param>
-    /// <param name="shared">The pieces that can be read from where they're saved already</param>
-    public InOrderPicker(TorrentManager manager, PieceBuffer buffer, IEnumerable<int> shared)
+    /// <param name="shared">The pieces that can be read for others already</param>
+    /// <param name="inAnyOrder">Whether the rarest are asked for first, as the buffer has room for all</param>
+    public InOrderPicker(TorrentManager manager, PieceBuffer buffer, IEnumerable<int> shared, bool inAnyOrder)
     {
+        _inAnyOrder = inAnyOrder;
         _manager = manager;
         _buffer = buffer;
         _shared = [.. shared];
@@ -58,7 +62,7 @@ internal sealed class InOrderPicker : IPieceRequester
         _ = TidyAsync();
     }
 
-    /// <summary>Has MonoTorrent offer pieces, as they can be read from where they're saved.</summary>
+    /// <summary>Has MonoTorrent offer pieces, as they can be read for others.</summary>
     public void Share(IEnumerable<int> pieces)
     {
         foreach (var piece in pieces)
@@ -82,7 +86,7 @@ internal sealed class InOrderPicker : IPieceRequester
     {
         _enqueuer = enqueuer;
         _ignorable = ignorableBitfields.ToArray();
-        _picker = new StandardPicker();
+        _picker = _inAnyOrder ? new RarestFirstPicker(new RandomisedPicker(new StandardPicker())) : new StandardPicker();
         _picker.Initialise(torrentData);
     }
 
@@ -152,7 +156,15 @@ internal sealed class InOrderPicker : IPieceRequester
         {
             enqueuer.EnqueueRequest(peer, others);
         }
-        if (_buffer.AwaitedFor(HelpAfter) is { } awaited && _available[awaited])
+        if (_inAnyOrder)
+        {
+            // The last ones, which a slow peer would hold up
+            while (peer.CanRequestMorePieces && picker.ContinueAnyExistingRequest(peer, _available!, 0, available.Length - 1, 2, out var again))
+            {
+                enqueuer.EnqueueRequest(peer, again);
+            }
+        }
+        else if (_buffer.AwaitedFor(HelpAfter) is { } awaited && _available[awaited])
         {
             while (peer.CanRequestMorePieces && picker.ContinueAnyExistingRequest(peer, _available!, awaited, awaited, 2, out var twice))
             {

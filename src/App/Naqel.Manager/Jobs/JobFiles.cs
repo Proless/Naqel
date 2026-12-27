@@ -43,6 +43,8 @@ internal sealed class JobFiles : IJobFiles
 
     public string WorkFolder { get; }
 
+    public bool PrefersWorkFolder => _parts.PrefersWorkFolder();
+
     public string? FileName { get; }
 
     public bool RandomAccess => _storage is IStorageRandomAccess;
@@ -69,6 +71,9 @@ internal sealed class JobFiles : IJobFiles
     }
 
     public Task<IDisposable> ReserveAsync(long length, CancellationToken cancellationToken) => _parts.WorkFolders.ReserveAsync(_request.JobId, length, cancellationToken);
+
+    /// <summary>Whether its work folder can be used now, or could be where it isn't made yet.</summary>
+    public async Task<bool> HasWorkFolderAsync(CancellationToken cancellationToken) => await _parts.WorkFolders.MissingAsync(_request.JobId, fresh: false, cancellationToken).ConfigureAwait(false) == null;
 
     public async Task<SavedFile> SaveAsync(string file, string path, string? tag, IProgress<TransferProgress>? progress, CancellationToken cancellationToken)
     {
@@ -535,5 +540,6 @@ internal sealed class JobFiles : IJobFiles
 /// <param name="Deliveries">Keep to the jobs' limits</param>
 /// <param name="State">Keeps how far a file is that's being copied</param>
 /// <param name="CheckSaved">Says whether what's copied is read back and compared</param>
+/// <param name="PrefersWorkFolder">Says whether jobs work in their folders also where they could do without</param>
 /// <param name="CheckStorage">Throws where what holds the location a link leads to isn't there now</param>
-internal sealed record JobFileParts(WorkFolders WorkFolders, SavedFiles Saved, StorageRoutes Routes, WrittenFiles Written, Deliveries Deliveries, IEngineState State, Func<bool> CheckSaved, Func<Uri, CancellationToken, Task> CheckStorage);
+internal sealed record JobFileParts(WorkFolders WorkFolders, SavedFiles Saved, StorageRoutes Routes, WrittenFiles Written, Deliveries Deliveries, IEngineState State, Func<bool> CheckSaved, Func<bool> PrefersWorkFolder, Func<Uri, CancellationToken, Task> CheckStorage);

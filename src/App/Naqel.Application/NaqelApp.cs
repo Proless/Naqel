@@ -279,6 +279,7 @@ public sealed class NaqelApp : INaqel, IAsyncDisposable
             Placement = Rules,
             WorkFolder = WorkFolder.Current.Root,
             WorkFolderLimit = WorkFolder.Current.Limit,
+            PrefersWorkFolder = WorkFolder.IsPreferred,
             FormerWorkFolders = WorkFolder.Formers,
             WorkFolderMissing = WorkFolder.MissingAsync,
             WorkFolderWithin = WorkFolder.WithinAsync,

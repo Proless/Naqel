@@ -1957,6 +1957,7 @@ export interface components {
              *     Naqel was started with (long? WorkFolderInfo.LimitStartedWith).
              */
             workFolderLimit?: null | number;
+            workFolderUse?: null | components["schemas"]["WorkFolderUse"];
             /**
              * @description Where the catalog finds plugins, searched in this order after the plugins that come with Naqel: NuGet feeds or
              *     folders of packages, each with a name and turned on or off.
@@ -2885,6 +2886,10 @@ export interface components {
              * @description The limit of string WorkFolderInfo.StartedWith, or `null` for none.
              */
             limitStartedWith?: null | number;
+            /** @description What it's used for now. */
+            use?: components["schemas"]["WorkFolderUse"];
+            /** @description What it's used for unless the settings say. */
+            useStartedWith?: components["schemas"]["WorkFolderUse"];
         };
         /** @description A folder to try as the work folder, or to go on with as it is. */
         WorkFolderRequest: {
@@ -2896,6 +2901,8 @@ export interface components {
          * @enum {unknown}
          */
         WorkFolderSource: "Default" | "Configuration" | "Settings";
+        /** @enum {unknown} */
+        WorkFolderUse: "WhenNeeded" | "WhenThereIsRoom" | null;
         /**
          * @description What a write does when a file is there already.
          * @enum {unknown}

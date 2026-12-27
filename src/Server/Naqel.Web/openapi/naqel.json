@@ -3905,6 +3905,17 @@
             "description": "The most bytes transfers may have in the work folder together, or 0 for no limit but its disk's, of which 2 GB always\nstay available. `null` for no limit in string? NaqelSettings.WorkFolder, or, where that's `null` too, for the one\nNaqel was started with (long? WorkFolderInfo.LimitStartedWith).",
             "format": "int64"
           },
+          "workFolderUse": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the work folder is used for: only what needs one, or, where there's room, also what gets by without. `null` for\nwhat Naqel was started with (WorkFolderUse WorkFolderInfo.UseStartedWith). It takes effect for transfers that start\nafter.",
+                "$ref": "#/components/schemas/WorkFolderUse"
+              }
+            ]
+          },
           "pluginSources": {
             "type": "array",
             "items": {
@@ -5800,6 +5811,14 @@
             ],
             "description": "The limit of string WorkFolderInfo.StartedWith, or `null` for none.",
             "format": "int64"
+          },
+          "use": {
+            "description": "What it's used for now.",
+            "$ref": "#/components/schemas/WorkFolderUse"
+          },
+          "useStartedWith": {
+            "description": "What it's used for unless the settings say.",
+            "$ref": "#/components/schemas/WorkFolderUse"
           }
         },
         "description": "The folder transfers work in where what they do needs one."
@@ -5824,6 +5843,13 @@
           "Settings"
         ],
         "description": "Where a work folder is set."
+      },
+      "WorkFolderUse": {
+        "enum": [
+          "WhenNeeded",
+          "WhenThereIsRoom",
+          null
+        ]
       },
       "WriteMode": {
         "enum": [

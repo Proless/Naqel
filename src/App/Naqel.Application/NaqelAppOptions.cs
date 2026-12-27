@@ -71,6 +71,9 @@ public sealed class NaqelAppOptions
     /// </summary>
     public long? WorkFolderLimit { get; init; }
 
+    /// <summary>What the work folder is used for until the user says otherwise.</summary>
+    public WorkFolderUse WorkFolderUse { get; init; }
+
     /// <summary>
     /// What the host builds in besides Naqel's own, registered like a plugin and ordered with the plugins.
     /// </summary>
